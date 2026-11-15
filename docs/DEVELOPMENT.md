@@ -5,7 +5,7 @@ holds the Stellar side, on Stellar **testnet**:
 
 | Path | What it is |
 |---|---|
-| `contracts/` | The Soroban contracts (launchpad, launch token, LP locker, Soroswap executor, Moments, Moment NFT and coin, graduator). `contracts/build.sh` builds `dist/*.wasm`. |
+| `contracts/` | The Soroban contracts (launchpad, launch token, LP locker, Soroswap executor, Disperse; the Moments, Moment NFT and coin and graduator sources stay as the record of what was deployed). `contracts/build.sh` builds `dist/*.wasm`. |
 | `backend/` | The Supabase backend: the `lite` API and `lite-indexer` Edge Functions, the `lite` schema's migrations, and scripts. |
 | `ios/Packages/` | `StellarKit` (keys, transaction building and the on-device verifier) and `DyorLite` (the app's Stellar store and session). |
 | `app/` | The DyorHQ iOS app, with the Stellar network in `app/ios/DyorHQ/Lite/` (every file inside `#if STELLAR_LITE`). |
