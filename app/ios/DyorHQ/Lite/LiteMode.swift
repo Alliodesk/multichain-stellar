@@ -13,7 +13,7 @@ enum LiteGate {
     static var apiURL: URL? { info("LITE_API_URL").flatMap(URL.init(string:)) }
 
     /// Where Stellar media loads from (`LITE_MEDIA_BASE`, docs/DESIGN-stellar-parity.md §3.8): pinned per build
-    /// configuration by Internal/generate.py, never taken from the server. The project's `lite-media` bucket in Release,
+    /// configuration in project.yml, never taken from the server. The project's `lite-media` bucket in Release,
     /// the local stack's stand-in in Debug; the bucket when a build doesn't set it.
     static var mediaBase: URL { info("LITE_MEDIA_BASE").flatMap(URL.init(string:)) ?? LiteEnvironment.releaseMediaBase }
 

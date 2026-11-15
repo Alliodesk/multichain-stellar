@@ -12,7 +12,7 @@ import XCTest
 
 @MainActor
 final class StellarLogoTests: XCTestCase {
-    /// The hosted backend's media base and its renderer, as the Release build pins them (Internal/generate.py), and the
+    /// The hosted backend's media base and its renderer, as the Release build pins them (project.yml), and the
     /// local stack's stand-in, as Debug pins it.
     private let hosted = LiteEnvironment.releaseMediaBase
     private let hostedRender = URL(string: "https://fmnjqrguvopusfufmirs.supabase.co/storage/v1/render/image/public/lite-media/")!

@@ -78,14 +78,15 @@ backend/scripts/local-stack.sh stop
 ## The app
 
 ```bash
-cd app/ios && python3 -I Internal/generate.py
+cd app/ios && xcodegen generate --spec project.local.yml
 ```
 
-This writes `DyorHQInternal.xcodeproj`: the app with the Stellar network. Its Debug build talks to the local backend at
-`http://127.0.0.1:8000/lite` (the simulator shares the Mac's loopback), and its Release build to the hosted testnet
-backend. Media on the local backend is served over plain HTTP, which the app's image loader refuses by design, so
-pictures show their placeholder there and load on the hosted backend. `app/ios/Internal/README.md` explains the
-internal project and the checks that keep the App Store build unchanged.
+This writes `DyorHQ.xcodeproj`: the app, Stellar's only (`docs/DESIGN-stellar-native.md` §2.6). Its Debug build talks
+to the local backend at `http://127.0.0.1:8000/lite` (the simulator shares the Mac's loopback; another port with
+`xcodebuild … LITE_API_URL=http://127.0.0.1:9500/lite`), and its Release build to the hosted testnet backend. Media on
+the local backend is served over plain HTTP, which the app's image loader refuses by design, so pictures show their
+placeholder there and load on the hosted backend. `app/ios/Internal/README.md` explains the project, its hosted tests
+and the string check.
 
 The app's checks (builds, strings, and DyorKit's tests):
 
