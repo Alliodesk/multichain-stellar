@@ -743,7 +743,7 @@ final class V2Stub: URLProtocol {
 /// pins it was judged with: its contracts, and v2's roles, runtime WASM hashes, durations and launch-fee bound as
 /// gen-pinned.ts writes them into PinnedContracts.
 struct V2Vector: Decodable {
-    struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String; let starterInnerFeeMax: String }
+    struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String }
     struct V2: Decodable {
         struct Contracts: Decodable {
             let launchpadV2: String
@@ -780,7 +780,7 @@ struct V2Vector: Decodable {
     }
 
     func pinned() throws -> PinnedContracts {
-        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, starterInnerFeeMax: Int64(feePolicy.starterInnerFeeMax)!)
+        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!)
         let v2 = try XCTUnwrap(self.v2, name)
         let c = v2.contracts
         var roles = ["all": allowed, "launchpadV2": [c.launchpadV2], "lpLocker": [c.lpLocker], "execSoroswap": [c.execSoroswap]]

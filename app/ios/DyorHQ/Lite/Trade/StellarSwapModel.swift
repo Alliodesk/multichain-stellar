@@ -161,8 +161,6 @@ final class StellarSwapModel {
     private(set) var resultKey: String?
     private(set) var quoting = false
     private(set) var error: String?
-    /// The starter swap (§8.6.2) asked to fill the whole balance: done once the balance is read.
-    private(set) var fillsMaxWhenRead = false
     /// Swap History for the range last read, newest first.
     private(set) var history: [StellarSwapHistoryItem] = []
     /// The range `history` answers.
@@ -407,25 +405,12 @@ final class StellarSwapModel {
         amountText = StellarFormat.plain(units: amount, decimals: tokenIn.decimals)
     }
 
-    /// The starter swap's whole balance (§8.6.2), once the balance is read: the add-funds card offers to swap all of it.
-    func fillMaxIfRead() {
-        guard fillsMaxWhenRead, let max = maxIn else { return }
-        fillsMaxWhenRead = false
-        if max > 0 { applyMax() }
-    }
-
     // MARK: Picking
 
-    /// A Swap entry's pair (`Router.openStellarSwap`): either side may be left as it is. The starter swap fills the whole
-    /// balance of what it sells.
+    /// A Swap entry's pair (`Router.openStellarSwap`): either side may be left as it is.
     func apply(_ request: StellarSwapRequest) {
         if let sell = request.sell { select(sell, for: .pay) }
         if let buy = request.buy { select(buy, for: .receive) }
-        fillsMaxWhenRead = request.starter
-        if request.starter {
-            amountText = ""
-            fillMaxIfRead()
-        }
     }
 
     func select(_ id: String, for side: Side) {

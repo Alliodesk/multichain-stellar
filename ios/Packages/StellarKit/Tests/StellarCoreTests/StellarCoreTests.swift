@@ -25,7 +25,7 @@ private struct VerifierVector: Decodable {
         let memo: Memo?
         let to: String?
     }
-    struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String; let starterInnerFeeMax: String }
+    struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String }
     struct Step: Decodable { let feePayer: String?; let sponsorReason: String? }
     /// v2's pins as the vector carries them (gen-vectors.ts VectorV2).
     struct V2: Decodable {
@@ -63,7 +63,7 @@ private struct VerifierVector: Decodable {
     /// The pins the vector was judged with: its contracts, and v2's roles, runtime WASM hashes, durations and launch-fee
     /// bound as gen-pinned.ts writes them into PinnedContracts. `withV2: false` leaves v2 unpinned.
     func pinned(withV2: Bool = true) throws -> PinnedContracts {
-        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, starterInnerFeeMax: Int64(feePolicy.starterInnerFeeMax)!)
+        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!)
         var roles = ["all": allowed]
         if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
@@ -277,6 +277,8 @@ final class VerifierVectorTests: XCTestCase {
                 let verdict = try XCTUnwrap(v.expect.step, v.name)
                 do {
                     let payer = try verifier.feePayer(envelope, intent: v.intent, flaggedPayer: step.feePayer, sponsorReason: step.sponsorReason)
+                    // The server's reason decides nothing: any other word for it reads the same payer.
+                    XCTAssertEqual(try verifier.feePayer(envelope, intent: v.intent, flaggedPayer: step.feePayer, sponsorReason: "anything"), payer, v.name)
                     XCTAssertTrue(verdict.ok, "\(v.name): Swift found a payer, server refused: \(verdict.reason ?? "")")
                     XCTAssertEqual(Self.payerName(payer), verdict.payer, v.name)
                 } catch let f as VerificationFailure {
@@ -295,11 +297,14 @@ final class VerifierVectorTests: XCTestCase {
         let names = Set(vectors.map(\.name))
         for name in [
             "classic fee at the cap ok", "inclusion over the cap", "soroban fee over the cap", "resource fee above fee",
-            "activate ok", "activate funds XLM", "user-paid trust ok", "sponsor outside activation",
+            "activate ok", "activate funds XLM", "user-paid trust ok", "sponsored trust ok", "sponsor outside a setup or a trustline",
+            "sponsor creates an account in a trust", "trust sponsoring another account",
             "payment to another destination", "memo mismatch", "SAC transfer to another to", "soroswap to another account",
             "soroswap min below receive", "curve buy min_tokens_out below receive", "blend submit to another account",
             "cctp burn to another mint recipient", "restore with a footprint outside the allowlist", "restore ok",
-            "starter step with an inner fee above the cap",
+            "sponsored payment with a fee of 0", "sponsored step that declares a fee", "sponsored step that declares one stroop",
+            "sponsored contract call with a fee of 0", "sponsored contract call with a resource fee above the cap",
+            "a fee of 0 the server calls the user's", "setup flag on a user's transaction",
         ] {
             XCTAssertTrue(names.contains(name), name)
         }

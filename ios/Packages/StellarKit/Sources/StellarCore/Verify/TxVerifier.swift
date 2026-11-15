@@ -103,27 +103,31 @@ public struct VerificationFailure: Error, Equatable, CustomStringConvertible {
     public var description: String { reason }
 }
 
-/// Who pays a step's network fee, as far as the phone can check it (docs/DESIGN-stellar-parity.md §4.3).
+/// Who pays a step's network fee, read from the transaction itself, never from the server's word
+/// (docs/DESIGN-stellar-native.md §2.4).
 public enum StellarFeePayer: Equatable, Sendable {
+    /// The transaction declares a fee of its signer's own.
     case user
-    /// DyorHQ, and the phone checked it: an activation the sponsor is the source of, or a starter swap whose own fee is
-    /// within the pinned `starterInnerFeeMax`.
+    /// DyorHQ, and the phone checked it: an activation the pinned sponsor is the source of, or a transaction whose own
+    /// fee is 0.
     case dyorHQ(StellarSponsorReason)
 }
 
 public enum StellarSponsorReason: String, Equatable, Sendable {
-    /// The account's setup (`activate`).
+    /// The account's setup (`activate`): the sponsor's own transaction.
     case setup
-    /// Mainnet's one swap into XLM for an account that holds none.
-    case starterSwap = "starter_swap"
+    /// Any other step: the user's transaction declares a fee of 0. The network takes such a transaction only inside a
+    /// fee-bump, whose source pays its resource fee and its inclusion bid, so no copy of it can charge its signer.
+    case networkFee = "network_fee"
 }
 
 /// Checks a transaction before the user's key signs it. Same rules as backend/.../verify.ts, with the same reasons
 /// (capitalised here, with a full stop); both are tested against the same vectors (Tests/StellarCoreTests/Vectors).
 ///
-/// The rules (docs/DESIGN-stellar-parity.md §4.4, §4.9, §5.2): the user's own source; a short expiry; the pinned fee
-/// caps; the memo the user confirmed; only the operation types the intent names; the sponsor only in an account's
-/// activation; payments and new accounts only to the address the user confirmed; contract calls only to pinned
+/// The rules (docs/DESIGN-stellar-parity.md §4.4, §4.9, §5.2; docs/DESIGN-stellar-native.md §2.4): the user's own
+/// source; a short expiry; the pinned fee caps, or a fee of 0 (a step DyorHQ's fee-bump pays); the memo the user
+/// confirmed; only the operation types the intent names; the sponsor only in an account's activation and as the
+/// sponsor of a trustline's reserve; payments and new accounts only to the address the user confirmed; contract calls only to pinned
 /// contracts (and verified launch tokens), only the functions the intent names, each bound by its call rule; Soroban
 /// auth only through the source account, of the call itself only, with nothing beneath it but spends of the user's own
 /// tokens; a positive minimum wherever a trade encodes one; restores only as their own intent, of the app's own data;
@@ -233,10 +237,14 @@ public struct TxVerifier {
             let opSource = op.source ?? tx.source
             guard opSource == user || opSource == sponsor else { throw fail("An operation runs from a third account.") }
             if opSource == sponsor {
-                // DyorHQ pays only an account's setup (§4.3): anywhere else, the sponsor in a transaction is refused.
-                guard intent.kind == "activate" else { throw fail("The sponsor appears outside account activation.") }
+                // The sponsor acts in an account's setup (it creates the account and sponsors its reserves) and in a
+                // trustline (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
+                guard intent.kind == "activate" || intent.kind == "trust" else {
+                    throw fail("The sponsor appears outside an account setup or a trustline.")
+                }
                 switch op.body {
-                case .beginSponsoringFutureReserves, .createAccount: break
+                case .beginSponsoringFutureReserves: break
+                case .createAccount where intent.kind == "activate": break
                 default: throw fail("The sponsor account runs an unexpected operation.")
                 }
             }
@@ -302,24 +310,32 @@ public struct TxVerifier {
         return outflow.byAsset
     }
 
-    /// Who pays the step's fee, as the phone can check it (§4.3): DyorHQ for an activation whose source is the sponsor,
-    /// or for a step the server marks as the starter swap whose own fee is within `starterInnerFeeMax`; the user
-    /// otherwise. A step the server marks as sponsored is refused above `starterInnerFeeMax`, so a server that claims to
-    /// pay and doesn't can charge the user at most that.
-    public func feePayer(_ envelope: TransactionEnvelope, intent: Intent?, flaggedPayer: String?, sponsorReason: String?) throws -> StellarFeePayer {
+    /// Who pays the step's fee, read from the transaction itself, never from the server's word
+    /// (docs/DESIGN-stellar-native.md §2.4): DyorHQ for an activation whose source is the pinned sponsor (`setup`), and
+    /// for a transaction whose own fee is 0 (`networkFee`), which the network takes only inside a fee-bump that pays for
+    /// it; the user otherwise. A step the server marks as sponsored must be one of the two: a server that claims to pay
+    /// and doesn't is refused. `sponsorReason` is the server's word and decides nothing.
+    public func feePayer(_ envelope: TransactionEnvelope, intent: Intent?, flaggedPayer: String?, sponsorReason: String? = nil) throws -> StellarFeePayer {
         let tx = envelope.transaction
         if tx.source == pinned.sponsor, intent?.kind == "activate" { return .dyorHQ(.setup) }
-        guard flaggedPayer == "sponsor" else { return .user }
-        guard Int64(tx.fee) <= pinned.feePolicy.starterInnerFeeMax else { throw fail("The sponsored step's network fee is above the limit.") }
-        return sponsorReason == StellarSponsorReason.starterSwap.rawValue ? .dyorHQ(.starterSwap) : .user
+        if tx.fee == 0 { return .dyorHQ(.networkFee) }
+        guard flaggedPayer != "sponsor" else { throw fail("The sponsored step's network fee is not zero.") }
+        return .user
     }
 
-    /// The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. `verify`
-    /// runs them, and PlanFees prices a built step with them, so the review never shows a fee the runner would refuse.
+    /// The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. A fee of 0
+    /// is a step DyorHQ pays: it can't cost its signer anything, and the resource fee its payer is asked for still fits
+    /// the cap. `verify` runs them, and PlanFees prices a built step with them, so the review never shows a fee the
+    /// runner would refuse.
     public func checkFees(_ tx: Transaction) throws {
         let policy = pinned.feePolicy
         let fee = Int64(tx.fee)
         let ops = Int64(tx.operations.count)
+        if fee == 0 {
+            let resourceFee = tx.resourceFee ?? 0
+            guard resourceFee >= 0, resourceFee <= policy.maxFee else { throw fail("The resource fee is out of range.") }
+            return
+        }
         guard fee <= policy.maxFee else { throw fail("The network fee is above the limit.") }
         if let resourceFee = tx.resourceFee {
             guard resourceFee >= 0, resourceFee <= fee else { throw fail("The resource fee is out of range.") }

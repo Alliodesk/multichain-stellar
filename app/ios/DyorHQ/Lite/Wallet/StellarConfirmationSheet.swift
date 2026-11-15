@@ -173,13 +173,6 @@ struct StellarConfirmationSheet<Details: View>: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     } else {
-                        if isPasskey, let steps = action?.plan.steps.count, steps > 1, !run.isRunning {
-                            // Seed accounts get no such line: one Confirm covers every step, as on Monad.
-                            Text("\(steps) steps · each asks for your passkey", tableName: "StellarReview", comment: "The Stellar review, above Confirm, on a passkey account: how many transactions the action signs, each with its own passkey prompt")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                        }
                         PrimaryButton(title: Text(verbatim: tr(confirmTitle)), isBusy: run.isRunning,
                                       isDisabled: preparing || action == nil || buildError != nil || checkFailure != nil
                                           || accountCheck != .read || shortage != nil) {
@@ -292,9 +285,9 @@ struct StellarConfirmationSheet<Details: View>: View {
                 switch summary.sponsorReason {
                 case .setup?:
                     Paragraph(LocalizedStringResource("DyorHQ pays this one: your account's setup.", table: "StellarReview", comment: "The Stellar review, under the network fee DyorHQ pays: it pays the fee of the account's setup only. DyorHQ is never translated"))
-                case .starterSwap?:
-                    Paragraph(LocalizedStringResource("DyorHQ pays this one: your first swap into XLM. After it, you pay each network fee in XLM.", table: "StellarReview", comment: "The Stellar review, under the network fee DyorHQ pays for an account's first swap into XLM (it holds none yet): after it the user pays their own fees. DyorHQ and XLM are never translated"))
-                case nil:
+                case .networkFee?, nil:
+                    // "Paid by DyorHQ" says it all: the fee of every step is DyorHQ's, as the phone read it from each
+                    // transaction (docs/DESIGN-stellar-native.md §2.4).
                     EmptyView()
                 }
             }

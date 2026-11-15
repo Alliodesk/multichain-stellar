@@ -15,9 +15,10 @@
 // - No contract id or venue id is written here (finding F8): the v2 contracts, the failing venue, the QA asset and the
 //   roles come from deployments/testnet-qa-v2.json; the quote assets, the venue table and the treasury from
 //   /v1/economics, checked against the file; Soroswap's router, a registry contract, from /v1/config.
-// - Hybrid fees: every phone step is the user's to pay (feePayer user, the user the source), its activation's Enable USDC
-//   included; Friendbot funds a new account server-side (testnet activates no other way), and a direct call is paid by
-//   the key that signs it (the QA deployer pays the keeper's).
+// - Sponsored fees (docs/DESIGN-stellar-native.md §2.3, §2.4): every phone step is DyorHQ's to pay (feePayer sponsor: a
+//   fee of 0 inside the sponsor's fee-bump, the user the source), a new account is DyorHQ's sponsored setup, and each
+//   phone then claims Friendbot's test XLM once to trade with; a direct call is paid by the key that signs it (the QA
+//   deployer pays the keeper's).
 // - The keeper is itself "anyone" (finding V5). Before each step the stack's keeper could race, the run inserts a
 //   lite.keeper_skip row (honoured on testnet-qa only), and it deletes its rows when it ends: jobs fallback and rescue
 //   for both rescue launches, and the job of any other step the run takes itself (fallback, mark_stuck). Where the run
@@ -402,9 +403,9 @@ function refusedNamed(a: Answer, source: string, name: string, what: string): vo
 
 const signIns = { last: 0 };
 
-/** A new account as the phone makes one: signed in (an invite written first where the stack needs one), then
- *  activated: Friendbot funds it server-side, and enabling USDC is a plan the user pays, held to hybrid fees like every
- *  other. */
+/** A new account as the phone makes one: signed in (an invite written first where the stack needs one), then set up
+ *  by DyorHQ (0 XLM and USDC, one signature; a stack that activates through Friendbot leaves USDC's trust plan), and
+ *  holding Friendbot's test XLM, claimed once. */
 async function phone(r: Run, label: string): Promise<Phone> {
   const kp = Keypair.random();
   await serial("sign-in", async () => {
@@ -423,9 +424,11 @@ async function phone(r: Run, label: string): Promise<Phone> {
   const p: Phone = { label, kp, address: kp.publicKey(), token: v.token };
   const act = await api(r, p.token, "POST", "/account/activate");
   if (act.planId) {
-    if (act.kind !== "trust") throw new Error(`${label}: activation answered a ${act.kind} plan; testnet-qa activates with Friendbot, leaving the user's Enable USDC`);
+    if (act.kind !== "activate" && act.kind !== "trust") throw new Error(`${label}: activation answered a ${act.kind} plan, neither a setup nor USDC's trustline`);
     await runPlan(r, p, act);
   }
+  const account = await api(r, p.token, "GET", "/account");
+  if (account.firstFunding?.faucet?.claimed === false) await api(r, p.token, "POST", "/account/faucet");
   say(`  ${label}: ${p.address}`);
   return p;
 }
@@ -450,7 +453,7 @@ function contractsIn(tx: Transaction): Set<string> {
   return out;
 }
 
-/** The phone's loop as `p`: for each step, build it if needed; hold it to hybrid fees; verify it against the pinned
+/** The phone's loop as `p`: for each step, build it if needed; hold it to sponsored fees; verify it against the pinned
  *  allowlist and v2's pins, a contract made at runtime counting only by its WASM hash (PlanRunner); sign, submit, and
  *  wait for it to settle. `extra` adds contracts the deployment owns that the app never pins (testnet-qa's QA asset). */
 async function runPlan(r: Run, p: Actor & { token: string }, plan: any, extra: string[] = []): Promise<{ status: any; step: any }[]> {
@@ -459,9 +462,11 @@ async function runPlan(r: Run, p: Actor & { token: string }, plan: any, extra: s
     for (let i = 0; i < plan.steps.length; i++) {
       let step = plan.steps[i];
       if (!step.xdr) step = (await api(r, p.token, "POST", `/plans/${plan.planId}/steps/${step.id}/build`)).steps[i];
-      if (step.feePayer !== "user") throw new Error(`${step.label}: paid by ${step.feePayer}, not the user (hybrid fees)`);
+      if (step.feePayer !== "sponsor") throw new Error(`${step.label}: paid by ${step.feePayer}, not DyorHQ (sponsored fees)`);
       const tx = TransactionBuilder.fromXDR(step.xdr, r.config.passphrase) as Transaction;
-      if (tx.source !== p.address) throw new Error(`${step.label}: the transaction's source is ${tx.source}, not the user`);
+      const setup = step.intent?.kind === "activate";
+      if (tx.source !== (setup ? r.config.sponsor : p.address)) throw new Error(`${step.label}: the transaction's source is ${tx.source}`);
+      if (!setup && tx.fee !== "0") throw new Error(`${step.label}: the user's transaction declares a fee of ${tx.fee}`);
       const allowed = new Set<string>([...Object.values(r.config.allowlist as Record<string, string[]>).flat(), ...extra]);
       const runtime: Record<string, string> = {};
       for (const c of contractsIn(tx)) {
@@ -485,7 +490,7 @@ async function runPlan(r: Run, p: Actor & { token: string }, plan: any, extra: s
         status = await api(r, p.token, "GET", `/tx/${sent.hash}`);
       }
       if (status.status !== "success") throw new Error(`step ${step.id} (${step.label}) ${status.status} ${status.error ?? ""}`);
-      if (status.feePayer !== "user") throw new Error(`${step.label}: settled as paid by ${status.feePayer}`);
+      if (status.feePayer !== "sponsor") throw new Error(`${step.label}: settled as paid by ${status.feePayer}`);
       r.fees.phone += BigInt(status.feeCharged ?? "0");
       say(`    ✓ ${p.label}: ${step.label} ${sent.hash}`);
       outs.push({ status, step });

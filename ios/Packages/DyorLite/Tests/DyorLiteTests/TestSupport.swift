@@ -35,7 +35,7 @@ enum TestAccount {
                               authenticate: { _ in tally.add("appLock") })
     }
 
-    /// A passkey account's provider: one passkey prompt per signature.
+    /// A passkey account's provider: one passkey prompt per confirmed action.
     static func passkeyKeys(tally: Tally) -> PhraseKeyProvider {
         PhraseKeyProvider(address: passkeyAddress, methodLabel: "Passkey") { _ in
             tally.add("passkey")
@@ -376,20 +376,24 @@ final class FakeLite: @unchecked Sendable {
         """ : "null"
         let claim = claimed.map { String($0) } ?? "null"
         let firstFunding = funding
-            ? #","firstFunding":{"needsXlm":false,"suggestXlm":"10000000","starterSwap":"unavailable","faucet":{"amount":"10000","claimed":\#(claim)}}"#
+            ? #","firstFunding":{"needsXlm":false,"suggestXlm":"10000000","faucet":{"amount":"10000","claimed":\#(claim)}}"#
             : ""
         return Data("""
-        {"address":"G","exists":\(exists),"network":"testnet","activation":"friendbot","sponsor":"G","reserves":null,"view":"\(view)",
+        {"address":"G","exists":\(exists),"network":"testnet","activation":"sponsored","sponsor":"G","reserves":null,"view":"\(view)",
          "balances":[{"asset":"XLM","code":"XLM","name":"Stellar Lumens","contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","decimals":7,"balance":"100000000000","enabled":true},
                      {"asset":"USDC","code":"USDC","name":"USD Coin","contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","decimals":7,"balance":"52300000","enabled":\(usdc)}],
          "xlm":\(xlm)\(firstFunding)}
         """.utf8)
     }
 
-    /// A plan whose steps the server hasn't built yet: each priced by its ceiling (`maxFee`).
-    static func plan(id: String, steps: [(id: String, kind: String, label: String, maxFee: Int)]) -> String {
+    /// A plan whose steps the server hasn't built yet, as it answers them now (docs/DESIGN-stellar-native.md §2.4): DyorHQ
+    /// pays each one, so each costs its signer 0 and holds nothing back. `maxFee` is what the sponsor's fee-bump would
+    /// cost, which the phone is never shown. `payer: "user"` answers them as a server did before, each at its ceiling.
+    static func plan(id: String, steps: [(id: String, kind: String, label: String, maxFee: Int)], payer: String = "sponsor") -> String {
         let rows = steps.map { step in
-            #"{"id":"\#(step.id)","label":"\#(step.label)","status":"pending","stepKind":"\#(step.kind)","maxFee":"\#(step.maxFee)","feePayer":"user","reserveDelta":\#(step.kind == "trust" ? 1 : 0)}"#
+            payer == "sponsor"
+                ? #"{"id":"\#(step.id)","label":"\#(step.label)","status":"pending","stepKind":"\#(step.kind)","maxFee":"0","feePayer":"sponsor","sponsorReason":"network_fee","reserveDelta":0}"#
+                : #"{"id":"\#(step.id)","label":"\#(step.label)","status":"pending","stepKind":"\#(step.kind)","maxFee":"\#(step.maxFee)","feePayer":"user","reserveDelta":\#(step.kind == "trust" ? 1 : 0)}"#
         }
         return #"{"planId":"\#(id)","kind":"\#(steps.last?.kind ?? "")","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(rows.joined(separator: ","))]}"#
     }

@@ -214,7 +214,7 @@ export async function dispersePlan(user: string, input: { asset: string; payouts
   if (missing.size) throw refusal("recipient_missing", asset, [...missing]);
   if (noTrust.size) throw refusal("recipient_no_trust", asset, [...noTrust]);
 
-  // XLM is checked with the plan's fees and the account's minimum balance (createPlan); any other asset here.
+  // XLM is checked against what the account can spend above its minimum balance (createPlan); any other asset here.
   if (!native) {
     const balance = await balanceOf(user, asset);
     if (balance < total) {

@@ -21,7 +21,7 @@ const USDC = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH
 const EVIL_TOKEN = StrKey.encodeContract(Buffer.alloc(32, 0x66));
 const ATTACKER = Keypair.random().publicKey();
 const MY_LAUNCH = StrKey.encodeContract(Buffer.alloc(32, 0x22));
-const FEES: FeeCaps = { maxFee: 30_000_000n, maxInclusionPerOp: 200_000n, starterInnerFeeMax: 1_000_000n };
+const FEES: FeeCaps = { maxFee: 30_000_000n, maxInclusionPerOp: 200_000n };
 const NOW = 1_800_000_000;
 
 const addr = (a: string) => new Address(a).toScVal();
@@ -145,7 +145,7 @@ function judgeVector(v: any, envelope: string) {
     passphrase: PASS,
     allowedContracts: new Set<string>([...v.allowed, ...v.launchTokens]),
     now: v.now,
-    feePolicy: { maxFee: BigInt(v.feePolicy.maxFee), maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp), starterInnerFeeMax: BigInt(v.feePolicy.starterInnerFeeMax) },
+    feePolicy: { maxFee: BigInt(v.feePolicy.maxFee), maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp) },
     launchTokenWasmHash: v.launchTokenWasmHash,
     monadDomain: v.monadDomain,
     v2: v.v2 ? v2Pins(v.v2, BigInt(v.v2.maxLaunchFeeStroops)) : null,

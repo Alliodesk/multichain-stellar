@@ -281,7 +281,7 @@ active tester. Rate limits per address and per IP.
 | POST | `/auth/verify` | `{address, nonce, signature, inviteCode?}` → ed25519 check, invite binding, JWT (12 h) |
 | GET | `/config` | Network, passphrase, RPC/Horizon URLs, asset registry, contract IDs, feature flags |
 | GET | `/account` | Exists?, balances (classic + Soroban tokens), sponsored reserves |
-| POST | `/account/activate` | Testnet: Friendbot, then a plan for the sponsored USDC trustline. Mainnet: a plan for a sponsored account (0 XLM) + USDC |
+| POST | `/account/activate` | A plan for a sponsored account (0 XLM) + USDC, one signature; DyorHQ pays this and every later network fee |
 | POST | `/account/trust` | `{asset}` → plan: sponsored trustline |
 | POST | `/account/faucet` | Testnet only: 10,000 test XLM, once a day |
 | POST | `/send` | `{asset, to, amount, memo?, memoType?}` → plan (classic payment, account creation, or Soroban token transfer) |

@@ -436,8 +436,9 @@ Deno.test("GET /v1/activity is activity.disperse.json for a dispersal: one item 
     display: { asset: "USDC", total: batch === 1 ? "405" : "30", count: list.length, batch, batches: 2 },
   });
   world.logged = [
-    tx(401, "disperse", minutesAgo(9), intent(payouts, 1), { section: "spot", step_kind: "disperse", result: { amountOut: "4050000000" } }),
-    tx(402, "disperse", minutesAgo(8), intent([payouts[2]], 2), { section: "spot", step_kind: "disperse", result: { amountOut: "300000000" } }),
+    // Logged as every step is now: DyorHQ's sponsor paid its network fee.
+    tx(401, "disperse", minutesAgo(9), intent(payouts, 1), { section: "spot", step_kind: "disperse", fee_payer: "sponsor", result: { amountOut: "4050000000" } }),
+    tx(402, "disperse", minutesAgo(8), intent([payouts[2]], 2), { section: "spot", step_kind: "disperse", fee_payer: "sponsor", result: { amountOut: "300000000" } }),
   ];
   // The ledger shows each batch's transfers as one call of the user's: DyorHQ's own item stands for it.
   const moved = (to: string, amount: string) => ({ ...usdc, type: "transfer", from: ME, to, amount });

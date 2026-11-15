@@ -203,7 +203,7 @@ struct StellarHomeView: View {
         StellarAddFundsCard(phase: funding.phase, address: address, isTestnet: session?.isTestnet ?? true,
                             onShowQR: { showReceive = true },
                             onFriendbot: { try await store.faucet() },
-                            onSwap: { sell, buy, starter in router.openStellarSwap(sell: sell, buy: buy, starter: starter) },
+                            onSwap: { sell, buy in router.openStellarSwap(sell: sell, buy: buy) },
                             onClose: { funding.close(address: store.address) })
     }
 

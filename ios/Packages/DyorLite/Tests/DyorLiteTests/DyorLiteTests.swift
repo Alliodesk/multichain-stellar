@@ -30,13 +30,20 @@ final class KeyProviderTests: XCTestCase {
         let second = try await run.signer(reason: "Swap")
         XCTAssertEqual(first.address, address)
         XCTAssertEqual(second.address, address)
-        XCTAssertEqual(tally.prompts, 2, "one ceremony per signature")
+        XCTAssertEqual(tally.prompts, 1, "one ceremony for the whole plan: the second step signs with the same key")
         run.end()
         do {
             _ = try await run.signer(reason: "Swap")
             XCTFail("a signer after the run ended")
-        } catch {}
-        XCTAssertEqual(tally.prompts, 2, "and no ceremony either")
+        } catch {
+            XCTAssertEqual(error as? LiteSession.Failure, .cancelled)
+        }
+        XCTAssertEqual(tally.prompts, 1, "and no ceremony either")
+        // Another action is another run, and asks again: nothing of the key outlives its run.
+        let next = try await p.beginSigning(reason: "Confirm Send")
+        _ = try await next.signer(reason: "Send")
+        XCTAssertEqual(tally.prompts, 2)
+        next.end()
     }
 
     func testAPhraseProviderRefusesAPhraseForAnotherAccount() async throws {

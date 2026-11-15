@@ -361,11 +361,11 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(c.passphrase, "Test SDF Network ; September 2015");
     assertEquals(c.rpcUrl, "https://soroban-testnet.stellar.org");
     assertEquals(c.horizonUrl, "https://horizon-testnet.stellar.org");
-    assertEquals(c.activation, "friendbot");
+    assertEquals(c.activation, "sponsored");
     assertEquals(c.sponsor, SPONSOR.publicKey());
     assertEquals(c.deployment, { id: "testnet", launchpad: testnetDeployment.launchpad });
     assertEquals(c.explorer, "https://stellar.expert/explorer/testnet");
-    assertEquals(c.fees, { payer: "user", maxFee: "30000000", maxInclusionPerOp: "200000", starterInnerFeeMax: "1000000", starterSwap: false, fundingFloor: "1000000" });
+    assertEquals(c.fees, { payer: "sponsor", maxFee: "30000000", maxInclusionPerOp: "200000", fundingFloor: "1000000" });
     assertEquals(c.faucet, { amount: "10000" });
     assertEquals(c.limits, { launchName: [1, 32], launchSymbol: [2, 10], uriMax: 256, uploadBytes: 26214400, disperseMax: 500, disperseBatch: 50 });
     assertEquals(c.pricing, { kind: "reference", source: "Kraken", network: "mainnet", note: "Testnet assets have no market. XLM and USDC are valued at mainnet market prices." });
@@ -400,11 +400,11 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     }
   });
 
-  Deno.test("GET /v1/config: where activation is sponsored, the starter swap is offered", async () => {
-    Deno.env.set("LITE_ACTIVATION", "sponsored");
+  Deno.test("GET /v1/config: a testnet stack may still activate through Friendbot; DyorHQ pays the fees either way", async () => {
+    Deno.env.set("LITE_ACTIVATION", "friendbot");
     try {
       const c = await (await handle(request("GET /v1/config", "/v1/config", null))).json();
-      assertEquals([c.activation, c.fees.starterSwap, c.fees.payer], ["sponsored", true, "user"]);
+      assertEquals([c.activation, c.fees.payer], ["friendbot", "sponsor"]);
     } finally {
       Deno.env.delete("LITE_ACTIVATION");
     }
