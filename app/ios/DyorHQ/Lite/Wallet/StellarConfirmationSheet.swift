@@ -33,7 +33,7 @@ struct StellarConfirmationSheet<Details: View>: View {
     var onCompleted: (([TxStatus]) -> Void)? = nil
     /// When set, a step's "View" calls this with the transaction's hash instead of opening StellarExpert.
     var onView: ((String) -> Void)? = nil
-    /// The caller's own guard on the built plan (a Moment's terms that changed since the form was filled, §8.11.4): its
+    /// The caller's own guard on the built plan (terms that changed since the form was filled): its
     /// message, and Confirm stays off; nil when the plan may go.
     var check: ((PreparedAction) -> LocalizedStringResource?)? = nil
     /// Swap's review (§8.6.1): what the quote brings, shown in Monad's swap order. The plan's spends ("You pay"), then

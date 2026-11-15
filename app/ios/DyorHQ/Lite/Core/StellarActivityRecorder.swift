@@ -10,7 +10,7 @@ import Foundation
 ///
 /// - **When.** The store fires `LiteSession.onSettled` once per settled plan, from its own task, so the post outlives the
 ///   review sheet. `NetworkRoot.makeSession` installs the recorder on each account's session.
-/// - **Kind.** A swap and the bridge are `.swap`, a Moment `.moments`, everything else `.transaction`. Enabling an asset,
+/// - **Kind.** A swap and the bridge are `.swap`, everything else `.transaction`. Enabling an asset,
 ///   a restore and the faucet post nothing: Activity lists them.
 /// - **Route** `.home` with a `stellar:` reference: a build without Stellar that restores the row opens Monad Home.
 /// - **Body.** The action's own words, then the network: " · Stellar testnet" on testnet, " · Stellar" on mainnet.
@@ -94,7 +94,6 @@ final class StellarActivityRecorder {
         }
         switch action.section {
         case .bridge: return .swap
-        case .moments: return .moments
         case .spot, .earn, .launch, .account: return .transaction
         }
     }

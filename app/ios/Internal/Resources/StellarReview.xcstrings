@@ -65,89 +65,6 @@
         }
       }
     },
-    "%lld steps · each asks for your passkey" : {
-      "comment" : "The Stellar review, above Confirm, on a passkey account: how many transactions the action signs, each with its own passkey prompt",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "new",
-                  "value" : "%lld step · it asks for your passkey"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "new",
-                  "value" : "%lld steps · each asks for your passkey"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld paso · pide tu llave de acceso"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld pasos · cada uno pide tu llave de acceso"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld étape · elle demande votre clé d'accès"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld étapes · chacune demande votre clé d'accès"
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld단계 · 단계마다 패스키 필요"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld 个步骤 · 每步都需要你的通行密钥"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Add XLM" : {
       "comment" : "Button in the Stellar review when the account's XLM is short: opens Deposit to add XLM. XLM is never translated",
       "localizations" : {
@@ -202,35 +119,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这笔由 DyorHQ 支付：你的账户设置。"
-          }
-        }
-      }
-    },
-    "DyorHQ pays this one: your first swap into XLM. After it, you pay each network fee in XLM." : {
-      "comment" : "The Stellar review, under the network fee DyorHQ pays for an account's first swap into XLM (it holds none yet): after it the user pays their own fees. DyorHQ and XLM are never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta la paga DyorHQ: tu primer intercambio a XLM. Después, pagas cada comisión de red en XLM."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ paie celui-ci : votre premier échange vers XLM. Ensuite, vous payez chaque frais de réseau en XLM."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이번 수수료는 DyorHQ가 부담합니다: 첫 XLM 스왑. 이후에는 네트워크 수수료를 매번 XLM으로 직접 냅니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这笔由 DyorHQ 支付：你第一次兑换为 XLM。此后，每笔网络费用都由你以 XLM 支付。"
           }
         }
       }

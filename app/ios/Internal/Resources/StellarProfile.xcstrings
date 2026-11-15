@@ -1016,37 +1016,31 @@
         }
       }
     },
-    "Your swaps, launches, Moments and Earn deposits on Stellar show up here." : {
+    "Your swaps, launches, sends and Earn deposits on Stellar show up here." : {
       "comment" : "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Your swaps, launches, Moments and Earn deposits on Stellar show up here."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparecen tus intercambios, lanzamientos, Moments y depósitos de rendimiento en Stellar."
+            "value" : "Aquí aparecen tus intercambios, lanzamientos, envíos y depósitos de rendimiento en Stellar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos échanges, lancements, Moments et dépôts de rendement sur Stellar apparaissent ici."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在 Stellar 上的兑换、发射、Moments 和理财存入会显示在这里。"
+            "value" : "Vos échanges, lancements, envois et dépôts de rendement sur Stellar apparaissent ici."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar에서 한 스왑, 런칭, Moments, 예치가 여기에 표시돼요."
+            "value" : "Stellar에서 한 스왑, 런칭, 전송, 예치가 여기에 표시돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 Stellar 上的兑换、发射、转账和理财存入会显示在这里。"
           }
         }
       }

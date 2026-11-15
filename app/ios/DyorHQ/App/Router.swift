@@ -93,7 +93,7 @@ final class Router {
     var stellarTab: StellarTab = .home
     /// Which side of Stellar's Earn tab is shown (Swap vs Earn): it opens on Earn, and the side stays through tab switches.
     var stellarTradeMode: StellarTradeMode = .earn
-    /// What Stellar's tab opens once it is on screen (a swap's pair, a market, a launch, a Moment), set by `openStellar`
+    /// What Stellar's tab opens once it is on screen (a swap's pair, a market, a launch), set by `openStellar`
     /// and cleared by the screen that opens it.
     var pendingStellar: StellarDestination?
     /// Whether the account signed in can use Stellar on this iPhone: the network control offers it and its session exists
@@ -418,19 +418,18 @@ extension MenuItem {
     static func items(for network: AppNetwork) -> [MenuItem] {
         switch network {
         case .monad: return [.home, .spot, .perps, .launch, .moments, .news, .portfolio, .help]
-        case .stellar: return [.home, .spot, .earn, .launch, .moments, .news, .portfolio, .help]
+        case .stellar: return [.home, .spot, .earn, .launch, .news, .portfolio, .help]
         }
     }
 
     /// The Stellar tab the row opens on Stellar: Spot and Earn both open the Earn tab, on its Swap and Earn sides. Nil for
-    /// a row that presents a screen there (Portfolio, News, Get Help), or isn't listed there (Perps).
+    /// a row that presents a screen there (Portfolio, News, Get Help), or isn't listed there (Perps, Moments).
     var stellarTab: StellarTab? {
         switch self {
         case .home: return .home
         case .spot, .earn: return .earn
         case .launch: return .launch
-        case .moments: return .moments
-        case .perps, .news, .portfolio, .help: return nil
+        case .perps, .moments, .news, .portfolio, .help: return nil
         }
     }
 
@@ -439,8 +438,8 @@ extension MenuItem {
         liteTr(LocalizedStringResource("stellarTab.earn", defaultValue: "Earn", table: "Lite", comment: "[tight] The Stellar section for lending to earn interest: its side menu row and its tab"))
     }
 
-    /// What the section holds on `network`, under its name in the menu: on Stellar, its sections' own lines; Moments, News
-    /// and Get Help are Monad's (a Stellar Moment graduates into its coin as a Monad one does).
+    /// What the section holds on `network`, under its name in the menu: on Stellar, its sections' own lines; News and
+    /// Get Help are Monad's.
     func subtitle(on network: AppNetwork) -> String {
         guard network == .stellar else { return subtitle }
         switch self {

@@ -244,7 +244,7 @@ final class StellarSwapModel {
         if let row = source?.account?.balances.first(where: { matches($0.asset, $0.contract, $0.classic) }) {
             // A DyorHQ coin says where it was made, and keeps the server's warning when the server doesn't vouch for it (a
             // look-alike: its ticker reads as a listed asset's), naming what it reads as.
-            let made = row.kind == "launch" || row.kind == "moment" ? row.kind : nil
+            let made = row.kind == "launch" ? row.kind : nil
             let lookAlike = made != nil && row.verified == false
             return StellarSwapToken(id: id, code: row.code, name: row.name, decimals: row.decimals, classic: row.classic, contract: row.contract,
                                     image: nil, badges: (made.map { [$0] } ?? []) + (lookAlike ? ["lookAlike"] : []),
@@ -304,7 +304,7 @@ final class StellarSwapModel {
     }
 
     /// A side to look up: a coin (a contract) no market row describes, even one the account's balances name, since only
-    /// its market says its price, its badge and where it trades (a Moment's coin, a launch's coin on its curve). Never a
+    /// its market says its price, its badge and where it trades (a launch's coin on its curve). Never a
     /// classic asset: `/v1/markets/:id` names the registry's by their ids and contracts and lists no other (it answers a
     /// CODE:ISSUER 404), and its CODE:ISSUER says what it is (`token`).
     private func isUnknown(_ id: String) -> Bool {

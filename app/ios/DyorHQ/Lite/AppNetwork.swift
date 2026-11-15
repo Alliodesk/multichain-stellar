@@ -58,10 +58,10 @@ enum AppNetwork: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-/// Stellar's tabs, in the tab bar's order: Home, Launch, Earn and Moments, Earn in Monad's Trade slot (§3.6). The router
-/// keeps the selection (`Router.stellarTab`), and the side menu's Stellar rows open them.
+/// Stellar's tabs, in the tab bar's order: Home, Launch and Earn, Earn in Monad's Trade slot (§3.6). The router keeps the
+/// selection (`Router.stellarTab`), and the side menu's Stellar rows open them.
 enum StellarTab: String, CaseIterable, Identifiable, Hashable {
-    case home, launch, earn, moments
+    case home, launch, earn
     var id: String { rawValue }
 }
 
