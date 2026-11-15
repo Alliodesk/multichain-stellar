@@ -115,42 +115,22 @@ enum StellarDestination: Hashable {
 }
 
 extension Router {
-    /// How long a cover takes to close: the network sheet is asked for only after it, since SwiftUI drops a presentation
-    /// asked for while another is still closing (the side menu waits the same).
+    /// How long a cover takes to close: SwiftUI drops a presentation asked for while another is still closing, so the
+    /// next one waits this long (the side menu waits the same).
     static let coverCloses: Duration = .milliseconds(350)
 
-    /// The account's Stellar session as `NetworkRoot` keeps it (nil: none): whether a Stellar destination can open
-    /// (`stellarAvailable`), and whether at once (`stellarIsSetUp`, its plan read when asked: a setup or a Sign out of
-    /// Stellar changes it).
+    /// The account's Stellar session as `StellarAppRoot` keeps it (nil: none): whether a Stellar destination can open.
     func keepStellar(_ session: LiteSession?) {
         stellarAvailable = session != nil
-        stellarIsSetUp = { [weak session] in session?.plan() == .instant }
     }
 
-    /// To Stellar for a Stellar destination: at once, with no sheet and no prompt, as at a cold launch, where the account
-    /// can use Stellar on this iPhone (`stellarAvailable`, which `NetworkRoot` keeps) and is set up on it
-    /// (`stellarIsSetUp`). An account that can but isn't set up here, or signed out of Stellar, stays on Monad and gets
-    /// the network sheet once what is presented has closed: its switch runs the setup first, as the chip's does, where
-    /// Stellar would only show its tabs waiting. Otherwise the app stays where it is, saying why. False unless Stellar is
-    /// on screen.
+    /// Whether a Stellar destination can open: the app shows the account's Stellar screens. Otherwise (nobody signed in,
+    /// or the account's onboarding still on screen) the app stays where it is, saying why.
     func ensureStellar() -> Bool {
         guard stellarAvailable else {
             linkNotice = liteTr(LocalizedStringResource("Stellar isn't available for this account.", table: "StellarShell", comment: "A notice at the bottom of the screen: a Stellar notification or link was tapped, but this account can't use Stellar on this iPhone. Stellar is a network's name, never translated"))
             return false
         }
-        guard stellarIsSetUp() else {
-            ensureMonad()
-            presented = nil
-            menuOpen = false
-            Task { [weak self] in
-                try? await Task.sleep(for: Self.coverCloses)
-                guard let self, self.stellarAvailable, !self.stellarIsSetUp(), self.network == .monad, self.presented == nil,
-                      !self.menuOpen, self.networkSheet == nil else { return }
-                self.networkSheet = NetworkSheetRequest(origin: .home)
-            }
-            return false
-        }
-        network = .stellar
         return true
     }
 
@@ -189,17 +169,18 @@ extension Router {
         openStellar(.swap(StellarSwapRequest(sell: sell, buy: buy)))
     }
 
-    /// A side menu row on Stellar: Home and Launch are its tabs, Spot the Earn tab's Swap side, Earn its Earn side,
-    /// and Portfolio Stellar's own, over the tabs. False for the rows both networks share (News, Get Help), which Monad's
-    /// handling opens as they are.
+    /// A side menu row: Home, Launch and Disperse are its tabs, Spot the Earn tab's Swap side, Earn its Earn side, and
+    /// Portfolio Stellar's own, over the tabs. A row the menu doesn't list (Monad's Perps and Moments) opens Home. False
+    /// for Get Help and News, which the app's own handling presents.
     func openOnStellar(_ item: MenuItem) -> Bool {
         switch item {
-        case .home: openStellar(.home)
+        case .home, .perps, .moments: openStellar(.home)
         case .spot: openStellarSwap()
         case .earn: openStellar(.earn(market: nil))
         case .launch: openStellar(.launch(token: nil))
+        case .disperse: openStellar(.disperse)
         case .portfolio: openStellar(.portfolio)
-        case .perps, .moments, .news, .help: return false
+        case .news, .help: return false
         }
         return true
     }
@@ -211,7 +192,7 @@ extension Router {
         switch item {
         case .spot: return stellarTradeMode == .swap
         case .earn: return stellarTradeMode == .earn
-        case .home, .perps, .launch, .moments, .news, .portfolio, .help: return true
+        case .home, .perps, .launch, .disperse, .moments, .news, .portfolio, .help: return true
         }
     }
 }

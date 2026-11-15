@@ -56,6 +56,34 @@ enum Motion {
 
     /// What catches a finger that takes hold again mid-settle: quick enough to read as one to one.
     static let grab = Animation.interactiveSpring(response: 0.15, dampingFraction: 0.9)
+
+    /// How fast a flick's momentum fades (UIScrollView's normal deceleration rate, per millisecond).
+    static let decelerationRate: CGFloat = 0.998
+
+    /// Where a flick at `velocity` (points per second) would carry something on its own momentum, from where it was
+    /// let go: v / 1000 · r / (1 − r). A release snaps to the target nearest that point.
+    static func projection(velocity: CGFloat, decelerationRate r: CGFloat = decelerationRate) -> CGFloat {
+        velocity / 1000 * r / (1 - r)
+    }
+
+    /// Of `targets`, the one nearest where a release at `position` with `velocity` would come to rest (`projection`).
+    static func nearest(_ targets: [CGFloat], from position: CGFloat, velocity: CGFloat) -> CGFloat? {
+        let rest = position + projection(velocity: velocity)
+        return targets.min { abs($0 - rest) < abs($1 - rest) }
+    }
+
+    /// A sheet's settle after a release (§2.5): a little bounce, since the gesture carried momentum (damping 0.8,
+    /// response 0.3), seeded with the finger's speed (`relativeVelocity`). A fade's timing with Reduce Motion.
+    static func sheet(velocity: Double = 0, reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.2)
+            : .interpolatingSpring(Spring(response: 0.3, dampingRatio: 0.8), initialVelocity: velocity)
+    }
+
+    /// Anything that moves without a gesture behind it (an entrance, a step changing): critically damped, no bounce
+    /// (damping 1, response 0.4). A fade's timing with Reduce Motion.
+    static func settle(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeOut(duration: 0.2) : .interpolatingSpring(Spring(response: 0.4, dampingRatio: 1))
+    }
 }
 
 /// Lets a view be swiped away toward one edge, by `Motion`'s rules: a row to the leading edge, a banner down. It

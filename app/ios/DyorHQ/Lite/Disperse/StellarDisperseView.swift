@@ -95,7 +95,7 @@ struct StellarDisperseView: View {
     private var editor: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.group) {
-                if AppNetwork.stellar.isTestnet { StellarNetworkLine().font(.footnote).foregroundStyle(.secondary) }
+                if StellarChain.isTestnet { StellarNetworkLine().font(.footnote).foregroundStyle(.secondary) }
                 tokenCard
                 recipientsCard
                 actions

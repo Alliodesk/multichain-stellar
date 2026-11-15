@@ -254,14 +254,11 @@ final class StellarPortfolioTests: XCTestCase {
         ]
         for (section, tab, mode) in expected {
             let router = Router()
-            router.network = .stellar
             router.stellarAvailable = true
-            router.stellarIsSetUp = { true }
             router.stellarTab = tab == .home ? .launch : .home
             router.stellarTradeMode = mode == .swap ? .earn : .swap
             router.presented = .portfolio
             router.open(section.menuItem)
-            XCTAssertEqual(router.network, .stellar, section.rawValue)
             XCTAssertEqual(router.stellarTab, tab, section.rawValue)
             if let mode { XCTAssertEqual(router.stellarTradeMode, mode, section.rawValue) }
             XCTAssertNil(router.presented, "\(section.rawValue): over the tabs, nothing else")
@@ -389,11 +386,11 @@ final class StellarPortfolioTests: XCTestCase {
         XCTAssertTrue(view.contains(".cardBackground()"))
         XCTAssertTrue(view.contains("try? await Task.sleep(for: .milliseconds(300))\n            router.open(section.menuItem)"),
                       "a header closes Portfolio, then opens its section")
-        var covers = URL(fileURLWithPath: #filePath)
-        for _ in 0..<3 { covers.deleteLastPathComponent() }
-        let appCovers = try String(contentsOf: covers.appending(path: "DyorHQ/Lite/AppCovers.swift"), encoding: .utf8)
-        XCTAssertTrue(appCovers.contains("if router.network == .stellar { StellarPortfolioView() } else { PortfolioView() }"),
-                      "Monad's Portfolio is Monad's, Stellar's on Stellar")
+        var shell = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { shell.deleteLastPathComponent() }
+        let root = try String(contentsOf: shell.appending(path: "DyorHQ/Lite/Shell/StellarAppRoot.swift"), encoding: .utf8)
+        XCTAssertTrue(root.contains("case .portfolio: StellarPortfolioView()"), "the app's Portfolio is Stellar's")
+        XCTAssertFalse(root.contains("PortfolioView()\n") && root.contains(" PortfolioView()"), "never Monad's")
     }
 
     func testPasteboardAndCoinValueRules() throws {

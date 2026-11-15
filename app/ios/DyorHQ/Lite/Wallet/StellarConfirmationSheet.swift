@@ -118,7 +118,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                         if let action { StellarBoundRows(action: action, store: store, named: named) }
                     }
                 } header: {
-                    if AppNetwork.stellar.isTestnet { StellarNetworkLine() }
+                    if StellarChain.isTestnet { StellarNetworkLine() }
                 } footer: {
                     if action != nil, !run.isDone {
                         Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
@@ -196,8 +196,8 @@ struct StellarConfirmationSheet<Details: View>: View {
             .interactiveDismissDisabled(run.isRunning)
         }
         .onDisappear { cleanUp() }
-        // A Moment link never tears a review down, running or not (RootView's link gate).
-        .holdsMomentLinks()
+        // A tapped banner never tears a review down, running or not (the Stellar root's gate).
+        .holdsTappedBanners()
         .presentationDetents([.medium, .large])
         // Opaque on purpose: the list fades under the footer, and a translucent sheet would show the presenting screen's
         // dark primary button through that fade.

@@ -104,6 +104,13 @@ def lite_code():
     return code
 
 
+def built_since(data, source):
+    """Whether the build that wrote `data` (or the object file compiled beside it) saw `source` as it is."""
+    since = source.stat().st_mtime
+    obj = data.with_suffix(".o")
+    return data.stat().st_mtime >= since or (obj.exists() and obj.stat().st_mtime >= since)
+
+
 def used_keys(derived):
     """{table: {key: where the Lite code uses it first}}, from the internal build's .stringsdata."""
     code = lite_code()
@@ -122,7 +129,9 @@ def used_keys(derived):
     used, stale = {}, []
     for source in sorted(sources.values()):
         where = source.relative_to(build23.ROOT)
-        fresh = [tables for data, tables in found.get(source, []) if data.stat().st_mtime >= source.stat().st_mtime]
+        # Xcode leaves a .stringsdata alone when a rebuild extracts the same strings: the object file compiled with it
+        # then says the source was built.
+        fresh = [tables for data, tables in found.get(source, []) if built_since(data, source)]
         if not fresh:
             stale.append(str(where))
             continue

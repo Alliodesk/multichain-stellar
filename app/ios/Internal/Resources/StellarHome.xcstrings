@@ -477,35 +477,6 @@
         }
       }
     },
-    "Switch to %@" : {
-      "comment" : "Stellar Home's balance card while DyorHQ on Stellar is paused: goes back to the Monad network. %@ is the network's name (Monad), never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiar a %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Passer à %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@로 전환"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到 %@"
-          }
-        }
-      }
-    },
     "Your Earn positions couldn't be read just now." : {
       "comment" : "Stellar Home, My Holdings' Earn tab before anything was read: what the account lends on Blend couldn't be read. A Retry button follows",
       "localizations" : {

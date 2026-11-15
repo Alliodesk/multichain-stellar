@@ -409,7 +409,7 @@ final class StellarHomeTests: XCTestCase {
         XCTAssertEqual(StellarFunding.grant("x"), "x", "an amount it can't read is shown as sent")
     }
 
-    /// DyorHQ pays the network fees, so an account with funds in another asset needs no XLM to use them: no card. Dust
+    /// DyorHQ covers every network fee, so an account with funds in another asset needs no XLM to use them: no card. Dust
     /// is no funds.
     func testOtherFundsWithoutXLMNeedNoXLMAndDustIsNoFunds() throws {
         let funded = try reading(try account(usdc: "52300000"))
