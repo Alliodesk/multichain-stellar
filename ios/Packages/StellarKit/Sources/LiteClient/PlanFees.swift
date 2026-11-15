@@ -70,7 +70,8 @@ public struct PlanFees: Equatable, Sendable {
     public init(plan: PlanView, pinned: PinnedContracts, estimates: StellarFees? = nil) throws {
         steps = try plan.steps.map { step in
             if step.xdr != nil { return try Self.step(step, pinned: pinned) }
-            if step.feePayer == "sponsor", step.sponsorReason != StellarSponsorReason.setup.rawValue {
+            let sponsored = step.feePayer == "sponsor"
+            if sponsored, step.sponsorReason != StellarSponsorReason.setup.rawValue {
                 // DyorHQ's word for a step it hasn't built, taken at a ceiling of 0: built with any fee of the user's,
                 // the runner refuses it (`PlanRunner.Failure.feeAboveConfirmed`), so the promise is free to believe.
                 return Step(id: step.id, stepKind: step.stepKind, maxFee: 0, built: false, payer: .dyorHQ(.networkFee), reserveDelta: max(0, step.reserveDelta ?? 0))
@@ -81,7 +82,10 @@ public struct PlanFees: Equatable, Sendable {
             guard ceiling <= pinned.feePolicy.maxFee else {
                 throw PlanRunner.Failure.refused(step: step.label, reason: Self.aboveCap)
             }
-            return Step(id: step.id, stepKind: step.stepKind, maxFee: ceiling, built: false, payer: .user, reserveDelta: max(0, step.reserveDelta ?? 0))
+            // An account's setup is the sponsor's own transaction: its ceiling is the sponsor's fee, and the runner signs
+            // it only if, once built, it is still the pinned sponsor's (the same payer as confirmed).
+            return Step(id: step.id, stepKind: step.stepKind, maxFee: ceiling, built: false, payer: sponsored ? .dyorHQ(.setup) : .user,
+                        reserveDelta: max(0, step.reserveDelta ?? 0))
         }
     }
 

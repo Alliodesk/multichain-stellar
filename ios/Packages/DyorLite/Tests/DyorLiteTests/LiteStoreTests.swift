@@ -74,10 +74,10 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(backend.signatures, 2)
     }
 
-    func testAPasskeyActionAsksThePasskeyPerStepAndNeverAppLock() async throws {
+    func testAPasskeyActionAsksThePasskeyOnceForItsWholePlanAndNeverAppLock() async throws {
         let (_, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
         _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
-        XCTAssertEqual(tally("passkey"), 2, "one passkey prompt per signed step")
+        XCTAssertEqual(tally("passkey"), 1, "one passkey prompt for the action, however many steps it signs")
         XCTAssertEqual(tally("appLock"), 0)
     }
 
@@ -142,10 +142,17 @@ final class LiteStoreTests: XCTestCase {
     func testAnActionIsPricedOnThePhone() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
         let action = try await swapAction(store)
-        XCTAssertEqual(action.fees.userMax, 410_000, "the steps' ceilings: Enable USDC, then the swap")
-        XCTAssertEqual(action.fees.newReserves, 1)
-        XCTAssertFalse(action.sponsorVerified, "nothing here says DyorHQ pays")
-        XCTAssertEqual(StellarFeeSummary(action.fees).value, .pricedAsSigned)
+        // Enable USDC, then the swap: DyorHQ pays both, so each is confirmed at 0 and holds nothing back.
+        XCTAssertEqual(action.fees.userMax, 0)
+        XCTAssertEqual(action.fees.newReserves, 0)
+        XCTAssertTrue(action.fees.paidByDyorHQ)
+        XCTAssertEqual(StellarFeeSummary(action.fees).value, .paidByDyorHQ)
+        // A plan as a server answered it before, each step the user's at its ceiling, is priced as such.
+        let before = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "trust", "Enable USDC", 10_000), ("s2", "swap_soroswap", "Swap", 400_000)], payer: "user").utf8))
+        let priced = try PlanFees(plan: before, pinned: .testnet)
+        XCTAssertEqual([priced.userMax, Int64(priced.newReserves)], [410_000, 1])
+        XCTAssertFalse(priced.sponsorVerified, "nothing there says DyorHQ pays")
+        XCTAssertEqual(StellarFeeSummary(priced).value, .pricedAsSigned)
         XCTAssertEqual(action.section, .spot)
         XCTAssertEqual(action.title(of: action.plan.steps[1]), action.titles["s2"])
         XCTAssertEqual(action.spends, ["XLM"], "what a shortfall on the network names")
@@ -214,8 +221,8 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(withdraw.plan.steps.map(withdraw.title(of:)), ["Enable Blend test USDC", "Withdraw 5 Blend test USDC from Earn"])
         XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [busdc: 50_000_000]), "the minimum, by contract, as without a name")
         _ = try await store.run(withdraw, reason: "Confirm Withdraw")
-        XCTAssertEqual(prompts("reason:Enable Blend test USDC"), 1, "the passkey prompt of each step")
-        XCTAssertEqual(prompts("reason:Withdraw 5 Blend test USDC from Earn"), 1)
+        XCTAssertEqual(prompts("reason:Enable Blend test USDC"), 1, "the action's one passkey prompt, named for its first step")
+        XCTAssertEqual(prompts("reason:Withdraw 5 Blend test USDC from Earn"), 0, "the second step signs with the same key")
         XCTAssertEqual(settled.map(\.body), ["5 Blend test USDC · Blend"], "the notification")
 
         let deposit = try await store.earnPlan(deposit: true, market: market, amount: 50_000_000, name: "Blend test USDC")
@@ -349,7 +356,7 @@ final class LiteStoreTests: XCTestCase {
 
     func testAStepAboveThePinnedCapIsRefusedBeforeTheReview() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
-        let plan = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "swap_soroswap", "Swap", 40_000_000)]).utf8))
+        let plan = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "swap_soroswap", "Swap", 40_000_000)], payer: "user").utf8))
         XCTAssertThrowsError(try store.prepare(plan, limits: [:], title: "Swap", section: .spot, reference: nil,
                                                summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1)))
     }
