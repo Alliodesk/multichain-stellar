@@ -52,7 +52,7 @@ optional in Swift.
     phone renews instead of silently getting less. The public view never checks the tester list and answers every
     valid G… alike.
   - **session**: the token is required: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`, `moments/mine`,
-    `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `plans/*`,
+    `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `disperse/*`, `plans/*`,
     `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, the `moments/*` writes, `media/*`,
     `bridge/*`). Without it: 401 `unauthorized`.
 
@@ -101,6 +101,8 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/account/faucet` | session | `{}` | `{hash}` | `account-faucet` | WP-10 |
 | `GET /v1/recipient/:address?asset=` *added* | session | | `Recipient` | `recipient` | WP-10 |
 | `POST /v1/send` | session | `SendRequest` | `PlanView` | `plan-send` | WP-10 |
+| `POST /v1/disperse/check` *added* | session | `DisperseCheckRequest` | `DisperseCheck` | `disperse-check` | B2 |
+| `POST /v1/disperse` *added* | session | `DisperseRequest` | `PlanView` | `plan-disperse` | B2 |
 | `POST /v1/plans/:plan/steps/:step/build` | session | `{}` | `PlanView` | `plan`, `plan.legacy` | WP-10 |
 | `POST /v1/tx/submit` | session | `{planId, stepId, signedXdr}` | `Submitted` | `tx-submit` | WP-10 |
 | `GET /v1/tx/:hash` | session | | `TxStatus` | `tx-status`, `tx-status.legacy` | WP-10 |
@@ -239,7 +241,7 @@ media base, the RPC and explorer links).
 | `explorer` *added* | string | StellarExpert's base. Informational: the phone builds links from its pinned network. |
 | `fees` *added* | `{payer, maxFee, maxInclusionPerOp, starterInnerFeeMax, starterSwap, fundingFloor}` | Stroops. `payer` is `user`; `starterSwap` is true only where DyorHQ sponsors one starter swap (mainnet). Informational: the phone enforces its pinned `feePolicy`. |
 | `faucet` *added* | `{amount}` or null | Friendbot's grant on testnet, in XLM ("10000"): one claim per address, ever. Null off testnet. |
-| `limits` *added* | `{momentMaxEditions, momentWindowSecs: [min, max], collectMax, launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes}` | What the server accepts. `launchName` is UTF-8 bytes. |
+| `limits` *added* | `{momentMaxEditions, momentWindowSecs: [min, max], collectMax, launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMax` (500) is the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
 | `pricing` *added* | `Pricing` | §8. |
 | `inviteRequired` *added* | boolean | Whether a first sign-in needs an invite code (§2): false on testnet, true on mainnet. Older servers send none and always ask for one. |
 | `privyWallets` *added* | boolean | Whether accounts that sign in with Privy (Apple, Google, an email code, a Privy passkey) may use Stellar: `LITE_PRIVY_WALLETS` on or off (testnet's default on, mainnet's off; any other value is off). Their phone makes its own Privy Stellar wallet and signs with it talking to Privy directly; the API is never in that path, and such an account signs in with SEP-53 like any other (§2). Older servers send none: no. |
@@ -259,7 +261,8 @@ media base, the RPC and explorer links).
   apply (`basis: default`, shipped in Swift too). An estimate is never above the policy's `maxFee`.
 - **Step kinds:** `payment`, `payment_token`, `trust`, `activate`, `restore`, `swap_sdex`, `swap_soroswap`,
   `swap_aquarius`, `blend_submit_deposit`, `blend_submit_withdraw`, `launch_create`, `launch_buy`, `launch_sell`,
-  `launch_graduate`, `launch_claim`, `moment_publish`, `moment_collect`, `token_approve`, `cctp_burn`.
+  `launch_graduate`, `launch_claim`, `moment_publish`, `moment_collect`, `token_approve`, `cctp_burn`, `disperse` (one
+  batch of a dispersal).
 
 ---
 
@@ -311,6 +314,26 @@ where it doesn't apply (XLM, a contract). An M… address: 400 `muxed_unsupporte
 bytes), `id` or `hash` (hex or base64). The intent carries `to` and `memo` (§6). Refusals: 409 `recipient_missing`
 (a non-XLM send to a missing account), 409 `recipient_no_trust`; today's servers answer 409 `recipient_inactive` and
 `recipient_cannot_receive` instead. A new account needs at least 1 XLM (400 `too_small`).
+
+**`POST /v1/disperse/check`** *added* `{asset, recipients: [address]}` → `{asset, recipients: [{address, kind, exists,
+trusts}]}`: each address as `GET /v1/recipient` answers it, in the order asked (1 to 500 addresses; an address listed
+twice is answered twice). Read from the ledger, 200 entries a call. An M… address anywhere in the list: 400
+`muxed_unsupported`; anything that isn't a G… or C…: 400 `bad_address`.
+
+**`POST /v1/disperse`** *added* `{asset, payouts: [{to, amount}]}` → `PlanView` of kind `disperse` (DESIGN-stellar-native
+§3). 1 to 500 payouts of one asset, amounts in base units, paid in the order given through the Disperse contract
+(`config.contracts.disperse`), which transfers from the user straight to each recipient. The plan has one step per 50
+payouts ("Send to 50 recipients (1 of 3)"), each all or nothing; a later step is built when the one before it
+confirmed. A step's intent carries `payouts` (its recipients and amounts, in order), spends exactly their total, and
+shows `{asset, total, count, batch, batches}`. The same address may be listed more than once and is paid each time;
+the user's own address is allowed. Refused before anything is built, with `detail.recipients` (the addresses, at most
+20) and `detail.count`: 400 `too_small` (XLM under 1 XLM as the first payout to an account that doesn't exist), 409
+`recipient_missing` and 409 `recipient_no_trust` (a classic asset to an account that doesn't exist, or without its
+trustline). Also: 400 `muxed_unsupported`, 400 `bad_payouts` (no payouts), 400 `too_many_payouts` (`detail.max`), 400
+`bad_amount`, 409 `not_enough_balance` (the total is above the user's balance of the asset: `detail.need`,
+`detail.balance`, `detail.assetCode`), the `not_enough_xlm*` refusals for XLM, and 503 `not_deployed` where the
+deployment has no Disperse contract. Measured on testnet (2026-11-15): a step of 50 emits 9,824 bytes of events for
+XLM and 12,624 for a classic asset (the limit is 16,384), and declares a fee under 0.03 XLM.
 
 ---
 
@@ -730,6 +753,8 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 400 `muxed_unsupported` | an M… recipient | Muxed (M…) addresses aren't supported. Use the G… address and the memo you were given. |
 | 409 `recipient_missing` | a non-XLM send to a missing account | This account doesn't exist yet, so it can't receive %@. |
 | 409 `recipient_no_trust` | the recipient hasn't enabled the asset | This account hasn't enabled %@, so it can't receive it. |
+| 409 `not_enough_balance` | a dispersal's total above the balance of its asset (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
+| 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
 | 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `moment.closed`, `moment.sold_out`, `moment.price_too_low`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / This Moment's collect window has closed. / This Moment is sold out. / The price is below the minimum (%@). / Enable %@ first. |
 | 429 `upload_budget` | the daily upload budget | You've uploaded a lot today. Try again tomorrow. |
 | 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |

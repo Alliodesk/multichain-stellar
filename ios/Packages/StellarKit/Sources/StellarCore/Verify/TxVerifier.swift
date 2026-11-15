@@ -26,6 +26,19 @@ public struct Intent: Codable, Equatable, Sendable {
     public let to: String?
     /// The memo the user typed or confirmed. Absent when the transaction carries none, and from older servers' intents.
     public let memo: Memo?
+    /// A dispersal's recipients as the user confirmed them, in order: the call's list and the transfers the user
+    /// authorizes must be exactly these. Absent from every other intent.
+    public let payouts: [Payout]?
+
+    /// One recipient of a dispersal: its address (G… or C…) and what it receives, in base units as a decimal string.
+    public struct Payout: Codable, Equatable, Sendable {
+        public let to: String
+        public let amount: String
+        public init(to: String, amount: String) {
+            self.to = to
+            self.amount = amount
+        }
+    }
 
     /// A transaction memo as the user confirmed it.
     public struct Memo: Codable, Equatable, Sendable {
@@ -38,7 +51,7 @@ public struct Intent: Codable, Equatable, Sendable {
         }
     }
 
-    public init(kind: String, summary: String, spend: [String: String], receive: [String: String]? = nil, calls: [Call]? = nil, ops: [String]? = nil, trust: [String]? = nil, display: [String: StellarJSON]? = nil, to: String? = nil, memo: Memo? = nil) {
+    public init(kind: String, summary: String, spend: [String: String], receive: [String: String]? = nil, calls: [Call]? = nil, ops: [String]? = nil, trust: [String]? = nil, display: [String: StellarJSON]? = nil, to: String? = nil, memo: Memo? = nil, payouts: [Payout]? = nil) {
         self.kind = kind
         self.summary = summary
         self.spend = spend
@@ -49,6 +62,7 @@ public struct Intent: Codable, Equatable, Sendable {
         self.display = display
         self.to = to
         self.memo = memo
+        self.payouts = payouts
     }
 }
 
@@ -123,6 +137,10 @@ public enum StellarSponsorReason: String, Equatable, Sendable {
 /// bound, to the launchpad, and the creator-fee recipient, exemptions, creator fee and sharing are the ones the intent
 /// shows (a Moment's price, allocation and window likewise); refunds, collects and claims act for the user; a call
 /// anyone may make carries none of the user's authorization.
+///
+/// Disperse (docs/DESIGN-stellar-native.md §3.4): a call to the pinned Disperse contract is judged by its own rule. It
+/// pays for the user, the payouts are the ones the user confirmed, in order, and the user's authorization holds exactly
+/// one transfer of the token per payout, to that payout's address, of that payout's amount.
 public struct TxVerifier {
     public let user: String
     public let pinned: PinnedContracts
@@ -169,6 +187,10 @@ public struct TxVerifier {
     static let momentSettings = "The Moment's price, allocation or window is not the one shown."
     /// v1's launch or publish once v2 is pinned: their rules bind none of what v2's do (recipient, settings, minimum).
     static let v1Closed = "This generation no longer takes new launches or Moments."
+    /// A dispersal whose list is not, payout for payout, the one the intent carries.
+    static let payouts = "The payouts are not the ones you confirmed."
+    /// A dispersal whose authorization is not exactly one transfer of the token per payout, in the list's order.
+    static let payoutAuth = "The transaction doesn't authorize exactly one transfer per payout."
 
     public init(
         user: String,
@@ -410,10 +432,11 @@ extension TxVerifier {
     /// written from the contract's own signature: contracts/launchpad and contracts/moments (the deployed v1 WASMs),
     /// contracts/launchpad-v2, contracts/launch-token-v2, contracts/moments-v2 and contracts/lp-locker (v2), the
     /// Soroswap and Aquarius routers' published ABIs, Blend's pool, Circle's TokenMessengerMinter and SEP-41. A function
-    /// without a rule is not signed. v2's singletons have their own rules, every other contract v1's. Same order of
-    /// checks as verify.ts's rule tables.
+    /// without a rule is not signed. The pinned Disperse and v2's singletons have their own rules, every other contract
+    /// v1's. Same order of checks as verify.ts's rule tables.
     func checkCall(_ call: InvokeContractArgs, intent: Intent, allowed: Set<String>, listed: Set<String>, auth: [AuthorizationEntry], v2: V2Pins?) throws {
         let rules = CallRules(verifier: self, call: call, intent: intent, auth: auth, listed: listed)
+        if let disperse = pinned.contracts("disperse").first, call.contract.string == disperse { return try rules.disperse() }
         if let v2, let contract = call.contract.string {
             if contract == v2.launchpad { return try rules.launchpadV2(v2) }
             if contract == v2.moments { return try rules.momentsV2(v2) }
@@ -482,6 +505,8 @@ extension TxVerifier {
         "policy", "external_base", "nft_wasm_hash", "coin_wasm_hash", "graduator", "executor", "locker", "durations", "harvest_bps",
         "harvest_creator_bps",
     ]
+    /// contracts/disperse/src/lib.rs Payout.
+    static let payoutFields = ["to", "amount"]
 
     /// A contract struct's fields by name, compared as bytes (Swift's `==` on text would also match another Unicode
     /// normalization of a name).
@@ -856,6 +881,50 @@ extension TxVerifier {
             default:
                 throw fail("Function \(call.function) is not on the allowlist.")
             }
+        }
+
+        // ------------------------------------------------------------------------------------------ disperse
+
+        /// Disperse's function (contracts/disperse/src/lib.rs): disperse(from, token, payouts: Vec<Payout{to, amount}>).
+        /// The user pays the payouts they confirmed, in order, and authorizes exactly one transfer of the token per
+        /// payout, to its address and of its amount, with nothing beneath it.
+        func disperse() throws {
+            guard call.function == "disperse" else { throw fail("Function \(call.function) is not on the allowlist.") }
+            try arity(3)
+            try actsForUser(0)
+            let token = try address(1)
+            guard case let .vec(list?) = args[2], !list.isEmpty else { throw fail(TxVerifier.arguments) }
+            var payouts: [(to: String, amount: Int64)] = []
+            for item in list {
+                guard let p = Fields(item, TxVerifier.payoutFields), let to = p["to"]?.addressString, let amount = p["amount"]?.amount, amount > 0 else {
+                    throw fail(TxVerifier.arguments)
+                }
+                payouts.append((to, amount))
+            }
+            guard let confirmed = intent.payouts, confirmed.count == payouts.count else { throw fail(TxVerifier.payouts) }
+            // The total, or nil once it is past Int64: above anything an intent can declare.
+            var total: Int64? = 0
+            for (p, want) in zip(payouts, confirmed) {
+                guard want.to.utf8.elementsEqual(p.to.utf8), TxVerifier.units(want.amount) == p.amount else { throw fail(TxVerifier.payouts) }
+                if let sum = total {
+                    let (next, overflow) = sum.addingReportingOverflow(p.amount)
+                    total = overflow ? nil : next
+                }
+            }
+            // The call's own authorization, once, and beneath it one transfer per payout and nothing else.
+            let own = auth.filter { $0.rootInvocation.function == .contractFn(call) }
+            guard own.count == 1, own[0].rootInvocation.subInvocations.count == payouts.count else { throw fail(TxVerifier.payoutAuth) }
+            for (sub, p) in zip(own[0].rootInvocation.subInvocations, payouts) {
+                guard case let .contractFn(c) = sub.function, sub.subInvocations.isEmpty, c.contract.string == token, c.function == "transfer",
+                      c.args.count == 3, c.args[0].addressString == user, c.args[1].addressString == p.to, c.args[2].amount == p.amount else {
+                    throw fail(TxVerifier.payoutAuth)
+                }
+            }
+            guard let total else {
+                guard intent.spend[token] != nil else { throw fail("The transaction spends an asset this action doesn't declare (\(token)).") }
+                throw fail("The transaction spends more than this action declares (\(token)).")
+            }
+            try declares(token, total)
         }
 
         // ------------------------------------------------------------------------------------------ lp-locker

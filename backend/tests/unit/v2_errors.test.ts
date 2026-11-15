@@ -378,6 +378,7 @@ Deno.test("a v2 deployment pins its roles, runtime WASM hashes, both duration se
     "lpLocker",
     "execSoroswap",
     "momentsGraduator",
+    "disperse",
     ...V1_ROLES.slice(2),
   ]);
   assertEquals([allow.launchpadV2, allow.lpLocker, allow.execSoroswap, allow.momentsGraduator], [

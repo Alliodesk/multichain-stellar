@@ -12,6 +12,7 @@ import "../_shared/launchpad.ts";
 import "../_shared/moments.ts";
 import "../_shared/moments_v2.ts";
 import "../_shared/bridge.ts";
+import "../_shared/disperse.ts";
 import { sql } from "../_shared/db.ts";
 import { env } from "../_shared/env.ts";
 import { amountArg, ApiError, bad, clientIp, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, rateLimit, readJson, Router } from "../_shared/http.ts";
@@ -37,6 +38,7 @@ import * as assets from "./routes/assets.ts";
 import * as auth from "./routes/auth.ts";
 import * as bridge from "./routes/bridge.ts";
 import * as config from "./routes/config.ts";
+import * as disperse from "./routes/disperse.ts";
 import * as earn from "./routes/earn.ts";
 import * as fees from "./routes/fees.ts";
 import * as holdings from "./routes/holdings.ts";
@@ -256,7 +258,7 @@ export class LiteRouter extends Router {
 
 // ------------------------------------------------------------------------------------------------ the API
 
-const MODULES = [auth, config, fees, account, plans, swap, markets, assets, launches, earn, moments, contractsV2, bridge, holdings, portfolio, activity];
+const MODULES = [auth, config, fees, account, disperse, plans, swap, markets, assets, launches, earn, moments, contractsV2, bridge, holdings, portfolio, activity];
 
 export const router = new LiteRouter().before(guard);
 for (const m of MODULES) m.register(router);

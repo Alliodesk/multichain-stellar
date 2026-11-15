@@ -237,6 +237,8 @@ export const ROUTE_REQUESTS: RouteRequest[] = [
   { name: "account-trust-native", method: "POST", path: "/v1/account/trust", body: { asset: "XLM" }, auth: true },
   { name: "account-faucet-used", method: "POST", path: "/v1/account/faucet", auth: true },
   { name: "send-bad-memo-type", method: "POST", path: "/v1/send", body: { asset: "XLM", to: OTHER.publicKey(), amount: "10000000", memo: "x", memoType: "emoji" }, auth: true },
+  { name: "disperse-check-bad-address", method: "POST", path: "/v1/disperse/check", body: { asset: "XLM", recipients: [OTHER.publicKey(), "not-an-address"] }, auth: true },
+  { name: "disperse-not-deployed", method: "POST", path: "/v1/disperse", body: { asset: "XLM", payouts: [{ to: OTHER.publicKey(), amount: "10000000" }] }, auth: true },
   { name: "plan-build-unknown", method: "POST", path: "/v1/plans/nope/steps/s1/build", auth: true },
   { name: "tx-submit-unknown-plan", method: "POST", path: "/v1/tx/submit", body: { planId: "nope", stepId: "s1", signedXdr: "AAAA" }, auth: true },
   { name: "tx-status-unknown", method: "GET", path: "/v1/tx/nope", auth: true },

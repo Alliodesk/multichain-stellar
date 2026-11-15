@@ -54,6 +54,8 @@ private struct VerifierVector: Decodable {
     let monadDomain: UInt32
     let feePolicy: Fees
     let v2: V2?
+    /// The pinned Disperse contract (PinnedContracts' `disperse` role); nil where there is none.
+    let disperse: String?
     let runtime: [String: String]?
     let now: Double
     let step: Step?
@@ -65,6 +67,7 @@ private struct VerifierVector: Decodable {
     func pinned(withV2: Bool = true) throws -> PinnedContracts {
         let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, starterInnerFeeMax: Int64(feePolicy.starterInnerFeeMax)!)
         var roles = ["all": allowed]
+        if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
             return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)
         }

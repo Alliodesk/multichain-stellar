@@ -303,6 +303,9 @@ export interface DeploymentV2 {
     execSoroswap: string;
     execAquarius: string | null;
     momentsGraduator: string;
+    /** Disperse (docs/DESIGN-stellar-native.md §3.2), where the deployment has one: it has no admin and no state, so
+     *  it is deployed on its own, after the rest. Null until then, and the Disperse routes answer not_deployed. */
+    disperse: string | null;
   };
   /** testnet-qa only (decision O3): the failing venue and the failing Moments stack, which the indexer watches and the
    *  e2e calls directly. Never in contractAllowlist and never pinned in the app (findings F4, F5). Null elsewhere. */
@@ -358,7 +361,7 @@ export function parseDeploymentV2(id: string, raw: Record<string, unknown>): Dep
   const qaDeployment = deployment === QA;
 
   const contracts = object(raw.contracts, "contracts");
-  const known = [...SINGLETON_KEYS, "execAquarius", ...QA_CONTRACTS] as string[];
+  const known = [...SINGLETON_KEYS, "execAquarius", "disperse", ...QA_CONTRACTS] as string[];
   const unknown = Object.keys(contracts).filter((k) => !known.includes(k));
   if (unknown.length) fail(`contracts: unknown ${unknown.join(", ")}`);
   const contract = (k: string): string => {
@@ -374,6 +377,7 @@ export function parseDeploymentV2(id: string, raw: Record<string, unknown>): Dep
     fail(`contracts.execAquarius must be there exactly when aquarius.enabled is true`);
   }
   const execAquarius = aquarius.enabled ? contract("execAquarius") : null;
+  const disperse = "disperse" in contracts ? contract("disperse") : null;
   const qaThere = QA_CONTRACTS.filter((k) => k in contracts);
   if (!qaDeployment && qaThere.length) fail(`${qaThere.join(", ")}: testnet-qa only (decision O3, finding F4)`);
   if (qaDeployment && qaThere.length !== QA_CONTRACTS.length) fail(`testnet-qa needs ${QA_CONTRACTS.join(", ")} (finding F5)`);
@@ -382,6 +386,7 @@ export function parseDeploymentV2(id: string, raw: Record<string, unknown>): Dep
   const hashes = object(raw.wasmHashes, "wasmHashes");
   const needHashes = ["launchpadV2", "launchTokenV2", "execSoroswap", "lpLocker", "momentsV2", "momentNft", "momentCoin", "momentsGraduator"];
   if (execAquarius) needHashes.push("execAquarius");
+  if (disperse) needHashes.push("disperse");
   if (qaDeployment) needHashes.push("qaExecFail");
   for (const k of needHashes) {
     if (typeof hashes[k] !== "string" || !WASM_HASH.test(hashes[k] as string)) fail(`wasmHashes.${k} must be a sha256 in hex`);
@@ -446,7 +451,7 @@ export function parseDeploymentV2(id: string, raw: Record<string, unknown>): Dep
     deployment,
     network: "testnet",
     saltGeneration: whole(raw.generation, "generation", 1),
-    contracts: { ...singletons, execAquarius },
+    contracts: { ...singletons, execAquarius, disperse },
     qa,
     qaAsset: qaAsset ? { code: qaAsset.code as string, issuer: qaAsset.issuer as string, sac: qaAsset.sac as string } : null,
     wasmHashes,

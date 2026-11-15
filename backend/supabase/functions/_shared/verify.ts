@@ -18,6 +18,10 @@
 // Moment's price, allocation and window likewise); refunds, collects and claims act for the user; a call anyone may
 // make carries none of the user's authorization.
 //
+// Disperse (docs/DESIGN-stellar-native.md §3.4): a call to the pinned Disperse contract is judged by its own rule. It
+// pays for the user, the payouts are the ones the user confirmed, in order, and the user's authorization holds exactly
+// one transfer of the token per payout, to that payout's address, of that payout's amount.
+//
 // Both verifiers judge the same vectors (backend/tests/vectors/gen-vectors.ts) and give the same reasons: the Swift
 // one's are these with a capital letter and a full stop.
 import { Address, Asset, scValToNative, Transaction, xdr } from "@stellar/stellar-sdk";
@@ -52,6 +56,9 @@ export interface Intent {
   to?: string;
   /** The memo the user typed or confirmed; the transaction carries exactly this one, or none when it is absent. */
   memo?: { type: "text" | "id" | "hash"; value: string };
+  /** A dispersal's recipients as the user confirmed them, in order: each address (G… or C…) and what it receives, in
+   *  base units. The call's list and the transfers the user authorizes must be exactly these. */
+  payouts?: { to: string; amount: string }[];
 }
 
 /** The network's fee caps, in stroops (networks.ts FeePolicy; the app pins the same three values). */
@@ -123,6 +130,9 @@ export interface VerifyContext {
   /** Contracts v2 created at runtime, each with the WASM hash (hex) the chain says it runs. One counts as allowlisted
    *  only when that hash is one of v2's pinned runtime hashes. */
   runtimeContracts?: Record<string, string>;
+  /** The pinned Disperse contract; the network's (env.network.contracts.disperse) when absent, null where there is
+   *  none. A call to it is judged by Disperse's own rule. */
+  disperse?: string | null;
 }
 
 /** The token-spend functions (SEP-41 and the SAC), with the position of the account the tokens leave, of the amount,
@@ -165,6 +175,10 @@ const LAUNCH_SETTINGS = "the launch settings are not the ones shown";
 const MOMENT_SETTINGS = "the Moment's price, allocation or window is not the one shown";
 /** v1's launch or publish once v2 is pinned: their rules bind none of what v2's do (recipient, settings, minimum). */
 const V1_CLOSED = "this generation no longer takes new launches or Moments";
+/** A dispersal whose list is not, payout for payout, the one the intent carries. */
+const PAYOUTS = "the payouts are not the ones you confirmed";
+/** A dispersal whose authorization is not exactly one transfer of the token per payout, in the list's order. */
+const PAYOUT_AUTH = "the transaction doesn't authorize exactly one transfer per payout";
 
 // Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs, contracts/moments-v2,
 // contracts/common/src/types.rs). A struct is read only when it has exactly these fields.
@@ -176,6 +190,8 @@ const LAUNCH_TERMS_FIELDS = [
 const VENUE_INFO = ["id", "kind", "executor", "params", "enabled"];
 const PUBLISH_PARAMS = ["name", "symbol", "metadata_uri", "media_hash", "place", "date", "price", "creator_alloc_bps", "window_secs", "nonce"];
 const MOMENTS_TERMS_FIELDS = ["policy", "external_base", "nft_wasm_hash", "coin_wasm_hash", "graduator", "executor", "locker", "durations", "harvest_bps", "harvest_creator_bps"];
+/** contracts/disperse/src/lib.rs Payout. */
+const PAYOUT_FIELDS = ["to", "amount"];
 
 export class VerifyError extends Error {}
 
@@ -685,8 +701,58 @@ const LOCKER_RULES: Record<string, CallRule> = {
   harvest: byAnyone,
 };
 
-/** The rules a call to `contract` is judged by: v2's singletons have their own, every other contract v1's. */
-function rulesFor(contract: string, v2: V2Pins | null): Record<string, CallRule> {
+/** Disperse's function (contracts/disperse/src/lib.rs). */
+const DISPERSE_RULES: Record<string, CallRule> = {
+  // disperse(from, token, payouts: Vec<Payout{to, amount}>): the user pays the payouts they confirmed, in order, and
+  // authorizes exactly one transfer of the token per payout, to its address and of its amount, with nothing beneath it.
+  disperse: (args, rc) => {
+    arity(args, 3);
+    actsFor(rc, args[0]);
+    const token = anAddress(args[1]);
+    const list = vecOf(args[2]);
+    if (!list || list.length === 0) fail(ARGUMENTS);
+    const payouts: { to: string; amount: bigint }[] = [];
+    for (const item of list) {
+      const p = structOf(item, PAYOUT_FIELDS);
+      const to = addrOf(p?.get("to"));
+      const amount = intOf(p?.get("amount"));
+      if (!p || to === null || amount === null || amount <= 0n) fail(ARGUMENTS);
+      payouts.push({ to, amount });
+    }
+    const confirmed = rc.intent.payouts;
+    if (!Array.isArray(confirmed) || confirmed.length !== payouts.length) fail(PAYOUTS);
+    let total = 0n;
+    payouts.forEach((p, i) => {
+      const want = confirmed[i];
+      if (!want || typeof want.to !== "string" || want.to !== p.to || units(want.amount) !== p.amount) fail(PAYOUTS);
+      total += p.amount;
+    });
+    // The call's own authorization, once, and beneath it one transfer per payout and nothing else.
+    const call = rc.call.toXDR("base64");
+    const own = rc.auth.filter((entry) => {
+      const root = entry.rootInvocation().function();
+      return root.switch() === xdr.SorobanAuthorizedFunctionType.sorobanAuthorizedFunctionTypeContractFn() && root.contractFn().toXDR("base64") === call;
+    });
+    if (own.length !== 1) fail(PAYOUT_AUTH);
+    const subs = own[0].rootInvocation().subInvocations();
+    if (subs.length !== payouts.length) fail(PAYOUT_AUTH);
+    subs.forEach((sub, i) => {
+      const f = sub.function();
+      if (f.switch() !== xdr.SorobanAuthorizedFunctionType.sorobanAuthorizedFunctionTypeContractFn() || sub.subInvocations().length !== 0) fail(PAYOUT_AUTH);
+      const c = f.contractFn();
+      const a = c.args();
+      const same = scAddressString(c.contractAddress()) === token && c.functionName().toString() === "transfer" && a.length === 3 &&
+        addrOf(a[0]) === rc.user && addrOf(a[1]) === payouts[i].to && intOf(a[2]) === payouts[i].amount;
+      if (!same) fail(PAYOUT_AUTH);
+    });
+    declares(rc, token, total);
+  },
+};
+
+/** The rules a call to `contract` is judged by: the pinned Disperse and v2's singletons have their own, every other
+ *  contract v1's. */
+function rulesFor(contract: string, v2: V2Pins | null, disperse: string | null): Record<string, CallRule> {
+  if (disperse && contract === disperse) return DISPERSE_RULES;
   if (v2 && contract === v2.launchpad) return LAUNCHPAD_V2_RULES;
   if (v2 && contract === v2.moments) return MOMENTS_V2_RULES;
   if (v2 && contract === v2.locker) return LOCKER_RULES;
@@ -820,6 +886,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
   const allowedOps = new Set(intent.ops ?? []);
   const allowedCalls = intent.calls ?? [];
   const v2 = ctx.v2 !== undefined ? ctx.v2 : v2PinsOf(env.network);
+  const disperse = ctx.disperse !== undefined ? ctx.disperse : env.network.contracts.disperse;
   // A contract v2 created at runtime counts only when the WASM it runs is one of the pinned runtime hashes.
   const runtimeHashes = new Set(v2 ? Object.values(v2.runtimeWasmHashes).filter(Boolean) : []);
   const runtime = ctx.runtimeContracts ?? {};
@@ -892,7 +959,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
         const name = ic.functionName().toString();
         if (!allowed(contract)) fail(`contract ${contract} is not on the allowlist`);
         if (!allowedCalls.some((c) => c.contract === contract && c.fn === name)) fail(`call ${name} is not part of this action`);
-        const rules = rulesFor(contract, v2);
+        const rules = rulesFor(contract, v2, disperse);
         if (!Object.hasOwn(rules, name)) fail(`function ${name} is not on the allowlist`);
         const auth = (op.auth ?? []) as xdr.SorobanAuthorizationEntry[];
         const rc: RuleContext = { ...base, listed: allowed, contract, call: ic, auth };

@@ -5,7 +5,7 @@
 //   with a fee payer, who pays (verifyFeePayer);
 // - key derivation, SEP-53, StrKey and SAC id vectors.
 // Every vector carries the pins it was judged with (the contracts, v2's roles, runtime WASM hashes, durations and
-// launch-fee bound, the fee caps), the runtime contracts the phone read with their WASM hashes, and what stellar-sdk
+// launch-fee bound, the pinned Disperse, the fee caps), the runtime contracts the phone read with their WASM hashes, and what stellar-sdk
 // decoded (source, fee, memo, …), so the Swift decoder is checked too. The synthetic v2 vectors are judged against a
 // fixture deployment (V2_FIXTURE, the shape of deploy-contracts-v2.ts's deploymentRecord()), never the owner's file,
 // so a redeploy changes none of them; the real ones against LITE_DEPLOYMENT's.
@@ -72,6 +72,8 @@ interface Vector {
   feePolicy: { maxFee: string; maxInclusionPerOp: string; starterInnerFeeMax: string };
   /** v2's pins; null where v2 isn't deployed. */
   v2: VectorV2 | null;
+  /** The pinned Disperse contract (PinnedContracts' `disperse` role); null where there is none. */
+  disperse: string | null;
   /** Contracts v2 created at runtime, with the WASM hash the phone read for each from the chain. */
   runtime: Record<string, string>;
   now: number;
@@ -146,10 +148,11 @@ function decodedOf(tx: Transaction): Vector["decoded"] {
   };
 }
 
-/** What a vector is judged against: the contracts the app pins, and v2's pins. */
+/** What a vector is judged against: the contracts the app pins, v2's pins and the pinned Disperse. */
 interface Pins {
   allowed: string[];
   v2: VectorV2 | null;
+  disperse: string | null;
 }
 
 /** `net`'s pins as the app has them: contractAllowlist's roles (never testnet-qa's test contracts, finding F4) and v2's
@@ -166,6 +169,7 @@ function pinsOf(net: NetworkConfig): Pins {
         maxLaunchFeeStroops: net.maxLaunchFeeStroops.toString(),
       }
       : null,
+    disperse: net.contracts.disperse,
   };
 }
 
@@ -197,6 +201,7 @@ function judge(j: Judged): Vector {
     monadDomain: MONAD_DOMAIN,
     v2: v2 ? v2Pins(v2, BigInt(v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: runtime,
+    disperse: j.pins.disperse,
   };
   let expect: Vector["expect"];
   try {
@@ -224,6 +229,7 @@ function judge(j: Judged): Vector {
     monadDomain: MONAD_DOMAIN,
     feePolicy: { maxFee: FEES.maxFee.toString(), maxInclusionPerOp: FEES.maxInclusionPerOp.toString(), starterInnerFeeMax: FEES.starterInnerFeeMax.toString() },
     v2,
+    disperse: j.pins.disperse,
     runtime,
     now: j.now,
     ...(j.step ? { step: j.step } : {}),
@@ -668,8 +674,9 @@ const V2_FIXTURE = parseDeploymentV2("testnet-v2", {
   name: "testnet-v2",
   generation: 1,
   deployer: Keypair.fromRawEd25519Seed(Buffer.alloc(32, 11)).publicKey(),
-  contracts: { launchpadV2: fixed(0x41), momentsV2: fixed(0x42), lpLocker: fixed(0x43), execSoroswap: fixed(0x44), momentsGraduator: fixed(0x45) },
+  contracts: { launchpadV2: fixed(0x41), momentsV2: fixed(0x42), lpLocker: fixed(0x43), execSoroswap: fixed(0x44), momentsGraduator: fixed(0x45), disperse: fixed(0x4d) },
   wasmHashes: {
+    disperse: "b6".repeat(32),
     launchpadV2: "b1".repeat(32),
     launchTokenV2: "a1".repeat(32),
     execSoroswap: "b2".repeat(32),
@@ -978,7 +985,121 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
 
 for (const [name, t, intent, extra] of syn) {
   const { v1Only, ...rest } = extra ?? {};
-  vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: v1Only ? { allowed: SYNTHETIC.allowed, v2: null } : SYNTHETIC, now: NOW, ...rest }));
+  vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: v1Only ? { ...SYNTHETIC, v2: null } : SYNTHETIC, now: NOW, ...rest }));
+}
+
+// ------------------------------------------------------------------------------------------------ Disperse
+// docs/DESIGN-stellar-native.md §3.4, judged against the fixture's pinned Disperse: disperse(from, token, payouts) pays
+// for the user, its list is the intent's payouts in order, and the user's authorization holds exactly one transfer of
+// the token per payout, to its address and of its amount, with nothing else beneath the call.
+{
+  const DISPERSE = SYNTHETIC.disperse!;
+  const HOLDER = fixed(0x4e); // a contract that receives
+  type Row = [to: string, amount: bigint];
+  const rows: Row[] = [[friend, 100n], [third, 250n], [HOLDER, 50n]];
+  const struct = (fields: Record<string, xdr.ScVal>) =>
+    xdr.ScVal.scvMap(Object.keys(fields).sort().map((k) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(k), val: fields[k] })));
+  const payout = ([to, amount]: Row) => struct({ to: addr(to), amount: i128(amount) });
+  const dcall = (list: xdr.ScVal[], o: { from?: string; token?: string; contract?: string; fn?: string; more?: xdr.ScVal[] } = {}) =>
+    call(o.contract ?? DISPERSE, o.fn ?? "disperse", [addr(o.from ?? user), addr(o.token ?? USDC), xdr.ScVal.scvVec(list), ...(o.more ?? [])]);
+  const pulls = (list: Row[], token = USDC) => list.map(([to, amount]) => pull(token, to, amount));
+  const sum = (list: Row[]) => list.reduce((n, [, amount]) => n + amount, 0n);
+  const dIntent = (list: Row[] | null = rows, o: { token?: string; spend?: bigint; contract?: string } = {}): Intent => ({
+    ...callIntent("disperse", o.contract ?? DISPERSE, "disperse", { [o.token ?? USDC]: (o.spend ?? sum(list ?? rows)).toString() }),
+    ...(list ? { payouts: list.map(([to, amount]) => ({ to, amount: amount.toString() })) } : {}),
+  });
+  /** The call for `list`, authorized with `subs` beneath it (the transfers of `list` unless given). */
+  const dtx = (list: Row[] = rows, subs: xdr.SorobanAuthorizedInvocation[] = pulls(list)) => tx([invoke(dcall(list.map(payout)), subs)]);
+  const crowd: Row[] = Array.from({ length: 50 }, (_, i) => [Keypair.fromRawEd25519Seed(Buffer.alloc(32, 100 + i)).publicKey(), BigInt(1_000 + i)]);
+  const muxedFriend = new MuxedAccount(new Account(friend, "0"), "7").accountId();
+  const unpinned: Pins = { ...SYNTHETIC, allowed: SYNTHETIC.allowed.filter((a) => a !== DISPERSE), disperse: null };
+  const cases: Synthetic[] = [
+    ["disperse ok", dtx(), dIntent()],
+    ["disperse of XLM ok", tx([invoke(dcall(rows.map(payout), { token: XLM }), pulls(rows, XLM))]), dIntent(rows, { token: XLM })],
+    ["disperse of a token the intent spends ok", tx([invoke(dcall(rows.map(payout), { token: TOKEN }), pulls(rows, TOKEN))]), dIntent(rows, { token: TOKEN })],
+    ["disperse of 50 payouts ok", dtx(crowd), dIntent(crowd)],
+    ["disperse to the same address twice ok", dtx([[friend, 5n], [friend, 7n]]), dIntent([[friend, 5n], [friend, 7n]])],
+    ["disperse within a larger declared spend ok", dtx(), dIntent(rows, { spend: 1_000n })],
+
+    // The call.
+    ["disperse for another account", tx([invoke(dcall(rows.map(payout), { from: third }), pulls(rows))]), dIntent()],
+    ["disperse with an extra argument", tx([invoke(dcall(rows.map(payout), { more: [u32(1)] }), pulls(rows))]), dIntent()],
+    ["disperse with an empty list", dtx([]), dIntent([])],
+    ["disperse with a zero amount", dtx([[friend, 0n]]), dIntent([[friend, 0n]])],
+    ["disperse with a negative amount", dtx([[friend, -5n]], []), { ...dIntent([[friend, 5n]]), payouts: [{ to: friend, amount: "-5" }] }],
+    ["disperse to a muxed address", tx([invoke(dcall([struct({ to: addr(muxedFriend), amount: i128(100n) })]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
+    ["disperse with a payout that has another field", tx([invoke(dcall([struct({ to: addr(friend), amount: i128(100n), memo: u64(7n) })]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
+    ["disperse with a payout that is not a struct", tx([invoke(dcall([xdr.ScVal.scvVec([addr(friend), i128(100n)])]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
+    ["disperse with an amount that is not a number", tx([invoke(dcall([struct({ to: addr(friend), amount: str("100") })]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
+
+    // The list is the one the user confirmed, payout for payout, in order.
+    ["disperse with a payout to another address", dtx([[friend, 100n], [EVIL, 250n], [HOLDER, 50n]]), dIntent()],
+    ["disperse with a payout of another amount", dtx([[friend, 100n], [third, 251n], [HOLDER, 49n]]), dIntent()],
+    ["disperse with a payout more than confirmed", dtx([...rows, [EVIL, 1n]]), dIntent(rows, { spend: 401n })],
+    ["disperse with a payout fewer than confirmed", dtx(rows.slice(0, 2)), dIntent()],
+    ["disperse with the payouts in another order", dtx([rows[1], rows[0], rows[2]]), dIntent()],
+    ["disperse without confirmed payouts", dtx(), dIntent(null)],
+    ["disperse with a confirmed amount that is not a whole number", dtx(), { ...dIntent(), payouts: [{ to: friend, amount: "100.0" }, { to: third, amount: "250" }, { to: HOLDER, amount: "50" }] }],
+
+    // The authorization: one transfer of the token per payout, in order, and nothing else beneath the call.
+    ["disperse whose authorization pays another address", dtx(rows, pulls([[friend, 100n], [EVIL, 250n], [HOLDER, 50n]])), dIntent()],
+    ["disperse whose authorization pays another amount", dtx(rows, pulls([[friend, 100n], [third, 249n], [HOLDER, 50n]])), dIntent()],
+    ["disperse whose authorization moves another token", dtx(rows, [...pulls(rows.slice(0, 2)), pull(XLM, HOLDER, 50n)]), { ...dIntent(), spend: { [USDC]: "400", [XLM]: "50" } }],
+    ["disperse whose authorization has a transfer more", dtx(rows, [...pulls(rows), pull(USDC, EVIL, 1n)]), dIntent(rows, { spend: 401n })],
+    ["disperse whose authorization has a transfer fewer", dtx(rows, pulls(rows.slice(0, 2))), dIntent()],
+    ["disperse whose authorization has the transfers in another order", dtx(rows, pulls([rows[1], rows[0], rows[2]])), dIntent()],
+    [
+      "disperse whose authorization nests a transfer under a transfer",
+      dtx(rows, [inv(call(USDC, "transfer", [addr(user), addr(friend), i128(100n)]), [pull(USDC, third, 250n)]), pull(USDC, third, 250n), pull(USDC, HOLDER, 50n)]),
+      dIntent(rows, { spend: 650n }),
+    ],
+    [
+      "disperse whose authorization holds an allowance",
+      dtx(rows, [...pulls(rows.slice(0, 2)), inv(call(USDC, "approve", [addr(user), addr(HOLDER), i128(50n), u32(100)]))]),
+      dIntent(),
+    ],
+    ["disperse whose authorization spends another account's tokens", dtx(rows, [...pulls(rows.slice(0, 2)), inv(call(USDC, "transfer", [addr(third), addr(HOLDER), i128(50n)]))]), dIntent()],
+    ["disperse without its authorization", tx([Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(dcall(rows.map(payout))), auth: [] })]), dIntent()],
+    ["disperse authorized twice", tx([invoke(dcall(rows.map(payout)), pulls(rows), [src(inv(dcall(rows.map(payout)), pulls(rows)))])]), dIntent(rows, { spend: 800n })],
+    ["disperse with a second root", tx([invoke(dcall(rows.map(payout)), pulls(rows), [src(pull(USDC, friend, 5n))])]), dIntent(rows, { spend: 405n })],
+    [
+      "disperse with address credentials",
+      tx([
+        Operation.invokeHostFunction({
+          func: xdr.HostFunction.hostFunctionTypeInvokeContract(dcall(rows.map(payout))),
+          auth: [
+            new xdr.SorobanAuthorizationEntry({
+              credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+                new xdr.SorobanAddressCredentials({ address: new Address(user).toScAddress(), nonce: xdr.Int64.fromString("1"), signatureExpirationLedger: 10, signature: xdr.ScVal.scvVoid() }),
+              ),
+              rootInvocation: inv(dcall(rows.map(payout)), pulls(rows)),
+            }),
+          ],
+        }),
+      ]),
+      dIntent(),
+    ],
+
+    // The total is within what the intent declares, in the asset it declares.
+    ["disperse above the declared spend", dtx(), dIntent(rows, { spend: 399n })],
+    ["disperse of an asset the intent doesn't declare", dtx(), dIntent(rows, { token: XLM })],
+    // Each amount fits what the verifiers read; the total doesn't.
+    ["disperse whose total is past any amount an intent can declare", dtx([[friend, 2n ** 62n], [third, 2n ** 62n]]), dIntent([[friend, 2n ** 62n], [third, 2n ** 62n]], { spend: 2n ** 63n - 1n })],
+    ["disperse whose total is past any amount, of an asset the intent doesn't declare", dtx([[friend, 2n ** 62n], [third, 2n ** 62n]]), dIntent([[friend, 2n ** 62n], [third, 2n ** 62n]], { token: XLM, spend: 1n })],
+
+    // Only the pinned Disperse, and only its one function, is judged by this rule.
+    ["disperse through a contract nobody pins", tx([invoke(dcall(rows.map(payout), { contract: EVIL }), pulls(rows))]), dIntent(rows, { contract: EVIL })],
+    ["disperse through another pinned contract", tx([invoke(dcall(rows.map(payout), { contract: ROUTER }), pulls(rows))]), dIntent(rows, { contract: ROUTER })],
+    ["another function of the Disperse contract", tx([invoke(dcall(rows.map(payout), { fn: "transfer" }), pulls(rows))]), { ...dIntent(), calls: [{ contract: DISPERSE, fn: "transfer" }] }],
+    ["disperse the intent doesn't name", dtx(), { ...dIntent(), calls: [{ contract: USDC, fn: "transfer" }] }],
+    ["disperse where no Disperse is pinned", dtx(), dIntent(), { pins: unpinned }],
+    ["disperse through a listed contract that isn't pinned as Disperse", dtx(), dIntent(), { pins: { ...SYNTHETIC, disperse: null } }],
+    ["disperse where v2 isn't pinned ok", dtx(), dIntent(), { v1Only: true }],
+  ];
+  for (const [name, t, intent, extra] of cases) {
+    const { v1Only, ...rest } = extra ?? {};
+    vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: v1Only ? { ...SYNTHETIC, v2: null } : SYNTHETIC, now: NOW, ...rest }));
+  }
 }
 
 await Deno.mkdir(out, { recursive: true });

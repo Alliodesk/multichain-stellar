@@ -15,7 +15,7 @@
 //   its payment to or from the anchor is the ledger's item, with its transaction, and the transfer's own row is left out.
 import type postgres from "postgres";
 import { CHAIN_KINDS, CHAIN_PAGE, chainItem, horizonPayments } from "./activity_chain.ts";
-import type { ActivityItem, BridgeDirection, DisplayValue, FeePayer, Period, Section, Usd } from "./contract.ts";
+import type { ActivityItem, BridgeDirection, DisplayValue, FeePayer, Payout, Period, Section, Usd } from "./contract.ts";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { bad } from "./http.ts";
@@ -294,6 +294,22 @@ function txWords(r: Row, intent: Partial<Intent>, out: bigint | null, n: Names):
         usd: n.value(asset, spend?.amount ?? null),
       };
     }
+    case "disperse": {
+      // One batch: what it sent in all, and to how many (the item lists them: txItem's `payouts`).
+      const asset = n.of(spend?.asset ?? null);
+      const symbol = asset?.code ?? text(d.asset);
+      const code = symbol ?? shortOf(spend) ?? "";
+      const count = intent.payouts?.length ?? (typeof d.count === "number" ? d.count : null);
+      const to = count === null ? "" : ` to ${count} ${count === 1 ? "recipient" : "recipients"}`;
+      return {
+        ref: asset?.launch ? { token: asset.contract } : null,
+        symbol,
+        name: asset?.name ?? null,
+        title: `Sent ${code}`.trim(),
+        subtitle: spend?.amount != null ? `${amountText(spend.amount, asset?.decimals)} ${code}${to}` : null,
+        usd: n.value(asset, spend?.amount ?? null),
+      };
+    }
     case "earn_deposit":
     case "earn_withdraw": {
       const deposit = kind === "earn_deposit";
@@ -496,6 +512,15 @@ function asLogged(kind: string, intent: Partial<Intent>, n: Names): { summary: s
   };
 }
 
+/** A dispersal's recipients as its intent lists them: each address and its amount in base units; null when the
+ *  logged intent has none to read. */
+function payoutsOf(intent: Partial<Intent>): Payout[] | null {
+  const list = intent.payouts;
+  if (!Array.isArray(list)) return null;
+  const read = list.filter((p) => p !== null && typeof p === "object" && typeof p.to === "string" && units(p.amount) !== null);
+  return read.length === list.length ? read.map((p) => ({ to: p.to, amount: p.amount })) : null;
+}
+
 function txItem(r: Row, n: Names): ActivityItem {
   const intent = (r.intent ?? {}) as Partial<Intent>;
   const result = (r.result ?? null) as { amountOut?: unknown } | null;
@@ -514,6 +539,7 @@ function txItem(r: Row, n: Names): ActivityItem {
     feeCharged: known(r.fee_charged) ? String(r.fee_charged) : null,
     feePayer: known(r.fee_payer) ? r.fee_payer as FeePayer : null,
     result: result ? { amountOut: out } : null,
+    ...(r.kind === "disperse" ? { payouts: payoutsOf(intent) } : {}),
     ...txWords(r, intent, units(out), n),
   };
 }

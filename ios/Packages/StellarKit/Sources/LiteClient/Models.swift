@@ -29,6 +29,8 @@ public struct LiteConfig: Codable, Equatable, Sendable {
         public let moments: String?
         public let soroswapRouter: String
         public let blendPools: [Pool]
+        /// The Disperse contract, where the deployment has one. Informational: the app signs only for its pinned one.
+        public let disperse: String?
     }
 
     public struct Flags: Codable, Equatable, Sendable {
@@ -79,6 +81,9 @@ public struct LiteConfig: Codable, Equatable, Sendable {
         public let launchSymbol: [Int]
         public let uriMax: Int
         public let uploadBytes: Int
+        /// The most payouts one dispersal takes, and how many go in one transaction. Absent from older servers.
+        public let disperseMax: Int?
+        public let disperseBatch: Int?
     }
 
     public let network: String
@@ -543,6 +548,8 @@ public struct StellarActivityItem: Codable, Equatable, Sendable, Identifiable {
     public let title: String?
     public let subtitle: String?
     public let usd: Double?
+    /// A dispersal's recipients and what each received, in base units (kind "disperse"); nil for every other item.
+    public let payouts: [Intent.Payout]?
 }
 
 extension StellarActivityItem {
@@ -568,6 +575,8 @@ extension StellarActivityItem {
         title = (try? c.decodeIfPresent(String.self, forKey: .title)) ?? nil
         subtitle = (try? c.decodeIfPresent(String.self, forKey: .subtitle)) ?? nil
         usd = try c.decodeIfPresent(Double.self, forKey: .usd)
+        // A list the app can't read only costs the item its recipients, never the whole page.
+        payouts = (try? c.decodeIfPresent([Intent.Payout].self, forKey: .payouts)) ?? nil
     }
 }
 

@@ -107,7 +107,7 @@ export function verifyContext(user: string, extra: string[] = []) {
 const STEP_KINDS: ReadonlySet<string> = new Set<StepKind>([
   "payment", "payment_token", "trust", "activate", "restore", "swap_sdex", "swap_soroswap", "swap_aquarius",
   "blend_submit_deposit", "blend_submit_withdraw", "launch_create", "launch_buy", "launch_sell", "launch_graduate",
-  "launch_claim", "moment_publish", "moment_collect", "token_approve", "cctp_burn",
+  "launch_claim", "moment_publish", "moment_collect", "token_approve", "cctp_burn", "disperse",
 ]);
 
 /** Contracts v2's step kinds (DESIGN-stellar-contracts-v2 §20.3): each builder's own kind (launchpad_v2.ts
@@ -317,11 +317,15 @@ async function buildAt(user: string, steps: PlanStep[], idx: number): Promise<Pl
 
 const XLM_ID = "XLM";
 
-/** XLM an unbuilt step will send or spend, from its spec (a send or a swap of XLM); built steps say it in their intent. */
+/** XLM an unbuilt step will send or spend, from its spec (a send, a swap or a dispersal of XLM); built steps say it in
+ *  their intent. */
 function specXlmSpend(spec: StepSpec): bigint {
   const xlm = (id: unknown) => assetById(env.network, String(id))?.id === XLM_ID;
   if (spec.kind === "payment" && xlm(spec.asset)) return BigInt(String(spec.amount ?? "0"));
   if (spec.kind.startsWith("swap_") && xlm(spec.sell)) return BigInt(String(spec.amountIn ?? "0"));
+  if (spec.kind === "disperse" && xlm(spec.asset)) {
+    return ((spec.payouts ?? []) as { amount: string }[]).reduce((sum, p) => sum + BigInt(String(p.amount)), 0n);
+  }
   return 0n;
 }
 
@@ -664,7 +668,7 @@ function pathPaymentOut(resultXdr: string | undefined): string | null {
 }
 
 /** The section a step counts in (§6.11): a swap is `launch` when either side is a launch token, otherwise `spot`; a
- *  send is spot; setup, trustlines, the faucet and restores are `account`; Earn, launches and Moments their own;
+ *  send and a dispersal are spot; setup, trustlines, the faucet and restores are `account`; Earn, launches and Moments their own;
  *  allowances and bridging `bridge`. */
 export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, launchTokens: Set<string>): Section | null {
   const k = intent.kind;
@@ -672,7 +676,7 @@ export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, la
     const sides = [...Object.keys(intent.spend ?? {}), ...Object.keys(intent.receive ?? {})];
     return sides.some((c) => launchTokens.has(c)) ? "launch" : "spot";
   }
-  if (k === "payment") return "spot";
+  if (k === "payment" || k === "disperse") return "spot";
   if (k === "trust" || k === "activate" || k === "faucet" || k === "restore") return "account";
   if (k.startsWith("earn_")) return "earn";
   if (k.startsWith("launch_")) return "launch";

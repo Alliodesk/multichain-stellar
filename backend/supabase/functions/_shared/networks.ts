@@ -70,6 +70,11 @@ export interface Limits {
   launchSymbol: [number, number];
   uriMax: number;
   uploadBytes: number;
+  /** The most payouts one dispersal takes. */
+  disperseMax: number;
+  /** How many payouts go in one transaction: a transaction's events may total 16,384 bytes, and each transfer emits
+   *  the token's own (docs/DESIGN-stellar-native.md §3.2). */
+  disperseBatch: number;
 }
 
 export interface NetworkConfig {
@@ -119,6 +124,9 @@ export interface NetworkConfig {
     /** Only where the deployment has the Aquarius venue (decision O7: not on testnet today). */
     execAquarius: string | null;
     momentsGraduator: string | null;
+    /** Disperse (docs/DESIGN-stellar-native.md §3.2): pays many recipients in one transaction. Null until the
+     *  deployment has one, and then the Disperse routes answer not_deployed. */
+    disperse: string | null;
     soroswapRouter: string;
     soroswapFactory: string;
     aquariusRouter: string | null;
@@ -146,6 +154,8 @@ const LIMITS: Limits = {
   launchSymbol: [2, 10],
   uriMax: 256,
   uploadBytes: 25 * 1024 * 1024,
+  disperseMax: 500,
+  disperseBatch: 50,
 };
 
 const REFERENCE: NetworkConfig["reference"] = { provider: "Kraken", markets: { XLM: "XLMUSD", USDC: "USDCUSD" } };
@@ -154,7 +164,7 @@ const REFERENCE: NetworkConfig["reference"] = { provider: "Kraken", markets: { X
 const MAX_LAUNCH_FEE_STROOPS = 100_000_000n;
 
 /** v2's contracts before its deployment exists. */
-const NO_V2 = { launchpadV2: null, momentsV2: null, lpLocker: null, execSoroswap: null, execAquarius: null, momentsGraduator: null } as const;
+const NO_V2 = { launchpadV2: null, momentsV2: null, lpLocker: null, execSoroswap: null, execAquarius: null, momentsGraduator: null, disperse: null } as const;
 
 const RESERVED_SYMBOLS = ["XLM", "USDC", "EURC", "USDT", "PYUSD", "AQUA", "BLND", "YXLM", "BTC", "WBTC", "ETH", "WETH", "SOL", "MON", "DYOR", "DYORHQ"];
 
@@ -346,7 +356,8 @@ export function assetById(net: NetworkConfig, id: string): AssetInfo | undefined
 export const V2_ROLES = ["launchpadV2", "momentsV2", "lpLocker", "execSoroswap", "execAquarius", "momentsGraduator"] as const;
 
 /** Every contract the app may be asked to call on this network, by role. The phone refuses anything else. v2's roles
- *  are there once its deployment exists (§20.1): its singletons, execAquarius only where the deployment has it. The
+ *  are there once its deployment exists (§20.1): its singletons, execAquarius only where the deployment has it, and
+ *  Disperse once the deployment has one. The
  *  contracts v2 creates at runtime are proven by WASM hash instead. qa-exec-fail and testnet-qa's failing Moments stack
  *  are never here, and neither is the treasury: no user transaction pays it (findings F4, A15e; decision O6). */
 export function contractAllowlist(net: NetworkConfig): Record<string, string[]> {
@@ -357,6 +368,7 @@ export function contractAllowlist(net: NetworkConfig): Record<string, string[]> 
     launchpad: c.launchpad ? [c.launchpad] : [],
     moments: c.moments ? [c.moments] : [],
     ...Object.fromEntries(v2),
+    disperse: c.disperse ? [c.disperse] : [],
     soroswapRouter: [c.soroswapRouter],
     aquariusRouter: c.aquariusRouter ? [c.aquariusRouter] : [],
     blendPool: c.blendPools.map((p) => p.id),

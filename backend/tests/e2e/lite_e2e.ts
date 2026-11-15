@@ -12,6 +12,7 @@ import { verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import activity from "./phases/activity.ts";
 import auth from "./phases/auth.ts";
 import bridge from "./phases/bridge.ts";
+import disperse from "./phases/disperse.ts";
 import earn from "./phases/earn.ts";
 import fees from "./phases/fees.ts";
 import holdings from "./phases/holdings.ts";
@@ -50,6 +51,7 @@ export const PHASES: [string, Phase][] = [
   ["fees", fees],
   ["starter", starter],
   ["send", send],
+  ["disperse", disperse],
   ["swap", swap],
   ["earn", earn],
   ["launch", launch],
@@ -115,7 +117,13 @@ const t: E2E = {
       }
       const tx = TransactionBuilder.fromXDR(step.xdr, t.config.passphrase) as Transaction;
       const allowed = new Set<string>([...Object.values(t.config.allowlist as Record<string, string[]>).flat(), ...extraContracts]);
-      verifyTransaction(tx, step.intent, { user: t.user.publicKey(), sponsor: t.config.sponsor, passphrase: t.config.passphrase, allowedContracts: allowed });
+      verifyTransaction(tx, step.intent, {
+        user: t.user.publicKey(),
+        sponsor: t.config.sponsor,
+        passphrase: t.config.passphrase,
+        allowedContracts: allowed,
+        disperse: t.config.contracts?.disperse ?? null,
+      });
       tx.sign(t.user);
       const sent = await t.api("POST", "/tx/submit", { planId: plan.planId, stepId: step.id, signedXdr: tx.toEnvelope().toXDR("base64") });
       let status = sent;

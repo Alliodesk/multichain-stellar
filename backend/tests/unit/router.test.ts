@@ -42,6 +42,8 @@ const ROUTES: [string, string, boolean][] = [
   ["POST /v1/account/faucet", "/v1/account/faucet", false],
   ["POST /v1/send", "/v1/send", false],
   ["GET /v1/recipient/:address", "/v1/recipient/GABC", false],
+  ["POST /v1/disperse/check", "/v1/disperse/check", false],
+  ["POST /v1/disperse", "/v1/disperse", false],
   ["POST /v1/plans/:plan/steps/:step/build", `/v1/plans/${ID}/steps/s2/build`, false],
   ["POST /v1/tx/submit", "/v1/tx/submit", false],
   ["GET /v1/tx/:hash", `/v1/tx/${"ab".repeat(32)}`, false],
@@ -422,7 +424,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(c.explorer, "https://stellar.expert/explorer/testnet");
     assertEquals(c.fees, { payer: "user", maxFee: "30000000", maxInclusionPerOp: "200000", starterInnerFeeMax: "1000000", starterSwap: false, fundingFloor: "1000000" });
     assertEquals(c.faucet, { amount: "10000" });
-    assertEquals(c.limits, { momentMaxEditions: 100000, momentWindowSecs: [3600, 2592000], collectMax: 20, launchName: [1, 32], launchSymbol: [2, 10], uriMax: 256, uploadBytes: 26214400 });
+    assertEquals(c.limits, { momentMaxEditions: 100000, momentWindowSecs: [3600, 2592000], collectMax: 20, launchName: [1, 32], launchSymbol: [2, 10], uriMax: 256, uploadBytes: 26214400, disperseMax: 500, disperseBatch: 50 });
     assertEquals(c.pricing, { kind: "reference", source: "Kraken", network: "mainnet", note: "Testnet assets have no market. XLM and USDC are valued at mainnet market prices." });
     assertEquals(Object.keys(c.assets[0]), ["id", "code", "name", "decimals", "contract", "classic", "note", "priceRef", "logo", "listed"]);
     assertEquals(c.assets.map((a: Record<string, unknown>) => [a.id, a.priceRef, a.logo, a.listed]), [["XLM", "XLM", "XLM", true], ["USDC", "USDC", "USDC", true], ["BUSDC", "USDC", null, false]]);

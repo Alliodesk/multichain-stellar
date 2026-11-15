@@ -60,7 +60,8 @@
       "messageTransmitter": "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
       "forwarder": "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
       "domain": 27
-    }
+    },
+    "disperse": "CA4UF4HIUV2XNXEITAUX4SPRMD4OYWPVBFRMKLDTYJ55NK627GAVDNYY"
   },
   "allowlist": {
     "launchpad": [
@@ -68,6 +69,9 @@
     ],
     "moments": [
       "CDOYEDV4D3XQ7IP6R2SQXR5IIQYQRYLIVV53XSPTFKSNHUE22QKQ2JFT"
+    ],
+    "disperse": [
+      "CA4UF4HIUV2XNXEITAUX4SPRMD4OYWPVBFRMKLDTYJ55NK627GAVDNYY"
     ],
     "soroswapRouter": [
       "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
@@ -134,7 +138,9 @@
       10
     ],
     "uriMax": 256,
-    "uploadBytes": 26214400
+    "uploadBytes": 26214400,
+    "disperseMax": 500,
+    "disperseBatch": 50
   },
   "pricing": {
     "kind": "reference",

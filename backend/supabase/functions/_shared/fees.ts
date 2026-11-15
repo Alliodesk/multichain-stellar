@@ -32,6 +32,8 @@ export const DEFAULT_ESTIMATES: Readonly<Record<EstimatedKind, bigint>> = {
   moment_collect: 10_000_000n,
   token_approve: 300_000n,
   cctp_burn: 500_000n,
+  // One batch of up to 50 payouts through the Disperse contract: 0.029 XLM declared for 50 on testnet (2026-11-15).
+  disperse: 500_000n,
   // Contracts v2, as their v1 counterparts where there is one. Creating a launch or publishing a Moment deploys a
   // contract, as a v1 launch does; graduating a Moment deploys its coin and pool, as a launch's graduation does; a
   // harvest or a claim over up to 20 Moments takes several token calls.

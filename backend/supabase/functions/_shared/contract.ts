@@ -70,6 +70,8 @@ export type StepKind =
   | "moment_collect"
   | "token_approve"
   | "cctp_burn"
+  // added: Disperse (DESIGN-stellar-native §3.4), one batch of payouts
+  | "disperse"
   // added: contracts v2 (DESIGN-stellar-contracts-v2 §20.3), each v2 step by its own kind (launchpad_v2.ts
   // LAUNCH_V2_STEPS, moments_v2.ts SPEC_KINDS), so its fees are learned apart from v1's
   | "launch_v2_create"
@@ -183,6 +185,10 @@ export type ErrorCode =
   | "muxed_unsupported"
   | "recipient_missing"
   | "recipient_no_trust"
+  // added: Disperse (DESIGN-stellar-native §3.3): an empty or over-long list, a balance short of the total
+  | "bad_payouts"
+  | "too_many_payouts"
+  | "not_enough_balance"
   | "upload_budget"
   | "bridge_relay_limit"
   // added: the local media stand-in's second upload to one path
@@ -338,6 +344,9 @@ export interface Limits {
   launchSymbol: [number, number];
   uriMax: number;
   uploadBytes: number;
+  /** Added: the most payouts one dispersal takes, and how many go in one transaction. */
+  disperseMax?: number;
+  disperseBatch?: number;
 }
 
 export interface LiteConfig {
@@ -356,6 +365,8 @@ export interface LiteConfig {
     aquariusRouter: ContractAddress | null;
     blendPools: { id: ContractAddress; name: string }[];
     cctp: { tokenMessengerMinter: ContractAddress; messageTransmitter: ContractAddress; forwarder: ContractAddress; domain: number } | null;
+    /** Added: Disperse, or null where the deployment has none. */
+    disperse?: ContractAddress | null;
   };
   /** Contract ids by role; the phone's pins win. */
   allowlist: Record<string, ContractAddress[]>;
@@ -479,6 +490,32 @@ export interface Recipient {
   trusts: boolean | null;
 }
 
+// ------------------------------------------------------------------------------------------------ disperse
+
+/** One recipient of a dispersal and what it receives, in the asset's base units. */
+export interface Payout {
+  to: AccountAddress | ContractAddress;
+  amount: Units;
+}
+
+/** POST /v1/disperse/check: up to 500 addresses, each a G… or C… (an M… address is 400 muxed_unsupported). */
+export interface DisperseCheckRequest {
+  asset: AssetId;
+  recipients: (AccountAddress | ContractAddress)[];
+}
+
+/** Each address as GET /v1/recipient answers it, in the request's order. */
+export interface DisperseCheck {
+  asset: AssetId;
+  recipients: ({ address: AccountAddress | ContractAddress } & Recipient)[];
+}
+
+/** POST /v1/disperse: 1 to 500 payouts of one asset, paid in the order given, 50 to a transaction. */
+export interface DisperseRequest {
+  asset: AssetId;
+  payouts: Payout[];
+}
+
 // ------------------------------------------------------------------------------------------------ plans and transactions
 
 export type DisplayValue = string | number | boolean | null;
@@ -498,6 +535,8 @@ export interface Intent {
   to?: string;
   /** Added: the memo the user confirmed. */
   memo?: { type: "text" | "id" | "hash"; value: string };
+  /** Added: a dispersal's recipients as the user confirmed them, in order (`disperse`), amounts in base units. */
+  payouts?: Payout[];
 }
 
 export type StepStatus = "pending" | "built" | "submitted" | "done" | "failed";
@@ -1405,6 +1444,8 @@ export interface ActivityItem {
   feePayer?: FeePayer | null;
   /** Added. */
   result?: { amountOut: Units | null } | null;
+  /** Added: a dispersal's recipients and what each received (`disperse`), as its plan step's intent lists them. */
+  payouts?: Payout[] | null;
   /** Added. */
   ref?: { token?: ContractAddress; momentId?: number; market?: string } | null;
   /** Added. */
@@ -1540,6 +1581,8 @@ export interface Routes {
   "POST /v1/account/faucet": { auth: "session"; response: FaucetResult };
   "GET /v1/recipient/:address": { auth: "session"; query: { asset: AssetId }; response: Recipient };
   "POST /v1/send": { auth: "session"; body: SendRequest; response: PlanView };
+  "POST /v1/disperse/check": { auth: "session"; body: DisperseCheckRequest; response: DisperseCheck };
+  "POST /v1/disperse": { auth: "session"; body: DisperseRequest; response: PlanView };
   "GET /v1/holdings": { auth: "viewer"; query: ViewerQuery; response: Holdings };
   "GET /v1/portfolio": { auth: "session"; query: { period: Period }; response: Portfolio };
   "POST /v1/plans/:plan/steps/:step/build": { auth: "session"; response: PlanView };

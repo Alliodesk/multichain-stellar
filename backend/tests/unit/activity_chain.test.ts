@@ -436,6 +436,41 @@ Deno.test("Recent Activity lists a deposit from another wallet, and each action 
   assertEquals([r.body.items.length, r.body.next, "onchain" in r.body, world.horizonReads.length], [inApp.length, null, false, 0]);
 });
 
+Deno.test("GET /v1/activity is activity.disperse.json for a dispersal: one item per batch with its recipients, never also the ledger's", async () => {
+  reset();
+  const payouts = [{ to: FRIEND, amount: "1250000000" }, { to: ANCHOR, amount: "2500000000" }, { to: ECAT, amount: "300000000" }];
+  const intent = (list: typeof payouts, batch: number) => ({
+    summary: `Send ${batch === 1 ? "405" : "30"} USDC to ${list.length} recipients`,
+    spend: { [USDC.contract]: list.reduce((n, p) => n + BigInt(p.amount), 0n).toString() },
+    calls: [{ contract: C(60), fn: "disperse" }],
+    payouts: list,
+    display: { asset: "USDC", total: batch === 1 ? "405" : "30", count: list.length, batch, batches: 2 },
+  });
+  world.logged = [
+    tx(401, "disperse", minutesAgo(9), intent(payouts, 1), { section: "spot", step_kind: "disperse", result: { amountOut: "4050000000" } }),
+    tx(402, "disperse", minutesAgo(8), intent([payouts[2]], 2), { section: "spot", step_kind: "disperse", result: { amountOut: "300000000" } }),
+  ];
+  // The ledger shows each batch's transfers as one call of the user's: DyorHQ's own item stands for it.
+  const moved = (to: string, amount: string) => ({ ...usdc, type: "transfer", from: ME, to, amount });
+  world.payments = [
+    sacMove(minutesAgo(9), hash(401), ME, [moved(FRIEND, "125.0000000"), moved(ANCHOR, "250.0000000"), moved(ECAT, "30.0000000")]),
+    sacMove(minutesAgo(8), hash(402), ME, [moved(ECAT, "30.0000000")]),
+  ];
+  const r = await ask("/activity?onchain=1");
+  assertEquals(r.status, 200, JSON.stringify(r.body));
+  await matches("activity.disperse", r.body);
+  assertEquals(r.body.items.map((i: any) => [i.type, i.kind, i.section, i.title, i.subtitle, i.symbol, i.usd, i.payouts]), [
+    ["tx", "disperse", "spot", "Sent USDC", "30 USDC to 1 recipient", "USDC", 30, [payouts[2]]],
+    ["tx", "disperse", "spot", "Sent USDC", "405 USDC to 3 recipients", "USDC", 405, payouts],
+  ]);
+  // The Spot section and the kind's own filter list them; a row whose intent lists no recipients says none.
+  assertEquals((await ask("/activity?section=spot&kind=disperse")).body.items.length, 2);
+  world.logged = [tx(403, "disperse", minutesAgo(7), { ...intent(payouts, 1), payouts: undefined }, { section: "spot" })];
+  world.payments = [];
+  const bare = (await ask("/activity")).body.items[0];
+  assertEquals([bare.title, bare.subtitle, bare.payouts], ["Sent USDC", "405 USDC to 3 recipients", null]);
+});
+
 Deno.test("a bridge transfer's Stellar transaction is its transfer's item, never also the ledger's", async () => {
   reset();
   // From Monad: the keeper's mint on Stellar is the transfer's transaction.
