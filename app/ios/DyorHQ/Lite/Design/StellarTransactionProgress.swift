@@ -36,6 +36,9 @@ struct StellarPlanProgress: Equatable {
 
     var isEmpty: Bool { order.isEmpty }
 
+    /// Where the step `id` got; nil for one that never started.
+    func row(_ id: String) -> StellarStepProgress? { rows[id] }
+
     /// Whether any step reached the network: the sheet never offers Confirm again then (`TransactionRun.alreadySent`).
     var reachedNetwork: Bool { rows.values.contains(where: \.reachedNetwork) }
 

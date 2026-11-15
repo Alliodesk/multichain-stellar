@@ -30,31 +30,31 @@
         }
       }
     },
-    "Launch, swap, earn and collect" : {
-      "comment" : "The network sheet: what you can do on Stellar in DyorHQ, under its name, in the order of its tabs (Launch, Earn with its Swap, Moments). At most 2 lines",
+    "Launch, swap, earn and pay many at once" : {
+      "comment" : "The network sheet: what you can do on Stellar in DyorHQ, under its name, in the order of its tabs (Launch, Earn with its Swap, Disperse, which pays many addresses in one confirmation). At most 2 lines",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lanza, intercambia, gana y colecciona"
+            "value" : "Lanza, intercambia, gana y paga a muchos de una vez"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancez, échangez, gagnez et collectez"
+            "value" : "Lancez, échangez, gagnez et payez plusieurs à la fois"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "런칭, 스왑, 수익 얻기, 수집"
+            "value" : "런칭, 스왑, 수익 얻기, 일괄 전송"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发射、兑换、赚取和收藏"
+            "value" : "发射、兑换、赚取和批量发送"
           }
         }
       }

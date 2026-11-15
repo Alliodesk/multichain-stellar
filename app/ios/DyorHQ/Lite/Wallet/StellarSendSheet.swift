@@ -673,8 +673,8 @@ private struct StellarSendReview: Identifiable {
 // MARK: - The asset list
 
 /// Every asset the account holds, highest dollar value first (`StellarSendAssets.ranked`), searchable by code, name or
-/// pasted address. Unverified assets are listed where their value puts them, marked.
-private struct StellarSendAssetPicker: View {
+/// pasted address. Unverified assets are listed where their value puts them, marked. Disperse picks its token from it too.
+struct StellarSendAssetPicker: View {
     let assets: [StellarSendAsset]
     let selected: String?
     let onPick: (StellarSendAsset) -> Void
@@ -720,7 +720,7 @@ private struct StellarSendAssetPicker: View {
 /// One held asset: logo, code with its label (`StellarTokenBadge`: DyorHQ Launch, Unverified, a look-alike's "Not the real
 /// USDC", Blend test), name, balance and dollar value, or "No price". An asset that could pass for another also shows its
 /// issuer, or its contract.
-private struct StellarSendAssetRow: View {
+struct StellarSendAssetRow: View {
     let asset: StellarSendAsset
 
     var body: some View {

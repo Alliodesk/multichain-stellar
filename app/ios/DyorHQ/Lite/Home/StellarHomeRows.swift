@@ -51,9 +51,21 @@ private func stellarLogo(code: String, classic: String?, image: String?, size: C
 /// One of Home's actions: an SF Symbol over a label, filling its share of the row. Faded while it can't be used
 /// (Home not ready yet, or an account that can't sign on this iPhone), so the card above says why.
 struct StellarHomeAction: View {
-    let title: LocalizedStringKey
+    let title: Text
     let symbol: String
     let action: () -> Void
+
+    init(title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) {
+        self.init(title: Text(title), symbol: symbol, action: action)
+    }
+
+    /// A title from one of the Stellar section's own tables.
+    init(title: Text, symbol: String, action: @escaping () -> Void) {
+        self.title = title
+        self.symbol = symbol
+        self.action = action
+    }
+
     /// One height for every symbol, so the tiles and their labels line up: Transfer's arrows stand taller.
     @ScaledMetric(relativeTo: .body) private var symbolHeight: CGFloat = 24
     @Environment(\.isEnabled) private var isEnabled
@@ -62,7 +74,7 @@ struct StellarHomeAction: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: symbol).font(.body.weight(.semibold)).frame(height: symbolHeight)
-                Text(title).font(.caption).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8)
+                title.font(.caption).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8)
             }
             .opacity(isEnabled ? 1 : 0.4)
             .frame(maxWidth: .infinity)

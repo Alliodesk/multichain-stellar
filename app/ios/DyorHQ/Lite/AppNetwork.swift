@@ -53,15 +53,16 @@ enum AppNetwork: String, CaseIterable, Identifiable, Hashable {
     var summary: String {
         switch self {
         case .monad: return liteTr(LocalizedStringResource("Spot, perps, launches and Moments", table: "Lite", comment: "The network sheet: what DyorHQ does on Monad, under its name. “Moments” is a feature name. At most 2 lines"))
-        case .stellar: return liteTr(LocalizedStringResource("Launch, swap, earn and collect", table: "StellarShell", comment: "The network sheet: what you can do on Stellar in DyorHQ, under its name, in the order of its tabs (Launch, Earn with its Swap, Moments). At most 2 lines"))
+        case .stellar: return liteTr(LocalizedStringResource("Launch, swap, earn and pay many at once", table: "StellarShell", comment: "The network sheet: what you can do on Stellar in DyorHQ, under its name, in the order of its tabs (Launch, Earn with its Swap, Disperse, which pays many addresses in one confirmation). At most 2 lines"))
         }
     }
 }
 
-/// Stellar's tabs, in the tab bar's order: Home, Launch and Earn, Earn in Monad's Trade slot (§3.6). The router keeps the
-/// selection (`Router.stellarTab`), and the side menu's Stellar rows open them.
+/// Stellar's tabs, in the tab bar's order: Home, Launch, Earn and Disperse, Earn in Monad's Trade slot (§3.6) and Disperse
+/// in its Moments slot (docs/DESIGN-stellar-native.md §3.5). The router keeps the selection (`Router.stellarTab`), and the
+/// side menu's Stellar rows open the first three.
 enum StellarTab: String, CaseIterable, Identifiable, Hashable {
-    case home, launch, earn
+    case home, launch, earn, disperse
     var id: String { rawValue }
 }
 

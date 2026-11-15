@@ -414,8 +414,8 @@ struct StellarHomeView: View {
     // MARK: Quick actions
 
     /// Monad's actions but the Bridge, which Stellar doesn't have for now: Deposit whenever the account's address is
-    /// known; Withdraw and Transfer once Home is ready, for an account that can sign on this iPhone. Each takes an equal
-    /// share of the row, as Monad's do.
+    /// known; Withdraw and Transfer once Home is ready, for an account that can sign on this iPhone; and Disperse, which
+    /// opens its tab, where this build signs for it. Each takes an equal share of the row, as Monad's do.
     private var quickActions: some View {
         HStack(spacing: 10) {
             StellarHomeAction(title: "Deposit", symbol: "creditcard") { showReceive = true }
@@ -424,6 +424,10 @@ struct StellarHomeView: View {
                 .disabled(!isReady || !canSign)
             StellarHomeAction(title: "Transfer", symbol: "arrow.left.arrow.right") { showTransfer = true }
                 .disabled(!isReady || !canSign)
+            if StellarDisperseView.isAvailable {
+                StellarHomeAction(title: Text(verbatim: StellarDisperseText.title), symbol: "arrow.triangle.branch") { router.openStellar(.disperse) }
+                    .disabled(!isReady)
+            }
         }
     }
 

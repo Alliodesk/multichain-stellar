@@ -28,6 +28,10 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// The caller's cleanup (clear the form, reload) once the plan settled: on Done, or when the settled sheet is swiped
     /// away.
     let onDone: () -> Void
+    /// Fired once when the run ends, with the plan and where each of its steps got: when it settled, and when it stopped
+    /// after something was sent (never for a run that sent nothing, which Confirm can start again). A screen that pays
+    /// many in several transactions (Disperse) says from it who was paid.
+    var onEnded: ((PreparedAction, StellarPlanProgress) -> Void)? = nil
     /// Fired once with the plan's transactions the moment it settles, not on Done, so a swipe-dismiss or an OS kill on the
     /// Done screen can't lose it (GL-3).
     var onCompleted: (([TxStatus]) -> Void)? = nil
@@ -46,13 +50,15 @@ struct StellarConfirmationSheet<Details: View>: View {
     @ViewBuilder var details: Details
 
     init(title: LocalizedStringResource, confirmTitle: LocalizedStringResource, build: @escaping () async throws -> PreparedAction,
-         onDone: @escaping () -> Void, onCompleted: (([TxStatus]) -> Void)? = nil, onView: ((String) -> Void)? = nil,
+         onDone: @escaping () -> Void, onEnded: ((PreparedAction, StellarPlanProgress) -> Void)? = nil,
+         onCompleted: (([TxStatus]) -> Void)? = nil, onView: ((String) -> Void)? = nil,
          check: ((PreparedAction) -> LocalizedStringResource?)? = nil, receives: String? = nil, named: [String: StellarBoundRows.Name] = [:],
          @ViewBuilder details: () -> Details) {
         self.title = title
         self.confirmTitle = confirmTitle
         self.build = build
         self.onDone = onDone
+        self.onEnded = onEnded
         self.onCompleted = onCompleted
         self.onView = onView
         self.check = check
@@ -75,6 +81,7 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// Counts the sheet's reads of the account: when two overlap, the later one decides.
     @State private var accountReads = 0
     /// `onCompleted` fired / `onDone` ran: each once per sheet.
+    @State private var ended = false
     @State private var completed = false
     @State private var cleanedUp = false
 
@@ -345,6 +352,12 @@ struct StellarConfirmationSheet<Details: View>: View {
         guard let action, let store, !run.isRunning else { return }
         let reason = tr("Confirm \(tr(confirmTitle))")
         let results = await run.start(action, store: store, reason: reason, passkey: isPasskey)
+        if !ended, results != nil || run.progress.reachedNetwork {
+            ended = true
+            // The run's last events are applied on the main actor after it returns: let them land first.
+            await Task.yield()
+            onEnded?(action, run.progress)
+        }
         guard let results, !completed else { return }
         completed = true
         onCompleted?(results)

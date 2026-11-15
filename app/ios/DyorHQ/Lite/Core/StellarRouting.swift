@@ -38,6 +38,7 @@ struct StellarSwapRequest: Hashable {
 /// | `stellar:swap[/<sell>,<buy>]` | Swap, either side may be empty |
 /// | `stellar:earn[/<marketId>]` | Earn |
 /// | `stellar:launch[/<C…>]` | Launch |
+/// | `stellar:disperse` | Disperse |
 /// | `stellar:portfolio` | Portfolio |
 ///
 /// A reference this build has no screen for names no destination, so it opens Stellar Home
@@ -48,6 +49,7 @@ enum StellarDestination: Hashable {
     case swap(StellarSwapRequest)
     case earn(market: String?)
     case launch(token: String?)
+    case disperse
     case portfolio
 
     /// What starts every Stellar reference.
@@ -64,6 +66,7 @@ enum StellarDestination: Hashable {
         switch tab {
         case "home" where id == nil: self = .home
         case "portfolio" where id == nil: self = .portfolio
+        case "disperse" where id == nil: self = .disperse
         case "swap":
             guard let id else { self = .swap(StellarSwapRequest()); return }
             let sides = id.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
@@ -86,6 +89,7 @@ enum StellarDestination: Hashable {
             path = request.sell == nil && request.buy == nil ? "swap" : "swap/\(request.sell ?? ""),\(request.buy ?? "")"
         case .earn(let market): path = market.map { "earn/\($0)" } ?? "earn"
         case .launch(let token): path = token.map { "launch/\($0)" } ?? "launch"
+        case .disperse: path = "disperse"
         case .portfolio: path = "portfolio"
         }
         return Self.scheme + path
@@ -97,6 +101,7 @@ enum StellarDestination: Hashable {
         case .home: .home
         case .swap, .earn: .earn
         case .launch: .launch
+        case .disperse: .disperse
         case .portfolio: nil
         }
     }
@@ -158,10 +163,10 @@ extension Router {
         switch destination {
         case .swap: stellarTradeMode = .swap
         case .earn: stellarTradeMode = .earn
-        case .home, .launch, .portfolio: break
+        case .home, .launch, .disperse, .portfolio: break
         }
         switch destination {
-        case .home, .portfolio, .earn(market: nil), .launch(token: nil):
+        case .home, .portfolio, .disperse, .earn(market: nil), .launch(token: nil):
             pendingStellar = nil
         case .swap, .earn, .launch:
             pendingStellar = destination

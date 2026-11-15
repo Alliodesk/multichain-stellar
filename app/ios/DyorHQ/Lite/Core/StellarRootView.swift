@@ -4,7 +4,8 @@ import DyorKit
 import DyorLite
 import SwiftUI
 
-/// The Stellar section: Monad's tab bar on another network, Home · Launch · Earn, Earn in Trade's slot. The
+/// The Stellar section: Monad's tab bar on another network, Home · Launch · Earn · Disperse, Earn in Trade's slot and
+/// Disperse in Moments'. The
 /// router keeps the selection (`Router.stellarTab`), so the side menu and a notification open a tab as on Monad.
 /// `NetworkRoot` shows it in place of `MainTabView` while the account is on Stellar, and presents the covers above both.
 ///
@@ -22,6 +23,7 @@ struct StellarRootView: View {
             Tab("Home", systemImage: "house", value: StellarTab.home) { StellarHomeView() }
             Tab("Launch", systemImage: "flame", value: StellarTab.launch) { resting { StellarLaunchpadView() } }
             Tab(MenuItem.earnTitle, systemImage: "leaf", value: StellarTab.earn) { resting { StellarTradeView() } }
+            Tab(StellarDisperseText.title, systemImage: "arrow.triangle.branch", value: StellarTab.disperse) { resting { StellarDisperseView() } }
         }
         .sensoryFeedback(.selection, trigger: router.stellarTab)
         .task {
@@ -41,7 +43,7 @@ struct StellarRootView: View {
     }
 }
 
-/// Launch or Earn while the session is paused or still opening: why it is paused, with Switch to Monad, or a
+/// Launch, Earn or Disperse while the session is paused or still opening: why it is paused, with Switch to Monad, or a
 /// spinner. There is no locked state (decision 6).
 struct StellarRestingTab: View {
     let session: LiteSession
