@@ -34,7 +34,9 @@ final class LiteStoreTests: XCTestCase {
         sessions = []
     }
 
-    private var env: LiteEnvironment { LiteEnvironment(apiURL: server.base, pinned: .testnet, buildNumber: 23) }
+    /// The build's pins: testnet's, unless a test pins its own before it makes its session.
+    private var pinned: PinnedContracts = .testnet
+    private var env: LiteEnvironment { LiteEnvironment(apiURL: server.base, pinned: pinned, buildNumber: 23) }
 
     /// A ready session for an account set up on this iPhone, with a live session saved.
     private func readySession(keys: LiteKeyProvider, setupKey: (@Sendable (String) async throws -> LiteSession.UnlockResult)? = nil,
@@ -182,6 +184,71 @@ final class LiteStoreTests: XCTestCase {
         let action = try await store.launchTradePlan(token: token, buy: false, amount: 1_000_000_000, minOut: 1)
         XCTAssertEqual(fake.seen.filter { $0.path == "/v1/launches/\(token)" }.map(\.route), ["/v1/launches/\(token)"], "the page alone, once")
         XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1]), "its quote asset, XLM, from the page")
+    }
+
+    // MARK: - Disperse
+
+    /// A dispersal is prepared for the list the user built and bound to it: the review confirms every recipient and
+    /// amount once, the limit is the list's total, and a plan that pays another list is refused before it is shown.
+    func testADispersalIsPreparedForItsListAndBoundToIt() async throws {
+        // plan-disperse.json calls the Disperse contract its test deployment has: this build pins that one.
+        let contract = StrKey.contractID([UInt8](repeating: 9, count: 32))
+        pinned = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
+                                 roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 })
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let fake: FakeLite = server
+        StubServer.handle(host: fake.host) { request in
+            switch (request.method, request.path) {
+            case ("POST", "/v1/disperse"): return (200, FakeLite.fixture("plan-disperse"))
+            case ("POST", "/v1/disperse/check"): return (200, FakeLite.fixture("disperse-check"))
+            default: return fake.answer(request)
+            }
+        }
+        let friend = StrKey.accountID([UInt8](repeating: 21, count: 32)), vault = StrKey.contractID([UInt8](repeating: 24, count: 32))
+        var list = DisperseList()
+        list.add(address: friend, amount: 125_000_000)
+        list.add(address: vault, amount: 30_000_000)
+        list.add(address: friend, amount: 5_000_000)
+        let action = try await store.dispersePlan(asset: "USDC", list: list)
+        XCTAssertEqual(action.bindings, PlanBindings(destination: .confirmedList(list.payouts)))
+        let spent = try XCTUnwrap(action.plan.steps.first?.intent?.spend.keys.first)
+        XCTAssertEqual(action.limits, [spent: 160_000_000], "the list's total, of the asset the plan spends")
+        XCTAssertEqual([action.section, LiteSection.spot], [.spot, .spot])
+        XCTAssertEqual(action.reference, "stellar:disperse")
+        XCTAssertEqual(action.summary, .disperse(total: 160_000_000, code: "USDC", count: 3, decimals: 7))
+        XCTAssertEqual(action.title(of: try XCTUnwrap(action.plan.steps.first)), "Send 16 USDC to 3 recipients")
+        // What the server was asked: the asset, and each recipient with its amount in base units, in the list's order.
+        struct Asked: Decodable { let asset: String; let payouts: [Intent.Payout] }
+        let asked = try JSONDecoder().decode(Asked.self, from: try XCTUnwrap(fake.seen.last { $0.path == "/v1/disperse" }?.body))
+        XCTAssertEqual(asked.asset, "USDC")
+        XCTAssertEqual(asked.payouts, list.payouts)
+        // A plan that pays other amounts than the list's is never shown for review.
+        var other = list
+        other.setAmount(other.recipients[0].id, 1)
+        do {
+            _ = try await store.dispersePlan(asset: "USDC", list: other)
+            XCTFail("a plan for another list was prepared")
+        } catch let failure as PlanRunner.Failure {
+            XCTAssertEqual(failure, .destinationNotConfirmed(step: "Send to 3 recipients"))
+        }
+        // A list with an amount still to enter isn't sent to the server at all.
+        let before = fake.seen.filter { $0.path == "/v1/disperse" }.count
+        var unfinished = list
+        unfinished.add(address: StrKey.accountID([UInt8](repeating: 22, count: 32)), amount: nil)
+        do {
+            _ = try await store.dispersePlan(asset: "USDC", list: unfinished)
+            XCTFail("a list without every amount was planned")
+        } catch is PlanRunner.Failure {}
+        XCTAssertEqual(fake.seen.filter { $0.path == "/v1/disperse" }.count, before)
+        // The recipients' check, by address, each address asked once.
+        let checks = try await store.disperseCheck(asset: "USDC", recipients: [friend, vault, friend])
+        struct Checked: Decodable { let asset: String; let recipients: [String] }
+        let checked = try JSONDecoder().decode(Checked.self, from: try XCTUnwrap(fake.seen.last { $0.path == "/v1/disperse/check" }?.body))
+        XCTAssertEqual(checked.recipients, [friend, vault])
+        XCTAssertEqual(checks[friend]?.trusts, true)
+        XCTAssertEqual(checks[vault]?.kind, "contract")
+        let none = try await store.disperseCheck(asset: "USDC", recipients: [])
+        XCTAssertTrue(none.isEmpty)
     }
 
     // MARK: - An asset as the screen named it

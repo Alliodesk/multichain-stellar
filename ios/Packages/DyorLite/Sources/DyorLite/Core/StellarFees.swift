@@ -10,7 +10,7 @@ public enum StellarFeeDefaults {
         "blend_submit_deposit": 5_000_000, "blend_submit_withdraw": 500_000,
         "launch_create": 10_000_000, "launch_buy": 500_000, "launch_sell": 500_000, "launch_graduate": 15_000_000,
         "launch_claim": 500_000, "moment_publish": 3_000_000, "moment_collect": 10_000_000,
-        "token_approve": 300_000, "cctp_burn": 500_000,
+        "token_approve": 300_000, "cctp_burn": 500_000, "disperse": 500_000,
     ]
 
     public static func estimate(_ stepKind: String) -> Int64? { estimates[stepKind] }

@@ -47,7 +47,7 @@ public struct DisperseList: Equatable, Sendable {
 
     /// A typed or pasted address, read: a G… account or C… contract whose checksum holds, as its canonical StrKey
     /// (upper case); otherwise why not.
-    public enum AddressProblem: Equatable, Sendable {
+    public enum AddressProblem: Error, Equatable, Sendable {
         case empty
         /// A muxed M… address, which DyorHQ doesn't send to.
         case muxed
@@ -67,7 +67,7 @@ public struct DisperseList: Equatable, Sendable {
     }
 
     /// Why a written amount can't be read.
-    public enum AmountProblem: Equatable, Sendable {
+    public enum AmountProblem: Error, Equatable, Sendable {
         /// Not digits with at most one decimal point ("12.5"): a thousands separator, a decimal comma, a sign, a unit.
         case notANumber
         case zero
@@ -113,8 +113,8 @@ public struct DisperseList: Equatable, Sendable {
     }
 
     /// `text` without the characters a paste can carry unseen (zero-width and direction marks, a byte-order mark), with
-    /// every kind of blank as a space, and without blanks or quotes around it.
-    static func clean(_ text: String) -> String {
+    /// every kind of blank as a space, and without blanks around it.
+    static func visible(_ text: String) -> String {
         var out = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
             switch scalar.value {
@@ -123,15 +123,21 @@ public struct DisperseList: Equatable, Sendable {
             default: out.append(scalar)
             }
         }
-        var t = String(out).trimmingCharacters(in: .whitespaces)
-        if t.count >= 2, t.hasPrefix("\""), t.hasSuffix("\"") { t = String(t.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces) }
-        return t
+        return String(out).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// One value as typed or pasted (an address, an amount, a table's field): `visible`, and without the quotes a
+    /// spreadsheet's export puts around it.
+    static func clean(_ text: String) -> String {
+        let t = visible(text)
+        guard t.count >= 2, t.hasPrefix("\""), t.hasSuffix("\"") else { return t }
+        return String(t.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
     }
 
     // MARK: Editing
 
     /// Why a recipient can't be added.
-    public enum AddProblem: Equatable, Sendable {
+    public enum AddProblem: Error, Equatable, Sendable {
         case address(AddressProblem)
         case amount(AmountProblem)
         /// The list holds as many as a dispersal takes.
@@ -457,7 +463,7 @@ public struct DisperseImport: Equatable, Sendable {
         var heading = true
         let raw = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         for (index, rawLine) in raw.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-            let line = DisperseList.clean(String(rawLine))
+            let line = DisperseList.visible(String(rawLine))
             guard !line.isEmpty else { continue }
             let fields = Self.fields(line)
             if heading {

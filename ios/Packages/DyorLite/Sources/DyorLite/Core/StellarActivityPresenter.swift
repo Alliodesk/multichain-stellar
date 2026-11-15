@@ -165,6 +165,13 @@ public enum StellarActivityPresenter {
             guard let code = asset(d["asset"], item: item, own: true) else { return fallback(item) }
             let sent = written(d["amount"]).map { StellarActivityAmount(units: $0, code: code) }
             return ("arrow.up", .sent(code: code), text(d["to"]).map { .to(address: $0, amount: sent) } ?? sent.map { .amount($0) })
+        case "disperse":
+            // One batch of a dispersal: what it sent in all, and to how many (its recipients are the item's `payouts`).
+            guard let code = asset(d["asset"], item: item, own: true) else { return fallback(item) }
+            let count = item.payouts?.count ?? self.count(d["count"])
+            let total = written(d["total"]).map { StellarAmount.format($0, maxFraction: 4) }
+            let words = total.flatMap { total in count.map { tr("\(total) \(code) to \(LiteTitles.recipients($0))") } }
+            return ("arrow.up", .sent(code: code), words.map { .words($0) } ?? total.map { .words("\($0) \(code)") })
         case "deposit":
             // A payment on the ledger from another wallet (activity_chain.ts): what came in, and from whom.
             guard let code = asset(d["asset"], item: item, own: true) else { return fallback(item) }

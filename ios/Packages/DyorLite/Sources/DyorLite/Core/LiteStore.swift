@@ -436,6 +436,43 @@ public final class LiteStore {
                            summary: .send(amount: amount, code: code(asset), to: to))
     }
 
+    /// What each of `recipients` (G… or C…) needs to receive `asset`, by address: whether it exists and, for a classic
+    /// asset, has enabled it. Each address is asked once.
+    public func disperseCheck(asset: String, recipients: [String]) async throws -> [String: StellarDisperseCheck.Recipient] {
+        try await ensureSession()
+        var seen = Set<String>()
+        let asked = recipients.filter { seen.insert($0).inserted }
+        guard !asked.isEmpty else { return [:] }
+        let answer = try await api.disperseCheck(asset: asset, recipients: asked)
+        return Dictionary(answer.recipients.map { ($0.address, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// A dispersal of `asset` to `list`'s recipients, in the list's order: one step per batch, each paying the next of
+    /// them through the Disperse contract. The review confirms the whole list once: the phone refuses to sign a step
+    /// that pays anyone else, another amount, or more than the list's total (`PlanBindings.Destination.confirmedList`).
+    public func dispersePlan(asset: String, list: DisperseList) async throws -> PreparedAction {
+        try await ensureSession()
+        guard let total = list.total, total > 0, list.withoutAmount == 0 else {
+            throw PlanRunner.Failure.refused(step: tr("Send"), reason: "the list has a recipient without an amount")
+        }
+        let payouts = list.payouts
+        let plan = try await api.buildDisperse(asset: asset, payouts: payouts)
+        let code = code(asset)
+        // The batches the server hasn't built yet, titled from the list: each is the next slice of it.
+        let batches = list.batches(of: config?.limits?.disperseBatch ?? DisperseList.batchSize)
+        var titles: [String: String] = [:]
+        if batches.count == plan.steps.count {
+            for (index, step) in plan.steps.enumerated() where step.intent == nil {
+                let sum = batches[index].reduce(Int64(0)) { $0 + $1.amount }
+                titles[step.id] = LiteTitles.disperse(total: StellarAmount.format(sum, decimals: list.decimals, maxFraction: 4), asset: code,
+                                                      count: batches[index].count, batch: index + 1, batches: batches.count)
+            }
+        }
+        return try prepare(plan, limits: limit(asset, String(total)), bindings: PlanBindings(destination: .confirmedList(payouts)), title: tr("Send"),
+                           titles: titles, section: .spot, reference: "stellar:disperse",
+                           summary: .disperse(total: total, code: code, count: payouts.count, decimals: list.decimals))
+    }
+
     /// Enables `asset` (a trustline): it holds one base reserve of the user's own XLM while enabled.
     public func enablePlan(asset: String) async throws -> PreparedAction {
         try await ensureSession()

@@ -25,6 +25,10 @@ enum LiteTitles {
         case "payment":
             guard let amount = written(d["amount"]), let asset = text(d["asset"]) else { return nil }
             return tr("Send \(amount) \(asset)")
+        case "disperse":
+            // One batch of a dispersal (disperse.ts): its total written out, as a payment's amount is.
+            guard let total = written(d["total"]), let asset = text(d["asset"]), let count = count(d["count"]) else { return nil }
+            return disperse(total: total, asset: asset, count: count, batch: self.count(d["batch"]), batches: self.count(d["batches"]))
         case "swap":
             guard let amount = units(d["amountIn"]), let sell = text(d["sell"]), let buy = text(d["buy"]) else { return nil }
             return tr("Swap \(amount) \(sell) for \(buy)")
@@ -75,6 +79,17 @@ enum LiteTitles {
     /// "3 editions", in the current language's plural.
     static func editions(_ count: Int) -> String { tr("\(count) editions") }
 
+    /// "3 recipients", in the current language's plural.
+    static func recipients(_ count: Int) -> String { tr("\(count) recipients") }
+
+    /// A dispersal's batch: "Send 16 USDC to 3 recipients", and which batch it is when there are several ("… (2 of 3)").
+    /// `total` is written out.
+    static func disperse(total: String, asset: String, count: Int, batch: Int?, batches: Int?) -> String {
+        let title = tr("Send \(total) \(asset) to \(recipients(count))")
+        guard let batch, let batches, batches > 1 else { return title }
+        return tr("\(title) (\(batch) of \(batches))")
+    }
+
     // MARK: Settled actions
 
     /// A settled action's notification (§8.15), past tense, in the current language: its title, and its body without
@@ -89,6 +104,8 @@ enum LiteTitles {
             return (deposit ? tr("Supplied to Earn") : tr("Withdrawn to Spot"), tr("\(amount(value)) \(code) · Blend"))
         case let .send(value, code, to):
             return (tr("Sent"), tr("\(amount(value)) \(code) to \(LiteFormat.short(to))"))
+        case let .disperse(total, code, count, decimals):
+            return (tr("Sent"), tr("\(StellarAmount.format(total, decimals: decimals, maxFraction: 4)) \(code) to \(recipients(count))"))
         case let .enable(code):
             return (tr("Enabled \(code)"), "")
         case let .launchCreate(symbol, name):

@@ -154,6 +154,15 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(StellarActivityPresenter.present(send).title, .sent(code: "XLM"))
         XCTAssertEqual(StellarActivityPresenter.present(send).subtitle, .to(address: "GABC", amount: StellarActivityAmount(units: 105_000_000, code: "XLM")))
 
+        // A dispersal's batch: what it sent in all and to how many, its recipients from the item's own list.
+        let dispersed = try item(#"{"type":"tx","id":"d","kind":"disperse","summary":"Send 405 USDC to 3 recipients","status":"success","at":"2026-11-15T09:41:00.000Z","display":{"asset":"USDC","total":"405","count":3,"batch":1,"batches":1},"payouts":[{"to":"GABC","amount":"1250000000"},{"to":"GDEF","amount":"2500000000"},{"to":"CABC","amount":"300000000"}]}"#)
+        XCTAssertEqual(StellarActivityPresenter.present(dispersed).symbol, "arrow.up")
+        XCTAssertEqual(StellarActivityPresenter.present(dispersed).title, .sent(code: "USDC"))
+        XCTAssertEqual(StellarActivityPresenter.present(dispersed).subtitle, .words("405 USDC to 3 recipients"))
+        XCTAssertEqual(dispersed.payouts?.count, 3)
+        let unlisted = try item(#"{"type":"tx","id":"d","kind":"disperse","summary":"Send","status":"success","at":"2026-11-15T09:41:00.000Z","display":{"asset":"XLM","total":"12.5","count":20}}"#)
+        XCTAssertEqual(StellarActivityPresenter.present(unlisted).subtitle, .words("12.5 XLM to 20 recipients"), "an item without its list says how many from its display")
+
         let collect = try item(#"{"type":"tx","id":"c","kind":"moment_collect","summary":"Collect","status":"success","at":"2026-10-14T09:41:00.000Z","display":{"momentId":7,"quantity":3,"total":"30000000","quote":"USDC","title":"Sunset"}}"#)
         XCTAssertEqual(StellarActivityPresenter.present(collect).title, .collected(title: "Sunset"))
         XCTAssertEqual(StellarActivityPresenter.present(collect).subtitle, .editions(3, total: StellarActivityAmount(units: 30_000_000, code: "USDC")))

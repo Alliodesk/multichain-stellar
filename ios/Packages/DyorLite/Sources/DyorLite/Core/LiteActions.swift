@@ -225,6 +225,8 @@ enum LiteActionSummary: Equatable, Sendable {
     case swap(amountIn: Int64, sell: String, buy: String, quotedOut: Int64)
     case earn(deposit: Bool, amount: Int64, code: String)
     case send(amount: Int64, code: String, to: String)
+    /// A dispersal: what it sent in all (base units of an asset with `decimals`), and to how many recipients.
+    case disperse(total: Int64, code: String, count: Int, decimals: Int)
     case enable(code: String)
     case launchCreate(symbol: String, name: String)
     case launchTrade(buy: Bool, symbol: String, amount: Int64, quoteCode: String)
@@ -246,6 +248,7 @@ enum LiteActionSummary: Equatable, Sendable {
         case .swap: "swap"
         case .earn(let deposit, _, _): deposit ? "earn_deposit" : "earn_withdraw"
         case .send: "payment"
+        case .disperse: "disperse"
         case .enable: "trust"
         case .launchCreate: "launch_create"
         case .launchTrade(let buy, _, _, _): buy ? "launch_buy" : "launch_sell"

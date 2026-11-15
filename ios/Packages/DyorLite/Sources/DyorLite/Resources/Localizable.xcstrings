@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ %@ to %@" : {
-      "comment" : "A notification after a send on Stellar: %1$@ %2$@ is the amount and its asset, %3$@ where it went (a short address).",
+      "comment" : "A notification after a send on Stellar: %1$@ %2$@ is the amount and its asset, %3$@ where it went (a short address, or a number of recipients: “3 recipients”).",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -55,6 +55,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ %2$@ · Blend"
+          }
+        }
+      }
+    },
+    "%@ (%lld of %lld)" : {
+      "comment" : "A transaction's title when a payment to many addresses goes out as several transactions: %1$@ is the title (“Send 16 USDC to 3 recipients”), %2$lld which transaction this is and %3$lld how many there are.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$lld de %3$lld)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$lld sur %3$lld)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$lld/%3$lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（第 %2$lld 笔，共 %3$lld 笔）"
           }
         }
       }
@@ -441,6 +470,77 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld / %2$lld 份"
+          }
+        }
+      }
+    },
+    "%lld recipients" : {
+      "comment" : "A number of recipients of a dispersal (a payment to many addresses at once), inside “Send %@ %@ to %@” and “%@ %@ to %@”.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipient"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recipients"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld destinatario"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld destinatarios"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld destinataire"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld destinataires"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수신자 %lld명"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 位收款人"
           }
         }
       }
@@ -5687,6 +5787,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送 %@ %@"
+          }
+        }
+      }
+    },
+    "Send %@ %@ to %@" : {
+      "comment" : "A transaction's title: pay many addresses at once; %1$@ %2$@ is the total amount and its asset, %3$@ the number of recipients (“3 recipients”).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar %1$@ %2$@ a %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer %1$@ %2$@ à %3$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%3$@에게 %1$@ %2$@ 보내기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向 %3$@ 发送 %1$@ %2$@"
           }
         }
       }

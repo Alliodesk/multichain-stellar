@@ -47,6 +47,34 @@ final class LiteTitlesTests: XCTestCase {
         XCTAssertEqual(title("faucet"), "Funded with Friendbot", "an older row carries no intent: never the bare kind")
     }
 
+    func testADispersalsBatchSaysWhatItSendsToHowManyAndWhichBatchItIs() {
+        // The batch's total is written out by the server (disperse.ts), as a payment's amount is.
+        let one: [String: StellarJSON] = ["asset": .string("USDC"), "total": .string("16"), "count": .number(3), "batch": .number(1), "batches": .number(1)]
+        XCTAssertEqual(title("disperse", one), "Send 16 USDC to 3 recipients")
+        var later = one
+        later["total"] = .string("50.0001225")
+        later["count"] = .number(50)
+        later["batch"] = .number(2)
+        later["batches"] = .number(3)
+        XCTAssertEqual(title("disperse", later), "Send 50.0001 XLM to 50 recipients (2 of 3)".replacingOccurrences(of: "XLM", with: "USDC"))
+        XCTAssertEqual(LiteTitles.disperse(total: "5", asset: "XLM", count: 20, batch: 3, batches: 3), "Send 5 XLM to 20 recipients (3 of 3)")
+        XCTAssertEqual(LiteTitles.disperse(total: "5", asset: "XLM", count: 20, batch: nil, batches: nil), "Send 5 XLM to 20 recipients")
+        XCTAssertNil(title("disperse", ["asset": .string("USDC"), "total": .string("16")]), "how many it pays is missing")
+        XCTAssertNil(title("disperse", ["asset": .string("USDC"), "count": .number(3)]))
+        // Once it settles.
+        let settled = LiteTitles.settled(.disperse(total: 4_050_000_000, code: "USDC", count: 4, decimals: 7), results: [])
+        XCTAssertEqual(settled.title, "Sent")
+        XCTAssertEqual(settled.body, "405 USDC to 4 recipients")
+        XCTAssertEqual(LiteActionSummary.disperse(total: 1, code: "XLM", count: 2, decimals: 7).kind, "disperse")
+        if compiled {
+            XCTAssertEqual(LiteTitles.recipients(1), "1 recipient")
+            LiteL10n.locale = Locale(identifier: "fr_FR")
+            XCTAssertEqual(LiteTitles.disperse(total: "5", asset: "XLM", count: 20, batch: 2, batches: 3), "Envoyer 5 XLM à 20 destinataires (2 sur 3)")
+            LiteL10n.locale = Locale(identifier: "ko_KR")
+            XCTAssertEqual(LiteTitles.disperse(total: "5", asset: "XLM", count: 20, batch: nil, batches: nil), "수신자 20명에게 5 XLM 보내기")
+        }
+    }
+
     func testAnUnknownKindOrAMissingFieldKeepsTheServersWords() {
         XCTAssertNil(title("blend_borrow", ["asset": .string("USDC")]))
         XCTAssertNil(title("trust"))
