@@ -101,12 +101,12 @@ extension LiteSession: NetworkSetupSession {
     /// Friendbot's amount from the server's config, as the account's store holds it.
     var friendbotAmount: String? { store?.config?.faucet?.amount }
 
-    /// Whether the Set Up tap gets Friendbot's test XLM, as the session's setup claims it: an account not on the ledger
-    /// yet (or not read), which the activation creates and funds, or one that exists and never claimed (an imported
-    /// wallet), whose tap makes the address's one claim (`LiteSession.claimFriendbot`).
+    /// Whether the Set Up tap gets Friendbot's test XLM: only for an account not on the ledger yet (or not read), which
+    /// an activation through Friendbot creates and funds. The setup never claims for an account that exists
+    /// (`LiteSession.activate`): its one claim is the user's own, from Home and Deposit (`LiteStore.faucet()`).
     var setUpGetsFriendbot: Bool {
-        guard let account = store?.account, account.exists else { return true }
-        return account.firstFunding?.faucet?.claimed == false
+        guard let account = store?.account else { return true }
+        return !account.exists
     }
 
     /// The store's figure, or else the server's public config read for it (`GET /v1/config`, no session needed), within

@@ -356,25 +356,22 @@ final class StellarSwapModel {
         (source?.fees?.baseReserve ?? source?.account?.xlm?.baseReserve).flatMap { Int64($0) }
     }
 
-    /// Max (§4.5). XLM: what the account can swap and still pay the swap's network fee (the costliest venue's estimate,
-    /// kept with a quarter more), a trustline's fee when the bought asset needs one, and the reserves the swap adds,
-    /// from its own figures (`LiteStore.maxAmount`). Any other asset: the whole balance; its XLM fee is checked at review.
-    /// Nil until the figures are read.
+    /// Max (§4.5). XLM: everything the account can spend above its minimum balance, from its own figures
+    /// (`LiteStore.maxAmount`). Nothing is held back for the swap's network fee, or for the fee and the reserve of a
+    /// trustline the bought asset needs: DyorHQ pays them (docs/DESIGN-stellar-native.md §2.4). Any other asset: the
+    /// whole balance. Nil until the figures are read.
     var maxIn: Int64? {
         guard let source else { return nil }
         guard isXLM(sell) else { return balance(sell) }
         guard xlmReserve != nil else { return nil }
         let reserves = needsEnable ? 1 : 0
-        let swap = Self.swapStepKinds.map { source.maxAmount(asset: sell, stepKind: $0, newReserves: reserves) }.min() ?? 0
-        guard reserves > 0 else { return swap }
-        let trust = source.fees?.estimate("trust") ?? StellarFeeDefaults.estimate("trust") ?? 0
-        return max(0, swap - trust * 5 / 4)
+        return Self.swapStepKinds.map { source.maxAmount(asset: sell, stepKind: $0, newReserves: reserves) }.min() ?? 0
     }
 
     var amountIn: Int64 { Amount.parse(amountText, decimals: tokenIn.decimals).flatMap { Int64(exactly: $0) } ?? 0 }
 
-    /// The amount is more than can be swapped: more than the balance, or for XLM more than Max (it must pay its fee and
-    /// keep the minimum balance). A balance that couldn't be read doesn't count.
+    /// The amount is more than can be swapped: more than the balance, or for XLM more than Max (the account keeps its
+    /// minimum balance). A balance that couldn't be read doesn't count.
     var insufficient: Bool {
         guard amountIn > 0 else { return false }
         let limit = isXLM(sell) ? maxIn : balance(sell)

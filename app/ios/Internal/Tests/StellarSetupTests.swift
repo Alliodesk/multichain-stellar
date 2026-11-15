@@ -185,9 +185,9 @@ final class StellarSetupTests: XCTestCase {
     // MARK: - Runs against a Lite server
 
     /// The account step promises Friendbot's free test XLM exactly when its tap gets it: the activation funds an account
-    /// it creates (§4.3), and an account already on the ledger (an imported wallet) that never claimed gets the address's
-    /// one claim from the tap (`POST /v1/account/faucet`, decision 7); one that claimed, or whose claim the server doesn't
-    /// say, is promised none and its tap only enables USDC.
+    /// it creates (§4.3). An account already on the ledger (an imported wallet) is promised none, whatever its claim, and
+    /// its tap only enables USDC: the address's one claim stays the user's own, from Home and Deposit
+    /// (`LiteStore.faucet()`).
     func testTheAccountStepPromisesFriendbotsXLMExactlyWhenItsTapGetsThem() async throws {
         for (exists, claimed) in [(true, false), (true, true), (true, nil), (false, true), (false, nil)] as [(Bool, Bool?)] {
             let server = SetupServer(inviteRequired: false, friendbot: "10000", exists: exists, claimed: claimed)
@@ -200,7 +200,7 @@ final class StellarSetupTests: XCTestCase {
             await session.run()
             let name = "exists \(exists), claimed \(String(describing: claimed))"
             XCTAssertEqual(session.state, .waiting(.setUp), name)
-            XCTAssertEqual(session.setUpGetsFriendbot, !exists || claimed == false, name)
+            XCTAssertEqual(session.setUpGetsFriendbot, !exists, name)
             let step = Sheet.accountStep(testnet: session.isTestnet, friendbotAmount: session.friendbotAmount, getsFriendbot: session.setUpGetsFriendbot)
             let promised = step.line.hasPrefix("Get 10,000 free test XLM")
             XCTAssertEqual(step.button, promised ? "Fund with Friendbot" : "Set up", name)
@@ -243,8 +243,9 @@ final class StellarSetupTests: XCTestCase {
             let step = Sheet.accountStep(testnet: session.isTestnet, friendbotAmount: session.friendbotAmount)
             XCTAssertEqual(step.button, "Fund with Friendbot")
             XCTAssertTrue(step.line.hasPrefix("Get 25,000 free test XLM"), step.line)
-            XCTAssertEqual(Sheet.enableLine(fee: session.setupFee, baseReserve: session.baseReserve, testnet: session.isTestnet),
-                           "Holds 0.5 XLM · network fee up to 0.001 XLM")
+            XCTAssertNil(Sheet.enableLine(fee: session.setupFee, baseReserve: session.baseReserve, testnet: session.isTestnet),
+                         "DyorHQ pays Enable USDC's fee and reserve: nothing of the account's to show")
+            XCTAssertEqual(session.setupFee?.paidByDyorHQ, true)
             XCTAssertTrue(server.submitted.isEmpty, "nothing is signed before the tap")
 
             await session.setUp(invite: nil)
@@ -256,14 +257,13 @@ final class StellarSetupTests: XCTestCase {
             XCTAssertTrue(try server.submitted.allSatisfy { try TransactionEnvelope(base64: $0).isSigned(by: address, network: PinnedContracts.testnet.network) })
             // Its decoded fee replaced the estimate, within the one shown.
             XCTAssertEqual(session.setupFee?.step("trust")?.built, true)
-            XCTAssertEqual(session.setupFee?.maxFee("trust"), 5_000)
-            XCTAssertEqual(Sheet.enableLine(fee: session.setupFee, baseReserve: session.baseReserve, testnet: session.isTestnet),
-                           "Holds 0.5 XLM · network fee up to 0.0005 XLM")
+            XCTAssertEqual(session.setupFee?.maxFee("trust"), 0)
+            XCTAssertNil(Sheet.enableLine(fee: session.setupFee, baseReserve: session.baseReserve, testnet: session.isTestnet))
             XCTAssertEqual(session.plan(), .instant, "set up on this iPhone: the next switch never opens Setup")
         }
     }
 
-    func testAnEnableUSDCStepBuiltAboveTheFeeShownIsNeverSigned() async throws {
+    func testAnEnableUSDCStepBuiltAtACostToTheAccountIsNeverSigned() async throws {
         let server = SetupServer(inviteRequired: false, friendbot: "10000", trustFee: 20_000)
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
@@ -274,9 +274,11 @@ final class StellarSetupTests: XCTestCase {
 
         await session.run()
         let shown = try XCTUnwrap(session.setupFee)
-        XCTAssertEqual(shown.maxFee("trust"), 10_000)
+        XCTAssertEqual(shown.maxFee("trust"), 0)
+        XCTAssertTrue(shown.paidByDyorHQ)
 
-        // The server builds the step at 0.002 XLM, above the 0.001 XLM shown before the tap: it is refused unsigned.
+        // The server builds the step at 0.002 XLM of the account's own, though the setup was shown as DyorHQ's to pay: it
+        // is refused unsigned.
         await session.setUp(invite: nil)
         XCTAssertEqual(session.state, .failed(.setUp, .setUpFailed))
         XCTAssertTrue(server.submitted.isEmpty, "nothing was signed or sent")
@@ -339,8 +341,7 @@ final class StellarSetupTests: XCTestCase {
         let step = Sheet.accountStep(testnet: session.isTestnet, friendbotAmount: session.friendbotAmount ?? amount)
         XCTAssertEqual(step.button, "Fund with Friendbot")
         XCTAssertTrue(step.line.hasPrefix("Get 25,000 free test XLM"), step.line)
-        XCTAssertEqual(Sheet.enableLine(fee: session.setupFee, baseReserve: session.baseReserve, testnet: session.isTestnet),
-                       "Holds 0.5 XLM · network fee up to 0.001 XLM")
+        XCTAssertNil(Sheet.enableLine(fee: session.setupFee, baseReserve: session.baseReserve, testnet: session.isTestnet))
         XCTAssertEqual(ceremonies.value, 0, "reading them asks nothing")
         XCTAssertEqual(server.inviteCodes, [], "and signs nothing in")
 
@@ -349,7 +350,7 @@ final class StellarSetupTests: XCTestCase {
         XCTAssertEqual(ceremonies.value, 1)
         XCTAssertEqual(server.inviteCodes, [nil])
         XCTAssertEqual(server.submitted.count, 1)
-        XCTAssertEqual(session.setupFee?.maxFee("trust"), 5_000)
+        XCTAssertEqual(session.setupFee?.maxFee("trust"), 0)
         XCTAssertFalse(Sheet.displayRows(steps: session.rows, state: session.state, inviteRequired: session.inviteRequired, passkey: true)
             .contains { $0.kind == .invite })
     }
@@ -463,10 +464,11 @@ final class SetupServer: @unchecked Sendable {
     private var holds: [String: Hold] = [:]
     private var issued = 0
 
-    /// `trustFee`: Enable USDC's fee as the server builds it; `/v1/fees` estimates 10,000 stroops (0.001 XLM). `exists`:
+    /// `trustFee`: Enable USDC's fee as the server builds it: 0, which DyorHQ's fee bump pays (docs/DESIGN-stellar-native.md
+    /// §2.4), unless a test has the server charge the account. `exists`:
     /// the account is on the ledger already (an imported wallet's), without USDC; `claimed`: whether it has had
     /// Friendbot's one claim (nil: an older server's account, with no firstFunding).
-    init(inviteRequired: Bool, friendbot: String, trustFee: UInt32 = 5_000, exists: Bool = false, claimed: Bool? = nil) {
+    init(inviteRequired: Bool, friendbot: String, trustFee: UInt32 = 0, exists: Bool = false, claimed: Bool? = nil) {
         self.inviteRequired = inviteRequired
         self.friendbot = friendbot
         self.trustFee = trustFee
@@ -568,7 +570,7 @@ final class SetupServer: @unchecked Sendable {
          "horizonUrl":"http://127.0.0.1:9/horizon","activation":"friendbot","sponsor":"\(PinnedContracts.testnet.sponsor)",
          "assets":[{"id":"XLM","code":"XLM","name":"Stellar Lumens","decimals":7,"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","note":null},
                    {"id":"USDC","code":"USDC","name":"USD Coin","decimals":7,"contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","note":null}],
-         "contracts":{"launchpad":null,"moments":null,"soroswapRouter":"C","blendPools":[]},"allowlist":{},
+         "contracts":{"launchpad":null,"soroswapRouter":"C","blendPools":[]},"allowlist":{},
          "bridge":{"routes":[],"monad":null},"flags":{"enabled":true},"minBuild":1,"inviteRequired":\(inviteRequired),
          "faucet":{"amount":"\(friendbot)"}}
         """.utf8)
@@ -585,7 +587,7 @@ final class SetupServer: @unchecked Sendable {
     /// An account not on the ledger yet, or one Friendbot created (10,000 XLM), with USDC enabled or not, and whether it
     /// has had Friendbot's one claim (`claimed`, in DyorHQ's record; nil: no firstFunding).
     private static func account(exists: Bool, usdc: Bool, claimed: Bool?, friendbot: String) -> Data {
-        let funding = claimed.map { #","firstFunding":{"needsXlm":false,"suggestXlm":"10000000","starterSwap":"unavailable","faucet":{"amount":"\#(friendbot)","claimed":\#($0)}}"# } ?? ""
+        let funding = claimed.map { #","firstFunding":{"needsXlm":false,"suggestXlm":"10000000","faucet":{"amount":"\#(friendbot)","claimed":\#($0)}}"# } ?? ""
         return Data("""
         {"address":"G","exists":\(exists),"network":"testnet","activation":"friendbot","sponsor":"G","reserves":null,"view":"owner",
          "balances":[{"asset":"XLM","code":"XLM","name":"Stellar Lumens","contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","decimals":7,"balance":"\(exists ? "100000000000" : "0")","enabled":\(exists)},
@@ -596,8 +598,10 @@ final class SetupServer: @unchecked Sendable {
 
     /// The setup plan's one step, built: the account's `changeTrust` for USDC at `fee`, valid for five minutes.
     private static func trustPlan(for address: String, fee: UInt32) throws -> Data {
-        let step: [String: Any] = ["id": "trust", "label": "Enable USDC", "status": "built", "stepKind": "trust", "maxFee": String(fee),
-                                   "feePayer": "user", "reserveDelta": 1, "xdr": try trustXDR(source: address, fee: fee), "intent": trustIntent]
+        var step: [String: Any] = ["id": "trust", "label": "Enable USDC", "status": "built", "stepKind": "trust", "maxFee": String(fee),
+                                   "feePayer": fee == 0 ? "sponsor" : "user", "reserveDelta": fee == 0 ? 0 : 1,
+                                   "xdr": try trustXDR(source: address, fee: fee), "intent": trustIntent]
+        if fee == 0 { step["sponsorReason"] = "network_fee" }
         return try JSONSerialization.data(withJSONObject: ["planId": "setup", "kind": "trust", "expiresAt": time(300), "steps": [step]])
     }
 

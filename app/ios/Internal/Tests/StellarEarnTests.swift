@@ -642,15 +642,17 @@ final class StellarEarnTests: XCTestCase {
               + "fee \(fee) earned \(earned) stroops, earnedUsd \(lifetime.pnl)")
     }
 
-    /// Runs `action` as the review runs it and answers its transaction, settled and paid for by `address` (Horizon's
-    /// fee_account).
+    /// Runs `action` as the review runs it and answers its transaction, settled, its fee paid by DyorHQ's sponsor
+    /// (Horizon's fee_account), never by `address`.
     private func settle(_ action: PreparedAction, store: LiteStore, address: String, horizon: String) async throws -> TxStatus {
         let results = try await store.run(action, reason: "Confirm")
         let settled = try XCTUnwrap(results.last)
-        XCTAssertEqual([settled.status, settled.feePayer], ["success", "user"])
+        XCTAssertEqual([settled.status, settled.feePayer], ["success", "sponsor"])
         let (data, _) = try await URLSession.shared.data(from: try XCTUnwrap(URL(string: "\(horizon)/transactions/\(settled.hash)")))
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        XCTAssertEqual(body["fee_account"] as? String, address, "Horizon's fee_account")
+        // DyorHQ pays every network fee (docs/DESIGN-stellar-native.md §2.4): Horizon names its sponsor, never `address`.
+        XCTAssertNotEqual(body["fee_account"] as? String, address, "Horizon's fee_account")
+        XCTAssertEqual(body["fee_account"] as? String, store.config?.sponsor, "Horizon's fee_account")
         return settled
     }
 
@@ -796,7 +798,7 @@ final class EarnServer: @unchecked Sendable {
         {"network":"testnet","passphrase":"Test SDF Network ; September 2015","rpcUrl":"http://127.0.0.1:9/rpc",
          "horizonUrl":"http://127.0.0.1:9/horizon","activation":"friendbot","sponsor":"\(PinnedContracts.testnet.sponsor)",
          "assets":[{"id":"XLM","code":"XLM","name":"Stellar Lumens","decimals":7,"contract":"\(xlm)","classic":"native","note":null}],
-         "contracts":{"launchpad":null,"moments":null,"soroswapRouter":"C","blendPools":[{"id":"\(pool)","name":"Blend TestnetV2"}]},"allowlist":{},
+         "contracts":{"launchpad":null,"soroswapRouter":"C","blendPools":[{"id":"\(pool)","name":"Blend TestnetV2"}]},"allowlist":{},
          "bridge":{"routes":[],"monad":null},"flags":{"enabled":true},"minBuild":1,"inviteRequired":false,"faucet":{"amount":"10000"}}
         """
 

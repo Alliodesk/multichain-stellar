@@ -35,8 +35,9 @@ final class StellarRoutingTests: XCTestCase {
     // MARK: - Tabs and menu
 
     func testTheTabsAreMonadsWithEarnInTradesSlot() {
-        XCTAssertEqual(StellarTab.allCases, [.home, .launch, .earn, .moments])
+        XCTAssertEqual(StellarTab.allCases, [.home, .launch, .earn, .disperse])
         XCTAssertEqual(AppTab.allCases.firstIndex(of: .trade), StellarTab.allCases.firstIndex(of: .earn), "Earn sits in Trade's slot")
+        XCTAssertEqual(AppTab.allCases.firstIndex(of: .moments), StellarTab.allCases.firstIndex(of: .disperse), "Disperse sits in Moments' slot")
         XCTAssertEqual(StellarTradeMode.allCases, [.swap, .earn], "the switch reads Swap | Earn")
         XCTAssertEqual(Router().stellarTradeMode, .earn, "the Earn tab opens on Earn")
         XCTAssertEqual(StellarTradeMode.swap.label, TradeMode.swap.label)
@@ -44,13 +45,13 @@ final class StellarRoutingTests: XCTestCase {
     }
 
     func testTheMenuIsMonadsListWithEarnInPerpsRow() {
-        XCTAssertEqual(MenuItem.items(for: .stellar), [.home, .spot, .earn, .launch, .moments, .news, .portfolio, .help])
+        XCTAssertEqual(MenuItem.items(for: .stellar), [.home, .spot, .earn, .launch, .news, .portfolio, .help], "Stellar has no Moments")
         XCTAssertEqual(MenuItem.items(for: .monad), [.home, .spot, .perps, .launch, .moments, .news, .portfolio, .help],
                        "Monad's menu is build 23's")
     }
 
     func testEachRowsStellarTab() {
-        let tabs: [MenuItem: StellarTab?] = [.home: .home, .spot: .earn, .earn: .earn, .launch: .launch, .moments: .moments,
+        let tabs: [MenuItem: StellarTab?] = [.home: .home, .spot: .earn, .earn: .earn, .launch: .launch, .moments: nil,
                                              .perps: nil, .news: nil, .portfolio: nil, .help: nil]
         for item in MenuItem.allCases { XCTAssertEqual(item.stellarTab, tabs[item] ?? nil, "\(item)") }
     }
@@ -61,11 +62,9 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(MenuItem.earn.subtitle(on: .stellar), "Lend XLM and USDC on Blend")
         XCTAssertEqual(MenuItem.launch.subtitle(on: .stellar), "Launch and trade coins on Stellar")
         XCTAssertEqual(MenuItem.portfolio.subtitle(on: .stellar), "Volume, fees and P&L on Stellar")
-        // A Stellar Moment graduates into its coin, as a Monad one does: Monad's line, never "Collect editions".
-        for item in [MenuItem.moments, .news, .help] { XCTAssertEqual(item.subtitle(on: .stellar), item.subtitle, "\(item) is both networks'") }
-        XCTAssertEqual(MenuItem.moments.subtitle(on: .stellar), "Collect moments, graduate coins")
+        for item in [MenuItem.news, .help] { XCTAssertEqual(item.subtitle(on: .stellar), item.subtitle, "\(item) is both networks'") }
         for item in MenuItem.items(for: .monad) { XCTAssertEqual(item.subtitle(on: .monad), item.subtitle, "\(item) on Monad") }
-        XCTAssertEqual(AppNetwork.stellar.summary, "Launch, swap, earn and collect")
+        XCTAssertEqual(AppNetwork.stellar.summary, "Launch, swap, earn and pay many at once")
     }
 
     // MARK: - References
@@ -77,7 +76,7 @@ final class StellarRoutingTests: XCTestCase {
             .swap(StellarSwapRequest(sell: nil, buy: token)), .swap(StellarSwapRequest(sell: "USDC", buy: nil)),
             .earn(market: nil), .earn(market: "\(token)XLM"),
             .launch(token: nil), .launch(token: token),
-            .moment(id: nil), .moment(id: 0), .moment(id: 42), .momentV2(nft: token), .momentCoin(coin: token),
+            .disperse,
         ]
         for destination in destinations {
             XCTAssertTrue(destination.reference.hasPrefix("stellar:"), destination.reference)
@@ -86,10 +85,7 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(StellarDestination.home.reference, "stellar:home")
         XCTAssertEqual(StellarDestination.swap(StellarSwapRequest(sell: "XLM", buy: "USDC")).reference, "stellar:swap/XLM,USDC")
         XCTAssertEqual(StellarDestination.launch(token: token).reference, "stellar:launch/\(token)")
-        XCTAssertEqual(StellarDestination.moment(id: 42).reference, "stellar:moment/42")
-        XCTAssertEqual(StellarDestination.momentCoin(coin: token).reference, "stellar:coin/\(token)")
-        // The starter swap is never in a reference.
-        XCTAssertEqual(StellarDestination.swap(StellarSwapRequest(sell: "USDC", buy: "XLM", starter: true)).reference, "stellar:swap/USDC,XLM")
+        XCTAssertEqual(StellarDestination.disperse.reference, "stellar:disperse")
         XCTAssertEqual(StellarDestination(reference: "stellar:swap/USDC,XLM"), .swap(StellarSwapRequest(sell: "USDC", buy: "XLM")))
     }
 
@@ -98,7 +94,7 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(StellarDestination(reference: "stellar:swap"), .swap(StellarSwapRequest()))
         XCTAssertEqual(StellarDestination(reference: "stellar:earn/\(token)XLM"), .earn(market: "\(token)XLM"))
         XCTAssertEqual(StellarDestination(reference: "stellar:launch"), .launch(token: nil))
-        XCTAssertEqual(StellarDestination(reference: "stellar:moment"), .moment(id: nil))
+        XCTAssertEqual(StellarDestination(reference: "stellar:disperse"), .disperse)
     }
 
     func testMonadReferencesAreRefused() {
@@ -116,9 +112,10 @@ final class StellarRoutingTests: XCTestCase {
     func testMalformedStellarReferencesAreNotDestinations() {
         let malformed = ["stellar:", "stellar:home/1", "stellar:portfolio/2", "stellar:swap/", "stellar:swap/,", "stellar:swap/XLM",
                          "stellar:swap/XLM,USDC,EURC", "stellar:launch/0xabc", "stellar:launch/G\(String(repeating: "A", count: 55))",
-                         "stellar:moment/-1", "stellar:moment/one", "stellar:moment/+5", "stellar:bridge/a/b", "stellar:bridge/a b",
-                         "stellar:earn/\(String(repeating: "x", count: 129))", "stellar:trade", "stellar:moments/7", "stellar:coin",
-                         "stellar:coin/42", "stellar:coin/G\(String(repeating: "A", count: 55))", "stellar:coin/USDC"]
+                         "stellar:disperse/1", "stellar:bridge/a/b", "stellar:bridge/a b",
+                         "stellar:earn/\(String(repeating: "x", count: 129))", "stellar:trade",
+                         // Moments left Stellar: what named one names nothing now.
+                         "stellar:moment", "stellar:moment/42", "stellar:moments/7", "stellar:coin", "stellar:coin/\(token)"]
         for reference in malformed { XCTAssertNil(StellarDestination(reference: reference), reference) }
     }
 
@@ -137,24 +134,38 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(router.tab, .launch, "Monad's tab is left as it was")
     }
 
-    /// A Moment's coin, from anywhere (My Holdings, Portfolio, a notification): the Moments tab, which pushes its coin page,
-    /// over whatever was presented.
-    func testAMomentCoinOpensItsPageOverTheMomentsTab() {
+    /// Disperse, from Home's button or a settled dispersal's notification: its tab, over whatever was presented, with
+    /// nothing pending (the tab keeps its own list).
+    func testDisperseOpensItsTab() {
         let router = makeRouter(on: .stellar)
         router.stellarTab = .home
         router.presented = .portfolio
-        router.openStellar(.momentCoin(coin: token))
+        router.pendingStellar = .launch(token: token)
+        router.openStellar(.disperse)
         XCTAssertNil(router.presented)
-        XCTAssertEqual(router.stellarTab, .moments)
-        XCTAssertEqual(router.pendingStellar, .momentCoin(coin: token))
-        XCTAssertTrue(router.openStellar(reference: "stellar:coin/\(token)"))
-        XCTAssertEqual(router.pendingStellar, .momentCoin(coin: token))
+        XCTAssertEqual(router.stellarTab, .disperse)
+        XCTAssertNil(router.pendingStellar)
+        router.stellarTab = .home
+        XCTAssertTrue(router.openStellar(reference: "stellar:disperse"))
+        XCTAssertEqual(router.stellarTab, .disperse)
+    }
+
+    /// A notification an earlier build posted for a Stellar Moment or its coin names no destination now: it opens
+    /// Stellar Home, with nothing pending.
+    func testAMomentsNotificationFromAnEarlierBuildOpensStellarHome() {
+        for reference in ["stellar:moment/3", "stellar:coin/\(token)"] {
+            let router = makeRouter(on: .stellar)
+            router.stellarTab = .launch
+            XCTAssertTrue(router.openStellar(reference: reference), reference)
+            XCTAssertEqual(router.stellarTab, .home, reference)
+            XCTAssertNil(router.pendingStellar, reference)
+        }
     }
 
     func testAStellarReferenceWithoutStellarStaysAndSaysWhy() {
         let router = makeRouter(on: .monad, available: false)
         router.tab = .moments
-        router.open(route: .home, reference: "stellar:moment/3")
+        router.open(route: .home, reference: "stellar:launch/\(token)")
         XCTAssertEqual(router.network, .monad)
         XCTAssertEqual(router.tab, .moments, "not Monad's Home either")
         XCTAssertNil(router.pendingStellar)
@@ -242,7 +253,7 @@ final class StellarRoutingTests: XCTestCase {
 
     func testAReferenceThisBuildCantReadOpensStellarHome() {
         let router = makeRouter(on: .monad)
-        router.stellarTab = .moments
+        router.stellarTab = .disperse
         XCTAssertTrue(router.openStellar(reference: "stellar:vaults/9"))
         XCTAssertEqual(router.network, .stellar)
         XCTAssertEqual(router.stellarTab, .home)
@@ -255,8 +266,8 @@ final class StellarRoutingTests: XCTestCase {
         for reference in references {
             XCTAssertNil(StellarDestination(reference: reference), reference)
             let router = makeRouter(on: .monad)
-            router.stellarTab = .moments
-            router.pendingStellar = .moment(id: 5)
+            router.stellarTab = .disperse
+            router.pendingStellar = .launch(token: token)
             router.presented = .notifications
             router.open(route: .home, reference: reference)
             XCTAssertEqual(router.network, .stellar, reference)
@@ -299,12 +310,11 @@ final class StellarRoutingTests: XCTestCase {
             (.earn(market: "m1"), .earn, .earn, .earn(market: "m1")),
             (.launch(token: nil), .launch, .earn, nil),
             (.launch(token: token), .launch, .earn, .launch(token: token)),
-            (.moment(id: nil), .moments, .earn, nil),
-            (.moment(id: 5), .moments, .earn, .moment(id: 5)),
+            (.disperse, .disperse, .earn, nil),
         ]
         for (destination, tab, mode, pending) in cases {
             let router = makeRouter()
-            router.pendingStellar = .moment(id: 99)
+            router.pendingStellar = .launch(token: "C99")
             router.menuOpen = true
             router.presented = .profile
             router.openStellar(destination)
@@ -324,10 +334,10 @@ final class StellarRoutingTests: XCTestCase {
 
     func testEverySwapEntryOpensTheSwapSide() {
         let router = makeRouter()
-        router.openStellarSwap(sell: "USDC", buy: "XLM", starter: true)
+        router.openStellarSwap(sell: "USDC", buy: "XLM")
         XCTAssertEqual(router.stellarTab, .earn)
         XCTAssertEqual(router.stellarTradeMode, .swap)
-        XCTAssertEqual(router.pendingStellar, .swap(StellarSwapRequest(sell: "USDC", buy: "XLM", starter: true)))
+        XCTAssertEqual(router.pendingStellar, .swap(StellarSwapRequest(sell: "USDC", buy: "XLM")))
     }
 
     // MARK: - The side menu on Stellar
@@ -351,8 +361,6 @@ final class StellarRoutingTests: XCTestCase {
                 XCTAssertEqual(router.stellarTradeMode, .earn)
             case .launch:
                 XCTAssertEqual(router.stellarTab, .launch)
-            case .moments:
-                XCTAssertEqual(router.stellarTab, .moments)
             case .portfolio:
                 XCTAssertEqual(router.presented, .portfolio, "Stellar's Portfolio (AppCovers)")
             case .news:
@@ -364,6 +372,10 @@ final class StellarRoutingTests: XCTestCase {
                 XCTAssertEqual(router.tab, .trade)
                 XCTAssertEqual(router.tradeMode, .perps)
                 continue
+            case .moments:
+                XCTAssertEqual(router.network, .monad, "Moments is Monad's")
+                XCTAssertEqual(router.tab, .moments)
+                continue
             }
             XCTAssertEqual(router.network, .stellar, "\(item) stays on Stellar")
             XCTAssertEqual(router.tab, .moments, "\(item): Monad's tab is left as it was")
@@ -373,7 +385,7 @@ final class StellarRoutingTests: XCTestCase {
     func testOpenOnStellarHandlesStellarsRowsOnly() {
         for item in MenuItem.allCases {
             let handled = makeRouter().openOnStellar(item)
-            XCTAssertEqual(handled, ![.news, .help, .perps].contains(item), "\(item)")
+            XCTAssertEqual(handled, ![.news, .help, .perps, .moments].contains(item), "\(item)")
         }
     }
 
@@ -437,9 +449,7 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(StellarActivityRecorder.kind(of: settled(kind: "swap", section: .spot)), .swap)
         XCTAssertEqual(StellarActivityRecorder.kind(of: settled(kind: "swap", section: .launch)), .swap, "a swap of a coin is a swap")
         XCTAssertEqual(StellarActivityRecorder.kind(of: settled(kind: "bridge_out", section: .bridge)), .swap)
-        XCTAssertEqual(StellarActivityRecorder.kind(of: settled(kind: "moment_collect", section: .moments)), .moments)
-        XCTAssertEqual(StellarActivityRecorder.kind(of: settled(kind: "moment_publish", section: .moments)), .moments)
-        for (kind, section) in [("payment", LiteSection.spot), ("earn_deposit", .earn), ("earn_withdraw", .earn), ("launch_buy", .launch),
+        for (kind, section) in [("payment", LiteSection.spot), ("disperse", .spot), ("earn_deposit", .earn), ("earn_withdraw", .earn), ("launch_buy", .launch),
                                 ("launch_sell", .launch), ("launch_create", .launch), ("launch_graduate", .launch), ("launch_claim", .launch)] {
             XCTAssertEqual(StellarActivityRecorder.kind(of: settled(kind: kind, section: section)), .transaction, kind)
         }
