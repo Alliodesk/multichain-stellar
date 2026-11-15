@@ -138,9 +138,12 @@ function transfers(table: Row[], t: "b" | "c", kindColumn: string, q: string, ps
 replaceSql(fakeSql((q, ps) => {
   if (q === "select 1 from lite.testers where address = ? and revoked_at is null") return [{ "?column?": 1 }];
   if (q === "select ref, usd, source, market, change_24h, volume_24h_usd, quoted_at from lite.ref_quotes") {
+    // Quoted at the real clock, which the route reads: a quote older than 24 hours prices nothing, so one stamped
+    // with the fixtures' NOW would stop pricing the day after it.
+    const quotedAt = new Date();
     return [
-      { ref: "XLM", usd: "0.2", source: "kraken", market: "Kraken XLM/USD", change_24h: "0", volume_24h_usd: "1", quoted_at: new Date(NOW) },
-      { ref: "USDC", usd: "1", source: "kraken", market: "Kraken USDC/USD", change_24h: "0", volume_24h_usd: "1", quoted_at: new Date(NOW) },
+      { ref: "XLM", usd: "0.2", source: "kraken", market: "Kraken XLM/USD", change_24h: "0", volume_24h_usd: "1", quoted_at: quotedAt },
+      { ref: "USDC", usd: "1", source: "kraken", market: "Kraken USDC/USD", change_24h: "0", volume_24h_usd: "1", quoted_at: quotedAt },
     ];
   }
   if (q.startsWith("select hash, address, kind, intent, status, ledger, created_at, section, fee_charged, fee_payer, result from lite.tx_log t where t.address = ?")) {
