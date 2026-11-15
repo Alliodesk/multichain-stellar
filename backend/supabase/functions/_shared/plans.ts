@@ -107,17 +107,16 @@ export function verifyContext(user: string, extra: string[] = []) {
 const STEP_KINDS: ReadonlySet<string> = new Set<StepKind>([
   "payment", "payment_token", "trust", "activate", "restore", "swap_sdex", "swap_soroswap", "swap_aquarius",
   "blend_submit_deposit", "blend_submit_withdraw", "launch_create", "launch_buy", "launch_sell", "launch_graduate",
-  "launch_claim", "moment_publish", "moment_collect", "token_approve", "cctp_burn", "disperse",
+  "launch_claim", "token_approve", "cctp_burn", "disperse",
 ]);
 
 /** Contracts v2's step kinds (DESIGN-stellar-contracts-v2 §20.3): each builder's own kind (launchpad_v2.ts
- *  LAUNCH_V2_STEPS, moments_v2.ts SPEC_KINDS) is the step's kind. */
+ *  LAUNCH_V2_STEPS) is the step's kind. */
 const V2_STEP_KINDS: ReadonlySet<string> = new Set<StepKind>([
   "launch_v2_create", "launch_v2_buy", "launch_v2_sell", "launch_v2_refund", "launch_v2_graduate",
   "launch_v2_graduate_fallback", "launch_v2_mark_stuck", "launch_v2_rescue", "launch_v2_claim", "launch_v2_claim_owed",
   "launch_v2_claim_rewards", "launch_v2_harvest", "launch_v2_recipient_transfer", "launch_v2_recipient_cancel",
-  "launch_v2_recipient_execute", "moment_v2_publish", "moment_v2_collect", "moment_v2_claim", "moment_v2_claim_all",
-  "moment_v2_withdraw", "moment_v2_graduate", "moment_v2_expire",
+  "launch_v2_recipient_execute",
 ]);
 
 /** The step kind a spec builds (§6.3), as fees are estimated and transactions logged; null for a builder's kind that
@@ -542,7 +541,7 @@ export async function trackTx(user: string, hash: string): Promise<TxStatus> {
   const row = rows[0] as unknown as LoggedTx;
   if (row.status !== "pending") {
     // The indexer may have settled it first (jobs/settle.ts). A success still answers with its return value (a new
-    // launch token or Moment id), which only RPC keeps; if RPC no longer has it, the settled row stands.
+    // launch token), which only RPC keeps; if RPC no longer has it, the settled row stands.
     if (row.status === "success") {
       try {
         const s = await txStatus(hash);
@@ -668,7 +667,7 @@ function pathPaymentOut(resultXdr: string | undefined): string | null {
 }
 
 /** The section a step counts in (§6.11): a swap is `launch` when either side is a launch token, otherwise `spot`; a
- *  send and a dispersal are spot; setup, trustlines, the faucet and restores are `account`; Earn, launches and Moments their own;
+ *  send and a dispersal are spot; setup, trustlines, the faucet and restores are `account`; Earn and launches their own;
  *  allowances and bridging `bridge`. */
 export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, launchTokens: Set<string>): Section | null {
   const k = intent.kind;
@@ -680,7 +679,6 @@ export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, la
   if (k === "trust" || k === "activate" || k === "faucet" || k === "restore") return "account";
   if (k.startsWith("earn_")) return "earn";
   if (k.startsWith("launch_")) return "launch";
-  if (k.startsWith("moment_")) return "moments";
   if (k === "approve" || k === "bridge_out") return "bridge";
   return null;
 }

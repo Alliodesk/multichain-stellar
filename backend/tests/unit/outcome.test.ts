@@ -66,7 +66,7 @@ Deno.test("amountOut: Soroswap's last amount, Aquarius's u128, the curve's token
   assertEquals(outcomeOf("launch_sell", { returnValue: 4200n }), { amountOut: "4200" });
   assertEquals(outcomeOf("launch_sell", { returnValue: { quote_out: 7n } }), { amountOut: "7" });
   assertEquals(outcomeOf("launch_claim", { returnValue: 31n }), { amountOut: "31" });
-  // A new launch's or Moment's id is no amount; a classic step returns nothing.
+  // A new launch's id is no amount; a classic step returns nothing.
   assertEquals(outcomeOf("launch_create", { returnValue: "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V" }), { amountOut: null });
   assertEquals(outcomeOf("payment", { returnValue: undefined }), { amountOut: null });
   assertEquals(outcomeOf(null, { returnValue: { a: 1 } }), { amountOut: null });
@@ -111,8 +111,8 @@ Deno.test("sections: swaps by their sides, sends spot, setup and restores accoun
   assertEquals(sectionOf(swap(LAUNCH, "CXLM"), launches), "launch");
   const of = (kind: string) => sectionOf({ kind, spend: {} }, launches);
   assertEquals(
-    ["payment", "trust", "activate", "faucet", "restore", "earn_deposit", "earn_withdraw", "launch_buy", "launch_create", "moment_collect", "moment_publish", "approve", "bridge_out", "other"].map(of),
-    ["spot", "account", "account", "account", "account", "earn", "earn", "launch", "launch", "moments", "moments", "bridge", "bridge", null],
+    ["payment", "trust", "activate", "faucet", "restore", "earn_deposit", "earn_withdraw", "launch_buy", "launch_create", "disperse", "approve", "bridge_out", "other"].map(of),
+    ["spot", "account", "account", "account", "account", "earn", "earn", "launch", "launch", "spot", "bridge", "bridge", null],
   );
 });
 

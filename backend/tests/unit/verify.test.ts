@@ -140,29 +140,16 @@ Deno.test("the vectors cover v2's bindings (§20.4), with the verdict each gives
     ["v2 launch for another creator", "the call acts for another account"],
     ["v2 launch with a ticker that is not letters or digits", "the ticker is not 2 to 10 letters or digits"],
     ["v1 launch arguments on the v2 launchpad", "the call's arguments are not as expected"],
-    // Refunds, collects and claims act for the user; claims spend nothing.
+    // Refunds and claims act for the user; claims spend nothing.
     ["v2 refund for another holder", "the call acts for another account"],
-    ["v2 moments collect from another account", "the call acts for another account"],
     ["v2 claim rewards for another account", "the call acts for another account"],
     ["v2 claim owed for another account", "the call acts for another account"],
-    ["v2 moments claim for another account", "the call acts for another account"],
-    ["v2 moments claim all for another account", "the call acts for another account"],
     ["v2 claim owed with a spend", "a claim must not spend anything"],
     ["v2 claim rewards with a spend", "a claim must not spend anything"],
-    ["v2 moments claim with a spend", "a claim must not spend anything"],
-    ["v2 moments claim all with a spend", "a claim must not spend anything"],
-    // A Moment's terms: the pinned graduator, executor, locker, NFT and coin WASMs and durations.
-    ["v2 moments publish with another graduator", "the Moment's terms are not the ones this app pins"],
-    ["v2 moments publish with another executor", "the Moment's terms are not the ones this app pins"],
-    ["v2 moments publish with another locker", "the Moment's terms are not the ones this app pins"],
-    ["v2 moments publish with another NFT WASM", "the Moment's terms are not the ones this app pins"],
-    ["v2 moments publish with another coin WASM", "the Moment's terms are not the ones this app pins"],
-    ["v2 moments publish with durations other than the pins", "the Moment's terms are not the ones this app pins"],
     // Calls anyone may make carry none of the user's authorization.
     ["v2 graduate with your authorization", "a call anyone may make carries your authorization"],
     ["v2 claim owed with your authorization", "a call anyone may make carries your authorization"],
     ["v2 harvest with your authorization", "a call anyone may make carries your authorization"],
-    ["v2 moments expire with your authorization", "a call anyone may make carries your authorization"],
     // Runtime contracts only by a pinned WASM hash.
     ["v2 restore of an unknown runtime WASM's data", "the restore touches data outside the allowlist"],
     ["v2 restore of an unknown runtime WASM's code", "the restore touches data outside the allowlist"],
@@ -170,23 +157,16 @@ Deno.test("the vectors cover v2's bindings (§20.4), with the verdict each gives
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
   const stranger = vectors.find((v) => v.name === "v2 claim rewards from an unknown runtime WASM")!;
   assertEquals(stranger.expect, { ok: false, reason: `contract ${Object.keys(stranger.runtime)[0]} is not on the allowlist` });
-  const collect = byName.get("v2 moments collect with max_total above the spend")!;
-  assert(!collect.ok && collect.reason!.startsWith("the transaction spends more than this action declares"));
   for (
     const name of [
       "v2 launch create ok",
       "v2 launch create with an initial buy ok",
       "v2 refund ok",
-      "v2 moments collect ok",
       "v2 claim rewards ok",
       "v2 claim owed ok",
-      "v2 moments claim ok",
-      "v2 moments claim all ok",
       "v2 graduate ok",
       "v2 harvest ok",
       "v2 recipient transfer ok",
-      "v2 moments publish ok",
-      "v2 moment coin transfer ok",
       "v2 restore of a launch token's data and code ok",
     ]
   ) assertEquals(byName.get(name)?.ok, true, name);
@@ -218,7 +198,7 @@ Deno.test("the vectors keep the cases where a decoder or a comparison could tell
   assertEquals(byName.get("soroban swap with a footprint ok")?.ok, true);
 });
 
-/** The authorization tree, swap routes, minimums and what the user typed into a v2 launch or Moment, with the verdict
+/** The authorization tree, swap routes, minimums and what the user typed into a v2 launch, with the verdict
  *  each gives (StellarCoreTests' testCoversTheBindingCases keeps the same list). */
 const BINDING_CASES: [string, string | null][] = [
   // Only the call itself is authorized, with the user's own token spends beneath it.
@@ -261,16 +241,9 @@ const BINDING_CASES: [string, string | null][] = [
   ["v2 launch creator fees to the user named ok", null],
   ["v2 launch creator fees to the confirmed recipient ok", null],
   ["v2 launch with its snipe exemptions shown ok", null],
-  // A Moment's price, allocation and window are the ones shown.
-  ["v2 moments publish at another price", "the Moment's price, allocation or window is not the one shown"],
-  ["v2 moments publish with another allocation", "the Moment's price, allocation or window is not the one shown"],
-  ["v2 moments publish with another window", "the Moment's price, allocation or window is not the one shown"],
-  ["v2 moments publish without its settings shown", "the Moment's price, allocation or window is not the one shown"],
-  // Once v2 is pinned, a new launch or Moment is v2's: v1's launch and publish, which bind none of the above, are refused.
-  ["v1 launch create with v2 pinned", "this generation no longer takes new launches or Moments"],
-  ["v1 moments publish with v2 pinned", "this generation no longer takes new launches or Moments"],
+  // Once v2 is pinned, a new launch is v2's: v1's launch, which binds none of the above, is refused.
+  ["v1 launch create with v2 pinned", "this generation no longer takes new launches"],
   ["launch create ok without v2 pins", null],
-  ["moments publish ok without v2 pins", null],
 ];
 
 Deno.test("the vectors cover the authorization tree, swap routes, minimums and what the user typed, with the verdict each gives", () => {
@@ -465,21 +438,15 @@ function v2File(deployment: "testnet" | "testnet-qa"): Record<string, unknown> {
     deployer: Keypair.fromRawEd25519Seed(Buffer.alloc(32, 11)).publicKey(),
     contracts: {
       launchpadV2: fixed(0x41),
-      momentsV2: fixed(0x42),
       lpLocker: fixed(0x43),
       execSoroswap: fixed(0x44),
-      momentsGraduator: fixed(0x45),
-      ...(qa ? { qaExecFail: fixed(0x46), momentsV2QaFail: fixed(0x4c), momentsGraduatorQaFail: fixed(0x4d) } : {}),
+      ...(qa ? { qaExecFail: fixed(0x46) } : {}),
     },
     wasmHashes: {
       launchpadV2: hash(1),
       launchTokenV2: hash(2),
       execSoroswap: hash(3),
       lpLocker: hash(4),
-      momentsV2: hash(5),
-      momentNft: hash(6),
-      momentCoin: hash(7),
-      momentsGraduator: hash(8),
       ...(qa ? { qaExecFail: hash(9) } : {}),
     },
     venues: [{ id: 0, kind: "Soroswap", executor: fixed(0x44), feeFraction: 0, enabled: true }, ...(qa ? [{ id: 1, kind: "QaFail", executor: fixed(0x46), feeFraction: 0, enabled: true }] : [])],
@@ -494,9 +461,9 @@ function v2File(deployment: "testnet" | "testnet-qa"): Record<string, unknown> {
 
 Deno.test("v2's pins come from the deployment: its own executors (qa-exec-fail on testnet-qa only), its durations and the 10 XLM bound", () => {
   const testnet = v2PinsOf(withDeploymentV2(TESTNET, parseDeploymentV2("testnet-v2", v2File("testnet"))))!;
-  assertEquals([testnet.launchpad, testnet.moments, testnet.locker, testnet.graduator, testnet.soroswapExecutor], [fixed(0x41), fixed(0x42), fixed(0x43), fixed(0x45), fixed(0x44)]);
+  assertEquals([testnet.launchpad, testnet.locker], [fixed(0x41), fixed(0x43)]);
   assertEquals(testnet.executors, [fixed(0x44)]);
-  assertEquals(testnet.durations, { launch: DURATION_SETS_V2.production.launch, moments: DURATION_SETS_V2.production.moments });
+  assertEquals(testnet.durations, { launch: DURATION_SETS_V2.production.launch });
   assertEquals(testnet.maxLaunchFeeStroops, 100_000_000n);
   // testnet-qa's API builds launches on its failing venue (CT-18's e2e); the app's pins never name it (finding F4).
   const qaDeployment = parseDeploymentV2("testnet-qa-v2", v2File("testnet-qa"));
@@ -519,25 +486,20 @@ Deno.test("testnet's v2 pins are the owner's deployment (deployments/testnet-v2.
   const file = JSON.parse(Deno.readTextFileSync(new URL("../../supabase/functions/_shared/deployments/testnet-v2.json", import.meta.url)));
   assertEquals(BUNDLED_V2["testnet-v2"], file, "the functions serve the owner's file");
   const pins = v2PinsOf(withDeployment(TESTNET, "testnet"))!;
-  assertEquals([pins.launchpad, pins.moments, pins.locker, pins.graduator, pins.soroswapExecutor], [
+  assertEquals([pins.launchpad, pins.locker], [
     "CAEEBNR6DDXCRCHBDUGPG5AWND5L2PHHEK4A77PDPHR4MTS5XVFRTMPS",
-    "CDABBNTQD2IOJMAFH75MKP4OKZJSGTFILZUBG4X5VSL4LMOX3HLPDOQL",
     "CDIZ4NTKKCEETUL6RUPHCI35IRHAB7RKB5EOZFGHN7ZFPBXPCNCCWDMP",
-    "CB7MBSRVNSQCTLG35NDX7B2XUOYRZMVFB6Q32ANANZQLNEGJFKLW2VIA",
-    "CA7RDHGNXATQNQSIPA5P7U36NY33OPMLWICI4FFWXPYXZIWTAEBHV5BF",
   ]);
   // Soroswap only (O7): the one executor a launch's terms may name.
   assertEquals(pins.executors, ["CA7RDHGNXATQNQSIPA5P7U36NY33OPMLWICI4FFWXPYXZIWTAEBHV5BF"]);
   assertEquals(pins.runtimeWasmHashes, {
     launchTokenV2: "f09bc5743aaf94626d04f5831759abf7ed9d03fa42f3ac791b7d9d747a256707",
-    momentNft: "e14e1676a4071b6e5f3bdf7335250fb6439251e3ffd11d12db5815bd1207a2c9",
-    momentCoin: "9106f6a8a0513bedec4ec33f6a200acadcf0f2f79b6158609b71c1cdf3dc6e2a",
   });
-  assertEquals(pins.durations, { launch: DURATION_SETS_V2.production.launch, moments: DURATION_SETS_V2.production.moments });
+  assertEquals(pins.durations, { launch: DURATION_SETS_V2.production.launch });
   assertEquals(pins.maxLaunchFeeStroops, 100_000_000n);
   // The phone pins the same (PinnedContracts+Testnet.swift, StellarCoreTests checks it there).
   const swift = Deno.readTextFileSync(new URL("../../../ios/Packages/StellarKit/Sources/StellarCore/Network/PinnedContracts+Testnet.swift", import.meta.url));
-  for (const id of [pins.launchpad, pins.moments, pins.locker, pins.graduator, ...Object.values(pins.runtimeWasmHashes)]) assert(swift.includes(`"${id}"`), id);
+  for (const id of [pins.launchpad, pins.locker, ...Object.values(pins.runtimeWasmHashes)]) assert(swift.includes(`"${id}"`), id);
 });
 
 Deno.test("without v2's pins a call is judged by v1's rules, and a runtime contract's hash allows nothing", () => {

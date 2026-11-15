@@ -12,7 +12,6 @@ import { baseReserve, firstFunding, positionOf } from "./fees.ts";
 import { ApiError, bad } from "./http.ts";
 import { AssetInfo, assetById } from "./networks.ts";
 import { createPlan, registerBuilder } from "./plans.ts";
-import { momentCoinBalances } from "./moment_coins.ts";
 import { assertSponsorAvailable, starterUsed } from "./sponsor.ts";
 import { imitates } from "./symbols.ts";
 import {
@@ -446,7 +445,7 @@ export async function accountView(address: string, scope: View = "owner"): Promi
   const owner = scope === "owner";
   const [acct, reserve] = await Promise.all([classicBalances(address), baseReserve()]);
   const balances = classicRows(acct);
-  if (acct) balances.push(...(await launchRows(address, owner)), ...(await momentCoinBalances(address, owner)));
+  if (acct) balances.push(...(await launchRows(address, owner)));
   const xlm = positionOf(acct, reserve);
   const starter = owner ? await starterSwapState(address, xlm ? BigInt(xlm.spendable) : null) : null;
   const faucet = net.faucet ? { amount: net.faucet.amount, claimed: owner ? await faucetClaimed(address) : null } : null;

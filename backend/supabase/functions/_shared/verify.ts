@@ -10,13 +10,12 @@
 // every token transfer/burn/approve in the authorized invocation tree) never above what the intent declares.
 //
 // Contracts v2 (docs/DESIGN-stellar-contracts-v2.md §20.4): the live generation's contracts are pinned by role, and
-// the ones it creates at runtime (launch tokens, Moment NFTs and coins) are allowed only by their pinned WASM hash. A
-// call to launchpad-v2, moments-v2 or the lp-locker is judged by that contract's own rules, since v1's launchpad and
-// Moments use some of the same function names with other arguments: a launch binds its terms to the pins (the
-// executors, the locker, the token's WASM and the durations) and pays exactly its terms' fee, at most the pinned bound,
-// to the launchpad, and the creator-fee recipient, exemptions, creator fee and sharing are the ones the intent shows (a
-// Moment's price, allocation and window likewise); refunds, collects and claims act for the user; a call anyone may
-// make carries none of the user's authorization.
+// the launch tokens it creates at runtime are allowed only by their pinned WASM hash. A call to launchpad-v2 or the
+// lp-locker is judged by that contract's own rules, since v1's launchpad uses some of the same function names with
+// other arguments: a launch binds its terms to the pins (the executors, the locker, the token's WASM and the durations)
+// and pays exactly its terms' fee, at most the pinned bound, to the launchpad, and the creator-fee recipient,
+// exemptions, creator fee and sharing are the ones the intent shows; refunds and claims act for the user; a call anyone
+// may make carries none of the user's authorization.
 //
 // Disperse (docs/DESIGN-stellar-native.md §3.4): a call to the pinned Disperse contract is judged by its own rule. It
 // pays for the user, the payouts are the ones the user confirmed, in order, and the user's authorization holds exactly
@@ -25,13 +24,7 @@
 // Both verifiers judge the same vectors (backend/tests/vectors/gen-vectors.ts) and give the same reasons: the Swift
 // one's are these with a capital letter and a full stop.
 import { Address, Asset, scValToNative, Transaction, xdr } from "@stellar/stellar-sdk";
-import {
-  DeploymentV2,
-  LAUNCH_DURATION_KEYS,
-  LaunchDurationsV2,
-  MOMENTS_DURATION_KEYS,
-  MomentsDurationsV2,
-} from "./deployments/index.ts";
+import { DeploymentV2, LAUNCH_DURATION_KEYS, LaunchDurationsV2 } from "./deployments/index.ts";
 import { env } from "./env.ts";
 import type { NetworkConfig } from "./networks.ts";
 
@@ -68,20 +61,16 @@ export interface FeeCaps {
   starterInnerFeeMax: bigint;
 }
 
-/** v2's pins (DESIGN-stellar-contracts-v2 §20.1): the live generation's singletons, the WASM hashes of the contracts
+/** v2's pins (DESIGN-stellar-contracts-v2 §20.1): the live generation's singletons, the WASM hash of the launch tokens
  *  it creates at runtime, its durations and the launch-fee bound, as the app pins them (PinnedContracts). */
 export interface V2Pins {
   launchpad: string;
-  moments: string;
   locker: string;
-  graduator: string;
-  /** exec-soroswap: every Moment's venue. */
-  soroswapExecutor: string;
   /** The executors a launch's terms may name: the deployment's own. testnet-qa's qa-exec-fail is one only on
    *  testnet-qa, whose test contracts the app never pins (finding F4). */
   executors: string[];
-  runtimeWasmHashes: { launchTokenV2: string; momentNft: string; momentCoin: string };
-  durations: { launch: LaunchDurationsV2; moments: MomentsDurationsV2 };
+  runtimeWasmHashes: { launchTokenV2: string };
+  durations: { launch: LaunchDurationsV2 };
   /** The most a launch's fee may be, in stroops (decision O6, finding F18). */
   maxLaunchFeeStroops: bigint;
 }
@@ -89,20 +78,17 @@ export interface V2Pins {
 /** What v2's pins are made from: a v2 deployment (deployments/index.ts), or the copy a vector carries. */
 export type V2PinSource = Pick<DeploymentV2, "contracts" | "runtimeWasmHashes"> & {
   qa?: DeploymentV2["qa"];
-  durations: { launch: LaunchDurationsV2; moments: MomentsDurationsV2 };
+  durations: { launch: LaunchDurationsV2 };
 };
 
 export function v2Pins(d: V2PinSource, maxLaunchFeeStroops: bigint): V2Pins {
   const c = d.contracts;
   return {
     launchpad: c.launchpadV2,
-    moments: c.momentsV2,
     locker: c.lpLocker,
-    graduator: c.momentsGraduator,
-    soroswapExecutor: c.execSoroswap,
     executors: [c.execSoroswap, c.execAquarius, d.qa?.qaExecFail].filter((e): e is string => Boolean(e)),
     runtimeWasmHashes: { ...d.runtimeWasmHashes },
-    durations: { launch: d.durations.launch, moments: d.durations.moments },
+    durations: { launch: d.durations.launch },
     maxLaunchFeeStroops,
   };
 }
@@ -162,7 +148,6 @@ const LAUNCH_TERMS = "the launch terms are not the ones this app pins";
 const LAUNCH_FEE_LIMIT = "the launch fee is above the limit";
 const LAUNCH_FEE_TO = "the launch fee goes to another address than the launchpad";
 const LAUNCH_FEE_AMOUNT = "the launch fee is not the one in the terms";
-const MOMENT_TERMS = "the Moment's terms are not the ones this app pins";
 const CREATION = "the transaction asks to authorize contract creation";
 /** An authorization entry whose root is not the call being judged (a second call the user would authorize). */
 const EXTRA_AUTH = "the transaction asks you to authorize a call other than this one";
@@ -172,15 +157,14 @@ const NO_MINIMUM = "the transaction sets no minimum received";
 const ROUTE = "the swap route goes through a token this app doesn't list";
 const LAUNCH_RECIPIENT = "the creator fees go to another address than the one you confirmed";
 const LAUNCH_SETTINGS = "the launch settings are not the ones shown";
-const MOMENT_SETTINGS = "the Moment's price, allocation or window is not the one shown";
-/** v1's launch or publish once v2 is pinned: their rules bind none of what v2's do (recipient, settings, minimum). */
-const V1_CLOSED = "this generation no longer takes new launches or Moments";
+/** v1's launch once v2 is pinned: its rule binds none of what v2's does (recipient, settings, minimum). */
+const V1_CLOSED = "this generation no longer takes new launches";
 /** A dispersal whose list is not, payout for payout, the one the intent carries. */
 const PAYOUTS = "the payouts are not the ones you confirmed";
 /** A dispersal whose authorization is not exactly one transfer of the token per payout, in the list's order. */
 const PAYOUT_AUTH = "the transaction doesn't authorize exactly one transfer per payout";
 
-// Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs, contracts/moments-v2,
+// Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs,
 // contracts/common/src/types.rs). A struct is read only when it has exactly these fields.
 const LAUNCH_PARAMS = ["quote", "name", "symbol", "uri", "creator_fee_bps", "venue", "holder_sharing", "creator_fee_recipient", "snipe_exempt", "initial_buy", "min_tokens_out", "nonce"];
 const LAUNCH_TERMS_FIELDS = [
@@ -188,8 +172,6 @@ const LAUNCH_TERMS_FIELDS = [
   "threshold", "venue", "fallback", "venue_locked", "locker", "token_wasm_hash", "durations",
 ];
 const VENUE_INFO = ["id", "kind", "executor", "params", "enabled"];
-const PUBLISH_PARAMS = ["name", "symbol", "metadata_uri", "media_hash", "place", "date", "price", "creator_alloc_bps", "window_secs", "nonce"];
-const MOMENTS_TERMS_FIELDS = ["policy", "external_base", "nft_wasm_hash", "coin_wasm_hash", "graduator", "executor", "locker", "durations", "harvest_bps", "harvest_creator_bps"];
 /** contracts/disperse/src/lib.rs Payout. */
 const PAYOUT_FIELDS = ["to", "amount"];
 
@@ -297,12 +279,6 @@ function sameNumber(v: unknown, n: bigint | null): boolean {
   return typeof v === "number" && Number.isSafeInteger(v) && n !== null && BigInt(v) === n;
 }
 
-/** A displayed amount (base units as a decimal string) equal to the call's `n`. */
-function sameUnits(v: unknown, n: bigint | null): boolean {
-  const u = units(v);
-  return u !== null && n !== null && u === n;
-}
-
 function boolOf(v: xdr.ScVal | undefined): boolean | null {
   return v && v.switch() === xdr.ScValType.scvBool() ? v.b() : null;
 }
@@ -343,7 +319,7 @@ function hash32(v: xdr.ScVal | undefined): string | null {
   return Buffer.from(v.bytes()).toString("hex");
 }
 
-/** A launch or Moment ticker: 2 to 10 ASCII letters or digits, as the contracts take it (Soroswap reads a pair's
+/** A launch's ticker: 2 to 10 ASCII letters or digits, as the contracts take it (Soroswap reads a pair's
  *  symbols as UTF-8). */
 function isTicker(v: xdr.ScVal | undefined): boolean {
   if (!v || v.switch() !== xdr.ScValType.scvString()) return false;
@@ -368,9 +344,9 @@ interface RuleContext {
 }
 
 /** A call rule: what the call's arguments must say for this action (§5.2). Each was written from the contract's own
- *  signature: contracts/launchpad and contracts/moments (the deployed v1 WASMs), contracts/launchpad-v2,
- *  contracts/launch-token-v2, contracts/moments-v2 and contracts/lp-locker (v2), the Soroswap and Aquarius routers'
- *  published ABIs, Blend's pool, Circle's TokenMessengerMinter and SEP-41. A function without a rule is not signed. */
+ *  signature: contracts/launchpad (the deployed v1 WASM), contracts/launchpad-v2, contracts/launch-token-v2 and
+ *  contracts/lp-locker (v2), contracts/disperse, the Soroswap and Aquarius routers' published ABIs, Blend's pool,
+ *  Circle's TokenMessengerMinter and SEP-41. A function without a rule is not signed. */
 type CallRule = (args: xdr.ScVal[], rc: RuleContext) => void;
 
 function arity(args: xdr.ScVal[], n: number) {
@@ -506,17 +482,6 @@ const CALL_RULES: Record<string, CallRule> = {
     arity(args, 1);
     if (addrOf(args[0]) === null) fail(ARGUMENTS);
   },
-  // Moments publish(creator, uri, price, quote, max_editions, window_secs). Refused once v2 is pinned, as launch is.
-  publish: (args, rc) => {
-    if (rc.v2) fail(V1_CLOSED);
-    arity(args, 6);
-    actsFor(rc, args[0]);
-  },
-  // Moments collect(collector, moment_id, quantity, max_total).
-  collect: (args, rc) => {
-    arity(args, 4);
-    actsFor(rc, args[0]);
-  },
   // Blend pool submit(from, spender, to, requests).
   submit: (args, rc) => {
     arity(args, 4);
@@ -541,7 +506,7 @@ const CALL_RULES: Record<string, CallRule> = {
   },
 };
 
-/** A call anyone may make, of one address: a launch token, a Moment NFT or a pool. */
+/** A call anyone may make, of one address: a launch token or a pool. */
 const byAnyone: CallRule = (args, rc) => {
   arity(args, 1);
   anAddress(args[0]);
@@ -640,62 +605,6 @@ const LAUNCHPAD_V2_RULES: Record<string, CallRule> = {
   },
 };
 
-/** moments-v2's functions (contracts/moments-v2/src). */
-const MOMENTS_V2_RULES: Record<string, CallRule> = {
-  // publish(creator, p: PublishParams, expected: MomentsTerms): the graduator, its executor, the locker, the NFT and
-  // coin WASM hashes and the durations are this app's pins.
-  publish: (args, rc) => {
-    arity(args, 3);
-    actsFor(rc, args[0]);
-    const v2 = rc.v2!;
-    const p = structOf(args[1], PUBLISH_PARAMS);
-    const t = structOf(args[2], MOMENTS_TERMS_FIELDS);
-    if (!p || !t) fail(ARGUMENTS);
-    if (!isTicker(p.get("symbol"))) fail(TICKER);
-    const pinned = addrOf(t.get("graduator")) === v2.graduator &&
-      addrOf(t.get("executor")) === v2.soroswapExecutor &&
-      addrOf(t.get("locker")) === v2.locker &&
-      hash32(t.get("nft_wasm_hash")) === v2.runtimeWasmHashes.momentNft &&
-      hash32(t.get("coin_wasm_hash")) === v2.runtimeWasmHashes.momentCoin &&
-      sameDurations(t.get("durations"), MOMENTS_DURATION_KEYS, v2.durations.moments);
-    if (!pinned) fail(MOMENT_TERMS);
-    // What the user chose: the displayed price, creator allocation and collect window are the call's.
-    const chosen = sameUnits(shown(rc.intent, "price"), intOf(p.get("price"))) &&
-      sameNumber(shown(rc.intent, "allocationBps"), intOf(p.get("creator_alloc_bps"))) &&
-      sameNumber(shown(rc.intent, "windowSecs"), intOf(p.get("window_secs")));
-    if (!chosen) fail(MOMENT_SETTINGS);
-  },
-  // collect(collector, nft, qty, max_total): the collector pays at most max_total, in the one asset the intent spends.
-  collect: (args, rc) => {
-    arity(args, 4);
-    actsFor(rc, args[0]);
-    anAddress(args[1]);
-    const qty = intOf(args[2]);
-    const max = intOf(args[3]);
-    const assets = Object.keys(rc.intent.spend);
-    if (qty === null || max === null || assets.length !== 1) fail(ARGUMENTS);
-    declares(rc, assets[0], max);
-  },
-  // claim(account, nft) and claim_all(account, nfts): the account's vested coins, minted to it.
-  claim: (args, rc) => {
-    arity(args, 2);
-    actsFor(rc, args[0]);
-    anAddress(args[1]);
-    spendsNothing(rc);
-  },
-  claim_all: (args, rc) => {
-    arity(args, 2);
-    actsFor(rc, args[0]);
-    const nfts = vecOf(args[1]);
-    if (!nfts || nfts.length === 0 || nfts.some((n) => addrOf(n) === null)) fail(ARGUMENTS);
-    spendsNothing(rc);
-  },
-  // withdraw_creator(nft), graduate(nft), expire(nft): anyone may call them; they pay only the Moment's beneficiaries.
-  withdraw_creator: byAnyone,
-  graduate: byAnyone,
-  expire: byAnyone,
-};
-
 /** lp-locker's functions (contracts/lp-locker/src/lib.rs): harvest(pool), once per interval, by anyone. */
 const LOCKER_RULES: Record<string, CallRule> = {
   harvest: byAnyone,
@@ -754,7 +663,6 @@ const DISPERSE_RULES: Record<string, CallRule> = {
 function rulesFor(contract: string, v2: V2Pins | null, disperse: string | null): Record<string, CallRule> {
   if (disperse && contract === disperse) return DISPERSE_RULES;
   if (v2 && contract === v2.launchpad) return LAUNCHPAD_V2_RULES;
-  if (v2 && contract === v2.moments) return MOMENTS_V2_RULES;
   if (v2 && contract === v2.locker) return LOCKER_RULES;
   return CALL_RULES;
 }
@@ -798,8 +706,8 @@ function memoMatches(tx: Transaction, want: Intent["memo"]): boolean {
   }
 }
 
-/** A footprint entry a restore may bring back: the data of an allowlisted contract (a launch token or a v2 runtime
- *  contract included), or a pinned WASM (the launch token's, or one v2 creates contracts from). */
+/** A footprint entry a restore may bring back: the data of an allowlisted contract (a launch token of either
+ *  generation included), or a pinned launch-token WASM. */
 function restorable(key: xdr.LedgerKey, allowed: (contract: string) => boolean, code: Set<string>): boolean {
   switch (key.switch()) {
     case xdr.LedgerEntryType.contractData(): {
@@ -1001,12 +909,12 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
 
 /** The WASM hash (lowercase hex) a contract created at runtime counts by for `runtimeContracts`, from its instance
  *  ledger entry (LedgerEntryData, as getLedgerEntries returns it). A pinned runtime WASM alone proves nothing: anyone
- *  can deploy an instance of an uploaded WASM with constructor arguments of their choosing. So an instance of a pinned
- *  v2 runtime WASM counts only when the pinned singleton created it (launch-token-v2's stored Launchpad is launchpad-v2;
- *  a Moment NFT's or coin's stored Minter is moments-v2), and the entry must be the contract asked for. Null for a
- *  Stellar Asset Contract or any other entry, for another contract's entry and for such an instance; any other WASM's
- *  hash as read. StellarCore's RuntimeProvenance is the same check (shared vectors: Vectors/runtime.json). */
-export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, v2: Pick<V2Pins, "launchpad" | "moments" | "runtimeWasmHashes"> | null): string | null {
+ *  can deploy an instance of an uploaded WASM with constructor arguments of their choosing. So an instance of the
+ *  pinned launch-token-v2 WASM counts only when the pinned launchpad created it (its stored Launchpad is launchpad-v2),
+ *  and the entry must be the contract asked for. Null for a Stellar Asset Contract or any other entry, for another
+ *  contract's entry and for such an instance; any other WASM's hash as read. StellarCore's RuntimeProvenance is the
+ *  same check (shared vectors: Vectors/runtime.json). */
+export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, v2: Pick<V2Pins, "launchpad" | "runtimeWasmHashes"> | null): string | null {
   if (entry.switch() !== xdr.LedgerEntryType.contractData()) return null;
   const data = entry.contractData();
   const owner = data.contract();
@@ -1018,20 +926,15 @@ export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, 
   if (executable.switch() !== xdr.ContractExecutableType.contractExecutableWasm()) return null;
   const hash = Buffer.from(executable.wasmHash()).toString("hex");
   const pinned = v2?.runtimeWasmHashes;
-  const maker = !pinned ? null : hash === pinned.launchTokenV2.toLowerCase()
-    ? { field: "Launchpad", is: v2!.launchpad }
-    : hash === pinned.momentNft.toLowerCase() || hash === pinned.momentCoin.toLowerCase()
-    ? { field: "Minter", is: v2!.moments }
-    : null;
-  if (!maker) return hash;
+  if (!pinned || hash !== pinned.launchTokenV2.toLowerCase()) return hash;
   // A unit variant of a #[contracttype] enum is stored as a one-symbol vector.
   const stored = (val.instance().storage() ?? []).find((slot) => {
     const name = vecOf(slot.key());
     return name !== null && name.length === 1 && name[0].switch() === xdr.ScValType.scvSymbol() &&
-      Buffer.from(name[0].sym() as string | Buffer).toString() === maker.field;
+      Buffer.from(name[0].sym() as string | Buffer).toString() === "Launchpad";
   });
   const by = stored ? addrOf(stored.val()) : null;
-  return by !== null && maker.is !== "" && by === maker.is ? hash : null;
+  return by !== null && v2!.launchpad !== "" && by === v2!.launchpad ? hash : null;
 }
 
 /** Who pays a step's network fee, as the phone can check it (§4.3): DyorHQ for an activation whose source is the

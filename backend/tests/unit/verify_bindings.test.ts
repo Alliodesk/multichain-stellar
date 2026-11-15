@@ -1,6 +1,6 @@
 // The verifier refuses what a compromised server could slip into a step the user approves: a user authorization of
 // any call other than the step's own (nested under it or as a second root) or of a spend of someone else's tokens; a
-// swap routed through a token nobody lists; a trade without a minimum; and a v2 launch or Moment publish whose
+// swap routed through a token nobody lists; a trade without a minimum; and a v2 launch whose
 // recipient, exemptions, creator fee, sharing, price, allocation or window differ from what the intent shows. Each test
 // rebuilds a transaction the earlier verifier accepted. The Swift verifier judges the same cases through the shared
 // vectors (gen-vectors.ts) and StellarCoreTests' AuthorizationTreeTests.
@@ -185,42 +185,32 @@ Deno.test("a v2 launch whose creator fees or snipe exemptions go to a third part
   assertEquals(judgeVector(v, fee), { ok: false, reason: "the launch settings are not the ones shown" });
 });
 
-Deno.test("a v2 Moment published at another price, allocation or window is refused", () => {
-  const v = vectors.find((x) => x.name === "v2 moments publish ok");
-  assertEquals(judgeVector(v, v.envelope).ok, true);
-  const reason = "the Moment's price, allocation or window is not the one shown";
-  assertEquals(judgeVector(v, rewrite(v.envelope, { price: i128(1n) })), { ok: false, reason });
-  assertEquals(judgeVector(v, rewrite(v.envelope, { creator_alloc_bps: nativeToScVal(1_000, { type: "u32" }) })), { ok: false, reason });
-  assertEquals(judgeVector(v, rewrite(v.envelope, { window_secs: u64(3_600n) })), { ok: false, reason });
-});
-
 // ------------------------------------------------------------------------------------------------ runtime provenance
 
 // deno-lint-ignore no-explicit-any
 const runtimeVectors: any[] = JSON.parse(await Deno.readTextFile(new URL("../../../ios/Packages/StellarKit/Tests/StellarCoreTests/Vectors/runtime.json", import.meta.url)));
 
 Deno.test("an instance of a pinned v2 runtime WASM counts only when the pinned singleton created it, and only as the contract asked for", () => {
-  assertEquals(runtimeVectors.length >= 10, true);
+  assertEquals(runtimeVectors.length >= 5, true);
   for (const v of runtimeVectors) {
-    const pins = { launchpad: v.pins.launchpadV2, moments: v.pins.momentsV2, runtimeWasmHashes: v.pins.runtimeWasmHashes };
+    const pins = { launchpad: v.pins.launchpadV2, runtimeWasmHashes: v.pins.runtimeWasmHashes };
     assertEquals(runtimeWasmHashOf(xdr.LedgerEntryData.fromXDR(v.entry, "base64"), v.contract, pins), v.expect, v.name);
   }
   const byName = new Map(runtimeVectors.map((v) => [v.name, v.expect]));
-  for (const name of ["launch token created by another launchpad", "moment coin minted by the launchpad", "moment NFT minted by an account", "entry of another contract than the one asked for"]) {
+  for (const name of ["launch token created by another launchpad", "entry of another contract than the one asked for"]) {
     assertEquals(byName.get(name), null, name);
   }
   assertEquals(byName.get("launch token created by the pinned launchpad"), "a1".repeat(32));
-  assertEquals(byName.get("moment coin minted by the pinned moments"), "a3".repeat(32));
 });
 
-// ------------------------------------------------------------------------------------------------ v1's launch and publish
+// ------------------------------------------------------------------------------------------------ v1's launch
 
-Deno.test("with v2 pinned, a v1 publish or launch is refused, whatever its display shows; without v2's pins it is judged by v1's rules", () => {
-  const v2From = vectors.find((x) => x.name === "v2 moments publish ok");
-  for (const name of ["moments publish ok without v2 pins", "launch create ok without v2 pins"]) {
+Deno.test("with v2 pinned, a v1 launch is refused, whatever its display shows; without v2's pins it is judged by v1's rules", () => {
+  const v2From = vectors.find((x) => x.name === "v2 launch create ok");
+  for (const name of ["launch create ok without v2 pins"]) {
     const v = vectors.find((x) => x.name === name);
     assertEquals(judgeVector(v, v.envelope).ok, true, name);
     // The same transaction, judged with the testnet's v2 pins, as a compromised server would substitute it for a v2 one.
-    assertEquals(judgeVector({ ...v, v2: v2From.v2 }, v.envelope), { ok: false, reason: "this generation no longer takes new launches or Moments" }, name);
+    assertEquals(judgeVector({ ...v, v2: v2From.v2 }, v.envelope), { ok: false, reason: "this generation no longer takes new launches" }, name);
   }
 });

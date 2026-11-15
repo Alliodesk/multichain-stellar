@@ -105,11 +105,11 @@ Deno.test("LITE_DEPLOYMENT picks the contracts: the network's own by default, ne
   withEnv({ LITE_NETWORK: "testnet", LITE_DEPLOYMENT: undefined }, () => {
     const net = env.network;
     assertEquals(net.deployment?.id, "testnet");
-    assertEquals([net.contracts.launchpad, net.contracts.moments], [DEPLOYMENTS.testnet!.launchpad, DEPLOYMENTS.testnet!.moments]);
+    assertEquals(net.contracts.launchpad, DEPLOYMENTS.testnet!.launchpad);
   });
   withEnv({ LITE_NETWORK: "testnet", LITE_DEPLOYMENT: "staging" }, () => assertThrows(() => env.network, Error, 'Unknown deployment "staging"'));
   withEnv({ LITE_NETWORK: "mainnet", LITE_DEPLOYMENT: undefined }, () => {
-    assertEquals([env.network.deployment, env.network.contracts.launchpad, env.network.contracts.moments], [null, null, null]);
+    assertEquals([env.network.deployment, env.network.contracts.launchpad], [null, null]);
   });
   withEnv({ LITE_NETWORK: "mainnet", LITE_DEPLOYMENT: "testnet" }, () => assertThrows(() => env.network, Error, "is on testnet, not mainnet"));
   // The testnet registry entry and the TESTNET constant (gen-pinned.ts, gen-vectors.ts) agree.
@@ -287,7 +287,6 @@ const deletes = (queries: string[]) => queries.filter((q) => q.startsWith("delet
 /** What another v1 deployment clears: v1's rows only, v2's stay (v2_events.ts clearV1). */
 const V1_ROWS_CLEARED = [
   "delete from lite.launches where generation = 1",
-  "delete from lite.moments where generation = 1",
   "delete from lite.watch_groups g where not exists (select 1 from lite.watch_contracts w where w.group_id = g.id)",
 ];
 const quiet = async <T>(fn: () => Promise<T>): Promise<T> => {

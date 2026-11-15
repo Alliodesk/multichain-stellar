@@ -4,7 +4,6 @@
 // to the contract. A field marked "added" is new in the parity API: the phone also decodes payloads without it.
 // `Routes` gives every route its auth class (public, viewer or session: docs/API-lite.md §0), checked at the end.
 import type { LaunchPreviewV2, LaunchStateV2, LaunchV2BuildInput } from "./launchpad_v2.ts";
-import type { MomentsV2Durations, MomentV2State, MomentV2Status, MomentV2Vesting } from "./moments_v2.ts";
 
 // ------------------------------------------------------------------------------------------------ conventions
 
@@ -31,19 +30,17 @@ export type Period = "day" | "week" | "month" | "all";
 
 export type NetworkName = "testnet" | "mainnet";
 /** `cash`: only transfers from before decision 7 removed cash until mainnet (DESIGN-stellar-parity §1.1). */
-export type Section = "spot" | "earn" | "launch" | "moments" | "bridge" | "cash" | "account";
+export type Section = "spot" | "earn" | "launch" | "bridge" | "cash" | "account";
 export type FeePayer = "user" | "sponsor" | "external";
 export type SponsorReason = "setup" | "starter_swap";
 /** `rescued`: a v2 launch in refund mode (DESIGN-stellar-contracts-v2 §5.1, O2). */
 export type LaunchPhase = "curve" | "completed" | "graduated" | "rescued";
-export type MomentState = "collecting" | "sold_out" | "closed";
 export type PartStatus = "ok" | "failed";
 export type SwapVenue = "sdex" | "soroswap" | "aquarius";
 export type BridgeDirection = "monad_to_stellar" | "stellar_to_monad";
 /** A row's badges: a DyorHQ launch, a trustline outside the registry, a ticker that imitates another (never listed),
  *  a test-only asset (Blend's test USDC). */
-/** "moment": a v2 Moment's coin (added). */
-export type Badge = "launch" | "moment" | "unverified" | "lookAlike" | "testAsset";
+export type Badge = "launch" | "unverified" | "lookAlike" | "testAsset";
 /** Why a quote isn't the sponsored starter swap: the network doesn't sponsor (testnet), the swap doesn't buy XLM or
  *  doesn't sell a registry asset, the account already has XLM to spend, the output is too small, or the one starter
  *  swap is used. */
@@ -66,14 +63,12 @@ export type StepKind =
   | "launch_sell"
   | "launch_graduate"
   | "launch_claim"
-  | "moment_publish"
-  | "moment_collect"
   | "token_approve"
   | "cctp_burn"
   // added: Disperse (DESIGN-stellar-native §3.4), one batch of payouts
   | "disperse"
   // added: contracts v2 (DESIGN-stellar-contracts-v2 §20.3), each v2 step by its own kind (launchpad_v2.ts
-  // LAUNCH_V2_STEPS, moments_v2.ts SPEC_KINDS), so its fees are learned apart from v1's
+  // LAUNCH_V2_STEPS), so its fees are learned apart from v1's
   | "launch_v2_create"
   | "launch_v2_buy"
   | "launch_v2_sell"
@@ -88,14 +83,7 @@ export type StepKind =
   | "launch_v2_harvest"
   | "launch_v2_recipient_transfer"
   | "launch_v2_recipient_cancel"
-  | "launch_v2_recipient_execute"
-  | "moment_v2_publish"
-  | "moment_v2_collect"
-  | "moment_v2_claim"
-  | "moment_v2_claim_all"
-  | "moment_v2_withdraw"
-  | "moment_v2_graduate"
-  | "moment_v2_expire";
+  | "launch_v2_recipient_execute";
 
 // ------------------------------------------------------------------------------------------------ errors
 
@@ -143,7 +131,7 @@ export type ErrorCode =
   | "network_busy"
   | "rpc_unavailable"
   | "budget_exhausted"
-  // swap, earn, launches, moments, media
+  // swap, earn, launches, media
   | "same_asset"
   | "bad_slippage"
   | "quote_expired"
@@ -156,12 +144,7 @@ export type ErrorCode =
   | "bad_symbol"
   | "bad_fee"
   | "bad_uri"
-  | "bad_title"
   | "bad_media"
-  | "bad_moment"
-  | "bad_quantity"
-  | "bad_editions"
-  | "bad_window"
   | "bad_type"
   | "not_deployed"
   | "storage_unavailable"
@@ -211,9 +194,6 @@ export type ContractErrorCode =
   | "launch.closed"
   | "launch.disabled"
   | "launch.nothing_to_claim"
-  | "moment.closed"
-  | "moment.sold_out"
-  | "moment.price_too_low"
   | "trust.missing";
 
 /** Facts an error carries. `contractCode` names a contract's refusal; every value a code's app copy shows (its %@)
@@ -236,9 +216,6 @@ export interface ErrorDetail {
   /** `recipient_*`, `unsupported_asset`, `trust.missing`: the asset concerned, and its code (the copy's %@). */
   asset?: AssetId;
   assetCode?: string;
-  /** `moment.price_too_low`: the lowest price, in base units of the quote, and the quote's code. */
-  minPrice?: Units;
-  quoteCode?: string;
   [extra: string]: unknown;
 }
 
@@ -334,10 +311,6 @@ export interface FeePolicy {
 }
 
 export interface Limits {
-  momentMaxEditions: number;
-  /** [shortest, longest] collect window, seconds. */
-  momentWindowSecs: [number, number];
-  collectMax: number;
   /** [least, most] UTF-8 bytes. */
   launchName: [number, number];
   /** [least, most] characters. */
@@ -359,7 +332,6 @@ export interface LiteConfig {
   assets: AssetInfo[];
   contracts: {
     launchpad: ContractAddress | null;
-    moments: ContractAddress | null;
     soroswapRouter: ContractAddress;
     soroswapFactory: ContractAddress;
     aquariusRouter: ContractAddress | null;
@@ -374,7 +346,7 @@ export interface LiteConfig {
   flags: { enabled: boolean; maintenance?: boolean };
   minBuild: number;
   /** Added. */
-  deployment?: { id: string; launchpad: ContractAddress | null; moments: ContractAddress | null };
+  deployment?: { id: string; launchpad: ContractAddress | null };
   /** Added: StellarExpert's base for this network (informational; the phone builds links from its pins). */
   explorer?: string;
   /** Added: informational; the caps the phone enforces are pinned in the app. */
@@ -418,14 +390,14 @@ export interface BalanceRow {
   /** Trustline present (classic), or always true (Soroban). */
   enabled: boolean;
   note?: string;
-  /** Added; "moment" (added): a v2 Moment's coin. */
-  kind?: "native" | "classic" | "sac" | "launch" | "moment";
-  /** Added. False for an asset DyorHQ doesn't list, and for a launch's or a Moment's coin whose ticker reads as a
-   *  reserved one (a look-alike). */
+  /** Added. */
+  kind?: "native" | "classic" | "sac" | "launch";
+  /** Added. False for an asset DyorHQ doesn't list, and for a launch's coin whose ticker reads as a reserved one (a
+   *  look-alike). */
   verified?: boolean;
   /** Added. */
   logo?: string | null;
-  /** Added. On a look-alike launch's or Moment's coin, the reserved ticker it reads as, as MarketRow.imitates says it. */
+  /** Added. On a look-alike launch's coin, the reserved ticker it reads as, as MarketRow.imitates says it. */
   imitates?: string;
 }
 
@@ -650,8 +622,7 @@ export interface SwapBuildRequest {
 
 export interface MarketRow {
   id: AssetId;
-  /** "moment" (added): a v2 Moment's coin, priced from its Soroswap pool once the Moment graduated. */
-  kind: "registry" | "launch" | "moment";
+  kind: "registry" | "launch";
   contract: ContractAddress;
   classic: string | null;
   code: string;
@@ -674,9 +645,7 @@ export interface MarketRow {
   marketCapUsd: Usd;
   priceSource:
     | { kind: "reference"; market: string; at: IsoTime | null }
-    | { kind: "curve" | "pool"; quote: string; quotePrice: QuotePrice; at: IsoTime | null }
-    /** Added: no market yet (a Moment's coin before its graduation, or its pool unread). */
-    | { kind: "none"; at: null };
+    | { kind: "curve" | "pool"; quote: string; quotePrice: QuotePrice; at: IsoTime | null };
   stale: boolean;
   launch: { phase: LaunchPhase; progress: Fraction; pair: ContractAddress | null } | null;
 }
@@ -690,15 +659,13 @@ export interface Markets {
 export interface MarketDetail {
   row: MarketRow;
   about: { contract: ContractAddress; classic: string | null; issuer: AccountAddress | null; decimals: number; homeDomain: string | null };
-  /** Added: a Moment coin's Moment (`row.kind` "moment"); absent for every other asset. */
-  moment?: MomentRowV2;
 }
 
 export interface PriceHistory {
   id: AssetId;
   range: Period;
   intervalS: number;
-  /** The provider ("Kraken"), "curve+pool" for a launch, or "pool" for a Moment's coin. */
+  /** The provider ("Kraken"), or "curve+pool" for a launch. */
   source: string;
   complete: boolean;
   points: { t: IsoTime; usd: number }[];
@@ -706,28 +673,24 @@ export interface PriceHistory {
 
 export interface AssetResult {
   id: AssetId;
-  /** "moment" (added): a graduated v2 Moment's coin. */
-  kind: "registry" | "launch" | "moment" | "classic" | "contract";
+  kind: "registry" | "launch" | "classic" | "contract";
   code: string;
   name: string | null;
   contract: ContractAddress;
   classic: string | null;
-  /** Added. The picture a launch or a Moment's coin wears for a logo: a launch's image on DyorHQ's media storage, as its
-   *  board and market rows carry it; a Moment's coin's, its Moment's (the photo, or the video's poster), as its Moment's
-   *  page shows it. null when it has none, and absent for every other kind. */
+  /** Added. The picture a launch wears for a logo: its image on DyorHQ's media storage, as its board and market rows
+   *  carry it. null when it has none, and absent for every other kind. */
   image?: string | null;
   verified: boolean;
-  /** Added. On a look-alike launch or Moment's coin (`verified` false), the reserved ticker its code reads as, as
-   *  MarketRow.imitates says it. */
+  /** Added. On a look-alike launch (`verified` false), the reserved ticker its code reads as, as MarketRow.imitates
+   *  says it. */
   imitates?: string;
   held: boolean;
   /** Added. A launch's phase: until it graduates, it trades on its Launch page, never in Swap. */
   phase?: LaunchPhase;
-  /** Added. A Moment coin's Moment, by its NFT's address. */
-  nft?: ContractAddress;
-  /** Added. A token found by its contract (kind "contract"): its own decimals(), read live; a Moment's coin: 7. */
+  /** Added. A token found by its contract (kind "contract"): its own decimals(), read live. */
   decimals?: number;
-  /** Added. A launch's creator, or a Moment coin's: its Moment's. */
+  /** Added. A launch's creator. */
   creator?: AccountAddress;
   /** Added. A launch's launchpad: 1 (the retired v1 launchpad) or 2 (launchpad-v2). */
   generation?: 1 | 2;
@@ -817,63 +780,6 @@ export interface LaunchHolding {
   stale: boolean;
 }
 
-export interface Edition {
-  tokenId: number;
-  momentId: number;
-  title: string | null;
-  mediaUrl: string | null;
-  /** Added. */
-  posterUrl?: string | null;
-  /** Added. */
-  mediaType?: "image" | "video" | null;
-  /** Added. */
-  contract?: ContractAddress;
-}
-
-/** A v2 Moment the account has a stake in (§6.5): editions of it, its coin in the wallet, or coins it is owed as a
- *  collector or, for its own Moment, as its creator. Its coins are counted here only, never in `spot` or `launch`. */
-export interface MomentHolding {
-  /** The Moment's NFT contract: its id. */
-  nft: ContractAddress;
-  /** DyorHQ's display number, in publish order. */
-  number: number | null;
-  /** From DyorHQ's metadata, else the NFT's name. */
-  title: string;
-  /** The coin's ticker (the NFT's symbol). */
-  symbol: string;
-  /** Added. Its ticker reads as a reserved one, as its coin's market row says (`badges` has "lookAlike"): the Moments
-   *  contract takes any ticker, so a held coin can be a look-alike. */
-  lookAlike?: boolean;
-  /** Added. On a look-alike, the reserved ticker it reads as, as MarketRow.imitates says it. */
-  imitates?: string;
-  /** The photo, or the video's cover frame. */
-  image: string | null;
-  mediaType: "image" | "video" | null;
-  state: MomentV2State;
-  /** How far it got to its threshold, 0 to 1. */
-  progress: Fraction;
-  /** The editions it holds: the NFT's token ids. */
-  editions: number[];
-  /** Its coin and Soroswap pool, once graduated; null before. */
-  coin: ContractAddress | null;
-  pool: ContractAddress | null;
-  /** Coins in the account (coin base units): the owner's read live, the public view's indexed. */
-  balance: Units;
-  /** Coins promised and not claimed yet (vesting or claimable), as a collector and as the creator; 0 once expired. Read
-   *  with `balance` (the public view's less any claim the coin's index holds before the Moments' index does), so a
-   *  claim's coins are counted once. */
-  owed: Units;
-  /** USD per coin at the pool's price; null before graduation, or when the pool couldn't be read. */
-  priceUsd: Usd;
-  /** The coin's 24-hour change in USD, against the price the indexer recorded from its pool a day before (as its coin
-   *  page's, GET /v1/markets/:coin); null without a price, in its first day after graduation, or with none recorded. */
-  change24h: Fraction | null;
-  /** (balance + owed) × priceUsd: what Home counts it at, as Monad counts a Moment's coins; null without a price. */
-  valueUsd: Usd;
-  /** The live balance couldn't be read; this is the indexed one. False in the public view. */
-  stale: boolean;
-}
-
 export interface Holdings {
   address: AccountAddress;
   exists: boolean;
@@ -883,13 +789,10 @@ export interface Holdings {
   spot: SpotHolding[];
   earn: EarnPosition[];
   launch: LaunchHolding[];
-  /** `editions`: every edition held, the retired v1 Moments' and v2's (whose `momentId` is the display number and
-   *  `contract` the Moment's NFT). `holdings` (added): the v2 Moments the account has a stake in, with their coins. */
-  moments: { count: number; editions: Edition[]; holdings?: MomentHolding[] };
-  /** A part is null, and complete false, when it couldn't be read. Moments are their coins' value (`holdings`). */
-  totals: { spot: Usd; earn: Usd; launch: Usd; moments: Usd; total: Usd; complete: boolean };
+  /** A part is null, and complete false, when it couldn't be read. */
+  totals: { spot: Usd; earn: Usd; launch: Usd; total: Usd; complete: boolean };
   change24h: { usd: Usd; pct: Fraction | null; complete: boolean };
-  parts: { spot: PartStatus; earn: PartStatus; launch: PartStatus; moments: PartStatus };
+  parts: { spot: PartStatus; earn: PartStatus; launch: PartStatus };
   /** Added. */
   view?: View;
 }
@@ -925,7 +828,7 @@ export interface Portfolio {
   asOf: IsoTime;
   pricing: Pricing;
   totals: Stats;
-  sections: { spot: Stats; earn: Stats; launch: Stats; moments: Stats; bridge: Stats };
+  sections: { spot: Stats; earn: Stats; launch: Stats; bridge: Stats };
   activity: PortfolioItem[];
   coverage: { from: IsoTime | null; note: string | null };
 }
@@ -1123,17 +1026,6 @@ export interface Economics {
     snipeSchedule: number[];
     quotes: { asset: AssetId; contract: ContractAddress; phantom: Units; threshold: Units; enabled: boolean }[];
   } | null;
-  moments: {
-    contract: ContractAddress;
-    platformBps: number;
-    royaltyBps: number;
-    publishingEnabled: boolean;
-    /** Shown in the publish review only. */
-    treasury: AccountAddress;
-    maxPerCollect: number;
-    maxEditions: number;
-    quotes: { asset: AssetId; minPrice: Units; enabled: boolean }[];
-  } | null;
 }
 
 export interface MyLaunchpad {
@@ -1152,92 +1044,7 @@ export interface MyLaunchpad {
   activity: ActivityItem[];
 }
 
-// ------------------------------------------------------------------------------------------------ moments and media
-
-export interface MomentRow {
-  id: number;
-  creator: AccountAddress;
-  uri: string;
-  title: string | null;
-  mediaUrl: string | null;
-  price: Units;
-  quote: ContractAddress;
-  /** 0 is an open edition. */
-  maxEditions: number;
-  minted: number;
-  deadline: IsoTime;
-  open: boolean;
-  createdAt: IsoTime;
-  // Added (DESIGN-stellar-parity §6.9):
-  description?: string | null;
-  place?: string | null;
-  /** "2026-10-14". */
-  takenOn?: string | null;
-  mediaType?: "image" | "video";
-  posterUrl?: string | null;
-  quoteCode?: string;
-  priceUsd?: Usd;
-  collects?: number;
-  collectors?: number;
-  state?: MomentState;
-  platformBps?: number;
-  royaltyBps?: number;
-  publishedAt?: IsoTime;
-}
-
-export interface MomentFeed {
-  moments: MomentRow[];
-  /** Added. */
-  view?: View;
-}
-
-export interface MomentDetail {
-  moment: MomentRow;
-  collectors: { collector: AccountAddress; quantity: number; firstTokenId: number; ts: IsoTime }[];
-  /** Added. */
-  collectorsSummary?: { count: number; largest: { address: AccountAddress; editions: number } | null };
-  /** Added. Public view: `spent` is null (DyorHQ's history), and `you` is null without `?address=`. */
-  you?: { editions: number[]; spent: Units | null } | null;
-  /** Added: base units of the Moment's quote asset. */
-  creatorEarned?: Units;
-  /** Added. */
-  view?: View;
-}
-
-export interface OwnedEditions {
-  editions: Edition[];
-  /** Added. */
-  view?: View;
-}
-
-export interface MyMoments {
-  created: (MomentRow & { proceeds: Units; proceedsUsd: Usd })[];
-  collected: { tokenId: number; momentId: number; contract: ContractAddress; moment: MomentRow }[];
-  totals: { editions: number; moments: number; spentByQuote: Record<AssetId, Units>; earnedByQuote: Record<AssetId, Units> };
-}
-
-export interface MomentMetadataRequest {
-  title: string;
-  description?: string;
-  mediaUrl: string;
-  mediaType: "image" | "video";
-  /** Added: required for a video. */
-  posterUrl?: string;
-  /** Added. */
-  place?: string;
-  /** Added: "2026-10-14". */
-  takenOn?: string;
-}
-
-export interface MomentMetadata {
-  uri: string;
-  /** Added: the photo, or the video's poster. */
-  posterUrl?: string;
-}
-
-export type MomentBuildRequest =
-  | { action: "publish"; uri: string; price: Units; quote: AssetId; maxEditions: number; windowSecs: number }
-  | { action: "collect"; momentId: number; quantity: number };
+// ------------------------------------------------------------------------------------------------ media
 
 export interface UploadRequest {
   contentType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "video/mp4" | "video/quicktime";
@@ -1253,118 +1060,9 @@ export interface UploadTicket {
 
 // ------------------------------------------------------------------------------------------------ contracts v2
 
-// Launchpad v2's and Moments v2's own routes (DESIGN-stellar-contracts-v2 §20). The live reads' shapes are their
-// modules' (launchpad_v2.ts, moments_v2.ts); the indexed v2 Moments reads' are below (moments_v2_feed.ts). Each body
-// carries generation 2.
-export type { LaunchPreviewV2, LaunchStateV2, LaunchV2BuildInput, MomentsV2Durations, MomentV2State, MomentV2Status, MomentV2Vesting };
-
-/** A v2 Moment as the indexer recorded it: its NFT contract is its id. v1's MomentRow fields where they mean the same;
- *  price, threshold, reserve and gross in USDC base units. */
-export interface MomentRowV2 {
-  generation: 2;
-  /** The Moment's NFT contract: its id. */
-  nft: ContractAddress;
-  /** DyorHQ's display number, in publish order. */
-  number: number | null;
-  creator: AccountAddress;
-  uri: string;
-  /** The NFT's and its coin's name and ticker, on chain. */
-  name: string;
-  symbol: string;
-  /** From DyorHQ's metadata, as v1's feed gives them; null without it. */
-  title: string | null;
-  description: string | null;
-  place: string | null;
-  /** "2026-10-14". */
-  takenOn: string | null;
-  mediaUrl: string | null;
-  mediaType: "image" | "video" | null;
-  /** The photo, or the video's cover frame. */
-  posterUrl: string | null;
-  /** Per edition. */
-  price: Units;
-  /** USDC's contract, the only quote of v2 Moments. */
-  quote: ContractAddress;
-  quoteCode: string;
-  priceUsd: Usd;
-  /** The reserve that completes it. */
-  threshold: Units;
-  /** USDC collected so far, the gross of every collect. */
-  totalGross: Units;
-  /** What its reserve holds now: 0 once graduated or expired. */
-  reserve: Units;
-  /** How far it got to its threshold, 0 to 1: 1 once it completed. */
-  progress: Fraction;
-  /** Editions minted; v2 Moments have no edition cap. */
-  minted: number;
-  collects: number;
-  collectors: number;
-  /** The creator's coins, in bps of the coin's supply. */
-  creatorAllocBps: number;
-  platformBps: number | null;
-  royaltyBps: number | null;
-  deadline: IsoTime;
-  state: MomentV2State;
-  /** Collecting, before its deadline. */
-  open: boolean;
-  /** Its coin and Soroswap pool, once graduated; null before. */
-  coin: ContractAddress | null;
-  pool: ContractAddress | null;
-  /** The durations its terms bound, in seconds. */
-  durations: MomentsV2Durations;
-  publishedAt: IsoTime;
-  completedAt: IsoTime | null;
-  graduatedAt: IsoTime | null;
-  expiredAt: IsoTime | null;
-  /** Added: a graduated Moment's coin's FDV in USD, its whole supply at its pool's latest price the indexer read (the
-   *  board card's FDV, as Monad's); absent before graduation and until the indexer has read the pool, null without
-   *  USDC's reference price. */
-  fdvUsd?: Usd;
-}
-
-export interface MomentFeedV2 {
-  moments: MomentRowV2[];
-  nextCursor: string | null;
-  view: View;
-}
-
-export interface MomentDetailV2 {
-  moment: MomentRowV2;
-  /** The newest 50 collects. */
-  collectors: { collector: AccountAddress; quantity: number; firstTokenId: number; ts: IsoTime }[];
-  collectorsSummary: { count: number; largest: { address: AccountAddress; editions: number } | null };
-  /** The viewer's account: the editions it holds, the coins it was promised as a collector (coin base units) and has
-   *  claimed, and what it paid (null in the public view). Null without an account. */
-  you: { editions: number[]; entitlement: Units; claimed: Units; spent: Units | null } | null;
-  /** The creator's share of every collect, and of an expired Moment's reserve. */
-  creatorEarned: Units;
-  view: View;
-}
-
-/** A v2 Moment an account holds editions of, or was promised coins in. */
-export interface MomentHoldingV2 {
-  moment: MomentRowV2;
-  /** Its editions' numbers: the NFT's token ids. */
-  editions: number[];
-  /** The coins promised as a collector, and claimed so far (coin base units). */
-  entitlement: Units;
-  claimed: Units;
-  /** What it paid collecting; null in the public view. */
-  spent: Units | null;
-}
-
-export interface OwnedMomentsV2 {
-  moments: MomentHoldingV2[];
-  view: View;
-}
-
-export interface MyMomentsV2 {
-  /** The proceeds: the creator's share of every collect and of an expired Moment's reserve; withdrawn: what left the
-   *  contract to the creator. */
-  created: (MomentRowV2 & { proceeds: Units; proceedsUsd: Usd; withdrawn: Units })[];
-  collected: MomentHoldingV2[];
-  totals: { editions: number; moments: number; spentByQuote: Record<AssetId, Units>; earnedByQuote: Record<AssetId, Units> };
-}
+// Launchpad v2's own routes (DESIGN-stellar-contracts-v2 §20). The live reads' shapes are their module's
+// (launchpad_v2.ts). Each body carries generation 2.
+export type { LaunchPreviewV2, LaunchStateV2, LaunchV2BuildInput };
 
 /** A file's bytes, not JSON: what an upload to the local media stand-in sends, with the ticket's content type, and what
  *  a read of it answers, with the content type it was stored with. Local stack only (testnet, LITE_LOCAL_STORAGE_DIR);
@@ -1447,7 +1145,7 @@ export interface ActivityItem {
   /** Added: a dispersal's recipients and what each received (`disperse`), as its plan step's intent lists them. */
   payouts?: Payout[] | null;
   /** Added. */
-  ref?: { token?: ContractAddress; momentId?: number; market?: string } | null;
+  ref?: { token?: ContractAddress; market?: string } | null;
   /** Added. */
   symbol?: string | null;
   /** Added. */
@@ -1611,34 +1309,16 @@ export interface Routes {
   "POST /v1/launches/build": { auth: "session"; body: LaunchBuildRequest; response: PlanView };
   "GET /v1/economics": { auth: "public"; response: Economics };
   "GET /v1/launchpad/me": { auth: "session"; response: MyLaunchpad };
-  "GET /v1/moments": { auth: "viewer"; query: { filter?: "all" | "collecting" | "closed"; limit?: number } & ViewerQuery; response: MomentFeed };
-  "GET /v1/moments/owned": { auth: "viewer"; query: ViewerQuery; response: OwnedEditions };
-  "GET /v1/moments/mine": { auth: "session"; response: MyMoments };
-  "GET /v1/moments/v2": {
-    auth: "viewer";
-    query: { filter?: "all" | "collecting" | "closed"; limit?: number; cursor?: string } & ViewerQuery;
-    response: MomentFeedV2;
-  };
-  "GET /v1/moments/v2/owned": { auth: "viewer"; query: ViewerQuery; response: OwnedMomentsV2 };
-  "GET /v1/moments/v2/mine": { auth: "session"; response: MyMomentsV2 };
-  "GET /v1/moments/v2/:nft": { auth: "viewer"; query: ViewerQuery; response: MomentDetailV2 };
-  "GET /v1/moments/:id": { auth: "viewer"; query: ViewerQuery; response: MomentDetail };
-  "POST /v1/moments/metadata": { auth: "session"; body: MomentMetadataRequest; response: MomentMetadata };
-  "POST /v1/moments/build": { auth: "session"; body: MomentBuildRequest; response: PlanView };
   "POST /v1/media/upload-url": { auth: "session"; body: UploadRequest; response: UploadTicket };
   /** The local media stand-in. The token is the object's path and expiry (10 minutes), signed with HMAC-SHA256 under
    *  LITE_JWT_SECRET; a path takes one upload. 204, no body. */
   "PUT /v1/local-media/upload/:token": { auth: "upload"; body: MediaBytes; response: void };
-  /** `<folder>/<owner>/<file>`: `uploads/G…/<uuid>.<ext>`, or a metadata JSON under `launches/` or `moments/`. */
+  /** `<folder>/<owner>/<file>`: `uploads/G…/<uuid>.<ext>`, or a metadata JSON under `launches/`. */
   "GET /v1/local-media/lite-media/:folder/:owner/:file": { auth: "public"; response: MediaBytes };
   /** Contracts v2: the terms a launch binds now, its 10 XLM fee, the Create screen's Max and any XLM shortfall. */
   "POST /v1/launches/preview": { auth: "session"; body: Partial<LaunchV2BuildInput>; response: LaunchPreviewV2 };
   /** Contracts v2: a launch's live status, recipient, creator fees and holder rewards; `you` is the viewer's. */
   "GET /v1/launches/:token/state": { auth: "viewer"; query: ViewerQuery; response: LaunchStateV2 };
-  /** Contracts v2: a Moment's live state and when it may expire. */
-  "GET /v1/moments/:nft/status": { auth: "public"; response: MomentV2Status };
-  /** Contracts v2: the account's coins in a Moment as they vest. */
-  "GET /v1/moments/:nft/vesting": { auth: "viewer"; query: ViewerQuery; response: MomentV2Vesting };
   "GET /v1/activity": {
     auth: "session";
     query: { section?: Section; kind?: string; period?: Period; market?: string; limit?: number };
@@ -1682,7 +1362,6 @@ export type PublicClassIsExact = Holds<
     | "GET /v1/earn/markets"
     | "GET /v1/earn/history"
     | "GET /v1/local-media/lite-media/:folder/:owner/:file"
-    | "GET /v1/moments/:nft/status"
   >
 >;
 export type ViewerClassIsExact = Holds<
@@ -1691,17 +1370,10 @@ export type ViewerClassIsExact = Holds<
     | "GET /v1/account"
     | "GET /v1/holdings"
     | "GET /v1/earn/positions"
-    | "GET /v1/moments/owned"
     | "GET /v1/launches"
     | "GET /v1/launches/:token"
-    | "GET /v1/moments"
-    | "GET /v1/moments/:id"
     | "GET /v1/assets"
     | "GET /v1/launches/:token/state"
-    | "GET /v1/moments/:nft/vesting"
-    | "GET /v1/moments/v2"
-    | "GET /v1/moments/v2/owned"
-    | "GET /v1/moments/v2/:nft"
   >
 >;
 export type UploadClassIsExact = Holds<Same<RoutesOf<"upload">, "PUT /v1/local-media/upload/:token">>;

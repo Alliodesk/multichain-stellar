@@ -41,19 +41,19 @@ optional in Swift.
     ignore an `Authorization` header, never refuse it. The phone sends them no token, except `prices`, `economics`,
     `earn/markets` and `earn/history` while it holds one: until WP-13, WP-14 and WP-15 serve those without a session,
     today's server still asks for it there.
-  - **viewer**: a session is optional: `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`, `/v1/moments/owned`,
-    `/v1/launches`, `/v1/launches/:token`, `/v1/moments`, `/v1/moments/:id` and `/v1/assets`. With a valid
+  - **viewer**: a session is optional: `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`,
+    `/v1/launches`, `/v1/launches/:token` and `/v1/assets`. With a valid
     `authorization: Bearer <token>` (§2): the **owner view** of the token's account, `"view": "owner"`. With no
     `Authorization` header: the **public view** for `?address=G…`, `"view": "public"`: on-chain facts only, every
     field from DyorHQ's own history `null` (§2, "Public views"), `Cache-Control: public, max-age=15`. A route about an
-    account (`account`, `holdings`, `earn/positions`, `moments/owned`) answers 400 `address_required` with neither
-    (the phone doesn't ask it then: `LiteAPIError.notSignedIn`); the boards, a launch and a Moment answer without
+    account (`account`, `holdings`, `earn/positions`) answers 400 `address_required` with neither
+    (the phone doesn't ask it then: `LiteAPIError.notSignedIn`); the board and a launch answer without
     `?address=`, with no `you`. A token that is present but invalid or expired gets 401, never the public view, so the
     phone renews instead of silently getting less. The public view never checks the tester list and answers every
     valid G… alike.
-  - **session**: the token is required: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`, `moments/mine`,
+  - **session**: the token is required: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
     `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `disperse/*`, `plans/*`,
-    `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, the `moments/*` writes, `media/*`,
+    `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, `media/*`,
     `bridge/*`). Without it: 401 `unauthorized`.
 
   Answers other than the public ones and the public views are `no-store`. The local media stand-in (§12, local stack
@@ -123,12 +123,6 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/launches/build` | session | `LaunchBuildRequest` | `PlanView` | `plan` | WP-14 |
 | `GET /v1/economics` *added* | public | | `Economics` | `economics` | WP-14 |
 | `GET /v1/launchpad/me` *added* | session | | `MyLaunchpad` | `launchpad-me` | WP-14 |
-| `GET /v1/moments?filter=&limit=[&address=]` | viewer | | `MomentFeed` | `moments`, `moments.legacy` | WP-16 |
-| `GET /v1/moments/owned[?address=]` | viewer | | `OwnedEditions` | `moments-owned`, `moments-owned.legacy`, `moments-owned.public` | WP-16 |
-| `GET /v1/moments/mine` *added* | session | | `MyMoments` | `moments-mine` | WP-16 |
-| `GET /v1/moments/:id[?address=]` | viewer | | `MomentDetail` | `moment`, `moment.legacy`, `moment.public` | WP-16 |
-| `POST /v1/moments/metadata` | session | `MomentMetadataRequest` | `MomentMetadata` | `moment-metadata`, `moment-metadata.legacy` | WP-16 |
-| `POST /v1/moments/build` | session | `MomentBuildRequest` | `PlanView` | `plan` | WP-16 |
 | `POST /v1/media/upload-url` | session | `{contentType, bytes}` | `UploadTicket` | `media-upload-url` | WP-16 |
 | `PUT /v1/local-media/upload/:token` *added*, local stack | signed token | the file's bytes | 204, no body | — (not JSON) | WP-16 |
 | `GET /v1/local-media/lite-media/<path>` *added*, local stack | public | | the file's bytes (`MediaBytes`) | — (not JSON) | WP-16 |
@@ -143,7 +137,8 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `GET /v1/bridge/:id` | session | | `BridgeStatus` | `bridge-status` | WP-17 |
 
 Error bodies: `error`, `error-contract`, `error.legacy`, `error-refresh-reused`, `error-address-required`.
-`/v1/moments/owned` and `/v1/moments/mine` are registered before `/v1/moments/:id`, so they never reach it.
+Moments were removed from the Stellar API (docs/DESIGN-stellar-native.md §3.6): no `/v1/moments` route answers, the
+holdings and Portfolio have no Moments part, and `POST /v1/media/upload-url` stays for launch images.
 
 ---
 
@@ -207,16 +202,13 @@ stay; DyorHQ's own history is `null`:
 | Route | `null` in the public view | Notes |
 |---|---|---|
 | `GET /v1/account?address=` | `firstFunding.starterSwap`, `firstFunding.faucet.claimed` | `needsXlm` and `suggestXlm` stay: they follow from the ledger. Launch balances are the indexed ones. |
-| `GET /v1/holdings?address=` | `earn[].deposited`, `withdrawn` and `earned` (with `earnedComplete: false`); `launch[].costBasisUsd` and `pnlUsd` | Balances, Earn `supplied`, editions, Moment coins (`moments.holdings`), prices, totals and `change24h` stay. Launch and Moment coin balances are the indexed ones, with no live `balance()` read (`stale: false`). Cached 15 s per address. |
+| `GET /v1/holdings?address=` | `earn[].deposited`, `withdrawn` and `earned` (with `earnedComplete: false`); `launch[].costBasisUsd` and `pnlUsd` | Balances, Earn `supplied`, prices, totals and `change24h` stay. Launch balances are the indexed ones, with no live `balance()` read (`stale: false`). Cached 15 s per address. |
 | `GET /v1/earn/positions?address=` | `deposited`, `withdrawn` and `earned` (with `earnedComplete: false`) | |
-| `GET /v1/moments/owned?address=` | — | The address's editions. |
 | `GET /v1/launches/:token[?address=]` | `you.costBasisQuote`, `you.pnlQuote` | `you` is `{balance, costBasisQuote, pnlQuote, isCreator}` for `?address=` (the indexed balance), `null` without it. |
-| `GET /v1/moments/:id[?address=]` | `you.spent` | `you` is `{editions, spent}` for `?address=`, `null` without it. |
-| `GET /v1/launches`, `GET /v1/moments` | — | The same boards. |
+| `GET /v1/launches` | — | The same board. |
 | `GET /v1/assets?q=[&address=]` | — | `held` is about `?address=`, and false without it. |
 
-Fixtures: `account.public`, `holdings.public`, `earn-positions.public`, `moments-owned.public`, `launch.public`,
-`moment.public`.
+Fixtures: `account.public`, `holdings.public`, `earn-positions.public`, `launch.public`.
 
 ---
 
@@ -232,16 +224,16 @@ media base, the RPC and explorer links).
 | `activation` | `friendbot \| sponsored` | Testnet activates with Friendbot; mainnet with DyorHQ's sponsored account setup. |
 | `sponsor` | G… | Checked against the pinned sponsor. |
 | `assets[]` | `AssetInfo` | `{id, code, name, decimals, contract, classic, note?}`, plus *added* `priceRef` (`XLM`/`USDC`; BUSDC is valued as USDC), `logo` (a bundled logo key or null) and `listed` (false for BUSDC). |
-| `contracts` | object | `launchpad`, `moments` (null when not deployed), `soroswapRouter`, `soroswapFactory`, `aquariusRouter`, `blendPools[] {id, name}`, `cctp {tokenMessengerMinter, messageTransmitter, forwarder, domain}` or null. |
+| `contracts` | object | `launchpad` (null when not deployed), `soroswapRouter`, `soroswapFactory`, `aquariusRouter`, `blendPools[] {id, name}`, `cctp {tokenMessengerMinter, messageTransmitter, forwarder, domain}` or null. |
 | `allowlist` | `{role: [C…]}` | The roles the phone pins. |
 | `bridge` | `{routes, monad: {chainId, usdc} \| null}` | |
 | `flags` | `{enabled, maintenance?}` | From `lite.app_config`. |
 | `minBuild` | number | Older builds are asked to update. |
-| `deployment` *added* | `{id, launchpad, moments}` | `id` is the deployment's name (`testnet`, `testnet-qa`). |
+| `deployment` *added* | `{id, launchpad}` | `id` is the deployment's name (`testnet`, `testnet-qa`). |
 | `explorer` *added* | string | StellarExpert's base. Informational: the phone builds links from its pinned network. |
 | `fees` *added* | `{payer, maxFee, maxInclusionPerOp, starterInnerFeeMax, starterSwap, fundingFloor}` | Stroops. `payer` is `user`; `starterSwap` is true only where DyorHQ sponsors one starter swap (mainnet). Informational: the phone enforces its pinned `feePolicy`. |
 | `faucet` *added* | `{amount}` or null | Friendbot's grant on testnet, in XLM ("10000"): one claim per address, ever. Null off testnet. |
-| `limits` *added* | `{momentMaxEditions, momentWindowSecs: [min, max], collectMax, launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMax` (500) is the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
+| `limits` *added* | `{launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMax` (500) is the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
 | `pricing` *added* | `Pricing` | §8. |
 | `inviteRequired` *added* | boolean | Whether a first sign-in needs an invite code (§2): false on testnet, true on mainnet. Older servers send none and always ask for one. |
 | `privyWallets` *added* | boolean | Whether accounts that sign in with Privy (Apple, Google, an email code, a Privy passkey) may use Stellar: `LITE_PRIVY_WALLETS` on or off (testnet's default on, mainnet's off; any other value is off). Their phone makes its own Privy Stellar wallet and signs with it talking to Privy directly; the API is never in that path, and such an account signs in with SEP-53 like any other (§2). Older servers send none: no. |
@@ -261,7 +253,7 @@ media base, the RPC and explorer links).
   apply (`basis: default`, shipped in Swift too). An estimate is never above the policy's `maxFee`.
 - **Step kinds:** `payment`, `payment_token`, `trust`, `activate`, `restore`, `swap_sdex`, `swap_soroswap`,
   `swap_aquarius`, `blend_submit_deposit`, `blend_submit_withdraw`, `launch_create`, `launch_buy`, `launch_sell`,
-  `launch_graduate`, `launch_claim`, `moment_publish`, `moment_collect`, `token_approve`, `cctp_burn`, `disperse` (one
+  `launch_graduate`, `launch_claim`, `token_approve`, `cctp_burn`, `disperse` (one
   batch of a dispersal).
 
 ---
@@ -273,7 +265,7 @@ media base, the RPC and explorer links).
 | Field | Notes |
 |---|---|
 | `address`, `exists`, `network`, `activation`, `sponsor` | |
-| `balances[]` | `BalanceRow`: `{asset, code, name, contract, classic, decimals, balance, enabled, note?}`. Every registry asset, every other Horizon trustline (no pool shares) and held launch tokens: those the token index holds (`lite.token_balances`, every move of the coin: curve trades, pool swaps, coins sent to the account or away) and, for the owner, those it traded, as `GET /v1/holdings` counts them, the owner's read live (the indexed balance when the read fails). *Added:* `kind` (`native \| classic \| sac \| launch \| moment`), `verified` (false for an asset DyorHQ doesn't list, and for a launch's or Moment's coin whose ticker reads as a reserved one), `logo`, and on such a look-alike only `imitates`, the reserved ticker it reads as (as a market row's). Real codes only: a launch token carries its own symbol. |
+| `balances[]` | `BalanceRow`: `{asset, code, name, contract, classic, decimals, balance, enabled, note?}`. Every registry asset, every other Horizon trustline (no pool shares) and held launch tokens: those the token index holds (`lite.token_balances`, every move of the coin: curve trades, pool swaps, coins sent to the account or away) and, for the owner, those it traded, as `GET /v1/holdings` counts them, the owner's read live (the indexed balance when the read fails). *Added:* `kind` (`native \| classic \| sac \| launch`), `verified` (false for an asset DyorHQ doesn't list, and for a launch whose ticker reads as a reserved one), `logo`, and on such a look-alike only `imitates`, the reserved ticker it reads as (as a market row's). Real codes only: a launch token carries its own symbol. |
 | `reserves` | `{subentries, sponsoredByDyorHQ}`, or null without an account. |
 | `xlm` *added* | `{balance, minBalance, sellingLiabilities, spendable, baseReserve, reserves: {base, subentries, sponsoring, sponsored}}`, stroops; null without an account. |
 | `firstFunding` *added* | `{needsXlm, suggestXlm, starterSwap, faucet}`: the add-funds card. |
@@ -367,7 +359,7 @@ display before a step is built.
 
 | Field | Notes |
 |---|---|
-| `kind` | `payment`, `trust`, `activate`, `swap`, `earn_deposit`, `earn_withdraw`, `launch_create`, `launch_buy`, `launch_sell`, `launch_graduate`, `launch_claim`, `moment_publish`, `moment_collect`, `approve`, `bridge_out`, `restore`. |
+| `kind` | `payment`, `trust`, `activate`, `swap`, `earn_deposit`, `earn_withdraw`, `launch_create`, `launch_buy`, `launch_sell`, `launch_graduate`, `launch_claim`, `approve`, `bridge_out`, `restore`, `disperse`. |
 | `summary` | A plain-language hint; never shown alone. |
 | `spend` | The most the user's account may send, per asset contract, base units. |
 | `receive` | The least the user receives, per asset contract. |
@@ -386,7 +378,7 @@ above the policy's `maxFee`: 422 `fee_too_high`.
 
 **`GET /v1/tx/:hash`** → `TxStatus` `{hash, status: "pending" | "success" | "failed", ledger?, error?, returnValue?}`,
 plus *added* `feeCharged` (stroops), `feePayer` (`user | sponsor | external`) and `result: {amountOut}`. `returnValue`
-is the contract's answer (a new token or Moment id); `amountOut` is what the step delivered: an SDEX path payment's
+is the contract's answer (a new token); `amountOut` is what the step delivered: an SDEX path payment's
 last amount, Soroswap's last `Vec<i128>` element, Aquarius's `u128`, a curve buy's `tokens_out` or a sell's
 `quote_out`.
 
@@ -425,22 +417,22 @@ dropping unpriced rows.
 
 | `MarketRow` field | Notes |
 |---|---|
-| `id` | Registry id, or the launch token's or Moment coin's contract. |
-| `kind` | `registry \| launch \| moment` (*added*: a v2 Moment's coin, on its own page, never in the list) |
+| `id` | Registry id, or the launch token's contract. |
+| `kind` | `registry \| launch` |
 | `contract`, `classic`, `code`, `name`, `decimals` | `classic` is null for a launch. |
 | `logo` | A bundled logo key (`XLM`, `USDC`) or null. |
 | `image` | A launch's image on DyorHQ's media storage, or null. |
-| `verified`, `badges` | Badges: `launch`, `moment`, `unverified`, `lookAlike` (never listed), `testAsset`. A launch's or Moment coin's ticker that reads as a reserved one is `verified: false` with `lookAlike`. |
+| `verified`, `badges` | Badges: `launch`, `unverified`, `lookAlike` (never listed), `testAsset`. A launch's ticker that reads as a reserved one is `verified: false` with `lookAlike`. |
 | `imitates` *added* | On a look-alike only: the reserved ticker its code reads as, in upper case (`U5DC` reads as `USDC`), which its warning names ("Not the real USDC"). |
 | `note` | e.g. "Test XLM". |
 | `priceUsd`, `change24h`, `volume24hUsd`, `marketCapUsd` | `marketCapUsd` = `priceUsd × circulating` for a launch, null for registry assets. |
-| `isNew` | Created (a Moment's coin: graduated) less than 24 hours ago; `change24h` is null then. A Moment's coin's `change24h` is against the last pool price the indexer recorded a day before. |
-| `priceSource` | `{kind: "reference", market: "Kraken XLM/USD", at}` or `{kind: "curve" \| "pool", quote: "XLM", quotePrice: "0.0000021", at}`, or `{kind: "none", at: null}` for a Moment's coin before its Moment graduates. |
+| `isNew` | Created less than 24 hours ago; `change24h` is null then. |
+| `priceSource` | `{kind: "reference", market: "Kraken XLM/USD", at}` or `{kind: "curve" \| "pool", quote: "XLM", quotePrice: "0.0000021", at}`. |
 | `stale` | The price is older than 10 minutes. Older than 24 hours, it is null. |
 | `launch` | `{phase: "curve" \| "completed" \| "graduated", progress, pair}`, or null. |
 
 **`GET /v1/markets/:id`** (public, *added*) → `{row: MarketRow, about: {contract, classic, issuer, decimals,
-homeDomain}}`, and for a Moment's coin its Moment (`moment: MomentRowV2`). Balances come from `/v1/account`.
+homeDomain}}`. Balances come from `/v1/account`.
 
 **`GET /v1/markets/:id/history?range=day|week|month|all`** (public, *added*) → `{id, range, intervalS, source,
 complete, points: [{t, usd}]}`, oldest first. Registry assets: reference candles, `day` in 900 s buckets, `week` and
@@ -448,7 +440,7 @@ complete, points: [{t, usd}]}`, oldest first. Registry assets: reference candles
 creation, `source: "curve+pool"`.
 
 **`GET /v1/assets?q=`** (viewer, so `held` can be set, *added*) → `{results: [{id, kind, code, name, contract, classic,
-verified, held}]}`. `kind`: `registry | launch | moment | classic | contract`. At most 30 of each kind, matched on code
+verified, held}]}`. `kind`: `registry | launch | classic | contract`. At most 30 of each kind, matched on code
 and name, or exactly on a C… id, an issuer's G… or `CODE:G…`. A pasted C… that isn't a launch is read live (`symbol()`,
 `name()`, `decimals()`) and answered as `kind: contract, verified: false`. Outside the account's own trustlines, a
 classic asset is answered only when its issuer put some in circulation (Horizon's supply on trustlines, in claimable
@@ -457,13 +449,11 @@ assets, at most 600 by code; past a list that long, also up to 30 assets the iss
 `[[CURRENCIES]]`, then those its first 200 and latest 200 operations name: payments, offers, claimable balances, SAC
 mints), however many codes nobody issued come first. An asset past those 600 codes that none of these name (no
 stellar.toml lists it, and only operations between the first and latest 200 name it, others' payments to the issuer
-counting among those) isn't answered for the issuer's G…; its `CODE:G…` or its contract finds it. A graduated Moment's
-coin is also found by its Moment's NFT address. A launch or a Moment's coin whose ticker reads as a reserved one is
-`verified: false` and names the ticker it reads as (`imitates`, as a market row's). Optional fields: `image`, a launch's
-as its board row carries it (its creator's upload on DyorHQ's media storage) and a Moment coin's (its Moment's photo, or
-its video's poster, as the Moment's page shows it), null without one; a launch's `phase`, `creator` and `generation` (1
-for the retired launchpad, 2 for launchpad-v2); a Moment coin's `nft`, `decimals` and `creator`; a contract's
-`decimals`; and `badges: ["testAsset"]` on a registry asset DyorHQ doesn't list.
+counting among those) isn't answered for the issuer's G…; its `CODE:G…` or its contract finds it. A launch whose ticker reads as a reserved
+one is `verified: false` and names the ticker it reads as (`imitates`, as a market row's). Optional fields: `image`, a
+launch's as its board row carries it (its creator's upload on DyorHQ's media storage), null without one; a launch's
+`phase`, `creator` and `generation` (1 for the retired launchpad, 2 for launchpad-v2); a contract's `decimals`; and
+`badges: ["testAsset"]` on a registry asset DyorHQ doesn't list.
 
 **`GET /v1/prices`** (public) → `{usd: {id: number}, reference, at}`, kept for older clients. Values come from the
 reference cache (BUSDC as USDC); an unknown price is left out, never 1.
@@ -481,10 +471,9 @@ Home's balance card, My Holdings, the allocation ring and Portfolio's assets.
 | `spot[]` | `{id, kind: "registry" \| "classic", contract, classic, code, name, decimals, balance, enabled, verified, badges, note, logo, priceUsd, valueUsd, change24h}`. A classic row outside the registry is unverified, with an `unverified` badge; its name comes from the asset's home domain (or null), its logo is null. |
 | `earn[]` | Blend positions: `{pool, poolName, asset, code, supplied, deposited, withdrawn, earned, earnedComplete, supplyApy, valueUsd}`. `earnedComplete` is false when deposits from before the server recorded them are missing. |
 | `launch[]` | `{token, symbol, name, image, balance, priceUsd, valueUsd, change24h, phase, progress, lookAlike, imitates?, costBasisUsd, pnlUsd, stale}`. Launch tokens are listed here only, and counted once. `stale`: the live balance couldn't be read, so this is the indexed one. `lookAlike` (*added*): the coin's ticker reads as a reserved one, as its launch's row says; a launch token moves without a trustline, so anyone can send one to any account. `imitates` (*added*, on a look-alike only): the reserved ticker it reads as, as a market row's. |
-| `moments` | `{count, editions: [Edition], holdings: [MomentHolding]}`. `editions` (§12) lists the retired v1 Moments' editions and v2's, a v2 edition with the Moment's NFT as `contract` and its display number as `momentId`. `holdings` *added*: each v2 Moment the account has a stake in, with DyorHQ's metadata (one without has no page), `{nft, number, title, symbol, lookAlike, imitates?, image, mediaType, state, progress, editions, coin, pool, balance, owed, priceUsd, change24h, valueUsd, stale}`: `lookAlike` (*added*), its coin's ticker reads as a reserved one, as its coin's market row says (the Moments contract takes any ticker), with `imitates` (*added*, on a look-alike only), the reserved ticker it reads as; the editions it holds, its coins in the account (`balance`) and promised but not claimed yet (`owed`: as a collector and, for its own Moment, as its creator; 0 once expired), the owner's both read live at one ledger once the Moment has a coin (both indexed, `stale: true`, when they can't be), the public view's both indexed, less any claim whose minted coins the coin's index holds before the Moments' index does (so a claim's coins count once), priced at the coin's Soroswap pool once graduated (the pool read live, kept 30 s for every caller), null before. `change24h`: the coin's 24-hour change in USD against the pool price the indexer recorded a day before, as its coin page's (`GET /v1/markets/:coin`); null without a price and in its first day after graduation. A Moment's coins are counted here only, never in `spot` or `launch`. |
-| `totals` | `{spot, earn, launch, moments, total, complete}`, USD. A part that failed is null, `total` is null and `complete` false. Moments are their coins' value, held and owed (`moments.holdings[].valueUsd`), as Monad counts them; a Moment not graduated yet counts 0 (no market yet). |
-| `change24h` | `{usd, pct, complete}`: `usd = Σ value × c / (1 + c)` over priced holdings, a Moment's coins (held and owed) at their coin's `change24h`. A Moment coin in its first day after graduation has none: it leaves the change incomplete. |
-| `parts` | `{spot, earn, launch, moments}`, each `ok` or `failed`. |
+| `totals` | `{spot, earn, launch, total, complete}`, USD. A part that failed is null, `total` is null and `complete` false. |
+| `change24h` | `{usd, pct, complete}`: `usd = Σ value × c / (1 + c)` over priced holdings. |
+| `parts` | `{spot, earn, launch}`, each `ok` or `failed`. |
 
 ---
 
@@ -492,7 +481,7 @@ Home's balance card, My Holdings, the allocation ring and Portfolio's assets.
 
 ```jsonc
 { "period": "week", "since": "…" /* null for all */, "asOf": "…", "pricing": { … },
-  "totals": Stats, "sections": { "spot": Stats, "earn": Stats, "launch": Stats, "moments": Stats, "bridge": Stats },
+  "totals": Stats, "sections": { "spot": Stats, "earn": Stats, "launch": Stats, "bridge": Stats },
   "activity": [ { "id", "section", "kind", "title", "subtitle", "at", "usd", "hash" } ],
   "coverage": { "from": "<first recorded action>", "note": "…" } }
 // Stats = { volume, fees, pnl, claimedFees, trades, pnlComplete, networkFeesXlm, networkFeesUsd }
@@ -506,7 +495,6 @@ user paid in the section, never part of `fees`. `pnlComplete` is false when an o
 | spot | DyorHQ swaps not touching a launch: amount in × p(sell), or out × p(buy) when sell is unpriced | 0 | Σ(out × p(buy) − in × p(sell)) | |
 | launch | curve and pool trades by the user: quote amount × p(quote) | curve fees × p | received − spent + Σ Δtokens × p(token) | `claimedFees`: creator fees claimed |
 | earn | deposits and withdrawals × p | 0 | (supplied now + withdrawn − deposited) × p | |
-| moments | collects of both generations (a v2 Moment's by its NFT): paid × p | paid × platform bps × p | 0 | `claimedFees`: the creator's proceeds (v1: a collect less the platform's share; v2: its share of each collect as the event split it, and of an expired Moment's reserve) |
 | bridge | completed transfers × p(USDC) | Circle's fee | 0 | `trades` = count |
 
 A launch buy made through DyorHQ counts once, from the trade, and its transaction adds only its network fee.
@@ -567,18 +555,14 @@ of 2 to 10 ASCII letters or digits as sent (else 422 `bad_symbol`, before any ot
 symbol as UTF-8), upper-cased; name at most 32 UTF-8 bytes, a reserved-looking ticker 400 `look_alike_symbol`, creator
 fee 0–1000 bps. Buy and sell take `minOut` (the app's fixed 1%).
 
-**`GET /v1/economics`** *added* → `{launchpad, moments}`, read live from the contracts (cached 5 minutes); each null
-when not deployed. The admin is never exposed.
+**`GET /v1/economics`** *added* → `{launchpad}`, read live from the contract (cached 5 minutes); null when not
+deployed. The admin is never exposed.
 
 ```jsonc
 { "launchpad": { "contract", "launchesEnabled", "supply", "feeBps", "protocolShareBps", "maxCreatorFeeBps",
                  "snipeSchedule": [9800, 2500, 300, 30],   // early-buy tax bps by ledger offset from the launch
-                 "quotes": [ { "asset": "XLM", "contract", "phantom", "threshold", "enabled" } ] },
-  "moments": { "contract", "platformBps", "royaltyBps", "publishingEnabled", "treasury", "maxPerCollect",
-               "maxEditions", "quotes": [ { "asset": "XLM", "minPrice", "enabled" } ] } }
+                 "quotes": [ { "asset": "XLM", "contract", "phantom", "threshold", "enabled" } ] } }
 ```
-
-`treasury` is shown only in the publish review.
 
 **`GET /v1/launchpad/me`** *added* → My Launchpad:
 
@@ -594,41 +578,7 @@ claimed on the launches created and the fees launchpad-v2 owed the user from bef
 
 ---
 
-## 12. Moments and media
-
-Stellar Moments are SEP-50 editions: no coin and no graduation.
-
-**`MomentRow`**. Today's fields: `id, creator, uri, title, mediaUrl, price` (base units), `quote` (C…), `maxEditions`
-(0 is an open edition), `minted, deadline, open, createdAt`. *Added:* `description, place, takenOn` ("2026-10-14"),
-`mediaType` (`image | video`), `posterUrl` (the photo, or the video's poster), `quoteCode, priceUsd, collects,
-collectors, state` (`collecting | sold_out | closed`), `platformBps, royaltyBps, publishedAt`.
-
-**`GET /v1/moments?filter=all|collecting|closed&limit=`** → `{moments: [MomentRow]}`: listed Moments only. `closed`
-covers sold out and window closed.
-
-**`GET /v1/moments/:id`** → `{moment, collectors: [{collector, quantity, firstTokenId, ts}]}`, plus *added*
-`collectorsSummary {count, largest: {address, editions} | null}`, `you {editions: [token ids still owned], spent}`
-(`spent` null in the public view) and `creatorEarned` (base units of the quote).
-
-**`GET /v1/moments/owned`** → `{editions: [Edition]}`. **`Edition`**: `{tokenId, momentId, title, mediaUrl}`, plus
-*added* `posterUrl, mediaType, contract`. Read from indexed ownership.
-
-**`GET /v1/moments/mine`** *added* →
-
-```jsonc
-{ "created": [ MomentRow & { "proceeds": "…", "proceedsUsd": 0.54 } ],     // one object
-  "collected": [ { "tokenId", "momentId", "contract", "moment": MomentRow } ],
-  "totals": { "editions", "moments", "spentByQuote": { "XLM": "…" }, "earnedByQuote": { "XLM": "…" } } }
-```
-
-**`POST /v1/moments/metadata`** `{title, description?, mediaUrl, mediaType, posterUrl?, place?, takenOn?}` →
-`{uri, posterUrl}` (`posterUrl` *added*, as are the request's last three fields). A video needs `posterUrl` (a frame
-the phone uploaded); a photo is its own poster. The JSON written follows SEP-50: `name`, `description`, `image`,
-`animation_url` (videos), `attributes` (Creator, Network, Place, Date).
-
-**`POST /v1/moments/build`** `{action: "publish", uri, price, quote, maxEditions, windowSecs}` or `{action: "collect",
-momentId, quantity}` → `PlanView`. Publish returns the policy it used (`platformBps`, `royaltyBps`, `minPrice`) in the
-intent's `display`, and adds a user-paid `trust` step when the price is in USDC and the creator lacks the trustline.
+## 12. Media
 
 **`POST /v1/media/upload-url`** `{contentType, bytes}` → `{uploadUrl, publicUrl, path}`: a one-time signed URL; PUT the
 file there. `uploads/<user>/<uuid>.<ext>`, write-once. Images are jpeg, png, webp or gif; videos mp4 or quicktime; at
@@ -638,8 +588,8 @@ most `limits.uploadBytes` (25 MB). A daily budget of 50 uploads and 200 MB per u
 answers only on testnet with `LITE_LOCAL_STORAGE_DIR` set (it and `LITE_PUBLIC_BASE` are refused on mainnet);
 anywhere else both routes answer 404 `not_found`. `POST /v1/media/upload-url` then hands out these URLs, built from `LITE_PUBLIC_BASE`:
 `uploadUrl` on the first route, `publicUrl` on the second, which is the Debug build's pinned media base
-(`http://127.0.0.1:8000/lite/v1/local-media/lite-media/` on the default ports). The metadata calls store their JSON the
-same way.
+(`http://127.0.0.1:8000/lite/v1/local-media/lite-media/` on the default ports). The launch metadata call stores its
+JSON the same way.
 
 - **`PUT /v1/local-media/upload/:token`**, no session token. The body is the file's bytes, `content-type` the ticket's
   type. `:token` is the object's path and expiry, signed with HMAC-SHA256 under `LITE_JWT_SECRET`, valid 10 minutes →
@@ -647,8 +597,7 @@ same way.
   `unauthorized`; a content type that isn't the path's: 400 `bad_type`; more bytes than the type allows: 400
   `too_large`.
 - **`GET /v1/local-media/lite-media/<path>`**, public. `<path>` is `<folder>/<owner>/<file>`: `uploads/G…/<uuid>.<ext>`,
-  or `launches/G…/<uuid>.json` and `moments/G…/<uuid>.json` for metadata → the stored bytes, with the content type they
-  were stored with. Nothing stored there, or a path that would leave the storage directory: 404 `not_found`.
+  or `launches/G…/<uuid>.json` for metadata → the stored bytes, with the content type they were stored with. Nothing stored there, or a path that would leave the storage directory: 404 `not_found`.
 
 ---
 
@@ -699,9 +648,9 @@ newest first. Every filter is *added* and optional; `market` is a market row id 
 | `summary` | The server's English words. |
 | `amount` | Bridge: base units of the sending side's USDC; cash: the amount as its provider wrote it. |
 | `display` | A transaction's intent display, or a cash transfer's `{asset}`. |
-| `section` *added* | `spot \| earn \| launch \| moments \| bridge \| cash \| account` |
+| `section` *added* | `spot \| earn \| launch \| bridge \| cash \| account`. A row an earlier API logged in a section that is gone lists as `account`, with the kind and summary it was logged with. |
 | `hash`, `feeCharged`, `feePayer`, `result {amountOut}` *added* | |
-| `ref` *added* | `{token}`, `{momentId}` or `{market}`: what the row opens. |
+| `ref` *added* | `{token}` or `{market}`: what the row opens. |
 | `symbol`, `name` *added* | The asset, resolved (never "TOKEN"). |
 | `title`, `subtitle`, `usd` *added* | English; the phone words known kinds itself. |
 
@@ -755,7 +704,7 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 409 `recipient_no_trust` | the recipient hasn't enabled the asset | This account hasn't enabled %@, so it can't receive it. |
 | 409 `not_enough_balance` | a dispersal's total above the balance of its asset (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
 | 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
-| 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `moment.closed`, `moment.sold_out`, `moment.price_too_low`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / This Moment's collect window has closed. / This Moment is sold out. / The price is below the minimum (%@). / Enable %@ first. |
+| 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / Enable %@ first. |
 | 429 `upload_budget` | the daily upload budget | You've uploaded a lot today. Try again tomorrow. |
 | 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` | any other send error (`detail.code` is Stellar's result code) | the server's message, verbatim |
@@ -771,7 +720,6 @@ Every %@ is in the error's `detail`, so a refusal can be worded from the error a
 | `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops) |
 | `fee_too_high` | `fee`: the built fee (stroops); also `max` |
 | `recipient_missing`, `recipient_no_trust`, `trust.missing` | `assetCode`; also `asset` (its id) |
-| `moment.price_too_low` | `minPrice` (base units of the quote) and `quoteCode` |
 
 The phone reads them from the error: `LiteAPIError.server(status:code:message:detail:)` carries `detail` as text
 (strings as sent, numbers and booleans written out, nested values left out), so `LiteErrorText.describe(_:)` can fill
@@ -779,8 +727,8 @@ a copy's %@ from the error alone.
 
 Other codes, shown as the server's message: 400 `bad_json`, `too_large`, `bad_arg`, `bad_amount`, `bad_address`,
 `bad_asset`, `bad_memo`, `too_small`, `bad_xdr`, `unsigned`, `empty_plan`, `same_asset`, `bad_slippage`, `bad_pool`,
-`bad_action`, `bad_request_type`, `bad_side`, `bad_quote`, `bad_name`, `bad_symbol`, `bad_fee`, `bad_uri`, `bad_title`,
-`bad_media`, `bad_moment`, `bad_quantity`, `bad_editions`, `bad_window`, `bad_type`, `bad_direction`, `bad_hash`,
+`bad_action`, `bad_request_type`, `bad_side`, `bad_quote`, `bad_name`, `bad_symbol`, `bad_fee`, `bad_uri`,
+`bad_media`, `bad_type`, `bad_direction`, `bad_hash`,
 `bad_spender`, `testnet_only`, `no_friendbot`; 403 `not_invited`, `bad_invite`,
 `access_revoked`; 404 `not_found`, `no_route`; 409 `account_inactive`, `needs_usdc`, `needs_restore`, `not_ready`,
 `not_built`, `already_sent`, `stale_step`, `recipient_inactive`, `recipient_cannot_receive`, `already_uploaded`; 410

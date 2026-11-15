@@ -267,10 +267,10 @@ Deno.test("assertAffordable: the fee first, then the reserve, then the XLM spent
 
 Deno.test("estimates: history's p90 × 5/4, the defaults without it, never above maxFee; updatedAt the newest counted", () => {
   const none = fees.estimatesFrom([], POLICY.maxFee);
-  assertEquals([none.estimates.trust, none.estimates.launch_create, none.estimates.moment_collect, none.updatedAt], [10_000n, 10_000_000n, 10_000_000n, null]);
+  assertEquals([none.estimates.trust, none.estimates.launch_create, none.estimates.launch_buy, none.updatedAt], [10_000n, 10_000_000n, fees.DEFAULT_ESTIMATES.launch_buy, null]);
   assert(Object.values(none.basis).every((b) => b === "default"));
-  // v1's 18 kinds, a dispersal's batch and contracts v2's 22.
-  assertEquals(Object.keys(none.estimates).length, 41);
+  // v1's 16 kinds, a dispersal's batch and contracts v2's 15.
+  assertEquals(Object.keys(none.estimates).length, 32);
   assertEquals(none.estimates.disperse, 500_000n);
   const at = (s: string) => new Date(`2026-10-14T${s}.000Z`);
   const est = fees.estimatesFrom([
@@ -653,27 +653,23 @@ function described(k: xdr.LedgerKey) {
   return [Address.fromScAddress(d.contract()).toString(), d.durability().name, (d.key().vec() ?? []).map((v) => v.switch().name === "scvSymbol" ? v.sym().toString() : v.switch().name === "scvU32" ? v.u32() : Address.fromScVal(v).toString())];
 }
 
-Deno.test("the keys the keeper keeps alive: a launch's Launch and Curve entries, a Moment's, a quote's settings and protocol fees, persistent, in their contracts", () => {
+Deno.test("the keys the keeper keeps alive: a launch's Launch and Curve entries, a quote's settings and protocol fees, persistent, in their contracts", () => {
   const pad = TESTNET.contracts.launchpad!;
-  const moments = TESTNET.contracts.moments!;
   const token = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V";
   assertEquals(ttl.launchKeys(pad, token).map(described), [[pad, "persistent", ["Launch", token]], [pad, "persistent", ["Curve", token]]]);
-  assertEquals(described(ttl.momentKey(moments, 3)), [moments, "persistent", ["Moment", 3]]);
   assertEquals(described(ttl.quoteKey(pad, XLM_SAC)), [pad, "persistent", ["Quote", XLM_SAC]]);
-  assertEquals(described(ttl.quoteKey(moments, USDC.contract)), [moments, "persistent", ["Quote", USDC.contract]]);
+  assertEquals(described(ttl.quoteKey(pad, USDC.contract)), [pad, "persistent", ["Quote", USDC.contract]]);
   assertEquals(described(ttl.protocolFeesKey(pad, USDC.contract)), [pad, "persistent", ["ProtocolFees", USDC.contract]]);
 });
 
-Deno.test("what the keeper keeps alive: the deployment's instances and code, each quote's settings and protocol fees, live launches and collecting Moments", async () => {
+Deno.test("what the keeper keeps alive: the deployment's instances and code, each quote's settings and protocol fees, and live launches", async () => {
   const pad = TESTNET.contracts.launchpad!;
-  const moments = TESTNET.contracts.moments!;
   const [quiet, graduated, pool] = ["CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V", "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526", ROUTER];
   replaceSql(fakeSql((q, ps) => {
     if (q.startsWith("select l.token, l.pair from lite.launches l")) {
       assertEquals(ps, [90]);
       return [{ token: quiet, pair: null }, { token: graduated, pair: pool }];
     }
-    if (q.startsWith("select id from lite.moments where deadline > now()")) return [{ id: 3 }];
     // Contracts v2's rows (migration 20261015000012) aren't here: v2's own entries are its paths and quotes.
     if (q === "select to_regclass(?) is not null as present") return [{ present: false }];
     throw new Error(`unexpected query: ${q}`);
@@ -689,16 +685,12 @@ Deno.test("what the keeper keeps alive: the deployment's instances and code, eac
   assertEquals(entries.slice(entries.length - v2.length).map((e) => e.label), v2.map((e) => e.label));
   assertEquals(entries.slice(0, entries.length - v2.length).map((e) => e.label), [
     "instance launchpad",
-    "instance moments",
     "code launchpad",
-    "code moments",
     "code launch token",
     "quote launchpad XLM",
     "protocol fees XLM",
-    "quote moments XLM",
     "quote launchpad USDC",
     "protocol fees USDC",
-    "quote moments USDC",
     `instance ${quiet}`,
     `launch ${quiet}`,
     `curve ${quiet}`,
@@ -706,19 +698,18 @@ Deno.test("what the keeper keeps alive: the deployment's instances and code, eac
     `launch ${graduated}`,
     `curve ${graduated}`,
     `instance pool ${pool}`,
-    "moment 3",
   ]);
   const key = (label: string) => entries.find((e) => e.label === label)!.key.toXDR("base64");
   assertEquals(key("quote launchpad XLM"), ttl.quoteKey(pad, XLM_SAC).toXDR("base64"));
   assertEquals(key("protocol fees USDC"), ttl.protocolFeesKey(pad, USDC.contract).toXDR("base64"));
-  assertEquals(key("quote moments USDC"), ttl.quoteKey(moments, USDC.contract).toXDR("base64"));
+  assertEquals(key("quote launchpad USDC"), ttl.quoteKey(pad, USDC.contract).toXDR("base64"));
 });
 
 Deno.test("an upkeep run: checks the oldest first, extends the low entries from the keeper's account with prepare()'s headroom, logs it, records each check", async () => {
   const latest = 1_000_000;
   const low = ttl.instanceKey(ROUTER);
   const fine = ttl.instanceKey(TESTNET.contracts.launchpad!);
-  const gone = ttl.instanceKey(TESTNET.contracts.moments!);
+  const gone = ttl.instanceKey(TESTNET.contracts.soroswapFactory);
   // Past its TTL, so archived, though RPC still returns it: no extension can reach it.
   const lapsed = ttl.quoteKey(TESTNET.contracts.launchpad!, XLM_SAC);
   const keeperAddress = SPONSOR.publicKey();
@@ -765,7 +756,7 @@ Deno.test("an upkeep run: checks the oldest first, extends the low entries from 
     if (q.startsWith("insert into lite.keeper_log") || q.startsWith("insert into lite.ttl_checks") || q.startsWith("delete from lite.ttl_checks")) return [];
     throw new Error(`unexpected query: ${q}`);
   }));
-  const entries = [{ key: fine, label: "instance launchpad" }, { key: low, label: "instance router" }, { key: gone, label: "instance moments" }, { key: lapsed, label: "quote launchpad XLM" }];
+  const entries = [{ key: fine, label: "instance launchpad" }, { key: low, label: "instance router" }, { key: gone, label: "instance factory" }, { key: lapsed, label: "quote launchpad XLM" }];
   const report = await ttl.upkeep(entries, { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 }, Date.now() + 10_000);
   assertEquals([report.entries, report.checked, report.low, report.extended, report.missing, report.fee, report.hashes.length], [4, 4, 1, 1, 2, "70150", 1]);
   // One extension, from the keeper's account, of the low entry only.
@@ -784,7 +775,7 @@ Deno.test("an upkeep run: checks the oldest first, extends the low entries from 
   const recorded = seen.find((s) => s.q.startsWith("insert into lite.ttl_checks"))!;
   assertEquals(recorded.ps, [
     [l, g, x, f],
-    ["instance router", "instance moments", "quote launchpad XLM", "instance launchpad"],
+    ["instance router", "instance factory", "quote launchpad XLM", "instance launchpad"],
     [latest + 30 * 17_280, null, latest - 1, latest + 20 * 17_280],
   ]);
   assertEquals(seen.find((s) => s.q.startsWith("delete from lite.ttl_checks"))!.ps, [[f, l, g, x]]);

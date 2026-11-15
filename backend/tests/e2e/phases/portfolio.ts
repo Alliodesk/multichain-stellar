@@ -8,7 +8,7 @@
 import type { E2E } from "../lite_e2e.ts";
 import { client, setUp } from "./auth.ts";
 
-const SECTIONS = ["spot", "earn", "launch", "moments", "bridge"];
+const SECTIONS = ["spot", "earn", "launch", "bridge"];
 
 export default async function portfolio(t: E2E): Promise<string> {
   await setUp(t);

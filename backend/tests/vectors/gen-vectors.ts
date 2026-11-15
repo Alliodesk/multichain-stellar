@@ -165,7 +165,7 @@ function pinsOf(net: NetworkConfig): Pins {
       ? {
         contracts: d.contracts,
         runtimeWasmHashes: d.runtimeWasmHashes,
-        durations: { launch: d.durations.launch, moments: d.durations.moments },
+        durations: { launch: d.durations.launch },
         maxLaunchFeeStroops: net.maxLaunchFeeStroops.toString(),
       }
       : null,
@@ -274,7 +274,6 @@ const c = TESTNET.contracts;
 const ROUTER = c.soroswapRouter;
 const AQUARIUS = c.aquariusRouter!;
 const LAUNCHPAD = c.launchpad!;
-const MOMENTS = c.moments!;
 const POOL = c.blendPools[0].id;
 const MESSENGER = c.cctp!.tokenMessengerMinter;
 const XLM = Asset.native().contractId(PASS);
@@ -551,17 +550,6 @@ const syn: Synthetic[] = [
       ["approve for an unpinned spender", tx([invoke(approve(EVIL))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
     ] as Synthetic[];
   })(),
-  ...(() => {
-    const collect = (who: string) => call(MOMENTS, "collect", [addr(who), u32(1), u32(2), i128(20_000n)]);
-    const publish = call(MOMENTS, "publish", [addr(user), str("https://x.test/m.json"), i128(10_000n), addr(USDC), u32(100), u64(86_400n)]);
-    const intent = callIntent("moment_collect", MOMENTS, "collect", { [USDC]: "20000" });
-    return [
-      ["moments collect ok", tx([invoke(collect(user), [pull(USDC, MOMENTS, 20_000n)])]), intent],
-      ["moments collect for another collector", tx([invoke(collect(third), [pull(USDC, MOMENTS, 20_000n)])]), intent],
-      ["moments publish ok without v2 pins", tx([invoke(publish)]), callIntent("moment_publish", MOMENTS, "publish"), { v1Only: true }],
-      ["v1 moments publish with v2 pinned", tx([invoke(publish)]), callIntent("moment_publish", MOMENTS, "publish")],
-    ] as Synthetic[];
-  })(),
   ["function without a rule", tx([invoke(call(ROUTER, "add_liquidity", [addr(user)]))]), callIntent("swap", ROUTER, "add_liquidity")],
 
   // Where a decoder or a comparison could tell the verifiers apart: an authorization is of the call itself only byte for
@@ -664,8 +652,8 @@ const syn: Synthetic[] = [
 }
 
 // ------------------------------------------------------------------------------------------------ v2 (§20.4)
-// Judged against V2_FIXTURE's pins: launchpad-v2, moments-v2, the lp-locker, exec-soroswap and the graduator, and the
-// runtime WASM hashes of launch-token-v2, moment-nft and moment-coin. Aquarius is off (decision O7), and qa-exec-fail
+// Judged against V2_FIXTURE's pins: launchpad-v2, the lp-locker and exec-soroswap, and the runtime WASM hash of
+// launch-token-v2. Aquarius is off (decision O7), and qa-exec-fail
 // exists only on testnet-qa, so the testnet pins name neither.
 const fixed = (n: number) => StrKey.encodeContract(Buffer.alloc(32, n));
 const V2_FIXTURE = parseDeploymentV2("testnet-v2", {
@@ -674,42 +662,35 @@ const V2_FIXTURE = parseDeploymentV2("testnet-v2", {
   name: "testnet-v2",
   generation: 1,
   deployer: Keypair.fromRawEd25519Seed(Buffer.alloc(32, 11)).publicKey(),
-  contracts: { launchpadV2: fixed(0x41), momentsV2: fixed(0x42), lpLocker: fixed(0x43), execSoroswap: fixed(0x44), momentsGraduator: fixed(0x45), disperse: fixed(0x4d) },
+  contracts: { launchpadV2: fixed(0x41), lpLocker: fixed(0x43), execSoroswap: fixed(0x44), disperse: fixed(0x4d) },
   wasmHashes: {
     disperse: "b6".repeat(32),
     launchpadV2: "b1".repeat(32),
     launchTokenV2: "a1".repeat(32),
     execSoroswap: "b2".repeat(32),
     lpLocker: "b3".repeat(32),
-    momentsV2: "b4".repeat(32),
-    momentNft: "a2".repeat(32),
-    momentCoin: "a3".repeat(32),
-    momentsGraduator: "b5".repeat(32),
   },
   venues: [{ id: 0, kind: "Soroswap", executor: fixed(0x44), feeFraction: 0, enabled: true }],
   quotes: {},
   aquarius: { enabled: false, reason: "--aquarius off" },
-  durations: { set: "production", launch: DURATION_SETS_V2.production.launch, moments: DURATION_SETS_V2.production.moments },
+  durations: { set: "production", launch: DURATION_SETS_V2.production.launch },
   ttl: { threshold: 120_960, extend_to: 518_400 },
   deployLedger: 1_000,
   deployedAt: "2026-10-15T00:00:00.000Z",
 });
 const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
 {
-  const { launchpadV2: PAD2, momentsV2: MOMENTS2, lpLocker: LOCKER2, execSoroswap: EXEC2, momentsGraduator: GRADUATOR } = V2_FIXTURE.contracts;
+  const { launchpadV2: PAD2, lpLocker: LOCKER2, execSoroswap: EXEC2 } = V2_FIXTURE.contracts;
   const HASHES = V2_FIXTURE.runtimeWasmHashes;
   const LAUNCH_DURATIONS = V2_FIXTURE.durations.launch;
-  const MOMENTS_DURATIONS = V2_FIXTURE.durations.moments;
   /** A VenueInfo: its id, its kind (dyor_common::VenueKind: Soroswap 0, QaFail 3) and its executor. */
   type Venue = { id: number; kind: number; executor: string };
   const soroswap = (executor: string): Venue => ({ id: 0, kind: 0, executor });
   /** testnet-qa's failing venue as its deployment lists it (id 1, after Soroswap's; Aquarius is off): a real executor
    *  there, unknown to the testnet pins. */
   const QA_VENUE: Venue = { id: 1, kind: 3, executor: fixed(0x46) };
-  /** A v2 launch token, a Moment's NFT and coin (runtime contracts), a graduated launch's pool. */
+  /** A v2 launch token (a runtime contract) and a graduated launch's pool. */
   const TOKEN2 = fixed(0x47);
-  const NFT = fixed(0x48);
-  const COIN = fixed(0x49);
   const POOL2 = fixed(0x4a);
   /** A contract whose WASM is no pinned one. */
   const STRANGER = fixed(0x4b);
@@ -785,54 +766,6 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     });
   const BUY = 50_000_000n;
   const withBuy = { params: { initialBuy: BUY, minOut: 4_000n }, buy: BUY };
-
-  // publish(creator, p: PublishParams, expected: MomentsTerms) on moments-v2.
-  type MomentTermsChange = { graduator?: string; executor?: string; locker?: string; nft?: string; coin?: string; durations?: object };
-  const momentTerms = (o: MomentTermsChange = {}) =>
-    struct({
-      policy: struct({
-        threshold: i128(100_000_000n),
-        min_price: i128(1_000_000n),
-        creator_bps: u32(2_000),
-        platform_bps: u32(500),
-        reserve_bps: u32(7_500),
-        max_creator_alloc_bps: u32(1_000),
-        expiry_creator_bps: u32(7_000),
-        royalty_bps: u32(500),
-        platform: addr(third),
-        treasury: addr(TREASURY),
-      }),
-      external_base: str("https://x.test/moments/"),
-      nft_wasm_hash: bytes(o.nft ?? HASHES.momentNft),
-      coin_wasm_hash: bytes(o.coin ?? HASHES.momentCoin),
-      graduator: addr(o.graduator ?? GRADUATOR),
-      executor: addr(o.executor ?? EXEC2),
-      locker: addr(o.locker ?? LOCKER2),
-      durations: durations(o.durations ?? MOMENTS_DURATIONS),
-      harvest_bps: u32(6_667),
-      harvest_creator_bps: u32(4_000),
-    });
-  const publishParams = (symbol = "DUSK") =>
-    struct({
-      name: str("Dusk"),
-      symbol: str(symbol),
-      metadata_uri: str("https://x.test/m.json"),
-      media_hash: bytes("5a".repeat(32)),
-      place: str("Lisbon"),
-      date: str("2026-10-15"),
-      price: i128(10_000_000n),
-      creator_alloc_bps: u32(500),
-      window_secs: u64(86_400n),
-      nonce: u64(9n),
-    });
-  const publish = (o: { who?: string; terms?: MomentTermsChange; symbol?: string } = {}) =>
-    tx([invoke(call(MOMENTS2, "publish", [addr(o.who ?? user), publishParams(o.symbol), momentTerms(o.terms)]))]);
-  /** A publish's intent, showing the price, creator allocation and window as moments_v2.ts's builder does. */
-  const publishIntent = (display: Record<string, string | number> = {}) =>
-    callIntent("moment_publish", MOMENTS2, "publish", {}, { display: { price: "10000000", allocationBps: 500, windowSecs: 86_400, ...display } });
-  const collect = (who: string, max: bigint, pulled = 20_000n) =>
-    tx([invoke(call(MOMENTS2, "collect", [addr(who), addr(NFT), u32(2), i128(max)]), [pull(USDC, MOMENTS2, pulled)])]);
-  const collectIntent = callIntent("moment_collect", MOMENTS2, "collect", { [USDC]: "20000" });
 
   const refund = (who: string) => tx([invoke(call(PAD2, "refund", [addr(who), addr(TOKEN2), i128(500n)]), [inv(call(TOKEN2, "burn", [addr(who), i128(500n)]))])]);
   const claimOwed = (who: string, signed = false) => {
@@ -934,46 +867,10 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     ["v2 recipient cancel ok", tx([invoke(call(PAD2, "cancel_recipient_change", [addr(TOKEN2), addr(user)]))]), callIntent("launch_recipient_cancel", PAD2, "cancel_recipient_change")],
     ["v2 recipient cancel for another account", tx([invoke(call(PAD2, "cancel_recipient_change", [addr(TOKEN2), addr(third)]))]), callIntent("launch_recipient_cancel", PAD2, "cancel_recipient_change")],
 
-    // A Moment coin is a SEP-41 token, recognised by its pinned WASM.
-    ["v2 moment coin transfer ok", tx([invoke(call(COIN, "transfer", [addr(user), addr(friend), i128(100n)]))]), callIntent("payment", COIN, "transfer", { [COIN]: "100" }, { to: friend }), runtime(COIN, HASHES.momentCoin)],
-    ["v2 moment coin transfer to another to", tx([invoke(call(COIN, "transfer", [addr(user), addr(third), i128(100n)]))]), callIntent("payment", COIN, "transfer", { [COIN]: "100" }, { to: friend }), runtime(COIN, HASHES.momentCoin)],
-
-    // moments-v2.
-    ["v2 moments publish ok", publish(), publishIntent()],
-    ["v2 moments publish for another creator", publish({ who: third }), publishIntent()],
-    ["v2 moments publish with another graduator", publish({ terms: { graduator: EVIL } }), publishIntent()],
-    ["v2 moments publish with another executor", publish({ terms: { executor: QA_VENUE.executor } }), publishIntent()],
-    ["v2 moments publish with another locker", publish({ terms: { locker: EVIL } }), publishIntent()],
-    ["v2 moments publish with another NFT WASM", publish({ terms: { nft: UNKNOWN_WASM } }), publishIntent()],
-    ["v2 moments publish with another coin WASM", publish({ terms: { coin: UNKNOWN_WASM } }), publishIntent()],
-    ["v2 moments publish with durations other than the pins", publish({ terms: { durations: { ...MOMENTS_DURATIONS, pending_backstop: 86_400 } } }), publishIntent()],
-    ["v2 moments publish at another price", publish(), publishIntent({ price: "1" })],
-    ["v2 moments publish with another allocation", publish(), publishIntent({ allocationBps: 1_000 })],
-    ["v2 moments publish with another window", publish(), publishIntent({ windowSecs: 3_600 })],
-    ["v2 moments publish without its settings shown", publish(), callIntent("moment_publish", MOMENTS2, "publish")],
-    ["v2 moments publish with a ticker that is too long", publish({ symbol: "ABCDEFGHIJK" }), publishIntent()],
-    ["v2 moments collect ok", collect(user, 20_000n), collectIntent],
-    ["v2 moments collect from another account", collect(third, 20_000n), collectIntent],
-    ["v2 moments collect with max_total above the spend", collect(user, 20_001n), collectIntent],
-    ["v2 moments claim ok", tx([invoke(call(MOMENTS2, "claim", [addr(user), addr(NFT)]))]), callIntent("moment_claim", MOMENTS2, "claim")],
-    ["v2 moments claim for another account", tx([invoke(call(MOMENTS2, "claim", [addr(third), addr(NFT)]))]), callIntent("moment_claim", MOMENTS2, "claim")],
-    ["v2 moments claim with a spend", tx([invoke(call(MOMENTS2, "claim", [addr(user), addr(NFT)]))]), callIntent("moment_claim", MOMENTS2, "claim", { [USDC]: "1" })],
-    ["v2 moments claim all ok", tx([invoke(call(MOMENTS2, "claim_all", [addr(user), vec([addr(NFT)])]))]), callIntent("moment_claim_all", MOMENTS2, "claim_all")],
-    ["v2 moments claim all for another account", tx([invoke(call(MOMENTS2, "claim_all", [addr(third), vec([addr(NFT)])]))]), callIntent("moment_claim_all", MOMENTS2, "claim_all")],
-    [
-      "v2 moments claim all with a spend",
-      tx([invoke(call(MOMENTS2, "claim_all", [addr(user), vec([addr(NFT)])]))]),
-      callIntent("moment_claim_all", MOMENTS2, "claim_all", { [USDC]: "1" }),
-    ],
-    ...(["withdraw_creator", "graduate", "expire"].map((fn) =>
-      [`v2 moments ${fn.replaceAll("_", " ")} ok`, tx([bare(call(MOMENTS2, fn, [addr(NFT)]))]), callIntent(`moment_${fn}`, MOMENTS2, fn)] as Synthetic
-    )),
-    ["v2 moments expire with your authorization", tx([invoke(call(MOMENTS2, "expire", [addr(NFT)]))]), callIntent("moment_expire", MOMENTS2, "expire")],
-
     // Restores: a v2 runtime contract's data and its pinned WASM, never an unknown one's.
     [
       "v2 restore of a launch token's data and code ok",
-      tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(PAD2), balanceKey(TOKEN2), codeKey(HASHES.launchTokenV2), codeKey(HASHES.momentNft)]) }),
+      tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(PAD2), balanceKey(TOKEN2), codeKey(HASHES.launchTokenV2)]) }),
       restoreIntent(),
       runtime(TOKEN2, HASHES.launchTokenV2),
     ],
@@ -1110,9 +1007,9 @@ await Deno.writeTextFile(`${out}verifier.json`, JSON.stringify(vectors, null, 1)
 // (verify.ts runtimeWasmHashOf, StellarCore RuntimeProvenance), against V2_FIXTURE's pins: an instance of a pinned v2
 // runtime WASM counts only when the pinned singleton created it, and only as the contract asked for.
 {
-  const { launchpadV2: PAD2, momentsV2: MOMENTS2 } = V2_FIXTURE.contracts;
+  const { launchpadV2: PAD2 } = V2_FIXTURE.contracts;
   const HASHES = V2_FIXTURE.runtimeWasmHashes;
-  const pins = { launchpad: PAD2, moments: MOMENTS2, runtimeWasmHashes: HASHES };
+  const pins = { launchpad: PAD2, runtimeWasmHashes: HASHES };
   const TOKEN2 = fixed(0x47);
   const slot = (name: string, val: xdr.ScVal) => new xdr.ScMapEntry({ key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(name)]), val });
   const metadata = new xdr.ScMapEntry({
@@ -1140,10 +1037,6 @@ await Deno.writeTextFile(`${out}verifier.json`, JSON.stringify(vectors, null, 1)
     ["launch token naming no launchpad", instance(TOKEN2, HASHES.launchTokenV2, null), TOKEN2],
     ["launch token whose launchpad is stored under a bare symbol", instance(TOKEN2, HASHES.launchTokenV2, [new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("Launchpad"), val: addrVal(PAD2) })]), TOKEN2],
     ["launch token naming the launchpad as its minter", instance(TOKEN2, HASHES.launchTokenV2, [slot("Minter", addrVal(PAD2))]), TOKEN2],
-    ["moment NFT minted by the pinned moments", instance(fixed(0x48), HASHES.momentNft, [slot("Minter", addrVal(MOMENTS2)), slot("Creator", addrVal(user)), slot("Minted", nativeToScVal(0, { type: "u32" }))]), fixed(0x48)],
-    ["moment coin minted by the pinned moments", instance(fixed(0x49), HASHES.momentCoin, [metadata, slot("Minter", addrVal(MOMENTS2))]), fixed(0x49)],
-    ["moment coin minted by the launchpad", instance(fixed(0x49), HASHES.momentCoin, [slot("Minter", addrVal(PAD2))]), fixed(0x49)],
-    ["moment NFT minted by an account", instance(fixed(0x48), HASHES.momentNft, [slot("Minter", addrVal(third))]), fixed(0x48)],
     ["entry of another contract than the one asked for", instance(fixed(0x4b), HASHES.launchTokenV2, [slot("Launchpad", addrVal(PAD2))]), TOKEN2],
     ["a Stellar Asset Contract", instance(USDC, null, null), USDC],
     ["v1 launch token, as read", instance(TOKEN, WASM, [slot("Launchpad", addrVal(EVIL))]), TOKEN],
@@ -1153,7 +1046,7 @@ await Deno.writeTextFile(`${out}verifier.json`, JSON.stringify(vectors, null, 1)
     name,
     entry: entry.toXDR("base64"),
     contract,
-    pins: { launchpadV2: PAD2, momentsV2: MOMENTS2, runtimeWasmHashes: HASHES, launchTokenWasmHash: WASM },
+    pins: { launchpadV2: PAD2, runtimeWasmHashes: HASHES, launchTokenWasmHash: WASM },
     expect: runtimeWasmHashOf(entry, contract, pins),
   }));
   await Deno.writeTextFile(`${out}runtime.json`, JSON.stringify(runtimeVectors, null, 1) + "\n");

@@ -18,7 +18,7 @@ export function register(router: Router): void {
       horizonUrl: net.horizonUrl,
       activation: net.activation,
       sponsor: sponsor().publicKey(),
-      deployment: { id: net.deployment?.id ?? env.deployment, launchpad: net.contracts.launchpad, moments: net.contracts.moments },
+      deployment: { id: net.deployment?.id ?? env.deployment, launchpad: net.contracts.launchpad },
       explorer: net.explorer,
       // Users pay their own network fees; DyorHQ sponsors only setup and, where activation is sponsored, a first swap
       // into XLM (§4.1).

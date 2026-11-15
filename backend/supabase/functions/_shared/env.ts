@@ -207,10 +207,6 @@ export const env = {
   get indexerAllowReset(): boolean {
     return read("LITE_INDEXER_ALLOW_RESET") === "1";
   },
-  /** The base of a Moment's public link, written into its metadata as external_url; unset until that route exists. */
-  get momentLinkBase(): string | undefined {
-    return read("LITE_MOMENT_LINK_BASE");
-  },
   /** The local stack's stand-in for Storage: where uploads are kept, and the public base they are served from. */
   get localStorageDir(): string | undefined {
     return localOnly("LITE_LOCAL_STORAGE_DIR");

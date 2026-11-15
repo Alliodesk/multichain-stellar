@@ -18,7 +18,6 @@ import fees from "./phases/fees.ts";
 import holdings from "./phases/holdings.ts";
 import launch from "./phases/launch.ts";
 import markets from "./phases/markets.ts";
-import moments from "./phases/moments.ts";
 import portfolio from "./phases/portfolio.ts";
 import prices from "./phases/prices.ts";
 import send from "./phases/send.ts";
@@ -55,7 +54,6 @@ export const PHASES: [string, Phase][] = [
   ["swap", swap],
   ["earn", earn],
   ["launch", launch],
-  ["moments", moments],
   ["bridge", bridge],
   ["markets", markets],
   ["prices", prices],

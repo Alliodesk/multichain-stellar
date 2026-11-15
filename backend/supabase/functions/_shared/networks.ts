@@ -62,9 +62,6 @@ export interface TtlPolicy {
 
 /** Input limits the app checks before asking (§6.2); [min, max] pairs are inclusive. */
 export interface Limits {
-  momentMaxEditions: number;
-  momentWindowSecs: [number, number];
-  collectMax: number;
   /** In UTF-8 bytes. */
   launchName: [number, number];
   launchSymbol: [number, number];
@@ -103,8 +100,8 @@ export interface NetworkConfig {
   assets: AssetInfo[];
   /** The contracts' v1 deployment (deployments/index.ts), the retired generation; null where nothing is deployed. */
   deployment: Deployment | null;
-  /** The v2 deployment, the live generation (DESIGN-stellar-contracts-v2 §20.1): its venues, the runtime contracts'
-   *  WASM hashes and both duration sets. Null until its file exists, and then the v2 routes answer not_deployed. The
+  /** The v2 deployment, the live generation (DESIGN-stellar-contracts-v2 §20.1): its venues, the launch token's WASM
+   *  hash and the launch durations. Null until its file exists, and then the v2 routes answer not_deployed. The
    *  registry constants carry none: withDeployment (env.network, gen-pinned.ts) adds the selected deployment's. */
   deploymentV2: DeploymentV2 | null;
   /** The most a v2 launch's fee may be, in stroops: 10 XLM on testnet and mainnet (decision O6). The verifiers refuse
@@ -114,16 +111,13 @@ export interface NetworkConfig {
   contracts: {
     /** v1 (retired). */
     launchpad: string | null;
-    moments: string | null;
-    /** v2's singletons (§20.1), null until the v2 deployment exists. The contracts they create (launch tokens, Moment
-     *  NFTs and coins) have no fixed address: deploymentV2.runtimeWasmHashes recognises them. */
+    /** v2's singletons (§20.1), null until the v2 deployment exists. The launch tokens the launchpad creates have no
+     *  fixed address: deploymentV2.runtimeWasmHashes recognises them. */
     launchpadV2: string | null;
-    momentsV2: string | null;
     lpLocker: string | null;
     execSoroswap: string | null;
     /** Only where the deployment has the Aquarius venue (decision O7: not on testnet today). */
     execAquarius: string | null;
-    momentsGraduator: string | null;
     /** Disperse (docs/DESIGN-stellar-native.md §3.2): pays many recipients in one transaction. Null until the
      *  deployment has one, and then the Disperse routes answer not_deployed. */
     disperse: string | null;
@@ -147,9 +141,6 @@ export interface NetworkConfig {
 }
 
 const LIMITS: Limits = {
-  momentMaxEditions: 100_000,
-  momentWindowSecs: [3_600, 30 * 86_400],
-  collectMax: 20,
   launchName: [1, 32],
   launchSymbol: [2, 10],
   uriMax: 256,
@@ -164,7 +155,7 @@ const REFERENCE: NetworkConfig["reference"] = { provider: "Kraken", markets: { X
 const MAX_LAUNCH_FEE_STROOPS = 100_000_000n;
 
 /** v2's contracts before its deployment exists. */
-const NO_V2 = { launchpadV2: null, momentsV2: null, lpLocker: null, execSoroswap: null, execAquarius: null, momentsGraduator: null, disperse: null } as const;
+const NO_V2 = { launchpadV2: null, lpLocker: null, execSoroswap: null, execAquarius: null, disperse: null } as const;
 
 const RESERVED_SYMBOLS = ["XLM", "USDC", "EURC", "USDT", "PYUSD", "AQUA", "BLND", "YXLM", "BTC", "WBTC", "ETH", "WETH", "SOL", "MON", "DYOR", "DYORHQ"];
 
@@ -183,8 +174,8 @@ export const TESTNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/testnet",
   activation: "friendbot",
   faucet: { amount: "10000" },
-  // Measured on testnet (§4.2): a launch 0.42 XLM, a keeper graduation 0.80, a first Blend deposit 0.30, a 2-edition
-  // collect 0.20. The starter values apply only where activation is sponsored: on testnet, the local rehearsal.
+  // Measured on testnet (§4.2): a launch 0.42 XLM, a keeper graduation 0.80, a first Blend deposit 0.30. The starter
+  // values apply only where activation is sponsored: on testnet, the local rehearsal.
   feePolicy: {
     maxFee: 30_000_000n,
     maxInclusionPerOp: 200_000n,
@@ -232,7 +223,6 @@ export const TESTNET: NetworkConfig = {
   maxLaunchFeeStroops: MAX_LAUNCH_FEE_STROOPS,
   contracts: {
     launchpad: TESTNET_DEPLOYMENT?.launchpad ?? null,
-    moments: TESTNET_DEPLOYMENT?.moments ?? null,
     ...NO_V2,
     soroswapRouter: "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
     soroswapFactory: "CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY",
@@ -312,7 +302,6 @@ export const MAINNET: NetworkConfig = {
   maxLaunchFeeStroops: MAX_LAUNCH_FEE_STROOPS,
   contracts: {
     launchpad: null,
-    moments: null,
     ...NO_V2,
     soroswapRouter: "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH",
     soroswapFactory: "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2",
@@ -338,7 +327,7 @@ export function withDeployment(net: NetworkConfig, name: string): NetworkConfig 
   for (const d of [deployment, v2]) {
     if (d && d.network !== net.name) throw new Error(`Deployment "${name}" is on ${d.network}, not ${net.name} (LITE_DEPLOYMENT).`);
   }
-  const v1 = { ...net, deployment, contracts: { ...net.contracts, launchpad: deployment?.launchpad ?? null, moments: deployment?.moments ?? null } };
+  const v1 = { ...net, deployment, contracts: { ...net.contracts, launchpad: deployment?.launchpad ?? null } };
   return withDeploymentV2(v1, v2);
 }
 
@@ -353,20 +342,19 @@ export function assetById(net: NetworkConfig, id: string): AssetInfo | undefined
 }
 
 /** v2's roles, in the order the allowlist and the pins list them. */
-export const V2_ROLES = ["launchpadV2", "momentsV2", "lpLocker", "execSoroswap", "execAquarius", "momentsGraduator"] as const;
+export const V2_ROLES = ["launchpadV2", "lpLocker", "execSoroswap", "execAquarius"] as const;
 
 /** Every contract the app may be asked to call on this network, by role. The phone refuses anything else. v2's roles
  *  are there once its deployment exists (§20.1): its singletons, execAquarius only where the deployment has it, and
  *  Disperse once the deployment has one. The
- *  contracts v2 creates at runtime are proven by WASM hash instead. qa-exec-fail and testnet-qa's failing Moments stack
- *  are never here, and neither is the treasury: no user transaction pays it (findings F4, A15e; decision O6). */
+ *  launch tokens v2 creates at runtime are proven by WASM hash instead. testnet-qa's qa-exec-fail is never here, and
+ *  neither is the treasury: no user transaction pays it (findings F4, A15e; decision O6). */
 export function contractAllowlist(net: NetworkConfig): Record<string, string[]> {
   const c = net.contracts;
   const tokens = net.assets.map((a) => a.contract);
   const v2 = V2_ROLES.filter((role) => c[role]).map((role) => [role, [c[role]!]]);
   return {
     launchpad: c.launchpad ? [c.launchpad] : [],
-    moments: c.moments ? [c.moments] : [],
     ...Object.fromEntries(v2),
     disperse: c.disperse ? [c.disperse] : [],
     soroswapRouter: [c.soroswapRouter],

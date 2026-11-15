@@ -510,8 +510,8 @@ cmd_status() {
     say "stack     PORT_BASE $PORT_BASE (API $API_PORT, indexer $INDEXER_PORT, Postgres $PGPORT), state ${STACK#"$ROOT"/}"
   fi
   if pg_running; then
-    counts="$(psql_as lite_api lite -tAc "select format('%s testers, %s launches, %s moments, indexed to ledger %s',
-      (select count(*) from lite.testers), (select count(*) from lite.launches), (select count(*) from lite.moments),
+    counts="$(psql_as lite_api lite -tAc "select format('%s testers, %s launches, indexed to ledger %s',
+      (select count(*) from lite.testers), (select count(*) from lite.launches),
       coalesce((select ledger::text from lite.indexer_cursors where name = 'events'), 'none'))" 2>/dev/null || echo "schema not ready")"
     migrations="$(psql_as postgres lite -tAc "select count(*) from $MIGRATIONS_TABLE" 2>/dev/null || echo "?")"
     say "postgres  running  127.0.0.1:$PGPORT, db lite: $counts; $migrations migrations applied"
