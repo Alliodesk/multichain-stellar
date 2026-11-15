@@ -255,24 +255,18 @@ struct StellarHomeView: View {
 
         Divider()
 
-        // Four across, as Monad's; two rows of two at the accessibility sizes, where four cut every figure ("$2,0…").
+        // Three across; one under another at the accessibility sizes, where a row of them cuts every figure ("$2,0…").
         if Self.splitsInTwoRows(typeSize) {
             VStack(spacing: 12) {
-                HStack(alignment: .top, spacing: 10) {
-                    splitStat(.spot, model.spotValue, .allocationSpot)
-                    splitStat(.earn, model.earnValue, .allocationPerps)
-                }
-                HStack(alignment: .top, spacing: 10) {
-                    splitStat(.launch, model.launchValue, .allocationLaunchpad)
-                    splitStat(.moments, model.momentsValue, .allocationMoments)
-                }
+                splitStat(.spot, model.spotValue, .allocationSpot)
+                splitStat(.earn, model.earnValue, .allocationPerps)
+                splitStat(.launch, model.launchValue, .allocationLaunchpad)
             }
         } else {
             HStack(spacing: 10) {
                 splitStat(.spot, model.spotValue, .allocationSpot)
                 splitStat(.earn, model.earnValue, .allocationPerps)
                 splitStat(.launch, model.launchValue, .allocationLaunchpad)
-                splitStat(.moments, model.momentsValue, .allocationMoments)
             }
         }
 
@@ -394,7 +388,7 @@ struct StellarHomeView: View {
         }
     }
 
-    /// One of the four categories under the balance, named as My Holdings' switch names it. `value` nil: the category
+    /// One of the three categories under the balance, named as My Holdings' switch names it. `value` nil: the category
     /// isn't read for the account yet (a failed read included), so a placeholder (`unreadFigure`).
     private func splitStat(_ category: StellarHoldingCategory, _ value: Double?, _ dot: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -414,7 +408,7 @@ struct StellarHomeView: View {
     /// The smallest a balance card figure is drawn before it is cut, as a part of its size (`figureLine`).
     static let figureMinimumScale: CGFloat = 0.5
 
-    /// Whether the balance card's split is two rows of two, at `typeSize`: at the accessibility sizes.
+    /// Whether the balance card's split is stacked, at `typeSize`: at the accessibility sizes.
     static func splitsInTwoRows(_ typeSize: DynamicTypeSize) -> Bool { typeSize.isAccessibilitySize }
 
     // MARK: Quick actions
@@ -444,7 +438,6 @@ struct StellarHomeView: View {
                     .init(label: tr("Spot"), value: split.spot, color: .allocationSpot),
                     .init(label: MenuItem.earnTitle, value: split.earn, color: .allocationPerps),
                     .init(label: tr("Launchpad"), value: split.launch, color: .allocationLaunchpad),
-                    .init(label: tr("Moments"), value: split.moments, color: .allocationMoments),
                 ],
                 total: split.total
             )
@@ -586,25 +579,6 @@ struct StellarHomeView: View {
                     if store?.status(.launch) == .failed { holdingsRetryRow("Some launch coins couldn't be read just now — showing the last ones read.") }
                 }
                 if model.launch.isEmpty { savedUnreadRow(.launch) }
-            case .moments:
-                let rows = model.momentRows(board: store?.moments ?? [], now: Date())
-                if rows.isEmpty {
-                    if model.reads.hasFigures(.moments) {
-                        holdingsEmpty("No Moments yet", "Collect a Moment on the Moments tab and your editions and coins appear here.")
-                    } else {
-                        holdingsUnreadRow(.moments, reading: "Reading your Moments…")
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        // Every Moment opens its own page in DyorHQ, as Monad's do: a v2 Moment by its NFT.
-                        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                            Button { router.openStellar(row.destination) } label: { StellarMomentHoldingRow(row: row) }
-                                .buttonStyle(.plain)
-                            if index < rows.count - 1 { Divider().padding(.leading, 44) }
-                        }
-                    }
-                }
-                savedUnreadRow(.moments)
             }
         }
         .padding(16)
