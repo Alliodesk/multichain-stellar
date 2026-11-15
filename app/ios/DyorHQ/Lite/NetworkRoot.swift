@@ -163,7 +163,7 @@ struct NetworkRoot: View {
     /// What the shared Stellar pieces can ask of the screens around them (`StellarActions`).
     private func actions(_ lite: LiteSession?) -> StellarActions {
         StellarActions(addFunds: { addFunds(lite) },
-                       swap: { [router] sell, buy, starter in router.openStellarSwap(sell: sell, buy: buy, starter: starter) },
+                       swap: { [router] sell, buy in router.openStellarSwap(sell: sell, buy: buy) },
                        signIn: { try await lite?.signIn() },
                        switchToMonad: { swap(to: .monad) })
     }

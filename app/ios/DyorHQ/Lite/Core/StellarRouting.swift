@@ -22,11 +22,10 @@ enum StellarTradeMode: String, CaseIterable, Identifiable {
 }
 
 /// A swap to open: the asset to sell and the one to buy (registry ids, or a coin's contract; nil leaves a side as Swap
-/// has it), and whether DyorHQ pays its network fee as the starter swap (§8.6.2).
+/// has it).
 struct StellarSwapRequest: Hashable {
     var sell: String?
     var buy: String?
-    var starter = false
 }
 
 /// A place in the Stellar section, and its reference: "stellar:<tab>[/<id>]", what a Stellar notification carries
@@ -44,8 +43,7 @@ struct StellarSwapRequest: Hashable {
 /// | `stellar:coin/<C…>` | A v2 Moment's coin page, by the coin's contract |
 /// | `stellar:portfolio` | Portfolio |
 ///
-/// The starter swap is never in a reference: a notification never offers DyorHQ's fee again. Stellar has no Bridge for
-/// now: a bridge's reference ("stellar:bridge[/<id>]", from a notification posted before) names no destination, so it
+/// Stellar has no Bridge for now: a bridge's reference ("stellar:bridge[/<id>]", from a notification posted before) names no destination, so it
 /// opens Stellar Home (`Router.openStellar(reference:)`).
 enum StellarDestination: Hashable {
     case home
@@ -97,7 +95,7 @@ enum StellarDestination: Hashable {
         }
     }
 
-    /// The reference that names it; `init?(reference:)` reads it back as this destination (the starter flag aside).
+    /// The reference that names it; `init?(reference:)` reads it back as this destination.
     var reference: String {
         let path: String
         switch self {
@@ -204,8 +202,8 @@ extension Router {
 
     /// The one way into a Stellar swap: Home's search, a token page's Swap, a graduated launch's Buy and Sell, the side
     /// menu's Spot and the add-funds card. The Earn tab opens on its Swap side.
-    func openStellarSwap(sell: String? = nil, buy: String? = nil, starter: Bool = false) {
-        openStellar(.swap(StellarSwapRequest(sell: sell, buy: buy, starter: starter)))
+    func openStellarSwap(sell: String? = nil, buy: String? = nil) {
+        openStellar(.swap(StellarSwapRequest(sell: sell, buy: buy)))
     }
 
     /// A side menu row on Stellar: Home, Launch and Moments are its tabs, Spot the Earn tab's Swap side, Earn its Earn side,
