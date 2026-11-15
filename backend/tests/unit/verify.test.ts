@@ -99,7 +99,7 @@ Deno.test("every shared vector gets the verdict it records", () => {
 Deno.test("the vectors cover every case of the design's list, with the verdict it gives", () => {
   const byName = new Map(vectors.map((v) => [v.name, v.expect]));
   const fails: [string, string][] = [
-    ["sponsor outside activation", "the sponsor appears outside account activation"],
+    ["sponsor outside a setup or a trustline", "the sponsor appears outside an account setup or a trustline"],
     ["inclusion over the cap", "the inclusion fee is above the limit"],
     ["soroban fee over the cap", "the network fee is above the limit"],
     ["resource fee above fee", "the resource fee is out of range"],
@@ -399,7 +399,7 @@ Deno.test("path payment must pay the user at least the quoted minimum", () => {
   assertThrows(() => verifyTransaction(tx([op(sponsor, "0.9")]), intent, ctx), VerifyError, "another account");
 });
 
-Deno.test("the sponsor appears only in an activation, and there only begins sponsorship or creates the account", () => {
+Deno.test("the sponsor appears only in an activation and a trustline: it begins sponsorship, and in an activation creates the account", () => {
   const ops = (asset: Asset) => [
     Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }),
     Operation.changeTrust({ asset, source: user }),
@@ -408,11 +408,15 @@ Deno.test("the sponsor appears only in an activation, and there only begins spon
   const trust = [`USDC:${USDC_ASSET.getIssuer()}`];
   const intent: Intent = { kind: "activate", summary: "", spend: {}, ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"], trust };
   verifyTransaction(tx(ops(USDC_ASSET)), intent, ctx);
-  assertThrows(() => verifyTransaction(tx(ops(USDC_ASSET)), { ...intent, kind: "trust" }, ctx), VerifyError, "outside account activation");
+  // A trustline DyorHQ sponsors (DESIGN-stellar-native §2.3): the same sandwich, in the user's own transaction.
+  verifyTransaction(tx(ops(USDC_ASSET)), { ...intent, kind: "trust" }, ctx);
+  assertThrows(() => verifyTransaction(tx(ops(USDC_ASSET)), { ...intent, kind: "swap" }, ctx), VerifyError, "the sponsor appears outside an account setup or a trustline");
+  const creates = [Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), Operation.createAccount({ destination: user, startingBalance: "0", source: sponsor }), Operation.endSponsoringFutureReserves({ source: user })];
+  assertThrows(() => verifyTransaction(tx(creates), { ...intent, kind: "trust", ops: ["beginSponsoringFutureReserves", "createAccount", "endSponsoringFutureReserves"] }, ctx), VerifyError, "sponsor account runs");
   assertThrows(() => verifyTransaction(tx(ops(new Asset("EVIL", sponsor))), intent, ctx), VerifyError, "unexpected trustline");
   const sneaky = [...ops(USDC_ASSET), Operation.payment({ destination: user, asset: Asset.native(), amount: "1", source: sponsor })];
   assertThrows(() => verifyTransaction(tx(sneaky), { ...intent, ops: [...intent.ops!, "payment"] }, ctx), VerifyError, "sponsor account runs");
-  // The user-paid trustline that replaces the sandwich.
+  // A plain trustline, at the user's own cost, still verifies.
   verifyTransaction(tx([Operation.changeTrust({ asset: USDC_ASSET })]), { ...intent, kind: "trust", ops: ["changeTrust"] }, ctx);
 });
 

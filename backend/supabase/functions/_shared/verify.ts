@@ -847,7 +847,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     if (opSource === ctx.sponsor) {
       // The sponsor acts in an account's setup (it creates the account and sponsors its reserves) and in a trustline
       // (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
-      if (intent.kind !== "activate" && intent.kind !== "trust") fail("the sponsor appears outside account activation");
+      if (intent.kind !== "activate" && intent.kind !== "trust") fail("the sponsor appears outside an account setup or a trustline");
       const sponsorOps = intent.kind === "activate" ? ["beginSponsoringFutureReserves", "createAccount"] : ["beginSponsoringFutureReserves"];
       if (!sponsorOps.includes(op.type)) fail("the sponsor account runs an unexpected operation");
     }

@@ -10,7 +10,7 @@ import { Keypair, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import postgres from "postgres";
 import { verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import activity from "./phases/activity.ts";
-import auth from "./phases/auth.ts";
+import auth, { expectSponsored } from "./phases/auth.ts";
 import bridge from "./phases/bridge.ts";
 import earn from "./phases/earn.ts";
 import fees from "./phases/fees.ts";
@@ -22,7 +22,6 @@ import portfolio from "./phases/portfolio.ts";
 import prices from "./phases/prices.ts";
 import send from "./phases/send.ts";
 import session from "./phases/session.ts";
-import starter from "./phases/starter.ts";
 import swap from "./phases/swap.ts";
 
 /** What every phase gets: the API, the test's account, and the session the auth phase opens. */
@@ -48,7 +47,6 @@ export const PHASES: [string, Phase][] = [
   ["auth", auth],
   ["session", session],
   ["fees", fees],
-  ["starter", starter],
   ["send", send],
   ["swap", swap],
   ["earn", earn],
@@ -104,7 +102,8 @@ const t: E2E = {
     return json;
   },
 
-  /** The phone's loop: for each step, build if needed, verify against the pinned allowlist, sign, submit, wait. */
+  /** The phone's loop: for each step, build if needed, verify against the pinned allowlist and that nothing is the
+   *  user's to pay, sign, submit, wait. */
   async runPlan(plan: any, extraContracts: string[] = []): Promise<any[]> {
     const outs: any[] = [];
     for (let i = 0; i < plan.steps.length; i++) {
@@ -116,6 +115,8 @@ const t: E2E = {
       const tx = TransactionBuilder.fromXDR(step.xdr, t.config.passphrase) as Transaction;
       const allowed = new Set<string>([...Object.values(t.config.allowlist as Record<string, string[]>).flat(), ...extraContracts]);
       verifyTransaction(tx, step.intent, { user: t.user.publicKey(), sponsor: t.config.sponsor, passphrase: t.config.passphrase, allowedContracts: allowed });
+      // DyorHQ pays every step, as the phone reads it from the transaction (a fee of 0, or the sponsor's own setup).
+      expectSponsored(tx, step, t.config.sponsor);
       tx.sign(t.user);
       const sent = await t.api("POST", "/tx/submit", { planId: plan.planId, stepId: step.id, signedXdr: tx.toEnvelope().toXDR("base64") });
       let status = sent;

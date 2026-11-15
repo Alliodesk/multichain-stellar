@@ -3,7 +3,7 @@
   "passphrase": "Test SDF Network ; September 2015",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "horizonUrl": "https://horizon-testnet.stellar.org",
-  "activation": "friendbot",
+  "activation": "sponsored",
   "sponsor": "GABOYJKI4Q55R4E64YTIKKFRLBFF4QJJ7QZQUA6I2DNYXDQ65HCH5HDY",
   "assets": [
     {
@@ -108,11 +108,9 @@
   },
   "explorer": "https://stellar.expert/explorer/testnet",
   "fees": {
-    "payer": "user",
+    "payer": "sponsor",
     "maxFee": "30000000",
     "maxInclusionPerOp": "200000",
-    "starterInnerFeeMax": "1000000",
-    "starterSwap": false,
     "fundingFloor": "1000000"
   },
   "faucet": {

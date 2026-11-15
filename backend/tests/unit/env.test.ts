@@ -93,9 +93,10 @@ Deno.test("an unknown LITE_NETWORK throws instead of meaning testnet", () => {
   withEnv({ LITE_NETWORK: "mainnet" }, () => assertEquals(env.network.name, "mainnet"));
 });
 
-Deno.test("LITE_ACTIVATION: friendbot by default on testnet, sponsored to rehearse mainnet; mainnet is always sponsored", () => {
-  withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: undefined }, () => assertEquals(env.network.activation, "friendbot"));
+Deno.test("LITE_ACTIVATION: sponsored by default on every network; a testnet stack may ask for friendbot; mainnet is always sponsored", () => {
+  withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: undefined }, () => assertEquals(env.network.activation, "sponsored"));
   withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: "sponsored" }, () => assertEquals(env.network.activation, "sponsored"));
+  withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: "friendbot" }, () => assertEquals(env.network.activation, "friendbot"));
   withEnv({ LITE_NETWORK: "mainnet", LITE_ACTIVATION: undefined }, () => assertEquals(env.network.activation, "sponsored"));
   withEnv({ LITE_NETWORK: "mainnet", LITE_ACTIVATION: "friendbot" }, () => assertThrows(() => env.network, Error, "always sponsored"));
   withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: "free" }, () => assertThrows(() => env.network, Error, "friendbot or sponsored"));

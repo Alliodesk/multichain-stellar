@@ -2859,7 +2859,7 @@
   }
  },
  {
-  "name": "sponsor outside activation",
+  "name": "sponsor outside a setup or a trustline",
   "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAASwAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAQAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAABEAAAAAAAAAAA==",
   "intent": {
    "kind": "payment",
@@ -2943,7 +2943,7 @@
   "now": 1800000000,
   "expect": {
    "ok": false,
-   "reason": "the sponsor appears outside account activation"
+   "reason": "the sponsor appears outside an account setup or a trustline"
   },
   "decoded": {
    "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",

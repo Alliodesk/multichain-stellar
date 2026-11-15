@@ -123,8 +123,7 @@ export async function releaseSponsorship(id: string): Promise<void> {
 /** The sponsored transaction `hash` landed or failed, at `feeCharged` stroops (which the daily caps count from then on
  *  instead of the reserved fee). A transaction that failed created nothing, so its reserves are free again. */
 export async function settleSponsorship(hash: string, status: "success" | "failed", feeCharged?: string | null): Promise<void> {
-  await sql()`update lite.sponsorships
-                 set status = ${status}, fee_charged = ${feeCharged ?? null},
-                     reserves = case when ${status} = 'failed' then 0 else reserves end, updated_at = now()
+  await sql()`update lite.sponsorships set status = ${status}, fee_charged = ${feeCharged ?? null}, updated_at = now()
                where tx_hash = ${hash} and status = 'sent'`;
+  if (status === "failed") await sql()`update lite.sponsorships set reserves = 0 where tx_hash = ${hash} and status = 'failed' and reserves > 0`;
 }

@@ -86,9 +86,22 @@ class FakeQuery implements PromiseLike<Row[]> {
   }
 }
 
+/** The read-only check a step makes of its account's sponsored-fee allowance when it is built (sponsor.ts
+ *  assertSponsorAvailable). Every plan asks it, so a database that doesn't answer it itself allows the step: a test
+ *  about the allowance answers it with a refusal of its own. */
+const ALLOWANCE_CHECK = "select lite.sponsorship_refusal(";
+
 /** A stand-in for postgres.js: tagged queries (and fragments inside them), sql.unsafe, sql.json, sql.begin and
  *  sql.end. A query runs when it is awaited, as with postgres.js, so a fragment never reaches the responder alone. */
-export function fakeSql(respond: Responder): postgres.Sql {
+export function fakeSql(answer: Responder): postgres.Sql {
+  const respond: Responder = (q, ps) => {
+    try {
+      return answer(q, ps);
+    } catch (err) {
+      if (q.startsWith(ALLOWANCE_CHECK) && String((err as Error)?.message).startsWith("unexpected query")) return [{ refusal: null }];
+      throw err;
+    }
+  };
   const tag = (strings: TemplateStringsArray, ...values: unknown[]) => {
     let text = strings[0];
     const params: unknown[] = [];
@@ -224,6 +237,8 @@ export interface RouteRequest {
   volatile?: string[];
   /** Its answer gained fields on purpose since the recording: every recorded field must still be there, unchanged. */
   grown?: string;
+  /** Variables set for this request alone (LITE_ACTIVATION=friendbot, for an answer recorded on such a stack). */
+  env?: Record<string, string>;
 }
 
 const DEAD = "0x000000000000000000000000000000000000dEaD";
@@ -233,7 +248,7 @@ export const ROUTE_REQUESTS: RouteRequest[] = [
   { name: "auth-verify-used-nonce", method: "POST", path: "/v1/auth/verify", body: { address: USER.publicKey(), nonce: "n0", signature: "c2ln" }, auth: false },
   { name: "config", method: "GET", path: "/v1/config", auth: false, grown: "the fields of docs/DESIGN-stellar-parity.md §6.2, and public caching" },
   { name: "account", method: "GET", path: "/v1/account", auth: true, grown: "the fields of docs/DESIGN-stellar-parity.md §6.4, and the public view without a token" },
-  { name: "account-activate-friendbot-down", method: "POST", path: "/v1/account/activate", auth: true },
+  { name: "account-activate-friendbot-down", method: "POST", path: "/v1/account/activate", auth: true, env: { LITE_ACTIVATION: "friendbot" } },
   { name: "account-trust-native", method: "POST", path: "/v1/account/trust", body: { asset: "XLM" }, auth: true },
   { name: "account-faucet-used", method: "POST", path: "/v1/account/faucet", auth: true },
   { name: "send-bad-memo-type", method: "POST", path: "/v1/send", body: { asset: "XLM", to: OTHER.publicKey(), amount: "10000000", memo: "x", memoType: "emoji" }, auth: true },
@@ -297,6 +312,7 @@ export async function send(handle: (req: Request) => Promise<Response>, r: Route
   });
   const error = console.error;
   console.error = () => {};
+  for (const [name, value] of Object.entries(r.env ?? {})) Deno.env.set(name, value);
   try {
     const res = await handle(req);
     const text = mask(await res.text(), r.volatile);
@@ -308,6 +324,7 @@ export async function send(handle: (req: Request) => Promise<Response>, r: Route
     };
   } finally {
     console.error = error;
+    for (const name of Object.keys(r.env ?? {})) Deno.env.delete(name);
   }
 }
 
