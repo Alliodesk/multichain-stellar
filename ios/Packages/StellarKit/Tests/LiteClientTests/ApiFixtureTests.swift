@@ -33,7 +33,7 @@ final class ApiFixtureTests: XCTestCase {
     }
 
     // The bodies LiteAPI unwraps (its own wrappers are private). A list comes under one of these keys.
-    private struct Listed<T: Codable>: Codable { let moments: [T]?; let editions: [T]?; let items: [T]?; let positions: [T]?; let results: [T]?; let view: String? }
+    private struct Listed<T: Codable>: Codable { let items: [T]?; let positions: [T]?; let results: [T]?; let view: String? }
     private struct EarnMarkets: Codable { let markets: [EarnMarket]; let note: String? }
     private struct Metadata: Codable { let uri: String; let posterUrl: String? }
     private struct Active: Codable { let status: String; let account: AccountView }
@@ -75,7 +75,6 @@ final class ApiFixtureTests: XCTestCase {
         "swap-quote": (roundTrip(SwapQuote.self), []),
         "swap-quote.legacy": (roundTrip(SwapQuote.self), []),
         "markets": (roundTrip(StellarMarkets.self), []),
-        "market.moment": (roundTrip(StellarMarketDetail.self), []),
         "market": (roundTrip(StellarMarketDetail.self), []),
         "market-history": (roundTrip(StellarPriceHistory.self), []),
         "assets": (roundTrip(Listed<StellarAssetResult>.self), []),
@@ -95,23 +94,6 @@ final class ApiFixtureTests: XCTestCase {
         "launch-metadata": (roundTrip(Metadata.self), []),
         "economics": (roundTrip(StellarEconomics.self), []),
         "launchpad-me": (roundTrip(StellarMyLaunchpad.self), []),
-        "moments": (roundTrip(Listed<StellarMoment>.self), []),
-        "moments.legacy": (roundTrip(Listed<StellarMoment>.self), []),
-        "moment": (roundTrip(StellarMomentDetail.self), []),
-        "moment.legacy": (roundTrip(StellarMomentDetail.self), []),
-        "moment.public": (roundTrip(StellarMomentDetail.self), []),
-        "moments-owned": (roundTrip(Listed<StellarEdition>.self), []),
-        "moments-owned.legacy": (roundTrip(Listed<StellarEdition>.self), []),
-        "moments-owned.public": (roundTrip(Listed<StellarEdition>.self), []),
-        "moments-mine": (roundTrip(StellarMomentsMine.self), []),
-        "moments-v2": (roundTrip(StellarMomentFeedV2.self), []),
-        "moment-v2": (roundTrip(StellarMomentDetailV2.self), []),
-        "moment-v2.public": (roundTrip(StellarMomentDetailV2.self), []),
-        "moments-v2-owned": (roundTrip(StellarOwnedMomentsV2.self), []),
-        "moments-v2-owned.public": (roundTrip(StellarOwnedMomentsV2.self), []),
-        "moments-v2-mine": (roundTrip(StellarMyMomentsV2.self), []),
-        "moment-metadata": (roundTrip(Metadata.self), []),
-        "moment-metadata.legacy": (roundTrip(Metadata.self), []),
         "media-upload-url": (roundTrip(UploadTicket.self), []),
         "earn-markets": (roundTrip(EarnMarkets.self), []),
         "earn-markets.legacy": (roundTrip(EarnMarkets.self), []),
@@ -164,7 +146,8 @@ final class ApiFixtureTests: XCTestCase {
         let config = try ApiFixtures.decode("config", as: LiteConfig.self)
         XCTAssertEqual(config.inviteRequired, false)
         XCTAssertEqual(config.fees?.maxFee, "30000000")
-        XCTAssertEqual(config.limits?.momentWindowSecs, [3600, 2592000])
+        XCTAssertEqual(config.limits?.launchSymbol, [2, 10])
+        XCTAssertEqual(config.limits?.disperseMax, 500)
         XCTAssertEqual(config.pricing?.source, "Kraken")
         XCTAssertEqual(config.faucet?.amount, "10000")
         XCTAssertEqual(config.asset("BUSDC")?.listed, false)
@@ -228,34 +211,14 @@ final class ApiFixtureTests: XCTestCase {
 
         let economics = try ApiFixtures.decode("economics", as: StellarEconomics.self)
         XCTAssertEqual(economics.launchpad?.snipeSchedule, [9800, 2500, 300, 30])
-        XCTAssertEqual(economics.moments?.quotes.map(\.asset), ["XLM", "USDC"])
-
-        let moment = try ApiFixtures.decode("moment", as: StellarMomentDetail.self)
-        XCTAssertEqual(moment.moment.state, "collecting")
-        XCTAssertEqual(moment.collectorsSummary?.largest?.editions, 2)
-        XCTAssertEqual(moment.you?.editions, [9])
-        XCTAssertNil(try ApiFixtures.decode("moment.legacy", as: StellarMomentDetail.self).moment.posterUrl)
-        let mine = try ApiFixtures.decode("moments-mine", as: StellarMomentsMine.self)
-        XCTAssertEqual(mine.created.map(\.id), [3])
-        XCTAssertEqual(mine.created.first?.proceeds, "28500000")
-        XCTAssertEqual(mine.totals.earnedByQuote["XLM"], "28500000")
 
         let holdings = try ApiFixtures.decode("holdings.partial", as: StellarHoldings.self)
         XCTAssertNil(holdings.totals.total)
         XCTAssertFalse(holdings.totals.complete)
         XCTAssertEqual(holdings.parts["launch"], "failed")
         XCTAssertEqual(try ApiFixtures.decode("holdings", as: StellarHoldings.self).earn.first?.earned, "12340")
-        // A v2 Moment: its editions beside the retired v1 Moment's, and its coins with their value.
-        let moments = try ApiFixtures.decode("holdings", as: StellarHoldings.self).moments
-        let stake = try XCTUnwrap(moments.holdings?.first)
-        XCTAssertEqual([stake.title, stake.symbol, stake.state, stake.balance, stake.owed], ["Harbour lights", "HRBR", "graduated", "308571430114285", "205714286742857"])
-        XCTAssertEqual(stake.editions, [1, 2])
-        XCTAssertEqual(stake.valueUsd, 29.38)
-        XCTAssertEqual(stake.change24h, 0.142857, "its coin's 24h change, a fraction")
-        XCTAssertEqual(stake.lookAlike, false, "its ticker doesn't read as a reserved one")
-        XCTAssertNil(stake.imitates)
-        XCTAssertEqual(moments.editions.filter { $0.contract == stake.nft }.map(\.tokenId), [1, 2])
-        XCTAssertEqual(moments.count, 4)
+        XCTAssertEqual(try ApiFixtures.decode("holdings", as: StellarHoldings.self).totals.total, 1934.7195)
+        XCTAssertEqual(Set(try ApiFixtures.decode("holdings", as: StellarHoldings.self).parts.keys), ["spot", "earn", "launch"])
 
         let positions = try ApiFixtures.decode("earn-positions.legacy", as: Listed<EarnPosition>.self).positions ?? []
         XCTAssertNotNil(positions.first?.bTokens)
@@ -320,19 +283,15 @@ final class ApiFixtureTests: XCTestCase {
         XCTAssertEqual(positions.view, "public")
         XCTAssertNil(positions.positions?.first?.deposited)
         XCTAssertEqual(try ApiFixtures.decode("earn-positions", as: Listed<EarnPosition>.self).view, "owner")
-        XCTAssertEqual(try ApiFixtures.decode("moments-owned.public", as: Listed<StellarEdition>.self).editions?.map(\.tokenId), [7, 8])
-        XCTAssertEqual(try ApiFixtures.decode("moments", as: Listed<StellarMoment>.self).view, "owner")
         let assets = try ApiFixtures.decode("assets", as: Listed<StellarAssetResult>.self)
         XCTAssertEqual(assets.view, "owner")
-        XCTAssertEqual(assets.results?.map(\.decimals), [nil, nil, 7, nil, 7], "a Moment's coin and a token found by its contract say their decimals")
-        XCTAssertEqual(assets.results?.map(\.creator), [nil, "GDTCJIP2SGHCVPX6ZMO66KR4E4QIJT7DIGDW7IMCYBY2W3B53B5K3NPN", "GDTCJIP2SGHCVPX6ZMO66KR4E4QIJT7DIGDW7IMCYBY2W3B53B5K3NPN", nil, nil],
-                       "a launch's creator and a Moment coin's")
-        XCTAssertEqual(assets.results?.map(\.generation), [nil, 2, nil, nil, nil], "a launch's launchpad")
-        // A launch carries its image, as its board row does, and a Moment's coin its Moment's picture; the other kinds none.
+        XCTAssertEqual(assets.results?.map(\.decimals), [nil, nil, nil, 7], "a token found by its contract says its decimals")
+        XCTAssertEqual(assets.results?.map(\.creator), [nil, "GDTCJIP2SGHCVPX6ZMO66KR4E4QIJT7DIGDW7IMCYBY2W3B53B5K3NPN", nil, nil], "a launch's creator")
+        XCTAssertEqual(assets.results?.map(\.generation), [nil, 2, nil, nil], "a launch's launchpad")
+        // A launch carries its image, as its board row does; the other kinds none.
         XCTAssertEqual(assets.results?.map(\.image), [
             nil,
             "https://example.supabase.co/storage/v1/object/public/lite-media/uploads/GDTCJIP2SGHCVPX6ZMO66KR4E4QIJT7DIGDW7IMCYBY2W3B53B5K3NPN/b4e32bb4-0296-4ba8-a4c8-9ebd74f07d5e.png",
-            "https://example.supabase.co/storage/v1/object/public/lite-media/uploads/GDTCJIP2SGHCVPX6ZMO66KR4E4QIJT7DIGDW7IMCYBY2W3B53B5K3NPN/6f1d2c3a-9b8e-4f70-a1d2-3c4b5a697887.jpg",
             nil, nil,
         ])
 
@@ -343,12 +302,6 @@ final class ApiFixtureTests: XCTestCase {
         XCTAssertNil(launch.you?.pnlQuote)
         XCTAssertEqual(try ApiFixtures.decode("launch", as: StellarLaunchDetail.self).view, "owner")
 
-        let moment = try ApiFixtures.decode("moment.public", as: StellarMomentDetail.self)
-        XCTAssertEqual(moment.view, "public")
-        XCTAssertEqual(moment.you?.editions, [9])
-        XCTAssertNil(moment.you?.spent)
-        XCTAssertEqual(try ApiFixtures.decode("moment", as: StellarMomentDetail.self).you?.spent, "10000000")
-        XCTAssertNil(try ApiFixtures.decode("moment.legacy", as: StellarMomentDetail.self).view)
     }
 
     /// Every key path that holds a value ("steps[].intent.kind"); nulls add nothing.
@@ -415,13 +368,11 @@ final class LiteAPIRouteTests: XCTestCase {
         try await expect("GET", "/v1/launches?section=explore&sort=newest", token: false, fixture: "launches") {
             _ = try await $0.launchBoard(section: "explore", sort: "newest")
         }
-        try await expect("GET", "/v1/moments", token: false, fixture: "moments") { _ = try await $0.moments() }
         try await expect("GET", "/v1/launches/CTOKEN?candles=5m", token: false, fixture: "launch.public") { _ = try await $0.launch("CTOKEN") }
         let aboutAnAccount: [(String, (LiteAPI) async throws -> Void)] = [
             ("account", { _ = try await $0.account() }),
             ("holdings", { _ = try await $0.holdings() }),
             ("earn/positions", { _ = try await $0.earnPositions() }),
-            ("moments/owned", { _ = try await $0.ownedEditions() }),
         ]
         for (route, read) in aboutAnAccount {
             StubServer.serve(try ApiFixtures.data("error-address-required"), status: 400)
@@ -440,14 +391,11 @@ final class LiteAPIRouteTests: XCTestCase {
         }
         try await expect("GET", "/v1/holdings?address=\(viewer)", token: false, fixture: "holdings.public") { _ = try await $0.holdings() }
         try await expect("GET", "/v1/earn/positions?address=\(viewer)", token: false, fixture: "earn-positions.public") { _ = try await $0.earnPositions() }
-        try await expect("GET", "/v1/moments/owned?address=\(viewer)", token: false, fixture: "moments-owned.public") { _ = try await $0.ownedEditions() }
         try await expect("GET", "/v1/launches?section=explore&sort=newest&address=\(viewer)", token: false, fixture: "launches") {
             _ = try await $0.launchBoard(section: "explore", sort: "newest")
         }
         try await expect("GET", "/v1/launches?sort=new&address=\(viewer)", token: false, fixture: "launches.legacy") { _ = try await $0.launches(sort: "new") }
         try await expect("GET", "/v1/launches/CTOKEN?candles=5m&address=\(viewer)", token: false, fixture: "launch.public") { _ = try await $0.launch("CTOKEN") }
-        try await expect("GET", "/v1/moments?address=\(viewer)", token: false, fixture: "moments") { _ = try await $0.moments() }
-        try await expect("GET", "/v1/moments/3?address=\(viewer)", token: false, fixture: "moment.public") { _ = try await $0.moment(3) }
         try await expect("GET", "/v1/assets?q=ECAT&address=\(viewer)", token: false, fixture: "assets") { _ = try await $0.searchAssets("ECAT") }
         // The public search names no account, even with a viewer.
         try await expect("GET", "/v1/assets?q=ECAT", token: false, fixture: "assets") { _ = try await $0.searchAssets("ECAT", publicView: true) }
@@ -469,9 +417,9 @@ final class LiteAPIRouteTests: XCTestCase {
         }
         try await expect("GET", "/v1/assets?q=E2E%20Cat%20%26%20co", fixture: "assets") {
             let results = try await $0.searchAssets("E2E Cat & co")
-            XCTAssertEqual(results.count, 5)
-            XCTAssertEqual(results.map(\.phase), [nil, "curve", nil, nil, nil], "a launch's phase")
-            XCTAssertEqual(results.first { $0.kind == "moment" }?.nft, "CB54TKBKDG5JVCBIUZAULN3TX5O5CJBFTSBVCHUDR2BDC2LHKMLA6AB7", "a Moment coin's Moment")
+            XCTAssertEqual(results.count, 4)
+            XCTAssertEqual(results.map(\.phase), [nil, "curve", nil, nil], "a launch's phase")
+            XCTAssertEqual(results.map(\.kind), ["registry", "launch", "classic", "contract"])
         }
         // The public search never sends the session's token.
         try await expect("GET", "/v1/assets?q=ECAT", token: false, fixture: "assets") { _ = try await $0.searchAssets("ECAT", publicView: true) }
@@ -482,13 +430,6 @@ final class LiteAPIRouteTests: XCTestCase {
         try await expect("GET", "/v1/launches?sort=new", fixture: "launches.legacy") { _ = try await $0.launches(sort: "new") }
         try await expect("GET", "/v1/launches/CTOKEN?candles=5m", fixture: "launch") { _ = try await $0.launch("CTOKEN") }
         try await expect("GET", "/v1/launchpad/me", fixture: "launchpad-me") { _ = try await $0.myLaunchpad() }
-        try await expect("GET", "/v1/moments", fixture: "moments.legacy") { _ = try await $0.moments() }
-        try await expect("GET", "/v1/moments?filter=collecting&limit=20", fixture: "moments") {
-            _ = try await $0.moments(filter: "collecting", limit: 20)
-        }
-        try await expect("GET", "/v1/moments/3", fixture: "moment") { _ = try await $0.moment(3) }
-        try await expect("GET", "/v1/moments/owned", fixture: "moments-owned") { _ = try await $0.ownedEditions() }
-        try await expect("GET", "/v1/moments/mine", fixture: "moments-mine") { _ = try await $0.myMoments() }
         try await expect("GET", "/v1/earn/positions", fixture: "earn-positions") { _ = try await $0.earnPositions() }
         try await expect("GET", "/v1/activity", fixture: "activity.legacy") { _ = try await $0.activity() }
         try await expect("GET", "/v1/activity?section=launch&period=day&limit=50", fixture: "activity") {
@@ -536,11 +477,6 @@ final class LiteAPIRouteTests: XCTestCase {
         }
         XCTAssertEqual(StubServer.json(metadata), ["name": "E2E Cat", "symbol": "ECAT", "website": "https://ecat.dyorhq.fun"])
         try await expect("POST", "/v1/launches/CTOKEN/quote", fixture: "launch-quote") { _ = try await $0.quoteTrade(token: "CTOKEN", buy: true, amount: 1) }
-        let moment = try await expect("POST", "/v1/moments/metadata", fixture: "moment-metadata") {
-            let r = try await $0.momentMetadata(title: "Harbour", description: nil, mediaUrl: "https://m/v.mp4", mediaType: "video", posterUrl: "https://m/p.jpg", place: "Accra", takenOn: "2026-10-13")
-            XCTAssertNotNil(r.posterUrl)
-        }
-        XCTAssertEqual(StubServer.json(moment)?["posterUrl"], "https://m/p.jpg")
         try await expect("POST", "/v1/bridge/quote", fixture: "bridge-quote") { _ = try await $0.bridgeQuote(toStellar: true, amount: "12500000") }
         try await expect("POST", "/v1/bridge/start", fixture: "bridge-start-out") {
             _ = try await $0.bridgeStart(toStellar: false, amount: "125000000", monadAddress: "0x1")

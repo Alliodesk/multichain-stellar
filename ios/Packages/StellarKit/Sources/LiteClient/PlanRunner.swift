@@ -13,9 +13,8 @@ public protocol PlanBackend: Sendable {
 
 extension LiteAPI: PlanBackend {}
 
-/// Recognises the contracts created at runtime on chain by the WASM they run: v1's launch tokens, and v2's launch
-/// tokens, Moment NFTs and Moment coins (DESIGN-stellar-contracts-v2 §20.1). `ContractInspector` is one; tests pass
-/// fakes.
+/// Recognises the contracts created at runtime on chain by the WASM they run: v1's launch tokens and v2's
+/// (DESIGN-stellar-contracts-v2 §20.1). `ContractInspector` is one; tests pass fakes.
 public protocol LaunchTokenInspecting: Sendable {
     /// The contracts among `contracts` whose code is the pinned v1 launch-token WASM.
     func launchTokens(among contracts: [String], pinned: PinnedContracts) async throws -> Set<String>
@@ -68,18 +67,17 @@ public struct PlanBindings: Equatable, Sendable {
     public var minimums: [String: Int64]
     public var destination: Destination
     /// The settings the user chose that a step shows in its display and the verifiers bind to its call, by the step's
-    /// intent kind or by the function it calls ("moment_publish" and "publish", "launch_create" and "launch"): display
+    /// intent kind or by the function it calls ("launch_create" and "launch"): display
     /// field → value. Every step that matches, built for the review or during the run, must show exactly these values,
     /// and one that doesn't state a field is refused; the plan's last step must match. Keyed by the function too, so a
     /// step can't escape them under another kind: the verifier holds every call a transaction makes to `intent.calls`.
-    /// A step matching a launch's or a publish's entry must also call only the pinned launchpad-v2 or moments-v2
-    /// (`shownContracts`): another generation's launch or publish binds none of these settings, so showing them would
-    /// prove nothing.
+    /// A step matching a launch's entry must also call only the pinned launchpad-v2 (`shownContracts`): another
+    /// generation's launch binds none of these settings, so showing them would prove nothing.
     public var shown: [String: [String: StellarJSON]]
 
     /// The pinned contract (by role) a step matching a `shown` entry must call, by the entry's key.
     public static let shownContracts: [String: String] = [
-        "launch_create": "launchpadV2", "launch": "launchpadV2", "moment_publish": "momentsV2", "publish": "momentsV2",
+        "launch_create": "launchpadV2", "launch": "launchpadV2",
     ]
 
     public init(minimums: [String: Int64] = [:], destination: Destination = .own, shown: [String: [String: StellarJSON]] = [:]) {
@@ -266,8 +264,8 @@ public struct PlanRunner: Sendable {
         case minimumNotConfirmed(step: String)
         /// The step pays an address, or carries a memo, other than the one the user confirmed (`PlanBindings.destination`).
         case destinationNotConfirmed(step: String)
-        /// The step shows other settings than the ones the user chose (a Moment's price, a launch's fee recipient and
-        /// exemptions), or doesn't state them (`PlanBindings.shown`).
+        /// The step shows other settings than the ones the user chose (a launch's fee recipient and exemptions), or
+        /// doesn't state them (`PlanBindings.shown`).
         case settingsNotConfirmed(step: String)
 
         public var errorDescription: String? {
@@ -401,7 +399,7 @@ public struct PlanRunner: Sendable {
         try await run(plan, limits: limits, bindings: bindings, fees: PlanFees(plan: plan, pinned: pinned), signer: signer, onEvent: onEvent)
     }
 
-    /// The contracts the verifier may need to know as runtime contracts (launch tokens, Moment NFTs and coins): the
+    /// The contracts the verifier may need to know as runtime contracts (launch tokens): the
     /// calls the intent names, and for a restore the contracts whose data it brings back (§4.9). Any other step's
     /// footprint plays no part in the checks, so it costs no RPC lookup and an RPC that's down can't stop it.
     static func launchTokenCandidates(_ tx: Transaction, intent: Intent) -> [String] {
@@ -412,7 +410,7 @@ public struct PlanRunner: Sendable {
 
     /// The runtime-contract check (DESIGN-stellar-contracts-v2 §20.1): of the contracts read on chain, v1's launch tokens
     /// are the ones that run the pinned launch-token WASM, and v2's runtime contracts the ones that run one of
-    /// `pinned.runtimeWasmHashes` (launch-token-v2, moment-nft, moment-coin), each with its hash. A contract that runs
+    /// `pinned.runtimeWasmHashes` (launch-token-v2), each with its hash. A contract that runs
     /// any other WASM is neither, so the verifier refuses a call to it, or a restore of its data.
     static func runtimeContracts(_ hashes: [String: String], pinned: PinnedContracts) -> (launchTokens: Set<String>, v2: [String: String]) {
         let v1 = pinned.launchTokenWasmHash.lowercased()
@@ -435,7 +433,7 @@ public struct PlanRunner: Sendable {
 }
 
 /// Reads contract instances straight from Stellar RPC (not through the Lite API) to recognise the contracts created at
-/// runtime: a contract counts as a launch token, a Moment NFT or a Moment coin only if its WASM hash is the pinned one
+/// runtime: a contract counts as a launch token only if its WASM hash is the pinned one
 /// (`PlanRunner.runtimeContracts`) and, for v2, the pinned singleton created it (`RuntimeProvenance`).
 public struct ContractInspector: Sendable {
     public let rpcURL: URL
