@@ -121,6 +121,16 @@ public enum StellarSponsorReason: String, Equatable, Sendable {
     case networkFee = "network_fee"
 }
 
+extension OperationBody {
+    /// A Soroban operation: the network takes it only as its transaction's one operation.
+    var isSoroban: Bool {
+        switch self {
+        case .invokeHostFunction, .restoreFootprint, .extendFootprintTTL: true
+        default: false
+        }
+    }
+}
+
 /// Checks a transaction before the user's key signs it. Same rules as backend/.../verify.ts, with the same reasons
 /// (capitalised here, with a full stop); both are tested against the same vectors (Tests/StellarCoreTests/Vectors).
 ///
@@ -192,6 +202,13 @@ public struct TxVerifier {
     static let payouts = "The payouts are not the ones you confirmed."
     /// A dispersal whose authorization is not exactly one transfer of the token per payout, in the list's order.
     static let payoutAuth = "The transaction doesn't authorize exactly one transfer per payout."
+    /// A payout to the token's own contract or to Disperse itself: neither can ever send it back.
+    static let payoutLost = "A payout goes to the token or to Disperse itself, where it would be lost."
+    /// A contract call (or a restore) with other operations beside it: the network takes it alone, so anything else in
+    /// the transaction is not what the review shows.
+    static let sorobanAlone = "A contract call must be the transaction's only operation."
+    /// A restore step that does anything but bring archived data back (a trustline would hold the user's reserve).
+    static let restoreOnly = "A restore may only bring back archived data."
 
     public init(
         user: String,
@@ -220,6 +237,7 @@ public struct TxVerifier {
             throw fail("The transaction has no short expiry.")
         }
         guard (1...8).contains(tx.operations.count) else { throw fail("Unexpected number of operations.") }
+        if tx.operations.count > 1, tx.operations.contains(where: \.body.isSoroban) { throw fail(Self.sorobanAlone) }
         try checkFees(tx)
         guard Self.memo(tx.memo, matches: intent.memo) else { throw fail("The memo is not the one you confirmed.") }
 
@@ -251,6 +269,7 @@ public struct TxVerifier {
             if case .invokeHostFunction = op.body {} else if !allowedOps.contains(op.body.typeName) {
                 throw fail("Operation \(op.body.typeName) is not part of this action.")
             }
+            if intent.kind == "restore", op.body != .restoreFootprint { throw fail(Self.restoreOnly) }
             switch op.body {
             case let .payment(destination, asset, amount):
                 guard destination == intent.to else { throw fail(Self.destination) }
@@ -816,6 +835,7 @@ extension TxVerifier {
                 guard let p = Fields(item, TxVerifier.payoutFields), let to = p["to"]?.addressString, let amount = p["amount"]?.amount, amount > 0 else {
                     throw fail(TxVerifier.arguments)
                 }
+                guard to != token, to != call.contract.string else { throw fail(TxVerifier.payoutLost) }
                 payouts.append((to, amount))
             }
             guard let confirmed = intent.payouts, confirmed.count == payouts.count else { throw fail(TxVerifier.payouts) }

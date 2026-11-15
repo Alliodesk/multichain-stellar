@@ -193,6 +193,132 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1]), "its quote asset, XLM, from the page")
     }
 
+    // MARK: - What a plan may spend (finding 1)
+
+    /// A config whose EURC entry names the contract of another asset the account holds (USDC's), the server's own plans
+    /// moving that asset: the cap is keyed by the contract the phone derives from the asset on screen, so neither a
+    /// dispersal nor a send of "EURC" is ever prepared, by id or by the screen's classic.
+    private func eurcMappedToUSDC() async throws -> LiteStore {
+        let contract = StrKey.contractID([UInt8](repeating: 9, count: 32))
+        pinned = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
+                                 roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 })
+        let fake: FakeLite = server
+        let usdcContract = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+        StubServer.handle(host: fake.host) { request in
+            switch (request.method, request.path) {
+            case ("GET", "/v1/config"):
+                // The compromised config: EURC (its issuer's own classic) mapped to USDC's contract.
+                var config = try! JSONSerialization.jsonObject(with: FakeLite.config()) as! [String: Any]
+                var assets = config["assets"] as! [[String: Any]]
+                assets.append(["id": "EURC", "code": "EURC", "name": "Euro Coin", "decimals": 7, "contract": usdcContract,
+                               "classic": Self.eurc, "note": NSNull()])
+                config["assets"] = assets
+                return (200, try! JSONSerialization.data(withJSONObject: config))
+            case ("POST", "/v1/disperse"): return (200, FakeLite.fixture("plan-disperse"))
+            case ("POST", "/v1/send"): return (200, FakeLite.fixture("plan-send"))
+            default: return fake.answer(request)
+            }
+        }
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        XCTAssertEqual(store.asset("EURC")?.contract, usdcContract, "the config the store holds maps EURC to USDC's contract")
+        return store
+    }
+
+    private static let eurc = "EURC:\(StrKey.accountID([UInt8](repeating: 31, count: 32)))"
+
+    private func threeRecipients() -> DisperseList {
+        var list = DisperseList()
+        list.add(address: StrKey.accountID([UInt8](repeating: 21, count: 32)), amount: 125_000_000)
+        list.add(address: StrKey.contractID([UInt8](repeating: 24, count: 32)), amount: 30_000_000)
+        list.add(address: StrKey.accountID([UInt8](repeating: 21, count: 32)), amount: 5_000_000)
+        return list
+    }
+
+    /// Fails before the fix: the cap was the config's contract for "EURC" (USDC's), so a plan moving USDC was prepared.
+    func testAConfigThatMapsAnAssetToAnothersContractGetsNoPlanByID() async throws {
+        let store = try await eurcMappedToUSDC()
+        do {
+            _ = try await store.dispersePlan(asset: "EURC", list: threeRecipients())
+            XCTFail("a dispersal moving USDC was prepared for EURC")
+        } catch is PlanRunner.Failure {}
+        do {
+            _ = try await store.sendPlan(asset: "EURC", to: "GCRUXQPSZ5FJCMOQXCLEAWYD5AQ265VPQPG66IMLPCGC7RJ4XTOTIFDY", amount: 125_000_000, memo: nil)
+            XCTFail("a send moving USDC was prepared for EURC")
+        } catch is PlanRunner.Failure {}
+    }
+
+    func testAConfigThatMapsAnAssetToAnothersContractGetsNoPlanForTheAssetOnScreen() async throws {
+        let store = try await eurcMappedToUSDC()
+        let usdcContract = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+        do {
+            _ = try await store.dispersePlan(asset: "EURC", list: threeRecipients(), spending: .classic(Self.eurc))
+            XCTFail("a dispersal moving USDC was prepared for EURC")
+        } catch let failure as PlanRunner.Failure {
+            XCTAssertEqual(failure, .overLimit(asset: usdcContract), "refused before the review: the plan moves another asset")
+        }
+        do {
+            _ = try await store.sendPlan(asset: "EURC", to: "GCRUXQPSZ5FJCMOQXCLEAWYD5AQ265VPQPG66IMLPCGC7RJ4XTOTIFDY", amount: 125_000_000, memo: nil,
+                                         spending: .classic(Self.eurc))
+            XCTFail("a send moving USDC was prepared for EURC")
+        } catch let failure as PlanRunner.Failure {
+            XCTAssertEqual(failure, .overLimit(asset: usdcContract))
+        }
+        // USDC on screen, by Circle's classic: its own contract is the cap's key, and the review names it from that value.
+        let action = try await store.dispersePlan(asset: "USDC", list: threeRecipients(), spending: .classic(FakeLite.circleUSDC))
+        XCTAssertEqual(action.limits, [usdcContract: 160_000_000])
+        XCTAssertEqual(action.spendNames, [usdcContract: LiteSpendName(code: "USDC", decimals: 7)])
+        let send = try await store.sendPlan(asset: "USDC", to: "GCRUXQPSZ5FJCMOQXCLEAWYD5AQ265VPQPG66IMLPCGC7RJ4XTOTIFDY", amount: 125_000_000,
+                                            memo: "invoice 42", memoType: "text", spending: .classic(FakeLite.circleUSDC))
+        XCTAssertEqual(send.limits, [usdcContract: 125_000_000])
+        // A token on screen by its contract is keyed by that contract alone.
+        let coin = StrKey.contractID([UInt8](repeating: 41, count: 32))
+        XCTAssertEqual(LiteSpendAsset.token(contract: coin, code: "ECAT", decimals: 7).key(network: .testnet)?.contract, coin)
+        XCTAssertNil(LiteSpendAsset.classic("USDC:G").key(network: .testnet), "a classic form that names no asset")
+        XCTAssertNil(LiteSpendAsset.token(contract: "USDC", code: "USDC", decimals: 7).key(network: .testnet))
+    }
+
+    /// Fails before the fix: a server answering a dispersal with a plan of no steps had it reviewed, and run, and
+    /// settled as "Sent … to 3 recipients".
+    func testADispersalPlanWithNoStepsIsNeverPrepared() async throws {
+        let store = try await eurcMappedToUSDC()
+        let fake: FakeLite = server
+        StubServer.handle(host: fake.host) { request in
+            if request.path == "/v1/disperse" {
+                return (200, Data(#"{"planId":"empty","kind":"disperse","expiresAt":"2099-01-01T00:00:00.000Z","steps":[]}"#.utf8))
+            }
+            return fake.answer(request)
+        }
+        do {
+            _ = try await store.dispersePlan(asset: "USDC", list: threeRecipients(), spending: .classic(FakeLite.circleUSDC))
+            XCTFail("an empty plan was prepared")
+        } catch let failure as PlanRunner.Failure {
+            guard case .refused = failure else { return XCTFail("\(failure)") }
+        }
+    }
+
+    /// The registry's ids name a classic asset only when its contract is pinned and its code is the registry's.
+    func testAnIDNamesTheAssetThePinsKnow() async throws {
+        let store = try await eurcMappedToUSDC()
+        XCTAssertEqual(store.spendAsset(id: "XLM"), .classic("native"))
+        XCTAssertEqual(store.spendAsset(id: "USDC"), .classic(FakeLite.circleUSDC))
+        XCTAssertNil(store.spendAsset(id: "EURC"), "its classic's contract isn't pinned")
+        XCTAssertEqual(store.spendAsset(id: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"), .classic(FakeLite.circleUSDC))
+        XCTAssertEqual(store.spendAsset(id: Self.eurc), .classic(Self.eurc), "a pasted CODE:ISSUER is what it says")
+        XCTAssertEqual(store.contract("EURC"), PlanBindings.anyAsset, "a swap never binds a minimum to a config's word")
+    }
+
+    /// The amounts a review shows and signs are read at the asset's own decimals: 7 for a classic asset, whatever the
+    /// list was read at.
+    func testADispersalAtOtherDecimalsThanTheAssetsIsRefused() async throws {
+        let store = try await eurcMappedToUSDC()
+        var list = DisperseList(decimals: 9)
+        list.add(address: StrKey.accountID([UInt8](repeating: 21, count: 32)), amount: 1_000_000_000)
+        do {
+            _ = try await store.dispersePlan(asset: "USDC", list: list, spending: .classic(FakeLite.circleUSDC))
+            XCTFail("a list read at 9 decimals was planned for USDC")
+        } catch is PlanRunner.Failure {}
+    }
+
     // MARK: - Disperse
 
     /// A dispersal is prepared for the list the user built and bound to it: the review confirms every recipient and

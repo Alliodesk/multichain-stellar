@@ -343,6 +343,9 @@ final class FakeLite: @unchecked Sendable {
         try! JSONSerialization.data(withJSONObject: ["error": ["code": code, "message": message]])
     }
 
+    /// Circle's testnet USDC, whose asset contract is CBIELTK…: the classic form the phone keys a USDC cap by.
+    static let circleUSDC = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+
     /// Blend's test USDC's contract, made with its checksum.
     static let blendUSDC = StrKey.encode(.contract, Array(repeating: 4, count: 32))
 
@@ -355,7 +358,7 @@ final class FakeLite: @unchecked Sendable {
         {"network":"testnet","passphrase":"Test SDF Network ; September 2015","rpcUrl":"http://127.0.0.1:9/rpc",
          "horizonUrl":"http://127.0.0.1:9/horizon","activation":"friendbot","sponsor":"\(sponsor)",
          "assets":[{"id":"XLM","code":"XLM","name":"Stellar Lumens","decimals":7,"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","note":null},
-                   {"id":"USDC","code":"USDC","name":"USD Coin","decimals":7,"contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","note":null}\(busdc)],
+                   {"id":"USDC","code":"USDC","name":"USD Coin","decimals":7,"contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"\(circleUSDC)","note":null}\(busdc)],
          "contracts":{"launchpad":null,"soroswapRouter":"C","blendPools":[]},"allowlist":{},
          "bridge":{"routes":[],"monad":null},"flags":{"enabled":\(enabled)},"minBuild":\(minBuild),"inviteRequired":false,
          "faucet":{"amount":"10000"},"privyWallets":\(privyWallets)}
@@ -381,7 +384,7 @@ final class FakeLite: @unchecked Sendable {
         return Data("""
         {"address":"G","exists":\(exists),"network":"testnet","activation":"sponsored","sponsor":"G","reserves":null,"view":"\(view)",
          "balances":[{"asset":"XLM","code":"XLM","name":"Stellar Lumens","contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","decimals":7,"balance":"100000000000","enabled":true},
-                     {"asset":"USDC","code":"USDC","name":"USD Coin","contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","decimals":7,"balance":"52300000","enabled":\(usdc)}],
+                     {"asset":"USDC","code":"USDC","name":"USD Coin","contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"\(FakeLite.circleUSDC)","decimals":7,"balance":"52300000","enabled":\(usdc)}],
          "xlm":\(xlm)\(firstFunding)}
         """.utf8)
     }

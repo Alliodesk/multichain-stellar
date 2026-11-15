@@ -158,14 +158,20 @@ export async function disperseCheck(input: { asset: string; recipients: unknown 
 
 // ------------------------------------------------------------------------------------------------ the plan
 
-function refusal(code: "recipient_missing" | "recipient_no_trust" | "too_small", asset: ResolvedAsset, addresses: string[]): ApiError {
+function refusal(code: "recipient_missing" | "recipient_no_trust" | "too_small" | "recipient_no_contract" | "recipient_lost", asset: ResolvedAsset,
+  addresses: string[]): ApiError {
   const several = addresses.length > 1;
-  const message = code === "too_small"
+  const message = code === "recipient_lost"
+    ? `${asset.code} sent to the token's own contract or to Disperse itself can never come back. Remove ${several ? "those recipients" : "that recipient"}.`
+    : code === "recipient_no_contract"
+    ? `No contract exists at ${several ? "some recipients' addresses" : "a recipient's address"}, so nothing sent there could come back.`
+    : code === "too_small"
     ? `${several ? "Some recipients don't" : "A recipient doesn't"} have an account yet. A new account needs at least 1 XLM.`
     : code === "recipient_missing"
     ? `${several ? "Some recipients don't" : "A recipient doesn't"} have an account yet, so ${several ? "they" : "it"} can't receive ${asset.code}.`
     : `${several ? "Some recipients haven't" : "A recipient hasn't"} enabled ${asset.code}, so ${several ? "they" : "it"} can't receive it.`;
-  return new ApiError(code === "too_small" ? 400 : 409, code, message, { asset: asset.id, assetCode: asset.code, recipients: addresses.slice(0, NAMED), count: addresses.length });
+  const status = code === "too_small" || code === "recipient_lost" ? 400 : 409;
+  return new ApiError(status, code, message, { asset: asset.id, assetCode: asset.code, recipients: addresses.slice(0, NAMED), count: addresses.length });
 }
 
 /** The user's balance of `asset`, in base units: a classic asset's from the account (0 without its trustline), a
@@ -181,7 +187,7 @@ async function balanceOf(user: string, asset: ResolvedAsset): Promise<bigint> {
 /** POST /v1/disperse: the payouts, checked, as a plan of one step per 50. */
 export async function dispersePlan(user: string, input: { asset: string; payouts: unknown }): Promise<PlanView> {
   const limits = env.network.limits;
-  disperseContract();
+  const disperse = disperseContract();
   const payouts = listOf(input.payouts, "payouts", limits.disperseMax).map((p): { to: string; amount: bigint } => {
     const row = (p !== null && typeof p === "object" && !Array.isArray(p) ? p : {}) as Record<string, unknown>;
     const to = recipientAddress(row.to);
@@ -193,9 +199,15 @@ export async function dispersePlan(user: string, input: { asset: string; payouts
   const total = payouts.reduce((sum, p) => sum + p.amount, 0n);
   if (total > MAX_AMOUNT) throw bad("bad_amount", "The total is too large.");
   const asset = await resolveAsset(input.asset);
+  // Nothing paid to the token's own contract or to Disperse itself ever comes back: the contracts hold no way out.
+  const lost = [...new Set(payouts.map((p) => p.to).filter((to) => to === disperse || to === asset.contract))];
+  if (lost.length) throw refusal("recipient_lost", asset, lost);
 
   // What each recipient needs (§3.3), for all of them at once, before anything is built.
   const known = await recipients(asset, payouts.map((p) => p.to));
+  // A contract that doesn't exist can never send anything back.
+  const noContract = [...new Set(payouts.map((p) => p.to).filter((to) => known.get(to)!.kind === "contract" && !known.get(to)!.exists))];
+  if (noContract.length) throw refusal("recipient_no_contract", asset, noContract);
   const native = asset.classic === "native";
   const missing = new Set<string>(), noTrust = new Set<string>(), tooSmall = new Set<string>(), created = new Set<string>();
   for (const p of payouts) {

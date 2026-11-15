@@ -375,33 +375,40 @@ public final class LiteStore {
         return try await api.quoteSwap(sell: sell, buy: buy, amount: amount, slippageBps: slippageBps)
     }
 
-    /// The swap `quote` prices, through `venue` (one of its routes; nil for the best).
-    public func swapPlan(_ quote: SwapQuote, venue: String? = nil) async throws -> PreparedAction {
+    /// The swap `quote` prices, through `venue` (one of its routes; nil for the best). `selling` and `buying`: the two
+    /// sides as the screen shows them, which the cap and the minimum are keyed by (`LiteSpendAsset`); without them, the
+    /// quote's ids by the same rule (`spendAsset(id:)`).
+    public func swapPlan(_ quote: SwapQuote, venue: String? = nil, selling: LiteSpendAsset? = nil, buying: LiteSpendAsset? = nil) async throws -> PreparedAction {
+        let cap = try limit(selling ?? spendAsset(id: quote.sell), quote.amountIn, step: tr("Swap"))
         try await ensureSession()
         let plan = try await api.buildSwap(quoteId: quote.quoteId, venue: venue)
-        let sell = code(quote.sell)
+        let sell = cap.names.values.first?.code ?? code(quote.sell)
         let buy = code(quote.buy)
         let route = venue.flatMap { v in quote.routes?.first { $0.venue == v } }
         let out = route?.amountOut ?? quote.best.amountOut
         let least = try Self.swapMinimum(quoted: out, minOut: route?.minOut ?? quote.best.minOut, slippageBps: quote.slippageBps)
         // The asset the user chose to buy, pinned on the phone: the verifiers let the bought token off the route
         // allowlist because the intent names it, so the run must hold the intent to this one.
-        let bought = contract(quote.buy)
+        let bought = (buying ?? spendAsset(id: quote.buy))?.key(network: env.pinned.network)?.contract ?? PlanBindings.anyAsset
         guard bought != PlanBindings.anyAsset else { throw PlanRunner.Failure.refused(step: tr("Swap"), reason: "the asset you buy can't be checked") }
         let main = LiteTitles.intent(kind: "swap", display: ["amountIn": .string(quote.amountIn), "sell": .string(sell), "buy": .string(buy)])
-        return try prepare(plan, limits: limit(quote.sell, quote.amountIn), bindings: PlanBindings(minimums: [bought: least]), title: tr("Swap"),
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(minimums: [bought: least]), title: tr("Swap"),
                            titles: Self.unbuilt(plan, main: main, before: LiteTitles.intent(kind: "trust", display: ["asset": .string(buy)])),
                            section: isLaunchToken(quote.sell) || isLaunchToken(quote.buy) ? .launch : .spot, reference: "stellar:swap",
                            summary: .swap(amountIn: Int64(quote.amountIn) ?? 0, sell: sell, buy: buy, quotedOut: Int64(out) ?? 0))
     }
 
-    /// A send to `to` (G… or C…), with the memo the recipient gave (`memoType` "text", "id" or "hash").
-    public func sendPlan(asset: String, to: String, amount: Int64, memo: String?, memoType: String? = nil) async throws -> PreparedAction {
+    /// A send to `to` (G… or C…), with the memo the recipient gave (`memoType` "text", "id" or "hash"). `spending`: the
+    /// asset as the review shows it, which the cap is keyed by (`LiteSpendAsset`); without it, `asset` by the same rule.
+    public func sendPlan(asset: String, to: String, amount: Int64, memo: String?, memoType: String? = nil,
+                         spending: LiteSpendAsset? = nil) async throws -> PreparedAction {
+        let cap = try limit(spending ?? spendAsset(id: asset), String(amount), step: tr("Send"))
         try await ensureSession()
         let plan = try await api.send(asset: asset, to: to, amount: amount, memo: memo, memoType: memoType)
+        try Self.spendsOnly(cap.limits, plan: plan)
         let typed = PlanBindings(destination: .confirmed(to: to, memo: Self.boundMemo(memo, type: memoType)))
-        return try prepare(plan, limits: limit(asset, String(amount)), bindings: typed, title: tr("Send"), section: .spot, reference: "stellar:home",
-                           summary: .send(amount: amount, code: code(asset), to: to))
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: typed, title: tr("Send"), section: .spot, reference: "stellar:home",
+                           summary: .send(amount: amount, code: cap.names.values.first?.code ?? code(asset), to: to))
     }
 
     /// What each of `recipients` (G… or C…) needs to receive `asset`, by address: whether it exists and, for a classic
@@ -418,14 +425,22 @@ public final class LiteStore {
     /// A dispersal of `asset` to `list`'s recipients, in the list's order: one step per batch, each paying the next of
     /// them through the Disperse contract. The review confirms the whole list once: the phone refuses to sign a step
     /// that pays anyone else, another amount, or more than the list's total (`PlanBindings.Destination.confirmedList`).
-    public func dispersePlan(asset: String, list: DisperseList) async throws -> PreparedAction {
-        try await ensureSession()
+    /// `spending`: the asset as the review shows it, which the cap is keyed by and whose decimals the list's amounts must
+    /// be in (`LiteSpendAsset`); without it, `asset` by the same rule.
+    public func dispersePlan(asset: String, list: DisperseList, spending: LiteSpendAsset? = nil) async throws -> PreparedAction {
         guard let total = list.total, total > 0, list.withoutAmount == 0 else {
             throw PlanRunner.Failure.refused(step: tr("Send"), reason: "the list has a recipient without an amount")
         }
+        let cap = try limit(spending ?? spendAsset(id: asset), String(total), step: tr("Send"))
+        // The amounts the review shows and the ones signed are read at the same decimals.
+        guard cap.names.values.first?.decimals == list.decimals else {
+            throw PlanRunner.Failure.refused(step: tr("Send"), reason: "the amounts aren't in the asset's decimals")
+        }
+        try await ensureSession()
         let payouts = list.payouts
         let plan = try await api.buildDisperse(asset: asset, payouts: payouts)
-        let code = code(asset)
+        try Self.spendsOnly(cap.limits, plan: plan)
+        let code = cap.names.values.first?.code ?? code(asset)
         // The batches the server hasn't built yet, titled from the list: each is the next slice of it.
         let batches = list.batches(of: config?.limits?.disperseBatch ?? DisperseList.batchSize)
         var titles: [String: String] = [:]
@@ -436,7 +451,7 @@ public final class LiteStore {
                                                       count: batches[index].count, batch: index + 1, batches: batches.count)
             }
         }
-        return try prepare(plan, limits: limit(asset, String(total)), bindings: PlanBindings(destination: .confirmedList(payouts)), title: tr("Send"),
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmedList(payouts)), title: tr("Send"),
                            titles: titles, section: .spot, reference: "stellar:disperse",
                            summary: .disperse(total: total, code: code, count: payouts.count, decimals: list.decimals))
     }
@@ -550,7 +565,8 @@ public final class LiteStore {
         let start = try await api.bridgeStart(toStellar: false, amount: String(amount), monadAddress: monadAddress)
         guard let plan = start.plan else { throw LiteAPIError.decoding("the bridge plan") }
         let send = LiteTitles.intent(kind: "bridge_out", display: ["amount": .string(String(amount))])
-        let action = try prepare(plan, limits: limit("USDC", String(amount)), bindings: PlanBindings(destination: .confirmed(to: monadAddress, memo: nil)),
+        let cap = try limit(spendAsset(id: "USDC"), String(amount), step: tr("Send to Monad"))
+        let action = try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmed(to: monadAddress, memo: nil)),
                                  title: tr("Send to Monad"), titles: Self.unbuilt(plan, main: send, before: nil),
                                  section: .bridge, reference: "stellar:bridge/\(start.transfer.id)", summary: .bridgeOut(amount: amount))
         return (action, start.transfer)
@@ -632,18 +648,21 @@ public final class LiteStore {
     /// run would refuse. `bindings`: what the user's form computed and typed besides the spends (the minimums, the
     /// destination and memo); a step already built that names other ones throws here too, and the run holds every step
     /// to them (`PlanRunner.run`). `names`: an asset the screen named (`PreparedAction.names`), by its code.
-    func prepare(_ plan: PlanView, limits: [String: Int64], bindings: PlanBindings = .none, title: String, titles: [String: String] = [:],
-                 section: LiteSection, reference: String?, summary: LiteActionSummary, names: [String: String] = [:]) throws -> PreparedAction {
+    func prepare(_ plan: PlanView, limits: [String: Int64], spendNames: [String: LiteSpendName] = [:], bindings: PlanBindings = .none, title: String,
+                 titles: [String: String] = [:], section: LiteSection, reference: String?, summary: LiteActionSummary,
+                 names: [String: String] = [:]) throws -> PreparedAction {
         try Self.checkBuilt(plan, bindings: bindings, user: address, pinned: env.pinned)
         let fees = try PlanFees(plan: plan, pinned: env.pinned, estimates: fees)
-        let spends = limits.keys.sorted().map { isXLM($0) ? "XLM" : code($0) }.map { names[$0] ?? $0 }
+        let spends = limits.keys.sorted().map { spendNames[$0]?.code ?? (isXLM($0) ? "XLM" : code($0)) }.map { names[$0] ?? $0 }
         return PreparedAction(plan: plan, limits: limits, bindings: bindings, title: title, titles: titles, section: section, reference: reference,
-                              fees: fees, summary: summary, spends: spends, names: names)
+                              fees: fees, summary: summary, spends: spends, names: names, spendNames: spendNames)
     }
 
     /// The steps the server built already, against `bindings`, in plan order: the review never shows a minimum, a
     /// destination or a memo the run would refuse. A step not built yet is checked when the run builds it.
     nonisolated static func checkBuilt(_ plan: PlanView, bindings: PlanBindings, user: String, pinned: PinnedContracts) throws {
+        // A plan with nothing to sign is never shown for review: the run would refuse it, and nothing would be sent.
+        guard !plan.steps.isEmpty else { throw PlanRunner.Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         for (index, step) in plan.steps.enumerated() {
             guard let intent = step.intent else { continue }
@@ -693,13 +712,7 @@ public final class LiteStore {
     /// asset contract of its classic asset (native, or CODE:ISSUER); a C… as given; a CODE:ISSUER by its asset contract.
     /// `PlanBindings.anyAsset` when none of these applies, which a swap refuses (`swapPlan`).
     func contract(_ asset: String) -> String {
-        if let info = config?.asset(asset) {
-            if env.pinned.contracts("token").contains(info.contract) { return info.contract }
-            if let classic = info.classic { return Self.assetContract(classic, network: env.pinned.network) ?? PlanBindings.anyAsset }
-            return PlanBindings.anyAsset
-        }
-        if StrKey.isValid(.contract, asset) { return asset }
-        return Self.assetContract(asset, network: env.pinned.network) ?? PlanBindings.anyAsset
+        spendAsset(id: asset)?.key(network: env.pinned.network)?.contract ?? PlanBindings.anyAsset
     }
 
     /// A classic asset's contract ("native", or CODE:ISSUER), as Stellar derives it; nil for anything else. A code is 1 to
@@ -775,13 +788,6 @@ public final class LiteStore {
         case (.launchCreate, _): return "stellar:launch"
         default: return nil
         }
-    }
-
-    func limit(_ asset: String, _ amount: String) -> [String: Int64] {
-        // A classic asset outside the registry (CODE:ISSUER, or native) is capped by its asset contract: the verifier
-        // counts a step's outflow by that contract, so a cap keyed by CODE:ISSUER would match nothing and refuse the run.
-        let contract = config?.asset(asset)?.contract ?? Self.assetContract(asset, network: env.pinned.network) ?? asset
-        return [contract: Int64(amount) ?? 0]
     }
 
     /// An asset's code (XLM, USDC, a coin's symbol) by its id or contract; never an old server's stand-in.

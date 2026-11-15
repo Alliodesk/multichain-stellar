@@ -30,10 +30,15 @@ public struct PreparedAction: Identifiable, Equatable {
     /// shares Circle's "USDC"), by that code: what the steps' titles, and so the passkey prompts, say for it. Words only:
     /// the limits and the bindings name the asset by its contract.
     public let names: [String: String]
+    /// The code and decimals the review names each capped asset by, keyed as `limits` is: worked out on the phone from
+    /// what the screen showed (`LiteSpendAsset`), never from the server's config, and the decimals the amounts were
+    /// signed at.
+    public let spendNames: [String: LiteSpendName]
     public var id: String { plan.planId }
 
     init(plan: PlanView, limits: [String: Int64], bindings: PlanBindings = .none, title: String, titles: [String: String], section: LiteSection,
-         reference: String?, fees: PlanFees, summary: LiteActionSummary, spends: [String] = [], names: [String: String] = [:]) {
+         reference: String?, fees: PlanFees, summary: LiteActionSummary, spends: [String] = [], names: [String: String] = [:],
+         spendNames: [String: LiteSpendName] = [:]) {
         self.plan = plan
         self.limits = limits
         self.bindings = bindings
@@ -46,6 +51,7 @@ public struct PreparedAction: Identifiable, Equatable {
         self.summary = summary
         self.spends = spends
         self.names = names
+        self.spendNames = spendNames
     }
 
     /// A step's title, the same one Activity gives the transaction once it is sent: from its intent; for a step the

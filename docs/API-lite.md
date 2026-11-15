@@ -323,7 +323,8 @@ shows `{asset, total, count, batch, batches}`. The same address may be listed mo
 the user's own address is allowed. Refused before anything is built, with `detail.recipients` (the addresses, at most
 20) and `detail.count`: 400 `too_small` (XLM under 1 XLM as the first payout to an account that doesn't exist), 409
 `recipient_missing` and 409 `recipient_no_trust` (a classic asset to an account that doesn't exist, or without its
-trustline). Also: 400 `muxed_unsupported`, 400 `bad_payouts` (no payouts), 400 `too_many_payouts` (`detail.max`), 400
+trustline), 409 `recipient_no_contract` (a C… address with no contract) and 400 `recipient_lost` (the token's own
+contract or the Disperse contract, which could never send it back). Also: 400 `muxed_unsupported`, 400 `bad_payouts` (no payouts), 400 `too_many_payouts` (`detail.max`), 400
 `bad_amount`, 409 `not_enough_balance` (the total is above the user's balance of the asset: `detail.need`,
 `detail.balance`, `detail.assetCode`), the `not_enough_xlm*` refusals for XLM, and 503 `not_deployed` where the
 deployment has no Disperse contract. Measured on testnet (2026-11-15): a step of 50 emits 9,824 bytes of events for
@@ -714,6 +715,8 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 409 `recipient_missing` | a non-XLM send to a missing account | This account doesn't exist yet, so it can't receive %@. |
 | 409 `recipient_no_trust` | the recipient hasn't enabled the asset | This account hasn't enabled %@, so it can't receive it. |
 | 409 `not_enough_balance` | a dispersal's total above the balance of its asset (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
+| 409 `recipient_no_contract` | a dispersal to a C… address with no contract (`detail.recipients`) | the server's message (the phone blocks it before Review) |
+| 400 `recipient_lost` | a dispersal to the token's own contract or to Disperse itself (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
 | 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / Enable %@ first. |
 | 429 `upload_budget` | the daily upload budget | You've uploaded a lot today. Try again tomorrow. |

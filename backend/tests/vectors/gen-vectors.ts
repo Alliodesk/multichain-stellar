@@ -580,6 +580,16 @@ const syn: Synthetic[] = [
   ["restore with a footprint outside the allowlist", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD), balanceKey(EVIL)]) }), restoreIntent()],
   ["restore of another WASM", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [codeKey("cd".repeat(32))]) }), restoreIntent()],
   ["restore outside its own intent", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD)]) }), restoreIntent("swap")],
+  // A restore step is the restore alone: a server that answers one with a trustline of its choosing (which would hold
+  // the user's own reserve) is refused, whatever its intent lists.
+  [
+    "restore that enables a trustline",
+    tx([Operation.changeTrust({ asset: new Asset("SPAM", third) })]),
+    { kind: "restore", summary: "", spend: {}, ops: ["changeTrust"], trust: [`SPAM:${third}`] },
+  ],
+  ["restore with a second operation", tx([Operation.restoreFootprint({}), pay("1")], { soroban: resources(50_000, [instanceKey(LAUNCHPAD)]) }), { ...restoreIntent(), ops: ["restoreFootprint", "payment"], to: friend, spend: { [XLM]: "10000000" } }],
+  // A contract call is the transaction's only operation, as the network takes it.
+  ["contract call with a second operation", tx([swapOp(100n, 100n), pay("1")]), { ...swapIntent(100n), ops: ["payment"], to: friend, spend: { [XLM]: "10000100" } }],
   // Any other step's footprint plays no part in the checks, unpinned contracts and all.
   [
     "soroban swap with a footprint ok",
@@ -936,6 +946,9 @@ for (const [name, t, intent, extra] of syn) {
     ["disperse with a payout that has another field", tx([invoke(dcall([struct({ to: addr(friend), amount: i128(100n), memo: u64(7n) })]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
     ["disperse with a payout that is not a struct", tx([invoke(dcall([xdr.ScVal.scvVec([addr(friend), i128(100n)])]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
     ["disperse with an amount that is not a number", tx([invoke(dcall([struct({ to: addr(friend), amount: str("100") })]), [pull(USDC, friend, 100n)])]), dIntent([[friend, 100n]])],
+    // Nothing paid to the token's own contract or to Disperse itself comes back.
+    ["disperse paying the Disperse contract", dtx([[friend, 100n], [DISPERSE, 50n]]), dIntent([[friend, 100n], [DISPERSE, 50n]])],
+    ["disperse paying the token's own contract", dtx([[friend, 100n], [USDC, 50n]]), dIntent([[friend, 100n], [USDC, 50n]])],
 
     // The list is the one the user confirmed, payout for payout, in order.
     ["disperse with a payout to another address", dtx([[friend, 100n], [EVIL, 250n], [HOLDER, 50n]]), dIntent()],

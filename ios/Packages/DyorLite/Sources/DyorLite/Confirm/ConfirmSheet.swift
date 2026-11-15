@@ -139,7 +139,7 @@ struct ConfirmSheet: View {
                 Task { @MainActor in
                     switch event {
                     case let .building(id, _): progress[id] = .preparing
-                    case let .signing(id, _): progress[id] = .signing
+                    case let .signing(id, _), let .signed(id, _, _): progress[id] = .signing
                     case let .submitted(id, _): progress[id] = .sent
                     case let .confirmed(id, _): progress[id] = .confirmed
                     }

@@ -328,6 +328,8 @@ public struct DisperseList: Equatable, Sendable {
         case belowNewAccountMinimum(address: String)
         /// No contract exists at a C… address: nothing sent there could come back.
         case noContract(address: String)
+        /// The token's own contract or Disperse itself: neither ever sends anything back.
+        case lost(address: String)
         /// The user's own address is on the list. Allowed.
         case ownAddress
         /// `count` recipients are contracts, not wallets. Allowed.
@@ -347,9 +349,13 @@ public struct DisperseList: Equatable, Sendable {
     /// The list's issues, the blocking ones first: duplicates, amounts still to enter, a total above `available` (what
     /// the account can send of the asset, when known), then what each recipient needs to receive the asset (`checks`:
     /// the server's answer per address, for the ones it has answered; `xlm`: whether the asset is XLM), then what is
-    /// allowed but worth a line. `own`: the user's address.
-    public func issues(available: Int64? = nil, checks: [String: StellarDisperseCheck.Recipient] = [:], xlm: Bool = false, own: String? = nil) -> [Issue] {
+    /// allowed but worth a line. `own`: the user's address. `lost`: the addresses whatever is paid to is lost for good
+    /// (the token's own contract, the Disperse contract), each one an issue that blocks.
+    public func issues(available: Int64? = nil, checks: [String: StellarDisperseCheck.Recipient] = [:], xlm: Bool = false, own: String? = nil,
+                       lost: Set<String> = []) -> [Issue] {
         var blocking: [Issue] = duplicates.map { .duplicate(address: $0.address, count: $0.count) }
+        var flagged = Set<String>()
+        for r in recipients where lost.contains(r.address) && flagged.insert(r.address).inserted { blocking.append(.lost(address: r.address)) }
         if withoutAmount > 0 { blocking.append(.needsAmount(count: withoutAmount)) }
         if let total {
             if let available, total > available { blocking.append(.overBalance(short: total - available)) }
@@ -386,8 +392,9 @@ public struct DisperseList: Equatable, Sendable {
     }
 
     /// Whether the list can go to review: someone to pay, every amount entered, and no issue that blocks.
-    public func canReview(available: Int64? = nil, checks: [String: StellarDisperseCheck.Recipient] = [:], xlm: Bool = false, own: String? = nil) -> Bool {
-        !recipients.isEmpty && !issues(available: available, checks: checks, xlm: xlm, own: own).contains(where: \.blocks)
+    public func canReview(available: Int64? = nil, checks: [String: StellarDisperseCheck.Recipient] = [:], xlm: Bool = false, own: String? = nil,
+                          lost: Set<String> = []) -> Bool {
+        !recipients.isEmpty && !issues(available: available, checks: checks, xlm: xlm, own: own, lost: lost).contains(where: \.blocks)
     }
 }
 

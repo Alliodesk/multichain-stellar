@@ -491,6 +491,47 @@ Deno.test("a step is sent inside the sponsor's fee-bump, its sponsorship reserve
   assertEquals([saved[0].status, saved[0].txHash], ["submitted", outer]);
 });
 
+Deno.test("a step the network has is answered with its hash, even when logging it fails afterwards", async () => {
+  // Fails before the fix: the log's insert threw after sendTransaction, the phone got a 500 for a transaction on the
+  // network, and a dispersal's batch read as never sent.
+  const user = USER.publicKey();
+  const tx = sponsoredInner(
+    new TransactionBuilder(new Account(user, "22096910953218050"), { fee: "100", networkPassphrase: PASS })
+      .addOperation(Operation.payment({ destination: OTHER.publicKey(), asset: Asset.native(), amount: "1" }))
+      .setTimeout(600)
+      .build(),
+  );
+  const intent = { kind: "payment", summary: "Send 1 XLM", spend: { [XLM_SAC]: ONE.toString() }, ops: ["payment"], to: OTHER.publicKey() };
+  const planId = crypto.randomUUID();
+  planDb(planId, builtStep(tx, intent, { stepKind: "payment", feePayer: "sponsor", sponsorReason: "network_fee" }), (q) => {
+    if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) return [{ id: "8e1f6d2a-0000-4000-8000-000000000009", refusal: null }];
+    if (q.startsWith("update lite.sponsorships set status = 'sent'")) return [];
+    if (q.startsWith("insert into lite.tx_log")) throw new Error("connection reset");
+    return null;
+  });
+  tx.sign(USER);
+  let sent = 0;
+  rpc = (method, params) => {
+    if (method === "getFeeStats") return { sorobanInclusionFee: { p90: "100" }, inclusionFee: { p90: "100" }, latestLedger: 1 };
+    if (method !== "sendTransaction") throw new Error(`unexpected RPC ${method}`);
+    sent++;
+    return sendAnswer(TransactionBuilder.fromXDR(params.transaction, PASS).hash().toString("hex"));
+  };
+  const errors: unknown[][] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => errors.push(args);
+  try {
+    const answer = await submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1");
+    assertEquals(sent, 1);
+    assertEquals(answer.status, "pending");
+    assert(/^[0-9a-f]{64}$/.test(answer.hash), "the fee-bump's hash");
+    assertEquals(errors.length, 1, "the failure is logged");
+    assertEquals(errors[0][0], "submit: sent, bookkeeping failed");
+  } finally {
+    console.error = original;
+  }
+});
+
 Deno.test("a trustline is the user's with the sponsor's half: the reserve is reserved, and the sponsor signs only when it is sent", async () => {
   const user = Keypair.random();
   horizonAccounts.set(user.publicKey(), horizonAccount(user.publicKey(), { xlm: "0.0000000", sponsored: 2 }));

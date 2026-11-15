@@ -163,6 +163,14 @@ const V1_CLOSED = "this generation no longer takes new launches";
 const PAYOUTS = "the payouts are not the ones you confirmed";
 /** A dispersal whose authorization is not exactly one transfer of the token per payout, in the list's order. */
 const PAYOUT_AUTH = "the transaction doesn't authorize exactly one transfer per payout";
+/** A payout to the token's own contract or to Disperse itself: neither can ever send it back. */
+const PAYOUT_LOST = "a payout goes to the token or to Disperse itself, where it would be lost";
+/** A contract call (or a restore) with other operations beside it: the network takes it alone, so anything else in the
+ *  transaction is not what the review shows. */
+const SOROBAN_ALONE = "a contract call must be the transaction's only operation";
+/** A restore step that does anything but bring archived data back (a trustline would hold the user's reserve). */
+const RESTORE_ONLY = "a restore may only bring back archived data";
+const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 
 // Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs,
 // contracts/common/src/types.rs). A struct is read only when it has exactly these fields.
@@ -626,6 +634,7 @@ const DISPERSE_RULES: Record<string, CallRule> = {
       const to = addrOf(p?.get("to"));
       const amount = intOf(p?.get("amount"));
       if (!p || to === null || amount === null || amount <= 0n) fail(ARGUMENTS);
+      if (to === token || to === scAddressString(rc.call.contractAddress())) fail(PAYOUT_LOST);
       payouts.push({ to, amount });
     }
     const confirmed = rc.intent.payouts;
@@ -788,6 +797,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
   const max = Number(tx.timeBounds?.maxTime ?? 0);
   if (!max || max > now + MAX_VALIDITY_S) fail("the transaction has no short expiry");
   if (tx.operations.length === 0 || tx.operations.length > 8) fail("unexpected number of operations");
+  if (tx.operations.length > 1 && tx.operations.some((op: any) => SOROBAN_OPS.has(op.type))) fail(SOROBAN_ALONE);
   const soroban = sorobanDataOf(tx);
   checkFees(tx, soroban, policy);
   if (!memoMatches(tx, intent.memo)) fail("the memo is not the one you confirmed");
@@ -827,6 +837,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
       if (!sponsorOps.includes(op.type)) fail("the sponsor account runs an unexpected operation");
     }
     if (op.type !== "invokeHostFunction" && !allowedOps.has(op.type)) fail(`operation ${op.type} is not part of this action`);
+    if (intent.kind === "restore" && op.type !== "restoreFootprint") fail(RESTORE_ONLY);
     switch (op.type) {
       case "payment":
         if (op.destination !== intent.to) fail(DESTINATION);

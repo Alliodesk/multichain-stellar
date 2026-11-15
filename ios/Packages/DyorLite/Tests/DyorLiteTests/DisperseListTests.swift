@@ -434,4 +434,26 @@ final class DisperseImportTests: XCTestCase {
         XCTAssertTrue(list.canReview(available: 100 * one))
         XCTAssertEqual(list.payouts.map(\.amount), ["20000000", "20000000", "2500000", "30000000"])
     }
+
+    /// Fails before the fix: the list let the token's own contract and the Disperse contract be paid, and whatever went
+    /// there was lost for good.
+    func testTheTokensContractAndDisperseItselfAreIssuesThatBlock() {
+        let token = StrKey.contractID([UInt8](repeating: 41, count: 32))
+        let disperse = StrKey.contractID([UInt8](repeating: 42, count: 32))
+        let friend = StrKey.accountID([UInt8](repeating: 21, count: 32))
+        var list = DisperseList()
+        list.add(address: friend, amount: 1)
+        list.add(address: token, amount: 2)
+        list.add(address: disperse, amount: 3)
+        list.add(address: token, amount: 4)
+        let issues = list.issues(lost: [token, disperse])
+        XCTAssertEqual(issues.filter { if case .lost = $0 { true } else { false } }, [.lost(address: token), .lost(address: disperse)], "each address once, in order")
+        XCTAssertTrue(issues.contains(.lost(address: token)))
+        XCTAssertTrue(DisperseList.Issue.lost(address: token).blocks)
+        XCTAssertFalse(list.canReview(lost: [token, disperse]))
+        list.remove(list.recipients[1].id)
+        list.remove(list.recipients[1].id)
+        list.remove(list.recipients[1].id)
+        XCTAssertTrue(list.canReview(lost: [token, disperse]))
+    }
 }

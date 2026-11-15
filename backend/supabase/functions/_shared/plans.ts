@@ -462,15 +462,21 @@ export async function submitStep(user: string, planId: string, stepId: string, s
     console.warn("submit: unconfirmed, settled later", redactUrls(JSON.stringify(err.detail)).slice(0, 300));
     hash = err.hash;
   }
-  if (sponsorship) await sponsorshipSent(sponsorship, hash);
-  const intent = step.intent;
-  const launches = new Set(await launchTokensAmong([...Object.keys(intent.spend ?? {}), ...Object.keys(intent.receive ?? {})]));
-  await sql()`
-    insert into lite.tx_log (hash, inner_hash, address, plan_id, step_id, kind, intent, max_fee, fee_payer, step_kind, section)
-    values (${hash}, ${step.hash}, ${user}, ${planId}, ${stepId}, ${intent.kind}, ${sql().json(intent as any)}, ${paid.toString()},
-            ${"sponsor"}, ${step.stepKind ?? null}, ${sectionOf(intent, launches)})`;
-  plan.steps[idx] = { ...step, status: "submitted", txHash: hash };
-  await savePlan(planId, plan.steps);
+  // From here the transaction is on the network, or may be: whatever the bookkeeping does, the phone gets its hash and
+  // reads the step as sent, never as failed (a dispersal's batch read as unpaid would be paid again).
+  try {
+    if (sponsorship) await sponsorshipSent(sponsorship, hash);
+    const intent = step.intent;
+    const launches = new Set(await launchTokensAmong([...Object.keys(intent.spend ?? {}), ...Object.keys(intent.receive ?? {})]));
+    await sql()`
+      insert into lite.tx_log (hash, inner_hash, address, plan_id, step_id, kind, intent, max_fee, fee_payer, step_kind, section)
+      values (${hash}, ${step.hash}, ${user}, ${planId}, ${stepId}, ${intent.kind}, ${sql().json(intent as any)}, ${paid.toString()},
+              ${"sponsor"}, ${step.stepKind ?? null}, ${sectionOf(intent, launches)})`;
+    plan.steps[idx] = { ...step, status: "submitted", txHash: hash };
+    await savePlan(planId, plan.steps);
+  } catch (err) {
+    console.error("submit: sent, bookkeeping failed", hash, redactUrls((err as Error).message ?? String(err)).slice(0, 300));
+  }
   return { hash, status: "pending" };
 }
 

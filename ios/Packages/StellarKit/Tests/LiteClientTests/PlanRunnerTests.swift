@@ -512,11 +512,18 @@ actor FakePlanBackend: PlanBackend {
     /// The signed envelope submitted for each step.
     private(set) var signed: [String: String] = [:]
 
-    init(plan: PlanView, builds: [String: PlanStep] = [:], rewrites: [String: [PlanStep]] = [:]) {
+    /// Steps whose submission answers with an error, as when the server put the transaction on the network and then
+    /// failed before answering (or the connection dropped).
+    private let lostAnswers: Set<String>
+
+    init(plan: PlanView, builds: [String: PlanStep] = [:], rewrites: [String: [PlanStep]] = [:], lostAnswers: Set<String> = []) {
         self.plan = plan
         replacements = builds
         self.rewrites = rewrites
+        self.lostAnswers = lostAnswers
     }
+
+    struct LostAnswer: Error {}
 
     func buildStep(planId: String, stepId: String) async throws -> PlanView {
         builds.append(stepId)
@@ -529,6 +536,7 @@ actor FakePlanBackend: PlanBackend {
     func submit(planId: String, stepId: String, signedXdr: String) async throws -> TxStatus {
         submitted.append(stepId)
         signed[stepId] = signedXdr
+        if lostAnswers.contains(stepId) { throw LostAnswer() }
         return TestPlan.status("hash-\(stepId)", "pending")
     }
 

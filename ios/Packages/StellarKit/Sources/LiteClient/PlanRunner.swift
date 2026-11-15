@@ -208,8 +208,10 @@ public struct PlanBindings: Equatable, Sendable {
             case let .confirmedList(list):
                 guard intent.to == nil else { throw Refusal.destination(reason: "the transaction pays an address you didn't confirm") }
                 guard intent.memo == nil else { throw Refusal.destination(reason: "the transaction carries a memo you didn't confirm") }
-                // Archived data brought back before a batch pays nobody; a plan never ends on it.
-                if intent.kind == "restore", intent.payouts == nil, intent.spend.isEmpty, (intent.calls ?? []).isEmpty {
+                // Archived data brought back before a batch pays nobody; a plan never ends on it. Only the restore itself:
+                // no other operation (a trustline would hold the user's own reserve), nothing enabled, nothing received.
+                if intent.kind == "restore", intent.payouts == nil, intent.spend.isEmpty, (intent.calls ?? []).isEmpty,
+                   intent.ops == ["restoreFootprint"], (intent.trust ?? []).isEmpty, (intent.receive ?? [:]).isEmpty {
                     if last { throw Refusal.destination(reason: "the transaction pays none of the recipients you confirmed") }
                     return
                 }
@@ -225,6 +227,14 @@ public struct PlanBindings: Equatable, Sendable {
                 }
                 paid += payouts.count
                 if last, paid != list.count { throw Refusal.destination(reason: "the transaction doesn't pay every recipient you confirmed") }
+            }
+        }
+
+        /// After a plan's last step: a confirmed list was paid to its last recipient. A plan whose steps paid fewer (or
+        /// that had none) is never reported as sent.
+        public func finish() throws {
+            if case let .confirmedList(list) = bindings.destination, paid != list.count {
+                throw Refusal.destination(reason: "the transaction doesn't pay every recipient you confirmed")
             }
         }
 
@@ -249,6 +259,11 @@ public struct PlanRunner: Sendable {
     public enum Event: Sendable, Equatable {
         case building(stepId: String, label: String)
         case signing(stepId: String, label: String)
+        /// Signed, and about to be sent: from here the step's outcome is unknown until `submitted` (the network may hold
+        /// it even when the answer to the submission is lost). `hash`: the transaction's own hash, to look it up by.
+        /// `payouts`: how many of a confirmed list's recipients the step was checked to pay, the next ones in the list's
+        /// order (`PlanBindings.Destination.confirmedList`); 0 for any other step.
+        case signed(stepId: String, hash: String, payouts: Int)
         case submitted(stepId: String, hash: String)
         case confirmed(stepId: String, hash: String)
     }
@@ -318,6 +333,8 @@ public struct PlanRunner: Sendable {
         signer: @Sendable () async throws -> any StellarHashSigner,
         onEvent: @Sendable (Event) -> Void = { _ in }
     ) async throws -> [TxStatus] {
+        // A plan with nothing to sign is never reported as sent.
+        guard !plan.steps.isEmpty else { throw Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
         var spent: [String: Int64] = [:]
         var results: [TxStatus] = []
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
@@ -362,6 +379,7 @@ public struct PlanRunner: Sendable {
                 guard let cap = limits[asset], spent[asset]! <= cap else { throw Failure.overLimit(asset: asset) }
             }
             // What it brings back and where it pays, against the user's own figures and address, not the server's.
+            let paidBefore = check.paid
             do {
                 try check.step(intent, spends: outflow.values.contains { $0 > 0 }, last: index == plan.steps.count - 1)
             } catch PlanBindings.Refusal.minimum {
@@ -377,14 +395,23 @@ public struct PlanRunner: Sendable {
             guard key.address == user else { throw Failure.refused(step: step.label, reason: "wrong signing key") }
             // A key held elsewhere (Privy) signs over the network: its signature is attached only once it verifies.
             try await envelope.sign(using: key, network: pinned.network)
+            onEvent(.signed(stepId: step.id, hash: Self.hex(envelope.hash(network: pinned.network)), payouts: check.paid - paidBefore))
             let sent = try await api.submit(planId: plan.planId, stepId: step.id, signedXdr: envelope.base64())
             onEvent(.submitted(stepId: step.id, hash: sent.hash))
             let settled = try await waitFor(sent.hash, step: step.label)
             onEvent(.confirmed(stepId: step.id, hash: sent.hash))
             results.append(settled)
         }
+        do {
+            try check.finish()
+        } catch {
+            throw Failure.destinationNotConfirmed(step: plan.steps.last?.label ?? plan.kind)
+        }
         return results
     }
+
+    /// Bytes as lowercase hex: a transaction's hash as the network names it.
+    static func hex(_ bytes: [UInt8]) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
 
     /// The same run, with the fees worked out from `plan` and the pins as it starts: an unbuilt step may then cost
     /// up to its ceiling (or the pinned cap). For callers that don't show the fees yet.

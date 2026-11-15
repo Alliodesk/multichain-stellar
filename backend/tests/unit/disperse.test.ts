@@ -421,10 +421,26 @@ Deno.test("120 payouts of XLM are three steps of 50, 50 and 20: the first built,
   assertEquals(ledger.simulations, 1, "only the first batch is simulated");
 });
 
-Deno.test("a dispersal may pay the user's own address and a contract that doesn't exist yet", async () => {
+Deno.test("a dispersal may pay the user's own address", async () => {
   seed();
-  const a = await post("/disperse", { asset: "XLM", payouts: [{ to: ME, amount: "1" }, { to: NO_CONTRACT, amount: "2" }] });
+  const a = await post("/disperse", { asset: "XLM", payouts: [{ to: ME, amount: "1" }, { to: G(24), amount: ONE.toString() }] });
   assertEquals([a.status, a.body.steps?.[0].label], [200, "Send to 2 recipients"]);
+});
+
+// Fails before the fix: the server built a dispersal paying a contract that doesn't exist, the token's own contract or
+// Disperse itself, and whatever went there was lost for good.
+Deno.test("a dispersal never pays a contract that doesn't exist, the token's own contract or Disperse itself", async () => {
+  seed();
+  const pay = (to: string, amount: string) => ({ to, amount });
+  const missing = await post("/disperse", { asset: "XLM", payouts: [pay(ME, "1"), pay(NO_CONTRACT, "2")] });
+  assertEquals(refused(missing), [409, "recipient_no_contract"]);
+  assertEquals(missing.body.error.detail.recipients, [NO_CONTRACT]);
+  const itself = await post("/disperse", { asset: "XLM", payouts: [pay(ME, "1"), pay(DISPERSE, "2")] });
+  assertEquals(refused(itself), [400, "recipient_lost"]);
+  assertEquals(itself.body.error.detail.recipients, [DISPERSE]);
+  const token = await post("/disperse", { asset: "XLM", payouts: [pay(XLM.contract, "2")] });
+  assertEquals(refused(token), [400, "recipient_lost"]);
+  assertEquals(token.body.error.message, "XLM sent to the token's own contract or to Disperse itself can never come back. Remove that recipient.");
 });
 
 Deno.test("refused before anything is built: what a recipient can't receive, named with the recipients", async () => {
@@ -447,12 +463,13 @@ Deno.test("refused before anything is built: what a recipient can't receive, nam
   assertEquals(refused(noTrust), [409, "recipient_no_trust"]);
   assertEquals(noTrust.body.error.detail, { asset: "USDC", assetCode: "USDC", recipients: [NO_TRUST], count: 1 });
   assertEquals(noTrust.body.error.message, "A recipient hasn't enabled USDC, so it can't receive it.");
-  assertEquals((await post("/disperse", { asset: "USDC", payouts: [pay(NO_CONTRACT, 5n)] })).status, 200);
+  // A contract that doesn't exist can't send anything back, whatever the asset.
+  assertEquals(refused(await post("/disperse", { asset: "USDC", payouts: [pay(NO_CONTRACT, 5n)] })), [409, "recipient_no_contract"]);
   // An M… address, as in a send.
   const muxed = new MuxedAccount(new Account(TRUSTS, "0"), "7").accountId();
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [pay(muxed, ONE)] })), [400, "muxed_unsupported"]);
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [pay("nope", ONE)] })), [400, "bad_address"]);
-  assertEquals(ledger.simulations, 2, "only the two plans that were answered were built");
+  assertEquals(ledger.simulations, 1, "only the plan that was answered was built");
 });
 
 Deno.test("refused before anything is built: amounts that aren't positive whole numbers, an empty or over-long list", async () => {

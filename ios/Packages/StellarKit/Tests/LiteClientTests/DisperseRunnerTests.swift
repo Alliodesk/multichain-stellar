@@ -13,12 +13,14 @@ final class DisperseRunnerTests: XCTestCase {
     /// Runs `steps` as a plan whose first step is built for the review and whose later ones the server builds during the
     /// run, on the first vector's clock and pins.
     @discardableResult
-    private func run(_ steps: [SharedVectors.Vector], bindings: PlanBindings, limits: [String: Int64]? = nil, signed: SignCount = SignCount()) async throws -> [TxStatus] {
+    private func run(_ steps: [SharedVectors.Vector], bindings: PlanBindings, limits: [String: Int64]? = nil, signed: SignCount = SignCount(),
+                     lostAnswers: Set<String> = [], events: Events = Events()) async throws -> [TxStatus] {
         let first = try XCTUnwrap(steps.first)
         let built = steps.enumerated().map { i, v in TestPlan.step("s\(i + 1)", v.name, xdr: v.envelope, intent: v.intent, maxFee: "100") }
         let plan = TestPlan.view(built.enumerated().map { i, step in i == 0 ? step : TestPlan.step(step.id, step.label, maxFee: "100") })
         let later = Dictionary(uniqueKeysWithValues: built.dropFirst().map { ($0.id, $0) })
-        var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: later), user: first.user, pinned: first.pinned, inspector: NoLaunchTokens())
+        var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: later, lostAnswers: lostAnswers), user: first.user, pinned: first.pinned,
+                                inspector: NoLaunchTokens())
         let now = first.now
         runner.now = { Date(timeIntervalSince1970: now) }
         let key = try SharedVectors.user()
@@ -27,7 +29,99 @@ final class DisperseRunnerTests: XCTestCase {
         return try await runner.run(plan, limits: limits ?? total, bindings: bindings, fees: try PlanFees(plan: plan, pinned: first.pinned), signer: {
             signed.add()
             return key
-        })
+        }, onEvent: { events.add($0) })
+    }
+
+    /// The run's events, in order.
+    final class Events: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [PlanRunner.Event] = []
+        var all: [PlanRunner.Event] { lock.withLock { list } }
+        func add(_ event: PlanRunner.Event) { lock.withLock { list.append(event) } }
+    }
+
+    // MARK: - What a run reports (findings 2, 3, 6)
+
+    /// Each signed step says how many of the list's recipients it was checked to pay, before it is sent: what the result
+    /// splits the list by, whatever size the server cut the batches to.
+    func testEachSignedStepSaysHowManyRecipientsItPays() async throws {
+        let first = try vector("disperse ok")
+        let second = try vector("disperse to the same address twice ok")
+        let events = Events()
+        try await run([first, second], bindings: PlanBindings(destination: .confirmedList(list(first, second))), events: events)
+        let signed = events.all.compactMap { event -> (String, Int)? in
+            if case let .signed(id, hash, payouts) = event {
+                XCTAssertEqual(hash.count, 64, "the transaction's own hash")
+                return (id, payouts)
+            }
+            return nil
+        }
+        XCTAssertEqual(signed.map(\.0), ["s1", "s2"])
+        XCTAssertEqual(signed.map(\.1), [3, 2])
+        // Signed comes after signing and before the submission's answer.
+        let kinds = events.all.filter { if case .building = $0 { false } else { true } }.map { event -> String in
+            switch event {
+            case .building: "building"
+            case .signing: "signing"
+            case .signed: "signed"
+            case .submitted: "submitted"
+            case .confirmed: "confirmed"
+            }
+        }
+        XCTAssertEqual(kinds, ["signing", "signed", "submitted", "confirmed", "signing", "signed", "submitted", "confirmed"])
+    }
+
+    /// Fails before the fix: a step signed but whose submission's answer was lost left no event at all, so its batch
+    /// read as never sent and went back into the list.
+    func testAStepWhoseSubmissionAnswerIsLostWasStillSigned() async throws {
+        let first = try vector("disperse ok")
+        let second = try vector("disperse to the same address twice ok")
+        let events = Events()
+        do {
+            try await run([first, second], bindings: PlanBindings(destination: .confirmedList(list(first, second))), lostAnswers: ["s2"], events: events)
+            XCTFail("a lost answer read as sent")
+        } catch is FakePlanBackend.LostAnswer {}
+        let last = try XCTUnwrap(events.all.last)
+        guard case let .signed(id, _, payouts) = last else { return XCTFail("the last event is \(last)") }
+        XCTAssertEqual([id, String(payouts)], ["s2", "2"], "signed, its outcome unknown")
+    }
+
+    func testAnEmptyPlanIsNeverReportedAsSent() async throws {
+        let v = try vector("disperse ok")
+        let plan = TestPlan.view([])
+        var runner = PlanRunner(api: FakePlanBackend(plan: plan), user: v.user, pinned: v.pinned, inspector: NoLaunchTokens())
+        let now = v.now
+        runner.now = { Date(timeIntervalSince1970: now) }
+        let key = try SharedVectors.user()
+        do {
+            try await runner.run(plan, limits: [:], bindings: PlanBindings(destination: .confirmedList(list(v))), fees: try PlanFees(plan: plan, pinned: v.pinned),
+                                 signer: { key })
+            XCTFail("a plan with no step settled")
+        } catch let f as PlanRunner.Failure {
+            guard case .refused = f else { return XCTFail("\(f)") }
+        }
+        // A list the steps paid only part of is never finished.
+        var check = PlanBindings.Check(PlanBindings(destination: .confirmedList(list(v))), user: v.user, pinned: v.pinned)
+        XCTAssertThrowsError(try check.finish())
+        try check.step(v.intent, spends: true, last: true)
+        XCTAssertNoThrow(try check.finish())
+    }
+
+    /// Fails before the fix: a restore step whose intent lists a trustline passed the list's check, so a fee-0
+    /// `changeTrust` of the server's choosing was signed and held the user's own reserve.
+    func testARestoreStepThatDoesAnythingElseIsRefused() throws {
+        let v = try vector("disperse ok")
+        let bindings = PlanBindings(destination: .confirmedList(list(v)))
+        let spam = Intent(kind: "restore", summary: "", spend: [:], ops: ["changeTrust"], trust: ["SPAM:\(v.sponsor)"])
+        let both = Intent(kind: "restore", summary: "", spend: [:], ops: ["restoreFootprint", "changeTrust"], trust: ["SPAM:\(v.sponsor)"])
+        let receiving = Intent(kind: "restore", summary: "", spend: [:], receive: ["C": "1"], ops: ["restoreFootprint"])
+        for intent in [spam, both, receiving] {
+            var check = PlanBindings.Check(bindings, user: v.user, pinned: v.pinned)
+            XCTAssertThrowsError(try check.step(intent, spends: false, last: false), "\(intent.ops ?? [])")
+        }
+        // The shared vector: the verifiers refuse a restore that enables a trustline, whatever its intent lists.
+        let vector = try self.vector("restore that enables a trustline")
+        XCTAssertFalse(vector.expect.ok)
     }
 
     private func list(_ vectors: SharedVectors.Vector...) -> [Intent.Payout] { vectors.flatMap { $0.intent.payouts ?? [] } }
