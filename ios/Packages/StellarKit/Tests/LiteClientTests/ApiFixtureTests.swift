@@ -174,7 +174,6 @@ final class ApiFixtureTests: XCTestCase {
 
         let account = try ApiFixtures.decode("account", as: AccountView.self)
         XCTAssertEqual(account.view, "owner")
-        XCTAssertEqual(account.firstFunding?.starterSwap, "unavailable")
         XCTAssertEqual(account.xlm?.spendable, "99985000000")
         XCTAssertEqual(account.xlm?.reserves.subentries, 1)
         XCTAssertEqual(account.firstFunding?.faucet?.claimed, false)
@@ -190,9 +189,10 @@ final class ApiFixtureTests: XCTestCase {
         XCTAssertEqual(send.steps[0].intent?.to, send.steps[0].intent?.display?["to"]?.text)
         XCTAssertEqual(send.steps[0].intent?.memo, Intent.Memo(type: "text", value: "invoice 42"))
         let plan = try ApiFixtures.decode("plan", as: PlanView.self)
-        XCTAssertEqual(plan.fees?.newReserves, 1)
+        XCTAssertEqual(plan.fees?.newReserves, 0)
+        XCTAssertEqual(plan.steps.map(\.sponsorReason), ["network_fee", "network_fee"])
         XCTAssertEqual(plan.steps.map(\.stepKind), ["trust", "swap_soroswap"])
-        XCTAssertEqual(plan.steps.map(\.reserveDelta), [1, 0])
+        XCTAssertEqual(plan.steps.map(\.reserveDelta), [0, 0])
         let oldPlan = try ApiFixtures.decode("plan.legacy", as: PlanView.self)
         XCTAssertNil(oldPlan.fees)
         XCTAssertNil(oldPlan.steps[0].maxFee)
@@ -203,7 +203,6 @@ final class ApiFixtureTests: XCTestCase {
 
         let quote = try ApiFixtures.decode("swap-quote", as: SwapQuote.self)
         XCTAssertEqual(quote.routes?.filter(\.best).map(\.venue), ["soroswap"])
-        XCTAssertEqual(quote.starterSwap?.eligible, false)
         XCTAssertNil(try ApiFixtures.decode("swap-quote.legacy", as: SwapQuote.self).routes)
 
         let board = try ApiFixtures.decode("launches", as: StellarLaunchBoard.self)
@@ -298,7 +297,6 @@ final class ApiFixtureTests: XCTestCase {
         XCTAssertEqual(account.view, "public")
         XCTAssertEqual(account.xlm?.spendable, "99985000000")
         XCTAssertEqual(account.firstFunding?.needsXlm, false)
-        XCTAssertNil(account.firstFunding?.starterSwap)
         XCTAssertNil(account.firstFunding?.faucet?.claimed)
         XCTAssertEqual(account.firstFunding?.faucet?.amount, "10000")
 

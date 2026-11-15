@@ -368,15 +368,17 @@ final class LiteStoreTests: XCTestCase {
 
     // MARK: - Max
 
-    func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
+    func testMaxOfXLMKeepsTheMinimumBalanceAndNothingForAFee() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
         await store.refreshAccount()
         await store.refreshFees()
-        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable; a Soroswap swap's estimate 0.05 XLM, kept with a quarter more.
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), 99_984_375_000)
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), 99_984_375_000 - 5_000_000)
+        // §4.5: 10,000 XLM, one subentry of the account's own: 9,998.5 spendable, and Max is all of it. DyorHQ pays the
+        // step's fee and sponsors a new trustline's reserve, so neither comes off (DESIGN-stellar-native §2.4).
+        XCTAssertEqual(store.maxAmount(asset: "XLM"), 99_985_000_000)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), 99_985_000_000)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), 99_985_000_000)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), 99_985_000_000)
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "swap_soroswap"), 52_300_000, "any other asset: its whole balance")
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), 99_985_000_000 - 625_000, "an estimate the server didn't send: the default")
     }
 
     // MARK: - History parts

@@ -51,13 +51,10 @@ public struct LiteConfig: Codable, Equatable, Sendable {
 
     /// The network fee policy, in stroops. Informational: the caps the phone enforces are pinned in the app.
     public struct Fees: Codable, Equatable, Sendable {
-        /// "user": users pay their own network fees in XLM.
+        /// "sponsor": DyorHQ pays every network fee. The phone believes it only of a transaction it decoded.
         public let payer: String
         public let maxFee: String
         public let maxInclusionPerOp: String
-        public let starterInnerFeeMax: String
-        /// Whether DyorHQ offers the one sponsored starter swap into XLM on this network (mainnet only).
-        public let starterSwap: Bool
         /// The add-funds card shows while spendable XLM is below this.
         public let fundingFloor: String
     }
@@ -202,11 +199,11 @@ public struct PlanStep: Codable, Equatable, Sendable, Identifiable {
     /// The most the step may cost in stroops: a built step's `tx.fee`, an unbuilt step's ceiling. The server's figure,
     /// for display; a built transaction's own fee is the one that counts.
     public let maxFee: String?
-    /// "user" or "sponsor": the server's word, for display.
+    /// "sponsor" (or "user", in a plan made before DyorHQ paid every fee): the server's word, for display.
     public let feePayer: String?
-    /// "setup" or "starter_swap", when `feePayer` is "sponsor".
+    /// "setup" or "network_fee", when `feePayer` is "sponsor".
     public let sponsorReason: String?
-    /// New base reserves the step holds back (a trustline is 1).
+    /// New base reserves the step holds back on the user's own balance (0: DyorHQ sponsors a trustline's).
     public let reserveDelta: Int?
 }
 
@@ -270,12 +267,6 @@ public struct SwapRoute: Codable, Equatable, Sendable {
 }
 
 public struct SwapQuote: Codable, Equatable, Sendable {
-    /// Whether DyorHQ would pay this swap's network fee (mainnet's one starter swap into XLM), and why not.
-    public struct StarterSwap: Codable, Equatable, Sendable {
-        public let eligible: Bool
-        public let reason: String?
-    }
-
     public let quoteId: String
     public let sell: String
     public let buy: String
@@ -288,7 +279,6 @@ public struct SwapQuote: Codable, Equatable, Sendable {
     public let routes: [StellarQuoteRoute]?
     /// Asset ids the user must enable before receiving the output.
     public let needsEnable: [String]?
-    public let starterSwap: StarterSwap?
 }
 
 public struct EarnMarket: Codable, Equatable, Sendable, Identifiable {
