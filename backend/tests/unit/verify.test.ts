@@ -29,7 +29,7 @@ const XLM = Asset.native().contractId(PASS);
 const USDC_ASSET = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 const USDC = USDC_ASSET.contractId(PASS);
 const EVIL = "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526";
-const FEES: FeeCaps = { maxFee: 30_000_000n, maxInclusionPerOp: 200_000n, starterInnerFeeMax: 1_000_000n };
+const FEES: FeeCaps = { maxFee: 30_000_000n, maxInclusionPerOp: 200_000n };
 
 const ctx = { user, sponsor, passphrase: PASS, allowedContracts: new Set([ROUTER, XLM, USDC]), feePolicy: FEES, monadDomain: 15, launchTokenWasmHash: "" };
 
@@ -45,7 +45,7 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; starterInnerFeeMax: string };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string };
   v2: (V2PinSource & { maxLaunchFeeStroops: string }) | null;
   runtime: Record<string, string>;
   now: number;
@@ -66,7 +66,7 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     passphrase: PASS,
     allowedContracts: new Set([...v.allowed, ...v.launchTokens]),
     now: v.now,
-    feePolicy: { maxFee: BigInt(v.feePolicy.maxFee), maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp), starterInnerFeeMax: BigInt(v.feePolicy.starterInnerFeeMax) },
+    feePolicy: { maxFee: BigInt(v.feePolicy.maxFee), maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp) },
     launchTokenWasmHash: v.launchTokenWasmHash,
     monadDomain: v.monadDomain,
     v2: v.v2 ? v2Pins(v.v2, BigInt(v.v2.maxLaunchFeeStroops)) : null,
@@ -115,8 +115,19 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
     ["restore with a footprint outside the allowlist", "the restore touches data outside the allowlist"],
   ];
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
-  for (const name of ["classic fee at the cap ok", "activate ok", "user-paid trust ok", "restore ok"]) assertEquals(byName.get(name)?.ok, true, name);
-  assertEquals(byName.get("starter step with an inner fee above the cap")?.step, { ok: false, reason: "the sponsored step's network fee is above the limit" });
+  for (const name of ["classic fee at the cap ok", "activate ok", "user-paid trust ok", "sponsored trust ok", "restore ok"]) assertEquals(byName.get(name)?.ok, true, name);
+  // Who pays is read from the transaction (DESIGN-stellar-native §2.4): a fee of 0 is DyorHQ's, whatever the step says;
+  // a step marked as sponsored that declares a fee is refused.
+  assertEquals(byName.get("sponsored payment with a fee of 0"), { ok: true, outflow: { [XLM]: "10000000" }, step: { ok: true, payer: "network_fee" } });
+  assertEquals(byName.get("sponsored contract call with a fee of 0")?.step, { ok: true, payer: "network_fee" });
+  assertEquals(byName.get("a fee of 0 the server calls the user's")?.step, { ok: true, payer: "network_fee" });
+  assertEquals(byName.get("sponsored step that declares a fee")?.step, { ok: false, reason: "the sponsored step's network fee is not zero" });
+  assertEquals(byName.get("sponsored step that declares one stroop")?.step, { ok: false, reason: "the sponsored step's network fee is not zero" });
+  assertEquals(byName.get("setup flag on a user's transaction")?.step, { ok: false, reason: "the sponsored step's network fee is not zero" });
+  assertEquals(byName.get("sponsored contract call with a resource fee above the cap")?.reason, "the resource fee is out of range");
+  assertEquals(byName.get("sponsored contract call with a resource fee at the cap")?.ok, true);
+  assertEquals(byName.get("sponsor creates an account in a trust")?.reason, "the sponsor account runs an unexpected operation");
+  assertEquals(byName.get("trust sponsoring another account")?.reason, "unexpected sponsorship");
 });
 
 Deno.test("the vectors cover v2's bindings (§20.4), with the verdict each gives", () => {
@@ -434,14 +445,19 @@ Deno.test("memo: the one the user confirmed, or none", () => {
   assertThrows(() => verifyTransaction(tx([pay], user, 300, Memo.id("12345")), { ...intent, memo: { type: "id", value: "012345" } }, ctx), VerifyError, "memo");
 });
 
-Deno.test("who pays: setup only from the sponsor in an activation, a starter swap within its cap", () => {
+Deno.test("who pays: setup only from the sponsor in an activation; DyorHQ for a fee of 0, and only then", () => {
   const pay = Operation.payment({ destination: friend, asset: Asset.native(), amount: "1" });
   const intent: Intent = { kind: "swap", summary: "", spend: {}, ops: ["payment"], to: friend };
-  const starter = { feePayer: "sponsor", sponsorReason: "starter_swap" };
-  assertEquals(verifyFeePayer(withFee(tx([pay]), 1_000_000), intent, starter, ctx), "starter_swap");
-  assertThrows(() => verifyFeePayer(withFee(tx([pay]), 1_000_001), intent, starter, ctx), VerifyError, "sponsored step");
+  const sponsored = { feePayer: "sponsor", sponsorReason: "network_fee" };
+  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, sponsored, ctx), "network_fee");
+  // Read from the transaction, not from the step's word.
+  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, { feePayer: "user" }, ctx), "network_fee");
+  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, {}, ctx), "network_fee");
+  for (const fee of [1, 100, 1_000_000]) {
+    assertThrows(() => verifyFeePayer(withFee(tx([pay]), fee), intent, sponsored, ctx), VerifyError, "the sponsored step's network fee is not zero");
+  }
   assertEquals(verifyFeePayer(tx([pay]), intent, { feePayer: "user" }, ctx), "user");
-  assertEquals(verifyFeePayer(tx([pay]), { ...intent, kind: "activate" }, { feePayer: "sponsor", sponsorReason: "setup" }, ctx), "user");
+  assertThrows(() => verifyFeePayer(tx([pay]), { ...intent, kind: "activate" }, { feePayer: "sponsor", sponsorReason: "setup" }, ctx), VerifyError, "not zero");
   assertEquals(verifyFeePayer(tx([pay], sponsor), { ...intent, kind: "activate" }, {}, ctx), "setup");
   assert(vectors.some((v) => v.step));
 });

@@ -1,9 +1,10 @@
 // The transaction verifier. The phone runs the same rules (StellarKit/TxVerifier.swift) before it signs anything,
 // and the API runs this copy on every step it builds, so a builder bug is caught before a user ever sees it.
 //
-// Rules (docs/DESIGN-stellar-parity.md §4.4, §4.9, §5.2): the right network and source; short time bounds; the fee
-// caps; the memo the user confirmed; only the operation types the intent names; the sponsor only in an account
-// activation; payments and new accounts only to the address the user confirmed; contract calls only to allowlisted
+// Rules (docs/DESIGN-stellar-parity.md §4.4, §4.9, §5.2; docs/DESIGN-stellar-native.md §2.4): the right network and
+// source; short time bounds; the fee caps, or a fee of 0 (a step DyorHQ's fee-bump pays); the memo the user confirmed;
+// only the operation types the intent names; the sponsor only in an account activation and as the sponsor of a
+// trustline's reserve; payments and new accounts only to the address the user confirmed; contract calls only to allowlisted
 // contracts and functions, each bound by its call rule; Soroban auth only through the source account, of the call itself
 // only, with nothing beneath it but spends of the user's own tokens; a positive minimum wherever a trade encodes one;
 // restores only as their own intent, of allowlisted data; and the user's total outflow per asset (classic payments +
@@ -54,11 +55,10 @@ export interface Intent {
   memo?: { type: "text" | "id" | "hash"; value: string };
 }
 
-/** The network's fee caps, in stroops (networks.ts FeePolicy; the app pins the same three values). */
+/** The network's fee caps, in stroops (networks.ts FeePolicy; the app pins the same two values). */
 export interface FeeCaps {
   maxFee: bigint;
   maxInclusionPerOp: bigint;
-  starterInnerFeeMax: bigint;
 }
 
 /** v2's pins (DESIGN-stellar-contracts-v2 §20.1): the live generation's singletons, the WASM hashes of the contracts
@@ -693,10 +693,17 @@ function rulesFor(contract: string, v2: V2Pins | null): Record<string, CallRule>
   return CALL_RULES;
 }
 
-/** The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. */
+/** The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. A fee of 0
+ *  is a step DyorHQ pays (DESIGN-stellar-native §2.4): the network takes it only inside a fee-bump, whose source pays,
+ *  so it can't cost its signer anything; the resource fee its payer is asked for still fits the cap. */
 function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps) {
   const fee = BigInt(tx.fee);
   const ops = BigInt(tx.operations.length);
+  if (fee === 0n) {
+    const resourceFee = soroban ? BigInt(soroban.resourceFee().toString()) : 0n;
+    if (resourceFee < 0n || resourceFee > policy.maxFee) fail("the resource fee is out of range");
+    return;
+  }
   if (fee > policy.maxFee) fail("the network fee is above the limit");
   if (soroban) {
     const resourceFee = BigInt(soroban.resourceFee().toString());
@@ -838,9 +845,11 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     const opSource: string = op.source ?? tx.source;
     if (opSource !== ctx.user && opSource !== ctx.sponsor) fail("an operation runs from a third account");
     if (opSource === ctx.sponsor) {
-      // DyorHQ pays only an account's setup (§4.3): anywhere else, the sponsor in a transaction is refused.
-      if (intent.kind !== "activate") fail("the sponsor appears outside account activation");
-      if (!["beginSponsoringFutureReserves", "createAccount"].includes(op.type)) fail("the sponsor account runs an unexpected operation");
+      // The sponsor acts in an account's setup (it creates the account and sponsors its reserves) and in a trustline
+      // (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
+      if (intent.kind !== "activate" && intent.kind !== "trust") fail("the sponsor appears outside account activation");
+      const sponsorOps = intent.kind === "activate" ? ["beginSponsoringFutureReserves", "createAccount"] : ["beginSponsoringFutureReserves"];
+      if (!sponsorOps.includes(op.type)) fail("the sponsor account runs an unexpected operation");
     }
     if (op.type !== "invokeHostFunction" && !allowedOps.has(op.type)) fail(`operation ${op.type} is not part of this action`);
     switch (op.type) {
@@ -967,19 +976,19 @@ export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, 
   return by !== null && maker.is !== "" && by === maker.is ? hash : null;
 }
 
-/** Who pays a step's network fee, as the phone can check it (§4.3): DyorHQ for an activation whose source is the
- *  sponsor ("setup"), or for a step marked as the starter swap whose own fee is within starterInnerFeeMax
- *  ("starter_swap"); the user otherwise. A step the server marks as sponsored never declares more than
- *  starterInnerFeeMax, so a server that claims to pay and doesn't can charge the user at most that. */
+/** Who pays a step's network fee, read from the transaction itself, never from the server's word
+ *  (DESIGN-stellar-native §2.4): DyorHQ for an activation whose source is the sponsor ("setup"), and for a transaction
+ *  whose own fee is 0 ("network_fee"), which the network takes only inside a fee-bump that pays for it; the user
+ *  otherwise. A step the server marks as sponsored must be one of the two: a server that claims to pay and doesn't is
+ *  refused. */
 export function verifyFeePayer(
   tx: Transaction,
   intent: Intent | undefined,
   step: { feePayer?: string | null; sponsorReason?: string | null },
-  ctx: Pick<VerifyContext, "sponsor" | "feePolicy">,
-): "user" | "setup" | "starter_swap" {
+  ctx: Pick<VerifyContext, "sponsor">,
+): "user" | "setup" | "network_fee" {
   if (tx.source === ctx.sponsor && intent?.kind === "activate") return "setup";
-  if (step.feePayer !== "sponsor") return "user";
-  const policy = ctx.feePolicy ?? env.network.feePolicy;
-  if (BigInt(tx.fee) > policy.starterInnerFeeMax) fail("the sponsored step's network fee is above the limit");
-  return step.sponsorReason === "starter_swap" ? "starter_swap" : "user";
+  if (BigInt(tx.fee) === 0n) return "network_fee";
+  if (step.feePayer === "sponsor") fail("the sponsored step's network fee is not zero");
+  return "user";
 }

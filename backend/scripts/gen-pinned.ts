@@ -88,9 +88,7 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     "        roles: [",
     roles,
     "        ],",
-    `        feePolicy: FeePolicy(maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${
-      grouped(fees.maxInclusionPerOp)
-    }, starterInnerFeeMax: ${grouped(fees.starterInnerFeeMax)}),`,
+    `        feePolicy: FeePolicy(maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${grouped(fees.maxInclusionPerOp)}),`,
     `        rpcURL: URL(string: "${net.phoneRpcUrl}")!${v2 ? "," : ""}`,
   ];
   if (v2) {

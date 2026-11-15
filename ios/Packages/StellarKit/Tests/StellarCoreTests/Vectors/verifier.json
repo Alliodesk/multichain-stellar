@@ -41,8 +41,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -147,8 +146,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -251,8 +249,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -355,8 +352,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -459,8 +455,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -563,8 +558,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -667,8 +661,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -771,8 +764,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -875,8 +867,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -971,8 +962,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1070,8 +1060,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1171,8 +1160,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1270,8 +1258,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1371,8 +1358,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1474,8 +1460,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1575,8 +1560,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1674,8 +1658,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1775,8 +1758,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1874,8 +1856,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -1975,8 +1956,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2074,8 +2054,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2181,8 +2160,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2287,8 +2265,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2391,8 +2368,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2495,8 +2471,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2597,8 +2572,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2710,8 +2684,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2776,8 +2749,8 @@
   }
  },
  {
-  "name": "sponsor outside activation",
-  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAASwAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "name": "sponsored trust ok",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
   "intent": {
    "kind": "trust",
    "summary": "",
@@ -2814,8 +2787,117 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "network_fee"
+  },
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": true,
+    "payer": "network_fee"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "sponsor outside activation",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAASwAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAQAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAABEAAAAAAAAAAA==",
+  "intent": {
+   "kind": "payment",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "payment",
+    "endSponsoringFutureReserves"
+   ],
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -2870,6 +2952,210 @@
    "maxTime": 1800000300,
    "ops": [
     "beginSponsoringFutureReserves",
+    "payment",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "sponsor creates an account in a trust",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAASwAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iwAAAAAAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAAAAAAAAAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAEQAAAAAAAAAA",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "createAccount",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "expect": {
+   "ok": false,
+   "reason": "the sponsor account runs an unexpected operation"
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 300,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "createAccount",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "trust sponsoring another account",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAASwAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAAD9FyQ4WqDHW2T7eM1gL6HZkf3r92sTxY7XAurINen2GAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "expect": {
+   "ok": false,
+   "reason": "unexpected sponsorship"
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 300,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
     "changeTrust",
     "endSponsoringFutureReserves"
    ],
@@ -2916,8 +3202,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3016,8 +3301,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3123,8 +3407,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3222,8 +3505,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3321,8 +3603,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3420,8 +3701,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3518,8 +3798,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3617,8 +3896,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3720,8 +3998,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3828,8 +4105,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -3936,8 +4212,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4044,8 +4319,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4150,8 +4424,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4252,8 +4525,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4358,8 +4630,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4460,8 +4731,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4564,8 +4834,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4668,8 +4937,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4772,8 +5040,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4873,8 +5140,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -4979,8 +5245,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5083,8 +5348,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5187,8 +5451,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5291,8 +5554,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5394,8 +5656,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5498,8 +5759,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5604,8 +5864,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5708,8 +5967,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5812,8 +6070,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -5918,8 +6175,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6022,8 +6278,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6126,8 +6381,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6232,8 +6486,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6331,8 +6584,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": null,
   "runtime": {},
@@ -6391,8 +6643,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6490,8 +6741,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6589,8 +6839,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6693,8 +6942,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6794,8 +7042,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6897,8 +7144,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -6999,8 +7245,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7103,8 +7348,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7205,8 +7449,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7306,8 +7549,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7409,8 +7651,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7510,8 +7751,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7613,8 +7853,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7712,8 +7951,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": null,
   "runtime": {},
@@ -7772,8 +8010,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7871,8 +8108,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -7973,8 +8209,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": null,
   "runtime": {},
@@ -8036,8 +8271,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": null,
   "runtime": {},
@@ -8099,8 +8333,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8197,8 +8430,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8293,8 +8525,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8389,8 +8620,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8485,8 +8715,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8589,8 +8818,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8654,13 +8882,13 @@
   }
  },
  {
-  "name": "starter step within the cap",
-  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAPQkAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAYAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAAAAAAEAAAAAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8oAAAAAAAAAAACYloAAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAAAAAAEAAAAAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8oAAAAAAAAAAACYloAAAAAAAAAAAA==",
+  "name": "sponsored payment with a fee of 0",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAAA",
   "intent": {
    "kind": "payment",
    "summary": "",
    "spend": {
-    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "60000000"
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
    },
    "ops": [
     "payment"
@@ -8690,8 +8918,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8737,29 +8964,24 @@
   "now": 1800000000,
   "step": {
    "feePayer": "sponsor",
-   "sponsorReason": "starter_swap"
+   "sponsorReason": "network_fee"
   },
   "expect": {
    "ok": true,
    "outflow": {
-    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "60000000"
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
    },
    "step": {
     "ok": true,
-    "payer": "starter_swap"
+    "payer": "network_fee"
    }
   },
   "decoded": {
    "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
-   "fee": 1000000,
+   "fee": 0,
    "seq": "42",
    "maxTime": 1800000300,
    "ops": [
-    "payment",
-    "payment",
-    "payment",
-    "payment",
-    "payment",
     "payment"
    ],
    "resourceFee": null,
@@ -8768,13 +8990,13 @@
   }
  },
  {
-  "name": "starter step with an inner fee above the cap",
-  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAPQkEAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAYAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAAAAAAEAAAAAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8oAAAAAAAAAAACYloAAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAAAAAAEAAAAAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8oAAAAAAAAAAACYloAAAAAAAAAAAA==",
+  "name": "sponsored step that declares a fee",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAGQAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAAA",
   "intent": {
    "kind": "payment",
    "summary": "",
    "spend": {
-    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "60000000"
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
    },
    "ops": [
     "payment"
@@ -8804,8 +9026,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8851,29 +9072,577 @@
   "now": 1800000000,
   "step": {
    "feePayer": "sponsor",
-   "sponsorReason": "starter_swap"
+   "sponsorReason": "network_fee"
   },
   "expect": {
    "ok": true,
    "outflow": {
-    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "60000000"
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
    },
    "step": {
     "ok": false,
-    "reason": "the sponsored step's network fee is above the limit"
+    "reason": "the sponsored step's network fee is not zero"
    }
   },
   "decoded": {
    "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
-   "fee": 1000001,
+   "fee": 100,
    "seq": "42",
    "maxTime": 1800000300,
    "ops": [
-    "payment",
-    "payment",
-    "payment",
-    "payment",
-    "payment",
+    "payment"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  }
+ },
+ {
+  "name": "sponsored step that declares one stroop",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAAA",
+  "intent": {
+   "kind": "payment",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "ops": [
+    "payment"
+   ],
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "network_fee"
+  },
+  "expect": {
+   "ok": true,
+   "outflow": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "step": {
+    "ok": false,
+    "reason": "the sponsored step's network fee is not zero"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 1,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "payment"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  }
+ },
+ {
+  "name": "sponsored contract call with a fee of 0",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABk0H3oDet04EdXGrVAJ2w39ubIaDl2zZoqOn3a9ymck8AAAAcc3dhcF9leGFjdF90b2tlbnNfZm9yX3Rva2VucwAAAAUAAAAKAAAAAAAAAAAAAAAAAAAAZAAAAAoAAAAAAAAAAAAAAAAAAAABAAAAEAAAAAEAAAACAAAAEgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAABIAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAASAAAAAAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAUAAAAAAAAACQAAAAEAAAAAAAAAAAAAAAGTQfegN63TgR1catUAnbDf25shoOXbNmio6fdr3KZyTwAAABxzd2FwX2V4YWN0X3Rva2Vuc19mb3JfdG9rZW5zAAAABQAAAAoAAAAAAAAAAAAAAAAAAABkAAAACgAAAAAAAAAAAAAAAAAAAAEAAAAQAAAAAQAAAAIAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABIAAAAAAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABQAAAAAAAAAJAAAAAQAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAASAAAAAZNB96A3rdOBHVxq1QCdsN/bmyGg5ds2aKjp92vcpnJPAAAACgAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB6EgAAAAAA==",
+  "intent": {
+   "kind": "swap",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "100"
+   },
+   "receive": {
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA": "1"
+   },
+   "calls": [
+    {
+     "contract": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+     "fn": "swap_exact_tokens_for_tokens"
+    }
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "network_fee"
+  },
+  "expect": {
+   "ok": true,
+   "outflow": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "100"
+   },
+   "step": {
+    "ok": true,
+    "payer": "network_fee"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "invokeHostFunction"
+   ],
+   "resourceFee": "500000",
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "sponsored contract call with a resource fee at the cap",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABk0H3oDet04EdXGrVAJ2w39ubIaDl2zZoqOn3a9ymck8AAAAcc3dhcF9leGFjdF90b2tlbnNfZm9yX3Rva2VucwAAAAUAAAAKAAAAAAAAAAAAAAAAAAAAZAAAAAoAAAAAAAAAAAAAAAAAAAABAAAAEAAAAAEAAAACAAAAEgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAABIAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAASAAAAAAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAUAAAAAAAAACQAAAAEAAAAAAAAAAAAAAAGTQfegN63TgR1catUAnbDf25shoOXbNmio6fdr3KZyTwAAABxzd2FwX2V4YWN0X3Rva2Vuc19mb3JfdG9rZW5zAAAABQAAAAoAAAAAAAAAAAAAAAAAAABkAAAACgAAAAAAAAAAAAAAAAAAAAEAAAAQAAAAAQAAAAIAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABIAAAAAAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABQAAAAAAAAAJAAAAAQAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAASAAAAAZNB96A3rdOBHVxq1QCdsN/bmyGg5ds2aKjp92vcpnJPAAAACgAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABycOAAAAAAA==",
+  "intent": {
+   "kind": "swap",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "100"
+   },
+   "receive": {
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA": "1"
+   },
+   "calls": [
+    {
+     "contract": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+     "fn": "swap_exact_tokens_for_tokens"
+    }
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "network_fee"
+  },
+  "expect": {
+   "ok": true,
+   "outflow": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "100"
+   },
+   "step": {
+    "ok": true,
+    "payer": "network_fee"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "invokeHostFunction"
+   ],
+   "resourceFee": "30000000",
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "sponsored contract call with a resource fee above the cap",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABk0H3oDet04EdXGrVAJ2w39ubIaDl2zZoqOn3a9ymck8AAAAcc3dhcF9leGFjdF90b2tlbnNfZm9yX3Rva2VucwAAAAUAAAAKAAAAAAAAAAAAAAAAAAAAZAAAAAoAAAAAAAAAAAAAAAAAAAABAAAAEAAAAAEAAAACAAAAEgAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAABIAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAASAAAAAAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAUAAAAAAAAACQAAAAEAAAAAAAAAAAAAAAGTQfegN63TgR1catUAnbDf25shoOXbNmio6fdr3KZyTwAAABxzd2FwX2V4YWN0X3Rva2Vuc19mb3JfdG9rZW5zAAAABQAAAAoAAAAAAAAAAAAAAAAAAABkAAAACgAAAAAAAAAAAAAAAAAAAAEAAAAQAAAAAQAAAAIAAAASAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAAEgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABIAAAAAAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABQAAAAAAAAAJAAAAAQAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAASAAAAAZNB96A3rdOBHVxq1QCdsN/bmyGg5ds2aKjp92vcpnJPAAAACgAAAAAAAAAAAAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABycOBAAAAAA==",
+  "intent": {
+   "kind": "swap",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "100"
+   },
+   "receive": {
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA": "1"
+   },
+   "calls": [
+    {
+     "contract": "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+     "fn": "swap_exact_tokens_for_tokens"
+    }
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "network_fee"
+  },
+  "expect": {
+   "ok": false,
+   "reason": "the resource fee is out of range",
+   "step": {
+    "ok": true,
+    "payer": "network_fee"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "invokeHostFunction"
+   ],
+   "resourceFee": "30000001",
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "a fee of 0 the server calls the user's",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAAA",
+  "intent": {
+   "kind": "payment",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "ops": [
+    "payment"
+   ],
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "user",
+   "sponsorReason": null
+  },
+  "expect": {
+   "ok": true,
+   "outflow": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "step": {
+    "ok": true,
+    "payer": "network_fee"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
     "payment"
    ],
    "resourceFee": null,
@@ -8918,8 +9687,115 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "momentsV2": "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "momentsGraduator": "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+    "execAquarius": null
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    "momentNft": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+    "momentCoin": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    },
+    "moments": {
+     "vest_period": 2592000,
+     "stuck_expiry": 604800,
+     "pending_backstop": 2592000,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "min_window": 3600,
+     "max_window": 2592000,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "expect": {
+   "ok": true,
+   "outflow": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "step": {
+    "ok": false,
+    "reason": "the sponsored step's network fee is not zero"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 100,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "payment"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  }
+ },
+ {
+  "name": "setup flag on a user's transaction with a fee of 0",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAAA",
+  "intent": {
+   "kind": "payment",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "ops": [
+    "payment"
+   ],
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEEQSCIJBEE5XW",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKRKFIVCUKS73",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -8974,12 +9850,12 @@
    },
    "step": {
     "ok": true,
-    "payer": "user"
+    "payer": "network_fee"
    }
   },
   "decoded": {
    "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
-   "fee": 100,
+   "fee": 0,
    "seq": "42",
    "maxTime": 1800000300,
    "ops": [
@@ -9029,8 +9905,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9130,8 +10005,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9236,8 +10110,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9340,8 +10213,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9444,8 +10316,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9550,8 +10421,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9654,8 +10524,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9758,8 +10627,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9859,8 +10727,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -9963,8 +10830,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10067,8 +10933,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10173,8 +11038,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10279,8 +11143,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10383,8 +11246,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10489,8 +11351,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10593,8 +11454,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10699,8 +11559,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10803,8 +11662,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -10907,8 +11765,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11011,8 +11868,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11109,8 +11965,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11216,8 +12071,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11328,8 +12182,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11437,8 +12290,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11544,8 +12396,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11651,8 +12502,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11758,8 +12608,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11865,8 +12714,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -11972,8 +12820,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12079,8 +12926,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12186,8 +13032,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12293,8 +13138,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12400,8 +13244,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12507,8 +13350,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12614,8 +13456,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12721,8 +13562,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12828,8 +13668,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -12938,8 +13777,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13048,8 +13886,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13147,8 +13984,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13254,8 +14090,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13361,8 +14196,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13471,8 +14305,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13581,8 +14414,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13689,8 +14521,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13796,8 +14627,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -13903,8 +14733,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14010,8 +14839,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14119,8 +14947,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14226,8 +15053,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14333,8 +15159,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14434,8 +15259,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14544,8 +15368,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14651,8 +15474,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14755,8 +15577,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14854,8 +15675,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -14960,8 +15780,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15063,8 +15882,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15166,8 +15984,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15267,8 +16084,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15366,8 +16182,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15465,8 +16280,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15564,8 +16378,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15663,8 +16476,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15762,8 +16574,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15861,8 +16672,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -15960,8 +16770,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16059,8 +16868,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16158,8 +16966,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16257,8 +17064,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16356,8 +17162,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16457,8 +17262,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16556,8 +17360,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16655,8 +17458,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16756,8 +17558,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16859,8 +17660,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -16960,8 +17760,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17061,8 +17860,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17161,8 +17959,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17261,8 +18058,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17360,8 +18156,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17459,8 +18254,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17561,8 +18355,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17667,8 +18460,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17773,8 +18565,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17877,8 +18668,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -17981,8 +18771,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18085,8 +18874,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18189,8 +18977,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18293,8 +19080,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18397,8 +19183,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18501,8 +19286,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18605,8 +19389,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18709,8 +19492,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18813,8 +19595,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -18912,8 +19693,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19016,8 +19796,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19117,8 +19896,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19220,8 +19998,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19321,8 +20098,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19420,8 +20196,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19519,8 +20294,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19620,8 +20394,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19719,8 +20492,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19818,8 +20590,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -19919,8 +20690,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20018,8 +20788,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20117,8 +20886,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20216,8 +20984,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20315,8 +21082,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20411,8 +21177,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20509,8 +21274,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {
@@ -20607,8 +21371,7 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "30000000",
-   "maxInclusionPerOp": "200000",
-   "starterInnerFeeMax": "1000000"
+   "maxInclusionPerOp": "200000"
   },
   "v2": {
    "contracts": {

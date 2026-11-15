@@ -20,14 +20,11 @@ export function register(router: Router): void {
       sponsor: sponsor().publicKey(),
       deployment: { id: net.deployment?.id ?? env.deployment, launchpad: net.contracts.launchpad, moments: net.contracts.moments },
       explorer: net.explorer,
-      // Users pay their own network fees; DyorHQ sponsors only setup and, where activation is sponsored, a first swap
-      // into XLM (§4.1).
+      // DyorHQ's sponsor pays every network fee and an account's reserves (DESIGN-stellar-native §2.4).
       fees: {
-        payer: "user",
+        payer: "sponsor",
         maxFee: fees.maxFee,
         maxInclusionPerOp: fees.maxInclusionPerOp,
-        starterInnerFeeMax: fees.starterInnerFeeMax,
-        starterSwap: net.activation === "sponsored",
         fundingFloor: fees.fundingFloor,
       },
       faucet: net.faucet,

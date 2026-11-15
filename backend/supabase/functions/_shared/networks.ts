@@ -29,22 +29,18 @@ export interface AssetInfo {
   listed?: boolean;
 }
 
-/** Network fees, in stroops (§4.2). The app pins maxFee, maxInclusionPerOp and starterInnerFeeMax too: a cap the
- *  server served couldn't bound the server. */
+/** Network fees, in stroops (§4.2; DESIGN-stellar-native §2.4). DyorHQ's sponsor pays every one. The app pins maxFee
+ *  and maxInclusionPerOp too: a cap the server served couldn't bound the server. */
 export interface FeePolicy {
-  /** The most one transaction may declare (tx.fee). */
+  /** The most one transaction may cost its payer: the sponsor's fee-bump of a user's step (resource fee and inclusion
+   *  bid together), and the resource fee such a step may declare. */
   maxFee: bigint;
   /** The most a transaction may bid for inclusion, per operation. */
   maxInclusionPerOp: bigint;
-  /** The most a sponsored starter swap's inner transaction may declare. */
-  starterInnerFeeMax: bigint;
   /** The most the sponsor's account-activation transaction may declare. */
   activationMaxFee: bigint;
-  /** Spendable XLM below which the starter swap is offered, where activation is sponsored. */
-  starterThreshold: bigint;
-  /** The least XLM a starter swap must deliver. */
-  starterMinXlmOut: bigint;
-  /** Spendable XLM below which the app shows the add-funds card. */
+  /** Spendable XLM below which the app offers to add some (testnet: Friendbot's grant). Nothing needs it: an account
+   *  with 0 XLM is a normal one. */
   fundingFloor: bigint;
 }
 
@@ -81,8 +77,9 @@ export interface NetworkConfig {
   horizonUrl: string;
   friendbotUrl: string | null;
   explorer: string;
-  /** Account activation: testnet funds new accounts with Friendbot (10,000 test XLM to play with);
-   *  mainnet creates them with sponsored reserves and 0 XLM. */
+  /** Account activation: `sponsored` creates an account with 0 XLM, its reserves and USDC's paid by DyorHQ, on every
+   *  network (DESIGN-stellar-native §2.3). `friendbot` (testnet only, LITE_ACTIVATION) funds it with Friendbot's
+   *  grant instead, as testnet did before. */
   activation: "friendbot" | "sponsored";
   /** Friendbot's grant, in XLM: one claim per address, ever (decision 7); null where there is no faucet. */
   faucet: { amount: string } | null;
@@ -171,17 +168,14 @@ export const TESTNET: NetworkConfig = {
   horizonUrl: "https://horizon-testnet.stellar.org",
   friendbotUrl: "https://friendbot.stellar.org",
   explorer: "https://stellar.expert/explorer/testnet",
-  activation: "friendbot",
+  activation: "sponsored",
   faucet: { amount: "10000" },
   // Measured on testnet (§4.2): a launch 0.42 XLM, a keeper graduation 0.80, a first Blend deposit 0.30, a 2-edition
-  // collect 0.20. The starter values apply only where activation is sponsored: on testnet, the local rehearsal.
+  // collect 0.20.
   feePolicy: {
     maxFee: 30_000_000n,
     maxInclusionPerOp: 200_000n,
-    starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
-    starterThreshold: 500_000n,
-    starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
   },
   ttlPolicy: { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 },
@@ -271,10 +265,7 @@ export const MAINNET: NetworkConfig = {
   feePolicy: {
     maxFee: 30_000_000n,
     maxInclusionPerOp: 200_000n,
-    starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
-    starterThreshold: 500_000n,
-    starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
   },
   // Re-measure: mainnet rent is about 44 XLM a month for today's contracts.
