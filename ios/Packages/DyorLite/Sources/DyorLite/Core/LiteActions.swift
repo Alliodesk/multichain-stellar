@@ -14,7 +14,7 @@ public struct PreparedAction: Identifiable, Equatable {
     public let titles: [String: String]
     public let section: LiteSection
     /// Where the settled action's notification leads ("stellar:<tab>[/<id>]", §3.7); nil when only its result can say
-    /// (a new Moment's or coin's id), which the settled action then carries.
+    /// (a new coin's id), which the settled action then carries.
     public let reference: String?
     /// The plan's network fees, worked out on the phone from each step's own transaction (§4.4): what the review shows,
     /// and what the run holds every step to.
@@ -65,14 +65,14 @@ public struct PreparedAction: Identifiable, Equatable {
 
 /// Where an action belongs (§6.11's sections): Portfolio's sections, and what kind of notification it posts.
 public enum LiteSection: String, CaseIterable, Sendable {
-    case spot, earn, launch, moments, bridge, account
+    case spot, earn, launch, bridge, account
 }
 
 /// A plan the store saw through to the end (`LiteSession.onSettled`): once per plan, whether or not a sheet still shows
 /// it.
 public struct LiteSettledAction: Equatable, Sendable {
     public let planId: String
-    /// What the action was: its main step's kind ("swap", "payment", "earn_deposit", "launch_buy", "moment_collect",
+    /// What the action was: its main step's kind ("swap", "payment", "earn_deposit", "launch_buy", "disperse",
     /// "trust", …).
     public let kind: String
     /// The notification's title and body, in the current language (§8.15); the body has no network suffix.
@@ -100,9 +100,9 @@ public struct LiteSettledAction: Equatable, Sendable {
     }
 }
 
-/// A part of the account's figures a screen shows on its own (§7.2): the four holdings parts, and DyorHQ's history.
+/// A part of the account's figures a screen shows on its own (§7.2): the three holdings parts, and DyorHQ's history.
 public enum LitePart: String, CaseIterable, Hashable, Sendable {
-    case spot, earn, launch, moments, activity, portfolio, myLaunchpad, myMoments
+    case spot, earn, launch, activity, portfolio, myLaunchpad
 }
 
 /// How a part's last read went.
@@ -151,35 +151,7 @@ public struct StellarLaunchForm: Equatable, Sendable {
     }
 }
 
-/// A new Moment, as Publish fills it in (`LiteStore.publishPlan`).
-public struct StellarMomentForm: Equatable, Sendable {
-    public var title: String
-    public var description: String?
-    public var place: String?
-    /// The day it was taken, "2026-10-14".
-    public var takenOn: String?
-    /// Per edition, in base units of the quote.
-    public var price: Int64
-    /// The quote asset's id ("XLM", "USDC").
-    public var quote: String
-    /// 0 for an open edition.
-    public var maxEditions: Int
-    public var windowSecs: Int
-
-    public init(title: String, description: String? = nil, place: String? = nil, takenOn: String? = nil, price: Int64, quote: String,
-                maxEditions: Int, windowSecs: Int) {
-        self.title = title
-        self.description = description
-        self.place = place
-        self.takenOn = takenOn
-        self.price = price
-        self.quote = quote
-        self.maxEditions = maxEditions
-        self.windowSecs = windowSecs
-    }
-}
-
-/// A Moment's photo, or its video with the cover frame that becomes the NFT's image (§6.9: a video needs a poster).
+/// An upload: a photo, or a video with its cover frame.
 public struct StellarMedia: Equatable, Sendable {
     public let data: Data
     /// "image/jpeg", "video/mp4", "video/quicktime", …: the real type, as the upload sends it.
@@ -232,15 +204,10 @@ enum LiteActionSummary: Equatable, Sendable {
     case launchTrade(buy: Bool, symbol: String, amount: Int64, quoteCode: String)
     case launchGraduate(symbol: String)
     case launchClaim(symbol: String)
-    case publish(title: String)
-    case collect(title: String, quantity: Int, total: Int64, quoteCode: String)
     case bridgeOut(amount: Int64)
     /// A launchpad v2 action no case above words (a refund, a rewards claim, a recipient change, …): its main step's kind
     /// and its notification, in the current language (`LaunchV2Store`).
     case launchV2(kind: String, title: String, body: String)
-    /// A Moments v2 action no case above words (a claim, a claim all, a withdrawal, a graduation or a recorded failed
-    /// attempt, an expiry): its main step's kind and its notification, in the current language (`MomentsV2Store`).
-    case momentV2(kind: String, title: String, body: String)
 
     /// The main step's kind, as the server names it.
     var kind: String {
@@ -254,10 +221,8 @@ enum LiteActionSummary: Equatable, Sendable {
         case .launchTrade(let buy, _, _, _): buy ? "launch_buy" : "launch_sell"
         case .launchGraduate: "launch_graduate"
         case .launchClaim: "launch_claim"
-        case .publish: "moment_publish"
-        case .collect: "moment_collect"
         case .bridgeOut: "bridge_out"
-        case .launchV2(let kind, _, _), .momentV2(let kind, _, _): kind
+        case .launchV2(let kind, _, _): kind
         }
     }
 }

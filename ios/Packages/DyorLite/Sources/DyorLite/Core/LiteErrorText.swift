@@ -71,11 +71,6 @@ public enum LiteErrorText {
         case "launch.closed": return tr("This curve isn't taking trades now.")
         case "launch.disabled": return tr("New launches are paused.")
         case "launch.nothing_to_claim": return tr("Nothing to claim yet.")
-        case "moment.closed": return tr("This Moment's collect window has closed.")
-        case "moment.sold_out": return tr("This Moment is sold out.")
-        case "moment.price_too_low":
-            guard let price = units(detail["minPrice"]), let quote = detail["quoteCode"] else { return tr("The price is below the Moment's minimum.") }
-            return tr("The price is below the minimum (\("\(price) \(quote)")).")
         case "trust.missing":
             guard let code = assetCode(detail) else { return tr("Enable this token first.") }
             return tr("Enable \(code) first.")

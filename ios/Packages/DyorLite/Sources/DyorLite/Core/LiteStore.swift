@@ -8,7 +8,7 @@ import StellarKit
 ///
 /// Reads never prompt and never need a session: the account, its holdings, Earn and the boards are viewer reads, with
 /// the session's token when one is held and the account's public view otherwise. DyorHQ's own history (Portfolio,
-/// Activity, My Launchpad, My Moments) needs a session: a seed account gets one silently first; a passkey account with
+/// Activity, My Launchpad) needs a session: a seed account gets one silently first; a passkey account with
 /// none reports `.needsSignIn` for that part and asks nothing. An action is built once a session is held (a passkey
 /// account in the public view signs in once, since the user started it), priced and verified on the phone, and run with
 /// one signing run (`run(_:reason:onEvent:)`).
@@ -46,11 +46,9 @@ public final class LiteStore {
     public private(set) var prices: StellarPrices?
     public private(set) var positions: [EarnPosition] = []
     public private(set) var launches: [StellarLaunch] = []
-    public private(set) var moments: [StellarMoment] = []
-    public private(set) var owned: [StellarEdition] = []
 
     /// Today's screens' parts: read at least once, and failed at the last read.
-    enum Part: Hashable { case account, activity, earn, launches, moments }
+    enum Part: Hashable { case account, activity, earn, launches }
     private(set) var loaded: Set<Part> = []
     private(set) var failed: Set<Part> = []
 
@@ -102,8 +100,7 @@ public final class LiteStore {
         async let t: Void = refreshActivity()
         async let p: Void = refreshPortfolios()
         async let l: Void = refreshLaunches(sort: "new")
-        async let m: Void = refreshMoments()
-        _ = await (c, f, a, h, e, t, p, l, m)
+        _ = await (c, f, a, h, e, t, p, l)
         if failed.isEmpty, !parts.values.contains(.failed) { lastError = nil }
     }
 
@@ -132,10 +129,10 @@ public final class LiteStore {
         if let prices = try? await api.prices() { self.prices = prices }
     }
 
-    /// Home's balance card, My Holdings and the allocation (a viewer read): each of its four parts says whether the
+    /// Home's balance card, My Holdings and the allocation (a viewer read): each of its three parts says whether the
     /// server could read it.
     public func refreshHoldings() async {
-        let holdingParts: [LitePart] = [.spot, .earn, .launch, .moments]
+        let holdingParts: [LitePart] = [.spot, .earn, .launch]
         do {
             let holdings = try await api.holdings()
             self.holdings = holdings
@@ -234,19 +231,6 @@ public final class LiteStore {
         }
     }
 
-    /// Today's Moments board and the account's editions (viewer reads).
-    public func refreshMoments() async {
-        do {
-            moments = try await api.moments()
-            owned = try await api.ownedEditions()
-            loaded.insert(.moments)
-            failed.remove(.moments)
-        } catch {
-            failed.insert(.moments)
-            report(error)
-        }
-    }
-
     /// A page of the launch board (a viewer read): `section` "explore" or "graduated", `sort` "newest", "market_cap"
     /// or "near_graduation".
     public func launchBoard(section: String, sort: String, query: String? = nil, cursor: String? = nil) async throws -> StellarLaunchBoard {
@@ -262,7 +246,7 @@ public final class LiteStore {
         return detail
     }
 
-    /// The launchpad's and the Moments contract's terms, read live from the contracts (public).
+    /// The launchpad's terms, read live from the contract (public).
     public func economics() async throws -> StellarEconomics { try await api.economics() }
 
     /// My Launchpad (DyorHQ's history).
@@ -270,22 +254,6 @@ public final class LiteStore {
         let mine = try await history(.myLaunchpad) { try await self.api.myLaunchpad() }
         learn(mine.held.map(\.launch) + mine.created.map(\.launch))
         return mine
-    }
-
-    /// The Moments board: `filter` "all", "collecting" or "closed" (a viewer read).
-    public func moments(filter: String) async throws -> [StellarMoment] { try await api.moments(filter: filter) }
-
-    /// A Moment page (a viewer read).
-    public func momentDetail(_ id: Int) async throws -> StellarMomentDetail { try await api.moment(id) }
-
-    /// My Moments (DyorHQ's history).
-    public func myMoments() async throws -> StellarMomentsMine {
-        try await history(.myMoments) { try await self.api.myMoments() }
-    }
-
-    /// My Moments of contracts v2 (DyorHQ's history), the same part as v1's.
-    public func myMomentsV2() async throws -> StellarMyMomentsV2 {
-        try await history(.myMoments) { try await self.api.myMomentsV2() }
     }
 
     /// An Earn market's supply rate and utilization over `range` (`.week` or `.month`; public).
@@ -576,34 +544,6 @@ public final class LiteStore {
         return actions
     }
 
-    /// A new Moment: its media (and a video's cover frame) uploaded and its metadata written first, then the publish.
-    public func publishPlan(_ form: StellarMomentForm, media: StellarMedia) async throws -> PreparedAction {
-        try await ensureSession()
-        let mediaUrl = try await upload(media.data, contentType: media.contentType)
-        var posterUrl: String?
-        if media.isVideo {
-            // The cover frame is the NFT's image (§6.9): a video doesn't go out without one.
-            guard let poster = media.poster else { throw LiteAPIError.server(status: 400, code: "bad_media", message: tr("A video needs its cover frame.")) }
-            posterUrl = try await upload(poster, contentType: "image/jpeg")
-        }
-        let metadata = try await api.momentMetadata(title: form.title, description: form.description, mediaUrl: mediaUrl,
-                                                    mediaType: media.isVideo ? "video" : "image", posterUrl: posterUrl, place: form.place,
-                                                    takenOn: form.takenOn)
-        let plan = try await api.buildPublishMoment(uri: metadata.uri, price: form.price, quote: form.quote, maxEditions: form.maxEditions,
-                                                    windowSecs: form.windowSecs)
-        return try prepare(plan, limits: [:], title: tr("Publish"), section: .moments, reference: nil, summary: .publish(title: form.title))
-    }
-
-    /// `quantity` editions of `moment`, at its price.
-    public func collectPlan(moment: StellarMoment, quantity: Int) async throws -> PreparedAction {
-        try await ensureSession()
-        let plan = try await api.buildCollect(momentId: moment.id, quantity: quantity)
-        let total = (Int64(moment.price) ?? 0) * Int64(quantity)
-        return try prepare(plan, limits: [moment.quote: total], title: tr("Collect"), section: .moments, reference: "stellar:moment/\(moment.id)",
-                           summary: .collect(title: moment.title ?? tr("Moment #\(moment.id)"), quantity: quantity, total: total,
-                                             quoteCode: moment.quoteCode ?? code(moment.quote)))
-    }
-
     /// Stellar → Monad: the transfer the server opens and the plan that burns `amount` USDC (7 decimals) on Stellar.
     public func bridgeOutPlan(amount: Int64, monadAddress: String) async throws -> (PreparedAction, BridgeTransfer) {
         try await ensureSession()
@@ -827,15 +767,12 @@ public final class LiteStore {
         _ = await (a, h, e, p)
     }
 
-    /// A new coin's or Moment's reference, from what its transaction returned (the coin's contract, the Moment's id).
+    /// A new coin's reference, from what its transaction returned (the coin's contract).
     nonisolated static func reference(_ summary: LiteActionSummary, results: [TxStatus]) -> String? {
         let value = results.last?.returnValue
         switch (summary, value) {
         case (.launchCreate, .string(let token)?) where StrKey.isValid(.contract, token): return "stellar:launch/\(token)"
         case (.launchCreate, _): return "stellar:launch"
-        case (.publish, .number(let id)?) where id >= 0 && id == id.rounded() && id < 1e15: return "stellar:moment/\(Int64(id))"
-        case (.publish, .string(let id)?) where Int64(id) != nil: return "stellar:moment/\(id)"
-        case (.publish, _): return "stellar:moment"
         default: return nil
         }
     }
@@ -855,8 +792,8 @@ public final class LiteStore {
     }
 
     /// Whether `id` is a coin of the launchpad, as the server files a swap (plans.ts `sectionOf`: a side its launches
-    /// list): one the store read as a launch's (a launch list or page, the holdings, the balances). A Moment's coin, or
-    /// any other token contract, makes a plain swap, as every swap is on Monad.
+    /// list): one the store read as a launch's (a launch list or page, the holdings, the balances). Any other token
+    /// contract makes a plain swap, as every swap is on Monad.
     func isLaunchToken(_ id: String) -> Bool {
         launchSymbols[id] != nil || launches.contains { $0.token == id }
     }
@@ -881,8 +818,7 @@ public final class LiteStore {
 }
 
 /// The title of the step being signed now: what the passkey prompt names.
-/// A step's display fields as a store compares them with its own form (`LaunchV2Store.formChanges`,
-/// `MomentsV2Store.formChanges`). A list reads the same whether the server sends it as an array or as a comma-separated
+/// A step's display fields as a store compares them with its own form (`LaunchV2Store.formChanges`). A list reads the same whether the server sends it as an array or as a comma-separated
 /// string; a field that is absent or of another kind reads as nil, which never matches a form's value.
 struct BoundDisplay {
     private let display: [String: StellarJSON]

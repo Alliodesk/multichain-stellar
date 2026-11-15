@@ -34,14 +34,12 @@ final class LaunchV2StoreTests: XCTestCase {
         feePolicy: PinnedContracts.testnet.feePolicy, rpcURL: PinnedContracts.testnet.rpcURL,
         durations: PinnedDurations(
             launch: .init(grace: 3600, fallbackDelay: 3600, rescueAdmin: 604_800, rescuePublic: 2_592_000, lockedFallback: 86400,
-                          takeoverDelay: 259_200, takeoverWindow: 259_200, timelock: 172_800, timelockWindow: 604_800, harvestInterval: 3600),
-            moments: .init(vestPeriod: 2_592_000, stuckExpiry: 604_800, pendingBackstop: 2_592_000, timelock: 172_800, timelockWindow: 604_800,
-                           minWindow: 3600, maxWindow: 2_592_000, harvestInterval: 3600)))
+                          takeoverDelay: 259_200, takeoverWindow: 259_200, timelock: 172_800, timelockWindow: 604_800, harvestInterval: 3600)))
 
     /// A deployment pinned before v2: testnet's v1 roles only, with no v2 roles, runtime hashes or durations.
     private static let v1Pins = PinnedContracts(
         network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: PinnedContracts.testnet.launchTokenWasmHash,
-        roles: PinnedContracts.testnet.roles.filter { !["launchpadV2", "momentsV2", "lpLocker", "execSoroswap", "execAquarius", "momentsGraduator"].contains($0.key) },
+        roles: PinnedContracts.testnet.roles.filter { !["launchpadV2", "lpLocker", "execSoroswap", "execAquarius"].contains($0.key) },
         feePolicy: PinnedContracts.testnet.feePolicy, rpcURL: PinnedContracts.testnet.rpcURL)
 
     override func setUp() async throws {
@@ -125,7 +123,7 @@ final class LaunchV2StoreTests: XCTestCase {
                         "splitPinnedPerLaunch": true, "sides": ["quote", "token"], "holdersPaidIn": ["quote", "token"], "treasuryLaunchTokens": "held"],
             "exclusionFloor": ["minPoolTokens": "10000000000", "minPendingQuote": "1000000", "minPendingTokens": "10000000000"],
             "aquariusFloat": NSNull(),
-        ] as [String: Any], "moments": NSNull()]
+        ] as [String: Any]]
     }
 
     /// A built step: its intent (with terms for a create), no transaction yet (priced from its ceiling).
@@ -171,7 +169,7 @@ final class LaunchV2StoreTests: XCTestCase {
         XCTAssertEqual(launches.economics?.launchFee.amount, "100000000")
         XCTAssertEqual(launches.economics?.venues.map(\.name), ["Soroswap"])
         // A server whose launchpad is still v1's: no v2 launchpad here, read.
-        try serve("GET /v1/economics", ["launchpad": ["contract": Self.launchpad, "launchesEnabled": true], "moments": NSNull()])
+        try serve("GET /v1/economics", ["launchpad": ["contract": Self.launchpad, "launchesEnabled": true]])
         await launches.refreshEconomics()
         XCTAssertNil(launches.economics)
         XCTAssertEqual(launches.economicsStatus, .read)

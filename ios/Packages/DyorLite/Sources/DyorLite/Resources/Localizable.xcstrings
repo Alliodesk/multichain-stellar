@@ -204,276 +204,6 @@
         }
       }
     },
-    "%@ · %lld collected" : {
-      "comment" : "A Moment tile's caption: %@ is its price with its asset (“1.5 USDC”), the number how many editions were collected (an open edition, with no maximum).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · coleccionadas: %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · collectées : %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld개 수집됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 已收藏 %lld 份"
-          }
-        }
-      }
-    },
-    "%@ · %lld/%lld collected" : {
-      "comment" : "A Moment tile's caption: %@ is its price with its asset (“1.5 USDC”), then editions collected / the most there can be.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · coleccionadas: %lld/%lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · collectées : %lld/%lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %lld/%lld개 수집됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 已收藏 %lld/%lld 份"
-          }
-        }
-      }
-    },
-    "%lld (open edition)" : {
-      "comment" : "How many editions of a Moment were collected, when it has no maximum.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld (edición abierta)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld (édition ouverte)"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld개 (오픈 에디션)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 份（开放版）"
-          }
-        }
-      }
-    },
-    "%lld editions" : {
-      "comment" : "A number of a Moment's editions, inside “Collect %@ for %@ %@”.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld edition"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld editions"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld edición"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ediciones"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld édition"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld éditions"
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "에디션 %lld개"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 份"
-          }
-        }
-      }
-    },
-    "%lld editions · %@" : {
-      "comment" : "A notification after a Moment collect: the number of editions, then what they cost (an amount and its asset).",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld edition · %2$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld editions · %2$@"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld edición · %2$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld ediciones · %2$@"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld édition · %2$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld éditions · %2$@"
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "에디션 %1$lld개 · %2$@"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld 份 · %2$@"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld of %lld" : {
-      "comment" : "Editions of a Moment collected out of the most there can be (“3 of 100”).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld de %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sur %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$lld개 중 %1$lld개"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld / %2$lld 份"
-          }
-        }
-      }
-    },
     "%lld recipients" : {
       "comment" : "A number of recipients of a dispersal (a payment to many addresses at once), inside “Send %@ %@ to %@” and “%@ %@ to %@”.",
       "localizations" : {
@@ -670,64 +400,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "共 1,000,000,000 枚代币。所有人都在同一条曲线上买入；达到目标后，它会迁移到 Soroswap，流动性永久锁定。你还能获得 1% 交易手续费的一半。"
-          }
-        }
-      }
-    },
-    "95% goes to the creator. Your edition carries a 5% creator royalty for future sales." : {
-      "comment" : "On a Moment's page, before collecting it.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El 95% va al creador. Tu edición lleva un 5% de regalías para el creador en futuras ventas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "95% vont au créateur. Votre édition porte une redevance de 5% pour le créateur sur les ventes futures."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "95%는 크리에이터에게 가요. 내 에디션에는 향후 판매 시 5%의 크리에이터 로열티가 붙어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "95% 归创作者。你的版本在今后转售时附带 5% 的创作者版税。"
-          }
-        }
-      }
-    },
-    "A video needs its cover frame." : {
-      "comment" : "An error when publishing a video Moment: its first frame, which becomes the NFT's image, couldn't be read.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un vídeo necesita su fotograma de portada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une vidéo a besoin de son image de couverture."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동영상에는 표지 프레임이 필요합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频需要封面帧。"
           }
         }
       }
@@ -1283,35 +955,6 @@
         }
       }
     },
-    "Choose a photo or video" : {
-      "comment" : "A button in the form for publishing a Moment.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige una foto o un video"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir une photo ou une vidéo"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사진 또는 동영상 선택"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择照片或视频"
-          }
-        }
-      }
-    },
     "Claim" : {
       "comment" : "A transaction's title: claim a launch's creator fees (a verb).",
       "localizations" : {
@@ -1482,180 +1125,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
-          }
-        }
-      }
-    },
-    "Closes" : {
-      "comment" : "A Moment's row label: when collecting it ends.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cierra"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clôture"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마감"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "截止"
-          }
-        }
-      }
-    },
-    "Collect" : {
-      "comment" : "A transaction's title: collect (buy) editions of a Moment, a verb.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coleccionar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collecter"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수집하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收藏"
-          }
-        }
-      }
-    },
-    "Collect %@ for %@ %@" : {
-      "comment" : "A transaction's title: %1$@ is a number of editions (“3 editions”), %2$@ %3$@ the total price and its asset.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coleccionar %@ por %@ %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collecter %@ pour %@ %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 수집 (%2$@ %3$@)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 %2$@ %3$@ 收藏 %1$@"
-          }
-        }
-      }
-    },
-    "Collect for %@ %@" : {
-      "comment" : "A button: %@ %@ is the total price and its asset (“3 USDC”).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coleccionar por %@ %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collecter pour %@ %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ %@에 수집하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 %@ %@ 收藏"
-          }
-        }
-      }
-    },
-    "Collected" : {
-      "comment" : "A Moment's row label: how many editions were collected.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coleccionadas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collectées"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수집됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已收藏"
-          }
-        }
-      }
-    },
-    "Collected %@" : {
-      "comment" : "A notification's title: editions of a Moment were collected; %@ is its title.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coleccionaste %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ collecté"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 수집"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已收藏 %@"
           }
         }
       }
@@ -2037,35 +1506,6 @@
         }
       }
     },
-    "Discover" : {
-      "comment" : "A segment on Moments: every Moment on Stellar.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descubrir"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Découvrir"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "둘러보기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发现"
-          }
-        }
-      }
-    },
     "Done" : {
       "comment" : "The review sheet's button once every step went through: closes it.",
       "localizations" : {
@@ -2294,93 +1734,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Blend 生息"
-          }
-        }
-      }
-    },
-    "Edition #%lld" : {
-      "comment" : "A collected Moment's edition number.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edición n.º %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Édition n° %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "에디션 #%lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "第 %lld 份"
-          }
-        }
-      }
-    },
-    "Editions: %lld" : {
-      "comment" : "A stepper: how many editions to collect, or how many a Moment can have.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ediciones: %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Éditions : %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "에디션: %lld개"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "份数：%lld"
-          }
-        }
-      }
-    },
-    "Editions: open" : {
-      "comment" : "A stepper at zero: the Moment has no maximum number of editions.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ediciones: abiertas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Éditions : ouvertes"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "에디션: 무제한"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "份数：不限"
           }
         }
       }
@@ -3371,93 +2724,6 @@
         }
       }
     },
-    "Moment" : {
-      "comment" : "A Moment's sheet title. “Moment” is a feature's name: keep it as is.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment"
-          }
-        }
-      }
-    },
-    "Moment #%lld" : {
-      "comment" : "A Moment with no title, by its number. “Moment” is a feature's name.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment n.º %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment n° %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment #%lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment #%lld"
-          }
-        }
-      }
-    },
-    "Moments" : {
-      "comment" : "[tight] The Moments feature's name, the tab and its title: keep it as is.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moments"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moments"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moments"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moments"
-          }
-        }
-      }
-    },
     "Monad address (0x…)" : {
       "comment" : "The bridge: the field for the Monad address to send USDC to. Monad is a network's name.",
       "localizations" : {
@@ -3748,35 +3014,6 @@
         }
       }
     },
-    "My collection" : {
-      "comment" : "A segment on Moments: the editions this account collected.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mi colección"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ma collection"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내 컬렉션"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "我的收藏"
-          }
-        }
-      }
-    },
     "Name" : {
       "comment" : "The launch form: the coin's name.",
       "localizations" : {
@@ -3918,35 +3155,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新发射已暂停。"
-          }
-        }
-      }
-    },
-    "No Moments yet" : {
-      "comment" : "Moments on Stellar, empty.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay Moments"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun Moment pour l'instant"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 Moment 없음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂无 Moment"
           }
         }
       }
@@ -4329,7 +3537,7 @@
       }
     },
     "Not signed: %@ doesn't have the settings you chose. Nothing was sent." : {
-      "comment" : "An error: the step (%@, its title) shows other settings than the ones the user chose (a Moment's price, a launch's fee recipient or exemptions), or doesn't state them; nothing was signed.",
+      "comment" : "An error: the step (%@, its title) shows other settings than the ones the user chose (a launch's fee recipient or exemptions), or doesn't state them; nothing was signed.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4502,35 +3710,6 @@
         }
       }
     },
-    "Nothing collected yet" : {
-      "comment" : "My collection on Moments, empty.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no has coleccionado nada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien de collecté pour l'instant"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 수집한 항목 없음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有收藏"
-          }
-        }
-      }
-    },
     "Nothing to claim yet." : {
       "comment" : "An error: a coin's creator has no fees to claim yet.",
       "localizations" : {
@@ -4676,77 +3855,6 @@
         }
       }
     },
-    "Open for %lld hours" : {
-      "comment" : "The Moment form: how long it can be collected, set with a slider.",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Open for %lld hour"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Open for %lld hours"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Abierto durante %lld hora"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Abierto durante %lld horas"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Ouvert pendant %lld heure"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Ouvert pendant %lld heures"
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld시간 동안 열림"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开放 %lld 小时"
-          }
-        }
-      }
-    },
     "Opening-seconds anti-snipe fee applies: %@ %@" : {
       "comment" : "A warning on a buy in a launch's first seconds: %@ %@ is the extra fee and its asset.",
       "localizations" : {
@@ -4888,35 +3996,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支付"
-          }
-        }
-      }
-    },
-    "Photo ready" : {
-      "comment" : "The Moment form, once a photo is picked.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foto lista"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photo prête"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "사진 준비됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "照片已就绪"
           }
         }
       }
@@ -5096,7 +4175,7 @@
       }
     },
     "Priced in" : {
-      "comment" : "A picker's label: the asset a coin or a Moment is priced in.",
+      "comment" : "A picker's label: the asset a coin is priced in.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5149,151 +4228,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privy 未确认此 Stellar 钱包属于你，因此 DyorHQ 不会使用它。未签署任何内容。"
-          }
-        }
-      }
-    },
-    "Publish" : {
-      "comment" : "A transaction's title: publish a Moment (a verb).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publicar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publier"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "게시하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发布"
-          }
-        }
-      }
-    },
-    "Publish a Moment" : {
-      "comment" : "The Moment form's title and its button's VoiceOver label.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publicar un Moment"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publier un Moment"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment 게시하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发布 Moment"
-          }
-        }
-      }
-    },
-    "Publish a Moment at %@ %@" : {
-      "comment" : "A transaction's title: %@ %@ is the price per edition and its asset. “Moment” is a feature's name.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publicar un Moment a %@ %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publier un Moment à %@ %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment 게시 (%@ %@)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 %@ %@ 发布 Moment"
-          }
-        }
-      }
-    },
-    "Published %@" : {
-      "comment" : "A notification's title: a Moment was published; %@ is its title.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publicaste %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ publié"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 게시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已发布 %@"
-          }
-        }
-      }
-    },
-    "Publishes your Moment. Spends nothing." : {
-      "comment" : "The review sheet: what a step does.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publica tu Moment. No se gasta nada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publie votre Moment. Rien n'est dépensé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내 Moment를 게시해요. 지출은 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发布你的 Moment。不花费任何资金。"
           }
         }
       }
@@ -5613,35 +4547,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路由：%@"
-          }
-        }
-      }
-    },
-    "Say something (optional)" : {
-      "comment" : "The Moment form: the description's placeholder.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di algo (opcional)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites quelque chose (facultatif)"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "한마디 남기기 (선택)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "说点什么（可选）"
           }
         }
       }
@@ -6870,35 +5775,6 @@
         }
       }
     },
-    "Tap + to publish the first one." : {
-      "comment" : "Moments on Stellar, empty. “+” is the button that opens the Moment form.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca + para publicar el primero."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez + pour publier le premier."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+를 탭해 첫 Moment를 게시해 보세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "轻点 + 发布第一个。"
-          }
-        }
-      }
-    },
     "Test network" : {
       "comment" : "VoiceOver label of the Testnet badge: its spoken form.",
       "localizations" : {
@@ -7102,64 +5978,6 @@
         }
       }
     },
-    "The price is below the Moment's minimum." : {
-      "comment" : "An error: a Moment's price is below the lowest the contract allows.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El precio está por debajo del mínimo del Moment."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le prix est inférieur au minimum du Moment."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가격이 Moment의 최솟값보다 낮습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "价格低于该 Moment 的最低价。"
-          }
-        }
-      }
-    },
-    "The price is below the minimum (%@)." : {
-      "comment" : "An error: a Moment's price is below the lowest the contract allows; %@ is that minimum (an amount and its asset).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El precio está por debajo del mínimo (%@)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le prix est inférieur au minimum (%@)."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가격이 최솟값(%@)보다 낮습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "价格低于最低价（%@）。"
-          }
-        }
-      }
-    },
     "The price moved past your 1% limit. Nothing was sent. Review again for a new price." : {
       "comment" : "An error: a curve trade's price moved more than the 1% allowed.",
       "localizations" : {
@@ -7214,93 +6032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录未通过此 iPhone 的检查。未签名任何内容。"
-          }
-        }
-      }
-    },
-    "This Moment is closed." : {
-      "comment" : "A Moment that can't be collected any more.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Moment está cerrado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Moment est clôturé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Moment는 마감되었어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Moment 已截止。"
-          }
-        }
-      }
-    },
-    "This Moment is sold out." : {
-      "comment" : "An error: every edition of the Moment was collected.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Moment está agotado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Moment est épuisé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Moment는 매진되었습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Moment 已售罄。"
-          }
-        }
-      }
-    },
-    "This Moment's collect window has closed." : {
-      "comment" : "An error: the Moment no longer takes collects.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La ventana de colección de este Moment se cerró."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La période de collection de ce Moment est terminée."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 Moment의 수집 기간이 끝났습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此 Moment 的收藏窗口已关闭。"
           }
         }
       }
@@ -7533,35 +6264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "时间"
-          }
-        }
-      }
-    },
-    "Title" : {
-      "comment" : "The Moment form: the title field.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Título"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Titre"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "제목"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标题"
           }
         }
       }
@@ -8022,35 +6724,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按参考价格估值。测试网资产没有价值。"
-          }
-        }
-      }
-    },
-    "Video ready" : {
-      "comment" : "The Moment form, once a video is picked.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Video listo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vidéo prête"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동영상 준비됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "视频已就绪"
           }
         }
       }
@@ -8744,7 +7417,7 @@
       }
     },
     "by %@" : {
-      "comment" : "Who launched a coin or published a Moment: %@ is a short address.",
+      "comment" : "Who launched a coin: %@ is a short address.",
       "localizations" : {
         "es" : {
           "stringUnit" : {

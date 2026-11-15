@@ -219,7 +219,6 @@ struct IntentLines: View {
         case "activate": tr("Creates your Stellar account.")
         case "launch_graduate": tr("Moves this launch to Soroswap. Spends nothing.")
         case "launch_claim": tr("Sends your creator fees to you.")
-        case "moment_publish": tr("Publishes your Moment. Spends nothing.")
         default: tr("Spends nothing.")
         }
     }

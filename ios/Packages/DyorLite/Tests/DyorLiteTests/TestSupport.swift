@@ -280,11 +280,9 @@ final class FakeLite: @unchecked Sendable {
             guard owner || r.route.contains("address=") else { return (400, Self.error("address_required", "An address is required.")) }
             return (200, Self.fixture(owner ? "holdings" : "holdings.public"))
         case ("GET", "/v1/earn/positions"): return (200, Self.fixture(owner ? "earn-positions" : "earn-positions.public"))
-        case ("GET", "/v1/moments/owned"): return (200, Self.fixture(owner ? "moments-owned" : "moments-owned.public"))
         case ("GET", "/v1/earn/markets"): return (200, Self.fixture("earn-markets"))
         case ("GET", "/v1/prices"): return (200, Self.fixture("prices"))
         case ("GET", "/v1/launches"): return (200, Self.fixture("launches"))
-        case ("GET", "/v1/moments"): return (200, Self.fixture("moments"))
         case ("GET", "/v1/markets"): return (200, Self.fixture("markets"))
         default: break
         }
@@ -358,7 +356,7 @@ final class FakeLite: @unchecked Sendable {
          "horizonUrl":"http://127.0.0.1:9/horizon","activation":"friendbot","sponsor":"\(sponsor)",
          "assets":[{"id":"XLM","code":"XLM","name":"Stellar Lumens","decimals":7,"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","note":null},
                    {"id":"USDC","code":"USDC","name":"USD Coin","decimals":7,"contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","note":null}\(busdc)],
-         "contracts":{"launchpad":null,"moments":null,"soroswapRouter":"C","blendPools":[]},"allowlist":{},
+         "contracts":{"launchpad":null,"soroswapRouter":"C","blendPools":[]},"allowlist":{},
          "bridge":{"routes":[],"monad":null},"flags":{"enabled":\(enabled)},"minBuild":\(minBuild),"inviteRequired":false,
          "faucet":{"amount":"10000"},"privyWallets":\(privyWallets)}
         """.utf8)

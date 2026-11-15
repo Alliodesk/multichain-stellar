@@ -11,7 +11,7 @@ enum LiteTitles {
     // MARK: Transactions
 
     /// A transaction's title from its intent's kind and display fields (backend _shared: account.ts, swap.ts, earn.ts,
-    /// launchpad.ts, moments.ts, bridge.ts). The units are the server's: a payment's amount is written out
+    /// launchpad.ts, bridge.ts). The units are the server's: a payment's amount is written out
     /// (account.ts, fromStroops); every other amount is in base units of a 7-decimal Stellar asset. Amounts read as
     /// holdings write them, with at most 4 decimals.
     static func intent(kind: String, display: [String: StellarJSON]?) -> String? {
@@ -54,12 +54,6 @@ enum LiteTitles {
             return tr("Move this launch to Soroswap")
         case "launch_claim":
             return tr("Claim your creator fees")
-        case "moment_publish":
-            guard let price = units(d["price"]), let quote = text(d["quote"]) else { return nil }
-            return tr("Publish a Moment at \(price) \(quote)")
-        case "moment_collect":
-            guard let quantity = count(d["quantity"]), let total = units(d["total"]), let quote = text(d["quote"]) else { return nil }
-            return tr("Collect \(editions(quantity)) for \(total) \(quote)")
         case "approve":
             // Only Circle's bridge asks for an allowance, and it moves USDC alone (bridge.ts, token_approve).
             guard text(d["spender"]) == "Circle CCTP", let amount = units(d["amount"]) else { return nil }
@@ -75,9 +69,6 @@ enum LiteTitles {
             return nil
         }
     }
-
-    /// "3 editions", in the current language's plural.
-    static func editions(_ count: Int) -> String { tr("\(count) editions") }
 
     /// "3 recipients", in the current language's plural.
     static func recipients(_ count: Int) -> String { tr("\(count) recipients") }
@@ -116,13 +107,9 @@ enum LiteTitles {
             return (tr("\(symbol) graduated"), "Soroswap")
         case let .launchClaim(symbol):
             return (tr("Collected \(symbol) creator fees"), "")
-        case let .publish(title):
-            return (tr("Published \(title)"), "")
-        case let .collect(title, quantity, total, quoteCode):
-            return (tr("Collected \(title)"), tr("\(quantity) editions · \("\(amount(total)) \(quoteCode)")"))
         case let .bridgeOut(value):
             return (tr("Sent \(amount(value)) USDC to the bridge"), tr("Claim it on Monad once Circle confirms."))
-        case let .launchV2(_, title, body), let .momentV2(_, title, body):
+        case let .launchV2(_, title, body):
             return (title, body)
         }
     }

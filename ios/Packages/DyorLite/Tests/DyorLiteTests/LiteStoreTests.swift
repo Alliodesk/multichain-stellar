@@ -153,19 +153,19 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(action.spends, ["XLM"], "what a shortfall on the network names")
     }
 
-    /// Reviewer: the phone filed a swap of a Moment's coin under Launch (it took any contract outside the registry for a
-    /// launch's coin) while the server files it as a swap. A swap is a launch's only when one side is a coin the store
+    /// Reviewer: the phone filed a swap of any contract outside the registry under Launch while the server files it as
+    /// a swap. A swap is a launch's only when one side is a coin the store
     /// read as a launch's, as the server's launches list decides.
     func testASwapIsALaunchsOnlyWhenASideIsACoinTheStoreReadAsALaunchs() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
-        let momentCoin = "CCFEDXIDE4Q4FDPWQKVXQE4JEEDK2NPYNNVEYZEJGUKIKBRJHUSX2PGG"
+        let otherToken = "CCFEDXIDE4Q4FDPWQKVXQE4JEEDK2NPYNNVEYZEJGUKIKBRJHUSX2PGG"
         let ecat = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
-        XCTAssertFalse(store.isLaunchToken(momentCoin), "a Moment's coin")
+        XCTAssertFalse(store.isLaunchToken(otherToken), "another token's contract")
         XCTAssertFalse(store.isLaunchToken("XLM"))
         XCTAssertFalse(store.isLaunchToken(try XCTUnwrap(store.asset("USDC")?.contract)))
         await store.refreshLaunches(sort: "new")
         XCTAssertTrue(store.isLaunchToken(ecat), "a launch's coin the store read")
-        XCTAssertFalse(store.isLaunchToken(momentCoin))
+        XCTAssertFalse(store.isLaunchToken(otherToken))
     }
 
     /// Reviewer: a curve trade of a coin the store hadn't read asked for its page with its candles, the page's slowest
@@ -421,15 +421,13 @@ final class LiteStoreTests: XCTestCase {
                                                summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1)))
     }
 
-    func testANewCoinOrMomentIsReferencedByWhatItsTransactionReturned() throws {
+    func testANewCoinIsReferencedByWhatItsTransactionReturned() throws {
         func status(_ value: String) throws -> TxStatus {
             try JSONDecoder().decode(TxStatus.self, from: Data(#"{"hash":"h","status":"success","returnValue":\#(value)}"#.utf8))
         }
         let token = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
         XCTAssertEqual(LiteStore.reference(.launchCreate(symbol: "ECAT", name: "E Cat"), results: [try status("\"\(token)\"")]), "stellar:launch/\(token)")
         XCTAssertEqual(LiteStore.reference(.launchCreate(symbol: "ECAT", name: "E Cat"), results: [try status("\"not a contract\"")]), "stellar:launch")
-        XCTAssertEqual(LiteStore.reference(.publish(title: "Sunset"), results: [try status("7")]), "stellar:moment/7")
-        XCTAssertEqual(LiteStore.reference(.publish(title: "Sunset"), results: []), "stellar:moment")
         XCTAssertNil(LiteStore.reference(.swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1), results: []))
     }
 
@@ -456,10 +454,10 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(store.status(.activity), .needsSignIn)
         XCTAssertEqual(store.status(.portfolio), .needsSignIn)
         do {
-            _ = try await store.myMoments()
+            _ = try await store.myLaunchpad()
             XCTFail("a history read without a session")
         } catch {}
-        XCTAssertEqual(store.status(.myMoments), .needsSignIn)
+        XCTAssertEqual(store.status(.myLaunchpad), .needsSignIn)
         XCTAssertEqual(tally.prompts, 0, "reads never prompt")
 
         // A seed account in the public view signs in silently and reads.

@@ -2,8 +2,8 @@
 import StellarKit
 import XCTest
 
-/// The pure helpers the Stellar screens render (docs/DESIGN-stellar-parity.md §7.2): Top Tokens' tabs, a Moment's
-/// state, the launchpad's figures, Activity's wording (never a stand-in name), the network fee row and the setup's
+/// The pure helpers the Stellar screens render (docs/DESIGN-stellar-parity.md §7.2): Top Tokens' tabs, the
+/// launchpad's figures, Activity's wording (never a stand-in name), the network fee row and the setup's
 /// price, percents (R24), the media policy, StellarExpert links and the error copy of §6.13.
 final class LiteHelpersTests: XCTestCase {
     private var saved: Locale!
@@ -56,35 +56,6 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(ids(.gainers), ["ECAT", "USDC"])
         XCTAssertEqual(ids(.losers), ["DOG", "XLM"])
         XCTAssertEqual(StellarMarketRanking.Tab.allCases.map(\.rawValue), ["popular", "hot", "gainers", "losers"], "the app's HomeTokenTab raw values")
-    }
-
-    // MARK: - StellarMomentState
-
-    func testAMomentsStateAtItsBoundaries() throws {
-        let now = Date(timeIntervalSince1970: 2_000_000_000)
-        let later = now.addingTimeInterval(60)
-        XCTAssertEqual(StellarMomentState(maxEditions: 10, minted: 9, deadline: later, now: now), .collecting)
-        XCTAssertEqual(StellarMomentState(maxEditions: 10, minted: 10, deadline: later, now: now), .soldOut)
-        XCTAssertEqual(StellarMomentState(maxEditions: 10, minted: 9, deadline: now, now: now), .windowClosed, "closed at its deadline")
-        XCTAssertEqual(StellarMomentState(maxEditions: 10, minted: 10, deadline: now, now: now), .soldOut, "sold out says so after the window too")
-        XCTAssertEqual(StellarMomentState(maxEditions: 0, minted: 1_000_000, deadline: later, now: now), .collecting, "an open edition never sells out")
-        XCTAssertEqual(StellarMomentState(maxEditions: 0, minted: 5, deadline: now.addingTimeInterval(-1), now: now), .windowClosed)
-
-        func moment(deadline: String, state: String?, open: Bool) throws -> StellarMoment {
-            try decode(StellarMoment.self, """
-            {"id":3,"creator":"G","uri":"u","title":"Sunset","mediaUrl":null,"price":"10000000","quote":"C","maxEditions":10,"minted":3,
-             "deadline":"\(deadline)","open":\(open),"createdAt":"2026-10-14T09:41:00.000Z","state":\(state.map { "\"\($0)\"" } ?? "null")}
-            """)
-        }
-        XCTAssertEqual(StellarMomentState(try moment(deadline: "2033-05-18T04:00:00.000Z", state: "closed", open: false), now: now), .collecting,
-                       "the deadline decides, whatever the server said when it was read")
-        XCTAssertEqual(StellarMomentState(try moment(deadline: "soon", state: "closed", open: true), now: now), .windowClosed)
-        XCTAssertEqual(StellarMomentState(try moment(deadline: "soon", state: nil, open: true), now: now), .collecting)
-
-        XCTAssertEqual(StellarMomentState.collectLimit(maxEditions: 10, minted: 3, maxPerCollect: 20), 7)
-        XCTAssertEqual(StellarMomentState.collectLimit(maxEditions: 100, minted: 3, maxPerCollect: 20), 20)
-        XCTAssertEqual(StellarMomentState.collectLimit(maxEditions: 0, minted: 3, maxPerCollect: 20), 20, "an open edition: the contract's maximum")
-        XCTAssertEqual(StellarMomentState.collectLimit(maxEditions: 10, minted: 10, maxPerCollect: 20), 1, "never a 1...0 range")
     }
 
     // MARK: - StellarLaunchMath
@@ -163,16 +134,16 @@ final class LiteHelpersTests: XCTestCase {
         let unlisted = try item(#"{"type":"tx","id":"d","kind":"disperse","summary":"Send","status":"success","at":"2026-11-15T09:41:00.000Z","display":{"asset":"XLM","total":"12.5","count":20}}"#)
         XCTAssertEqual(StellarActivityPresenter.present(unlisted).subtitle, .words("12.5 XLM to 20 recipients"), "an item without its list says how many from its display")
 
-        let collect = try item(#"{"type":"tx","id":"c","kind":"moment_collect","summary":"Collect","status":"success","at":"2026-10-14T09:41:00.000Z","display":{"momentId":7,"quantity":3,"total":"30000000","quote":"USDC","title":"Sunset"}}"#)
-        XCTAssertEqual(StellarActivityPresenter.present(collect).title, .collected(title: "Sunset"))
-        XCTAssertEqual(StellarActivityPresenter.present(collect).subtitle, .editions(3, total: StellarActivityAmount(units: 30_000_000, code: "USDC")))
+        // A row of a kind this build no longer words (an earlier API logged it): the server's own title.
+        let old = try item(#"{"type":"tx","id":"c","kind":"moment_collect","summary":"Collect 3 editions of Sunset","title":"Collected Sunset","status":"success","at":"2026-10-14T09:41:00.000Z","display":{"quantity":3,"total":"30000000","quote":"USDC","title":"Sunset"}}"#)
+        XCTAssertEqual(StellarActivityPresenter.present(old).title, .other("Collected Sunset"))
+        XCTAssertEqual(StellarActivityPresenter.present(old).symbol, "circle")
 
         let cases: [(String, String, StellarActivityPresentation.Title)] = [
             (#""kind":"launch_create","display":{"symbol":"ECAT","name":"E Cat"}"#, "flame.fill", .launched(symbol: "ECAT")),
             (#""kind":"launch_sell","display":{"symbol":"ECAT","quote":"XLM","amount":"5"}"#, "arrow.up", .sold(symbol: "ECAT")),
             (#""kind":"launch_claim","display":{"symbol":"ECAT"}"#, "dollarsign.circle.fill", .collectedCreatorFees(symbol: "ECAT")),
             (#""kind":"launch_graduate","display":{"symbol":"ECAT"}"#, "checkmark.seal.fill", .graduated(symbol: "ECAT")),
-            (#""kind":"moment_publish","display":{"title":"Sunset","price":"10000000","quote":"XLM"}"#, "camera.aperture", .published(title: "Sunset")),
             (#""kind":"earn_deposit","display":{"asset":"USDC","amount":"1"}"#, "leaf", .supplied(code: "USDC")),
             (#""kind":"earn_withdraw","display":{"asset":"native","amount":"1"}"#, "leaf", .withdrew(code: "XLM")),
             (#""kind":"bridge_out","display":{"amount":"1"}"#, "point.3.connected.trianglepath.dotted", .bridged(code: "USDC")),
@@ -199,11 +170,10 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(StellarActivityPresenter.present(cash).subtitle, .amount(StellarActivityAmount(units: 500_000_000, code: "XLM")))
 
         // Whatever an item holds, no word of the presentation is an old server's stand-in, and no name is empty.
-        let kinds = ["launch_buy", "launch_sell", "launch_create", "launch_claim", "launch_graduate", "moment_publish", "moment_collect", "swap",
+        let kinds = ["launch_buy", "launch_sell", "launch_create", "launch_claim", "launch_graduate", "moment_collect", "swap",
                      "payment", "trust", "earn_deposit", "earn_withdraw", "blend_borrow", "launch_claim_rewards", "launch_claim_owed", "launch_refund",
                      "launch_graduate_fallback", "launch_mark_stuck", "launch_rescue", "launch_harvest", "launch_recipient_transfer",
-                     "launch_recipient_execute", "launch_recipient_cancel", "deposit", "moment_claim", "moment_claim_all", "moment_withdraw",
-                     "moment_graduate", "moment_expire"]
+                     "launch_recipient_execute", "launch_recipient_cancel", "deposit", "disperse"]
         for raw in LiteFormat.standIns.sorted() + [""] {
             for kind in kinds {
                 let shown = StellarActivityPresenter.present(try item(#"{"type":"tx","id":"t","kind":"\#(kind)","summary":"Buy \#(raw) with 2 XLM","status":"success","at":"2026-10-14T09:41:00.000Z","title":"Bought \#(raw)","subtitle":"\#(raw)","symbol":"\#(raw)","name":"\#(raw)","display":{"symbol":"\#(raw)","asset":"\#(raw)","sell":"\#(raw)","buy":"\#(raw)","quote":"\#(raw)","amount":"1","amountIn":"1","price":"1","total":"1","name":"\#(raw)","title":"\#(raw)"},"result":{"amountOut":"3"}}"#))
@@ -271,10 +241,8 @@ final class LiteHelpersTests: XCTestCase {
 
     /// WP-43: Recent Activity lists the account's whole history. A payment on the ledger that DyorHQ didn't make (the
     /// server's `chain` items) reads as DyorHQ's own of its kind: a deposit from another wallet ("Received XLM", from
-    /// whom), a send ("Sent USDC", to whom, a contract too), a swap. A v2 Moment's claim, proceeds, graduation and expiry
-    /// are worded as the phone titles them when they settle (MomentsV2Store's MomentsV2 table), about the Moment the server
-    /// named, never the intent's imperative summary; a v2 publish and collect name the Moment.
-    func testActivityWordsTheLedgersPaymentsAndAV2MomentsActions() throws {
+    /// whom), a send ("Sent USDC", to whom, a contract too), a swap.
+    func testActivityWordsTheLedgersPayments() throws {
         func shown(_ fields: String, type: String = "tx") throws -> StellarActivityPresentation {
             StellarActivityPresenter.present(try item(#"{"type":"\#(type)","id":"x","summary":"Claim 12.3 vested coins","status":"success","at":"2026-10-19T09:41:00.000Z",\#(fields)}"#))
         }
@@ -300,30 +268,6 @@ final class LiteHelpersTests: XCTestCase {
         let swap = try shown(#""kind":"swap","display":{"sell":"XLM","buy":"USDC","amountIn":"100000000"},"result":{"amountOut":"20000000"}"#, type: "chain")
         XCTAssertEqual(swap.subtitle, .swap(StellarActivityAmount(units: 100_000_000, code: "XLM"), to: StellarActivityAmount(units: 20_000_000, code: "USDC")))
 
-        let moment = #""symbol":"HRBR","name":"Harbour lights""#
-        let nft = "CB54TKBKDG5JVCBIUZAULN3TX5O5CJBFTSBVCHUDR2BDC2LHKMLA6AB7"
-        let cases: [(String, StellarActivityPresentation.Title, StellarActivityPresentation.Subtitle?)] = [
-            (#""kind":"moment_claim",\#(moment),"display":{"generation":2,"nft":"\#(nft)","total":"1234500000000"}"#, .momentV2("Claimed $HRBR"), .words("123,450 vested coins")),
-            (#""kind":"moment_claim_all","display":{"generation":2,"moments":3,"total":"1"}"#, .momentV2("Claimed vested coins"), .words("across 3 Moments")),
-            (#""kind":"moment_withdraw",\#(moment),"display":{"generation":2,"nft":"\#(nft)","amount":"47500000","quote":"USDC"}"#,
-             .momentV2("Collected $HRBR proceeds"), .words("4.75 USDC creator proceeds")),
-            (#""kind":"moment_graduate",\#(moment),"display":{"generation":2,"nft":"\#(nft)","outcome":"graduated"}"#, .momentV2("Graduated $HRBR"), nil),
-            (#""kind":"moment_graduate",\#(moment),"display":{"generation":2,"nft":"\#(nft)","outcome":"failed"}"#, .momentV2("Recorded a failed graduation of $HRBR"), nil),
-            (#""kind":"moment_expire",\#(moment),"display":{"generation":2,"nft":"\#(nft)","reserve":"80000000","quote":"USDC"}"#,
-             .momentV2("Expired Harbour lights"), .words("8 USDC reserve wound down")),
-            (#""kind":"moment_publish",\#(moment),"display":{"generation":2,"nft":"\#(nft)","name":"Harbour lights","price":"50000000","quote":"USDC"}"#,
-             .published(title: "Harbour lights"), .perEdition(StellarActivityAmount(units: 50_000_000, code: "USDC"))),
-            (#""kind":"moment_collect",\#(moment),"display":{"generation":2,"nft":"\#(nft)","quantity":2,"total":"100000000","quote":"USDC"}"#,
-             .collected(title: "Harbour lights"), .editions(2, total: StellarActivityAmount(units: 100_000_000, code: "USDC"))),
-        ]
-        for (fields, title, subtitle) in cases {
-            let words = try shown(fields)
-            XCTAssertEqual(words.symbol, "camera.aperture", fields)
-            XCTAssertEqual(words.title, title, fields)
-            XCTAssertEqual(words.subtitle, subtitle, fields)
-        }
-        // A claim the server named no Moment for: its words, never "Claim …" in the imperative or an empty name.
-        XCTAssertEqual(try shown(#""kind":"moment_claim","title":"Claimed a Moment","display":{"generation":2,"total":"1"}"#).title, .other("Claimed a Moment"))
     }
 
     /// An item a newer server words in a way this build doesn't know, or one that doesn't name what its words need: the
@@ -337,9 +281,9 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(try shown(#""kind":"blend_borrow","title":"Bought $TOKEN","summary":"Borrow 5 USDC""#).title, .other("Borrow 5 USDC"))
         XCTAssertNil(try shown(#""kind":"blend_borrow","summary":"s","subtitle":"for TOKEN""#).subtitle)
 
-        // Known kinds that don't name their coin, Moment or asset.
+        // Known kinds that don't name their coin or asset.
         XCTAssertEqual(try shown(#""kind":"launch_buy","summary":"Buy with 2 XLM","display":{"amount":"20000000","quote":"XLM"}"#).title, .other("Buy with 2 XLM"))
-        XCTAssertEqual(try shown(#""kind":"moment_publish","summary":"Publish TOKEN","display":{"price":"1","quote":"XLM"}"#).title, .other("Transaction"))
+        XCTAssertEqual(try shown(#""kind":"launch_create","summary":"Launch TOKEN","display":{"quote":"XLM"}"#).title, .other("Transaction"))
         XCTAssertEqual(try shown(#""kind":"payment","summary":"","display":{"amount":"1"}"#).title, .other("Transaction"))
         XCTAssertEqual(try shown(#""kind":"trust","summary":"Enable""#).title, .other("Enable"))
 
@@ -537,9 +481,6 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("launch.closed", status: 422), "This curve isn't taking trades now.")
         XCTAssertEqual(copy("launch.disabled", status: 422), "New launches are paused.")
         XCTAssertEqual(copy("launch.nothing_to_claim", status: 422), "Nothing to claim yet.")
-        XCTAssertEqual(copy("moment.closed", status: 422), "This Moment's collect window has closed.")
-        XCTAssertEqual(copy("moment.sold_out", status: 422), "This Moment is sold out.")
-        XCTAssertEqual(copy("moment.price_too_low", ["minPrice": "10000000", "quoteCode": "XLM"], status: 422), "The price is below the minimum (1 XLM).")
         XCTAssertEqual(copy("trust.missing", ["assetCode": "USDC"], status: 422), "Enable USDC first.")
         XCTAssertEqual(copy("trust.missing", status: 422), "Enable this token first.", "XLM needs no trustline: never \"Enable XLM first.\"")
         XCTAssertEqual(copy("trust.missing", ["asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"], status: 422), "Enable CDLZ…CYSC first.")
@@ -627,6 +568,6 @@ final class LiteHelpersTests: XCTestCase {
         LiteL10n.locale = Locale(identifier: "ko_KR")
         XCTAssertEqual(LiteSession.Failure.cancelled.errorDescription, "완료되지 않았습니다. 다시 시도하십시오.")
         LiteL10n.locale = Locale(identifier: "zh-Hans_CN")
-        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "moment.sold_out", message: "x")), "此 Moment 已售罄。")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "launch.disabled", message: "x")), "新发射已暂停。")
     }
 }
