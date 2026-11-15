@@ -49,6 +49,12 @@ public struct PlanBindings: Equatable, Sendable {
         /// A destination that is neither the user's choice nor part of the transaction: a pending fee recipient change
         /// applied by anyone, whose new recipient the contract already holds. A step may name any destination, no memo.
         case unchecked
+        /// The recipients the user confirmed for a dispersal, in order, each with its amount in base units
+        /// (docs/DESIGN-stellar-native.md §3.5). Every step calls the pinned Disperse contract and nothing else, and
+        /// pays exactly the next of these (`intent.payouts`, which the verifier holds the transaction to); the plan's
+        /// last step pays the last of them. A step that names a destination or a memo is refused. Only this
+        /// destination lets a step carry payouts at all: under any other, a step that lists recipients is refused.
+        case confirmedList([Intent.Payout])
     }
 
     /// A minimum for whatever the step receives, for an asset whose contract doesn't exist yet (a new coin's first buy).
@@ -102,6 +108,8 @@ public struct PlanBindings: Equatable, Sendable {
         public let pinned: PinnedContracts?
         /// Minimums no step has named yet.
         public private(set) var outstanding: Set<String>
+        /// How many of a confirmed list's recipients (`Destination.confirmedList`) the steps so far pay.
+        public private(set) var paid = 0
 
         public init(_ bindings: PlanBindings, user: String, pinned: PinnedContracts? = nil) {
             self.bindings = bindings
@@ -179,7 +187,12 @@ public struct PlanBindings: Equatable, Sendable {
             if (spends || last) && !outstanding.isEmpty { throw Refusal.minimum(reason: "the transaction names no minimum") }
         }
 
-        private func destination(_ intent: Intent, last: Bool) throws {
+        private mutating func destination(_ intent: Intent, last: Bool) throws {
+            // A step that lists recipients is a dispersal: its transfers go wherever the list says, so it is signed
+            // only for a list the user confirmed.
+            if case .confirmedList = bindings.destination {} else if intent.payouts != nil {
+                throw Refusal.destination(reason: "the transaction pays recipients you didn't confirm")
+            }
             switch bindings.destination {
             case .own:
                 if let to = intent.to, to != user { throw Refusal.destination(reason: "the transaction pays an address you didn't confirm") }
@@ -194,7 +207,33 @@ public struct PlanBindings: Equatable, Sendable {
                     if last { throw Refusal.destination(reason: "the transaction names no destination") }
                     if intent.memo != nil { throw Refusal.destination(reason: "the memo is not the one you confirmed") }
                 }
+            case let .confirmedList(list):
+                guard intent.to == nil else { throw Refusal.destination(reason: "the transaction pays an address you didn't confirm") }
+                guard intent.memo == nil else { throw Refusal.destination(reason: "the transaction carries a memo you didn't confirm") }
+                // Archived data brought back before a batch pays nobody; a plan never ends on it.
+                if intent.kind == "restore", intent.payouts == nil, intent.spend.isEmpty, (intent.calls ?? []).isEmpty {
+                    if last { throw Refusal.destination(reason: "the transaction pays none of the recipients you confirmed") }
+                    return
+                }
+                // Only the pinned Disperse's own call: the one whose list and transfers the verifiers hold to the payouts.
+                let calls = intent.calls ?? []
+                guard let contract = pinned?.contracts("disperse").first, !calls.isEmpty, (intent.ops ?? []).isEmpty,
+                      calls.allSatisfy({ $0.contract == contract && $0.fn == "disperse" }) else {
+                    throw Refusal.destination(reason: "the transaction isn't a payment to the recipients you confirmed")
+                }
+                guard let payouts = intent.payouts, !payouts.isEmpty, payouts.count <= list.count - paid,
+                      zip(payouts, list[paid...]).allSatisfy({ Self.same($0, $1) }) else {
+                    throw Refusal.destination(reason: "the transaction pays other recipients or amounts than the ones you confirmed")
+                }
+                paid += payouts.count
+                if last, paid != list.count { throw Refusal.destination(reason: "the transaction doesn't pay every recipient you confirmed") }
             }
+        }
+
+        /// Two payouts are the same: the same address, byte for byte, and the same whole number of base units.
+        static func same(_ a: Intent.Payout, _ b: Intent.Payout) -> Bool {
+            guard let x = TxVerifier.units(a.amount), let y = TxVerifier.units(b.amount) else { return false }
+            return x == y && a.to.utf8.elementsEqual(b.to.utf8)
         }
 
         /// Two destinations are the same address: exactly, or for Monad's 0x… hex, in either case.

@@ -279,6 +279,19 @@ public actor LiteAPI {
         return try await request("POST", "send", body: body)
     }
 
+    /// What each of `recipients` (G… or C…, up to 500) needs to receive `asset`, in the order asked.
+    public func disperseCheck(asset: String, recipients: [String]) async throws -> StellarDisperseCheck {
+        struct Body: Encodable { let asset: String; let recipients: [String] }
+        return try await request("POST", "disperse/check", body: Body(asset: asset, recipients: recipients))
+    }
+
+    /// The plan that pays `payouts` of `asset` in order through the Disperse contract, one step per batch. Amounts are
+    /// base units.
+    public func buildDisperse(asset: String, payouts: [Intent.Payout]) async throws -> PlanView {
+        struct Body: Encodable { let asset: String; let payouts: [Intent.Payout] }
+        return try await request("POST", "disperse", body: Body(asset: asset, payouts: payouts))
+    }
+
     /// Whether `address` can receive `asset` (a registry id or token contract) before a send is reviewed.
     public func recipient(_ address: String, asset: String) async throws -> StellarRecipient {
         try await request("GET", Self.path("recipient/\(Self.segment(address))", ["asset": asset]))

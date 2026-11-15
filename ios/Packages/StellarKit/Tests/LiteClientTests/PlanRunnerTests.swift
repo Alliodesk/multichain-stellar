@@ -600,12 +600,16 @@ enum SharedVectors {
         let launchTokenWasmHash: String
         let monadDomain: UInt32
         let feePolicy: Fees
+        /// The pinned Disperse contract; nil where the vector has none.
+        let disperse: String?
         let now: Double
         let expect: Expect
 
         var pinned: PinnedContracts {
             let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, starterInnerFeeMax: Int64(feePolicy.starterInnerFeeMax)!)
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: ["all": allowed], feePolicy: fees, monadDomain: monadDomain)
+            var roles = ["all": allowed]
+            if let disperse { roles["disperse"] = [disperse] }
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)
         }
     }
 
