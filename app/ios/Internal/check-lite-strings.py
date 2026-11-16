@@ -199,8 +199,11 @@ def used_keys(derived):
     code = lite_code()
     sources = {os.path.realpath(path): path for path in code}
     found = {}
-    pattern = "Build/Intermediates.noindex/DyorHQ.build/*/DyorHQ.build/Objects-normal/*/*.stringsdata"
-    for data in derived.glob(pattern):
+    patterns = ("Build/Intermediates.noindex/DyorHQ.build/*/DyorHQ.build/Objects-normal/*/*.stringsdata",
+                # An archive's (xcodebuild archive, Xcode Cloud): its intermediates sit under ArchiveIntermediates.
+                "Build/Intermediates.noindex/ArchiveIntermediates/DyorHQ/IntermediateBuildFilesPath/DyorHQ.build/*/"
+                "DyorHQ.build/Objects-normal/*/*.stringsdata")
+    for data in (data for pattern in patterns for data in derived.glob(pattern)):
         try:
             extracted = json.loads(data.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -259,7 +262,8 @@ def check_lite_key(table, key, entry, where, shipped):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--derived", required=True, type=Path, help="the -derivedDataPath of a Debug build")
+    ap.add_argument("--derived", required=True, type=Path, help="the -derivedDataPath of a build (Debug, Release or an "
+                                                                 "archive, as scripts/stellar-release-gate.py runs it)")
     ap.add_argument("--base", help="the snapshot whose Localizable keys the app keeps (default: the latest \"Squashed "
                                    f"'{PREFIX}/' …\" commit)")
     ap.add_argument("--enforce", action="store_true", help="also fail on keys of the Lite tables no source uses")

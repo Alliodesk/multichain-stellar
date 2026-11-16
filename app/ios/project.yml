@@ -67,7 +67,9 @@ targets:
         CFBundleDisplayName: DyorHQ
         CFBundleName: DyorHQ
         CFBundleShortVersionString: "1.1"
-        CFBundleVersion: "24"
+        # The build number. scripts/testflight.sh archives this one as it is (BUILD=<n> writes another here first), and
+        # Xcode Cloud's ci_post_xcodebuild.sh refuses an archive numbered lower than it.
+        CFBundleVersion: "34"
         # Only the languages that ship: a language is added here, and to the catalogs, once its translation is complete
         # (scripts/dev/check-strings.py). The Language screen offers the bundle's languages (AppLanguage.shipped).
         CFBundleLocalizations: [en, es, fr, zh-Hans, ko]
@@ -218,26 +220,22 @@ targets:
           DYOR_DEBUG_MOMENTS_TREASURY: ""
           DYOR_DEBUG_MOMENTS_DEPLOY_BLOCK: ""
     preBuildScripts:
-      # The v2 release gate on EVERY archive, however it is made (Product › Archive in Xcode included, not only Xcode
-      # Cloud's ci_post_xcodebuild.sh and scripts/testflight.sh, which keep their own check as a second layer):
-      # check-launchpad-addresses.py --release refuses while DyorKit's v2 addresses are PENDING or a retired Moments
-      # cohort is not final on chain (read-only calls to a public Monad RPC). Install (archive) builds only, whatever
-      # the configuration. User script sandboxing stays on: the files it reads under ios/ are declared below (the rest
-      # of the repo is outside the sandbox's SRCROOT denial). Never showEnvVars: the build settings hold
-      # Secrets.xcconfig's values.
-      - name: v2 Release Gate
+      # The Stellar release gate on EVERY archive, however it is made (Product › Archive in Xcode included, besides
+      # scripts/testflight.sh and Xcode Cloud's ci_post_xcodebuild.sh, which run scripts/stellar-release-gate.py's tree
+      # and built parts): what only the build knows, before anything compiles. A command-line override such as
+      # DYOR_EXTRA_CONDITIONS=STELLAR_QA_PINS, or a local LITE_API_URL, refuses the archive. Install (archive) builds
+      # only, whatever the configuration; no network. User script sandboxing stays on: it reads only the script,
+      # declared below. Never showEnvVars: the build settings hold the git-ignored secrets config's values. (The Monad
+      # gate, check-launchpad-addresses.py --release, no longer runs here: nothing Monad ships reachable since build 34.)
+      - name: Stellar Release Gate (settings)
         runOnlyWhenInstalling: true
         basedOnDependencyAnalysis: false
         showEnvVars: false
         shell: /bin/sh
         inputFiles:
-          - $(SRCROOT)/DyorKit/Sources/DyorKit/Services/Launchpad/LaunchpadModels.swift
-          - $(SRCROOT)/DyorKit/Sources/DyorKit/Services/Moments/MomentsModels.swift
-          - $(SRCROOT)/DyorKit/Sources/DyorKit/Services/Moments/MomentLink.swift
-          - $(SRCROOT)/DyorKit/Sources/DyorKit/Chain/Monad.swift
-          - $(SRCROOT)/DyorHQ/Config/Secrets.xcconfig
+          - $(SRCROOT)/scripts/stellar-release-gate.py
         script: |
-          exec python3 "$SRCROOT/../scripts/dev/check-launchpad-addresses.py" --release
+          exec python3 -I "$SRCROOT/scripts/stellar-release-gate.py" settings
     postBuildScripts:
       # Debug only: the built Info.plist allows plain HTTP to local addresses (NSAllowsLocalNetworking), for the local
       # Stellar service on 127.0.0.1. Release's Info.plist never has it. Runs before the app is signed.
@@ -255,6 +253,19 @@ targets:
           /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity:NSAllowsLocalNetworking" "$plist" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$plist" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$plist"
+      # The Stellar release gate's second half on every archive: the Info.plist that ships has no App Transport Security
+      # exception, the hosted LITE_API_URL and no testnet-qa LitePinned. After the plist step (its input) and the Debug
+      # script above. Install (archive) builds only; no network; it reads the script and the plist, both declared.
+      - name: Stellar Release Gate (Info.plist)
+        runOnlyWhenInstalling: true
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
+          - $(SRCROOT)/scripts/stellar-release-gate.py
+        shell: /bin/sh
+        script: |
+          exec python3 -I "$SRCROOT/scripts/stellar-release-gate.py" plist "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
     # Share the DyorHQ scheme (archive builds Release) for the Xcode Cloud workflow, as Apple's setup guide asks. XcodeGen
     # writes no scheme unless asked; locally Xcode auto-creates one, which is why `-scheme DyorHQ` works there. Its Test
     # action runs the app's hosted tests.
