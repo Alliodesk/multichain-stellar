@@ -372,7 +372,7 @@ struct MonadWalletView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(liteTr(LocalizedStringResource("Monad wallet", table: "StellarProfile", comment: "Profile: the row of the wallet an account from an earlier version had on the Monad network, where its address shows and its key exports. Monad is a network's name, never translated")))
+        .navigationTitle(tr(LocalizedStringResource("Monad wallet", table: "StellarProfile", comment: "Profile: the row of the wallet an account from an earlier version had on the Monad network, where its address shows and its key exports. Monad is a network's name, never translated")))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

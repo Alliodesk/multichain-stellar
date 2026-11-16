@@ -96,7 +96,7 @@ struct StellarImportKeyView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(liteTr(LocalizedStringResource("Import a wallet", table: "StellarOnboarding", comment: "The title of the screen that imports a Stellar wallet from its recovery phrase or secret key")))
+        .navigationTitle(tr(LocalizedStringResource("Import a wallet", table: "StellarOnboarding", comment: "The title of the screen that imports a Stellar wallet from its recovery phrase or secret key")))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: Space.tight) {
@@ -158,7 +158,7 @@ struct StellarWatchAddressView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(liteTr(LocalizedStringResource("Watch an address", table: "StellarOnboarding", comment: "More options: follows a Stellar account's balances without signing in or being able to send")))
+        .navigationTitle(tr(LocalizedStringResource("Watch an address", table: "StellarOnboarding", comment: "More options: follows a Stellar account's balances without signing in or being able to send")))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             PrimaryButton(title: Text("Watch", tableName: "StellarOnboarding", comment: "Watch an address: the button that starts following the address"), isDisabled: address == nil) {

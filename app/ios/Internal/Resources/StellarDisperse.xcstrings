@@ -1312,64 +1312,6 @@
         }
       }
     },
-    "Copied" : {
-      "comment" : "[tight] The review of a pasted list, in Disperse on Stellar: the lines that can't be read were copied",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copié"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복사됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已复制"
-          }
-        }
-      }
-    },
-    "Copy invalid lines" : {
-      "comment" : "[tight] The review of a pasted list, in Disperse on Stellar, a button: copies the lines that can't be read, to fix them at their source",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiar líneas no válidas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copier les lignes invalides"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잘못된 줄 복사"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复制无效行"
-          }
-        }
-      }
-    },
     "Couldn't check whether everyone can receive it." : {
       "comment" : "The Disperse screen on Stellar: the check of the recipients (that each exists and has enabled the token) couldn't be made. Review stays off until it can",
       "localizations" : {
@@ -2700,31 +2642,31 @@
         }
       }
     },
-    "Share" : {
-      "comment" : "[tight] The review of a pasted list, in Disperse on Stellar, a button: shares the lines that can't be read",
+    "Share invalid lines" : {
+      "comment" : "[tight] The review of a pasted list, in Disperse on Stellar, a button: shares the lines that can't be read, to fix them at their source",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compartir"
+            "value" : "Compartir líneas no válidas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Partager"
+            "value" : "Partager les lignes invalides"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "공유"
+            "value" : "잘못된 줄 공유"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "分享"
+            "value" : "分享无效行"
           }
         }
       }

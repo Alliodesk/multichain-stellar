@@ -71,7 +71,7 @@ struct StellarDisperseSplitSheet: View {
                     }
                 }
             }
-            .navigationTitle(Text("Split equally", tableName: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar, a button: divides one total equally among the recipients"))
+            .navigationTitle(tr(LocalizedStringResource("Split equally", table: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar, a button: divides one total equally among the recipients")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -78,7 +78,7 @@ struct StellarDispersePasteSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(Text("Paste list", tableName: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar, a button: opens a box to paste many recipients at once, one per line"))
+            .navigationTitle(tr(LocalizedStringResource("Paste list", table: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar, a button: opens a box to paste many recipients at once, one per line")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -132,7 +132,7 @@ struct StellarDispersePasteSheet: View {
 /// What a pasted or imported text holds, line by line, before any of it joins the list: each line a recipient to
 /// import (green), one whose address is already there (amber: keep it as a row of its own, merge its amount into the
 /// first, or skip it) or a line that can't be read (red, with why). Chips filter the lines by kind. The lines that
-/// can't be read can be copied or shared, to fix where they came from.
+/// can't be read can be shared, to fix where they came from.
 struct StellarDisperseImportReview: View {
     @State var reviewed: DisperseImport
     let list: DisperseList
@@ -142,7 +142,6 @@ struct StellarDisperseImportReview: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter = DisperseImport.Filter.all
-    @State private var copied = false
 
     var body: some View {
         ScrollView {
@@ -192,7 +191,7 @@ struct StellarDisperseImportReview: View {
             .animation(Motion.spring(reduceMotion: reduceMotion), value: filter)
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(Text("Review lines", tableName: "StellarDisperse", comment: "[tight] Disperse on Stellar: the title of the screen that shows what each pasted or imported line is, before any is added"))
+        .navigationTitle(tr(LocalizedStringResource("Review lines", table: "StellarDisperse", comment: "[tight] Disperse on Stellar: the title of the screen that shows what each pasted or imported line is, before any is added")))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .sensoryFeedback(.selection, trigger: filter)
@@ -359,32 +358,13 @@ struct StellarDisperseImportReview: View {
                     .multilineTextAlignment(.center)
             }
             if !invalid.isEmpty {
-                HStack(spacing: Space.tight) {
-                    Button {
-                        UIPasteboard.general.string = invalid
-                        Haptics.success()
-                        copied = true
-                    } label: {
-                        if copied {
-                            Label {
-                                Text("Copied", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar: the lines that can't be read were copied")
-                            } icon: {
-                                Image(systemName: "checkmark")
-                            }
-                        } else {
-                            Label {
-                                Text("Copy invalid lines", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar, a button: copies the lines that can't be read, to fix them at their source")
-                            } icon: {
-                                Image(systemName: "doc.on.doc")
-                            }
-                        }
-                    }
-                    ShareLink(item: invalid) {
-                        Label {
-                            Text("Share", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar, a button: shares the lines that can't be read")
-                        } icon: {
-                            Image(systemName: "square.and.arrow.up")
-                        }
+                // Shared, never put on the pasteboard: the pasteboard gets addresses only (FormattedTextIsolationTests), and
+                // another app can read what's there. The share sheet's own Copy is the user's choice.
+                ShareLink(item: invalid) {
+                    Label {
+                        Text("Share invalid lines", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar, a button: shares the lines that can't be read, to fix them at their source")
+                    } icon: {
+                        Image(systemName: "square.and.arrow.up")
                     }
                 }
                 .font(.footnote)
