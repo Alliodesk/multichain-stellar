@@ -244,6 +244,10 @@ targets:
       - name: Debug Local Networking
         basedOnDependencyAnalysis: false
         showEnvVars: false
+        # The processed Info.plist as its input, so it runs after the plist step: without it a parallel build can run it
+        # first, and the plist step then writes the file again without the key.
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         shell: /bin/sh
         script: |
           [ "$CONFIGURATION" = Debug ] || exit 0
