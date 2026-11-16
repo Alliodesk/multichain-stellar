@@ -323,7 +323,7 @@ struct StellarLaunchDetailView: View {
             }
             .padding(.vertical, 4)
         } footer: {
-            if AppNetwork.stellar.isTestnet {
+            if StellarChain.isTestnet {
                 Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarLaunch", comment: "Under a Stellar coin's price on its page: its dollar figures come from real mainnet prices of its quote asset, while testnet coins themselves are worth nothing"))
             }
         }

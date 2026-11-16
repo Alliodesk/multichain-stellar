@@ -27,6 +27,10 @@ design is `docs/DESIGN-network-switch.md`. This page is how it is wired into the
 
 ## 1. The internal project
 
+> Retired by `docs/DESIGN-stellar-native.md` §2.6: the app is now one project, `project.yml` → `DyorHQ.xcodeproj`,
+> with the Stellar packages and `STELLAR_LITE` for every build (`app/ios/Internal/README.md`). This section records how
+> the internal project was made before that.
+
 `ios/Internal/generate.py` makes `DyorHQInternal.xcodeproj` next to `DyorHQ.xcodeproj`. `project.yml` stays the one
 spec. The script takes XcodeGen's resolved dump of it (`xcodegen dump --type json --no-env`) and changes only the
 `DyorHQ` target and the project name:
@@ -130,8 +134,8 @@ unchanged.
 1. This repo: `backend/scripts/local-stack.sh start`. That gives Postgres on 127.0.0.1:54329, the API at
    `http://127.0.0.1:8000/lite`, and the indexer with its 60 s loop. `local-stack.sh invite <label>` writes a
    single-use invite to `.secrets/local-invites.txt`; it is never printed.
-2. The app: `python3 -I Internal/generate.py --spec project.local.yml`, then build the `DyorHQ` scheme of
-   `DyorHQInternal.xcodeproj` (Debug) for an iOS Simulator. The simulator shares the Mac's loopback, so the Debug
+2. The app: `xcodegen generate --spec project.local.yml`, then build the `DyorHQ` scheme of `DyorHQ.xcodeproj`
+   (Debug) for an iOS Simulator. The simulator shares the Mac's loopback, so the Debug
    `LITE_API_URL` reaches the local stack.
 3. Face ID on the simulator:
    - enrol: `xcrun simctl spawn <udid> notifyutil -s com.apple.BiometricKit.enrollmentChanged 1`, then

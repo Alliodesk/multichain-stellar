@@ -14,8 +14,9 @@ struct StellarActions {
     /// `LiteSession.signIn()`: for a history part's "Sign in with your passkey" only (`StellarSignInRow`), a passkey
     /// account with no session. One passkey prompt; throws when it was cancelled or failed.
     var signIn: @MainActor () async throws -> Void = {}
-    /// Back to Monad, from a paused Stellar screen.
-    var switchToMonad: @MainActor () -> Void = {}
+    /// Looks again at a paused session (`LiteSession.refreshHome()`), from a paused Stellar screen: maintenance over, or
+    /// the connection back.
+    var retry: @MainActor () async -> Void = {}
 
     /// Opens Swap (`swap`).
     @MainActor

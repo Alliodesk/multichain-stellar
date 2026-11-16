@@ -169,7 +169,7 @@ struct StellarPortfolioView: View {
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .unreadFigure(unread)
             statusLine
-            if AppNetwork.stellar.isTestnet {
+            if StellarChain.isTestnet {
                 Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarPortfolio", comment: "Stellar Portfolio, in the hero card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

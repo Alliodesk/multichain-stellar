@@ -266,11 +266,17 @@ final class AppEnvironment {
             return first.items + second.items
         }
         sync = BackendSync(social: social)
+        #if STELLAR_LITE
+        // The Stellar app (docs/DESIGN-stellar-native.md §2.6) reaches no Monad endpoint and no Monad backend: nothing
+        // syncs to it, no remote switch of it is read, and no connection to it is opened ahead of time. Its services are
+        // made but never started.
+        #else
         sync.install(settings: settings, address: { [weak session] in session?.address })
         // The owner's remote switches, read with the minimum build: each on until the row turns it off.
         updateGate.onFlags = { [weak self] flags in self?.apply(flags) }
         // The connections the first screens read over, opened before they ask.
         warmConnections()
+        #endif
     }
 
     /// When `warmConnections` last opened the connections.

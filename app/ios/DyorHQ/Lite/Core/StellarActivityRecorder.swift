@@ -46,7 +46,7 @@ final class StellarActivityRecorder {
     /// - Parameters:
     ///   - owner: the account's Monad address.
     ///   - deliver: hands a notification to the center: `NotificationHub.shared` in the app.
-    init(owner: Address, isTestnet: Bool = AppNetwork.stellar.isTestnet, defaults: UserDefaults = .standard,
+    init(owner: Address, isTestnet: Bool = StellarChain.isTestnet, defaults: UserDefaults = .standard,
          deliver: @escaping @MainActor (Post) -> Void = StellarActivityRecorder.post) {
         self.owner = owner
         self.isTestnet = isTestnet
@@ -102,7 +102,7 @@ final class StellarActivityRecorder {
     func withNetwork(_ body: String) -> String {
         let network = isTestnet
             ? liteTr(LocalizedStringResource("Stellar testnet", table: "StellarShell", comment: "After a Stellar notification's text (“Swapped 10 XLM → 1.2 USDC · Stellar testnet”): Stellar's test network, where it happened. Stellar is a network's name, never translated"))
-            : AppNetwork.stellar.name
+            : StellarChain.name
         return body.isEmpty ? network : "\(body) · \(network)"
     }
 

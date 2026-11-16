@@ -1,7 +1,7 @@
 #!/bin/zsh
-# Archive the internal DyorHQ app (DyorHQInternal.xcodeproj: the app with the Stellar network) and upload it to
+# Archive DyorHQ on Stellar (DyorHQ.xcodeproj, generated from project.yml: the app is Stellar's only) and upload it to
 # TestFlight for the INTERNAL group only. The export sets testFlightInternalTestingOnly, so App Store Connect never lets
-# this build reach external testers or the App Store, whose builds come from scripts/testflight.sh (no Stellar code).
+# this build reach external testers or the App Store.
 #
 # Needs what scripts/testflight.sh needs (DEVELOPMENT_TEAM in DyorHQ/Config/Secrets.xcconfig, the fun.dyorhq.app record,
 # an App Store Connect API key or Xcode signed in to the account), plus the build number App Store Connect expects next:
@@ -10,8 +10,8 @@
 #   BUILD=<n> ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=… Internal/testflight-internal.sh
 #   BUILD=<n> NO_UPLOAD=1 Internal/testflight-internal.sh      # archive and check only
 #
-# The build number is set on the generated Internal/Info.plist for this archive only (project.yml stays build 24, as the
-# App Store build-23 check requires) and put back afterwards. The archive's Lite API must be the hosted one.
+# The build number is set on the generated DyorHQ/Info.plist for this archive only (project.yml keeps its own) and put
+# back afterwards. The archive's Lite API must be the hosted one.
 set -euo pipefail
 set +x # never trace: the security gate below holds secret values in variables
 cd "$(dirname "$0")/.."
@@ -31,16 +31,16 @@ GATE=0
 cp "$PINS" DyorKit/Package.resolved && rm -f "$PINS"
 (( GATE == 0 )) || { echo "The strings and v2 wiring tests failed under DYORHQ_RELEASE_GATE=1 (above); nothing was built." >&2; exit 1; }
 
-python3 -I Internal/generate.py >/dev/null
-restore_plists() { git checkout -- Internal/Info.plist Internal/Info-Debug.plist DyorKit/Package.resolved 2>/dev/null || true; }
+xcodegen generate >/dev/null
+restore_plists() { git checkout -- DyorHQ/Info.plist DyorKit/Package.resolved 2>/dev/null || true; }
 trap restore_plists EXIT
-VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Internal/Info.plist)
-for plist in Internal/Info.plist Internal/Info-Debug.plist; do /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" "$plist"; done
+VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' DyorHQ/Info.plist)
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" DyorHQ/Info.plist
 echo "DyorHQ internal $VERSION ($BUILD) · team $TEAM"
 
-ARCHIVE=build/DyorHQInternal-$VERSION-$BUILD.xcarchive
+ARCHIVE=build/DyorHQ-Stellar-$VERSION-$BUILD.xcarchive
 rm -rf "$ARCHIVE"
-xcodebuild -project DyorHQInternal.xcodeproj -scheme DyorHQ -configuration Release \
+xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath DerivedDataInternalDevice \
   -allowProvisioningUpdates -skipMacroValidation -skipPackagePluginValidation archive | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)"
 

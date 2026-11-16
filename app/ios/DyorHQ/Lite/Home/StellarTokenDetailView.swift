@@ -84,7 +84,7 @@ struct StellarTokenDetailView: View {
     }
 
     private var store: LiteStore? { session?.store }
-    private var isTestnet: Bool { session?.isTestnet ?? AppNetwork.stellar.isTestnet }
+    private var isTestnet: Bool { session?.isTestnet ?? StellarChain.isTestnet }
 
     /// The asset's market row: the page's own read, else Top Tokens' (shown at once while the page reads).
     private var row: StellarMarketRow? { detail?.row ?? session?.publicReads.markets.first { $0.id == asset || $0.contract == asset } }

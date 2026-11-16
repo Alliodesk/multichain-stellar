@@ -234,8 +234,11 @@ final class StellarKeysTests: XCTestCase {
             XCTAssertTrue(DyorHQLiteKeys.make(method: method, stellar: address, appLockApplies: { true }, phrase: none) is GatedSeedKeyProvider, "\(method)")
         }
         XCTAssertTrue(DyorHQLiteKeys.make(method: .meraPasskey, stellar: address, appLockApplies: { true }, phrase: none) is PhraseKeyProvider)
-        for method in [Session.Method.apple, .google, .email, .passkey, .watchOnly] {
-            XCTAssertNil(DyorHQLiteKeys.make(method: method, stellar: address, appLockApplies: { true }, phrase: none), "\(method)")
+        for method in [Session.Method.apple, .google, .email, .passkey] {
+            XCTAssertNil(DyorHQLiteKeys.make(method: method, stellar: address, appLockApplies: { true }, phrase: none), "\(method): Privy's wallet")
         }
+        let watched = DyorHQLiteKeys.make(method: .watchOnly, stellar: address, appLockApplies: { true }, phrase: none)
+        XCTAssertTrue(watched is WatchOnlyKeyProvider, "a watched address reads in the public view")
+        XCTAssertEqual(watched?.canSign, false)
     }
 }

@@ -222,7 +222,7 @@ struct StellarEarnMarketView: View {
     private var canSign: Bool { stellar?.canSign ?? false }
     private var typedAmount: Int64? { StellarEarnModel.amount(amountText, decimals: market.decimals) }
     private var apy: String { NumberStyle.percent(market.supplyApyPercent, signed: false) }
-    private var isTestnet: Bool { AppNetwork.stellar.isTestnet }
+    private var isTestnet: Bool { StellarChain.isTestnet }
     /// The wallet's asset beside the pool's own test version of it (Blend's test USDC on testnet).
     private var twin: (twin: AssetInfo, own: AssetInfo)? {
         StellarEarnModel.walletTwin(of: market, assets: store.config?.assets ?? [])

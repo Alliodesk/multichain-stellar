@@ -209,20 +209,18 @@ struct StellarHomeView: View {
 
     // MARK: Hero
 
-    /// The balance card: the network chip, then the total on the left with its 24h move, and on the right the account's
-    /// Total Volume across DyorHQ for the selected period, with the period switch right under it; Avail. Balance and In
-    /// Use; the four-part split; on testnet, what its dollar values are. Paused, why, and the way back to Monad.
+    /// The balance card: the total on the left with its 24h move, and on the right the account's Total Volume across
+    /// DyorHQ for the selected period, with the period switch right under it; Avail. Balance and In Use; the four-part
+    /// split; on testnet, what its dollar values are. Paused, why, and Try again.
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            NetworkChipRow(network: .stellar)
             if case .paused(let failure) = session?.home {
                 paused(failure)
             } else {
                 figures
             }
         }
-        // 10 on top with the chip row, whose 44 pt row puts the capsule 16 from the card's edge.
-        .padding(EdgeInsets(top: 10, leading: 16, bottom: 16, trailing: 16))
+        .padding(16)
         .cardBackground()
     }
 
@@ -270,7 +268,7 @@ struct StellarHomeView: View {
             }
         }
 
-        if AppNetwork.stellar.isTestnet {
+        if StellarChain.isTestnet {
             Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarHome", comment: "Stellar Home, under the balance card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -300,12 +298,14 @@ struct StellarHomeView: View {
         }
     }
 
-    /// Paused for maintenance, an update needed or access turned off: why, and the way back to Monad, which always works.
+    /// Paused for maintenance, an update needed or access turned off: why, and Try again where trying again can help.
     private func paused(_ failure: LiteSession.Failure) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             InlineError(message: LiteErrorText.describe(failure))
-            PrimaryButton(title: Text("Switch to \(AppNetwork.monad.name)", tableName: "StellarHome", comment: "Stellar Home's balance card while DyorHQ on Stellar is paused: goes back to the Monad network. %@ is the network's name (Monad), never translated")) {
-                actions.switchToMonad()
+            if failure.canRetry {
+                PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while DyorHQ on Stellar is paused or couldn't be reached: looks again")) {
+                    Task { await actions.retry() }
+                }
             }
         }
     }
