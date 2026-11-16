@@ -774,7 +774,8 @@ final class StellarWalletTests: XCTestCase {
     func testTheSendReviewBindsTheAddressAndMemoTyped() throws {
         let send = try XCTUnwrap(try walletSources().first { $0.name == "StellarSendSheet.swift" }).text
         XCTAssertTrue(send.contains("store.sendPlan(asset: review.asset.sendID, to: review.to.checksummed, amount: review.amount,"))
-        XCTAssertTrue(send.contains("memo: review.memo?.value, memoType: review.memo?.kind.rawValue)"))
+        XCTAssertTrue(send.contains("memo: review.memo?.value, memoType: review.memo?.kind.rawValue, spending: review.asset.spend)"),
+                      "the cap is keyed by the asset the review shows")
         XCTAssertTrue(send.contains("StellarConfirmationSheet("), "the review is Stellar's review sheet, which shows the whole address bound")
     }
 

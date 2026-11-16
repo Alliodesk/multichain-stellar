@@ -47,7 +47,7 @@ private final class FakeSwapSource: StellarSwapSource {
     }
 
     /// Records the venue the review asked to build; the plan itself is the store's (`LiteStore.swapPlan`).
-    func swapPlan(_ quote: SwapQuote, venue: String?) async throws -> PreparedAction {
+    func swapPlan(_ quote: SwapQuote, venue: String?, selling: LiteSpendAsset?, buying: LiteSpendAsset?) async throws -> PreparedAction {
         built.append(venue)
         throw Built()
     }
@@ -1309,7 +1309,8 @@ final class StellarSwapTests: XCTestCase {
             XCTAssertTrue(view.contains(part), part)
         }
         let model = try XCTUnwrap(sources.first { $0.name == "StellarSwapModel.swift" }?.text)
-        XCTAssertTrue(model.contains("source.swapPlan(review.quote, venue: review.route.venue)"), "the review builds the venue it shows")
+        XCTAssertTrue(model.contains("source.swapPlan(review.quote, venue: review.route.venue, selling: review.sell.spend, buying: review.buy.spend)"),
+                      "the review builds the venue it shows, for the two sides it shows")
         // Prices follow the market while Swap is on screen, as Home polls (§8.2.7).
         XCTAssertEqual(StellarSwapView.pricesInterval, .seconds(30))
         XCTAssertTrue(view.contains("""

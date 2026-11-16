@@ -283,7 +283,8 @@ struct StellarDisperseImportReview: View {
         case .valid(_, let amount), .duplicate(_, let amount, _): amount
         case .invalid: nil
         }
-        return units.map { StellarFormat.amount($0, code: code ?? "", decimals: list.decimals).trimmingCharacters(in: .whitespaces) }
+        // Exact, never rounded: what the recipient would be paid.
+        return units.map { StellarDisperseText.exact($0, code: code ?? "", decimals: list.decimals).trimmingCharacters(in: .whitespaces) }
     }
 
     private func addressText(_ address: String) -> some View {

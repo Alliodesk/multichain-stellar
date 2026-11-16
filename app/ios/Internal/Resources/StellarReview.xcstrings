@@ -65,6 +65,35 @@
         }
       }
     },
+    "%@: sent, outcome unknown" : {
+      "comment" : "The review's progress row: this step was signed and handed over, and no answer came back, so it may or may not be on the network. The value is the step (Send 5 XLM to 3 recipients)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: enviado, resultado desconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : envoyé, résultat inconnu"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 전송됨, 결과 알 수 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：已发送，结果未知"
+          }
+        }
+      }
+    },
     "Add XLM" : {
       "comment" : "Button in the Stellar review when the account's XLM is short: opens Deposit to add XLM. XLM is never translated",
       "localizations" : {

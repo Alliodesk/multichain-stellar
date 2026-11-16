@@ -104,6 +104,7 @@ struct StellarDisperseResultView: View {
 
     private var paid: [DisperseList.Recipient] { result.recipients(.paid) }
     private var sent: [DisperseList.Recipient] { result.recipients(.sent) }
+    private var unknown: [DisperseList.Recipient] { result.recipients(.unknown) }
     private var notSent: [DisperseList.Recipient] { result.recipients(.notSent) }
 
     private func amount(_ state: StellarDisperseResult.Batch.State) -> String {
@@ -185,6 +186,10 @@ struct StellarDisperseResultView: View {
                     DetailRow(Text("Sent, not confirmed", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was sent but not seen confirmed"),
                               Text(verbatim: line(sent.count, .sent)), tint: .attention)
                 }
+                if !unknown.isEmpty {
+                    DetailRow(Text("Outcome unknown", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was signed and handed over, with no answer back, so it may or may not be on the network"),
+                              Text(verbatim: line(unknown.count, .unknown)), tint: .attention)
+                }
                 DetailRow(Text("Not paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients whose transaction was never sent"),
                           Text(verbatim: line(notSent.count, .notSent)), tint: notSent.isEmpty ? .secondary : .attention)
             }
@@ -237,6 +242,7 @@ struct StellarDisperseResultView: View {
         switch state {
         case .paid: "checkmark.circle.fill"
         case .sent: "paperplane.circle.fill"
+        case .unknown: "questionmark.circle.fill"
         case .notSent: "circle.dashed"
         }
     }
@@ -244,7 +250,7 @@ struct StellarDisperseResultView: View {
     private func tint(_ state: StellarDisperseResult.Batch.State) -> Color {
         switch state {
         case .paid: .positive
-        case .sent: .attention
+        case .sent, .unknown: .attention
         case .notSent: .secondary
         }
     }
@@ -253,16 +259,22 @@ struct StellarDisperseResultView: View {
         switch state {
         case .paid: Text("Paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients a confirmed transaction paid")
         case .sent: Text("Sent, not confirmed", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was sent but not seen confirmed")
+        case .unknown: Text("Outcome unknown", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was signed and handed over, with no answer back, so it may or may not be on the network")
         case .notSent: Text("Not paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients whose transaction was never sent")
         }
     }
 
     private var explanation: some View {
         VStack(alignment: .leading, spacing: Space.tight) {
-            Text("Your list now holds only the recipients who weren't paid, so sending again pays no one twice.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to")
-            if !sent.isEmpty {
-                Text("One transaction was sent but not seen confirmed. Open it with View and check it before you pay those recipients again.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: a transaction reached the network and its outcome isn't known yet. View is the button beside it, translated as in the app")
+            if result.needsChecking {
+                // Said only when it is true: a batch sent, or signed with no answer, may be paid already.
+                if !notSent.isEmpty {
+                    Text("Your list now holds only the recipients no transaction was signed for.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway, with a transaction whose outcome isn't known: what Back to the list returns to")
+                }
+                Text("Some recipients may be paid already. Open their transaction with View and check it before you pay them again: they aren't in your list.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: a transaction was sent, or signed with no answer back, and its outcome isn't known yet. View is the button beside it, translated as in the app")
                     .foregroundStyle(Color.attention)
+            } else {
+                Text("Your list now holds only the recipients who weren't paid, so sending again pays no one twice.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to")
             }
         }
         .font(.footnote)

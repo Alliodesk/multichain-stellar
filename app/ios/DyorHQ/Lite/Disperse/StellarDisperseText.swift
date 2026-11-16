@@ -71,6 +71,8 @@ enum StellarDisperseText {
             liteTr(LocalizedStringResource("\(address.stellarShort) doesn't exist yet. Only XLM can create an account.", table: "StellarDisperse", comment: "Disperse on Stellar, an issue to fix: a recipient's account isn't on the network, and the token isn't XLM. The value is a short Stellar address (GBQ4…7ZKD). XLM is never translated"))
         case .belowNewAccountMinimum(let address):
             liteTr(LocalizedStringResource("\(address.stellarShort) doesn't exist yet. Send it at least 1 XLM to create it.", table: "StellarDisperse", comment: "Disperse on Stellar, an issue to fix: a recipient's account isn't on the network and its XLM amount is under the 1 XLM that creates it. The value is a short Stellar address (GBQ4…7ZKD). XLM is never translated"))
+        case .lost(let address):
+            liteTr(LocalizedStringResource("\(address.stellarShort) is the token's own contract or Disperse itself: whatever is sent there is lost for good.", table: "StellarDisperse", comment: "Disperse on Stellar, an issue to fix: a recipient is the contract of the token being sent, or the Disperse contract, neither of which can ever send anything back. The value is a short Stellar address (CBQ4…7ZKD). Disperse is the feature's name, translated as in the app"))
         case .noContract(let address):
             liteTr(LocalizedStringResource("No contract exists at \(address.stellarShort), so nothing sent there could come back.", table: "StellarDisperse", comment: "Disperse on Stellar, an issue to fix: a C… address on the list has no contract deployed. The value is a short Stellar address (CBQ4…7ZKD)"))
         case .ownAddress:
@@ -83,6 +85,11 @@ enum StellarDisperseText {
     }
 
     /// "12 recipients": a count of recipients, as the footer, the review and the result say it.
+    /// An amount as a review shows a recipient's: exact, with every decimal the asset has, never rounded ("1250.0000001 XLM").
+    static func exact(_ units: Int64, code: String, decimals: Int) -> String {
+        "\(DisperseList.plain(units, decimals: decimals)) \(code)"
+    }
+
     static func recipients(_ count: Int) -> String {
         liteTr(LocalizedStringResource("\(count) recipients", table: "StellarDisperse", comment: "[tight] Disperse on Stellar: a count of the recipients a dispersal pays"))
     }

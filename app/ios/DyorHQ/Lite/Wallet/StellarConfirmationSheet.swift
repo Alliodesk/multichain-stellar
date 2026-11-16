@@ -480,7 +480,7 @@ final class StellarReviewRun {
     private func record(_ event: PlanRunner.Event, action: PreparedAction, passkey: Bool) {
         let id: String
         switch event {
-        case .building(let step, _), .signing(let step, _), .submitted(let step, _), .confirmed(let step, _): id = step
+        case .building(let step, _), .signing(let step, _), .signed(let step, _, _), .submitted(let step, _), .confirmed(let step, _): id = step
         }
         let title = action.plan.steps.first { $0.id == id }.map(action.title(of:)) ?? action.title
         progress.apply(event, title: title, passkey: passkey)
@@ -645,6 +645,9 @@ struct StellarBoundRows: View {
     }
 
     private func amount(_ line: Line) -> String {
+        // What the plan may spend is named, and read at the decimals it was signed at, from what the screen showed: never
+        // from the server's config (`PreparedAction.spendNames`).
+        if let spent = action.spendNames[line.asset] { return StellarFormat.amount(line.units, code: spent.code, decimals: spent.decimals) }
         let name = Self.name(line.asset, store: store, named: named, intents: intents)
         return StellarFormat.amount(line.units, code: name.code, decimals: name.decimals)
     }

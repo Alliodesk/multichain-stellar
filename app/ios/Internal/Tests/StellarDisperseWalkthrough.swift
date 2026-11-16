@@ -30,11 +30,13 @@ final class StellarDisperseWalkthrough: XCTestCase {
         _ = await (account, holdings)
         print("DISPERSE-WALKTHROUGH account \(address) XLM \(store.account?.xlm?.spendable ?? "?")")
 
-        let recipients = (0..<4).map { _ in StrKey.accountID((0..<32).map { _ in UInt8.random(in: 0...255) }) }
-        let lines = ["\(recipients[0]), 1.5", "\(recipients[1]), 2", "\(recipients[2]) 1", "\(recipients[0]), 0.5", "\(recipients[3]); 1.25",
-                     "not-an-address, 3"]
+        // TEST_RUNNER_LITE_WALKTHROUGH_COUNT: that many new accounts at 1 XLM each instead (a list of several batches).
+        let count = variables["LITE_WALKTHROUGH_COUNT"].flatMap(Int.init)
+        let recipients = (0..<(count ?? 4)).map { _ in StrKey.accountID((0..<32).map { _ in UInt8.random(in: 0...255) }) }
+        let lines = count != nil ? recipients.map { "\($0), 1" }
+            : ["\(recipients[0]), 1.5", "\(recipients[1]), 2", "\(recipients[2]) 1", "\(recipients[0]), 0.5", "\(recipients[3]); 1.25", "not-an-address, 3"]
         UIPasteboard.general.string = lines.joined(separator: "\n")
-        print("DISPERSE-WALKTHROUGH recipients \(recipients.joined(separator: " "))")
+        print("DISPERSE-WALKTHROUGH recipients \(recipients.count): \(recipients.prefix(6).joined(separator: " "))")
 
         // The screens need the app's objects in their environment; nobody is signed in to these.
         let blank = AppConfig.current

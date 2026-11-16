@@ -22,7 +22,7 @@ protocol StellarSwapSource: AnyObject {
     var fees: StellarFees? { get }
     func maxAmount(asset: String, stepKind: String, newReserves: Int) -> Int64
     func swapQuote(sell: String, buy: String, amount: Int64, slippageBps: Int) async throws -> SwapQuote
-    func swapPlan(_ quote: SwapQuote, venue: String?) async throws -> PreparedAction
+    func swapPlan(_ quote: SwapQuote, venue: String?, selling: LiteSpendAsset?, buying: LiteSpendAsset?) async throws -> PreparedAction
     func readActivity(section: String?, kind: String?, period: VolumePeriodKey?) async -> (items: [StellarActivityItem], status: LiteReadStatus)
 }
 
@@ -57,6 +57,32 @@ struct StellarSwapToken: Equatable {
 
     /// What its row says about it (`StellarTokenBadge.kind`): a look-alike's warning names the code it reads as.
     var badge: StellarTokenBadge.Kind? { StellarTokenBadge.kind(badges: badges, verified: verified, code: code, imitates: imitates) }
+
+    /// A classic asset's code is its own and it has 7 decimals, whatever a read says (`LiteSpendAsset`): the amount typed
+    /// is read, shown and signed in the asset that is moved.
+    init(id: String, code: String, name: String?, decimals: Int, classic: String?, contract: String?, image: String?, badges: [String],
+         verified: Bool, imitates: String?, phase: String?, priceUsd: Double?) {
+        self.id = id
+        self.code = classic.map(LiteSpendAsset.code(ofClassic:)) ?? code
+        self.name = name
+        self.decimals = classic == nil ? decimals : LiteSpendAsset.classicDecimals
+        self.classic = classic
+        self.contract = contract
+        self.image = image
+        self.badges = badges
+        self.verified = verified
+        self.imitates = imitates
+        self.phase = phase
+        self.priceUsd = priceUsd
+    }
+
+    /// The side as the review shows it, which the plan's cap (sold) or minimum (bought) is keyed by: a classic asset by
+    /// its classic form, any other token by its contract.
+    var spend: LiteSpendAsset? {
+        if let classic { return .classic(classic) }
+        let token = contract ?? (StrKey.isValid(.contract, id) ? id : nil)
+        return token.map { .token(contract: $0, code: code, decimals: decimals) }
+    }
 }
 
 /// One venue's answer for what is on screen: its output, and the least it may bring, which is exactly what the review
@@ -481,7 +507,7 @@ final class StellarSwapModel {
         guard answers(review.quote, sell: review.sell.id, buy: review.buy.id, amount: review.amountIn, slippageBps: review.slippageBps) else {
             throw PlanRunner.Failure.refused(step: tr("Swap"), reason: "the quote isn't for the amount you typed")
         }
-        return try await source.swapPlan(review.quote, venue: review.route.venue)
+        return try await source.swapPlan(review.quote, venue: review.route.venue, selling: review.sell.spend, buying: review.buy.spend)
     }
 
     var payUSD: Double? { tokenIn.priceUsd.map { Self.units(amountIn, decimals: tokenIn.decimals) * $0 } }

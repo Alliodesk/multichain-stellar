@@ -9,7 +9,9 @@ import StellarKit
 import UniformTypeIdentifiers
 
 /// What a dispersal did, batch by batch, once its run ended: everyone paid, or where it stopped and who that leaves.
-/// Read from the run's own progress (which transaction of the plan was seen confirmed), never from a guess.
+/// Read from the run's own events, never from a guess: each signed step says how many of the list's recipients it was
+/// checked to pay (the next ones in order, `PlanRunner.Event.signed`), so the list is split by what each transaction pays,
+/// whatever size the server cut the batches to.
 struct StellarDisperseResult: Identifiable, Equatable {
     struct Batch: Identifiable, Equatable {
         enum State: Equatable {
@@ -17,18 +19,29 @@ struct StellarDisperseResult: Identifiable, Equatable {
             case paid
             /// Sent, and not seen confirmed before the run stopped: check its transaction before paying these again.
             case sent
-            /// Never sent: these recipients were not paid.
+            /// Signed and handed over, and no answer came back: it may be on the network. Check it before paying these
+            /// again.
+            case unknown
+            /// Never signed: these recipients were not paid, and nothing can pay them without a new review.
             case notSent
         }
 
         /// The batch's number, from 1.
         let id: Int
         let recipients: [DisperseList.Recipient]
+        /// The transaction's hash, for View: the network's once sent, the phone's own once signed.
         let hash: String?
         let state: State
 
         /// What the batch pays in all, in base units. The list's own total was checked to fit before it was sent.
         var total: Int64 { recipients.reduce(0) { $0 &+ $1.amount } }
+    }
+
+    /// One step of the plan as the run left it: where it got, and how many recipients it was checked to pay (nil for a
+    /// step never signed).
+    struct Step: Equatable {
+        let progress: StellarStepProgress?
+        let payouts: Int?
     }
 
     /// The plan's id.
@@ -47,8 +60,12 @@ struct StellarDisperseResult: Identifiable, Equatable {
         batches.filter { $0.state == state }.reduce(0) { $0 &+ $1.total }
     }
 
-    /// Everyone not seen paid, in the list's order: what the list keeps after a run that stopped.
-    var unpaid: [DisperseList.Recipient] { batches.filter { $0.state != .paid }.flatMap(\.recipients) }
+    /// The recipients whose payment was never signed, in the list's order: all the list keeps after a run that stopped.
+    /// A batch sent, or signed with no answer, stays on the result with its View: it may be paid already.
+    var unsent: [DisperseList.Recipient] { recipients(.notSent) }
+
+    /// Whether any batch's outcome must be checked before its recipients are paid again.
+    var needsChecking: Bool { batches.contains { $0.state == .sent || $0.state == .unknown } }
 
     /// The recipients seen paid as CSV (`address,amount`), as the list exports itself.
     var paidCSV: String { Self.csv(recipients(.paid), decimals: decimals) }
@@ -57,30 +74,31 @@ struct StellarDisperseResult: Identifiable, Equatable {
         recipients.map { "\($0.address),\(DisperseList.plain($0.amount, decimals: decimals))\n" }.joined()
     }
 
-    /// The result of a run of `list` sent `batchSize` to a transaction. `steps` is where each of the plan's Disperse
-    /// steps got, in the plan's order (nil: never started). One step pays one batch; were the plan ever cut another
-    /// way, the whole list reads as one batch that is paid only if every step was seen confirmed.
-    static func of(planID: String, code: String, list: DisperseList, batchSize: Int, steps: [StellarStepProgress?]) -> StellarDisperseResult {
-        let batches = list.batches(of: batchSize)
-        func state(_ step: StellarStepProgress?) -> (Batch.State, String?) {
-            switch step {
+    /// The result of a run of `list`. `steps`: each of the plan's steps in the plan's order. Each signed step takes the
+    /// next `payouts` recipients of the list (0 for a step that pays nobody, a restore); everyone after the last signed
+    /// step's share was never signed for.
+    static func of(planID: String, code: String, list: DisperseList, steps: [Step]) -> StellarDisperseResult {
+        var batches: [Batch] = []
+        var next = 0
+        let recipients = list.recipients
+        for step in steps {
+            guard let count = step.payouts, count > 0 else { continue }
+            let end = min(next + count, recipients.count)
+            guard next < end else { break }
+            let (state, hash): (Batch.State, String?) = switch step.progress {
             case .confirmed(_, let hash)?: (.paid, hash)
             case .sent(_, let hash)?: (.sent, hash)
-            case .preparing?, .confirming?, nil: (.notSent, nil)
+            case .signed(_, let hash)?: (.unknown, hash)
+            // Counted as signed: its outcome is unknown, whatever the row says.
+            case .preparing?, .confirming?, nil: (.unknown, nil)
             }
+            batches.append(Batch(id: batches.count + 1, recipients: Array(recipients[next..<end]), hash: hash, state: state))
+            next = end
         }
-        guard batches.count == steps.count else {
-            let states = steps.map(state)
-            let all: Batch.State = !states.isEmpty && states.allSatisfy { $0.0 == .paid } ? .paid
-                : states.contains { $0.0 != .notSent } ? .sent : .notSent
-            let whole = Batch(id: 1, recipients: list.recipients, hash: states.last { $0.1 != nil }?.1, state: all)
-            return StellarDisperseResult(id: planID, code: code, decimals: list.decimals, batches: [whole])
+        if next < recipients.count {
+            batches.append(Batch(id: batches.count + 1, recipients: Array(recipients[next...]), hash: nil, state: .notSent))
         }
-        let read = zip(batches, steps).enumerated().map { index, pair in
-            let (state, hash) = state(pair.1)
-            return Batch(id: index + 1, recipients: pair.0, hash: hash, state: state)
-        }
-        return StellarDisperseResult(id: planID, code: code, decimals: list.decimals, batches: read)
+        return StellarDisperseResult(id: planID, code: code, decimals: list.decimals, batches: batches)
     }
 }
 
@@ -157,7 +175,8 @@ final class StellarDisperseModel {
         guard let holdings else { return }
         let ranked = StellarSendAssets.ranked(holdings)
         guard let current = picked else {
-            guard !pickedForUser, let first = StellarSendAssets.initial(preferred: nil, in: ranked) else { return }
+            // Send's rule picks nothing when nothing held has a price: XLM then, when the account holds some.
+            guard !pickedForUser, let first = StellarSendAssets.initial(preferred: nil, in: ranked) ?? ranked.first(where: \.isXLM) else { return }
             pick(first)
             return
         }
@@ -304,19 +323,20 @@ final class StellarDisperseModel {
 
     // MARK: After a run
 
-    /// Records what a run of `review` did, from where each of the plan's Disperse steps got.
+    /// Records what a run of `review` did, from each step of the plan in order: where it got, and how many recipients
+    /// it was checked to pay.
     func ended(_ review: StellarDisperseReview, action: PreparedAction, progress: StellarPlanProgress) {
-        let steps = action.plan.steps.filter { ($0.stepKind ?? $0.intent?.kind) == "disperse" }
-        result = StellarDisperseResult.of(planID: action.plan.planId, code: review.asset.code, list: review.list, batchSize: review.batchSize,
-                                          steps: steps.map { progress.row($0.id) })
+        let steps = action.plan.steps.map { StellarDisperseResult.Step(progress: progress.row($0.id), payouts: progress.payouts($0.id)) }
+        result = StellarDisperseResult.of(planID: action.plan.planId, code: review.asset.code, list: review.list, steps: steps)
     }
 
     /// Leaves a result's screen: after a run that paid everyone the list starts empty; after one that stopped it holds
-    /// only who wasn't seen paid, so sending again pays no one twice.
+    /// only the recipients no signed transaction was for. A batch sent, or signed with no answer, may be paid already:
+    /// it never goes back into the list, and the result said to check it first.
     func leaveResult() {
         guard let result else { return }
         var next = DisperseList(decimals: list.decimals, limit: list.limit)
-        for recipient in result.unpaid { next.add(address: recipient.address, amount: recipient.amount) }
+        for recipient in result.unsent { next.add(address: recipient.address, amount: recipient.amount) }
         list = next
         removed = nil
         rewrites += 1

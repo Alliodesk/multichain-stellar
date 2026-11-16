@@ -164,6 +164,35 @@
         }
       }
     },
+    "%@ is the token's own contract or Disperse itself: whatever is sent there is lost for good." : {
+      "comment" : "Disperse on Stellar, an issue to fix: a recipient is the contract of the token being sent, or the Disperse contract, neither of which can ever send anything back. The value is a short Stellar address (CBQ4…7ZKD). Disperse is the feature's name, translated as in the app",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ es el contrato del propio token o el de Dispersar: lo que se envíe ahí se pierde para siempre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est le contrat du jeton lui-même ou celui de Disperser : ce qui y est envoyé est perdu pour toujours."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 주소는 토큰 자체의 컨트랙트이거나 일괄 전송 컨트랙트예요. 여기로 보낸 자산은 영영 되찾을 수 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 是代币自身的合约或批量发送合约：发送到这里的资产将永远丢失。"
+          }
+        }
+      }
+    },
     "%@ to %@" : {
       "comment" : "The result of a dispersal on Stellar: what was paid and to whom. The first value is an amount with its code (120 XLM), the second a count of recipients already in the app's language (12 recipients)",
       "localizations" : {
@@ -2124,31 +2153,31 @@
         }
       }
     },
-    "One transaction was sent but not seen confirmed. Open it with View and check it before you pay those recipients again." : {
-      "comment" : "The result of a dispersal on Stellar that stopped partway: a transaction reached the network and its outcome isn't known yet. View is the button beside it, translated as in the app",
+    "Outcome unknown" : {
+      "comment" : "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was signed and handed over, with no answer back, so it may or may not be on the network",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una transacción se envió, pero no se vio confirmada. Ábrela con Ver y compruébala antes de volver a pagar a esos destinatarios."
+            "value" : "Resultado desconocido"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une transaction a été envoyée sans être vue confirmée. Ouvrez-la avec Voir et vérifiez-la avant de payer à nouveau ces destinataires."
+            "value" : "Résultat inconnu"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랜잭션 하나가 전송됐지만 확정을 확인하지 못했어요. 그 받는 사람들에게 다시 보내기 전에 보기로 열어 확인하세요."
+            "value" : "결과 알 수 없음"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有一笔交易已发送，但未看到确认。再次向这些接收方付款前，请点“查看”核对。"
+            "value" : "结果未知"
           }
         }
       }
@@ -2754,6 +2783,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部跳过"
+          }
+        }
+      }
+    },
+    "Some recipients may be paid already. Open their transaction with View and check it before you pay them again: they aren't in your list." : {
+      "comment" : "The result of a dispersal on Stellar that stopped partway: a transaction was sent, or signed with no answer back, and its outcome isn't known yet. View is the button beside it, translated as in the app",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que a algunos destinatarios ya se les haya pagado. Abre su transacción con Ver y compruébala antes de volver a pagarles: no están en tu lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains destinataires sont peut-être déjà payés. Ouvrez leur transaction avec Voir et vérifiez-la avant de les payer à nouveau : ils ne sont pas dans votre liste."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일부 받는 사람은 이미 받았을 수 있어요. 다시 보내기 전에 보기로 해당 트랜잭션을 열어 확인하세요. 이들은 목록에 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分接收方可能已收到款项。再次付款前，请点“查看”打开其交易核对：他们不在你的列表中。"
           }
         }
       }
@@ -3537,6 +3595,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
+          }
+        }
+      }
+    },
+    "Your list now holds only the recipients no transaction was signed for." : {
+      "comment" : "The result of a dispersal on Stellar that stopped partway, with a transaction whose outcome isn't known: what Back to the list returns to",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu lista ahora solo tiene a los destinatarios para los que no se firmó ninguna transacción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre liste ne contient plus que les destinataires pour lesquels aucune transaction n'a été signée."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 목록에는 서명된 트랜잭션이 없는 받는 사람만 남아 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表现在只保留尚未签署任何交易的接收方。"
           }
         }
       }

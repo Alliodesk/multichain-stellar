@@ -51,12 +51,20 @@ struct StellarDisperseView: View {
     }
 
     private var issues: [DisperseList.Issue] {
-        model.list.issues(available: available, checks: model.currentChecks, xlm: choice?.isXLM ?? false, own: session?.address)
+        model.list.issues(available: available, checks: model.currentChecks, xlm: choice?.isXLM ?? false, own: session?.address, lost: lost)
     }
 
     private var canReview: Bool {
         guard canSign, let choice, choice.units > 0, model.checksCover else { return false }
-        return model.list.canReview(available: available, checks: model.currentChecks, xlm: choice.isXLM, own: session?.address)
+        return model.list.canReview(available: available, checks: model.currentChecks, xlm: choice.isXLM, own: session?.address, lost: lost)
+    }
+
+    /// The addresses whatever is paid to is lost for good: the token's own contract (the one the plan is capped by) and
+    /// the Disperse contract this build pins.
+    private var lost: Set<String> {
+        var out = Set(LiteGate.pinned.contracts("disperse"))
+        if let token = choice?.spend.key(network: LiteGate.pinned.network)?.contract { out.insert(token) }
+        return out
     }
 
     var body: some View {
@@ -308,7 +316,7 @@ struct StellarDisperseView: View {
         for issue in issues {
             switch issue {
             case .duplicate(let address, _), .noTrustline(let address), .noAccount(let address), .belowNewAccountMinimum(let address),
-                 .noContract(let address):
+                 .noContract(let address), .lost(let address):
                 out.insert(address)
             case .needsAmount, .totalTooLarge, .overBalance, .ownAddress, .contracts, .createsAccounts:
                 break
@@ -678,7 +686,7 @@ struct StellarDisperseView: View {
             confirmTitle: "Send",
             build: {
                 guard let store else { throw LiteAPIError.notSignedIn }
-                return try await store.dispersePlan(asset: review.asset.sendID, list: review.list)
+                return try await store.dispersePlan(asset: review.asset.sendID, list: review.list, spending: review.asset.spend)
             },
             onDone: {},
             onEnded: { action, progress in model.ended(review, action: action, progress: progress) }
@@ -965,7 +973,8 @@ struct StellarDisperseRecipientsPage: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel(Text(verbatim: recipient.address))
                                 .speechSpellsOutCharacters()
-                            Text(verbatim: StellarFormat.amount(recipient.amount, code: asset.code, decimals: list.decimals))
+                            // Exact, never rounded: this is what each recipient is paid.
+                            Text(verbatim: StellarDisperseText.exact(recipient.amount, code: asset.code, decimals: list.decimals))
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                         }
