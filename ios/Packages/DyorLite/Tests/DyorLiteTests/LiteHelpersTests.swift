@@ -121,6 +121,14 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertTrue(swapped.paidByDyorHQ)
         XCTAssertNil(swapped.feeStroops)
 
+        // Friendbot's grant is Friendbot's own transaction (the server logs its payer "external"): its fee was never the
+        // account's, and DyorHQ didn't pay it either, so the row shows no fee at all.
+        let claim = try item(#"{"type":"tx","id":"f","kind":"faucet","summary":"Funded with Friendbot","status":"success","at":"2026-11-15T09:41:00.000Z","display":{"amount":"10000"},"feeCharged":"100","feePayer":"external"}"#)
+        let claimed = StellarActivityPresenter.present(claim)
+        XCTAssertEqual(claimed.title, .fundedWithFriendbot)
+        XCTAssertNil(claimed.feeStroops, "Friendbot's fee, not the account's")
+        XCTAssertFalse(claimed.paidByDyorHQ)
+
         let send = try item(#"{"type":"tx","id":"p","kind":"payment","summary":"Send","status":"success","at":"2026-10-14T09:41:00.000Z","display":{"asset":"XLM","amount":"10.5","to":"GABC"}}"#)
         XCTAssertEqual(StellarActivityPresenter.present(send).title, .sent(code: "XLM"))
         XCTAssertEqual(StellarActivityPresenter.present(send).subtitle, .to(address: "GABC", amount: StellarActivityAmount(units: 105_000_000, code: "XLM")))

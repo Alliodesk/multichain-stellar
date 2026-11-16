@@ -102,8 +102,11 @@ public enum StellarActivityPresenter {
         let words = wording(item)
         let fee = item.feeCharged.flatMap { Int64($0) }
         let sponsored = item.feePayer == "sponsor"
+        // Another account's transaction (Friendbot's grant, a payment another wallet sent): its fee was never this
+        // account's, so the row shows none.
+        let theirs = item.feePayer == "external"
         return StellarActivityPresentation(symbol: words.symbol, title: words.title, subtitle: words.subtitle,
-                                           feeStroops: sponsored ? nil : fee, paidByDyorHQ: sponsored)
+                                           feeStroops: sponsored || theirs ? nil : fee, paidByDyorHQ: sponsored)
     }
 
     private typealias Wording = (symbol: String, title: StellarActivityPresentation.Title, subtitle: StellarActivityPresentation.Subtitle?)

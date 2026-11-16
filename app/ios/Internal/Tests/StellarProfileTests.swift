@@ -596,7 +596,8 @@ final class StellarProfileTests: XCTestCase {
                 XCTAssertFalse(text.contains(claim), "never Monad's export alone: \(claim)\n\(text)")
             }
         }
-        XCTAssertTrue(texts[0].contains("the Stellar secret key on Stellar, the private key on Monad"), "each wallet's own key")
+        XCTAssertTrue(texts[0].contains("the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet"),
+                      "each wallet's own key, where this app exports it: the Monad key from Profile's Monad wallet row")
         XCTAssertTrue(texts[1].contains("to back it up"), "the secret key is this wallet's backup")
     }
 
@@ -605,7 +606,7 @@ final class StellarProfileTests: XCTestCase {
     /// backup, exported on its network. Every other account's dialog is build 23's, which holds for it on Stellar too.
     func testOnStellarSigningOutOfAnImportedAccountSaysWhatBringsItsWalletsBack() throws {
         let imported = try XCTUnwrap(ProfileView.stellarSignOutMessage(.imported))
-        XCTAssertEqual(imported, "This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first (Manage Wallets → Export Wallet): the Stellar secret key on Stellar, the private key on Monad.")
+        XCTAssertEqual(imported, "This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet.")
         for method: Session.Method? in [nil, .watchOnly, .emailPassword, .meraPasskey, .apple, .google, .email, .passkey] {
             XCTAssertNil(ProfileView.stellarSignOutMessage(method), "build 23's dialog holds for \(String(describing: method))")
         }
