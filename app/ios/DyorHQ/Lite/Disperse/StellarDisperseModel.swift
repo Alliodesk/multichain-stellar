@@ -151,16 +151,13 @@ final class StellarDisperseModel {
         if changed { forgetChecks() }
     }
 
-    /// After a read of the holdings, as Send's: the first pick, made once (XLM where Send's rule picks nothing); a pick
-    /// the account still holds stays; one it no longer holds is cleared, never swapped for another token under amounts
-    /// already typed.
+    /// After a read of the holdings, as Send's: the first pick, made once; a pick the account still holds stays; one it
+    /// no longer holds is cleared, never swapped for another token under amounts already typed.
     func reconcile(_ holdings: StellarHoldings?) {
         guard let holdings else { return }
         let ranked = StellarSendAssets.ranked(holdings)
         guard let current = picked else {
-            // Send's rule (the largest holding with a price); where no holding has a price (testnet, or before any
-            // price is read), XLM, which every account holds.
-            guard !pickedForUser, let first = StellarSendAssets.initial(preferred: nil, in: ranked) ?? ranked.first(where: \.isXLM) else { return }
+            guard !pickedForUser, let first = StellarSendAssets.initial(preferred: nil, in: ranked) else { return }
             pick(first)
             return
         }

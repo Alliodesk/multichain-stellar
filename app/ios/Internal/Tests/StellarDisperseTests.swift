@@ -19,47 +19,6 @@ final class StellarDisperseTests: XCTestCase {
         return model
     }
 
-    // MARK: - The token
-
-    /// The holdings `/v1/holdings` gives, XLM and USDC with or without a price.
-    private func holdings(priced: Bool, usdc: String = "50000000") throws -> StellarHoldings {
-        let xlmPrice = priced ? #""priceUsd": 0.19, "valueUsd": 190"# : #""priceUsd": null, "valueUsd": null"#
-        let usdcPrice = priced ? #""priceUsd": 1, "valueUsd": 5"# : #""priceUsd": null, "valueUsd": null"#
-        let json = """
-            {"address": "\(account(9))", "exists": true, "asOf": "2026-11-15T09:41:00.000Z",
-             "pricing": {"kind": "reference", "source": "Kraken", "network": "mainnet", "note": null}, "xlm": null,
-             "spot": [{"id": "XLM", "kind": "registry", "contract": "\(contract(1))", "classic": "native", "code": "XLM", "name": "Stellar Lumens",
-                       "decimals": 7, "balance": "10000000000", "enabled": true, "verified": true, "badges": [], "note": null, "logo": "XLM",
-                       \(xlmPrice), "change24h": null},
-                      {"id": "USDC", "kind": "registry", "contract": "\(contract(2))", "classic": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-                       "code": "USDC", "name": "USD Coin", "decimals": 7, "balance": "\(usdc)", "enabled": true, "verified": true, "badges": [],
-                       "note": null, "logo": "USDC", \(usdcPrice), "change24h": null}],
-             "earn": [], "launch": [],
-             "totals": {"spot": null, "earn": null, "launch": null, "total": null, "complete": false},
-             "change24h": {"usd": null, "pct": null, "complete": false},
-             "parts": {"spot": "ok", "earn": "ok", "launch": "ok"}, "view": "owner"}
-            """
-        return try JSONDecoder().decode(StellarHoldings.self, from: Data(json.utf8))
-    }
-
-    /// Send's rule picks the largest holding with a price; where no holding has one (testnet, before any price is read),
-    /// Disperse starts on XLM rather than on no token.
-    func testTheTokenIsSendsPickElseXLM() throws {
-        let priced = StellarDisperseModel()
-        priced.reconcile(try holdings(priced: true))
-        XCTAssertEqual(priced.picked?.code, "XLM", "the largest holding with a price")
-
-        let unpriced = StellarDisperseModel()
-        unpriced.reconcile(try holdings(priced: false))
-        XCTAssertEqual(unpriced.picked?.code, "XLM", "no price anywhere: XLM")
-
-        let chosen = StellarDisperseModel()
-        let ranked = StellarSendAssets.ranked(try holdings(priced: false))
-        chosen.pick(try XCTUnwrap(ranked.first { $0.code == "USDC" }))
-        chosen.reconcile(try holdings(priced: false))
-        XCTAssertEqual(chosen.picked?.code, "USDC", "the user's pick stays")
-    }
-
     // MARK: - The list
 
     func testARowIsAddedWithOrWithoutAnAmountAndRefusedWithWhy() {
