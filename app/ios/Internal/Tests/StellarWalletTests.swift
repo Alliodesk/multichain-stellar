@@ -484,7 +484,8 @@ final class StellarWalletTests: XCTestCase {
 
         let transfer = try XCTUnwrap(try walletSources().first { $0.name == "StellarTransferSheet.swift" }).text
         XCTAssertTrue(transfer.contains("code: market.map { name(of: $0) }"), "the amount field names it as the sheet does")
-        XCTAssertTrue(transfer.contains("let shown = StellarBoundRows.Name(code: name(of: market), decimals: market.decimals)"))
+        XCTAssertTrue(transfer.contains("let shown = StellarBoundRows.Name(code: name(of: market), decimals: store?.pinnedName(market.asset)?.decimals ?? market.decimals)"),
+                      "its decimals as the build pins the asset, which the plan's cap is keyed by")
         XCTAssertTrue(transfer.contains("named: [market.asset: shown]"), "the plan's rows, by the contract its limits and minimums are bound to")
         XCTAssertTrue(transfer.contains("StellarFormat.amount(review.amount, code: shown.code, decimals: shown.decimals)"), "the review's Amount")
         XCTAssertTrue(transfer.contains("all: review.all, name: shown.code)"), "its steps' titles, the passkey prompt and the notification")

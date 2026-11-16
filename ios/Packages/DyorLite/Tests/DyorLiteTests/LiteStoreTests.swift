@@ -356,6 +356,10 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(deposit.spendNames, [Self.usdcContract: LiteSpendName(code: "USDC", decimals: 7)])
         let withdraw = try await store.earnPlan(deposit: false, market: try earnMarket(asset: Self.usdcContract, code: "USDC"), amount: 50_000_000)
         XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [Self.usdcContract: 50_000_000]))
+        // What the reviews name the asset by (`pinnedName`): the pins' value, and nothing for a contract they don't hold.
+        XCTAssertEqual(store.pinnedName(Self.usdcContract), LiteSpendName(code: "USDC", decimals: 7))
+        XCTAssertEqual(store.pinnedName(Self.xlmContract), LiteSpendName(code: "XLM", decimals: 7))
+        XCTAssertNil(store.pinnedName(Self.unpinnedCoin))
     }
 
     /// Fails before the change: a curve buy's cap and a sale's minimum were keyed by the quote the launch read named, so

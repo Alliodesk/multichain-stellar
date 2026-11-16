@@ -694,6 +694,28 @@ final class StellarEarnTests: XCTestCase {
         _ = await (account, fees)
         return (session, store, address)
     }
+
+    /// Earn's and Launch's reviews name what they spend from the value the plan's cap is keyed by, the build's pins
+    /// (`LiteStore.pinnedName`), never the server's code for its contract: the plan is refused when the two differ, and
+    /// the rows say what the pins say.
+    func testEarnAndLaunchReviewsNameTheAssetAsThePinsDo() throws {
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() } // StellarEarnTests.swift → Tests → Internal → ios
+        lite.appendPathComponent("DyorHQ/Lite")
+        func source(_ path: String) throws -> String { try String(contentsOf: lite.appendingPathComponent(path), encoding: .utf8) }
+        let earn = try source("Trade/StellarEarnView.swift")
+        XCTAssertTrue(earn.contains("let name = store.pinnedName(market.asset) ?? LiteSpendName(code: market.code, decimals: market.decimals)"))
+        XCTAssertTrue(earn.contains(#"DetailRow("Amount", verbatim: StellarFormat.amount(review.amount, code: name.code, decimals: name.decimals))"#))
+        let detail = try source("Launch/StellarLaunchDetailView.swift")
+        let trade = try XCTUnwrap(detail.components(separatedBy: "private func tradeConfirmation(").dropFirst().first?.components(separatedBy: "// MARK: Reading").first)
+        XCTAssertTrue(trade.contains("let pinnedCode = store.pinnedName(quoteContract)?.code ?? quoteCode"))
+        XCTAssertFalse(trade.contains("code: quoteCode"), "every row of a trade's review names the quote as the pins do")
+        let create = try source("Launch/StellarCreateLaunchView.swift")
+        let review = try XCTUnwrap(create.components(separatedBy: "@ViewBuilder private var confirmation: some View {").dropFirst().first?
+            .components(separatedBy: "/// What a developer buy of `initialBuy` gets back").first)
+        XCTAssertTrue(review.contains("let pinnedCode = launches.store.pinnedName(terms.quote)?.code ?? quoteCode"))
+        XCTAssertFalse(review.contains("quoteCode)"), "every row of a create's review names the quote as the pins do")
+    }
 }
 
 /// A Lite server for one test, on a host of its own under `.stellar-earn.test`: the config, the fees, a seed account's
