@@ -346,13 +346,15 @@ final class FakeLite: @unchecked Sendable {
     /// Circle's testnet USDC, whose asset contract is CBIELTK…: the classic form the phone keys a USDC cap by.
     static let circleUSDC = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
 
-    /// Blend's test USDC's contract, made with its checksum.
-    static let blendUSDC = StrKey.encode(.contract, Array(repeating: 4, count: 32))
+    /// Blend's test USDC: the classic asset of Blend's own issuer, and its asset contract, which the testnet build pins as a
+    /// token (Earn's market spends it).
+    static let blendClassic = "USDC:GATALTGTWIOT6BUDBCZM3Q4OQ4BO2COLOAZ7IYSKPLC2PMSOPPGF5V56"
+    static let blendUSDC = "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
 
     static func config(enabled: Bool = true, minBuild: Int = 1, sponsor: String = PinnedContracts.testnet.sponsor, privyWallets: Bool = true,
                        blendTestUSDC: Bool = false) -> Data {
         let busdc = blendTestUSDC
-            ? #",{"id":"BUSDC","code":"USDC","name":"Blend test USDC","decimals":7,"contract":"\#(blendUSDC)","classic":"USDC:G","note":null,"listed":false}"#
+            ? #",{"id":"BUSDC","code":"USDC","name":"Blend test USDC","decimals":7,"contract":"\#(blendUSDC)","classic":"\#(blendClassic)","note":null,"listed":false}"#
             : ""
         return Data("""
         {"network":"testnet","passphrase":"Test SDF Network ; September 2015","rpcUrl":"http://127.0.0.1:9/rpc",

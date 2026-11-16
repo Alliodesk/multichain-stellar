@@ -327,6 +327,82 @@ final class LiteStoreTests: XCTestCase {
         } catch is PlanRunner.Failure {}
     }
 
+    /// A coin the account could hold, which the build doesn't pin: what a server could map an Earn market's or a launch's
+    /// quote asset to.
+    private static let unpinnedCoin = StrKey.contractID([UInt8](repeating: 77, count: 32))
+    private static let xlmContract = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+    private static let usdcContract = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+
+    /// Fails before the change: a deposit's cap and a withdrawal's minimum were keyed by the market's contract as the
+    /// server sent it, so a "USDC" market mapped to XLM's contract, or to a token the build doesn't pin, got a plan
+    /// moving that token. The market's asset must be one the build pins, by the code and decimals the screen shows.
+    func testAnEarnMarketMappedToAnotherContractGetsNoPlan() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        server.forget()
+        for asset in [Self.xlmContract, Self.unpinnedCoin] {
+            for deposit in [true, false] {
+                do {
+                    _ = try await store.earnPlan(deposit: deposit, market: try earnMarket(asset: asset, code: "USDC"), amount: 50_000_000)
+                    XCTFail("a \(deposit ? "deposit" : "withdrawal") of \(asset) was prepared for a USDC market")
+                } catch let failure as PlanRunner.Failure {
+                    guard case .refused = failure else { return XCTFail("\(failure)") }
+                }
+            }
+        }
+        XCTAssertFalse(server.paths.contains("POST /v1/earn/build"), "refused before the server builds anything")
+        // Circle's USDC, as the build pins it: the cap and the review's name come from that value.
+        let deposit = try await store.earnPlan(deposit: true, market: try earnMarket(asset: Self.usdcContract, code: "USDC"), amount: 50_000_000)
+        XCTAssertEqual(deposit.limits, [Self.usdcContract: 50_000_000])
+        XCTAssertEqual(deposit.spendNames, [Self.usdcContract: LiteSpendName(code: "USDC", decimals: 7)])
+        let withdraw = try await store.earnPlan(deposit: false, market: try earnMarket(asset: Self.usdcContract, code: "USDC"), amount: 50_000_000)
+        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [Self.usdcContract: 50_000_000]))
+    }
+
+    /// Fails before the change: a curve buy's cap and a sale's minimum were keyed by the quote the launch read named, so
+    /// a launch whose quote the server mapped to another token got a plan spending it. The quote must be one the build
+    /// pins; the review names it from that value.
+    func testALaunchTradeWhoseQuoteIsMappedToAnotherContractGetsNoPlan() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let token = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
+        var page = try XCTUnwrap(JSONSerialization.jsonObject(with: FakeLite.fixture("launch")) as? [String: Any])
+        var launch = try XCTUnwrap(page["launch"] as? [String: Any])
+        launch["quote"] = Self.unpinnedCoin
+        page["launch"] = launch
+        let mapped = try JSONSerialization.data(withJSONObject: page)
+        let fake: FakeLite = server
+        StubServer.handle(host: fake.host) { request in
+            switch (request.method, request.path) {
+            case ("GET", "/v1/launches/\(token)"): return (200, mapped)
+            case ("POST", "/v1/launches/build"): return (200, Data(FakeLite.plan(id: "buy", steps: [("s1", "launch_buy", "Buy", 400_000)]).utf8))
+            default: return fake.answer(request)
+            }
+        }
+        for buy in [true, false] {
+            do {
+                _ = try await store.launchTradePlan(token: token, buy: buy, amount: 1_000_000_000, minOut: 1)
+                XCTFail("a \(buy ? "buy" : "sale") was prepared with a quote the build doesn't pin")
+            } catch let failure as PlanRunner.Failure {
+                guard case .refused = failure else { return XCTFail("\(failure)") }
+            }
+        }
+        XCTAssertFalse(fake.paths.contains("POST /v1/launches/build"), "refused before the server builds anything")
+    }
+
+    /// Fails before the change: a create's developer buy was capped by `form.quote` as the config mapped it, or by the
+    /// contract itself, so a quote the build doesn't pin got a plan spending it.
+    func testALaunchCreateWithAQuoteTheBuildDoesntPinGetsNoPlan() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        server.forget()
+        let form = StellarLaunchForm(name: "E Cat", symbol: "ECAT", quote: Self.unpinnedCoin, creatorFeeBps: 0, developerBuy: 10_000_000, minOut: 1)
+        do {
+            _ = try await store.launchCreatePlan(form, image: nil)
+            XCTFail("a create spending a token the build doesn't pin was prepared")
+        } catch let failure as PlanRunner.Failure {
+            guard case .refused = failure else { return XCTFail("\(failure)") }
+        }
+        XCTAssertEqual(server.paths, [], "nothing uploaded, written or built")
+    }
+
     // MARK: - Disperse
 
     /// A dispersal is prepared for the list the user built and bound to it: the review confirms every recipient and

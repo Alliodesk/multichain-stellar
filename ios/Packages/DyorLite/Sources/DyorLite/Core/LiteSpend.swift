@@ -57,9 +57,9 @@ extension LiteStore {
         let pinnedTokens = Set(env.pinned.contracts("token"))
         if StrKey.isValid(.contract, id) {
             if id == Self.assetContract("native", network: env.pinned.network) { return .classic("native") }
-            if pinnedTokens.contains(id), let info = config?.assets.first(where: { $0.contract == id }), let classic = info.classic,
-               Self.assetContract(classic, network: env.pinned.network) == id {
-                return .classic(classic)
+            if pinnedTokens.contains(id), let info = config?.assets.first(where: { $0.contract == id }) {
+                if let classic = info.classic, Self.assetContract(classic, network: env.pinned.network) == id { return .classic(classic) }
+                return .token(contract: id, code: info.code, decimals: info.decimals)
             }
             return .token(contract: id, code: code(id), decimals: StellarFormatDecimals.coin)
         }
@@ -71,6 +71,33 @@ extension LiteStore {
         }
         guard pinnedTokens.contains(info.contract) else { return nil }
         return .token(contract: info.contract, code: info.code, decimals: info.decimals)
+    }
+
+    /// The asset a server names by `id` (a contract, or an id), only when this build pins its contract as a token (role
+    /// `token`, which holds XLM's): what an Earn market, a launch's quote and launchpad v2's launch fee spend. Their
+    /// contracts come from the server, so one it maps to any other token (a coin the user holds, an asset the pins don't
+    /// know) names no asset here, and no plan spends it. Its name is the pinned value's (`spendAsset(id:)`).
+    func pinnedSpend(id: String) -> LiteSpendAsset? {
+        guard let spend = spendAsset(id: id), let key = spend.key(network: env.pinned.network),
+              key.contract == Self.assetContract("native", network: env.pinned.network) || env.pinned.contracts("token").contains(key.contract)
+        else { return nil }
+        return spend
+    }
+
+    /// The cap and name of `amount` of the pinned asset `id` (`pinnedSpend`), which the screen showed as `shown` (its
+    /// code and the decimals it read the amount at): refused when the pins don't know the asset, or know it by another
+    /// code or decimals than the screen's, before the server is asked anything.
+    func pinnedLimit(_ id: String, _ amount: Int64, shown: LiteSpendName?, step: String) throws -> (limits: [String: Int64], names: [String: LiteSpendName]) {
+        let cap = try limit(pinnedSpend(id: id), String(amount), step: step)
+        if let shown, cap.names.values.first != shown {
+            throw PlanRunner.Failure.refused(step: step, reason: "the asset on screen isn't the one the plan spends")
+        }
+        return cap
+    }
+
+    /// The pinned asset `id`'s name, as a review names it (`pinnedSpend`); nil when the pins don't know it.
+    public func pinnedName(_ id: String) -> LiteSpendName? {
+        pinnedSpend(id: id)?.key(network: env.pinned.network)?.name
     }
 
     /// The cap on `amount` of `spend` and the review's name for it, keyed by the contract the phone derives from what the

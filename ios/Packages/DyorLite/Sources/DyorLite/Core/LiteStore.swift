@@ -468,7 +468,12 @@ public final class LiteStore {
     /// earns until it goes through (`amount`, what the screen showed, is then the least it receives).
     /// `name`: the asset as the screen named it, which its steps' titles (and so the passkey prompts), its notification and
     /// a shortfall then say too, when the registry holds it unlisted (Blend's test USDC, under Circle's code); words only.
+    /// The market's asset is the server's contract: it must be one the build pins, by the code and decimals the screen
+    /// shows (`pinnedLimit`), which a deposit's cap and a withdrawal's minimum are keyed by.
     public func earnPlan(deposit: Bool, market: EarnMarket, amount: Int64, all: Bool = false, name: String? = nil) async throws -> PreparedAction {
+        let cap = try pinnedLimit(market.asset, amount, shown: LiteSpendName(code: market.code, decimals: market.decimals),
+                                  step: deposit ? tr("Deposit") : tr("Withdraw"))
+        let capped = cap.limits.keys.first ?? market.asset
         try await ensureSession()
         let plan = try await api.buildEarn(deposit: deposit, pool: market.pool, asset: market.asset, amount: amount, all: !deposit && all)
         let names = name.flatMap { name in
@@ -477,8 +482,9 @@ public final class LiteStore {
         let code = names[market.code] ?? market.code
         let main = LiteTitles.intent(kind: deposit ? "earn_deposit" : "earn_withdraw", display: ["amount": .string(String(amount)), "asset": .string(code)])
         // A withdrawal receives what the user asked for, at least.
-        return try prepare(plan, limits: deposit ? [market.asset: amount] : [:],
-                           bindings: deposit ? .none : PlanBindings(minimums: [market.asset: amount]), title: deposit ? tr("Deposit") : tr("Withdraw"),
+        if deposit { try Self.spendsOnly(cap.limits, plan: plan) }
+        return try prepare(plan, limits: deposit ? cap.limits : [:], spendNames: cap.names,
+                           bindings: deposit ? .none : PlanBindings(minimums: [capped: amount]), title: deposit ? tr("Deposit") : tr("Withdraw"),
                            titles: Self.unbuilt(plan, main: main, before: LiteTitles.intent(kind: "trust", display: ["asset": .string(code)])),
                            section: .earn, reference: "stellar:earn/\(market.id)", summary: .earn(deposit: deposit, amount: amount, code: code), names: names)
     }
@@ -490,17 +496,27 @@ public final class LiteStore {
     }
 
     /// A curve buy (spending `amount` of the coin's quote asset) or sell (`amount` coins), bringing at least `minOut`.
+    /// The quote is the launch read's contract: it must be one the build pins (`pinnedSpend`), which a buy's cap and a
+    /// sale's minimum are keyed by and named from; the coin is the C… the screen shows.
     public func launchTradePlan(token: String, buy: Bool, amount: Int64, minOut: Int64) async throws -> PreparedAction {
+        let step = buy ? tr("Buy") : tr("Sell")
+        let coin = try limit(.token(contract: token, code: code(token), decimals: StellarFormatDecimals.coin), String(amount), step: step)
         try await ensureSession()
         var request = LiteAPI.LaunchRequest(action: buy ? "buy" : "sell", token: token)
         request.amount = String(amount)
         request.minOut = String(minOut)
-        let quote = try await quoteAsset(of: token)
+        let quoted = try pinnedLimit(try await quoteAsset(of: token), amount, shown: nil, step: step)
+        guard let quote = quoted.limits.keys.first, let quoteName = quoted.names[quote] else {
+            throw PlanRunner.Failure.refused(step: step, reason: "the asset you spend can't be checked")
+        }
+        let cap = buy ? quoted : coin
         let plan = try await api.buildLaunch(request)
-        return try prepare(plan, limits: [buy ? quote : token: amount], bindings: PlanBindings(minimums: [buy ? token : quote: minOut]),
-                           title: buy ? tr("Buy") : tr("Sell"), section: .launch,
+        try Self.spendsOnly(cap.limits, plan: plan)
+        return try prepare(plan, limits: cap.limits, spendNames: quoted.names.merging(coin.names) { $1 },
+                           bindings: PlanBindings(minimums: [buy ? token : quote: minOut]),
+                           title: step, section: .launch,
                            reference: "stellar:launch/\(token)",
-                           summary: .launchTrade(buy: buy, symbol: code(token), amount: amount, quoteCode: code(quote)))
+                           summary: .launchTrade(buy: buy, symbol: code(token), amount: amount, quoteCode: quoteName.code))
     }
 
     /// A new coin: its image uploaded and its metadata written first, then the launch (with the developer buy). The
@@ -510,6 +526,9 @@ public final class LiteStore {
         guard let symbol = Self.launchSymbol(form.symbol) else {
             throw LiteAPIError.server(status: 422, code: "bad_symbol", message: tr("Use 2 to 10 letters or digits for the symbol."), detail: nil)
         }
+        // The developer buy's quote, as the build pins it (`pinnedSpend`): the cap is keyed by it and named from it.
+        let cap: (limits: [String: Int64], names: [String: LiteSpendName]) =
+            form.developerBuy > 0 ? try pinnedLimit(form.quote, form.developerBuy, shown: nil, step: tr("Launch a coin")) : ([:], [:])
         try await ensureSession()
         let imageUrl = try await image.asyncMap { try await upload($0, contentType: "image/jpeg") }
         let uri = try await api.launchMetadata(name: form.name, symbol: symbol, description: form.description, imageUrl: imageUrl,
@@ -519,8 +538,7 @@ public final class LiteStore {
         request.amount = String(form.developerBuy)
         request.minOut = String(form.minOut)
         let plan = try await api.buildLaunch(request)
-        let quote = asset(form.quote)?.contract ?? form.quote
-        return try prepare(plan, limits: form.developerBuy > 0 ? [quote: form.developerBuy] : [:],
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names,
                            bindings: form.developerBuy > 0 ? PlanBindings(minimums: [PlanBindings.anyAsset: form.minOut]) : .none, title: tr("Launch a coin"),
                            section: .launch, reference: nil, summary: .launchCreate(symbol: symbol, name: form.name))
     }
