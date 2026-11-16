@@ -124,6 +124,16 @@ extension Router {
         stellarAvailable = session != nil
     }
 
+    /// Another account, or nobody: what the last account had open goes (a cover, the menu, a tab, a screen waiting to
+    /// open), so the next one starts on Home.
+    func resetStellar() {
+        presented = nil
+        menuOpen = false
+        stellarTab = .home
+        stellarTradeMode = .earn
+        pendingStellar = nil
+    }
+
     /// Whether a Stellar destination can open: the app shows the account's Stellar screens. Otherwise (nobody signed in,
     /// or the account's onboarding still on screen) the app stays where it is, saying why.
     func ensureStellar() -> Bool {

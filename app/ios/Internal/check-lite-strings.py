@@ -186,10 +186,12 @@ def lite_code():
 
 
 def built_since(data, source):
-    """Whether the build that wrote `data` (or the object file compiled beside it) saw `source` as it is."""
+    """Whether the build that wrote `data` saw `source` as it is: `data` itself, or a file the same compile writes beside
+    it, is newer. Xcode leaves a .stringsdata alone when a rebuild extracts the same strings, and its compilation cache
+    leaves an identical .o alone too; the dependency (.d) and diagnostics (.dia) files are written by every compile."""
     since = source.stat().st_mtime
-    obj = data.with_suffix(".o")
-    return data.stat().st_mtime >= since or (obj.exists() and obj.stat().st_mtime >= since)
+    return any(path.exists() and path.stat().st_mtime >= since
+               for path in (data, data.with_suffix(".o"), data.with_suffix(".d"), data.with_suffix(".dia")))
 
 
 def used_keys(derived):
@@ -210,8 +212,6 @@ def used_keys(derived):
     used, stale = {}, []
     for source in sorted(sources.values()):
         where = source.relative_to(ROOT)
-        # Xcode leaves a .stringsdata alone when a rebuild extracts the same strings: the object file compiled with it
-        # then says the source was built.
         fresh = [tables for data, tables in found.get(source, []) if built_since(data, source)]
         if not fresh:
             stale.append(str(where))

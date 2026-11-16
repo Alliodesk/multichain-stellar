@@ -44,7 +44,7 @@ python3 -I Internal/check-lite-strings.py --derived DerivedData-app --enforce
 
 It reads the `.stringsdata` the build extracts, what each source looks up and in which table, for the Stellar code:
 every source under `ios/DyorHQ/Lite/`, and the `#if STELLAR_LITE` blocks of the app's other sources. Build first: a
-`.stringsdata` older than its source (and its object file older too) means the build is out of date. It fails when:
+`.stringsdata` older than its source (and the compile's other outputs older too) means the build is out of date. It fails when:
 
 - a key in the `Lite` table or a `Stellar*` table (for example `StellarHome`) is missing from
   `Internal/Resources/<table>.xcstrings`, or isn't translated into es, fr, zh-Hans and ko;

@@ -53,7 +53,9 @@ struct StellarAppRoot: View {
         .onChange(of: privacyCovered, initial: true) { _, covered in PrivacyShield.update(covered: covered) }
         .task { session.start(); settings.appearance.apply() }
         .onChange(of: session.address) { _, address in
-            // Another account, or nobody: the session kept for the last one goes, and onboarding starts over.
+            // Another account, or nobody: the session kept for the last one goes, what it had open goes with it (Profile,
+            // from which it signed out, never opens over the next account), and onboarding starts over.
+            router.resetStellar()
             if let current = sessions.current, current.owner != address { sessions.drop() }
             if address == nil {
                 sessions.drop()

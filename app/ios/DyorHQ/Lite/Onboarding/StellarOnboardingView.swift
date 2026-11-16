@@ -568,7 +568,13 @@ struct StellarOptionsSheet<Sheet: View>: ViewModifier {
             sheet()
         }
         .frame(maxWidth: .infinity)
-        .background(Color(.systemGroupedBackground), in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+        .background {
+            // Down to the screen's edge, under the home indicator, and further below for the rubber band upward.
+            UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
+                .fill(Color(.systemGroupedBackground))
+                .padding(.bottom, -300)
+                .ignoresSafeArea(edges: .bottom)
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .offset(y: pull)
         .gesture(drag)

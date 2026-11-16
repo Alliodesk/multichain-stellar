@@ -916,6 +916,35 @@
         }
       }
     },
+    "This removes the key from this iPhone. Only the recovery phrase or secret key you imported brings this wallet back in DyorHQ. If you haven't saved it, export it first (Manage Wallets → Export Wallet)." : {
+      "comment" : "Profile › Sign Out's confirmation for a Stellar wallet imported from its recovery phrase or secret key: signing out erases the key from this iPhone; only what the user imported restores the wallet, so back it up first from Manage Wallets › Export Wallet. DyorHQ is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto elimina la clave de este iPhone. Solo la frase de recuperación o la clave secreta que importaste recupera esta billetera en DyorHQ. Si no la has guardado, expórtala primero (Gestionar billeteras → Exportar billetera)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela supprime la clé de cet iPhone. Seule la phrase de récupération ou la clé secrète que vous avez importée permet de retrouver ce portefeuille dans DyorHQ. Si vous ne l’avez pas enregistrée, exportez-la d’abord (Gérer les portefeuilles → Exporter le portefeuille)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서 키가 삭제됩니다. 가져온 복구 문구나 비밀 키만 DyorHQ에서 이 지갑을 되찾을 수 있습니다. 아직 저장하지 않았다면 먼저 내보내세요(지갑 관리 → 지갑 내보내기)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会从这台 iPhone 上删除密钥。只有你导入的助记词或私钥才能在 DyorHQ 中恢复此钱包。如果你还没有保存，请先导出（管理钱包 → 导出钱包）。"
+          }
+        }
+      }
+    },
     "This wallet is on the Monad network. DyorHQ no longer shows its balances or signs for it." : {
       "comment" : "The Monad wallet screen, under its address: the wallet is on the Monad network, whose balances the app no longer shows and for which it no longer signs. DyorHQ and Monad are never translated",
       "localizations" : {

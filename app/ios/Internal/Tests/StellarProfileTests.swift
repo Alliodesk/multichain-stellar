@@ -609,6 +609,10 @@ final class StellarProfileTests: XCTestCase {
         for method: Session.Method? in [nil, .watchOnly, .emailPassword, .meraPasskey, .apple, .google, .email, .passkey] {
             XCTAssertNil(ProfileView.stellarSignOutMessage(method), "build 23's dialog holds for \(String(describing: method))")
         }
+        // A wallet imported from its Stellar phrase or secret key has no Monad wallet: its own key is its backup.
+        let stellarOnly = try XCTUnwrap(ProfileView.stellarSignOutMessage(.imported, stellarOnly: true))
+        XCTAssertFalse(stellarOnly.contains("Monad"), stellarOnly)
+        XCTAssertTrue(stellarOnly.contains("recovery phrase or secret key you imported"), stellarOnly)
 
         var ios = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { ios.deleteLastPathComponent() } // StellarProfileTests.swift → Tests → Internal → ios
@@ -616,7 +620,7 @@ final class StellarProfileTests: XCTestCase {
         XCTAssertTrue(Self.contains(profile, lines: ["private var signOutMessage: String {", "#if STELLAR_LITE",
                                                      "// Whichever network is on screen: signing out erases the account's Stellar wallet too.",
                                                      "if let account = session.account, DyorHQLiteKeys.stellarAddress(for: account.address) != nil,",
-                                                     "let message = Self.stellarSignOutMessage(account.method) { return message }",
+                                                     "let message = Self.stellarSignOutMessage(account.method, stellarOnly: StellarOnlyStore.isStellarOnly(account)) { return message }",
                                                      "#endif", "switch session.account?.method {"]),
                       "the dialog's text follows the account's Stellar wallet on either network, build 23's after the block")
     }

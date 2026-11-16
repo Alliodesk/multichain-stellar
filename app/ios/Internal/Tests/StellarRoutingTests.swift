@@ -288,6 +288,23 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(router.stellarTab, .launch, "Portfolio opens over the tab")
     }
 
+    /// Another account, or nobody: the last account's cover, menu, tab and waiting screen go (Profile, from which it signed
+    /// out, never opens over the next account).
+    func testAnAccountChangeLeavesNothingOpen() {
+        let router = makeRouter()
+        router.presented = .profile
+        router.menuOpen = true
+        router.stellarTab = .disperse
+        router.stellarTradeMode = .swap
+        router.pendingStellar = .launch(token: token)
+        router.resetStellar()
+        XCTAssertNil(router.presented)
+        XCTAssertFalse(router.menuOpen)
+        XCTAssertEqual(router.stellarTab, .home)
+        XCTAssertEqual(router.stellarTradeMode, .earn)
+        XCTAssertNil(router.pendingStellar)
+    }
+
     func testEverySwapEntryOpensTheSwapSide() {
         let router = makeRouter()
         router.openStellarSwap(sell: "USDC", buy: "XLM")

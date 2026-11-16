@@ -36,7 +36,7 @@ struct ProfileView: View {
         #if STELLAR_LITE
         // Whichever network is on screen: signing out erases the account's Stellar wallet too.
         if let account = session.account, DyorHQLiteKeys.stellarAddress(for: account.address) != nil,
-           let message = Self.stellarSignOutMessage(account.method) { return message }
+           let message = Self.stellarSignOutMessage(account.method, stellarOnly: StellarOnlyStore.isStellarOnly(account)) { return message }
         #endif
         switch session.account?.method {
         case .watchOnly?, nil:
@@ -261,8 +261,13 @@ extension ProfileView {
     /// what was imported brings both back. Its Stellar key comes from that phrase (SEP-5) or key (`LiteKeyBootstrap`), and
     /// the app keeps no phrase: Monad's Export Wallet shows a private key, which brings back a phrase import's Monad wallet
     /// but not its Stellar wallet. So the backup is each wallet's own key, exported on its network.
-    static func stellarSignOutMessage(_ method: Session.Method?) -> String? {
+    /// A wallet imported from its Stellar recovery phrase or secret key (`stellarOnly`) has no Monad wallet: its own key
+    /// is the one backup.
+    static func stellarSignOutMessage(_ method: Session.Method?, stellarOnly: Bool = false) -> String? {
         guard method == .imported else { return nil }
+        if stellarOnly {
+            return liteTr(LocalizedStringResource("This removes the key from this iPhone. Only the recovery phrase or secret key you imported brings this wallet back in DyorHQ. If you haven't saved it, export it first (Manage Wallets → Export Wallet).", table: "StellarProfile", comment: "Profile › Sign Out's confirmation for a Stellar wallet imported from its recovery phrase or secret key: signing out erases the key from this iPhone; only what the user imported restores the wallet, so back it up first from Manage Wallets › Export Wallet. DyorHQ is never translated"))
+        }
         return liteTr(LocalizedStringResource("This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first (Manage Wallets → Export Wallet): the Stellar secret key on Stellar, the private key on Monad.", table: "StellarProfile", comment: "Profile › Sign Out's confirmation while Stellar is the network, for an account imported from a recovery phrase or private key: signing out erases the imported key and the Stellar wallet derived from it; only the phrase or key the user imported restores both in DyorHQ, so without it, back up each wallet's own key from Manage Wallets › Export Wallet, the Stellar one while Stellar is the network and the Monad one while Monad is. Stellar, Monad and DyorHQ are never translated"))
     }
 
