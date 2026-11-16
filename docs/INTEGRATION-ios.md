@@ -1,5 +1,8 @@
 # The network switch in the DyorHQ app
 
+> **Superseded.** Since `docs/DESIGN-stellar-native.md` §2.6 the app is Stellar's only: there is no network switch.
+> This page records how the switch was built and checked for builds 24 to 33.
+
 Stellar reaches the DyorHQ iPhone app as a **network**, not a mode (DECISIONS #18). Home's balance card starts with a
 chip, "◉ Monad ⌄". Tapping it opens a sheet that switches to Stellar, and the screens change with the network. The
 design is `docs/DESIGN-network-switch.md`. This page is how it is wired into the app and how to check it.

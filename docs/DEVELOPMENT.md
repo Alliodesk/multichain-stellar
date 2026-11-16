@@ -1,7 +1,7 @@
 # Developing DyorHQ on Stellar
 
-DyorHQ is one multichain iPhone app: the same screens on Monad and on Stellar, with a network switch. This repository
-holds the Stellar side, on Stellar **testnet**:
+DyorHQ is an iPhone app on Stellar only (`docs/DESIGN-stellar-native.md`): every network fee is paid by DyorHQ's
+sponsor, and an account is set up with 0 XLM. This repository holds all of it, on Stellar **testnet**:
 
 | Path | What it is |
 |---|---|
