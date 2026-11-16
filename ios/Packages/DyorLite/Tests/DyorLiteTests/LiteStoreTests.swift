@@ -234,17 +234,25 @@ final class LiteStoreTests: XCTestCase {
         return list
     }
 
-    /// Fails before the fix: the cap was the config's contract for "EURC" (USDC's), so a plan moving USDC was prepared.
+    /// Fails before the fix: the cap was the config's contract for "EURC" (USDC's), so a plan moving USDC was prepared,
+    /// for a dispersal and for a send. The send carries the fixture's memo, so nothing but the asset can refuse it.
     func testAConfigThatMapsAnAssetToAnothersContractGetsNoPlanByID() async throws {
         let store = try await eurcMappedToUSDC()
         do {
             _ = try await store.dispersePlan(asset: "EURC", list: threeRecipients())
             XCTFail("a dispersal moving USDC was prepared for EURC")
-        } catch is PlanRunner.Failure {}
+        } catch let failure as PlanRunner.Failure {
+            guard case .refused(_, let reason) = failure else { return XCTFail("\(failure)") }
+            XCTAssertEqual(reason, "the asset you spend can't be checked")
+        }
         do {
-            _ = try await store.sendPlan(asset: "EURC", to: "GCRUXQPSZ5FJCMOQXCLEAWYD5AQ265VPQPG66IMLPCGC7RJ4XTOTIFDY", amount: 125_000_000, memo: nil)
+            _ = try await store.sendPlan(asset: "EURC", to: "GCRUXQPSZ5FJCMOQXCLEAWYD5AQ265VPQPG66IMLPCGC7RJ4XTOTIFDY", amount: 125_000_000,
+                                         memo: "invoice 42", memoType: "text")
             XCTFail("a send moving USDC was prepared for EURC")
-        } catch is PlanRunner.Failure {}
+        } catch let failure as PlanRunner.Failure {
+            guard case .refused(_, let reason) = failure else { return XCTFail("\(failure)") }
+            XCTAssertEqual(reason, "the asset you spend can't be checked")
+        }
     }
 
     func testAConfigThatMapsAnAssetToAnothersContractGetsNoPlanForTheAssetOnScreen() async throws {
