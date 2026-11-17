@@ -40,9 +40,10 @@ public final class LiteStore {
     public internal(set) var lastError: String?
     /// When the balances were last read: by an account read or a holdings read.
     public private(set) var updatedAt: Date?
-    /// When the account itself was last read, and only then: a failed account read leaves it as it was, whatever else
-    /// landed meanwhile (a holdings read moves `updatedAt` too). A screen that needs its own account read to have gone
-    /// through (a review's preflight, an action run on its tap) compares this with when it asked.
+    /// When the account read adopted last was asked, and only then: a failed account read leaves it as it was, whatever
+    /// else landed meanwhile (a holdings read moves `updatedAt` too), and a read asked earlier that lands later counts as
+    /// its own earlier time. A screen that needs its own account read to have gone through (a review's preflight, an
+    /// action run on its tap) compares this with when it asked.
     public private(set) var accountReadAt: Date?
 
     // MARK: - Today's screens' reads (LiteLegacyScreens; they go with those screens, WP-50)
@@ -122,11 +123,10 @@ public final class LiteStore {
 
     /// The account and its XLM position (a viewer read).
     public func refreshAccount() async {
+        // The read's time is when it was asked, so a read another caller asked earlier never counts as a later one's.
+        let asked = Date()
         do {
-            adopt(account: try await api.account())
-            let now = Date()
-            updatedAt = now
-            accountReadAt = now
+            adopt(account: try await api.account(), askedAt: asked)
         } catch {
             failed.insert(.account)
             report(error)
@@ -274,6 +274,15 @@ public final class LiteStore {
     public func recipient(_ address: String, asset: String) async throws -> StellarRecipient {
         try await ensureSession()
         return try await api.recipient(address, asset: asset)
+    }
+
+    /// An account read asked at `asked`. One asked before the account adopted last, and landing after it, is older than
+    /// what is shown: it isn't adopted, and the read time stays the later read's.
+    func adopt(account: AccountView, askedAt asked: Date) {
+        guard accountReadAt.map({ asked >= $0 }) ?? true else { return }
+        adopt(account: account)
+        updatedAt = Date()
+        accountReadAt = asked
     }
 
     func adopt(account: AccountView) {

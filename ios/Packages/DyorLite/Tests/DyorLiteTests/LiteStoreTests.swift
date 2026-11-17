@@ -355,6 +355,48 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(store.accountReadAt), read, "the next account read that goes through moves it")
     }
 
+    /// An account read asked before a screen's own, landing after it, counts at the time it was asked: with the
+    /// screen's read failed, the screen sees that its read hasn't gone through.
+    func testAnEarlierAccountReadLandingLaterCountsAtTheTimeItWasAsked() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+
+        // Another caller's read, asked first, answered slowly; the screen's own read fails.
+        server.update { $0.slow["/v1/account"] = 0.4 }
+        let earlier = Task { await store.refreshAccount() }
+        try await Task.sleep(for: .milliseconds(100))
+        server.update {
+            $0.slow = [:]
+            $0.offline.insert("/v1/account")
+        }
+        let started = Date()
+        await store.refreshAccount()
+        await earlier.value
+        XCTAssertLessThan(try XCTUnwrap(store.accountReadAt), started, "the earlier read isn't the screen's own")
+    }
+
+    /// A read asked earlier that lands after a later one's: its older account isn't adopted over the later one, and the
+    /// read time stays the later read's.
+    func testAnEarlierAccountReadLandingAfterALaterOneIsntAdopted() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        let usdc = { store.account?.balances.contains { $0.code == "USDC" && $0.enabled } ?? false }
+        server.update { $0.usdc = false }
+        await store.refreshAccount()
+        let older = try XCTUnwrap(store.account)
+        server.update { $0.usdc = true }
+        await store.refreshAccount()
+        let newer = try XCTUnwrap(store.account)
+        XCTAssertTrue(usdc())
+
+        let earlier = Date()
+        let later = earlier.addingTimeInterval(1)
+        store.adopt(account: newer, askedAt: later)
+        store.adopt(account: older, askedAt: earlier)
+        XCTAssertTrue(usdc(), "the earlier read's older account wasn't adopted")
+        XCTAssertEqual(store.accountReadAt, later)
+        store.adopt(account: older, askedAt: later.addingTimeInterval(1))
+        XCTAssertFalse(usdc(), "a read asked later is adopted")
+    }
+
     /// The Enable review names the issuer from the account's balances (`/v1/account`); the plan binds the asset by the
     /// registry's id (`/v1/config`). Testnet pins two USDC-coded assets: when the review's isn't the id's, nothing is
     /// built or signed.
