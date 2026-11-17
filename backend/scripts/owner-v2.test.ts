@@ -1132,10 +1132,10 @@ Deno.test("deploy --disperse: refused before anything is sent: an unreviewed WAS
     assertStringIncludes(dry.out, "A real deploy would stop at: the reviewed-hash check.");
     const id = dry.out.match(/disperse {4}(C[A-Z2-7]{55})/)![1];
 
-    // Reviewed now, but another contract sits at the planned id.
+    // Reviewed now (its own block, as an approval appends it), but another contract sits at the planned id.
     const wasm = await sha256Hex(await Deno.readFile(`${k.root}contracts/dist/dyor_disperse.wasm`));
     const reviewed = `${k.root}contracts/review/reviewed-wasm.sha256`;
-    await Deno.writeTextFile(reviewed, `${await Deno.readTextFile(reviewed)}${wasm}  dist/dyor_disperse.wasm\n`);
+    await Deno.writeTextFile(reviewed, `${await Deno.readTextFile(reviewed)}${wasm}  dist/dyor_disperse.wasm\ncommit 9354d56\n`);
     k.ledger.addContract(id, { kind: "other", wasm: "f".repeat(64), fns: {} });
     const taken = await deployDefault(k, ["--deployment", "testnet", "--disperse"]);
     assertEquals(taken.code, 1);
