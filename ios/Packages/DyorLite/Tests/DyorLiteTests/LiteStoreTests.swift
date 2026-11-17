@@ -107,9 +107,11 @@ final class LiteStoreTests: XCTestCase {
         let action = try await swapAction(store)
         let approval = try await session.approve(action.plan, reason: "Confirm Swap")
         XCTAssertEqual(approval.signatures, 2)
-        _ = try await approval.signer(reason: "Enable USDC")
+        _ = try await approval.signer(reason: "Enable USDC").signHash([UInt8](repeating: 1, count: 32))
         XCTAssertFalse(keys.runEnded)
-        _ = try await approval.signer(reason: "Swap")
+        let last = try await approval.signer(reason: "Swap")
+        XCTAssertFalse(keys.runEnded, "handed out, not yet signed")
+        _ = try await last.signHash([UInt8](repeating: 2, count: 32))
         XCTAssertTrue(keys.runEnded, "the provider's run ends at the plan's last signature")
         do {
             _ = try await approval.signer(reason: "One more")
@@ -119,6 +121,70 @@ final class LiteStoreTests: XCTestCase {
         }
         _ = try await store.run(action, reason: "Confirm Swap")
         XCTAssertTrue(keys.runEnded, "the store's run ended its own approval too")
+    }
+
+    // MARK: - When an approval lets its key go
+
+    /// A Privy account's run (`RemoteKeyProvider`): its signers refuse once the run ended, so the approval must end the run
+    /// after the plan's last signature, never when that signer is handed out. A one-step and a two-step plan both make
+    /// every signature, and the run ends right after the last.
+    func testAPrivyActionMakesEverySignatureAndEndsItsRunRightAfterTheLast() async throws {
+        let inner = RemoteKeyProvider(signer: TestAccount.seedSigner, methodLabel: "Google",
+                                      owner: LiteOwnerCheck(canAuthenticate: { true }, authenticate: { [tally] _ in tally!.add("owner") }))
+        let keys = EventKeys(inner)
+        let (_, store) = try await readySession(keys: keys)
+        _ = try await store.run(try await store.enablePlan(asset: FakeLite.circleUSDC), reason: "Enable USDC")
+        XCTAssertEqual(keys.events, ["sign", "end"], "one step: signed, then the run ends")
+        keys.reset()
+        _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
+        XCTAssertEqual(keys.events, ["sign", "sign", "end"], "two steps: both signed, then the run ends")
+        XCTAssertEqual(backend.signatures, 3)
+        XCTAssertEqual(tally("owner"), 2, "Face ID once per action")
+    }
+
+    /// The same timing for a seed account's run and a passkey account's: the key goes right after the last signature.
+    func testSeedAndPasskeyRunsEndRightAfterTheLastSignature() async throws {
+        for inner in [TestAccount.seedKeys(tally: tally) as LiteKeyProvider, TestAccount.passkeyKeys(tally: tally)] {
+            let keys = EventKeys(inner)
+            let (_, store) = try await readySession(keys: keys)
+            _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
+            XCTAssertEqual(keys.events, ["sign", "sign", "end"], inner.methodLabel)
+        }
+    }
+
+    /// Backgrounded mid-plan past the grace: the step already signed went on, and the next is refused rather than signed
+    /// with no prompt when the app comes back (a passkey account's key went with the approval).
+    func testGoingToTheBackgroundEndsAnActionsApprovalAfterItsGrace() async throws {
+        let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        session.backgroundGrace = .milliseconds(100)
+        backend.stepPause = 0.6
+        let action = try await swapAction(store)
+        let run = Task { try await store.run(action, reason: "Confirm Swap") }
+        await waitUntil { self.backend.signatures == 1 }
+        session.appDidEnterBackground()
+        do {
+            _ = try await run.value
+            XCTFail("the second step was signed after the background")
+        } catch {
+            XCTAssertEqual(LiteSession.failure(for: error), .cancelled)
+        }
+        XCTAssertEqual(backend.signatures, 1, "the first step, signed before, went on; the second wasn't signed")
+        XCTAssertEqual(tally("passkey"), 1)
+    }
+
+    /// Back within the grace: the action goes on under its approval, with no new prompt.
+    func testComingBackWithinTheGraceKeepsTheApproval() async throws {
+        let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        session.backgroundGrace = .seconds(5)
+        backend.stepPause = 0.3
+        let action = try await swapAction(store)
+        let run = Task { try await store.run(action, reason: "Confirm Swap") }
+        await waitUntil { self.backend.signatures == 1 }
+        session.appDidEnterBackground()
+        session.appDidBecomeActive()
+        _ = try await run.value
+        XCTAssertEqual(backend.signatures, 2)
+        XCTAssertEqual(tally("passkey"), 1)
     }
 
     func testACancelledPromptSendsNothingAndTheRunEnds() async throws {
@@ -944,5 +1010,53 @@ private final class RecordingKeys: LiteKeyProvider, @unchecked Sendable {
         let run = SeedSigningRun(address: address, seed: { TestAccount.seed })
         lock.withLock { latest = run }
         return run
+    }
+}
+
+/// A provider whose runs log what happens, in order: "sign" for each signature made, "end" for the run's end.
+private final class EventKeys: LiteKeyProvider, @unchecked Sendable {
+    private let inner: LiteKeyProvider
+    private let lock = NSLock()
+    private var log: [String] = []
+
+    init(_ inner: LiteKeyProvider) { self.inner = inner }
+
+    var address: String { inner.address }
+    var canSign: Bool { inner.canSign }
+    var methodLabel: String { inner.methodLabel }
+    var canExportSecret: Bool { inner.canExportSecret }
+    var signsInSilently: Bool { inner.signsInSilently }
+    @MainActor var approvalAuthenticates: Bool { inner.approvalAuthenticates }
+    var events: [String] { lock.withLock { log } }
+    func reset() { lock.withLock { log = [] } }
+    fileprivate func record(_ event: String) { lock.withLock { log.append(event) } }
+
+    func signInSignature(for message: String) async throws -> String { try await inner.signInSignature(for: message) }
+    func revealSecret(reason: String) async throws -> String { try await inner.revealSecret(reason: reason) }
+    func beginSigning(reason: String) async throws -> LiteSigningRun { Run(inner: try await inner.beginSigning(reason: reason), keys: self) }
+
+    private final class Run: LiteSigningRun, @unchecked Sendable {
+        let inner: LiteSigningRun
+        let keys: EventKeys
+        init(inner: LiteSigningRun, keys: EventKeys) {
+            self.inner = inner
+            self.keys = keys
+        }
+        func signer(reason: String) async throws -> any StellarHashSigner { Signer(inner: try await inner.signer(reason: reason), keys: keys) }
+        func end() {
+            inner.end()
+            keys.record("end")
+        }
+    }
+
+    private struct Signer: StellarHashSigner {
+        let inner: any StellarHashSigner
+        let keys: EventKeys
+        var address: String { inner.address }
+        func signHash(_ hash: [UInt8]) async throws -> [UInt8] {
+            let signature = try await inner.signHash(hash)
+            keys.record("sign")
+            return signature
+        }
     }
 }

@@ -1156,8 +1156,6 @@ protocol StellarClaimPlan {
     var claimFee: Int64 { get }
     /// Its claim step's fee kind ("launch_v2_claim"): that kind's estimate prices the plan built again.
     var claimStepKind: String? { get }
-    /// The transactions it signs.
-    var claimSteps: Int { get }
     /// The base reserves it holds back.
     var claimReserves: Int { get }
 }
@@ -1166,7 +1164,6 @@ extension PreparedAction: StellarClaimPlan {
     var claimDisplay: [String: StellarJSON]? { plan.steps.compactMap(\.intent).last?.display }
     var claimFee: Int64 { fees.userMax }
     var claimStepKind: String? { plan.steps.last?.stepKind }
-    var claimSteps: Int { plan.steps.count }
     var claimReserves: Int { fees.newReserves }
 }
 
@@ -1236,8 +1233,6 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
 
     /// Each claim's most, of the claims still to send.
     var caps: [Int64] { pending.compactMap { cap($0.id) } }
-    /// The transactions the claims still to send sign.
-    var steps: Int { pending.reduce(0) { $0 + (prepared[$1.id]?.claimSteps ?? 0) } }
     /// The base reserves the claims still to send hold back.
     var reserves: Int { pending.reduce(0) { $0 + (prepared[$1.id]?.claimReserves ?? 0) } }
 
@@ -1511,12 +1506,13 @@ private struct StellarClaimAllSheet: View {
         }
     }
 
-    /// What signing asks for, said before Claim All: the passkey once per transaction, or the device owner once per claim.
+    /// What signing asks for, said before Claim All: each claim is approved on its own, once, however many transactions
+    /// it signs: with the passkey on a passkey account, with Face ID or the passcode on any other account whose actions ask.
     @ViewBuilder private var promptLine: some View {
-        if isPasskey, model.steps > 1 {
-            Text("\(model.steps) steps · each asks for your passkey", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on a passkey account: how many transactions the claims sign, each with its own passkey prompt")
+        if isPasskey, model.pending.count > 1 {
+            Text("\(model.pending.count) claims · each asks for your passkey", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on a passkey account: how many claims it sends. Each claim is approved on its own with one passkey prompt, however many transactions it signs")
         } else if asksOwner, model.pending.count > 1 {
-            Text("\(model.pending.count) claims · each asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, when App Lock is on: each claim is its own transaction and asks for Face ID or the passcode on its own. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
+            Text("\(model.pending.count) claims · each asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode, whatever App Lock says): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
         }
     }
 

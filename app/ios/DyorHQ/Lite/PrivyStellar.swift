@@ -69,9 +69,10 @@ extension DyorHQLiteKeys {
     /// passcode once per action, whatever App Lock says, as a seed account does; each signature is the user's Privy key's to authorize. With
     /// `recheck`, the wallet, read from this iPhone's storage, is confirmed at Privy before the first signature
     /// (`PrivyWalletCheck.confirm`), once for the provider's life: a wallet given another signer since is never used.
+    /// `owner` is the device owner's check its actions ask (the app's is `BiometricGate`).
     @MainActor
-    static func privyProvider(session: Session, settings: AppSettings, method: Session.Method, evm: Address, wallet: PrivyStellarWallet,
-                              recheck: Bool) -> LiteKeyProvider {
+    static func privyProvider(session: Session, method: Session.Method, evm: Address, wallet: PrivyStellarWallet,
+                              recheck: Bool, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider {
         let api = privyAPI(session: session)
         let unavailable = notForThisSignIn(method)
         let confirm: PrivyWalletRecheck? = recheck ? PrivyWalletRecheck({ [session] in
@@ -81,12 +82,9 @@ extension DyorHQLiteKeys {
         let signer = PrivyStellarSigner(wallet: wallet, appId: session.config.privyAppID, backend: api, authorize: { [session] request in
             try await session.privyAuthorizationSignature(url: request.url, method: request.method, headers: request.headers, body: request.body)
         }, recheck: confirm)
-        // Face ID or the passcode once per action, whatever App Lock says (docs/DESIGN-stellar-native.md §2.4), through
-        // `BiometricGate` so the privacy cover stays off behind the prompt; nothing where the iPhone has no passcode.
-        let owner = LiteOwnerCheck(canAuthenticate: { BiometricGate.canAuthenticateOwner }, authenticate: { reason in
-            guard await BiometricGate.authenticate(reason: reason) else { throw LiteSession.Failure.cancelled }
-        })
-        return RemoteKeyProvider(signer: signer, methodLabel: method.title, owner: owner)
+        // Face ID or the passcode once per action, whatever App Lock says (docs/DESIGN-stellar-native.md §2.4); nothing
+        // where the iPhone has no passcode.
+        return RemoteKeyProvider(signer: signer, methodLabel: method.title, owner: owner.lite)
     }
 
     /// The lookups under way, one per account: two switches at once share one, and one whose switch was cancelled still
@@ -113,7 +111,7 @@ extension DyorHQLiteKeys {
         }
         let wallet = try await lookup.value
         // Just checked: the session's first signature needs no second look.
-        return privyProvider(session: session, settings: settings, method: method, evm: evm, wallet: wallet, recheck: false)
+        return privyProvider(session: session, method: method, evm: evm, wallet: wallet, recheck: false)
     }
 
     @MainActor

@@ -172,6 +172,14 @@ public final class LiteSession {
     @ObservationIgnored private var renewal: Task<Void, Error>?
     @ObservationIgnored private var renewalTimer: Task<Void, Never>?
     @ObservationIgnored private var isActive = true
+    /// The signing of actions under way (`approve`, a seed account's setup), weakly: going to the background ends them
+    /// after `backgroundGrace`.
+    @ObservationIgnored private var liveSignings: [LiveSigning] = []
+    /// Ends the signings under way once the app has been in the background for `backgroundGrace`.
+    @ObservationIgnored private var backgroundEnd: Task<Void, Never>?
+    /// How long the app may stay in the background before an action's signing ends: a step already signed goes on and
+    /// reads its outcome; the next asks again.
+    @ObservationIgnored var backgroundGrace: Duration = .seconds(30)
     @ObservationIgnored private var apiReady = false
     /// A passkey account's setup run's signer, while that run lasts. Memory only.
     @ObservationIgnored private var runSigner: SignerBox?
@@ -364,6 +372,8 @@ public final class LiteSession {
     /// again. Never a prompt.
     public func appDidBecomeActive() {
         isActive = true
+        backgroundEnd?.cancel()
+        backgroundEnd = nil
         guard home == .ready else { return }
         Task { await renewIfDue() }
     }
@@ -371,11 +381,19 @@ public final class LiteSession {
     /// The app went to the background (the host calls this on `scenePhase == .background`): the renewal timer stops,
     /// and a passkey account's setup run lets its signer go. A setup that hasn't signed its transaction yet ends there
     /// ("Not finished. Try again."); one that has may be on the network already, so it goes on and reads what became of
-    /// it rather than being called cancelled. Nothing else is held.
+    /// it rather than being called cancelled. After `backgroundGrace` in the background, every action's signing under way
+    /// ends too (a passkey account's key with it): a step already signed goes on and reads its outcome, and the next is
+    /// refused rather than signed with no prompt when the app comes back.
     public func appDidEnterBackground() {
         isActive = false
         renewalTimer?.cancel()
         renewalTimer = nil
+        backgroundEnd?.cancel()
+        backgroundEnd = Task { [weak self, grace = backgroundGrace] in
+            try? await Task.sleep(for: grace)
+            guard !Task.isCancelled, let self, !self.isActive else { return }
+            self.endLiveSignings()
+        }
         guard let box = runSigner, box.holdsSigner else { return }
         dropRunSigner()
         // A sign-in outside the setup run only loses its signer (it then throws `.cancelled`).
@@ -684,6 +702,7 @@ public final class LiteSession {
             return
         }
         defer { run.end() }
+        if let signing = run as? AnyObject & PlanSigning { track(signing) }
         guard gen == generation else { return }
         await activate(signer: { try await run.signer(reason: tr("Enable USDC")) }, gen)
     }
@@ -851,7 +870,21 @@ public final class LiteSession {
     /// applies (seed accounts), or the passkey once at the plan's first signature (passkey accounts). It signs each of the
     /// plan's steps once and nothing more, the provider's run ends at the last signature, and the next action asks again.
     public func approve(_ plan: PlanView, reason: String) async throws -> PlanApproval {
-        PlanApproval(plan: plan, run: try await beginSigning(reason: reason))
+        let approval = PlanApproval(plan: plan, run: try await beginSigning(reason: reason))
+        track(approval)
+        return approval
+    }
+
+    /// Keeps `signing` (an approval, a setup's run) among the signings going to the background ends.
+    func track(_ signing: AnyObject & PlanSigning) {
+        liveSignings.removeAll { $0.signing == nil }
+        liveSignings.append(LiveSigning(signing))
+    }
+
+    /// Ends every signing under way: a step already signed goes on; nothing more is signed under them.
+    func endLiveSignings() {
+        for live in liveSignings { live.signing?.end() }
+        liveSignings.removeAll()
     }
 
     /// Whether an action's approval will ask the user (Face ID, Touch ID or the passcode; a passkey): a screen may run an
@@ -862,8 +895,9 @@ public final class LiteSession {
         return keys.approvalAuthenticates
     }
 
-    /// The provider's run for one confirmed action (`approve`, the setup): App Lock once when it applies (seed accounts),
-    /// the passkey at its first signature (passkey accounts). Every signer it gives is checked to be the account's.
+    /// The provider's run for one confirmed action (`approve`, the setup): the device owner's check once, whatever App
+    /// Lock says, where the iPhone can make it (seed and Privy accounts), the passkey at its first signature (passkey
+    /// accounts). Every signer it gives is checked to be the account's.
     func beginSigning(reason: String) async throws -> LiteSigningRun {
         guard let keys, let address else { throw Failure.keyNotOnDevice }
         guard keys.canSign else { throw KeyError.badSeed }
@@ -1322,6 +1356,12 @@ private final class SentFlag: @unchecked Sendable {
 
     var value: Bool { lock.withLock { sent } }
     func mark() { lock.withLock { sent = true } }
+}
+
+/// A signing under way, held weakly: going to the background ends it (`LiteSession.endLiveSignings`).
+final class LiveSigning {
+    weak var signing: (AnyObject & PlanSigning)?
+    init(_ signing: AnyObject & PlanSigning) { self.signing = signing }
 }
 
 /// A run for a provider written before signing runs: the host's setup ceremony once per signature (transitional).

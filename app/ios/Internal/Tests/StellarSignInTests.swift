@@ -124,7 +124,8 @@ final class StellarSignInTests: XCTestCase {
         let friendbot = try XCTUnwrap(URL(string: "https://friendbot.stellar.org/?addr=\(stellar)"))
         let (_, response) = try await URLSession.shared.data(from: friendbot)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "Friendbot made the account outside DyorHQ")
-        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
+        let owner = OwnerPrompts()
+        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, owner: owner.check, phrase: { _ in "" }))
         let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar, monad: nil,
                                   keys: keys)
         await session.run()
@@ -145,6 +146,7 @@ final class StellarSignInTests: XCTestCase {
         XCTAssertEqual(after.balances.first { $0.asset == "USDC" }?.enabled, true)
         XCTAssertEqual(after.firstFunding?.faucet?.claimed, true)
         XCTAssertNil(StellarDeposit.friendbot(isTestnet: true, account: after, config: store.config), "never offered again")
+        XCTAssertEqual(owner.count, 1, "the setup's tap asked the owner once; the sign-in asked nothing")
     }
 
     /// Session renewal against a server whose sessions are short (TEST_RUNNER_LITE_API_SHORT_SESSIONS, a local stack started
@@ -160,12 +162,14 @@ final class StellarSignInTests: XCTestCase {
         addTeardownBlock { @MainActor in LiteKeyBootstrap.forget(evm: evm) }
         LiteKeyBootstrap.didImport(privateKey: Data((0..<32).map { _ in UInt8.random(in: 0...255) }), evm: evm)
         let stellar = try XCTUnwrap(DyorHQLiteKeys.stellarAddress(for: evm))
-        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
+        let owner = OwnerPrompts()
+        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, owner: owner.check, phrase: { _ in "" }))
         let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar, monad: nil,
                                   keys: keys)
         await session.run()
         await session.setUp(invite: nil)
         XCTAssertEqual(session.state, .ready, "steps: \(session.steps)")
+        XCTAssertEqual(owner.count, 1, "the setup asked the owner once")
         func saved() throws -> (token: String, expiresAt: Date) { try XCTUnwrap(StellarKeychain.session(account: stellar, network: "testnet")) }
         let first = try saved()
         XCTAssertLessThanOrEqual(first.expiresAt.timeIntervalSinceNow, 125, "a short-lived session")
@@ -195,6 +199,14 @@ final class StellarSignInTests: XCTestCase {
         await store.refreshActivity()
         XCTAssertEqual(store.status(.activity), .read)
         XCTAssertEqual(session.access, .session)
+        XCTAssertEqual(owner.count, 1, "no renewal asks the owner")
+    }
+
+    /// The device owner's prompts, counted: a passcode is set, and every prompt is approved.
+    @MainActor
+    private final class OwnerPrompts {
+        var count = 0
+        var check: StellarOwnerCheck { StellarOwnerCheck(canAuthenticate: { true }, authenticate: { [self] _ in count += 1; return true }) }
     }
 
     /// An imported wallet's first use of Stellar, against a Lite server on testnet (TEST_RUNNER_LITE_API, a package's local
@@ -217,8 +229,9 @@ final class StellarSignInTests: XCTestCase {
         let stellar = try XCTUnwrap(DyorHQLiteKeys.stellarAddress(for: evm), "the import keeps the Stellar key")
         XCTAssertEqual(stellar, try StellarDerivation.fromSecp256k1(privateKey: [UInt8](privateKey)).address)
         XCTAssertNotNil(StellarKeychain.seed(account: stellar, network: "testnet"))
+        let owner = OwnerPrompts()
         func keys() throws -> LiteKeyProvider {
-            try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
+            try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, owner: owner.check, phrase: { _ in "" }))
         }
         print("WP-56 imported wallet \(stellar)")
 
@@ -247,6 +260,7 @@ final class StellarSignInTests: XCTestCase {
         XCTAssertEqual(account.balances.first { $0.asset == "USDC" }?.enabled, true)
         XCTAssertEqual(account.firstFunding?.faucet?.claimed, true, "Friendbot's activation was the address's one claim")
         XCTAssertGreaterThan(Int64(account.xlm?.balance ?? "") ?? 0, 9_990 * 10_000_000)
+        XCTAssertEqual(owner.count, 1, "the setup's tap asked the owner once; the sign-in asked nothing")
 
         // Nothing offers test XLM again: not Deposit, not Home's card, not the faucet.
         XCTAssertNil(StellarDeposit.friendbot(isTestnet: true, account: account, config: store.config))
@@ -324,5 +338,6 @@ final class StellarSignInTests: XCTestCase {
         let before = Int64(account.xlm?.balance ?? "") ?? 0
         await again.store?.refreshAccount()
         XCTAssertLessThanOrEqual(Int64(again.store?.account?.xlm?.balance ?? "") ?? .max, before, "no new claim")
+        XCTAssertEqual(owner.count, 1, "the relaunch, sign-ins, reinstall and second import signed nothing but challenges")
     }
 }

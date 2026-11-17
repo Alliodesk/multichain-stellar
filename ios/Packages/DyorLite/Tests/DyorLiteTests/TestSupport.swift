@@ -460,6 +460,9 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
             onEvent(.signing(stepId: step.id, label: step.label))
             let key = try await signer()
             guard key.address == user else { throw PlanRunner.Failure.refused(step: step.label, reason: "wrong signing key") }
+            // The signature itself, as PlanRunner makes it: a signer that refuses once its run ended (a Privy account's)
+            // fails here.
+            _ = try await key.signHash([UInt8](repeating: UInt8(index), count: 32))
             let hash = String(repeating: String(index), count: 64)
             onEvent(.signed(stepId: step.id, hash: hash, payouts: 0))
             lock.withLock { signed += 1 }

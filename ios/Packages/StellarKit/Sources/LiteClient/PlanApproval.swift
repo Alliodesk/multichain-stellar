@@ -17,13 +17,14 @@ public protocol PlanSigning: Sendable {
 ///
 /// - It gives at most one signer per step of the plan it approves (`PlanRunner` asks once per step) and refuses one
 ///   more: an approval can't sign beyond the plan the user confirmed.
-/// - The provider's run, and a passkey account's key with it, ends as soon as the last step's signer is handed out, and
-///   at the latest at `end()`, which the plan's run calls however it ends (`scoped(_:)`).
+/// - Each signer it gives signs once. The provider's run, and a passkey account's key with it, ends as soon as the last
+///   step's signature is made (or fails), and at the latest at `end()`, which the plan's run calls however it ends
+///   (`scoped(_:)`). A signer that checks its run before signing (a Privy account's) still makes that last signature.
 /// - A step whose signer can't be had (a dismissed prompt, a key that isn't here) ends the approval: the run stops
 ///   there, and the next try is a new approval.
 /// - A signer asked for after `end()`, or whose prompt was still open when the approval ended, is refused (`.ended`);
 ///   one more than the plan's steps is refused as `.beyondPlan`.
-public final class PlanApproval: @unchecked Sendable {
+public final class PlanApproval: PlanSigning, @unchecked Sendable {
     public enum Refusal: Error, Equatable, LocalizedError {
         /// The plan's run ended (it settled, failed or was cancelled): nothing more is signed under this approval.
         case ended
@@ -56,8 +57,8 @@ public final class PlanApproval: @unchecked Sendable {
         if signatures == 0 { end() }
     }
 
-    /// The signer for the plan's next step; `reason` names that step in a prompt, if one is asked. The signer is for
-    /// that step's one signature: its caller drops it.
+    /// The signer for the plan's next step; `reason` names that step in a prompt, if one is asked. It signs that step's
+    /// one signature and refuses a second; on the plan's last step the approval ends right after that signature.
     public func signer(reason: String) async throws -> any StellarHashSigner {
         let last: Bool = try lock.withLock {
             guard given < signatures else { throw Refusal.beyondPlan(planId: planId, steps: signatures) }
@@ -74,9 +75,7 @@ public final class PlanApproval: @unchecked Sendable {
         }
         // The approval ended while the user was being asked (the action was cancelled): nothing is signed.
         if hasEnded { throw Refusal.ended }
-        // The plan's last signature: the provider's run lets its key go now, not when the plan settles.
-        if last { end() }
-        return signer
+        return StepSigner(inner: signer, approval: self, last: last)
     }
 
     /// Ends the approval: the provider's run drops what it holds, and no signer is given after this. Calling it again
@@ -94,6 +93,35 @@ public final class PlanApproval: @unchecked Sendable {
 
     /// The signatures it still covers: 0 once it ended.
     public var remaining: Int { lock.withLock { isEnded ? 0 : signatures - given } }
+
+    /// One step's signer: it signs once, never after its approval ended (the action was cancelled, or the app left), and
+    /// on the plan's last step it ends the approval once its signature is made or has failed.
+    private final class StepSigner: StellarHashSigner, @unchecked Sendable {
+        let inner: any StellarHashSigner
+        let approval: PlanApproval
+        let last: Bool
+        private let lock = NSLock()
+        private var used = false
+
+        init(inner: any StellarHashSigner, approval: PlanApproval, last: Bool) {
+            self.inner = inner
+            self.approval = approval
+            self.last = last
+        }
+
+        var address: String { inner.address }
+
+        func signHash(_ hash: [UInt8]) async throws -> [UInt8] {
+            let first = lock.withLock { () -> Bool in
+                defer { used = true }
+                return !used
+            }
+            guard first else { throw Refusal.beyondPlan(planId: approval.planId, steps: approval.signatures) }
+            defer { if last { approval.end() } }
+            guard !approval.hasEnded else { throw Refusal.ended }
+            return try await inner.signHash(hash)
+        }
+    }
 
     /// Runs `body` with this approval and ends it when `body` returns or throws, so the approval lives exactly as long
     /// as the plan's run.

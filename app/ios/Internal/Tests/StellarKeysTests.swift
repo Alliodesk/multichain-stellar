@@ -225,4 +225,90 @@ final class StellarKeysTests: XCTestCase {
         XCTAssertTrue(watched is WatchOnlyKeyProvider, "a watched address reads in the public view")
         XCTAssertEqual(watched?.canSign, false)
     }
+
+    // MARK: The app's factories
+
+    private func counted(_ asked: Asked, passcode: Bool = true, allow: Bool = true) -> StellarOwnerCheck {
+        StellarOwnerCheck(canAuthenticate: { asked.passcodeChecks += 1; return passcode },
+                          authenticate: { _ in asked.prompts += 1; return allow })
+    }
+
+    /// One action of `keys`, as `LiteSession.approve` starts it: the prompts it asked, or nil when it was refused.
+    private func oneAction(_ keys: LiteKeyProvider) async -> LiteSession.Failure? {
+        do {
+            let run = try await keys.beginSigning(reason: "Confirm Send")
+            run.end()
+            return nil
+        } catch {
+            return error as? LiteSession.Failure
+        }
+    }
+
+    /// The providers the app makes for a signed-in account (`provider(session:settings:)` → `provider(for:session:)`,
+    /// `privyProvider`) ask the device owner's check they're given once per action, a Privy account's as a seed account's;
+    /// `approvalAuthenticates` follows it, so a screen runs an action on its tap only where a prompt will come; and the
+    /// check they're given in the app is `BiometricGate`'s.
+    func testTheAppsFactoriesAskTheOwnersCheckOncePerAction() async throws {
+        let app = Session(config: .current, backend: SocialSession(config: .current))
+        let seedOwner = Address(literal: "0x00000000000000000000000000000000000000cc")
+        let privyOwner = Address(literal: "0x00000000000000000000000000000000000000dd")
+        addTeardownBlock {
+            for evm in [seedOwner, privyOwner] {
+                UserDefaults.standard.removeObject(forKey: "lite.stellar.\(evm)")
+                UserDefaults.standard.removeObject(forKey: DyorHQLiteKeys.privyKey(evm))
+            }
+        }
+        DyorHQLiteKeys.store(address, for: seedOwner)
+        XCTAssertTrue(DyorHQLiteKeys.keep(PrivyStellarWallet(walletId: "wl1", address: address), for: privyOwner,
+                                          epoch: PrivyLookupEpochs.shared.epoch(privyOwner)))
+        let accounts: [(Session.Account, Bool)] = [
+            (Session.Account(address: seedOwner, method: .emailPassword, label: nil, stellar: address), false),
+            (Session.Account(address: seedOwner, method: .imported, label: nil, stellar: address), false),
+            (Session.Account(address: privyOwner, method: .apple, label: nil, stellar: address), true),
+            (Session.Account(address: privyOwner, method: .google, label: nil, stellar: address), true),
+        ]
+        for (account, privy) in accounts {
+            let label = "\(account.method)"
+            let asked = Asked()
+            let keys = try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app, owner: counted(asked)), label)
+            XCTAssertEqual(keys is RemoteKeyProvider, privy, label)
+            XCTAssertEqual(keys is GatedSeedKeyProvider, !privy, label)
+            XCTAssertTrue(keys.approvalAuthenticates, "\(label): a phone with a passcode asks, so the tap runs the action")
+            let failure = await oneAction(keys)
+            XCTAssertNil(failure, label)
+            XCTAssertEqual(asked.prompts, 1, "\(label): once for the action")
+            _ = await oneAction(keys)
+            XCTAssertEqual(asked.prompts, 2, "\(label): and once for the next, nothing kept between them")
+
+            let refused = Asked()
+            let cancelled = await oneAction(try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app, owner: counted(refused, allow: false))))
+            XCTAssertEqual(cancelled, .cancelled, "\(label): a cancelled prompt starts nothing")
+
+            let none = Asked()
+            let unchecked = try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app, owner: counted(none, passcode: false)))
+            XCTAssertFalse(unchecked.approvalAuthenticates, "\(label): no passcode, so the screens show the review and wait for Confirm")
+            let signedOnConfirm = await oneAction(unchecked)
+            XCTAssertNil(signedOnConfirm, label)
+            XCTAssertEqual(none.prompts, 0, label)
+
+            // The app's own: BiometricGate's check, whatever this device says it can do.
+            let appKeys = try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app), label)
+            XCTAssertEqual(appKeys.approvalAuthenticates, BiometricGate.canAuthenticateOwner, label)
+        }
+
+        // privyProvider itself, as `resolvePrivy` calls it.
+        let asked = Asked()
+        let wallet = PrivyStellarWallet(walletId: "wl1", address: address)
+        let privy = DyorHQLiteKeys.privyProvider(session: app, method: .apple, evm: privyOwner, wallet: wallet, recheck: false, owner: counted(asked))
+        XCTAssertTrue(privy.approvalAuthenticates)
+        let failure = await oneAction(privy)
+        XCTAssertNil(failure)
+        XCTAssertEqual(asked.prompts, 1)
+        XCTAssertFalse(DyorHQLiteKeys.privyProvider(session: app, method: .apple, evm: privyOwner, wallet: wallet, recheck: false,
+                                                    owner: counted(Asked(), passcode: false)).approvalAuthenticates)
+        XCTAssertEqual(DyorHQLiteKeys.privyProvider(session: app, method: .apple, evm: privyOwner, wallet: wallet, recheck: false).approvalAuthenticates,
+                       BiometricGate.canAuthenticateOwner)
+        XCTAssertEqual(DyorHQLiteKeys.make(method: .imported, stellar: address, phrase: { _ in "" })?.approvalAuthenticates,
+                       BiometricGate.canAuthenticateOwner)
+    }
 }

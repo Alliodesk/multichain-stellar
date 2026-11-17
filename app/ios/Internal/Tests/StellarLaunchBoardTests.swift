@@ -1143,7 +1143,6 @@ private struct FakePlan: StellarClaimPlan, Equatable {
     let claimDisplay: [String: StellarJSON]?
     let claimFee: Int64
     var claimStepKind: String? = "launch_v2_claim"
-    var claimSteps = 1
     var claimReserves = 0
 }
 

@@ -70,9 +70,9 @@ enum StellarOnlyStore {
 
 /// A passkey account's Stellar key, in memory, from the ceremony that just made or opened the account until the setup
 /// that follows takes it (docs/DESIGN-stellar-native.md §2.1): a new account is set up from one Face ID. It is held for
-/// `lifetime` at most, for that account only, given out once, and dropped when the app leaves the foreground or the
-/// account signs out. Nothing is stored but the account's Stellar address, which is public; any later signature asks
-/// for the passkey, as before.
+/// `lifetime` at most (dropped when it runs out, whether or not the setup took it), for that account only, given out
+/// once, and dropped when the app leaves the foreground or the account signs out. Nothing is stored but the account's
+/// Stellar address, which is public; any later signature asks for the passkey, as before.
 @MainActor
 final class StellarPasskeyHandoff {
     static let shared = StellarPasskeyHandoff()
@@ -80,16 +80,25 @@ final class StellarPasskeyHandoff {
     static let lifetime: TimeInterval = 120
 
     private var held: (owner: Address, signer: StellarSigner, until: Date)?
+    private var expiry: Task<Void, Never>?
     var now: () -> Date = Date.init
+    /// How long a key handed over waits for the setup (`Self.lifetime`; tests shorten it).
+    var lifetime: TimeInterval = StellarPasskeyHandoff.lifetime
 
     /// The ceremony's account output for `account`: its recovery phrase is the Stellar key's too (SEP-5). An output
     /// that gives no phrase for this account hands nothing over, and the setup asks for the passkey itself.
     func opened(prf: Data, account: Address) {
-        held = nil
+        drop()
         guard let words = Mera.RecoveryPhrase.words(prf: prf, account: account),
               let signer = try? StellarDerivation.sep5(mnemonic: words.joined(separator: " ")) else { return }
         DyorHQLiteKeys.store(signer.address, for: account)
-        held = (account, signer, now().addingTimeInterval(Self.lifetime))
+        held = (account, signer, now().addingTimeInterval(lifetime))
+        // Dropped when its time runs out, even if no setup ever takes it (one that failed before `take`).
+        expiry = Task { [weak self, lifetime] in
+            try? await Task.sleep(for: .seconds(lifetime))
+            guard !Task.isCancelled else { return }
+            self?.held = nil
+        }
     }
 
     /// The key for `owner`'s setup, once: nil when none was handed over for it, it was taken, or its time ran out.
@@ -106,7 +115,14 @@ final class StellarPasskeyHandoff {
     }
 
     /// The app left the foreground, or the account signed out: nothing is held.
-    func drop() { held = nil }
+    func drop() {
+        held = nil
+        expiry?.cancel()
+        expiry = nil
+    }
+
+    /// Whether a key is held at all, for any account (tests).
+    var holdsKey: Bool { held != nil }
 }
 
 /// The signed-in account's Stellar session (`LiteSession`): one per account, made the first time it is asked for and

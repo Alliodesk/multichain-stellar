@@ -314,6 +314,33 @@ final class StellarSetupTests: XCTestCase {
         XCTAssertFalse(handoff.waits(for: other), "an output that derives another account hands nothing over")
     }
 
+    /// A key no setup takes (one that failed first) is gone from memory when its time runs out, not at the next ask.
+    func testThePasskeysKeyIsDroppedWhenItsTimeRunsOutEvenIfNothingAsks() async throws {
+        let entropy = (0..<32).map { _ in UInt8.random(in: 0...255) }
+        let phrase = try XCTUnwrap(Mnemonic.phrase(entropy: entropy))
+        let account = try XCTUnwrap(WalletImport.account(fromMnemonic: phrase)?.address)
+        defer { UserDefaults.standard.removeObject(forKey: "lite.stellar.\(account)") }
+        let handoff = StellarPasskeyHandoff()
+        handoff.lifetime = 0.2
+
+        handoff.opened(prf: Data(entropy), account: account)
+        XCTAssertTrue(handoff.holdsKey)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(handoff.holdsKey, "still within its time")
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertFalse(handoff.holdsKey, "dropped at its time, with no take or waits asked")
+
+        // A second ceremony restarts the clock: the first one's timer doesn't drop the new key early.
+        handoff.lifetime = 0.4
+        handoff.opened(prf: Data(entropy), account: account)
+        try await Task.sleep(for: .milliseconds(250))
+        handoff.opened(prf: Data(entropy), account: account)
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertTrue(handoff.holdsKey, "the earlier timer was cancelled")
+        handoff.drop()
+        XCTAssertFalse(handoff.holdsKey)
+    }
+
     /// An account made from a Stellar key or a watched address files under an id made from its address alone.
     func testAStellarOnlyAccountFilesUnderAnIdOfItsAddress() throws {
         let a = StrKey.accountID([UInt8](repeating: 1, count: 32))

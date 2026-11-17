@@ -17,6 +17,8 @@ final class PlanApprovalTests: XCTestCase {
         return (xdr, Intent(kind: "payment", summary: "", spend: [xlm: String(stroops)], ops: ["payment"], to: friend))
     }
 
+    private let digest = [UInt8](repeating: 7, count: 32)
+
     private func twoSends() -> PlanView {
         let first = send(10_000_000)
         let second = send(20_000_000)
@@ -30,12 +32,21 @@ final class PlanApprovalTests: XCTestCase {
         let run = FakeKeyRun(key: user)
         let approval = PlanApproval(plan: twoSends(), run: run)
         XCTAssertEqual([approval.signatures, approval.remaining], [2, 2])
-        _ = try await approval.signer(reason: "Send")
+        let first = try await approval.signer(reason: "Send")
+        _ = try await first.signHash(digest)
         XCTAssertFalse(run.ended, "the second step still needs the key")
         XCTAssertEqual(approval.remaining, 1)
-        _ = try await approval.signer(reason: "Send again")
+        let second = try await approval.signer(reason: "Send again")
+        XCTAssertFalse(run.ended, "handed out, not yet signed: the run still holds the key")
+        _ = try await second.signHash(digest)
         XCTAssertEqual(run.prompts, 1, "one approval for the plan")
         XCTAssertTrue(run.ended, "the key goes with the last signature, before the plan settles")
+        do {
+            _ = try await second.signHash(digest)
+            XCTFail("a step's signer signed twice")
+        } catch let refusal as PlanApproval.Refusal {
+            XCTAssertEqual(refusal, .beyondPlan(planId: "plan-1", steps: 2))
+        }
         XCTAssertTrue(approval.hasEnded)
         XCTAssertEqual(approval.remaining, 0)
         do {
@@ -45,6 +56,23 @@ final class PlanApprovalTests: XCTestCase {
             XCTAssertEqual(refusal, .beyondPlan(planId: "plan-1", steps: 2))
         }
         XCTAssertEqual(run.prompts, 1)
+    }
+
+    /// A run whose signers refuse once it ended (a Privy account's: each signature checks the run first) still makes the
+    /// plan's last signature: the approval ends the run after it, never before.
+    func testARunThatChecksItsEndBeforeSigningStillMakesTheLastSignature() async throws {
+        let plan = twoSends()
+        let run = FakeKeyRun(key: user, checksEnd: true)
+        let approval = PlanApproval(plan: plan, run: run)
+        let backend = FakePlanBackend(plan: plan)
+        let runner = PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
+        let results = try await approval.scoped { approval in
+            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil)),
+                                 fees: try PlanFees(plan: plan, pinned: pinned), signer: { try await approval.signer(reason: "Send") })
+        }
+        XCTAssertEqual(results.count, 2)
+        XCTAssertEqual(run.signatures, 2, "both signatures made")
+        XCTAssertEqual(run.events, ["sign", "sign", "end"], "the run ends right after the last signature")
     }
 
     func testThePlanRunnerSignsAPlanUnderOneApproval() async throws {
@@ -142,34 +170,55 @@ final class FakeKeyRun: PlanSigning, @unchecked Sendable {
     private let original: StellarSigner
     private let failure: Error?
     private let promptTime: TimeInterval
+    private let checksEnd: Bool
     private var asked = 0
     private var endCount = 0
+    private var log: [String] = []
 
-    init(key: StellarSigner, failure: Error? = nil, promptTime: TimeInterval = 0) {
+    /// `checksEnd`: its signers refuse once the run ended, as a Privy account's do.
+    init(key: StellarSigner, failure: Error? = nil, promptTime: TimeInterval = 0, checksEnd: Bool = false) {
         original = key
         self.failure = failure
         self.promptTime = promptTime
+        self.checksEnd = checksEnd
     }
 
     var prompts: Int { lock.withLock { asked } }
     var ends: Int { lock.withLock { endCount } }
     var ended: Bool { lock.withLock { endCount > 0 } }
+    var signatures: Int { lock.withLock { log.filter { $0 == "sign" }.count } }
+    /// What happened, in order: "sign" for each signature, "end" for the run's end.
+    var events: [String] { lock.withLock { log } }
 
     func signer(reason: String) async throws -> any StellarHashSigner {
-        if let held = lock.withLock({ key }) { return held }
+        if let held = lock.withLock({ key }) { return Recorded(inner: held, run: self) }
         lock.withLock { asked += 1 }
         if promptTime > 0 { try await Task.sleep(for: .seconds(promptTime)) }
         if let failure { throw failure }
-        return lock.withLock {
+        let signer = lock.withLock {
             key = original
             return original
         }
+        return Recorded(inner: signer, run: self)
     }
 
     func end() {
         lock.withLock {
             endCount += 1
             key = nil
+            log.append("end")
+        }
+    }
+
+    /// A signer that logs its signature, and with `checksEnd` refuses once the run ended.
+    private struct Recorded: StellarHashSigner {
+        let inner: StellarSigner
+        let run: FakeKeyRun
+        var address: String { inner.address }
+        func signHash(_ hash: [UInt8]) async throws -> [UInt8] {
+            if run.checksEnd, run.ended { throw CancellationError() }
+            run.lock.withLock { run.log.append("sign") }
+            return try inner.sign(hash)
         }
     }
 }

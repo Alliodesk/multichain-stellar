@@ -172,6 +172,19 @@ final class PrivyAccountTests: XCTestCase {
         } catch {}
         XCTAssertEqual(tally("privySign"), 1)
     }
+
+    /// Whether an action asks for Face ID or the passcode, as a screen reads it before running an action on its tap: the
+    /// owner's check says, for a Privy account as for a seed account.
+    @MainActor
+    func testWhetherAnActionAsksFollowsTheOwnersCheck() async throws {
+        XCTAssertTrue(provider().approvalAuthenticates, "a phone with a passcode: the action's approval asks")
+        let unchecked = RemoteKeyProvider(signer: CountingSigner(address: walletAddress, key: Self.walletKey, tally: tally), methodLabel: "Google",
+                                          owner: LiteOwnerCheck(canAuthenticate: { false }, authenticate: { [tally] _ in tally!.add("owner") }))
+        XCTAssertFalse(unchecked.approvalAuthenticates, "no passcode: the screens show the review and wait for Confirm")
+        let run = try await unchecked.beginSigning(reason: "Swap")
+        run.end()
+        XCTAssertEqual(tally("owner"), 0, "nothing to ask: the Confirm is the approval")
+    }
 }
 
 /// A key held elsewhere, as `PrivyStellarSigner` behaves for the session: each signature counted ("privySign"), made by
