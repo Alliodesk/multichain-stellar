@@ -91,7 +91,7 @@ final class Session {
     @ObservationIgnored weak var settings: AppSettings?
     /// The DyorHQ coin registry, whose file an erase of this device's data deletes (`eraseLocalData`).
     @ObservationIgnored weak var dyorCoins: DyorCoinsModel?
-    /// The app's language, English again once this device's data is erased (`eraseLocalData`).
+    /// The app's language, set as a new install has it once this device's data is erased (`eraseLocalData`).
     @ObservationIgnored weak var language: LanguageStore?
     /// The chain facts kept between launches (`ChainStore`) and the reads the screens share (`ChainCache`), both gone once
     /// this device's data is erased (`eraseLocalData`).
@@ -818,8 +818,8 @@ final class Session {
             let appLock = AppLockStore.erase(UserDefaults.standard, domain: bundle, canAuthenticateOwner: BiometricGate.canAuthenticateOwner)
             settings?.requireBiometrics = appLock
         }
-        // The erase removed the saved language with the rest: English again, saved as a new install has it, on screen
-        // at once.
+        // The erase removed the saved language with the rest: the language a new install gets, saved as it has it, on
+        // screen at once.
         language?.reset()
         // Every Keychain item this app created (imported wallet keys, Perpl trading keys, backend session tokens).
         for itemClass in [kSecClassGenericPassword, kSecClassInternetPassword, kSecClassKey] {
