@@ -26,7 +26,7 @@ final class DisperseRunnerTests: XCTestCase {
         let key = try SharedVectors.user()
         var total: [String: Int64] = [:]
         for v in steps { for (asset, amount) in v.intent.spend { total[asset, default: 0] += TxVerifier.units(amount) ?? 0 } }
-        return try await runner.run(plan, limits: limits ?? total, bindings: bindings, fees: try PlanFees(plan: plan, pinned: first.pinned), signer: {
+        return try await runner.run(plan, limits: limits ?? total, bindings: bindings.everyClass(), fees: try PlanFees(plan: plan, pinned: first.pinned), signer: {
             signed.add()
             return key
         }, onEvent: { events.add($0) })
@@ -94,7 +94,7 @@ final class DisperseRunnerTests: XCTestCase {
         runner.now = { Date(timeIntervalSince1970: now) }
         let key = try SharedVectors.user()
         do {
-            try await runner.run(plan, limits: [:], bindings: PlanBindings(destination: .confirmedList(list(v))), fees: try PlanFees(plan: plan, pinned: v.pinned),
+            try await runner.run(plan, limits: [:], bindings: PlanBindings(destination: .confirmedList(list(v)), classes: [.disperse]), fees: try PlanFees(plan: plan, pinned: v.pinned),
                                  signer: { key })
             XCTFail("a plan with no step settled")
         } catch let f as PlanRunner.Failure {

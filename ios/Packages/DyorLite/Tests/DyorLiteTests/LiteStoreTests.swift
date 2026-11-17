@@ -344,7 +344,8 @@ final class LiteStoreTests: XCTestCase {
         }
         let action = try await store.launchTradePlan(token: token, buy: false, amount: 1_000_000_000, minOut: 1)
         XCTAssertEqual(fake.seen.filter { $0.path == "/v1/launches/\(token)" }.map(\.route), ["/v1/launches/\(token)"], "the page alone, once")
-        XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1]), "its quote asset, XLM, from the page")
+        XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1], classes: [.classic, .launchTrade, .restore]),
+                       "its quote asset, XLM, from the page")
     }
 
     // MARK: - What a plan may spend (finding 1)
@@ -509,7 +510,7 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(deposit.limits, [Self.usdcContract: 50_000_000])
         XCTAssertEqual(deposit.spendNames, [Self.usdcContract: LiteSpendName(code: "USDC", decimals: 7)])
         let withdraw = try await store.earnPlan(deposit: false, market: try earnMarket(asset: Self.usdcContract, code: "USDC"), amount: 50_000_000)
-        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [Self.usdcContract: 50_000_000]))
+        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [Self.usdcContract: 50_000_000], classes: [.classic, .earnWithdraw, .restore]))
         // What the reviews name the asset by (`pinnedName`): the pins' value, and nothing for a contract they don't hold.
         XCTAssertEqual(store.pinnedName(Self.usdcContract), LiteSpendName(code: "USDC", decimals: 7))
         XCTAssertEqual(store.pinnedName(Self.xlmContract), LiteSpendName(code: "XLM", decimals: 7))
@@ -585,7 +586,7 @@ final class LiteStoreTests: XCTestCase {
         list.add(address: vault, amount: 30_000_000)
         list.add(address: friend, amount: 5_000_000)
         let action = try await store.dispersePlan(asset: "USDC", list: list)
-        XCTAssertEqual(action.bindings, PlanBindings(destination: .confirmedList(list.payouts)))
+        XCTAssertEqual(action.bindings, PlanBindings(destination: .confirmedList(list.payouts), classes: [.disperse, .restore]), "Disperse's batches only")
         let spent = try XCTUnwrap(action.plan.steps.first?.intent?.spend.keys.first)
         XCTAssertEqual(action.limits, [spent: 160_000_000], "the list's total, of the asset the plan spends")
         XCTAssertEqual([action.section, LiteSection.spot], [.spot, .spot])
@@ -654,7 +655,8 @@ final class LiteStoreTests: XCTestCase {
 
         let withdraw = try await store.earnPlan(deposit: false, market: market, amount: 50_000_000, all: true, name: "Blend test USDC")
         XCTAssertEqual(withdraw.plan.steps.map(withdraw.title(of:)), ["Enable Blend test USDC", "Withdraw 5 Blend test USDC from Earn"])
-        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [busdc: 50_000_000]), "the minimum, by contract, as without a name")
+        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [busdc: 50_000_000], classes: [.classic, .earnWithdraw, .restore]),
+                       "the minimum, by contract, as without a name")
         _ = try await store.run(withdraw, reason: "Confirm Withdraw")
         XCTAssertEqual(prompts("reason:Enable Blend test USDC"), 1, "the action's one passkey prompt, named for its first step")
         XCTAssertEqual(prompts("reason:Withdraw 5 Blend test USDC from Earn"), 0, "the second step signs with the same key")
@@ -706,7 +708,8 @@ final class LiteStoreTests: XCTestCase {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let action = try await swapAction(store)
         let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
-        XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341]), "the quote's 18.938032 USDC less its 0.5%")
+        XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341], classes: [.classic, .swap, .restore]),
+                       "the quote's 18.938032 USDC less its 0.5%, and the steps of a Soroswap swap only")
         _ = try await store.run(action, reason: "Confirm Swap")
         XCTAssertEqual(backend.lastBindings, action.bindings)
     }
@@ -792,7 +795,7 @@ final class LiteStoreTests: XCTestCase {
     func testAStepAboveThePinnedCapIsRefusedBeforeTheReview() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let plan = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "swap_soroswap", "Swap", 40_000_000)], payer: "user").utf8))
-        XCTAssertThrowsError(try store.prepare(plan, limits: [:], title: "Swap", section: .spot, reference: nil,
+        XCTAssertThrowsError(try store.prepare(plan, limits: [:], classes: [.classic, .swap, .restore], title: "Swap", section: .spot, reference: nil,
                                                summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1)))
     }
 

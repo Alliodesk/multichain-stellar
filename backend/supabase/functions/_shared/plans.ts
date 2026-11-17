@@ -444,7 +444,14 @@ async function stepView(s: PlanStep): Promise<StepView> {
   };
 }
 
+/** Whether every step of a plan has an id of its own: the phone finds a step by its id (its fee, its build), so a plan
+ *  that names one twice would be priced by one step and run by another. The phone refuses such a plan too. */
+export function uniqueStepIds(steps: { id: string }[]): boolean {
+  return new Set(steps.map((s) => s.id)).size === steps.length;
+}
+
 async function view(id: string, kind: string, expiresAt: Date | string, steps: PlanStep[]): Promise<PlanView> {
+  if (!uniqueStepIds(steps)) throw new ApiError(500, "plan_invalid", "This plan can't be shown. Try again.");
   const views = await Promise.all(steps.map(stepView));
   return {
     planId: id,
@@ -468,6 +475,7 @@ export async function createPlan(user: string, kind: string, steps: { label: str
     if (kind && kind !== "activate" && !bumped(s.spec)) s.ceiling = (await feeCeiling(kind)).toString();
   }
   all = await buildAt(user, all, 0);
+  if (!uniqueStepIds(all)) throw new ApiError(500, "plan_invalid", "This plan can't be made. Try again.");
   await assertPlanAffordable(user, all, 0);
   const rows = await sql()`
     insert into lite.plans (address, kind, steps) values (${user}, ${kind}, ${sql().json(all as any)})

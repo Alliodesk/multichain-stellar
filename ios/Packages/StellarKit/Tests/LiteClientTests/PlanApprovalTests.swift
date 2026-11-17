@@ -67,7 +67,7 @@ final class PlanApprovalTests: XCTestCase {
         let backend = FakePlanBackend(plan: plan)
         let runner = PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
         let results = try await approval.scoped { approval in
-            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil)),
+            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]),
                                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { try await approval.signer(reason: "Send") })
         }
         XCTAssertEqual(results.count, 2)
@@ -82,7 +82,7 @@ final class PlanApprovalTests: XCTestCase {
         let backend = FakePlanBackend(plan: plan)
         let runner = PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
         let results = try await approval.scoped { approval in
-            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil)),
+            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]),
                                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { try await approval.signer(reason: "Send") })
         }
         XCTAssertEqual(results.map(\.status), ["success", "success"])
@@ -100,7 +100,7 @@ final class PlanApprovalTests: XCTestCase {
         do {
             // A limit below what the first step spends: refused before anything is signed.
             _ = try await approval.scoped { approval in
-                try await runner.run(plan, limits: [xlm: 1], fees: try PlanFees(plan: plan, pinned: pinned),
+                try await runner.run(plan, limits: [xlm: 1], bindings: .everyStep, fees: try PlanFees(plan: plan, pinned: pinned),
                                      signer: { try await approval.signer(reason: "Send") })
             }
             XCTFail("the run should have been refused")

@@ -85,6 +85,7 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     runtimeContracts: v.runtime,
     disperse: v.disperse,
     enables: v.enables ? new Set(v.enables) : null,
+    launchTokens: new Set(v.launchTokens),
     ...change,
   };
   let verdict: Vector["expect"];
@@ -557,10 +558,10 @@ Deno.test("testnet's v2 pins are the owner's deployment (deployments/testnet-v2.
   for (const id of [pins.launchpad, pins.locker, ...Object.values(pins.runtimeWasmHashes)]) assert(swift.includes(`"${id}"`), id);
 });
 
-Deno.test("without v2's pins a call is judged by v1's rules, and a runtime contract's hash allows nothing", () => {
+Deno.test("without v2's pins v2's contracts are no call target, and a runtime contract's hash allows nothing", () => {
   const byName = new Map(vectors.map((v) => [v.name, v]));
-  // launchpad-v2's launch has three arguments, v1's eight.
-  assertEquals(judge(byName.get("v2 launch create ok")!, { v2: null }), { ok: false, reason: "the call's arguments are not as expected" });
+  // launchpad-v2 is called only as launchpad-v2: without v2's pins, no rule takes its functions.
+  assertEquals(judge(byName.get("v2 launch create ok")!, { v2: null }), { ok: false, reason: "function launch is not on the allowlist" });
   const rewards = byName.get("v2 claim rewards ok")!;
   assertEquals(judge(rewards, { v2: null }), { ok: false, reason: `contract ${Object.keys(rewards.runtime)[0]} is not on the allowlist` });
 });
@@ -568,7 +569,12 @@ Deno.test("without v2's pins a call is judged by v1's rules, and a runtime contr
 Deno.test("the server's launch tokens (plans.ts allowlists the ones the indexer saw the launchpads create) take the same rules", () => {
   const rewards = vectors.find((v) => v.name === "v2 claim rewards ok")!;
   const token = Object.keys(rewards.runtime)[0];
-  assertEquals(judge(rewards, { runtimeContracts: {}, allowedContracts: new Set([...rewards.allowed, token]) }), { ok: true, outflow: {} });
+  // The server's own check names no verified tokens: an allowed contract no role pins is a launch token of either
+  // generation.
+  assertEquals(judge(rewards, { runtimeContracts: {}, allowedContracts: new Set([...rewards.allowed, token]), launchTokens: undefined }), { ok: true, outflow: {} });
   const other = vectors.find((v) => v.name === "v2 claim rewards for another account")!;
-  assertEquals(judge(other, { runtimeContracts: {}, allowedContracts: new Set([...other.allowed, token]) }), { ok: false, reason: "the call acts for another account" });
+  assertEquals(judge(other, { runtimeContracts: {}, allowedContracts: new Set([...other.allowed, token]), launchTokens: undefined }), {
+    ok: false,
+    reason: "the call acts for another account",
+  });
 });

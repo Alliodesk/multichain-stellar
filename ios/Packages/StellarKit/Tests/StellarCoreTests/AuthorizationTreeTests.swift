@@ -18,7 +18,7 @@ final class AuthorizationTreeTests: XCTestCase {
 
     private func verifier() -> TxVerifier {
         let pinned = PinnedContracts(network: .testnet, sponsor: "GCLISPGBIWUJWHLGA2A55XYURSDSKH26HQNVBAOFPHXMB3ITONIAWZVS", launchTokenWasmHash: "",
-                                     roles: ["all": [router, xlm, usdc, blend, pad]])
+                                     roles: ["soroswapRouter": [router], "token": [xlm, usdc], "blendPool": [blend], "launchpad": [pad]])
         return TxVerifier(user: user, pinned: pinned, now: { Date(timeIntervalSince1970: 1_800_000_000) })
     }
 

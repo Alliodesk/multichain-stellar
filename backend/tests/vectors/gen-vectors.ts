@@ -30,7 +30,8 @@ import {
 } from "@stellar/stellar-sdk";
 import postgres from "postgres";
 import { DURATION_SETS_V2, parseDeploymentV2 } from "../../supabase/functions/_shared/deployments/index.ts";
-import { contractAllowlist, NetworkConfig, TESTNET, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
+import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, feeClassOfKind, NetworkConfig, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
+import { ESTIMATED_KINDS } from "../../supabase/functions/_shared/fees.ts";
 import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
 
@@ -228,6 +229,7 @@ function judge(j: Judged): Vector {
     runtimeContracts: runtime,
     disperse: j.pins.disperse,
     enables: j.enables ? new Set(j.enables) : null,
+    launchTokens: new Set(launchTokens),
   };
   let expect: Vector["expect"];
   try {
@@ -356,6 +358,15 @@ const str = (s: string) => nativeToScVal(s, { type: "string" });
 const invoke = (ic: xdr.InvokeContractArgs, subs: xdr.SorobanAuthorizedInvocation[] = [], extra: xdr.SorobanAuthorizationEntry[] = []) =>
   Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(ic), auth: [src(inv(ic, subs)), ...extra] });
 const pull = (token: string, to: string, amount: bigint) => inv(call(token, "transfer", [addr(user), addr(to), i128(amount)]));
+/** A Blend submit's requests (Request { address, amount, request_type }): 0 a deposit, 1 a withdrawal, 4 a borrow. */
+const blendRequests = (...requests: [number, bigint][]) =>
+  xdr.ScVal.scvVec(requests.map(([type, amount]) =>
+    xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("address"), val: addr(USDC) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("amount"), val: i128(amount) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("request_type"), val: u32(type) }),
+    ])
+  ));
 
 // Soroswap: swap_exact_tokens_for_tokens(amount_in, amount_out_min, path, to, deadline).
 function swapCall(amount: bigint, minOut = 1n, to = user, contract = ROUTER) {
@@ -420,8 +431,12 @@ const CLASS_FEES: FeeCaps = {
     token: { maxFee: 500_000n, maxResourceFee: 495_000n },
     swap: { maxFee: 1_000_000n, maxResourceFee: 995_000n },
     aquarius: { maxFee: 4_000_000n, maxResourceFee: 3_900_000n },
-    earn: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
-    launch: { maxFee: 6_000_000n, maxResourceFee: 5_500_000n },
+    earnDeposit: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
+    earnWithdraw: { maxFee: 300_000n, maxResourceFee: 250_000n },
+    launchCreate: { maxFee: 6_000_000n, maxResourceFee: 5_500_000n },
+    launchTrade: { maxFee: 900_000n, maxResourceFee: 850_000n },
+    launchGraduate: { maxFee: 5_800_000n, maxResourceFee: 5_400_000n },
+    launchClaim: { maxFee: 400_000n, maxResourceFee: 350_000n },
     disperse: { maxFee: 8_000_000n, maxResourceFee: 7_500_000n },
     bridge: { maxFee: 1_000_000n, maxResourceFee: 900_000n },
     restore: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
@@ -619,6 +634,29 @@ const syn: Synthetic[] = [
       ["blend submit to another account", tx([invoke(submit(third), [pull(USDC, POOL, 50n)])]), intent],
     ] as Synthetic[];
   })(),
+
+  // Each call rule applies only to the role it was written for (CALL_CLASSES): a token's function on a router or the
+  // launchpad's on a token is refused, whatever the intent names, and Blend's submit only deposits or withdraws.
+  ["blend withdrawal ok", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([1, 50n])]))]), callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC]: "50" } })],
+  ["blend borrow", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([4, 50n])]))]), callIntent("earn_deposit", POOL, "submit")],
+  ["blend deposit beside a borrow", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n], [4, 50n])]), [pull(USDC, POOL, 50n)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
+  ["blend submit with no request", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), xdr.ScVal.scvVec([])]))]), callIntent("earn_deposit", POOL, "submit")],
+  [
+    "token transfer called on the Soroswap router",
+    tx([invoke(call(ROUTER, "transfer", [addr(user), addr(friend), i128(100n)]))]),
+    callIntent("payment", ROUTER, "transfer", {}, { to: friend }),
+  ],
+  ["launchpad graduate called on a token", tx([Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(call(USDC, "graduate", [addr(TOKEN)])), auth: [] })]), callIntent("launch_graduate", USDC, "graduate")],
+  ["launchpad graduate called on the Blend pool", tx([invoke(call(POOL, "graduate", [addr(TOKEN)]))]), callIntent("launch_graduate", POOL, "graduate")],
+  ["launchpad graduate ok", tx([invoke(call(LAUNCHPAD, "graduate", [addr(TOKEN)]))]), callIntent("launch_graduate", LAUNCHPAD, "graduate")],
+  [
+    "approve on a launch token",
+    tx([invoke(call(TOKEN, "approve", [addr(user), addr(MESSENGER), i128(100n), u32(1000)]))]),
+    callIntent("approve", TOKEN, "approve", { [TOKEN]: "100" }),
+    { launchTokens: [TOKEN] },
+  ],
+  ["a launch token's claim on a pinned token", tx([invoke(call(USDC, "claim", [addr(user)]))]), callIntent("launch_claim", USDC, "claim")],
+  ["a launch token's claim on a v1 launch token", tx([invoke(call(TOKEN, "claim", [addr(user)]))]), callIntent("launch_claim", TOKEN, "claim"), { launchTokens: [TOKEN] }],
   ...(() => {
     const burn = (domain: number, recipient: string) =>
       call(MESSENGER, "deposit_for_burn", [
@@ -788,7 +826,7 @@ const syn: Synthetic[] = [
     ["swap with a second root transferring to the confirmed address", tx([invoke(swapCall(100n), [pull(XLM, ROUTER, 100n)], [src(pull(USDC, friend, 5n))])]), { ...swapIntent(100n), spend: { [XLM]: "100", [USDC]: "5" }, to: friend }],
     ["swap with a nested spend of another account's tokens", tx([invoke(swapCall(100n), [pull(XLM, ROUTER, 100n), inv(call(USDC, "transfer", [addr(third), addr(friend), i128(5n)]))])]), swapIntent(100n)],
     ["swap with a nested spend with extra arguments", tx([invoke(swapCall(100n), [inv(call(XLM, "transfer", [addr(user), addr(ROUTER), i128(100n), u32(1)]))])]), swapIntent(100n)],
-    ["blend submit with a nested withdrawal", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), xdr.ScVal.scvVec([])]), [pull(USDC, POOL, 50n), inv(withdraw)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
+    ["blend submit with a nested withdrawal", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n])]), [pull(USDC, POOL, 50n), inv(withdraw)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
     // Every token a swap's route runs is listed; the token sold and the token bought may be the user's own choice.
     ["soroswap through an unlisted middle token", tx([invoke(pathSwap([XLM, UNLISTED, USDC]), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n)],
     ["soroswap through a listed middle token ok", tx([invoke(pathSwap([XLM, USDC, USDC]), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n)],
@@ -1044,6 +1082,15 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     ["v2 restore of an unknown runtime WASM's data", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [balanceKey(STRANGER)]) }), restoreIntent(), runtime(STRANGER, UNKNOWN_WASM)],
     // The phone read the stranger's WASM hash, which allows nothing: only a pinned WASM's code comes back.
     ["v2 restore of an unknown runtime WASM's code", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [codeKey(UNKNOWN_WASM)]) }), restoreIntent(), runtime(STRANGER, UNKNOWN_WASM)],
+    // The executors are never called directly, and a rule applies only to its own role: the launchpad's graduate on an
+    // executor, or v2's calls once v2 isn't pinned, are refused.
+    ["graduate called on the Soroswap executor", tx([bare(call(EXEC2, "graduate", [addr(TOKEN2)]))]), callIntent("launch_v2_graduate", EXEC2, "graduate")],
+    ["swap called on the Soroswap executor", tx([invoke(call(EXEC2, "swap_exact_tokens_for_tokens", [i128(1n), i128(1n), xdr.ScVal.scvVec([addr(XLM), addr(USDC)]), addr(user), u64(1n)]))]), callIntent("swap", EXEC2, "swap_exact_tokens_for_tokens", { [XLM]: "1" }, { receive: { [USDC]: "1" } })],
+    ["v2 graduate ok", tx([bare(call(PAD2, "graduate", [addr(TOKEN2)]))]), callIntent("launch_v2_graduate", PAD2, "graduate")],
+    ["graduate on launchpad v2 once v2 isn't pinned", tx([bare(call(PAD2, "graduate", [addr(TOKEN2)]))]), callIntent("launch_v2_graduate", PAD2, "graduate"), { v1Only: true }],
+    ["harvest called on the launchpad", tx([bare(call(PAD2, "harvest", [addr(POOL2)]))]), callIntent("launch_v2_harvest", PAD2, "harvest")],
+    ["a v2 launch token's claim ok", tx([invoke(call(TOKEN2, "claim", [addr(user)]))]), callIntent("launch_v2_claim_rewards", TOKEN2, "claim"), runtime(TOKEN2, HASHES.launchTokenV2)],
+    ["a v2 launch token's claim with an unknown WASM", tx([invoke(call(STRANGER, "claim", [addr(user)]))]), callIntent("launch_v2_claim_rewards", STRANGER, "claim"), runtime(STRANGER, UNKNOWN_WASM)],
   );
 }
 
@@ -1237,4 +1284,15 @@ const keys = {
   ],
 };
 await Deno.writeTextFile(`${out}keys.json`, JSON.stringify(keys, null, 1));
+
+// The fee classes as the server has them (networks.ts): each role's callable functions and their class, the roles that
+// exist only with v2's pins, and the class of every step kind. StellarCoreTests holds FeeClass to the same tables.
+const sorted = <T>(o: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+const classes = {
+  classes: [...FEE_CLASSES],
+  callClasses: sorted(Object.fromEntries(Object.entries(CALL_CLASSES).map(([role, fns]) => [role, sorted(fns)]))),
+  v2OnlyRoles: [...V2_ONLY_ROLES].sort(),
+  stepKinds: sorted(Object.fromEntries([...ESTIMATED_KINDS, "activate"].map((kind) => [kind, feeClassOfKind(kind)]))),
+};
+await Deno.writeTextFile(`${out}classes.json`, JSON.stringify(classes, null, 1) + "\n");
 console.log(`wrote ${vectors.length} verifier vectors (${vectors.filter((v) => v.expect.ok).length} ok) and key vectors to ${out}`);

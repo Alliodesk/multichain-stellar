@@ -105,7 +105,7 @@ public final class LaunchV2Store {
         if !Self.formChanges(built.plan, form: form, user: store.address).isEmpty { throw Self.formChanged }
         try LiteStore.spendsOnly(cap.limits, plan: built.plan)
         return try store.prepare(built.plan, limits: cap.limits, spendNames: cap.names,
-                                 bindings: Self.createBindings(form, user: store.address), title: tr("Launch a coin"),
+                                 bindings: Self.createBindings(form, user: store.address), classes: [.launchCreate, .restore], title: tr("Launch a coin"),
                                  titles: Self.titles(built.plan, main: tr("Launch \(ticker)"), symbol: ticker), section: .launch, reference: nil,
                                  summary: .launchCreate(symbol: ticker, name: form.name))
     }
@@ -148,7 +148,8 @@ public final class LaunchV2Store {
         case .refund: PlanBindings.none
         }
         try LiteStore.spendsOnly(cap.limits, plan: built.plan)
-        return try store.prepare(built.plan, limits: cap.limits, spendNames: quoted.names.merging(coin.names) { $1 }, bindings: bindings, title: title,
+        return try store.prepare(built.plan, limits: cap.limits, spendNames: quoted.names.merging(coin.names) { $1 }, bindings: bindings,
+                                 classes: [.classic, .launchTrade, .restore], title: title,
                                  titles: Self.titles(built.plan, main: main, symbol: symbol), section: .launch,
                                  reference: "stellar:launch/\(token)", summary: summary)
     }
@@ -231,7 +232,9 @@ public final class LaunchV2Store {
             summary = .launchV2(kind: "launch_recipient_execute", title: words("Changed \(symbol)'s fee recipient"), body: "")
         }
         let built = try await store.api.buildLaunchV2(request)
-        let action = try store.prepare(built.plan, limits: [:], bindings: bindings, title: main, titles: Self.titles(built.plan, main: main, symbol: symbol),
+        // A transfer and an apply may first collect the pool's fees (a harvest).
+        let action = try store.prepare(built.plan, limits: [:], bindings: bindings, classes: [.launchClaim, .launchGraduate, .restore], title: main,
+                                       titles: Self.titles(built.plan, main: main, symbol: symbol),
                                        section: .launch, reference: "stellar:launch/\(token)", summary: summary)
         return LaunchV2RecipientPlan(action: action, backlog: built.harvestBacklog)
     }
@@ -342,7 +345,10 @@ public final class LaunchV2Store {
         try requirePinned()
         try await store.ensureSession()
         let built = try await store.api.buildLaunchV2(request)
-        return try store.prepare(built.plan, limits: [:], title: title, titles: Self.titles(built.plan, main: main, symbol: symbol),
+        // A graduation is its own class; every other of these actions is a claim or a launch's upkeep.
+        let graduates = request.action == .graduate || request.action == .graduateFallback
+        return try store.prepare(built.plan, limits: [:], classes: graduates ? [.launchGraduate, .restore] : [.launchClaim, .restore], title: title,
+                                 titles: Self.titles(built.plan, main: main, symbol: symbol),
                                  section: .launch, reference: token.map { "stellar:launch/\($0)" }, summary: summary)
     }
 

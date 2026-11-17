@@ -263,7 +263,7 @@ final class LaunchV2StoreTests: XCTestCase {
         let action = try await launches.createPlan(form, terms: terms, image: nil)
         XCTAssertEqual(action.limits, [Self.xlm: 600_000_000], "the 10 XLM fee and the 50 XLM buy, both in XLM")
         XCTAssertEqual(action.bindings, PlanBindings(minimums: [PlanBindings.anyAsset: buy.minOut], destination: .confirmed(to: Self.recipient, memo: nil),
-                                                     shown: LaunchV2Store.createShown(form, user: launches.store.address)),
+                                                     shown: LaunchV2Store.createShown(form, user: launches.store.address), classes: [.launchCreate, .restore]),
                        "the new coin's minimum, the fee recipient the user typed and the settings it chose")
         let shown = try XCTUnwrap(action.bindings.shown["launch"])
         XCTAssertEqual(action.bindings.shown["launch_create"], shown, "by the kind and by launchpad v2's function alike")
@@ -390,7 +390,8 @@ final class LaunchV2StoreTests: XCTestCase {
         let buy = try await launches.tradePlan(try await launches.quote(token: Self.token, side: .buy, amount: 500_000_000), token: Self.token,
                                                symbol: "ECAT", asset: asset)
         XCTAssertEqual(buy.limits, [Self.xlm: 500_000_000])
-        XCTAssertEqual(buy.bindings, PlanBindings(minimums: [Self.token: 11_832_480_000_000]), "the quote's minimum, from the phone's own quote")
+        XCTAssertEqual(buy.bindings, PlanBindings(minimums: [Self.token: 11_832_480_000_000], classes: [.classic, .launchTrade, .restore]),
+                       "the quote's minimum, from the phone's own quote, and a trade's steps only")
         XCTAssertEqual(buy.reference, "stellar:launch/\(Self.token)")
         XCTAssertEqual(try body("POST /v1/launches/build") as? [String: String],
                        ["action": "buy", "token": Self.token, "amount": "500000000", "minOut": "11832480000000"])
@@ -401,7 +402,7 @@ final class LaunchV2StoreTests: XCTestCase {
         let sell = try await launches.tradePlan(try await launches.quote(token: Self.token, side: .sell, amount: 11_952_000_000_000), token: Self.token,
                                                 symbol: "ECAT", asset: asset)
         XCTAssertEqual(sell.limits, [Self.token: 11_952_000_000_000])
-        XCTAssertEqual(sell.bindings, PlanBindings(minimums: [Self.xlm: 99_000_000]))
+        XCTAssertEqual(sell.bindings, PlanBindings(minimums: [Self.xlm: 99_000_000], classes: [.classic, .launchTrade, .restore]))
 
         try serve("POST /v1/launches/\(Self.token)/quote", ["side": "refund", "quoteOut": "48050", "fees": "0", "rate": "0.000000048050614666"])
         try serve("POST /v1/launches/build", Self.plan(kind: "launch_refund", display: ["symbol": "ECAT", "amount": "1000000000000"]))
@@ -461,7 +462,7 @@ final class LaunchV2StoreTests: XCTestCase {
             "nextHarvestAt": "2026-10-15T15:32:36.000Z", "drainedBy": "2026-10-16T00:32:36.000Z",
         ]))
         let change = try await launches.recipientPlan(token: Self.token, symbol: "ECAT", change: .transfer(to: to))
-        XCTAssertEqual(change.action.bindings, PlanBindings(destination: .confirmed(to: to, memo: nil)))
+        XCTAssertEqual(change.action.bindings, PlanBindings(destination: .confirmed(to: to, memo: nil), classes: [.launchClaim, .launchGraduate, .restore]))
         XCTAssertEqual(change.backlog?.roundsToDrain, 10)
         XCTAssertEqual(change.action.limits, [:])
         XCTAssertEqual(change.action.plan.steps.map { change.action.title(of: $0) }, ["Collect ECAT's pool fees first", "Change ECAT's fee recipient"])
@@ -526,7 +527,7 @@ final class LaunchV2StoreTests: XCTestCase {
         try serve("POST /v1/launches/build", Self.plan(kind: "launch_create", display: Self.bound(["symbol": "ECAT"], recipient: me, exempt: "\(mallory),\(other)"),
                                                        terms: Self.terms()))
         let ok = try await launches.createPlan(exempting, terms: terms, image: nil)
-        XCTAssertEqual(ok.bindings, PlanBindings(shown: LaunchV2Store.createShown(exempting, user: me)), "no buy, fees to the creator")
+        XCTAssertEqual(ok.bindings, PlanBindings(shown: LaunchV2Store.createShown(exempting, user: me), classes: [.launchCreate, .restore]), "no buy, fees to the creator")
         XCTAssertEqual(ok.bindings.shown["launch"]?["snipeExempt"], .string("\(mallory),\(other)"))
         XCTAssertEqual(ok.bindings.shown["launch"]?["recipient"], .string(me))
     }
@@ -568,7 +569,7 @@ final class LaunchV2StoreTests: XCTestCase {
         // A pending change applied by anyone names the contract's new recipient, which the user didn't type.
         try serve("POST /v1/launches/build", Self.plan(kind: "launch_recipient_execute", to: Self.recipient))
         let apply = try await launches.recipientPlan(token: Self.token, symbol: "ECAT", change: .execute)
-        XCTAssertEqual(apply.action.bindings, PlanBindings(destination: .unchecked))
+        XCTAssertEqual(apply.action.bindings, PlanBindings(destination: .unchecked, classes: [.launchClaim, .launchGraduate, .restore]))
     }
 
     // MARK: - The package's words

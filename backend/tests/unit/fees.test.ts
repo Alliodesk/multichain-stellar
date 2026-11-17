@@ -15,7 +15,7 @@ const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const fees = await import("../../supabase/functions/_shared/fees.ts");
 const { classicBalances, invoke, sorobanDataOf, sv, withInclusionBid, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
 const { ApiError, clientIp } = await import("../../supabase/functions/_shared/http.ts");
-const { createPlan, registerBuilder, submitStep } = await import("../../supabase/functions/_shared/plans.ts");
+const { createPlan, registerBuilder, submitStep, uniqueStepIds } = await import("../../supabase/functions/_shared/plans.ts");
 const { refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
@@ -1080,4 +1080,9 @@ Deno.test("an upkeep run: checks the oldest first, extends the low entries from 
     [latest + 30 * 17_280, null, latest - 1, latest + 20 * 17_280],
   ]);
   assertEquals(seen.find((s) => s.q.startsWith("delete from lite.ttl_checks"))!.ps, [[f, l, g, x]]);
+});
+
+Deno.test("a plan whose steps share an id is never shown: the phone finds each step by its id", () => {
+  assertEquals(uniqueStepIds([{ id: "s1" }, { id: "s1r" }, { id: "s2" }]), true);
+  assertEquals(uniqueStepIds([{ id: "s1" }, { id: "s2" }, { id: "s1" }]), false);
 });

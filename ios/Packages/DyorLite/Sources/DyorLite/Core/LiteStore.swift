@@ -407,7 +407,8 @@ public final class LiteStore {
         let bought = (buying ?? spendAsset(id: quote.buy))?.key(network: env.pinned.network)?.contract ?? PlanBindings.anyAsset
         guard bought != PlanBindings.anyAsset else { throw PlanRunner.Failure.refused(step: tr("Swap"), reason: "the asset you buy can't be checked") }
         let main = LiteTitles.intent(kind: "swap", display: ["amountIn": .string(quote.amountIn), "sell": .string(sell), "buy": .string(buy)])
-        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(minimums: [bought: least]), title: tr("Swap"),
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(minimums: [bought: least]),
+                           classes: Self.swapClasses(venue: route?.venue ?? quote.best.venue), title: tr("Swap"),
                            titles: Self.unbuilt(plan, main: main, before: LiteTitles.intent(kind: "trust", display: ["asset": .string(buy)])),
                            section: isLaunchToken(quote.sell) || isLaunchToken(quote.buy) ? .launch : .spot, reference: "stellar:swap",
                            summary: .swap(amountIn: Int64(quote.amountIn) ?? 0, sell: sell, buy: buy, quotedOut: Int64(out) ?? 0))
@@ -422,7 +423,8 @@ public final class LiteStore {
         let plan = try await api.send(asset: asset, to: to, amount: amount, memo: memo, memoType: memoType)
         try Self.spendsOnly(cap.limits, plan: plan)
         let typed = PlanBindings(destination: .confirmed(to: to, memo: Self.boundMemo(memo, type: memoType)))
-        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: typed, title: tr("Send"), section: .spot, reference: "stellar:home",
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: typed, classes: [.classic, .token, .restore], title: tr("Send"),
+                           section: .spot, reference: "stellar:home",
                            summary: .send(amount: amount, code: cap.names.values.first?.code ?? code(asset), to: to))
     }
 
@@ -466,7 +468,8 @@ public final class LiteStore {
                                                       count: batches[index].count, batch: index + 1, batches: batches.count)
             }
         }
-        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmedList(payouts)), title: tr("Send"),
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmedList(payouts)),
+                           classes: [.disperse, .restore], title: tr("Send"),
                            titles: titles, section: .spot, reference: "stellar:disperse",
                            summary: .disperse(total: total, code: code, count: payouts.count, decimals: list.decimals))
     }
@@ -486,7 +489,7 @@ public final class LiteStore {
         }
         try await ensureSession()
         let plan = try await api.enable(asset: asset)
-        return try prepare(plan, limits: [:], bindings: PlanBindings(enabling: [contract]), title: tr("Enable \(code)"), section: .account,
+        return try prepare(plan, limits: [:], bindings: PlanBindings(enabling: [contract]), classes: [.classic], title: tr("Enable \(code)"), section: .account,
                            reference: "stellar:home", summary: .enable(code: code))
     }
 
@@ -510,7 +513,8 @@ public final class LiteStore {
         // A withdrawal receives what the user asked for, at least.
         if deposit { try Self.spendsOnly(cap.limits, plan: plan) }
         return try prepare(plan, limits: deposit ? cap.limits : [:], spendNames: cap.names,
-                           bindings: deposit ? .none : PlanBindings(minimums: [capped: amount]), title: deposit ? tr("Deposit") : tr("Withdraw"),
+                           bindings: deposit ? .none : PlanBindings(minimums: [capped: amount]),
+                           classes: [.classic, deposit ? .earnDeposit : .earnWithdraw, .restore], title: deposit ? tr("Deposit") : tr("Withdraw"),
                            titles: Self.unbuilt(plan, main: main, before: LiteTitles.intent(kind: "trust", display: ["asset": .string(code)])),
                            section: .earn, reference: "stellar:earn/\(market.id)", summary: .earn(deposit: deposit, amount: amount, code: code), names: names)
     }
@@ -539,7 +543,7 @@ public final class LiteStore {
         let plan = try await api.buildLaunch(request)
         try Self.spendsOnly(cap.limits, plan: plan)
         return try prepare(plan, limits: cap.limits, spendNames: quoted.names.merging(coin.names) { $1 },
-                           bindings: PlanBindings(minimums: [buy ? token : quote: minOut]),
+                           bindings: PlanBindings(minimums: [buy ? token : quote: minOut]), classes: [.classic, .launchTrade, .restore],
                            title: step, section: .launch,
                            reference: "stellar:launch/\(token)",
                            summary: .launchTrade(buy: buy, symbol: code(token), amount: amount, quoteCode: quoteName.code))
@@ -565,7 +569,8 @@ public final class LiteStore {
         request.minOut = String(form.minOut)
         let plan = try await api.buildLaunch(request)
         return try prepare(plan, limits: cap.limits, spendNames: cap.names,
-                           bindings: form.developerBuy > 0 ? PlanBindings(minimums: [PlanBindings.anyAsset: form.minOut]) : .none, title: tr("Launch a coin"),
+                           bindings: form.developerBuy > 0 ? PlanBindings(minimums: [PlanBindings.anyAsset: form.minOut]) : .none,
+                           classes: [.launchCreate, .restore], title: tr("Launch a coin"),
                            section: .launch, reference: nil, summary: .launchCreate(symbol: symbol, name: form.name))
     }
 
@@ -587,7 +592,7 @@ public final class LiteStore {
     public func graduatePlan(token: String) async throws -> PreparedAction {
         try await ensureSession()
         let plan = try await api.buildLaunch(LiteAPI.LaunchRequest(action: "graduate", token: token))
-        return try prepare(plan, limits: [:], title: tr("Graduate"), section: .launch, reference: "stellar:launch/\(token)",
+        return try prepare(plan, limits: [:], classes: [.launchGraduate, .restore], title: tr("Graduate"), section: .launch, reference: "stellar:launch/\(token)",
                            summary: .launchGraduate(symbol: code(token)))
     }
 
@@ -597,7 +602,8 @@ public final class LiteStore {
         var actions: [PreparedAction] = []
         for token in tokens {
             let plan = try await api.buildLaunch(LiteAPI.LaunchRequest(action: "claim", token: token))
-            actions.append(try prepare(plan, limits: [:], title: tr("Claim"), section: .launch, reference: "stellar:launch/\(token)",
+            actions.append(try prepare(plan, limits: [:], classes: [.launchClaim, .restore], title: tr("Claim"), section: .launch,
+                                       reference: "stellar:launch/\(token)",
                                        summary: .launchClaim(symbol: code(token))))
         }
         return actions
@@ -611,7 +617,7 @@ public final class LiteStore {
         let send = LiteTitles.intent(kind: "bridge_out", display: ["amount": .string(String(amount))])
         let cap = try limit(spendAsset(id: "USDC"), String(amount), step: tr("Send to Monad"))
         let action = try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmed(to: monadAddress, memo: nil)),
-                                 title: tr("Send to Monad"), titles: Self.unbuilt(plan, main: send, before: nil),
+                                 classes: [.token, .bridge, .restore], title: tr("Send to Monad"), titles: Self.unbuilt(plan, main: send, before: nil),
                                  section: .bridge, reference: "stellar:bridge/\(start.transfer.id)", summary: .bridgeOut(amount: amount))
         return (action, start.transfer)
     }
@@ -691,10 +697,13 @@ public final class LiteStore {
     /// The plan, priced on the phone: a step above the pinned caps throws here, so the review never shows a fee the
     /// run would refuse. `bindings`: what the user's form computed and typed besides the spends (the minimums, the
     /// destination and memo); a step already built that names other ones throws here too, and the run holds every step
-    /// to them (`PlanRunner.run`). `names`: an asset the screen named (`PreparedAction.names`), by its code.
-    func prepare(_ plan: PlanView, limits: [String: Int64], spendNames: [String: LiteSpendName] = [:], bindings: PlanBindings = .none, title: String,
-                 titles: [String: String] = [:], section: LiteSection, reference: String?, summary: LiteActionSummary,
-                 names: [String: String] = [:]) throws -> PreparedAction {
+    /// to them (`PlanRunner.run`). `classes`: the fee classes the action's steps may be (`PlanBindings.classes`), from
+    /// the action itself, never the plan. `names`: an asset the screen named (`PreparedAction.names`), by its code.
+    func prepare(_ plan: PlanView, limits: [String: Int64], spendNames: [String: LiteSpendName] = [:], bindings: PlanBindings = .none,
+                 classes: Set<FeeClass>, title: String, titles: [String: String] = [:], section: LiteSection, reference: String?,
+                 summary: LiteActionSummary, names: [String: String] = [:]) throws -> PreparedAction {
+        var bindings = bindings
+        bindings.classes = classes
         try Self.checkBuilt(plan, bindings: bindings, user: address, pinned: env.pinned)
         let fees = try PlanFees(plan: plan, pinned: env.pinned, estimates: fees)
         let spends = limits.keys.sorted().map { spendNames[$0]?.code ?? (isXLM($0) ? "XLM" : code($0)) }.map { names[$0] ?? $0 }
@@ -708,14 +717,28 @@ public final class LiteStore {
     nonisolated static func checkBuilt(_ plan: PlanView, bindings: PlanBindings, user: String, pinned: PinnedContracts) throws {
         // A plan with nothing to sign is never shown for review: the run would refuse it, and nothing would be sent.
         guard !plan.steps.isEmpty else { throw PlanRunner.Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
+        guard !PlanBindings.repeatsAStep(plan) else { throw PlanRunner.Failure.refused(step: plan.kind, reason: PlanBindings.repeatedStep) }
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         let trust = TxVerifier(user: user, pinned: pinned, enables: bindings.enables)
         for step in plan.steps {
-            guard let xdr = step.xdr, let intent = step.intent else { continue }
+            // A step of the action the user confirms: a built one by what its transaction calls, one not built yet by
+            // the kind the server names (the run reads its transaction once it is built).
+            guard let xdr = step.xdr, let intent = step.intent else {
+                if let kind = step.stepKind, !bindings.classes.contains(FeeClass.of(stepKind: kind)) {
+                    throw PlanRunner.Failure.refused(step: step.label, reason: PlanBindings.notThisAction)
+                }
+                continue
+            }
             do {
-                try trust.checkTrustlines(try TransactionEnvelope(base64: xdr), intent: intent)
+                let envelope = try TransactionEnvelope(base64: xdr)
+                guard bindings.classes.contains(trust.feeClass(envelope.transaction)) else {
+                    throw PlanRunner.Failure.refused(step: step.label, reason: PlanBindings.notThisAction)
+                }
+                try trust.checkTrustlines(envelope, intent: intent)
             } catch let f as VerificationFailure {
                 throw PlanRunner.Failure.refused(step: step.label, reason: f.reason)
+            } catch let f as PlanRunner.Failure {
+                throw f
             } catch {
                 throw PlanRunner.Failure.refused(step: step.label, reason: "\(error)")
             }
@@ -731,6 +754,17 @@ public final class LiteStore {
             } catch PlanBindings.Refusal.settings {
                 throw PlanRunner.Failure.settingsNotConfirmed(step: step.label)
             }
+        }
+    }
+
+    /// What a swap's steps may be (`PlanBindings.classes`): a trustline for the asset bought, a restore, and the call of
+    /// the venue the user picked (the quote's best when the screen named none). An SDEX swap is classic; a venue the app
+    /// doesn't know adds nothing, so its call is refused.
+    nonisolated static func swapClasses(venue: String) -> Set<FeeClass> {
+        switch venue {
+        case "soroswap": return [.classic, .swap, .restore]
+        case "aquarius": return [.classic, .aquarius, .restore]
+        default: return [.classic, .restore]
         }
     }
 

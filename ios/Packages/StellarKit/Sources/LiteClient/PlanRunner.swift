@@ -88,18 +88,39 @@ public struct PlanBindings: Equatable, Sendable {
         Set(minimums.keys).union(enabling).subtracting([Self.anyAsset])
     }
 
+    /// The fee classes the action's steps may be (`TxVerifier.feeClass`, read from each transaction), from the action
+    /// itself: a send's payment or token transfer, a swap's trustline and its venue, Earn's trustline and Blend's deposit
+    /// or withdrawal, a dispersal's batches, a launch's own call, and a restore wherever the action calls a contract. A
+    /// step of any other class is refused before anything is signed (a graduation added to a swap, a launch call added to
+    /// a send), however little it spends: built steps by `LiteStore.checkBuilt` before the review, steps built later by
+    /// the run. Empty refuses every step.
+    public var classes: Set<FeeClass>
+
     /// The pinned contract (by role) a step matching a `shown` entry must call, by the entry's key.
     public static let shownContracts: [String: String] = [
         "launch_create": "launchpadV2", "launch": "launchpadV2",
     ]
 
     public init(minimums: [String: Int64] = [:], destination: Destination = .own, shown: [String: [String: StellarJSON]] = [:],
-                enabling: Set<String> = []) {
+                enabling: Set<String> = [], classes: Set<FeeClass> = []) {
         self.minimums = minimums
         self.destination = destination
         self.shown = shown
         self.enabling = enabling
+        self.classes = classes
     }
+
+    /// Why a step isn't part of the action the user confirmed: its class isn't one of `classes`.
+    public static let notThisAction = "the step isn't part of the action you confirmed"
+
+    /// Whether the plan names a step twice (a step is found by its id: the review would price one and the run sign
+    /// another).
+    public static func repeatsAStep(_ plan: PlanView) -> Bool {
+        Set(plan.steps.map(\.id)).count != plan.steps.count
+    }
+
+    /// Why a plan that names a step twice is refused.
+    public static let repeatedStep = "the plan names a step twice"
 
     /// No minimums, nothing sent anywhere but to the user.
     public static let none = PlanBindings()
@@ -348,8 +369,9 @@ public struct PlanRunner: Sendable {
         signer: @Sendable () async throws -> any StellarHashSigner,
         onEvent: @Sendable (Event) -> Void = { _ in }
     ) async throws -> [TxStatus] {
-        // A plan with nothing to sign is never reported as sent.
+        // A plan with nothing to sign is never reported as sent, and one that names a step twice is never run.
         guard !plan.steps.isEmpty else { throw Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
+        guard !PlanBindings.repeatsAStep(plan) else { throw Failure.refused(step: plan.kind, reason: PlanBindings.repeatedStep) }
         var spent: [String: Int64] = [:]
         var userFees: Int64 = 0
         var results: [TxStatus] = []
@@ -385,6 +407,10 @@ public struct PlanRunner: Sendable {
                 outflow = try verifier.verify(envelope, intent: intent)
             } catch let f as VerificationFailure {
                 throw Failure.refused(step: step.label, reason: f.reason)
+            }
+            // A step of the action the user confirmed, read from what its transaction calls, never from the server's word.
+            guard bindings.classes.contains(verifier.feeClass(envelope.transaction)) else {
+                throw Failure.refused(step: step.label, reason: PlanBindings.notThisAction)
             }
             // The step's fee and payer, from its own transaction, against what the user confirmed.
             let checked = try PlanFees.step(step, envelope: envelope, pinned: pinned)

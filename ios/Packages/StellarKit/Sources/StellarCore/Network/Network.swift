@@ -13,17 +13,59 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
 }
 
 /// What a user-paid transaction calls, which decides its fee ceiling (docs/DESIGN-stellar-native.md §2.4): read from the
-/// transaction itself, never from the server's step kind. verify.ts `FeeClass` is the same list.
+/// transaction itself, never from the server's step kind, per call (the contract's role and the function), so a launch's
+/// buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. verify.ts `FeeClass` is the same list.
 public enum FeeClass: String, CaseIterable, Hashable, Sendable {
-    case classic, token, swap, aquarius, earn, launch, disperse, bridge, restore
+    case classic, token, swap, aquarius, earnDeposit, earnWithdraw, launchCreate, launchTrade, launchGraduate, launchClaim, disperse,
+         bridge, restore
 
-    /// The class of a call to a contract of each pinned role. A call to any other contract the verifier allows (a launch
-    /// token, a contract made at runtime) is a token call. verify.ts `ROLE_FEE_CLASS` is the same table.
-    public static let byRole: [String: FeeClass] = [
-        "soroswapRouter": .swap, "aquariusRouter": .aquarius, "blendPool": .earn,
-        "launchpad": .launch, "launchpadV2": .launch, "lpLocker": .launch, "execSoroswap": .launch, "execAquarius": .launch,
-        "disperse": .disperse, "cctpTokenMessenger": .bridge, "token": .token,
+    /// The functions each role's contracts may be called with, and each call's class (verify.ts `CALL_CLASSES` is the same
+    /// table): a rule applies only to the role it was written for. The roles are the pins', and two the app recognises
+    /// rather than pins: `launchToken` (a v1 launch token, verified by its WASM) and v2's runtime contracts by the name of
+    /// their pinned WASM hash (`launchTokenV2`). The executors are never called directly: they have no functions here. A
+    /// Blend `submit` that only withdraws is `earnWithdraw` (`TxVerifier.feeClass` reads its requests).
+    public static let callClasses: [String: [String: FeeClass]] = [
+        "token": ["transfer": .token, "approve": .token],
+        "launchToken": ["transfer": .token],
+        "launchTokenV2": ["transfer": .token, "claim": .launchClaim],
+        "soroswapRouter": ["swap_exact_tokens_for_tokens": .swap],
+        "aquariusRouter": ["swap_chained": .aquarius],
+        "blendPool": ["submit": .earnDeposit],
+        "launchpad": ["launch": .launchCreate, "buy": .launchTrade, "sell": .launchTrade, "graduate": .launchGraduate, "claim_creator_fees": .launchClaim],
+        "launchpadV2": [
+            "launch": .launchCreate, "buy": .launchTrade, "sell": .launchTrade, "refund": .launchTrade,
+            "graduate": .launchGraduate, "graduate_fallback": .launchGraduate,
+            "mark_stuck": .launchClaim, "rescue": .launchClaim, "claim_creator_fees": .launchClaim, "claim_owed": .launchClaim,
+            "execute_recipient_change": .launchClaim, "transfer_creator_fee_recipient": .launchClaim, "cancel_recipient_change": .launchClaim,
+        ],
+        "lpLocker": ["harvest": .launchGraduate],
+        "disperse": ["disperse": .disperse],
+        "cctpTokenMessenger": ["deposit_for_burn": .bridge],
     ]
+
+    /// The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target.
+    public static let v2OnlyRoles: Set<String> = ["launchpadV2", "lpLocker", "execSoroswap", "execAquarius", "launchTokenV2"]
+
+    /// The class a step kind's transaction calls (verify.ts `feeClassOfKind` is the same rule): what an unbuilt step will
+    /// be, by the server's word, before its transaction exists. Once built, the transaction itself decides.
+    public static func of(stepKind kind: String) -> FeeClass {
+        switch kind {
+        case "payment_token", "token_approve": return .token
+        case "swap_soroswap": return .swap
+        case "swap_aquarius": return .aquarius
+        case "blend_submit_withdraw": return .earnWithdraw
+        case "launch_create", "launch_v2_create": return .launchCreate
+        case "launch_buy", "launch_sell", "launch_v2_buy", "launch_v2_sell", "launch_v2_refund": return .launchTrade
+        case "launch_graduate", "launch_v2_graduate", "launch_v2_graduate_fallback", "launch_v2_harvest": return .launchGraduate
+        case "disperse": return .disperse
+        case "cctp_burn": return .bridge
+        case "restore": return .restore
+        default:
+            if kind.hasPrefix("blend_submit") { return .earnDeposit }
+            if kind.hasPrefix("launch_") { return .launchClaim }
+            return .classic
+        }
+    }
 }
 
 /// A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares.
@@ -190,12 +232,14 @@ public struct PinnedContracts: Equatable, Sendable {
 
     public func contracts(_ role: String) -> [String] { roles[role] ?? [] }
 
-    /// The fee class of a call to `contract`, by its pinned role (`FeeClass.byRole`); any other contract's call is a token
-    /// call.
-    public func feeClass(ofCall contract: String) -> FeeClass {
-        for (role, ids) in roles where ids.contains(contract) {
-            if let feeClass = FeeClass.byRole[role] { return feeClass }
+    /// The fee class of a call of `function` to `contract` (`FeeClass.callClasses`), by the contract's pinned roles in name
+    /// order. A contract no role pins (a launch token, a contract v2 made at runtime) is classed as a launch token's call:
+    /// `claim` a claim, `transfer` a token call. Nil for a call no role takes, which the call rules refuse.
+    public func feeClass(ofCall contract: String, function: String) -> FeeClass? {
+        let own = roles.compactMap { role, ids in ids.contains(contract) ? role : nil }.sorted()
+        for role in own.isEmpty ? ["launchTokenV2"] : own {
+            if let feeClass = FeeClass.callClasses[role]?[function] { return feeClass }
         }
-        return .token
+        return nil
     }
 }

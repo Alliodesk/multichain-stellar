@@ -735,7 +735,7 @@ public final class LiteSession {
                 setupFee = fees
                 // The setup's trustline is DyorHQ's (its reserve sponsored, its fee 0: `fees`, confirmed above), and of
                 // the one asset the build pins for it (the network's USDC), never one the server picked.
-                let setup = PlanBindings(enabling: [env.pinned.setupAsset])
+                let setup = PlanBindings(enabling: [env.pinned.setupAsset], classes: [.classic])
                 _ = try await backend.run(plan, user: address, limits: [:], bindings: setup, fees: fees, signer: signer, onEvent: { event in
                     switch event {
                     case .signed: signed.mark()

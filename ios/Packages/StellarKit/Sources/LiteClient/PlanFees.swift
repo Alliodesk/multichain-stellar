@@ -72,6 +72,8 @@ public struct PlanFees: Equatable, Sendable {
     /// `estimates` prices an unbuilt step the server sent no ceiling for and doesn't say it pays; without either, its
     /// ceiling is the pinned cap.
     public init(plan: PlanView, pinned: PinnedContracts, estimates: StellarFees? = nil) throws {
+        // A step is found by its id: a plan that names one twice would be priced by one and run by another.
+        guard !PlanBindings.repeatsAStep(plan) else { throw PlanRunner.Failure.refused(step: plan.kind, reason: PlanBindings.repeatedStep) }
         steps = try plan.steps.map { step in
             if step.xdr != nil { return try Self.step(step, pinned: pinned) }
             let sponsored = step.feePayer == "sponsor"

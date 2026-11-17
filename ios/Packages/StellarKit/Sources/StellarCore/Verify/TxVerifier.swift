@@ -218,6 +218,8 @@ public struct TxVerifier {
     static let sorobanAlone = "A contract call must be the transaction's only operation."
     /// A restore step that does anything but bring archived data back (a trustline would hold the user's reserve).
     static let restoreOnly = "A restore may only bring back archived data."
+    /// A Blend request the app never makes (a borrow, a repayment, collateral): only deposits and withdrawals are signed.
+    static let blendRequests = "A Blend request other than a deposit or a withdrawal."
     /// A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee.
     static let trustNotNeeded = "The transaction enables a token this action doesn't need."
     /// A trustline added or changed at any limit but the maximum, the only one the server builds: a lower limit would
@@ -386,15 +388,61 @@ public struct TxVerifier {
         return .user
     }
 
-    /// What `tx` calls (`FeeClass`): a classic transaction, a restore, or the class of the contract its one call reaches,
-    /// by that contract's pinned role. verify.ts `feeClassOf` is the same rule.
+    /// What `tx` calls (`FeeClass`): a classic transaction, a restore, or its one call's class (`FeeClass.callClasses`), by
+    /// the called contract's pinned roles and the function (`PinnedContracts.feeClass(ofCall:function:)`). A Blend
+    /// `submit` whose every request withdraws is a withdrawal. A call no role takes is classed as a token call here and
+    /// refused by the call rules. verify.ts `feeClassOf` is the same rule.
     public func feeClass(_ tx: Transaction) -> FeeClass {
         guard let op = tx.operations.first(where: \.body.isSoroban) else { return .classic }
         if case .restoreFootprint = op.body { return .restore }
         guard case let .invokeHostFunction(fn, _) = op.body, case let .invokeContract(call) = fn, case let .contract(contract) = call.contract else {
             return .token
         }
-        return pinned.feeClass(ofCall: contract)
+        let feeClass = pinned.feeClass(ofCall: contract, function: call.function) ?? .token
+        if feeClass == .earnDeposit, call.args.count == 4, let types = Self.blendRequestTypes(call.args[3]), !types.isEmpty,
+           types.allSatisfy({ $0 == Self.blendWithdraw }) {
+            return .earnWithdraw
+        }
+        return feeClass
+    }
+
+    /// Blend's RequestType (pool v2) for what the app offers: a deposit (Supply) and a withdrawal.
+    static let blendSupply: UInt32 = 0
+    static let blendWithdraw: UInt32 = 1
+
+    /// A Blend `submit`'s request types (its fourth argument: Request { address, amount, request_type }, fields in
+    /// order), or nil when the argument isn't a list of exactly such structs.
+    static func blendRequestTypes(_ value: SCVal) -> [UInt32]? {
+        guard case let .vec(items?) = value else { return nil }
+        var types: [UInt32] = []
+        for item in items {
+            guard case let .map(entries?) = item, entries.count == 3 else { return nil }
+            let names = entries.map { entry -> String? in
+                if case let .symbol(name) = entry.0 { return name }
+                return nil
+            }
+            guard names == ["address", "amount", "request_type"], case let .u32(type) = entries[2].1 else { return nil }
+            types.append(type)
+        }
+        return types
+    }
+
+    /// A contract's roles, which decide what it may be called with (`FeeClass.callClasses`): its pinned ones (v2's only
+    /// once v2 is pinned), Disperse and v2's singletons only as the pins name them, v2's runtime contracts by their pinned
+    /// WASM, and a verified v1 launch token; in name order. verify.ts's `rolesOf` is the same.
+    func roles(of contract: String, v2: V2Pins?) -> [String] {
+        let special: Set<String> = ["disperse", "launchpadV2", "lpLocker"]
+        var own = pinned.roles.compactMap { role, ids -> String? in
+            ids.contains(contract) && !special.contains(role) && (v2 != nil || !FeeClass.v2OnlyRoles.contains(role)) ? role : nil
+        }
+        if let disperse = pinned.contracts("disperse").first, contract == disperse { own.append("disperse") }
+        if let v2, contract == v2.launchpad { own.append("launchpadV2") }
+        if let v2, contract == v2.locker { own.append("lpLocker") }
+        if v2 != nil {
+            for (role, hash) in pinned.runtimeWasmHashes where !hash.isEmpty && runtimeContracts[contract] == hash { own.append(role) }
+        }
+        if verifiedLaunchTokens.contains(contract) { own.append("launchToken") }
+        return own.sorted()
     }
 
     /// A setup trustline exactly (docs/DESIGN-stellar-native.md §2.3): the pinned sponsor's beginSponsoringFutureReserves
@@ -537,12 +585,18 @@ extension TxVerifier {
     /// v1's. Same order of checks as verify.ts's rule tables.
     func checkCall(_ call: InvokeContractArgs, intent: Intent, allowed: Set<String>, listed: Set<String>, auth: [AuthorizationEntry], v2: V2Pins?) throws {
         let rules = CallRules(verifier: self, call: call, intent: intent, auth: auth, listed: listed)
-        if let disperse = pinned.contracts("disperse").first, call.contract.string == disperse { return try rules.disperse() }
-        if let v2, let contract = call.contract.string {
-            if contract == v2.launchpad { return try rules.launchpadV2(v2) }
-            if contract == v2.locker { return try rules.locker() }
+        // The rule of the contract's role that takes this function, or none: each rule applies only to the role it was
+        // written for, and the executors are never called directly.
+        guard let contract = call.contract.string,
+              let role = roles(of: contract, v2: v2).first(where: { FeeClass.callClasses[$0]?[call.function] != nil }) else {
+            throw VerificationFailure(reason: "Function \(call.function) is not on the allowlist.")
         }
-        try rules.v1(allowed: allowed)
+        switch role {
+        case "disperse": try rules.disperse()
+        case "launchpadV2": try rules.launchpadV2(v2!)
+        case "lpLocker": try rules.locker()
+        default: try rules.v1(allowed: allowed)
+        }
     }
 
     /// v2's pins (DESIGN-stellar-contracts-v2 §20.1), as PinnedContracts holds them: nil until the deployment's v2 is
@@ -746,9 +800,14 @@ extension TxVerifier {
                 try arity(1)
                 try address(0)
             case "submit":
-                // Blend pool submit(from, spender, to, requests).
+                // Blend pool submit(from, spender, to, requests): only what the app offers, deposits and withdrawals, never
+                // a borrow (a debt in the user's name) or anything else.
                 try arity(4)
                 try actsForUser(0, 1, 2)
+                guard let types = TxVerifier.blendRequestTypes(args[3]), !types.isEmpty,
+                      types.allSatisfy({ $0 == TxVerifier.blendSupply || $0 == TxVerifier.blendWithdraw }) else {
+                    throw fail(TxVerifier.blendRequests)
+                }
             case "deposit_for_burn":
                 // CCTP TokenMessengerMinter deposit_for_burn(from, amount, destination_domain, mint_recipient, burn_token,
                 // destination_caller, max_fee, min_finality_threshold).

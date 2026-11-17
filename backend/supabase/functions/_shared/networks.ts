@@ -30,25 +30,64 @@ export interface AssetInfo {
 }
 
 /** What a user-paid transaction calls, which decides its fee ceiling (docs/DESIGN-stellar-native.md §2.4): read from
- *  the transaction itself, never from the server's step kind. TxVerifier's FeeClass is the same list. */
-export type FeeClass = "classic" | "token" | "swap" | "aquarius" | "earn" | "launch" | "disperse" | "bridge" | "restore";
-export const FEE_CLASSES: readonly FeeClass[] = ["classic", "token", "swap", "aquarius", "earn", "launch", "disperse", "bridge", "restore"];
+ *  the transaction itself, never from the server's step kind, per call (the contract's role and the function), so a
+ *  launch's buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. TxVerifier's FeeClass is the
+ *  same list. */
+export type FeeClass =
+  | "classic"
+  | "token"
+  | "swap"
+  | "aquarius"
+  | "earnDeposit"
+  | "earnWithdraw"
+  | "launchCreate"
+  | "launchTrade"
+  | "launchGraduate"
+  | "launchClaim"
+  | "disperse"
+  | "bridge"
+  | "restore";
+export const FEE_CLASSES: readonly FeeClass[] = [
+  "classic", "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate",
+  "launchClaim", "disperse", "bridge", "restore",
+];
 
-/** The fee class of a call to a contract of each pinned role (contractAllowlist). A call to any other contract the
- *  verifier allows (a launch token, a contract made at runtime) is a token call. FeeClass.of(role:) is the same table. */
-export const ROLE_FEE_CLASS: Record<string, FeeClass> = {
-  soroswapRouter: "swap",
-  aquariusRouter: "aquarius",
-  blendPool: "earn",
-  launchpad: "launch",
-  launchpadV2: "launch",
-  lpLocker: "launch",
-  execSoroswap: "launch",
-  execAquarius: "launch",
-  disperse: "disperse",
-  cctpTokenMessenger: "bridge",
-  token: "token",
+/** The functions each role's contracts may be called with, and each call's fee class (TxVerifier.callClasses is the
+ *  same table): a rule applies only to the role it was written for, so a launchpad's `graduate` can't be called on a
+ *  router, nor a token's `transfer` on the launchpad. The roles are contractAllowlist's, and three the app recognises
+ *  rather than pins: `launchToken` (a v1 launch token, verified by its WASM), and v2's runtime contracts by the key of
+ *  their pinned WASM hash (`launchTokenV2`). The executors (execSoroswap, execAquarius) are never called directly: they
+ *  have no functions here. A Blend `submit` that only withdraws is `earnWithdraw` (feeClassOf reads its requests). */
+export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
+  token: { transfer: "token", approve: "token" },
+  launchToken: { transfer: "token" },
+  launchTokenV2: { transfer: "token", claim: "launchClaim" },
+  soroswapRouter: { swap_exact_tokens_for_tokens: "swap" },
+  aquariusRouter: { swap_chained: "aquarius" },
+  blendPool: { submit: "earnDeposit" },
+  launchpad: { launch: "launchCreate", buy: "launchTrade", sell: "launchTrade", graduate: "launchGraduate", claim_creator_fees: "launchClaim" },
+  launchpadV2: {
+    launch: "launchCreate",
+    buy: "launchTrade",
+    sell: "launchTrade",
+    refund: "launchTrade",
+    graduate: "launchGraduate",
+    graduate_fallback: "launchGraduate",
+    mark_stuck: "launchClaim",
+    rescue: "launchClaim",
+    claim_creator_fees: "launchClaim",
+    claim_owed: "launchClaim",
+    execute_recipient_change: "launchClaim",
+    transfer_creator_fee_recipient: "launchClaim",
+    cancel_recipient_change: "launchClaim",
+  },
+  lpLocker: { harvest: "launchGraduate" },
+  disperse: { disperse: "disperse" },
+  cctpTokenMessenger: { deposit_for_burn: "bridge" },
 };
+
+/** The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target. */
+export const V2_ONLY_ROLES: ReadonlySet<string> = new Set(["launchpadV2", "lpLocker", "execSoroswap", "execAquarius", "launchTokenV2"]);
 
 /** The fee class a step kind's transaction calls: an unbuilt step's, for its advertised ceiling, before its
  *  transaction exists. Once built, the transaction itself decides (feeClassOf). */
@@ -56,8 +95,12 @@ export function feeClassOfKind(kind: string): FeeClass {
   if (kind === "payment_token" || kind === "token_approve") return "token";
   if (kind === "swap_soroswap") return "swap";
   if (kind === "swap_aquarius") return "aquarius";
-  if (kind.startsWith("blend_submit")) return "earn";
-  if (kind.startsWith("launch_")) return "launch";
+  if (kind === "blend_submit_withdraw") return "earnWithdraw";
+  if (kind.startsWith("blend_submit")) return "earnDeposit";
+  if (kind === "launch_create" || kind === "launch_v2_create") return "launchCreate";
+  if (["launch_buy", "launch_sell", "launch_v2_buy", "launch_v2_sell", "launch_v2_refund"].includes(kind)) return "launchTrade";
+  if (["launch_graduate", "launch_v2_graduate", "launch_v2_graduate_fallback", "launch_v2_harvest"].includes(kind)) return "launchGraduate";
+  if (kind.startsWith("launch_")) return "launchClaim";
   if (kind === "disperse") return "disperse";
   if (kind === "cctp_burn") return "bridge";
   if (kind === "restore") return "restore";
@@ -80,8 +123,12 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   token: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
   swap: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
   aquarius: { maxFee: 4_010_000n, maxResourceFee: 4_000_000n },
-  earn: { maxFee: 1_510_000n, maxResourceFee: 1_500_000n },
-  launch: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
+  earnDeposit: { maxFee: 1_510_000n, maxResourceFee: 1_500_000n },
+  earnWithdraw: { maxFee: 1_510_000n, maxResourceFee: 1_500_000n },
+  launchCreate: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
+  launchTrade: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
+  launchGraduate: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
+  launchClaim: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
   disperse: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
   bridge: { maxFee: 210_000n, maxResourceFee: 200_000n },
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },

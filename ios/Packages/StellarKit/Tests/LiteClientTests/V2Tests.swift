@@ -503,7 +503,7 @@ final class V2RuntimeContractTests: XCTestCase {
         runner.now = { Date(timeIntervalSince1970: now) }
         let key = try SharedVectors.user()
         let limits = vector.intent.spend.compactMapValues(TxVerifier.units)
-        return try await runner.run(plan, limits: limits, bindings: PlanBindings.typed(vector.intent, user: vector.user),
+        return try await runner.run(plan, limits: limits, bindings: PlanBindings.typed(vector.intent, user: vector.user).everyClass(),
                                     fees: try PlanFees(plan: plan, pinned: pinned), signer: { key })
     }
 
@@ -590,7 +590,7 @@ final class V2MidRunSettingsTests: XCTestCase {
         runner.now = { Date(timeIntervalSince1970: now) }
         let key = try SharedVectors.user()
         do {
-            try await runner.run(plan, limits: built.spend.compactMapValues(TxVerifier.units), bindings: bindings,
+            try await runner.run(plan, limits: built.spend.compactMapValues(TxVerifier.units), bindings: bindings.everyClass(),
                                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { key })
             return (backend, nil)
         } catch {
@@ -764,6 +764,8 @@ struct V2Vector: Decodable {
     let user: String
     let sponsor: String
     let allowed: [String]
+    /// The pinned contracts by role, which decide what each may be called with.
+    let roles: [String: [String]]
     let launchTokenWasmHash: String
     let monadDomain: UInt32
     let feePolicy: Fees
@@ -783,7 +785,13 @@ struct V2Vector: Decodable {
         let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!)
         let v2 = try XCTUnwrap(self.v2, name)
         let c = v2.contracts
-        var roles = ["all": allowed, "launchpadV2": [c.launchpadV2], "lpLocker": [c.lpLocker], "execSoroswap": [c.execSoroswap]]
+        // The vector's roles, which decide what each contract may be called with, its contracts all listed.
+        let pinnedHere = Set(allowed)
+        var roles = self.roles.mapValues { $0.filter(pinnedHere.contains) }
+        roles["all"] = allowed
+        roles["launchpadV2"] = [c.launchpadV2]
+        roles["lpLocker"] = [c.lpLocker]
+        roles["execSoroswap"] = [c.execSoroswap]
         if let aquarius = c.execAquarius { roles["execAquarius"] = [aquarius] }
         func secs(_ set: [String: UInt64], _ key: String) throws -> UInt64 { try XCTUnwrap(set[key], "\(name): durations.\(key)") }
         let l = v2.durations.launch

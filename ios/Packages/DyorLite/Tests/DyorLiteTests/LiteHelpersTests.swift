@@ -356,7 +356,7 @@ final class LiteHelpersTests: XCTestCase {
         func plan(_ steps: [String]) throws -> PlanView {
             try decode(PlanView.self, #"{"planId":"p","kind":"payment","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
         }
-        let toFriend = PlanBindings(destination: .confirmed(to: friend, memo: nil))
+        let toFriend = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic, .token, .restore])
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([send, trust]), bindings: toFriend, user: user, pinned: pinned), "the Enable last") { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "user-paid trust ok", reason: "The transaction enables a token this action doesn't need."))
         }
@@ -365,7 +365,7 @@ final class LiteHelpersTests: XCTestCase {
         }
 
         // The token the user chose to enable: its trustline at the maximum passes, one at a lower limit doesn't.
-        let chosen = PlanBindings(enabling: [usdc])
+        let chosen = PlanBindings(enabling: [usdc], classes: [.classic])
         XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([trust]), bindings: chosen, user: user, pinned: pinned))
         let (capped, _) = try Self.vector("trust of the bound asset below the maximum")
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([capped]), bindings: chosen, user: user, pinned: pinned)) { error in

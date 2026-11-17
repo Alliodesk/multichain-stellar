@@ -431,13 +431,31 @@ final class VerifierVectorTests: XCTestCase {
         XCTAssertTrue(PinnedContracts.testnet.contracts("execAquarius").isEmpty)
     }
 
-    /// Without v2's pins, a call is judged by v1's rules and a runtime contract's hash allows nothing (verify.test.ts
+    /// The fee classes are the server's (networks.ts, written to classes.json by gen-vectors.ts): the same classes, the
+    /// same functions per role with the same class, the same v2-only roles, and the same class for every step kind.
+    func testTheFeeClassesAreTheServers() throws {
+        struct Classes: Decodable {
+            let classes: [String]
+            let callClasses: [String: [String: String]]
+            let v2OnlyRoles: [String]
+            let stepKinds: [String: String]
+        }
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Vectors/classes.json")
+        let server = try JSONDecoder().decode(Classes.self, from: Data(contentsOf: url))
+        XCTAssertEqual(server.classes, FeeClass.allCases.map(\.rawValue))
+        XCTAssertEqual(server.callClasses, FeeClass.callClasses.mapValues { $0.mapValues(\.rawValue) })
+        XCTAssertEqual(Set(server.v2OnlyRoles), FeeClass.v2OnlyRoles)
+        XCTAssertGreaterThan(server.stepKinds.count, 30)
+        for (kind, feeClass) in server.stepKinds { XCTAssertEqual(FeeClass.of(stepKind: kind).rawValue, feeClass, kind) }
+    }
+
+    /// Without v2's pins, v2's contracts are no call target and a runtime contract's hash allows nothing (verify.test.ts
     /// checks the same two).
-    func testWithoutV2PinsTheV1RulesApply() throws {
+    func testWithoutV2PinsV2sContractsAreNoCallTarget() throws {
         let vectors: [VerifierVector] = try loadVectors("verifier")
         let launch = try XCTUnwrap(vectors.first { $0.name == "v2 launch create ok" })
         XCTAssertThrowsError(try launch.verifier(withV2: false).verify(try TransactionEnvelope(base64: launch.envelope), intent: launch.intent)) {
-            XCTAssertEqual(($0 as? VerificationFailure)?.reason, "The call's arguments are not as expected.")
+            XCTAssertEqual(($0 as? VerificationFailure)?.reason, "Function launch is not on the allowlist.")
         }
         let rewards = try XCTUnwrap(vectors.first { $0.name == "v2 claim rewards ok" })
         let token = try XCTUnwrap(rewards.runtime?.keys.first)

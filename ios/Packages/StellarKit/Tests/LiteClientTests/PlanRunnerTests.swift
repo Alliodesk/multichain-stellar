@@ -24,11 +24,11 @@ final class PlanRunnerTests: XCTestCase {
     }
 
     /// What the user typed for `send`: the friend's address, no memo.
-    private var toFriend: PlanBindings { PlanBindings(destination: .confirmed(to: friend, memo: nil)) }
+    private var toFriend: PlanBindings { PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]) }
 
     /// The account's setup: its trustline is DyorHQ's, and of the one asset the build pins for it
     /// (`PinnedContracts.setupAsset`; here the test USDC).
-    private var setup: PlanBindings { PlanBindings(enabling: [usdc]) }
+    private var setup: PlanBindings { PlanBindings(enabling: [usdc], classes: [.classic]) }
 
     private func runner(_ backend: FakePlanBackend) -> PlanRunner {
         PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
@@ -87,7 +87,7 @@ final class PlanRunnerTests: XCTestCase {
         let other = TestPlan.view([TestPlan.step("s9", "Other", xdr: first.xdr, intent: first.intent)])
         let backend = FakePlanBackend(plan: plan)
         do {
-            try await runner(backend).run(plan, limits: [xlm: 10_000_000], fees: try PlanFees(plan: other, pinned: pinned), signer: signer(SignCount()))
+            try await runner(backend).run(plan, limits: [xlm: 10_000_000], bindings: .everyStep, fees: try PlanFees(plan: other, pinned: pinned), signer: signer(SignCount()))
             XCTFail("signed with another plan's fees")
         } catch let f as PlanRunner.Failure {
             XCTAssertEqual(f, .feeAboveConfirmed(step: "Send"))
@@ -106,7 +106,7 @@ final class PlanRunnerTests: XCTestCase {
             let backend = FakePlanBackend(plan: plan, builds: ["s1": rebuilt])
             let signed = SignCount()
             do {
-                try await runner(backend).run(plan, limits: [xlm: 1_000_000], fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
+                try await runner(backend).run(plan, limits: [xlm: 1_000_000], bindings: .everyStep, fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
                 XCTFail("a step DyorHQ was to pay went out charging its signer")
             } catch let f as PlanRunner.Failure {
                 XCTAssertEqual(f, expected)
@@ -153,7 +153,7 @@ final class PlanRunnerTests: XCTestCase {
         let backend = FakePlanBackend(plan: plan)
         let signed = SignCount()
         do {
-            try await runner(backend).run(plan, limits: [xlm: 1], signer: signer(signed))
+            try await runner(backend).run(plan, limits: [xlm: 1], bindings: .everyStep, signer: signer(signed))
             XCTFail("the sponsor appeared in a payment")
         } catch let f as PlanRunner.Failure {
             XCTAssertEqual(f, .refused(step: "Pay", reason: "The sponsor appears outside an account setup or a trustline."))
@@ -229,12 +229,12 @@ final class PlanRunnerTests: XCTestCase {
     func testAnEnableSignsOnlyForTheTokenTheUserChose() async throws {
         let plan = TestPlan.view([enable()])
         let signed = SignCount()
-        try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [:], bindings: PlanBindings(enabling: [usdc]), signer: signer(signed))
+        try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [:], bindings: PlanBindings(enabling: [usdc], classes: [.classic]), signer: signer(signed))
         XCTAssertEqual(signed.value, 1)
 
         let other = TestPlan.view([enable("EURC")])
         do {
-            try await runner(FakePlanBackend(plan: other)).run(other, limits: [:], bindings: PlanBindings(enabling: [usdc]), signer: signer(signed))
+            try await runner(FakePlanBackend(plan: other)).run(other, limits: [:], bindings: PlanBindings(enabling: [usdc], classes: [.classic]), signer: signer(signed))
             XCTFail("enabled another token than the one chosen")
         } catch let f as PlanRunner.Failure {
             XCTAssertEqual(f, .refused(step: "Enable EURC", reason: "The transaction enables a token this action doesn't need."))
@@ -260,7 +260,7 @@ final class PlanRunnerTests: XCTestCase {
         let userPaid = TestPlan.view([TestPlan.step("s1", "Swap", xdr: charged.xdr, intent: charged.intent)])
         let backend = FakePlanBackend(plan: userPaid)
         do {
-            try await runner(backend).run(userPaid, limits: [xlm: 1_000_000], fees: fees, signer: signer(SignCount()))
+            try await runner(backend).run(userPaid, limits: [xlm: 1_000_000], bindings: .everyStep, fees: fees, signer: signer(SignCount()))
             XCTFail("a step the user confirmed as sponsored went out as theirs")
         } catch let f as PlanRunner.Failure {
             XCTAssertEqual(f, .feeAboveConfirmed(step: "Swap"))
@@ -273,7 +273,7 @@ final class PlanRunnerTests: XCTestCase {
         let backend = FakePlanBackend(plan: plan)
         let signed = SignCount()
         do {
-            try await runner(backend).run(plan, limits: [xlm: 40_000_000], fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
+            try await runner(backend).run(plan, limits: [xlm: 40_000_000], bindings: .everyStep, fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
             XCTFail("an over-limit plan was signed")
         } catch let f as PlanRunner.Failure {
             XCTAssertEqual(f, .overLimit(asset: xlm))
@@ -332,11 +332,83 @@ final class PlanRunnerTests: XCTestCase {
         runner.now = { Date(timeIntervalSince1970: now) }
         let key = try SharedVectors.user()
         let limits = intent.spend.compactMapValues(TxVerifier.units)
-        return try await runner.run(plan, limits: limits, bindings: bindings ?? PlanBindings.typed(intent, user: vector.user),
+        return try await runner.run(plan, limits: limits, bindings: (bindings ?? PlanBindings.typed(intent, user: vector.user)).everyClass(),
                                     fees: try PlanFees(plan: plan, pinned: vector.pinned), signer: {
                                         signed.add()
                                         return key
                                     })
+    }
+
+    // MARK: - Which steps an action may have (PlanBindings.classes)
+
+    /// A one-step plan of the shared vector `name`, with the vector's pins and clock, run under `bindings`.
+    private func runOnly(_ name: String, bindings: PlanBindings, builtLater: Bool = false) async throws -> (signed: Int, error: Error?) {
+        let vector = try SharedVectors.named(name)
+        let built = TestPlan.step("s1", vector.name, xdr: vector.envelope, intent: vector.intent)
+        let plan = TestPlan.view([builtLater ? TestPlan.step("s1", vector.name, stepKind: "payment", maxFee: "6000000") : built])
+        var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: ["s1": built]), user: vector.user, pinned: vector.pinned, inspector: NoLaunchTokens())
+        let now = vector.now
+        runner.now = { Date(timeIntervalSince1970: now) }
+        let key = try SharedVectors.user()
+        let signed = SignCount()
+        do {
+            try await runner.run(plan, limits: vector.intent.spend.compactMapValues(TxVerifier.units), bindings: bindings,
+                                 fees: try PlanFees(plan: plan, pinned: vector.pinned), signer: {
+                                     signed.add()
+                                     return key
+                                 })
+            return (signed.value, nil)
+        } catch {
+            return (signed.value, error)
+        }
+    }
+
+    /// A step the verifier accepts on its own, but of another class than the action's (a launchpad graduation added to a
+    /// send), is never signed, built for the review or built during the run; under bindings of its class it goes out.
+    func testAStepOfAnotherClassThanTheActionsIsNeverSigned() async throws {
+        let send = PlanBindings(classes: [.classic, .token, .restore])
+        for builtLater in [false, true] {
+            let refused = try await runOnly("launchpad graduate ok", bindings: send, builtLater: builtLater)
+            XCTAssertEqual(refused.error as? PlanRunner.Failure, .refused(step: "launchpad graduate ok", reason: PlanBindings.notThisAction), "built later: \(builtLater)")
+            XCTAssertEqual(refused.signed, 0, "nothing signed: its declared fee stays the user's")
+        }
+        let graduate = try await runOnly("launchpad graduate ok", bindings: PlanBindings(classes: [.launchGraduate]))
+        XCTAssertNil(graduate.error)
+        XCTAssertEqual(graduate.signed, 1)
+        // In a swap: the same.
+        let swap = try await runOnly("launchpad graduate ok", bindings: PlanBindings(classes: [.classic, .swap, .restore]))
+        XCTAssertEqual(swap.error as? PlanRunner.Failure, .refused(step: "launchpad graduate ok", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(swap.signed, 0)
+    }
+
+    /// A step is found by its id: a plan that names one twice is refused before anything is priced or signed.
+    func testAPlanThatNamesAStepTwiceIsRefused() async throws {
+        let pay = send(10_000_000, fee: 100)
+        let plan = TestPlan.view([TestPlan.step("s1", "Send", xdr: pay.xdr, intent: pay.intent), TestPlan.step("s1", "Send again", xdr: pay.xdr, intent: pay.intent)])
+        XCTAssertThrowsError(try PlanFees(plan: plan, pinned: pinned)) {
+            XCTAssertEqual($0 as? PlanRunner.Failure, .refused(step: plan.kind, reason: PlanBindings.repeatedStep))
+        }
+        let signed = SignCount()
+        do {
+            try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [xlm: 20_000_000], bindings: toFriend, signer: signer(signed))
+            XCTFail("ran a plan that names a step twice")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: plan.kind, reason: PlanBindings.repeatedStep))
+        }
+        XCTAssertEqual(signed.value, 0)
+    }
+
+    /// An unbuilt step's class is the one its kind names (verify.ts feeClassOfKind is the same rule).
+    func testAStepKindNamesTheClassOfTheCallItWillBe() {
+        let expected: [String: FeeClass] = [
+            "payment": .classic, "trust": .classic, "swap_sdex": .classic, "activate": .classic, "payment_token": .token, "token_approve": .token,
+            "swap_soroswap": .swap, "swap_aquarius": .aquarius, "blend_submit_deposit": .earnDeposit, "blend_submit_withdraw": .earnWithdraw,
+            "launch_create": .launchCreate, "launch_v2_create": .launchCreate, "launch_buy": .launchTrade, "launch_v2_refund": .launchTrade,
+            "launch_graduate": .launchGraduate, "launch_v2_graduate_fallback": .launchGraduate, "launch_v2_harvest": .launchGraduate,
+            "launch_claim": .launchClaim, "launch_v2_claim_owed": .launchClaim, "launch_v2_recipient_execute": .launchClaim,
+            "disperse": .disperse, "cctp_burn": .bridge, "restore": .restore,
+        ]
+        for (kind, feeClass) in expected { XCTAssertEqual(FeeClass.of(stepKind: kind), feeClass, kind) }
     }
 
     // MARK: - What the user confirmed besides the spends (PlanBindings)
@@ -418,7 +490,7 @@ final class PlanRunnerTests: XCTestCase {
             let backend = FakePlanBackend(plan: plan)
             let signed = SignCount()
             do {
-                try await runner(backend).run(plan, limits: [xlm: 50_000_000], bindings: bindings, fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
+                try await runner(backend).run(plan, limits: [xlm: 50_000_000], bindings: bindings.everyClass(), fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
                 XCTFail("a send the user didn't confirm was signed")
             } catch let f as PlanRunner.Failure {
                 XCTAssertEqual(f, .destinationNotConfirmed(step: "Send"))
@@ -527,10 +599,22 @@ final class PlanRunnerTests: XCTestCase {
 // ------------------------------------------------------------------------------------------------------ fakes
 
 extension PlanBindings {
-    /// What a user who typed a shared vector's destination confirmed: its `to` and memo when it pays someone else.
+    /// What a user who typed a shared vector's destination confirmed: its `to` and memo when it pays someone else; every
+    /// step class, as the vectors are about the verifiers, not about which steps an action may have.
     static func typed(_ intent: Intent, user: String) -> PlanBindings {
-        guard let to = intent.to, to != user else { return .none }
-        return PlanBindings(destination: .confirmed(to: to, memo: intent.memo))
+        guard let to = intent.to, to != user else { return .everyStep }
+        return PlanBindings(destination: .confirmed(to: to, memo: intent.memo)).everyClass()
+    }
+
+    /// No minimums, nothing paid to anyone else, and every step class: for a test that isn't about which steps an
+    /// action may have.
+    static let everyStep = PlanBindings(classes: Set(FeeClass.allCases))
+
+    /// These bindings with every step class allowed.
+    func everyClass() -> PlanBindings {
+        var bindings = self
+        bindings.classes = Set(FeeClass.allCases)
+        return bindings
     }
 }
 
