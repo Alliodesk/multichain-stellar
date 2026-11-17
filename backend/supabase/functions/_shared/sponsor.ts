@@ -40,24 +40,33 @@ function limits(kind: SponsorKind) {
 
 /** The answer to a refusal (§6.13): one already used is 409 already_set_up; a cap is 429 sponsor_limit. */
 export function refusalError(kind: SponsorKind, refusal: Refusal): ApiError {
-  if (refusal === "once") {
-    return kind === "activate"
-      ? new ApiError(409, "already_set_up", "Your account is already set up.")
-      : new ApiError(409, "already_set_up", "DyorHQ already paid for this account's first swap into XLM.");
+  if (kind === "starter") {
+    // The starter swap's own codes: the swap is built again as the user's (plans.ts), so this reaches the phone only
+    // when a limit was reached between the build and the send.
+    return refusal === "once"
+      ? new ApiError(409, "starter_used", "DyorHQ already paid for this account's first swap into XLM. Nothing was sent.", { limit: refusal, kind })
+      : new ApiError(429, "starter_unavailable", "DyorHQ's free first swap isn't available right now. Nothing was sent.", { limit: refusal, kind });
   }
+  if (refusal === "once") return new ApiError(409, "already_set_up", "Your account is already set up.");
   return new ApiError(429, "sponsor_limit", "DyorHQ's free setup is busy today. Try again tomorrow.", { limit: refusal, kind });
+}
+
+/** Why DyorHQ wouldn't sponsor `kind` for this address now, or null when it would (lite.sponsorship_refusal), reserving
+ *  nothing. */
+export async function sponsorRefusal(address: string, kind: SponsorKind, ip: string | null, fee: bigint, reserves = 0n): Promise<Refusal | null> {
+  const l = limits(kind);
+  const rows = await sql()`
+    select lite.sponsorship_refusal(${address}, ${kind}, ${ip === null ? null : await ipHash(ip)}, ${fee.toString()}::bigint,
+                                    ${l.attempts}::int, ${l.perDay}::int, ${l.feeCap.toString()}::bigint, ${l.perIp}::int,
+                                    ${reserves.toString()}::bigint, null::int, null::bigint, ${l.ceiling.toString()}::bigint) as refusal`;
+  return (rows[0]?.refusal ?? null) as Refusal | null;
 }
 
 /** Throws when DyorHQ wouldn't sponsor `kind` for this address now, reserving nothing: a plan the sponsor pays for is
  *  offered only when it could be sent. `ip` null (a step being built, before the request that sends it): every limit
  *  but the IP's. `reserves`: the base reserves the sponsor would hold for it, in stroops. */
 export async function assertSponsorAvailable(address: string, kind: SponsorKind, ip: string | null, fee: bigint, reserves = 0n): Promise<void> {
-  const l = limits(kind);
-  const rows = await sql()`
-    select lite.sponsorship_refusal(${address}, ${kind}, ${ip === null ? null : await ipHash(ip)}, ${fee.toString()}::bigint,
-                                    ${l.attempts}::int, ${l.perDay}::int, ${l.feeCap.toString()}::bigint, ${l.perIp}::int,
-                                    ${reserves.toString()}::bigint, null::int, null::bigint, ${l.ceiling.toString()}::bigint) as refusal`;
-  const refusal = rows[0]?.refusal as Refusal | null;
+  const refusal = await sponsorRefusal(address, kind, ip, fee, reserves);
   if (refusal) throw refusalError(kind, refusal);
 }
 

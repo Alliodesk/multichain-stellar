@@ -13,7 +13,7 @@ import { baseReserve, firstFunding, positionOf, starterSwapOffered } from "./fee
 import { ApiError, bad } from "./http.ts";
 import { AssetInfo, assetById } from "./networks.ts";
 import { createPlan, registerBuilder } from "./plans.ts";
-import { assertSponsorAvailable, starterUsed } from "./sponsor.ts";
+import { assertSponsorAvailable, sponsorRefusal } from "./sponsor.ts";
 import { imitates } from "./symbols.ts";
 import {
   classicAsset,
@@ -454,9 +454,14 @@ function sponsoredByDyorHQ(acct: ClassicAccount): number {
 
 /** The starter swap's state on the add-funds card (DESIGN-stellar-native §2.4): only on mainnet; `used` once it is
  *  reserved, sent or done; `available` while the account has too little XLM to spend. */
+/** Whether the account's one starter swap is there to take, from DyorHQ's sponsorship record: "used" once one was
+ *  reserved, sent or paid; "unavailable" where none is offered, the account holds enough XLM, or a limit refuses it now
+ *  (its attempts, the day's count or the sponsor's ceiling); "available" otherwise. */
 async function starterSwapState(address: string, spendable: bigint | null): Promise<FirstFunding["starterSwap"]> {
   if (!starterSwapOffered() || spendable === null) return "unavailable";
-  if (await starterUsed(address)) return "used";
+  const refusal = await sponsorRefusal(address, "starter", null, 0n);
+  if (refusal === "once") return "used";
+  if (refusal) return "unavailable";
   return spendable < env.network.feePolicy.starterThreshold ? "available" : "unavailable";
 }
 

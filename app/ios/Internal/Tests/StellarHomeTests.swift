@@ -375,7 +375,7 @@ final class StellarHomeTests: XCTestCase {
 
     // MARK: - The add-funds card
 
-    private func account(xlm: String = "0", usdc: String = "0", needsXlm: Bool = true, claimed: Bool? = false) throws -> AccountView {
+    private func account(xlm: String = "0", usdc: String = "0", needsXlm: Bool = true, claimed: Bool? = false, starterSwap: String = "unavailable") throws -> AccountView {
         try decode(AccountView.self, """
             {"address": "\(stellar)", "exists": true, "network": "testnet", "activation": "friendbot", "sponsor": "\(stellar)",
              "balances": [
@@ -383,7 +383,7 @@ final class StellarHomeTests: XCTestCase {
                 "balance": "\(xlm)", "enabled": true, "note": null, "kind": "native", "verified": true, "logo": "XLM"},
                {"asset": "USDC", "code": "USDC", "name": "USD Coin", "contract": "\(usdcContract)", "classic": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
                 "decimals": 7, "balance": "\(usdc)", "enabled": true, "note": null, "kind": "classic", "verified": true, "logo": "USDC"}],
-             "firstFunding": {"needsXlm": \(needsXlm), "suggestXlm": "10000000",
+             "firstFunding": {"needsXlm": \(needsXlm), "suggestXlm": "10000000", "starterSwap": "\(starterSwap)",
                               "faucet": {"amount": "10000", "claimed": \(claimed.map { "\($0)" } ?? "null")}}}
             """)
     }
@@ -409,13 +409,33 @@ final class StellarHomeTests: XCTestCase {
         XCTAssertEqual(StellarFunding.grant("x"), "x", "an amount it can't read is shown as sent")
     }
 
-    /// DyorHQ covers every network fee, so an account with funds in another asset needs no XLM to use them: no card. Dust
+    /// An account with funds in another asset and no XLM, where no free swap into XLM is offered (testnet): no card. Dust
     /// is no funds.
-    func testOtherFundsWithoutXLMNeedNoXLMAndDustIsNoFunds() throws {
+    func testOtherFundsWithoutXLMAndNoStarterSwapShowNoCardAndDustIsNoFunds() throws {
         let funded = try reading(try account(usdc: "52300000"))
         XCTAssertEqual(StellarFunding.next(after: .checking, reading: funded, previous: nil, now: Date()), .done, "$5.23 of USDC and no XLM: it has funds")
         guard case .addFunds = StellarFunding.next(after: .checking, reading: try reading(try account(usdc: "5000")), previous: nil, now: Date()) else {
             return XCTFail("$0.0005 of USDC: Add funds")
+        }
+    }
+
+    /// The user pays network fees from XLM (DESIGN-stellar-native §2.4): an account holding USDC and no XLM, while its one
+    /// free swap into XLM is offered (mainnet), is offered that swap; once it has XLM, or the offer is gone, the card
+    /// settles again.
+    func testAUSDCOnlyAccountIsOfferedItsFreeSwapIntoXLM() throws {
+        let usdcOnly = try reading(try account(usdc: "52300000", starterSwap: "available"), testnet: false)
+        let offered = StellarFunding.next(after: .checking, reading: usdcOnly, previous: nil, now: Date())
+        XCTAssertEqual(offered, .starterSwap(StellarFunding.Trade(sell: "USDC", buy: "XLM")))
+        XCTAssertTrue(offered.isVisible)
+        // Used: nothing more to offer.
+        let used = try reading(try account(usdc: "40000000", starterSwap: "used"), testnet: false)
+        XCTAssertEqual(StellarFunding.next(after: offered, reading: used, previous: usdcOnly, now: Date()), .done)
+        // Taken, with XLM to spend now and no trade counted yet: the first trade.
+        let funded = try reading(try account(xlm: "50000000", usdc: "40000000", needsXlm: false, starterSwap: "used"), testnet: false, traded: false)
+        XCTAssertEqual(StellarFunding.next(after: offered, reading: funded, previous: usdcOnly, now: Date()), .firstTrade(StellarFunding.firstTrade))
+        // Nothing worth $1: Add funds, whatever the offer.
+        guard case .addFunds = StellarFunding.next(after: .checking, reading: try reading(try account(usdc: "5000", starterSwap: "available"), testnet: false), previous: nil, now: Date()) else {
+            return XCTFail("dust: Add funds")
         }
     }
 

@@ -249,7 +249,9 @@ async function build(user: string, step: PlanStep): Promise<PlanStep> {
   if (spec.starter && !(await starterVerdict(user, spec)).eligible) spec = { ...spec, starter: false, fallback: null };
   let made = await make(user, spec);
   if (spec.starter && !(await starterFits(made.tx))) {
-    const fallback = spec.fallback ? { label: spec.fallback.label, spec: { ...spec.fallback.spec, starter: true } } : null;
+    // Its SDEX route only when that brings at least the minimum the user picked: the phone binds the step to it.
+    const atLeast = spec.fallback && BigInt(String(spec.fallback.spec.minOut ?? "0")) >= BigInt(String(spec.minOut ?? "0"));
+    const fallback = spec.fallback && atLeast ? { label: spec.fallback.label, spec: { ...spec.fallback.spec, starter: true } } : null;
     const alt = fallback && (await starterVerdict(user, fallback.spec)).eligible ? await make(user, fallback.spec) : null;
     if (fallback && alt && (await starterFits(alt.tx))) {
       ({ label, spec } = fallback);
@@ -274,7 +276,14 @@ async function build(user: string, step: PlanStep): Promise<PlanStep> {
     const cap = starter ? policy.starterInnerFeeMax : policy.maxFee;
     if (paid > cap) throw feeTooHigh(paid, cap);
     const reserves = BigInt(made.sponsoredReserves ?? 0) * (made.sponsoredReserves ? await baseReserve() : 0n);
-    await assertSponsorAvailable(user, starter ? "starter" : "activate", null, paid, reserves);
+    try {
+      await assertSponsorAvailable(user, starter ? "starter" : "activate", null, paid, reserves);
+    } catch (err) {
+      // DyorHQ won't pay this starter swap now (used, or a limit reached): the user's own swap at the user's own fee,
+      // which assertPlanAffordable then weighs against the account's XLM.
+      if (!starter || !(err instanceof ApiError)) throw err;
+      return await build(user, { ...step, label, spec: { ...spec, starter: false, fallback: null } });
+    }
   } else {
     // The user's own: within its fee class's ceiling (what it calls), the resource fee's and the inclusion bid's, and
     // the ceiling the plan advertised for it. Above any, nothing is built (the phone would refuse it anyway).

@@ -56,6 +56,9 @@ public enum LiteErrorText {
             return detail["code"].flatMap(resultCode) ?? message
         case "sponsor_limit": return tr("DyorHQ's free setup is busy today. Try again tomorrow.")
         case "already_set_up": return tr("Your account is already set up.")
+        // The starter swap's own (docs/DESIGN-stellar-native.md §2.4): trying again builds it at the user's own fee.
+        case "starter_used": return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+        case "starter_unavailable": return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
         case "unsupported_asset": return tr("DyorHQ doesn't support that token on Stellar.")
         case "bad_symbol": return tr("Use 2 to 10 letters or digits for the symbol.")
         case "look_alike_symbol": return tr("That ticker looks like another token's. Choose another.")
@@ -126,7 +129,8 @@ public enum LiteErrorText {
         return tr("Not signed: the network fee is unusually high right now (\(fee) XLM). Nothing was sent. Try again in a minute.")
     }
 
-    private static var notEnoughForFee: String { tr("Not enough XLM for the network fee.") }
+    /// Points at a swap into XLM: on mainnet an account's first is free (the add-funds card offers it).
+    private static var notEnoughForFee: String { tr("Not enough XLM for the network fee. Swap some of what you hold for XLM first.") }
     private static var privySigningFailed: String { tr("Couldn't sign with your Privy wallet. Nothing was sent.") }
 
     /// Privy's client API, as a Privy account meets it: an expired Privy session needs a sign-in to DyorHQ again; a wallet

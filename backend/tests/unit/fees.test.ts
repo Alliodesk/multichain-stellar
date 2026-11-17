@@ -16,7 +16,7 @@ const fees = await import("../../supabase/functions/_shared/fees.ts");
 const { classicBalances, invoke, sorobanDataOf, sv, withInclusionBid, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
 const { ApiError, clientIp } = await import("../../supabase/functions/_shared/http.ts");
 const { createPlan, registerBuilder, submitStep } = await import("../../supabase/functions/_shared/plans.ts");
-const { settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
+const { refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
 await import("../../supabase/functions/_shared/swap.ts");
@@ -342,6 +342,33 @@ Deno.test("the add-funds card: needsXlm under the floor, 2 XLM for a missing acc
   assertEquals([short.needsXlm, short.suggestXlm], [true, "13000000"]);
   assertEquals(fees.firstFunding(p("15999999", "15000000", "999999"), POLICY, null, null).needsXlm, true);
   assertEquals(fees.firstFunding(p("16000000", "15000000", "1000000"), POLICY, null, null).needsXlm, false);
+});
+
+Deno.test("a starter swap's refusals have their own codes: used once (409 starter_used), or a limit now (429 starter_unavailable)", () => {
+  const used = refusalError("starter", "once");
+  assertEquals([used.status, used.code, used.detail], [409, "starter_used", { limit: "once", kind: "starter" }]);
+  for (const limit of ["attempts", "daily_count", "daily_fee", "ip", "ceiling"] as const) {
+    const e = refusalError("starter", limit);
+    assertEquals([e.status, e.code, e.detail], [429, "starter_unavailable", { limit, kind: "starter" }], limit);
+  }
+  // A setup's stay its own.
+  assertEquals([refusalError("activate", "once").code, refusalError("activate", "ceiling").code], ["already_set_up", "sponsor_limit"]);
+});
+
+Deno.test("the starter swap is offered on mainnet, and on testnet only to rehearse it (LITE_STARTER_SWAP=1)", () => {
+  const was = { network: Deno.env.get("LITE_NETWORK"), starter: Deno.env.get("LITE_STARTER_SWAP") };
+  try {
+    Deno.env.delete("LITE_STARTER_SWAP");
+    assertEquals(fees.starterSwapOffered(), false, "testnet");
+    Deno.env.set("LITE_STARTER_SWAP", "1");
+    assertEquals(fees.starterSwapOffered(), true, "testnet, rehearsed");
+    Deno.env.set("LITE_NETWORK", "mainnet");
+    Deno.env.delete("LITE_STARTER_SWAP");
+    assertEquals(fees.starterSwapOffered(), true, "mainnet");
+  } finally {
+    was.network === undefined ? Deno.env.delete("LITE_NETWORK") : Deno.env.set("LITE_NETWORK", was.network);
+    was.starter === undefined ? Deno.env.delete("LITE_STARTER_SWAP") : Deno.env.set("LITE_STARTER_SWAP", was.starter);
+  }
 });
 
 Deno.test("starterSwapEligibility: each condition in order, and the one case that is eligible", () => {
@@ -729,8 +756,9 @@ function starterSpec(sdexMinOut: bigint) {
 }
 
 /** The starter swap rehearsed on testnet (LITE_STARTER_SWAP); `user` set up by DyorHQ with 3 USDC and no XLM to
- *  spend; Soroswap's route simulating at a resource fee whose fee-bump (1,085,200 stroops) is above starterInnerFeeMax; no starter used yet. */
-function starterNetwork(user: string) {
+ *  spend; Soroswap's route simulating at `minResourceFee` (by default one whose fee-bump, 1,085,200 stroops, is above
+ *  starterInnerFeeMax); no starter used yet, and the sponsorship check answering `refusal`. */
+function starterNetwork(user: string, o: { minResourceFee?: string; refusal?: string | null } = {}) {
   Deno.env.set("LITE_STARTER_SWAP", "1");
   const usdcLine = { balance: "3.0000000", limit: "922337203685.4775807", buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC.classic!.split(":")[1], sponsor: SPONSOR.publicKey() };
   horizonAccounts.set(user, horizonAccount(user, { xlm: "0.0000000", subentries: 1, sponsored: 3, lines: [usdcLine] }));
@@ -739,12 +767,13 @@ function starterNetwork(user: string) {
     if (method === "getLedgerEntries") return accountEntry(user, 22096910953218048n);
     if (method === "simulateTransaction") {
       const data = new SorobanDataBuilder().setResources(2_000_000, 3_000, 1_000).build().toXDR("base64");
-      return { latestLedger: 1, minResourceFee: "900000", transactionData: data, results: [{ auth: [], xdr: xdr.ScVal.scvVoid().toXDR("base64") }], events: [] };
+      return { latestLedger: 1, minResourceFee: o.minResourceFee ?? "900000", transactionData: data, results: [{ auth: [], xdr: xdr.ScVal.scvVoid().toXDR("base64") }], events: [] };
     }
     throw new Error(`unexpected RPC ${method}`);
   };
   replaceSql(fakeSql((q) => {
     if (q.startsWith("select 1 from lite.sponsorships where address = ? and kind = 'starter'")) return [];
+    if (q.startsWith("select lite.sponsorship_refusal(")) return [{ refusal: o.refusal ?? null }];
     if (q.startsWith("insert into lite.plans")) return [{ id: "3c0e2b9a-0000-4000-8000-000000000006", expires_at: new Date(Date.now() + 1_800_000) }];
     throw new Error(`unexpected query: ${q}`);
   }));
@@ -754,12 +783,50 @@ Deno.test("a starter swap its own route makes too costly for DyorHQ takes its SD
   const user = Keypair.random().publicKey();
   starterNetwork(user);
   try {
-    const plan = await createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(15_000_000n) }]);
+    // The SDEX route brings at least the 2 XLM the user picked (2.5): the phone's binding holds.
+    const plan = await createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(25_000_000n) }]);
     const [step] = plan.steps;
     assertEquals([step.label, step.stepKind, step.feePayer, step.sponsorReason], ["Swap via SDEX", "swap_sdex", "sponsor", "starter_swap"]);
     assertEquals([plan.fees!.userMax, plan.fees!.sponsored], ["0", true]);
     const op = (TransactionBuilder.fromXDR(step.xdr!, PASS) as Transaction).operations[0] as Operation.PathPaymentStrictSend;
-    assertEquals([op.type, op.destMin], ["pathPaymentStrictSend", "1.5000000"]);
+    assertEquals([op.type, op.destMin], ["pathPaymentStrictSend", "2.5000000"]);
+    // As PlanBindings checks it: the step's receive is at least the minimum the screen bound (the picked route's).
+    assert(BigInt(step.intent!.receive![XLM_SAC]) >= 2n * ONE, "the fallback binds no lower minimum than the one shown");
+  } finally {
+    Deno.env.delete("LITE_STARTER_SWAP");
+  }
+});
+
+Deno.test("a starter swap's SDEX route that brings less than the picked minimum is never taken: the user's own swap, refused for its fee", async () => {
+  const user = Keypair.random().publicKey();
+  starterNetwork(user);
+  try {
+    // 1.5 XLM is less than the 2 XLM the user picked, so the phone would refuse the SDEX step: the swap stays on its
+    // route as the user's own, whose fee (1,085,100) is above the swap class's ceiling.
+    const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(15_000_000n) }]), ApiError);
+    assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "1085100", max: "1010000" }]);
+  } finally {
+    Deno.env.delete("LITE_STARTER_SWAP");
+  }
+});
+
+Deno.test("a starter swap DyorHQ won't pay now (a limit refuses it) is built as the user's own swap, which the account's XLM then decides", async () => {
+  const user = Keypair.random().publicKey();
+  for (const refusal of ["attempts", "daily_count", "ceiling", "once"]) {
+    starterNetwork(user, { minResourceFee: "100000", refusal });
+    try {
+      // Never "sponsor_limit" for the user: the swap is the user's, and with no XLM to spend, refused for its fee.
+      const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(25_000_000n) }]), ApiError);
+      assertEquals([e.status, e.code], [409, "not_enough_xlm_for_fee"], refusal);
+    } finally {
+      Deno.env.delete("LITE_STARTER_SWAP");
+    }
+  }
+  // Without a refusal, the same swap is DyorHQ's, at a fee of 0.
+  starterNetwork(user, { minResourceFee: "100000" });
+  try {
+    const plan = await createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(25_000_000n) }]);
+    assertEquals([plan.steps[0].feePayer, plan.steps[0].sponsorReason, plan.steps[0].maxFee], ["sponsor", "starter_swap", "0"]);
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
   }

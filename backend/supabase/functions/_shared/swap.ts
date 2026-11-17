@@ -295,7 +295,9 @@ export async function buildSwap(user: string, quoteId: string, venue?: Venue) {
   const spec = swapSpec(req, route);
   const starter = await starterSwapFor(user, sell, buy, account.spendable, route.minOut);
   if (starter.eligible) {
-    const sdex = route.venue === "sdex" ? null : routes.find((r) => r.venue === "sdex");
+    // Its SDEX route, should the picked route's fee-bump not fit DyorHQ's cap: only one that brings at least the minimum
+    // the user picked, since the phone binds the step to that minimum (PlanBindings.minimums).
+    const sdex = route.venue === "sdex" ? null : routes.find((r) => r.venue === "sdex" && BigInt(r.minOut) >= BigInt(route.minOut));
     spec.starter = true;
     spec.fallback = sdex ? { label: swapLabel("sdex"), spec: swapSpec(req, sdex) } : null;
   }

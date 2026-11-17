@@ -829,7 +829,7 @@ final class LiteSessionTests: XCTestCase {
         let timedOut = PlanRunner.Failure.timedOut(step: "Enable USDC", hash: "h")
         XCTAssertEqual(LiteSession.setUpFailure(for: timedOut), .server(LiteErrorText.describe(timedOut)), "sent: it may still land, its fee is spent")
         XCTAssertEqual(LiteSession.setUpFailure(for: PlanRunner.Failure.failedOnChain(step: "Enable USDC", hash: "h", error: "tx_insufficient_balance")),
-                       .server(tr("Not enough XLM for the network fee.")))
+                       .server(tr("Not enough XLM for the network fee. Swap some of what you hold for XLM first.")))
         XCTAssertEqual(LiteSession.setUpFailure(for: PlanRunner.Failure.overLimit(asset: "C"), sent: true),
                        .server(LiteErrorText.describe(PlanRunner.Failure.overLimit(asset: "C"))), "an earlier step was sent")
         XCTAssertEqual(LiteSession.setUpFailure(for: LiteSession.Failure.setUpFailed, sent: true), .server(tr("Your Stellar account isn't ready yet. Try again in a moment.")))

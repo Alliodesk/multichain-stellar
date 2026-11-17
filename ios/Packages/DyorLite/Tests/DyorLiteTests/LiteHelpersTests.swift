@@ -463,9 +463,13 @@ final class LiteHelpersTests: XCTestCase {
         func copy(_ code: String, _ detail: [String: String] = [:], status: Int = 409) -> String {
             LiteErrorText.describe(LiteAPIError.server(status: status, code: code, message: "the server's words", detail: detail))
         }
-        XCTAssertEqual(copy("not_enough_xlm_for_fee"), "Not enough XLM for the network fee.")
-        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_fee"]), "Not enough XLM for the network fee.")
-        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_balance"]), "Not enough XLM for the network fee.")
+        XCTAssertEqual(copy("not_enough_xlm_for_fee"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
+        // The starter swap's own refusals: trying again is the user's own swap.
+        XCTAssertEqual(copy("starter_used"), "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("starter_unavailable"), "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("sponsor_limit"), "DyorHQ's free setup is busy today. Try again tomorrow.", "a setup's limit stays its own")
+        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_fee"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
+        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_balance"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(copy("not_enough_xlm_for_reserve"), "Not enough XLM for Stellar's minimum balance.")
         XCTAssertEqual(copy("tx_rejected", ["code": "op_low_reserve"]), "Not enough XLM for Stellar's minimum balance.")
         XCTAssertEqual(copy("tx_rejected", ["code": "CHANGE_TRUST_LOW_RESERVE"]), "Not enough XLM for Stellar's minimum balance.")
@@ -511,8 +515,8 @@ final class LiteHelpersTests: XCTestCase {
         func onChain(_ code: String?) -> String { LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Swap", hash: "h", error: code)) }
         XCTAssertEqual(onChain("op_low_reserve"), "Not enough XLM for Stellar's minimum balance.")
         XCTAssertEqual(onChain("CHANGE_TRUST_LOW_RESERVE"), "Not enough XLM for Stellar's minimum balance.")
-        XCTAssertEqual(onChain("tx_insufficient_balance"), "Not enough XLM for the network fee.")
-        XCTAssertEqual(onChain("tx_insufficient_fee"), "Not enough XLM for the network fee.")
+        XCTAssertEqual(onChain("tx_insufficient_balance"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
+        XCTAssertEqual(onChain("tx_insufficient_fee"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(onChain("op_underfunded"), "Not enough funds for this.")
         XCTAssertEqual(onChain("op_no_trust"), "Swap failed on the network (op_no_trust).", "a code with no words of its own")
         XCTAssertEqual(onChain(nil), "Swap failed on the network.")
