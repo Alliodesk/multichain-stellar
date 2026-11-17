@@ -637,7 +637,50 @@ Deno.test("an account's setup trustline is DyorHQ's, once: its reserve and fee a
   assertEquals([reserved[0][1], reserved[0][3], reserved[0][8]], ["activate", "400", "5000000"]);
   const fb = TransactionBuilder.fromXDR(sent[0], PASS) as FeeBumpTransaction;
   const inner = fb.innerTransaction;
-  assertEquals([fb.feeSource, fb.fee, inner.fee, inner.signatures.length], [SPONSOR.publicKey(), "400", "0", 2]);
+  assertEquals([fb.feeSource, fb.fee, inner.fee], [SPONSOR.publicKey(), "400", "0"]);
+  // Who signed, by key, not by count: the user and the sponsor (its sponsoring operation) on the inner transaction, the
+  // sponsor on the fee-bump, and nobody else.
+  const signedBy = (hash: Buffer, sigs: xdr.DecoratedSignature[], kp: Keypair) => sigs.some((s) => kp.verify(hash, s.signature()));
+  assert(signedBy(inner.hash(), inner.signatures, user), "the inner transaction carries the user's signature");
+  assert(signedBy(inner.hash(), inner.signatures, SPONSOR), "the inner transaction carries the sponsor's signature");
+  assertEquals(inner.signatures.length, 2, "no other signature");
+  assert(signedBy(fb.hash(), fb.signatures, SPONSOR), "the fee-bump carries the sponsor's signature");
+  assertEquals(signedBy(fb.hash(), fb.signatures, user), false, "the user never signs the fee-bump");
+});
+
+Deno.test("a user-paid step at exactly its class ceiling is built; one stroop of bid above the inclusion cap is 422 fee_too_high", async () => {
+  // A token transfer declaring the token class's whole resource fee (1,000,000): with the network's p90 at the inclusion
+  // cap (10,000) its fee is the class ceiling exactly (1,010,000); one stroop more of bid is refused before anything is
+  // stored.
+  const user = USER.publicKey();
+  registerBuilder("test_at_the_token_cap", (u) => {
+    const tx = new TransactionBuilder(new Account(u, "22096910953218048"), { fee: "100", networkPassphrase: PASS })
+      .addOperation(Operation.invokeContractFunction({ contract: XLM_SAC, function: "transfer", args: [nativeToScVal(Address.fromString(u)), nativeToScVal(Address.fromString(OTHER.publicKey())), nativeToScVal(1n, { type: "i128" })] }))
+      .setSorobanData(new SorobanDataBuilder().setResourceFee(1_000_000).build())
+      .setTimeout(600)
+      .build();
+    return Promise.resolve({ tx, intent: { kind: "payment", summary: "", spend: { [XLM_SAC]: "1" }, calls: [{ contract: XLM_SAC, fn: "transfer" }], to: OTHER.publicKey() } });
+  });
+  for (const [p90, ok] of [["10000", true], ["10001", false]] as const) {
+    fees.resetInclusionFees();
+    rpc = (method) => {
+      if (method === "getFeeStats") return { sorobanInclusionFee: { p90 }, inclusionFee: { p90 }, latestLedger: 1 };
+      throw new Error(`unexpected RPC ${method}`);
+    };
+    replaceSql(fakeSql((q) => {
+      if (q.startsWith("insert into lite.plans")) return [{ id: "3c0e2b9a-0000-4000-8000-000000000009", expires_at: new Date(Date.now() + 1_800_000) }];
+      throw new Error(`unexpected query: ${q}`);
+    }));
+    horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000", subentries: 0 }));
+    if (ok) {
+      const plan = await createPlan(user, "test", [{ label: "At the cap", spec: { kind: "test_at_the_token_cap" } }]);
+      assertEquals([plan.steps[0].feePayer, plan.steps[0].maxFee], ["user", "1010000"]);
+    } else {
+      const e = await assertRejects(() => createPlan(user, "test", [{ label: "Over", spec: { kind: "test_at_the_token_cap" } }]), ApiError);
+      assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "1010001", max: "1010000" }]);
+    }
+  }
+  fees.resetInclusionFees();
 });
 
 /** DyorHQ's setup of `user`: the sponsor's transaction, as the activate builder makes it. */

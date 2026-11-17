@@ -360,6 +360,21 @@ final class LiteHelpersTests: XCTestCase {
         let starterRow = StellarFeeSummary(try fees([starter], pinned: starterPinned))
         XCTAssertEqual(starterRow.value, .paidByDyorHQ)
         XCTAssertEqual(starterRow.sponsorReason, .starterSwap)
+        // An unbuilt step the server says DyorHQ pays, at a ceiling of 0, is DyorHQ's too; one of the user's own and the
+        // row prices that step.
+        let promised = #"{"id":"p","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"0","feePayer":"sponsor","sponsorReason":"starter_swap"}"#
+        XCTAssertEqual(StellarFeeSummary(try fees([starter, promised], pinned: starterPinned)).value, .paidByDyorHQ)
+        XCTAssertTrue(try fees([starter, promised], pinned: starterPinned).paidByDyorHQ)
+        XCTAssertEqual(StellarFeeSummary(try fees([starter, unbuiltSwap], pinned: starterPinned)).value, .pricedAsSigned)
+        XCTAssertFalse(try fees([starter, unbuiltSwap], pinned: starterPinned).paidByDyorHQ)
+        // Any other check keeps its own words, and says nothing was sent: a resource fee out of range, a step DyorHQ is
+        // said to pay that declares a fee of the user's own, a fee of 0 outside the setup and the starter swap.
+        for name in ["resource fee above fee", "sponsored step that declares a fee", "a payment with a fee of 0"] {
+            let (other, otherPinned) = try Self.vector(name)
+            XCTAssertThrowsError(try fees([other], pinned: otherPinned), name) { error in
+                XCTAssertTrue(LiteErrorText.describe(error).contains("Nothing was sent."), name)
+            }
+        }
         XCTAssertEqual(StellarFeeSummary.xlm(154_000), 0.0154)
     }
 

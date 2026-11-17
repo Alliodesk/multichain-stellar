@@ -125,8 +125,16 @@ Deno.test("sponsorship limits: §6.14 defaults per network, and a number when se
     LITE_SPONSOR_MAX_ATTEMPTS: undefined,
     LITE_SPONSOR_MIN_XLM: undefined,
     LITE_KEEPER_MIN_XLM: undefined,
+    LITE_SPONSOR_DAILY_CEILING: undefined,
   };
   const read = () => [env.sponsorActivationsPerDay, env.sponsorStartersPerDay, env.sponsorPerIpPerDay, env.sponsorDailyFeeCap, env.sponsorMaxAttempts, env.sponsorMinXlm, env.keeperMinXlm];
+  // The sponsor account's own daily ceiling over everything it pays (setups and starter swaps): a default per network,
+  // a whole number of stroops when set, refused otherwise.
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(env.sponsorDailyCeiling, 50_000_000_000n));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(env.sponsorDailyCeiling, 5_000_000_000n));
+  withEnv({ ...unset, LITE_SPONSOR_DAILY_CEILING: "70000000000" }, () => assertEquals(env.sponsorDailyCeiling, 70_000_000_000n));
+  withEnv({ ...unset, LITE_SPONSOR_DAILY_CEILING: "-1" }, () => assertThrows(() => env.sponsorDailyCeiling, Error, "whole number"));
+  withEnv({ ...unset, LITE_SPONSOR_DAILY_CEILING: "lots" }, () => assertThrows(() => env.sponsorDailyCeiling, Error, "whole number"));
   withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [1000, 1000, 5, 1_000_000_000n, 3, 100, 100]));
   withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [200, 200, 3, 200_000_000n, 3, 100, 100]));
   withEnv({ ...unset, LITE_SPONSOR_PER_IP_PER_DAY: "7" }, () => assertEquals(env.sponsorPerIpPerDay, 7));
