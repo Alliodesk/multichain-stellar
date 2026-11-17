@@ -521,5 +521,12 @@ Deno.test("refused before anything is built: a total above the balance, in the a
   const crowd = (each: bigint) => Array.from({ length: 100 }, () => ({ to: TRUSTS, amount: each.toString() }));
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: crowd(100n * ONE) }, THIRD)), [409, "not_enough_xlm"]);
   assertEquals((await post("/disperse", { asset: "XLM", payouts: crowd(99n * ONE) }, THIRD)).status, 200);
+  // A recipient that can't receive is refused first, whatever the balance: a contract that doesn't exist, paid more than
+  // the account holds, is "recipient_no_contract", not "not_enough_balance".
+  const lostAndShort = await post("/disperse", { asset: "USDC", payouts: [{ to: NO_CONTRACT, amount: (600n * ONE).toString() }] }, THIRD);
+  assertEquals(refused(lostAndShort), [409, "recipient_no_contract"]);
+  assertEquals(lostAndShort.body.error.detail.recipients, [NO_CONTRACT]);
+  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: NO_CONTRACT, amount: (20_000n * ONE).toString() }] }, THIRD)),
+    [409, "recipient_no_contract"]);
   assertEquals(ledger.simulations, 3, "a dispersal the account can't pay for is built, checked and never stored");
 });
