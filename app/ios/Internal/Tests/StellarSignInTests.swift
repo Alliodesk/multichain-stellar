@@ -112,10 +112,10 @@ final class StellarSignInTests: XCTestCase {
     // MARK: - Against a Lite server on testnet
 
     /// An imported wallet whose Stellar account already exists (made outside DyorHQ, with Friendbot's XLM) and has never
-    /// claimed DyorHQ's grant, against a Lite server on testnet (TEST_RUNNER_LITE_API): its setup's account step reads
-    /// "Fund with Friendbot" and promises Friendbot's test XLM as a new account's does, so its tap claims that grant, once,
-    /// before USDC is enabled; nothing offers test XLM again.
-    func testAnImportedWalletsExistingAccountGetsWhatFundWithFriendbotSays() async throws {
+    /// claimed DyorHQ's grant, against a Lite server on testnet (TEST_RUNNER_LITE_API): its setup's tap enables USDC
+    /// through DyorHQ's sponsored trustline and claims nothing; its first task claims the grant Friendbot's amount
+    /// promises, once, with no prompt; nothing offers test XLM again.
+    func testAnImportedWalletsExistingAccountIsSetUpThenClaimsItsTestXLMOnce() async throws {
         guard let base = ProcessInfo.processInfo.environment["LITE_API"].flatMap(URL.init(string:)) else { throw XCTSkip("LITE_API not set") }
         let evm = try XCTUnwrap(Address(data: Data((0..<20).map { _ in UInt8.random(in: 0...255) })))
         addTeardownBlock { @MainActor in LiteKeyBootstrap.forget(evm: evm) }
@@ -141,12 +141,18 @@ final class StellarSignInTests: XCTestCase {
         await session.setUp(invite: nil)
         XCTAssertEqual(session.state, .ready, "steps: \(session.steps)")
         await store.refreshAccount()
+        let setUp = try XCTUnwrap(store.account)
+        XCTAssertEqual(setUp.balances.first { $0.asset == "USDC" }?.enabled, true)
+        XCTAssertEqual(setUp.firstFunding?.faucet?.claimed, false, "the setup claims nothing: the claim is the first task")
+        XCTAssertTrue(store.canClaimFriendbot)
+
+        // The first task: the grant, once, signing nothing.
+        try await store.faucet()
         let after = try XCTUnwrap(store.account)
-        XCTAssertGreaterThanOrEqual(Int64(after.xlm?.balance ?? "") ?? 0, held + 9_999 * 10_000_000, "Friendbot's grant, as the button said")
-        XCTAssertEqual(after.balances.first { $0.asset == "USDC" }?.enabled, true)
+        XCTAssertGreaterThanOrEqual(Int64(after.xlm?.balance ?? "") ?? 0, held + 9_999 * 10_000_000, "Friendbot's grant, as the amount said")
         XCTAssertEqual(after.firstFunding?.faucet?.claimed, true)
         XCTAssertNil(StellarDeposit.friendbot(isTestnet: true, account: after, config: store.config), "never offered again")
-        XCTAssertEqual(owner.count, 1, "the setup's tap asked the owner once; the sign-in asked nothing")
+        XCTAssertEqual(owner.count, 1, "the setup's tap asked the owner once; the sign-in and the claim asked nothing")
     }
 
     /// Session renewal against a server whose sessions are short (TEST_RUNNER_LITE_API_SHORT_SESSIONS, a local stack started
@@ -212,8 +218,9 @@ final class StellarSignInTests: XCTestCase {
     /// An imported wallet's first use of Stellar, against a Lite server on testnet (TEST_RUNNER_LITE_API, a package's local
     /// stack), through the app's own glue: the import keeps the Stellar seed in the Keychain (`LiteKeyBootstrap`), the
     /// account's provider reads it from there (`DyorHQLiteKeys.make`), and Setup signs in with no prompt, then waits for
-    /// the account step's tap. That tap is Friendbot's one claim: it creates the account with Friendbot's test XLM and
-    /// enables USDC, and nothing offers test XLM again (the faucet answers "You already claimed your test XLM."). A
+    /// the account step's tap. That tap is DyorHQ's sponsored activation: the account with 0 XLM and USDC enabled. The
+    /// first task then claims Friendbot's test XLM, once, and nothing offers it again (the faucet answers "You already
+    /// claimed your test XLM."). A
     /// relaunch is ready at once from what this iPhone kept, with its session; Sign out of Stellar revokes that session on
     /// the server and the next switch is a silent sign-in only; the app's sign-out forgets everything Stellar kept for the
     /// account, and importing the wallet again finds the account set up, with no tap.
@@ -249,18 +256,26 @@ final class StellarSignInTests: XCTestCase {
         let store = try XCTUnwrap(session.store)
         XCTAssertEqual(store.account?.exists, false, "nothing is written before the tap")
 
-        // The tap: Friendbot's claim creates the account, then USDC is enabled at the user's cost.
+        // The tap: DyorHQ's sponsored activation creates the account with 0 XLM and enables USDC, at DyorHQ's cost.
         await session.setUp(invite: nil)
         XCTAssertEqual(session.state, .ready, "steps: \(session.steps)")
         XCTAssertEqual(session.home, .ready)
         XCTAssertEqual(session.plan(), .instant)
         await store.refreshAccount()
-        let account = try XCTUnwrap(store.account)
-        XCTAssertTrue(account.exists)
-        XCTAssertEqual(account.balances.first { $0.asset == "USDC" }?.enabled, true)
-        XCTAssertEqual(account.firstFunding?.faucet?.claimed, true, "Friendbot's activation was the address's one claim")
-        XCTAssertGreaterThan(Int64(account.xlm?.balance ?? "") ?? 0, 9_990 * 10_000_000)
+        let created = try XCTUnwrap(store.account)
+        XCTAssertTrue(created.exists)
+        XCTAssertEqual(created.balances.first { $0.asset == "USDC" }?.enabled, true)
+        XCTAssertEqual(Int64(created.xlm?.balance ?? ""), 0, "DyorHQ's activation: 0 XLM, its reserves sponsored")
+        XCTAssertEqual(created.firstFunding?.faucet?.claimed, false, "the setup claims nothing: the claim is the first task")
+        XCTAssertTrue(store.canClaimFriendbot)
         XCTAssertEqual(owner.count, 1, "the setup's tap asked the owner once; the sign-in asked nothing")
+
+        // The first task: Friendbot's test XLM, the address's one claim, signing nothing.
+        try await store.faucet()
+        let account = try XCTUnwrap(store.account)
+        XCTAssertEqual(account.firstFunding?.faucet?.claimed, true, "the address's one claim")
+        XCTAssertGreaterThan(Int64(account.xlm?.balance ?? "") ?? 0, 9_990 * 10_000_000)
+        XCTAssertEqual(owner.count, 1, "the claim asked nothing")
 
         // Nothing offers test XLM again: not Deposit, not Home's card, not the faucet.
         XCTAssertNil(StellarDeposit.friendbot(isTestnet: true, account: account, config: store.config))

@@ -129,9 +129,9 @@ final class StellarFoundationsTests: XCTestCase {
 
         // Before `/v1/fees` is read, the shipped defaults price the step not built yet (0.05 XLM for a Soroswap swap).
         XCTAssertEqual(shortage(plan, limits: limits, spendable: 0)?.need, 10_000 + 500_000 + 20_000_000 + 5_000_000)
-        // A kind with no estimate anywhere counts its ceiling.
-        let unknown = try fees([step("s1", kind: "launch_mystery", built: false, maxFee: "900000")])
-        XCTAssertEqual(shortage(unknown, spendable: 0)?.need, 900_000)
+        // A kind with no estimate anywhere counts its ceiling, within its class's (a launch claim's, 260,000).
+        let unknown = try fees([step("s1", kind: "launch_mystery", built: false, maxFee: "200000")])
+        XCTAssertEqual(shortage(unknown, spendable: 0)?.need, 200_000)
     }
 
     func testThePreflightLeavesOutWhatDyorHQPays() throws {

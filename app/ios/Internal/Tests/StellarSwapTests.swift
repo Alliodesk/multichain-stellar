@@ -433,13 +433,13 @@ final class StellarSwapTests: XCTestCase {
     func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
         let source = FakeSwapSource()
         let model = try model(source)
-        // 10,000 XLM with USDC enabled: 1.5 XLM is kept, and the swap's fee estimate (0.05 XLM) with a quarter more, which
-        // the user pays (docs/DESIGN-stellar-native.md §2.4).
+        // 10,000 XLM with USDC enabled: 1.5 XLM is kept, and the swap step's ceiling, its fee estimate (0.05 XLM) and half
+        // again, which the user pays (docs/DESIGN-stellar-native.md §2.4).
         model.applyMax()
         XCTAssertEqual(Set(source.maxAsked.map(\.stepKind)), Set(StellarSwapModel.swapStepKinds))
         XCTAssertEqual(source.maxAsked.map(\.newReserves), [0, 0], "USDC is enabled: nothing to hold back for it")
-        XCTAssertEqual(model.maxIn, 99_984_375_000, "9,998.5 XLM spendable (§4.5), less 0.0625 XLM for the fee")
-        XCTAssertEqual(model.amountText, "9998.43")
+        XCTAssertEqual(model.maxIn, 99_984_250_000, "9,998.5 XLM spendable (§4.5), less 0.075 XLM: the step's ceiling")
+        XCTAssertEqual(model.amountText, "9998.42")
         XCTAssertFalse(model.insufficient)
         XCTAssertEqual(model.actionTitle, tr("Review Swap"))
         XCTAssertEqual(model.lockedXLM, 15_000_000, "1.5 XLM locked, under the balance")
@@ -460,7 +460,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(reserve, 5_000_000)
         let max = try XCTUnwrap(model.maxIn)
         XCTAssertEqual(source.maxAsked.last?.newReserves, 1)
-        XCTAssertEqual(max, 99_979_375_000, "the swap's fee and the trustline's 0.5 XLM reserve are the user's")
+        XCTAssertEqual(max, 99_979_235_000, "the swap's and the Enable's ceilings and the trustline's 0.5 XLM reserve are the user's")
         let position = try XCTUnwrap(model.xlmReserve)
         XCTAssertGreaterThanOrEqual(position.balance - max, position.minBalance, "the account keeps its minimum balance")
 
@@ -502,7 +502,7 @@ final class StellarSwapTests: XCTestCase {
         source.account = account
         XCTAssertTrue(model.needsEnable, "EURC isn't enabled: its trustline is part of the review")
         model.applyMax()
-        XCTAssertEqual(model.maxIn, 99_979_375_000, "what's spendable, less the fee and the trustline's reserve, both the user's")
+        XCTAssertEqual(model.maxIn, 99_979_235_000, "what's spendable, less the steps' ceilings and the trustline's reserve, all the user's")
         XCTAssertEqual(source.maxAsked.last?.newReserves, 1)
 
         // The quote for that amount says EURC is enabled in the review too: the Max filled still fits.
@@ -538,7 +538,7 @@ final class StellarSwapTests: XCTestCase {
         model.applyPercent(50)
         XCTAssertEqual(model.amountText, "4999.25", "half of 9,998.5 spendable XLM, never of the balance")
         model.applyPercent(100)
-        XCTAssertEqual(model.amountText, "9998.43", "100% is Max")
+        XCTAssertEqual(model.amountText, "9998.42", "100% is Max")
         model.select("USDC", for: .pay)
         model.applyPercent(25)
         XCTAssertEqual(model.amountText, "6.25")
