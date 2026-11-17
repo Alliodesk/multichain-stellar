@@ -1,6 +1,7 @@
-// Network fees (docs/DESIGN-stellar-parity.md §4). Users pay every network fee in XLM, so the API bids the network's
-// going rate for inclusion, prices each step kind from what it recently cost, works out what an account can spend and
-// refuses a plan the account can't pay for before anyone signs it. DyorHQ pays only an account's setup and, on
+// Network fees (docs/DESIGN-stellar-native.md §2.4, which replaces DESIGN-stellar-parity.md §4.2's figures). Users pay
+// every network fee in XLM, so the API bids the network's going rate for inclusion, prices each step kind from what it
+// recently cost, advertises each later step's ceiling, works out what an account can spend and refuses a plan the
+// account can't pay for before anyone signs it. DyorHQ pays only an account's setup and, on
 // mainnet, one starter swap into XLM: starterSwapEligibility() decides that one (DESIGN-stellar-native §2.4).
 import type { Fees, FirstFunding, StarterSwapReason, StepKind, XlmPosition } from "./contract.ts";
 import { sql } from "./db.ts";
@@ -59,8 +60,8 @@ export const ESTIMATED_KINDS = Object.keys(DEFAULT_ESTIMATES) as EstimatedKind[]
 /** The least a transaction bids for inclusion per operation: the network's minimum. */
 const MIN_BID = 100n;
 
-/** The bid per operation (§4.2): the network's p90 of recent ledgers' bids, at least the minimum, and never capped
- *  here. A bid above what the app accepts (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone
+/** The bid per operation (DESIGN-stellar-native §2.4): the network's p90 of recent ledgers' bids, at least the
+ *  minimum, and never capped here. A bid above what the app accepts (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone
  *  signs (plans.ts: 422 fee_too_high), rather than sent too low to be included. Null when the network didn't say. */
 export function inclusionBid(p90: unknown): bigint | null {
   if (typeof p90 !== "string" || !/^[0-9]{1,18}$/.test(p90)) return null;
@@ -93,6 +94,15 @@ export async function inclusionFee(kind: "classic" | "soroban"): Promise<bigint>
     }
   }
   return stats![kind];
+}
+
+/** The bid of a keeper's transaction (TTL upkeep, graduations, v2's keeper jobs), per operation: the network's p90,
+ *  never above the inclusion cap. A user's step above the cap is refused (plans.ts); a keeper's is bid at the cap and
+ *  waits for the surge to pass, so a surge never makes the keeper's key (the sponsor's, on testnet) pay any rate. */
+export async function keeperBid(): Promise<bigint> {
+  const bid = await inclusionFee("soroban");
+  const cap = env.network.feePolicy.maxInclusionPerOp;
+  return bid < cap ? bid : cap;
 }
 
 // ------------------------------------------------------------------------------------------------ the ledger's fees

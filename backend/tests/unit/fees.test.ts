@@ -1328,3 +1328,11 @@ Deno.test("the card's starter state asks what the build would: a Soroswap swap's
     }
   }
 });
+
+Deno.test("a keeper's bid is the network's p90, never above the inclusion cap: a surge makes it wait, never pay any rate", async () => {
+  bids("150");
+  assertEquals(await fees.keeperBid(), 150n);
+  bids("2000000");
+  assertEquals(await fees.keeperBid(), POLICY.maxInclusionPerOp);
+  fees.resetInclusionFees();
+});

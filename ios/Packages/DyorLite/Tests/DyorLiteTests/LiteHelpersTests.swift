@@ -339,6 +339,20 @@ final class LiteHelpersTests: XCTestCase {
 
     private let unbuiltSwap = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"500000"}"#
 
+    // MARK: - The fee defaults
+
+    /// The phone's fee estimates without history are the server's (fees.ts DEFAULT_ESTIMATES, written to classes.json by
+    /// gen-vectors.ts): every kind, the same figure.
+    func testTheFeeDefaultsAreTheServers() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        url.appendPathComponent("StellarKit/Tests/StellarCoreTests/Vectors/classes.json")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let server = try XCTUnwrap(json["defaultEstimates"] as? [String: String])
+        XCTAssertEqual(Set(server.keys), Set(StellarFeeDefaults.estimates.keys))
+        for (kind, stroops) in server { XCTAssertEqual(StellarFeeDefaults.estimate(kind), Int64(stroops), kind) }
+    }
+
     // MARK: - What a built plan may enable, before anything signs
 
     /// A plan whose built steps enable what the action doesn't need is refused before the review, whatever the order
@@ -624,10 +638,14 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertThrowsError(try fees([#"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"40000000"}"#], pinned: .testnet)) { error in
             XCTAssertEqual(LiteErrorText.describe(error), unusual)
         }
-        // Any other check keeps its own words.
-        let (other, otherPinned) = try Self.vector("resource fee above fee")
-        XCTAssertThrowsError(try fees([other], pinned: otherPinned)) { error in
-            XCTAssertNotEqual(LiteErrorText.describe(error), unusual)
+        // Any other check keeps its own words: a resource fee out of range, and a step DyorHQ is said to pay that
+        // declares a fee of the user's own (the server's word against the transaction's).
+        for name in ["resource fee above fee", "setup flag on a user's transaction"] {
+            let (other, otherPinned) = try Self.vector(name)
+            XCTAssertThrowsError(try fees([other], pinned: otherPinned), name) { error in
+                XCTAssertNotEqual(LiteErrorText.describe(error), unusual, name)
+                XCTAssertTrue(LiteErrorText.describe(error).contains("Nothing was sent."), name)
+            }
         }
     }
 

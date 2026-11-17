@@ -51,6 +51,13 @@ final class StellarLaunchTests: XCTestCase {
 
     // MARK: - The launch page
 
+    /// A curve buy's Max and its shortfall keep back the fee of the kind it is built as (launchpad v2's buy), which has
+    /// an estimate before the fees are read: the two never disagree on what the account can spend.
+    func testABuysMaxAndShortfallKeepTheSameKindsFee() {
+        XCTAssertEqual(StellarLaunchDetailView.buyStepKind, "launch_v2_buy")
+        XCTAssertNotNil(StellarFeeDefaults.estimate(StellarLaunchDetailView.buyStepKind))
+    }
+
     func testEachV2PhaseReadsAsMonadsSections() throws {
         XCTAssertEqual(StellarLaunchDetailView.phase(try status("curve"), coin: nil), .bonding)
         XCTAssertEqual(StellarLaunchDetailView.phase(try status("completed"), coin: nil), .graduating)

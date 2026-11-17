@@ -16,7 +16,7 @@
 import { Address, Keypair, Operation, rpc, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "./db.ts";
 import { env } from "./env.ts";
-import { inclusionFee } from "./fees.ts";
+import { keeperBid } from "./fees.ts";
 import { NetworkConfig, TtlPolicy } from "./networks.ts";
 import { keeper, keeperSend, prepare, rpcServer, sendSigned, waitForTx, withInclusionBid } from "./stellar.ts";
 
@@ -418,7 +418,7 @@ async function readTtl(entries: { key: xdr.LedgerKey; id: string }[]) {
 /** Sends `tx`, prepared from the keeper's account, with the going inclusion bid, logs it as the ttl job's and
  *  waits for it until `deadline`: its hash and fee when it applied, null when it didn't. */
 async function sendUpkeep(tx: Transaction, detail: Record<string, unknown>, deadline: number): Promise<{ hash: string; fee: bigint } | null> {
-  const prepared = withInclusionBid(tx, await inclusionFee("soroban"));
+  const prepared = withInclusionBid(tx, await keeperBid());
   const hash = await keeperSend("ttl", prepared, detail);
   const s = await waitForTx(hash, Math.max(5_000, deadline - Date.now()));
   if (s.status !== "SUCCESS") return null;

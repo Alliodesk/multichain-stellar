@@ -31,7 +31,7 @@ import {
 import postgres from "postgres";
 import { DURATION_SETS_V2, parseDeploymentV2 } from "../../supabase/functions/_shared/deployments/index.ts";
 import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, feeClassOfKind, NetworkConfig, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
-import { ESTIMATED_KINDS } from "../../supabase/functions/_shared/fees.ts";
+import { DEFAULT_ESTIMATES, ESTIMATED_KINDS } from "../../supabase/functions/_shared/fees.ts";
 import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
 
@@ -1353,6 +1353,8 @@ const classes = {
   callClasses: sorted(Object.fromEntries(Object.entries(CALL_CLASSES).map(([role, fns]) => [role, sorted(fns)]))),
   v2OnlyRoles: [...V2_ONLY_ROLES].sort(),
   stepKinds: sorted(Object.fromEntries([...ESTIMATED_KINDS, "activate"].map((kind) => [kind, feeClassOfKind(kind)]))),
+  // The fee estimates without history (fees.ts DEFAULT_ESTIMATES), which the phone ships as StellarFeeDefaults.
+  defaultEstimates: sorted(Object.fromEntries(Object.entries(DEFAULT_ESTIMATES).map(([kind, stroops]) => [kind, stroops.toString()]))),
 };
 await Deno.writeTextFile(`${out}classes.json`, JSON.stringify(classes, null, 1) + "\n");
 console.log(`wrote ${vectors.length} verifier vectors (${vectors.filter((v) => v.expect.ok).length} ok) and key vectors to ${out}`);

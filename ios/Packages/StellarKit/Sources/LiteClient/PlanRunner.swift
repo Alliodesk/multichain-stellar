@@ -418,12 +418,18 @@ public struct PlanRunner: Sendable {
                   confirmed.payer == .user || checked.payer == confirmed.payer else {
                 throw Failure.feeAboveConfirmed(step: step.label)
             }
-            // One approval signs the whole plan: its user-paid fees together stay within the pinned plan total.
-            if checked.payer == .user { userFees += checked.maxFee }
+            // One approval signs the whole plan: its user-paid fees together stay within the pinned plan total. Every sum
+            // is a reporting add: one past Int64 is refused, never a trap.
+            if checked.payer == .user {
+                let (fees, overflow) = userFees.addingReportingOverflow(checked.maxFee)
+                guard !overflow else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
+                userFees = fees
+            }
             guard userFees <= pinned.feePolicy.planMaxFee else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
             for (asset, amount) in outflow {
-                spent[asset, default: 0] += amount
-                guard let cap = limits[asset], spent[asset]! <= cap else { throw Failure.overLimit(asset: asset) }
+                let (total, overflow) = spent[asset, default: 0].addingReportingOverflow(amount)
+                guard !overflow, let cap = limits[asset], total <= cap else { throw Failure.overLimit(asset: asset) }
+                spent[asset] = total
             }
             // What it brings back and where it pays, against the user's own figures and address, not the server's.
             let paidBefore = check.paid

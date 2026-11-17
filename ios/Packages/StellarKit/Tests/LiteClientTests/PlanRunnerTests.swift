@@ -281,6 +281,22 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(signed.value, 0)
     }
 
+    /// Two steps whose spends add up past Int64: the second is refused as over the limit, never a trap.
+    func testSpendsThatAddUpPastAnyAmountAreRefusedNotTrapped() async throws {
+        let big = send(Int64.max - 10, fee: 100)
+        let small = send(20, fee: 100)
+        let plan = TestPlan.view([TestPlan.step("s1", "Send", xdr: big.xdr, intent: big.intent), TestPlan.step("s2", "Send again", xdr: small.xdr, intent: small.intent)])
+        let signed = SignCount()
+        do {
+            try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [xlm: .max], bindings: toFriend, fees: try PlanFees(plan: plan, pinned: pinned),
+                                                              signer: signer(signed))
+            XCTFail("signed spends past any amount")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .overLimit(asset: xlm))
+        }
+        XCTAssertEqual(signed.value, 1, "the first step, within the limit, went out; the second was refused before signing")
+    }
+
     func testSignsAStepTheUserReviewedAsReviewedWhateverTheServerAnswersLater() async throws {
         // The review showed s2 built: 5 XLM to the friend. Asked to build s1, the server answers with s2 rewritten to
         // pay another account, its intent rewritten to match. s2 still goes out exactly as reviewed (§5.2).
