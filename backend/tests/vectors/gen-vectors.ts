@@ -396,10 +396,10 @@ const callIntent = (kind: string, contract: string, fn: string, spend: Record<st
   calls: [{ contract, fn }],
   ...extra,
 });
-const activateOps = (startingBalance = "0") => [
+const activateOps = (startingBalance = "0", asset = USDC_ASSET) => [
   Operation.createAccount({ destination: user, startingBalance }),
   Operation.beginSponsoringFutureReserves({ sponsoredId: user }),
-  Operation.changeTrust({ asset: USDC_ASSET, source: user }),
+  Operation.changeTrust({ asset, source: user }),
   Operation.endSponsoringFutureReserves({ source: user }),
 ];
 const activateIntent: Intent = {
@@ -562,6 +562,14 @@ const syn: Synthetic[] = [
     { ...SETUP, enables: [USDC] },
   ],
   ["activation of an asset the setup doesn't need", tx(activateOps(), { source: sponsor }), activateIntent, { enables: [] }],
+  // The activation under the setup's own binding (the one asset the build pins for it), as the phone runs it.
+  ["activation under the setup's binding ok", tx(activateOps(), { source: sponsor }), activateIntent, { ...SETUP, enables: [USDC] }],
+  [
+    "activation of another asset than the setup's binding",
+    tx(activateOps("0", new Asset("USDC", third)), { source: sponsor }),
+    { ...activateIntent, trust: [`USDC:${third}`] },
+    { ...SETUP, enables: [USDC] },
+  ],
   // Under a binding, the bound asset too must be at the maximum limit, every changeTrust must be bound, and nothing is
   // removed.
   ["trust of the bound asset below the maximum", tx([Operation.changeTrust({ asset: USDC_ASSET, limit: "1000" })]), trustIntent, { ...USER, enables: [USDC] }],

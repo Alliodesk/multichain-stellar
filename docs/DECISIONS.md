@@ -25,7 +25,7 @@ Each entry is short: the decision, why, and what would change it.
    - The whole plan is checked against the amounts the user typed. A compromised API can't widen either.
 8. **StellarKit is pure Swift + swift-crypto, not the Soneso SDK** (changed during the build). Lite signs only a small
    subset of XDR, and a strict decoder that rejects anything else is safer than a full SDK. It also runs on Linux CI,
-   where it is held to the server verifier by the shared vectors (322 today, from `backend/tests/vectors/gen-vectors.ts`). Soneso remains an option for OZ smart accounts later.
+   where it is held to the server verifier by the shared vectors (327 today, from `backend/tests/vectors/gen-vectors.ts`). Soneso remains an option for OZ smart accounts later.
 9. **soroban-sdk 26.1 + OpenZeppelin stellar-tokens 0.7.2.** OZ requires SDK 26, and SDK-26 contracts run unchanged on
    protocol 29. Spec shaking v2 is applied by `tools/spec-shake`, so builds don't need the full stellar-cli. That
    install OOMs on small CI machines.

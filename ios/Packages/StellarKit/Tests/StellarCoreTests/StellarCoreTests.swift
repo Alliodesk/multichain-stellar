@@ -339,6 +339,40 @@ final class VerifierVectorTests: XCTestCase {
         }
     }
 
+    /// Which asset a trustline may enable, and at what limit: the vectors for each, by name, with the verdict each gives
+    /// (the shared runner holds the Swift verifier to it).
+    func testCoversTrustBindingsAndLimits() throws {
+        let vectors: [VerifierVector] = try loadVectors("verifier")
+        let byName = Dictionary(vectors.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let notNeeded = "the transaction enables a token this action doesn't need"
+        let notMax = "a trustline's limit must be the maximum"
+        let removes = "the transaction removes a trustline"
+        for name in ["trust of the asset the action needs", "setup trust of the asset the setup needs", "activation under the setup's binding ok"] {
+            XCTAssertEqual(byName[name]?.expect.ok, true, name)
+        }
+        let fails: [(String, String)] = [
+            ("trust of another asset than the action needs", notNeeded),
+            ("trust in an action that needs none", notNeeded),
+            ("trust the intent declares but the action doesn't need", notNeeded),
+            ("setup trust of an asset the setup doesn't need", notNeeded),
+            ("trust of a bound and an unbound asset in one transaction", notNeeded),
+            ("activation of an asset the setup doesn't need", notNeeded),
+            ("activation of another asset than the setup's binding", notNeeded),
+            ("trust with a limit below the maximum", notMax),
+            ("trust one stroop below the maximum", notMax),
+            ("trust of the bound asset below the maximum", notMax),
+            ("setup trust with a limit below the maximum", notMax),
+            ("trust removed", removes),
+            ("trust with a negative limit", removes),
+            ("removal of the bound asset's trustline", removes),
+        ]
+        for (name, reason) in fails {
+            XCTAssertEqual(byName[name]?.expect.ok, false, name)
+            XCTAssertEqual(byName[name]?.expect.reason, reason, name)
+        }
+        XCTAssertEqual(byName["setup trust with its changeTrust outside the sandwich"]?.expect.step?.ok, false)
+    }
+
     /// A payment whose asset carries a code Stellar doesn't allow is refused, never a crash: 12 bytes that aren't UTF-8
     /// read as 36 (a replacement character for each), past the 12 a code holds, and `AssetContract.id` can't write that.
     func testAPaymentInAnAssetCodeStellarDoesntAllowIsRefused() throws {

@@ -167,6 +167,39 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
   assertEquals(byName.get("trust sponsoring another account")?.reason, "unexpected sponsorship");
 });
 
+Deno.test("the vectors cover which asset a trustline may enable and its limit, with the verdict each gives", () => {
+  const byName = new Map(vectors.map((v) => [v.name, v.expect]));
+  const notNeeded = "the transaction enables a token this action doesn't need";
+  const notMax = "a trustline's limit must be the maximum";
+  const removes = "the transaction removes a trustline";
+  for (const name of [
+    "trust of the asset the action needs",
+    "setup trust of the asset the setup needs",
+    "activation under the setup's binding ok",
+  ]) assertEquals(byName.get(name)?.ok, true, name);
+  const fails: [string, string][] = [
+    ["trust of another asset than the action needs", notNeeded],
+    ["trust in an action that needs none", notNeeded],
+    ["trust the intent declares but the action doesn't need", notNeeded],
+    ["setup trust of an asset the setup doesn't need", notNeeded],
+    ["trust of a bound and an unbound asset in one transaction", notNeeded],
+    ["activation of an asset the setup doesn't need", notNeeded],
+    ["activation of another asset than the setup's binding", notNeeded],
+    ["trust with a limit below the maximum", notMax],
+    ["trust one stroop below the maximum", notMax],
+    ["trust of the bound asset below the maximum", notMax],
+    ["setup trust with a limit below the maximum", notMax],
+    ["trust removed", removes],
+    ["trust with a negative limit", removes],
+    ["removal of the bound asset's trustline", removes],
+  ];
+  for (const [name, reason] of fails) {
+    assertEquals(byName.get(name)?.ok, false, name);
+    assertEquals(byName.get(name)?.reason, reason, name);
+  }
+  assertEquals(byName.get("setup trust with its changeTrust outside the sandwich")?.step?.ok, false);
+});
+
 Deno.test("the vectors cover v2's bindings (§20.4), with the verdict each gives", () => {
   const byName = new Map(vectors.map((v) => [v.name, v.expect]));
   const fails: [string, string][] = [
