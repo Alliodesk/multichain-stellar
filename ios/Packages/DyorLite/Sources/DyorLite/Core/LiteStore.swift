@@ -349,9 +349,13 @@ public final class LiteStore {
     /// other asset, the whole balance (its fee is the user's XLM, checked before it is signed). The user pays their own
     /// network fees (docs/DESIGN-stellar-native.md §2.4): Max on an XLM amount is the one place that keeps XLM back for
     /// them, and the screens' Max buttons call it.
-    /// `transactions`: how many transactions of that kind the action signs (a dispersal's batches), each keeping its
-    /// own fee.
-    public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0, transactions: Int = 1) -> Int64 {
+    public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0) -> Int64 {
+        maxAmount(asset: asset, stepKind: stepKind, newReserves: newReserves, transactions: 1)
+    }
+
+    /// `maxAmount(asset:stepKind:newReserves:)` for an action that signs `transactions` transactions of that kind (a
+    /// dispersal's batches), each keeping its own fee.
+    public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0, transactions: Int) -> Int64 {
         guard isXLM(asset) else { return balance(asset) }
         guard let position = account?.xlm ?? holdings?.xlm, let reserve = XLMReserve(position) else { return 0 }
         let fee = fees?.estimate(stepKind) ?? StellarFeeDefaults.estimate(stepKind) ?? env.pinned.feePolicy.maxUserFee
