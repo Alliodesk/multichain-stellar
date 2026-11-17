@@ -312,6 +312,15 @@ Deno.test("PinnedContracts+Testnet.swift is what gen-pinned.ts generates for tes
   );
 });
 
+Deno.test("gen-pinned.ts refuses a setup asset whose contract isn't the SAC of its classic asset", () => {
+  const net = withDeployment(TESTNET, "testnet");
+  const other = net.assets.find((a) => a.id !== "USDC" && a.contract && a.classic !== "native")!.contract;
+  const wrong = { ...net, assets: net.assets.map((a) => a.id === "USDC" ? { ...a, contract: other } : a) };
+  assertThrows(() => renderPins(wrong, "testnet", SPONSOR), Error, "isn't the SAC of its classic asset");
+  const unbacked = { ...net, assets: net.assets.map((a) => a.id === "USDC" ? { ...a, classic: null } : a) };
+  assertThrows(() => renderPins(unbacked, "testnet", SPONSOR), Error, "isn't the SAC of its classic asset");
+});
+
 Deno.test({
   name: "without a v2 deployment file nothing is pinned for v2, and v1's pins and allowlist are unchanged",
   ignore: ownerFile,

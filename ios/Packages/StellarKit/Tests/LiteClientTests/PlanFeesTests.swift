@@ -12,7 +12,7 @@ final class PlanFeesTests: XCTestCase {
     private let sponsor = try! StellarSigner(seed: [UInt8](repeating: 9, count: 32)).address
     /// Pins with a 3 XLM cap and no class ceilings: these tests are about how a plan is priced, not testnet's figures.
     private var pinned: PinnedContracts {
-        PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000))
+        PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "", feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000))
     }
     private var xlm: String { AssetContract.id(.native, network: .testnet) }
 
@@ -72,7 +72,7 @@ final class PlanFeesTests: XCTestCase {
         XCTAssertThrowsError(try PlanFees(plan: built, pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Send", reason: "The network fee is above the limit."))
         }
-        let tight = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:],
+        let tight = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "",
                                     feePolicy: FeePolicy(maxFee: 299, maxInclusionFeePerOp: 200_000))
         XCTAssertThrowsError(try PlanFees(plan: TestPlan.view([TestPlan.step("s1", "Send", xdr: payment(fee: 300), intent: paymentIntent)]), pinned: tight))
         XCTAssertNoThrow(try PlanFees(plan: TestPlan.view([TestPlan.step("s1", "Send", xdr: payment(fee: 299), intent: paymentIntent)]), pinned: tight))

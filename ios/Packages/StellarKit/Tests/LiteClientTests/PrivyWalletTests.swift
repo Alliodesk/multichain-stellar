@@ -113,7 +113,7 @@ final class PrivyWalletTests: XCTestCase {
     }
 
     func testThePlanRunnerSignsThroughAPrivyWalletAndSendsNothingItCantVerify() async throws {
-        let pinned = PinnedContracts(network: .testnet, sponsor: stranger.address, launchTokenWasmHash: "", roles: [:])
+        let pinned = PinnedContracts(network: .testnet, sponsor: stranger.address, launchTokenWasmHash: "", roles: [:], setupAsset: "")
         let xlm = AssetContract.id(.native, network: .testnet)
         let friend = try StellarSigner(seed: [UInt8](repeating: 13, count: 32)).address
         let xdr = TestTransaction.envelope(source: key.address, fee: 100, ops: [.payment(to: friend, stroops: 5_000_000)])

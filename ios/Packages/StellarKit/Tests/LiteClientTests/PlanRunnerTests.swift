@@ -13,7 +13,7 @@ final class PlanRunnerTests: XCTestCase {
     private let sponsor = try! StellarSigner(seed: [UInt8](repeating: 9, count: 32)).address
     /// Pins with a 3 XLM cap and no class ceilings: these tests are about the run, not testnet's figures.
     private var pinned: PinnedContracts {
-        PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000))
+        PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "", feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000))
     }
     private var xlm: String { AssetContract.id(.native, network: .testnet) }
 
@@ -362,7 +362,7 @@ final class PlanRunnerTests: XCTestCase {
         let second = send(10_000_000, fee: 100)
         let plan = TestPlan.view([TestPlan.step("s1", "Send", xdr: first.xdr, intent: first.intent), TestPlan.step("s2", "Send again", xdr: second.xdr, intent: second.intent)])
         let fees = try PlanFees(plan: plan, pinned: pinned)
-        let tight = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:],
+        let tight = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "",
                                     feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000, planMaxFee: 150))
         let backend = FakePlanBackend(plan: plan)
         let signed = SignCount()
@@ -670,7 +670,7 @@ final class PlanRunnerTests: XCTestCase {
         let shown: [String: StellarJSON] = ["creatorFeeBps": .string("100"), "snipeStepSecs": .number(5)]
         let settings = PlanBindings(shown: ["launch_create": shown, "launch": shown])
         let launchpadV2 = StrKey.contractID([UInt8](repeating: 0x42, count: 32))
-        let pins = PinnedContracts(network: .testnet, sponsor: me, launchTokenWasmHash: "", roles: ["launchpadV2": [launchpadV2]])
+        let pins = PinnedContracts(network: .testnet, sponsor: me, launchTokenWasmHash: "", roles: ["launchpadV2": [launchpadV2]], setupAsset: "")
         func step(kind: String, fn: String? = nil, display: [String: StellarJSON], contract: String? = nil) -> Intent {
             Intent(kind: kind, summary: "", spend: [:], calls: fn.map { [Intent.Call(contract: contract ?? launchpadV2, fn: $0)] }, display: display)
         }
@@ -959,7 +959,7 @@ enum SharedVectors {
             roles["disperse"] = nil
             roles["all"] = allowed
             if let disperse { roles["disperse"] = [disperse] }
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain)
         }
     }
 

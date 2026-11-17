@@ -90,7 +90,7 @@ private struct VerifierVector: Decodable {
         roles["all"] = allowed
         if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain)
         }
         let c = v2.contracts
         roles["launchpadV2"] = [c.launchpadV2]
@@ -108,7 +108,7 @@ private struct VerifierVector: Decodable {
             )
         )
         return PinnedContracts(
-            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain,
+            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain,
             runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
         )
     }

@@ -181,8 +181,8 @@ public struct PinnedContracts: Equatable, Sendable {
     public let launchTokenWasmHash: String
     public let roles: [String: [String]]
     /// The asset contract (its SAC) of the one trustline DyorHQ's setup adds: the network's USDC, from the deployment's
-    /// network config at build time, never from the server's answer. The setup may enable it and nothing else; empty
-    /// (pins made without it) lets a setup enable nothing.
+    /// network config at build time, never from the server's answer. The setup may enable it and nothing else. It has
+    /// no default, so pins made without it don't build; empty (tests' pins) lets a setup enable nothing.
     public let setupAsset: String
     /// The fee caps every transaction is checked against before it is signed.
     public let feePolicy: FeePolicy
@@ -205,7 +205,7 @@ public struct PinnedContracts: Equatable, Sendable {
         sponsor: String,
         launchTokenWasmHash: String,
         roles: [String: [String]],
-        setupAsset: String = "",
+        setupAsset: String,
         feePolicy: FeePolicy = .standard,
         rpcURL: URL = PinnedContracts.testnetRPC,
         monadDomain: UInt32 = 15,

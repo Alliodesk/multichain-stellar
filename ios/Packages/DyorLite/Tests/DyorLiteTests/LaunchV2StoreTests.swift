@@ -30,7 +30,7 @@ final class LaunchV2StoreTests: XCTestCase {
     /// testnet's pins with launchpad v2 and its durations, as gen-pinned writes them once the v2 deployment is pinned.
     private static let v2Pins = PinnedContracts(
         network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: PinnedContracts.testnet.launchTokenWasmHash,
-        roles: PinnedContracts.testnet.roles.merging(["launchpadV2": [launchpad]]) { $1 },
+        roles: PinnedContracts.testnet.roles.merging(["launchpadV2": [launchpad]]) { $1 }, setupAsset: "",
         feePolicy: PinnedContracts.testnet.feePolicy, rpcURL: PinnedContracts.testnet.rpcURL,
         durations: PinnedDurations(
             launch: .init(grace: 3600, fallbackDelay: 3600, rescueAdmin: 604_800, rescuePublic: 2_592_000, lockedFallback: 86400,
@@ -39,7 +39,7 @@ final class LaunchV2StoreTests: XCTestCase {
     /// A deployment pinned before v2: testnet's v1 roles only, with no v2 roles, runtime hashes or durations.
     private static let v1Pins = PinnedContracts(
         network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: PinnedContracts.testnet.launchTokenWasmHash,
-        roles: PinnedContracts.testnet.roles.filter { !["launchpadV2", "lpLocker", "execSoroswap", "execAquarius"].contains($0.key) },
+        roles: PinnedContracts.testnet.roles.filter { !["launchpadV2", "lpLocker", "execSoroswap", "execAquarius"].contains($0.key) }, setupAsset: "",
         feePolicy: PinnedContracts.testnet.feePolicy, rpcURL: PinnedContracts.testnet.rpcURL)
 
     override func setUp() async throws {

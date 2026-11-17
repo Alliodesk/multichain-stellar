@@ -327,7 +327,7 @@ final class LiteHelpersTests: XCTestCase {
         json["sponsorReason"] = step["sponsorReason"]
         let policy = v["feePolicy"] as! [String: String]
         let pinned = PinnedContracts(network: .testnet, sponsor: v["sponsor"] as! String, launchTokenWasmHash: v["launchTokenWasmHash"] as! String,
-                                     roles: ["all": v["allowed"] as! [String]],
+                                     roles: ["all": v["allowed"] as! [String]], setupAsset: "",
                                      feePolicy: FeePolicy(maxFee: Int64(policy["maxFee"]!)!, maxInclusionFeePerOp: Int64(policy["maxInclusionPerOp"]!)!))
         return (String(data: try JSONSerialization.data(withJSONObject: json), encoding: .utf8)!, pinned)
     }

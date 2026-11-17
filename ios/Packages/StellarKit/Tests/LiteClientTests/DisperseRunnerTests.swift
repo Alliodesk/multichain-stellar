@@ -245,7 +245,7 @@ final class DisperseRunnerTests: XCTestCase {
         XCTAssertEqual(refusal(step(calls: [])), notDisperse)
         XCTAssertEqual(refusal(step(ops: ["payment"])), notDisperse)
         XCTAssertEqual(refusal(step(), pinned: nil), notDisperse, "without the build's pins nothing names the Disperse contract")
-        XCTAssertEqual(refusal(step(), pinned: PinnedContracts(network: .testnet, sponsor: v.sponsor, launchTokenWasmHash: "", roles: ["all": [contract]])), notDisperse)
+        XCTAssertEqual(refusal(step(), pinned: PinnedContracts(network: .testnet, sponsor: v.sponsor, launchTokenWasmHash: "", roles: ["all": [contract]], setupAsset: "")), notDisperse)
         XCTAssertEqual(refusal(step(payouts: nil)), "the transaction pays other recipients or amounts than the ones you confirmed")
         XCTAssertEqual(refusal(step(payouts: Array(payouts.dropLast()))), "the transaction doesn't pay every recipient you confirmed")
         XCTAssertNil(refusal(step(payouts: Array(payouts.dropLast())), last: false), "a batch that isn't the last pays the first of them")
