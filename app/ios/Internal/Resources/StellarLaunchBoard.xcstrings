@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%lld claims · each asks for %@" : {
-      "comment" : "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode, whatever App Lock says): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)",
+      "comment" : "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)",
       "localizations" : {
         "en" : {
           "stringUnit" : {

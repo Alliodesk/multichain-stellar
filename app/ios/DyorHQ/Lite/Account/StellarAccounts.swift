@@ -193,8 +193,8 @@ final class StellarSessions {
         // Privy accounts only: their Stellar wallet is found, or made, and checked at the first run, with no prompt.
         var resolveKeys: (@Sendable () async throws -> LiteKeyProvider)?
         if DyorHQLiteKeys.isPrivy(account.method) {
-            resolveKeys = { [app, settings] in
-                let keys = try await DyorHQLiteKeys.resolvePrivy(session: app, settings: settings, evm: owner)
+            resolveKeys = { [app] in
+                let keys = try await DyorHQLiteKeys.resolvePrivy(session: app, evm: owner)
                 await MainActor.run { app.refreshStellarAddress() }
                 return keys
             }

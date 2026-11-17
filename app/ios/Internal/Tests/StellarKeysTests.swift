@@ -248,6 +248,24 @@ final class StellarKeysTests: XCTestCase {
     /// `privyProvider`) ask the device owner's check they're given once per action, a Privy account's as a seed account's;
     /// `approvalAuthenticates` follows it, so a screen runs an action on its tap only where a prompt will come; and the
     /// check they're given in the app is `BiometricGate`'s.
+    /// The factories' default owner check is BiometricGate's, read from the source: the runtime comparison with
+    /// `BiometricGate.canAuthenticateOwner` below can't tell a stub from it on a simulator without a passcode, where both
+    /// say false.
+    func testTheAppsDefaultOwnerCheckIsBiometricGatesOnAnyDevice() throws {
+        var ios = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { ios.deleteLastPathComponent() } // StellarKeysTests.swift → Tests → Internal → ios
+        func source(_ path: String) throws -> String {
+            try String(contentsOf: ios.appendingPathComponent("DyorHQ/Lite/\(path)"), encoding: .utf8)
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        let keys = try source("DyorHQLiteKeys.swift")
+        XCTAssertTrue(keys.contains("static let biometricGate = StellarOwnerCheck(canAuthenticate: { BiometricGate.canAuthenticateOwner }, authenticate: { reason in await BiometricGate.authenticate(reason: reason) })"))
+        XCTAssertTrue(keys.contains("static func provider(for account: Session.Account, session: Session, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider? {"))
+        XCTAssertTrue(keys.contains("static func make(method: Session.Method, stellar: String, owner: StellarOwnerCheck = .biometricGate,"))
+        XCTAssertTrue(try source("PrivyStellar.swift").contains("recheck: Bool, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider {"))
+        XCTAssertEqual(keys.components(separatedBy: "owner: StellarOwnerCheck =").count - 1, 2, "no other default owner check")
+    }
+
     func testTheAppsFactoriesAskTheOwnersCheckOncePerAction() async throws {
         let app = Session(config: .current, backend: SocialSession(config: .current))
         let seedOwner = Address(literal: "0x00000000000000000000000000000000000000cc")

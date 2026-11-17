@@ -10,13 +10,14 @@ import StellarKit
 /// viewer routes answer the public view of the account. The session renews itself in the background (§6.18): its
 /// refresh token first, then, for a seed account (its Stellar seed is in this iPhone's Keychain), a silent sign-in that
 /// signs only the sign-in challenge (§5.8); a passkey account with neither reads in the public view until the user
-/// starts an action or taps Sign in. Prompts come only with a signature: the setup's, an action's (App Lock once when it
-/// applies, or the passkey), or showing the secret key.
+/// starts an action or taps Sign in. Prompts come only with a signature: the setup's, an action's (one per action: the
+/// device owner's check for a seed or Privy account, whatever App Lock says, or the passkey), or showing the secret key.
 ///
 /// The setup run (§8.14) goes: a silent check of the server's config (a paused service, a build too old for it or
 /// another sponsor fail here, before any prompt), then
 /// - a seed account: sign in (silent) → the invite code when the server asks for one (nothing is held while it waits)
-///   → the account → the Set Up tap, which is the consent to the write → App Lock when it applies → activate and enable;
+///   → the account → the Set Up tap, which is the consent to the write → the device owner's check once, whatever App
+///   Lock says → activate and enable;
 /// - a passkey account: the Set Up tap first (with the invite code on a first sign-in, where one is needed) → one
 ///   passkey ceremony, whose signer signs the sign-in and, with no wait on the user in between, the account's setup, and
 ///   is dropped. Going to the background ends such a run ("Not finished. Try again."). One set up on this iPhone and
@@ -279,8 +280,9 @@ public final class LiteSession {
         }
     }
 
-    /// The Set Up tap, which is the consent to the write: a seed account's App Lock when it applies, then the account's
-    /// activation and Enable USDC; a passkey account's one ceremony, its sign-in and then the same, with no wait between.
+    /// The Set Up tap, which is the consent to the write: for an account signed in already, the device owner's check
+    /// once (whatever App Lock says) or the passkey once, then the account's activation and Enable USDC; for a passkey
+    /// account that isn't, its one ceremony, its sign-in and then the same, with no wait between.
     public func setUp() async {
         await setUp(invite: nil)
     }
@@ -700,8 +702,9 @@ public final class LiteSession {
         }
     }
 
-    /// A seed account's Set Up: App Lock when it applies (as a Monad Confirm), then the activation and Enable USDC, each
-    /// signature read from the Keychain for itself.
+    /// The Set Up of an account signed in already (a seed or Privy account, or a passkey account with a saved session):
+    /// one signing run, the device owner's check once (whatever App Lock says) or the passkey once, then the activation
+    /// and Enable USDC under it. The run ends at the setup's signature.
     private func seedSetUp(_ gen: Int) async {
         set(.setUp, .running)
         let run: LiteSigningRun
@@ -883,9 +886,10 @@ public final class LiteSession {
 
     // MARK: - Signing an action
 
-    /// The user's one approval of `plan` (`LiteStore.run`; docs/DESIGN-stellar-native.md §2.4): App Lock once when it
-    /// applies (seed accounts), or the passkey once at the plan's first signature (passkey accounts). It signs each of the
-    /// plan's steps once and nothing more, the provider's run ends at the last signature, and the next action asks again.
+    /// The user's one approval of `plan` (`LiteStore.run`; docs/DESIGN-stellar-native.md §2.4): the device owner's check
+    /// once (seed and Privy accounts, whatever App Lock says; nothing on a phone without a passcode), or the passkey once
+    /// at the plan's first signature (passkey accounts). It signs each of the plan's steps once and nothing more, the
+    /// provider's run ends at the last signature, and the next action asks again.
     public func approve(_ plan: PlanView, reason: String) async throws -> PlanApproval {
         let approval = PlanApproval(plan: plan, run: try await beginSigning(reason: reason))
         track(approval)

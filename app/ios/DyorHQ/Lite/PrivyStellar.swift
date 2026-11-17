@@ -96,7 +96,7 @@ extension DyorHQLiteKeys {
     /// by the same key quorum as the account's Privy Monad wallet, with no other signer, not imported. The one kept on
     /// this iPhone stays the account's; it is never swapped for another.
     @MainActor
-    static func resolvePrivy(session: Session, settings: AppSettings, evm: Address) async throws -> LiteKeyProvider {
+    static func resolvePrivy(session: Session, evm: Address) async throws -> LiteKeyProvider {
         guard let account = session.account, account.address == evm, isPrivy(account.method) else { throw LiteSession.Failure.keyNotOnDevice }
         let method = account.method
         let lookup: Task<PrivyStellarWallet, Error>
