@@ -178,6 +178,20 @@ function feeTooHigh(fee: bigint, max: bigint): ApiError {
   });
 }
 
+/** A step whose own resource fee is above what the app allows for its kind of call: the network's going rate isn't
+ *  the cause, so trying again in a minute won't help. */
+function feeAboveCeiling(fee: bigint, max: bigint): ApiError {
+  return new ApiError(422, "fee_above_ceiling", "This transaction needs a larger network fee than the app allows for it. Nothing was sent.", {
+    fee: fee.toString(),
+    max: max.toString(),
+  });
+}
+
+/** How many payouts a Disperse batch's spec carries; undefined for any other step. */
+function payoutsOf(spec: StepSpec): number | undefined {
+  return Array.isArray(spec.payouts) ? spec.payouts.length : undefined;
+}
+
 // ------------------------------------------------------------------------------------------------ building
 
 /** Launch tokens are deployed at runtime, so they can't be pinned by id: a contract counts as one when the indexer
@@ -287,11 +301,17 @@ async function build(user: string, step: PlanStep): Promise<PlanStep> {
   } else {
     // The user's own: within its fee class's ceiling (what it calls), the resource fee's and the inclusion bid's, and
     // the ceiling the plan advertised for it. Above any, nothing is built (the phone would refuse it anyway).
+    // A resource fee above its class's is the transaction's own size (fee_above_ceiling); a bid above the cap is the
+    // network's rate (fee_too_high, try again).
     const cap = policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))];
     const resourceFee = BigInt(sorobanDataOf(tx)?.resourceFee().toString() ?? "0");
     const bidPerOp = (fee - resourceFee) / BigInt(tx.operations.length);
-    if (fee > cap.maxFee || resourceFee > cap.maxResourceFee || bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
-    if (step.ceiling && fee > BigInt(step.ceiling)) throw feeTooHigh(fee, BigInt(step.ceiling));
+    if (resourceFee > cap.maxResourceFee) throw feeAboveCeiling(fee, cap.maxFee);
+    if (bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
+    if (fee > cap.maxFee) throw feeTooHigh(fee, cap.maxFee);
+    if (step.ceiling && fee > BigInt(step.ceiling)) {
+      throw resourceFee > BigInt(step.ceiling) ? feeAboveCeiling(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
+    }
   }
   // Nobody signs here: the step goes out unsigned, and the sponsor signs only in submitStep, after its sponsorship is
   // reserved.
@@ -363,8 +383,12 @@ async function buildAt(user: string, steps: PlanStep[], idx: number): Promise<Pl
       console.warn("restore step refused", step.spec.kind, String((refused as Error).message ?? refused).slice(0, 200));
       throw err;
     }
-    // The step waits, unbuilt: whatever an earlier build left (an envelope, its fee) no longer stands.
-    const waiting: PlanStep = { id: step.id, label: step.label, spec: step.spec, status: "pending" };
+    // The step waits, unbuilt: whatever an earlier build left (an envelope, its fee) no longer stands, but the ceiling
+    // the plan advertised for it does; a first step, now after the restore, gets one as any later step has.
+    const kind = stepKindOf(step.spec);
+    const ceiling = step.ceiling ??
+      (kind && kind !== "activate" && !bumped(step.spec) ? (await feeCeiling(kind, payoutsOf(step.spec))).toString() : undefined);
+    const waiting: PlanStep = { id: step.id, label: step.label, spec: step.spec, status: "pending", ...(ceiling ? { ceiling } : {}) };
     return [...steps.slice(0, idx), restore, waiting, ...steps.slice(idx + 1)];
   }
 }
@@ -393,7 +417,8 @@ async function needOf(steps: PlanStep[], reserve: () => Promise<bigint>): Promis
   for (const s of steps) {
     if (s.status === "done" || s.status === "submitted") continue;
     const kind = s.stepKind ?? stepKindOf(s.spec);
-    if (payerOf(kind, s.spec).feePayer === "user") fee += s.maxFee ? BigInt(s.maxFee) : await ceilingOf(kind);
+    // A built step at its own fee; an unbuilt one at the ceiling the plan advertised for it (the build holds it there).
+    if (payerOf(kind, s.spec).feePayer === "user") fee += s.maxFee ? BigInt(s.maxFee) : s.ceiling ? BigInt(s.ceiling) : await ceilingOf(kind);
     reserves += BigInt(s.reserveDelta ?? reserveDeltaOf(kind, s.spec));
     amount += s.intent ? BigInt(s.intent.spend[xlm] ?? "0") : specXlmSpend(s.spec);
   }
@@ -472,7 +497,7 @@ export async function createPlan(user: string, kind: string, steps: { label: str
   // Each later step's ceiling, fixed now: the plan shows it, the user confirms it, the build holds to it.
   for (const s of all.slice(1)) {
     const kind = stepKindOf(s.spec);
-    if (kind && kind !== "activate" && !bumped(s.spec)) s.ceiling = (await feeCeiling(kind)).toString();
+    if (kind && kind !== "activate" && !bumped(s.spec)) s.ceiling = (await feeCeiling(kind, payoutsOf(s.spec))).toString();
   }
   all = await buildAt(user, all, 0);
   if (!uniqueStepIds(all)) throw new ApiError(500, "plan_invalid", "This plan can't be made. Try again.");

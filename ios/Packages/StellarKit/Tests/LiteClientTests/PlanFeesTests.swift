@@ -24,13 +24,13 @@ final class PlanFeesTests: XCTestCase {
 
     func testTheServersPlanFixtureAddsUpAsItsOwnFigures() throws {
         // A built trust step the user pays (its own fee, and its reserve on their balance) and a swap the server hasn't
-        // built yet, at its ceiling.
+        // built yet, at its ceiling (its estimate and the Soroban bid, and half again).
         let plan = try ApiFixtures.decode("plan", as: PlanView.self)
         let fees = try PlanFees(plan: plan, pinned: .testnet)
         XCTAssertEqual(fees.step("s1"), PlanFees.Step(id: "s1", stepKind: "trust", maxFee: 10_000, built: true, payer: .user, reserveDelta: 1))
-        XCTAssertEqual(fees.step("s2"), PlanFees.Step(id: "s2", stepKind: "swap_soroswap", maxFee: 750_000, built: false, payer: .user, reserveDelta: 0))
+        XCTAssertEqual(fees.step("s2"), PlanFees.Step(id: "s2", stepKind: "swap_soroswap", maxFee: 750_225, built: false, payer: .user, reserveDelta: 0))
         XCTAssertEqual(String(fees.userMax), plan.fees?.userMax)
-        XCTAssertEqual(fees.userMax, 760_000)
+        XCTAssertEqual(fees.userMax, 760_225)
         XCTAssertEqual(fees.newReserves, plan.fees?.newReserves)
         XCTAssertEqual(fees.unbuiltUserSteps, 1)
         XCTAssertFalse(fees.sponsorVerified)

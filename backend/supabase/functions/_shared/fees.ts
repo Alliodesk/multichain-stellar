@@ -172,15 +172,26 @@ export async function feeEstimates(): Promise<FeeEstimates> {
   return value;
 }
 
-/** The most an unbuilt step of `kind` may cost, as the plan advertises it and the build then holds to (plans.ts): its
- *  estimate with half again for headroom, within its fee class's ceiling; for an activation, the most the sponsor's setup
- *  may declare. */
-export async function feeCeiling(kind: StepKind): Promise<bigint> {
+/** The most an unbuilt step of `kind` may cost, in stroops, as the plan advertises it and the build then holds to
+ *  (plans.ts): its estimate and today's inclusion bid together, with half again for headroom, so a later step bid at
+ *  today's rate isn't refused after the steps before it went out; a Disperse batch at least its share of its fee
+ *  class's ceiling by its payout count (`payouts`; a full batch's share is the whole ceiling, which bounds any batch's
+ *  fee); never above its fee class's ceiling. An activation's is the most the sponsor's setup may declare. GET /v1/fees
+ *  serves the same figure for every kind (`ceilings`), and Max keeps it back, so what the phone keeps is what
+ *  assertPlanAffordable counts. */
+export async function feeCeiling(kind: StepKind, payouts?: number): Promise<bigint> {
   const policy = env.network.feePolicy;
   if (kind === "activate") return policy.activationMaxFee;
-  const estimate = (await feeEstimates()).estimates[kind] * 3n / 2n;
-  const cap = policy.userCaps[feeClassOfKind(kind)].maxFee;
-  return estimate < cap ? estimate : cap;
+  const cls = feeClassOfKind(kind);
+  const cap = policy.userCaps[cls].maxFee;
+  const bid = await inclusionFee(cls === "classic" ? "classic" : "soroban");
+  let ceiling = ((await feeEstimates()).estimates[kind] + bid) * 3n / 2n;
+  if (kind === "disperse") {
+    const batch = BigInt(env.network.limits.disperseBatch);
+    const share = (cap * BigInt(payouts ?? env.network.limits.disperseBatch) + batch - 1n) / batch;
+    if (share > ceiling) ceiling = share;
+  }
+  return ceiling < cap ? ceiling : cap;
 }
 
 /** GET /v1/fees (§6.3). */
@@ -193,6 +204,7 @@ export async function feesView(): Promise<Fees> {
     inclusionFee: { classic: classic.toString(), soroban: soroban.toString() },
     estimates: Object.fromEntries(ESTIMATED_KINDS.map((k) => [k, est.estimates[k].toString()])),
     estimateBasis: Object.fromEntries(ESTIMATED_KINDS.map((k) => [k, est.basis[k]])),
+    ceilings: Object.fromEntries(await Promise.all(ESTIMATED_KINDS.map(async (k) => [k, (await feeCeiling(k)).toString()]))),
     updatedAt: est.updatedAt?.toISOString() ?? null,
   };
 }

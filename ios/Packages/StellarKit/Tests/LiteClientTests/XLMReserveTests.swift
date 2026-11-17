@@ -14,7 +14,7 @@ final class XLMReserveTests: XCTestCase {
         let account = XLMReserve(balance: 100_000_000_000, baseReserve: halfXLM, subentries: 1)
         XCTAssertEqual(account.minBalance, 15_000_000)
         XCTAssertEqual(account.spendable, 99_985_000_000)
-        XCTAssertEqual(account.maxSend(feeEstimate: 500_000), 99_984_375_000)
+        XCTAssertEqual(account.maxSend(keeping: 625_000), 99_984_375_000)
     }
 
     func testTheAccountFixtureRecomputesToItsOwnFigures() throws {
@@ -31,7 +31,7 @@ final class XLMReserveTests: XCTestCase {
         let account = XLMReserve(balance: 0, baseReserve: halfXLM, subentries: 1, sponsored: 3)
         XCTAssertEqual(account.minBalance, 0)
         XCTAssertEqual(account.spendable, 0)
-        XCTAssertEqual(account.maxSend(feeEstimate: 500_000), 0)
+        XCTAssertEqual(account.maxSend(keeping: 625_000), 0)
     }
 
     func testAfterAStarterSwapDeliveredTwoXLM() {
@@ -43,7 +43,7 @@ final class XLMReserveTests: XCTestCase {
     func testEnablingAnotherAssetHoldsHalfAnXLMOfTheUsersOwn() {
         // Enabling EURC later: the review's reserveDelta of 1 comes off Max, and once enabled the minimum is 2 XLM.
         let account = XLMReserve(balance: 100_000_000_000, baseReserve: halfXLM, subentries: 1)
-        XCTAssertEqual(account.maxSend(feeEstimate: 500_000, newReserves: 1), 99_984_375_000 - 5_000_000)
+        XCTAssertEqual(account.maxSend(keeping: 625_000, newReserves: 1), 99_984_375_000 - 5_000_000)
         XCTAssertEqual(account.reserves(1), 5_000_000)
         XCTAssertEqual(XLMReserve(balance: 100_000_000_000, baseReserve: halfXLM, subentries: 2).minBalance, 20_000_000)
     }
@@ -55,7 +55,7 @@ final class XLMReserveTests: XCTestCase {
         XCTAssertEqual(sponsoring.minBalance, 20_000_000)
         let short = XLMReserve(balance: 10_000_000, baseReserve: halfXLM, subentries: 1)
         XCTAssertEqual(short.spendable, 0, "never below zero")
-        XCTAssertEqual(short.maxSend(feeEstimate: 100), 0)
+        XCTAssertEqual(short.maxSend(keeping: 125), 0)
         XCTAssertEqual(XLMReserve(balance: .max, baseReserve: .max, subentries: .max, sponsoring: .max).spendable, 0, "no overflow")
     }
 

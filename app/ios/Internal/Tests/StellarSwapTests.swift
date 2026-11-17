@@ -31,12 +31,13 @@ private final class FakeSwapSource: StellarSwapSource {
     struct Built: Error {}
     struct NoRoute: Error {}
 
-    /// As `LiteStore.maxAmount`: XLM's `XLMReserve.maxSend`, keeping the step kind's fee estimate and any new reserves,
-    /// which the user pays.
+    /// As `LiteStore.maxAmount` without the server's ceilings: XLM's `XLMReserve.maxSend`, keeping each step at its
+    /// kind's estimate and half again (an Enable step's for each new reserve) and the new reserves, which the user pays.
     func maxAmount(asset: String, stepKind: String, newReserves: Int) -> Int64 {
         maxAsked.append((stepKind, newReserves))
         guard let position = account?.xlm, let reserve = XLMReserve(position) else { return 0 }
-        return reserve.maxSend(feeEstimate: StellarFeeDefaults.estimate(stepKind) ?? 0, newReserves: newReserves)
+        let ceiling = { (kind: String) in (StellarFeeDefaults.estimate(kind) ?? 0) * 3 / 2 }
+        return reserve.maxSend(keeping: ceiling(stepKind) + ceiling("trust") * Int64(newReserves), newReserves: newReserves)
     }
 
     func swapQuote(sell: String, buy: String, amount: Int64, slippageBps: Int) async throws -> SwapQuote {

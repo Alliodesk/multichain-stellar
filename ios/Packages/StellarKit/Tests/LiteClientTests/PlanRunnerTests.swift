@@ -339,6 +339,29 @@ final class PlanRunnerTests: XCTestCase {
                                     })
     }
 
+    /// One approval signs the whole plan: its user-paid fees together stay within the pinned plan total, checked step by
+    /// step during the run, whatever fees the review confirmed.
+    func testTheRunStopsBeforeAStepThatTakesThePlanPastItsPinnedTotal() async throws {
+        let first = send(10_000_000, fee: 100)
+        let second = send(10_000_000, fee: 100)
+        let plan = TestPlan.view([TestPlan.step("s1", "Send", xdr: first.xdr, intent: first.intent), TestPlan.step("s2", "Send again", xdr: second.xdr, intent: second.intent)])
+        let fees = try PlanFees(plan: plan, pinned: pinned)
+        let tight = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:],
+                                    feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000, planMaxFee: 150))
+        let backend = FakePlanBackend(plan: plan)
+        let signed = SignCount()
+        do {
+            try await PlanRunner(api: backend, user: user.address, pinned: tight, inspector: NoLaunchTokens())
+                .run(plan, limits: [xlm: 20_000_000], bindings: toFriend, fees: fees, signer: signer(signed))
+            XCTFail("ran past the plan's pinned total")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: "Send again", reason: PlanFees.planAboveCap))
+        }
+        XCTAssertEqual(signed.value, 1, "the first step, within the total, went out; the second was never signed")
+        let submitted = await backend.submitted
+        XCTAssertEqual(submitted, ["s1"])
+    }
+
     // MARK: - Which steps an action may have (PlanBindings.classes)
 
     /// A one-step plan of the shared vector `name`, with the vector's pins and clock, run under `bindings`.

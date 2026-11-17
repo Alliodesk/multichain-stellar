@@ -360,12 +360,28 @@ public final class LiteStore {
     }
 
     /// `maxAmount(asset:stepKind:newReserves:)` for an action that signs `transactions` transactions of that kind (a
-    /// dispersal's batches), each keeping its own fee.
+    /// dispersal's batches), each keeping its own fee. What it keeps back is what the server counts before anyone signs
+    /// (plans.ts `assertPlanAffordable`): each step at its kind's ceiling (`ceiling(_:)`), and an Enable step's for each
+    /// new reserve (a trustline the action adds first), with the reserves. A Disperse batch's ceiling is a full
+    /// batch's, which bounds any batch.
     public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0, transactions: Int) -> Int64 {
         guard isXLM(asset) else { return balance(asset) }
         guard let position = account?.xlm ?? holdings?.xlm, let reserve = XLMReserve(position) else { return 0 }
-        let fee = fees?.estimate(stepKind) ?? StellarFeeDefaults.estimate(stepKind) ?? env.pinned.feePolicy.maxUserFee
-        return reserve.maxSend(feeEstimate: fee.multipliedReportingOverflow(by: Int64(max(1, transactions))).partialValue, newReserves: newReserves)
+        let steps = ceiling(stepKind).multipliedReportingOverflow(by: Int64(max(1, transactions)))
+        let enables = ceiling("trust").multipliedReportingOverflow(by: Int64(max(0, newReserves)))
+        let (fees, overflow) = steps.partialValue.addingReportingOverflow(enables.partialValue)
+        guard !steps.overflow, !enables.overflow, !overflow else { return 0 }
+        return reserve.maxSend(keeping: fees, newReserves: newReserves)
+    }
+
+    /// The most an unbuilt step of `stepKind` may cost now, in stroops: the server's (GET /v1/fees `ceilings`, what it
+    /// counts for a later step); from a server before it, the estimate and half again, as such a server counted it;
+    /// never above the pinned ceiling of the kind's fee class.
+    func ceiling(_ stepKind: String) -> Int64 {
+        let cap = env.pinned.feePolicy.cap(FeeClass.of(stepKind: stepKind)).maxFee
+        let served = fees?.ceiling(stepKind)
+            ?? (fees?.estimate(stepKind) ?? StellarFeeDefaults.estimate(stepKind)).map { $0.multipliedReportingOverflow(by: 3).partialValue / 2 }
+        return min(served ?? cap, cap)
     }
 
     /// Whether `id` (a registry id or a contract) is XLM.

@@ -527,6 +527,9 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("not_enough_xlm"), "Not enough XLM.")
         XCTAssertEqual(copy("fee_too_high", ["fee": "31000000", "max": "30000000"], status: 422),
                        "Not signed: the network fee is unusually high right now (3.1 XLM). Nothing was sent. Try again in a minute.")
+        XCTAssertEqual(copy("fee_above_ceiling", ["fee": "40000100", "max": "1010000"], status: 422),
+                       "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.",
+                       "its own size, not the network's rate: no try again")
         XCTAssertEqual(copy("sponsor_limit", status: 429), "DyorHQ's free setup is busy today. Try again tomorrow.")
         XCTAssertEqual(copy("already_set_up"), "Your account is already set up.")
         XCTAssertEqual(copy("unsupported_asset", status: 400), "DyorHQ doesn't support that token on Stellar.")

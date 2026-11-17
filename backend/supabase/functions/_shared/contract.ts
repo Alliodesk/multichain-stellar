@@ -378,6 +378,10 @@ export interface Fees {
   /** p90 of the last 7 days' declared fee per step kind, × 5/4; never above the policy's maxFee. */
   estimates: Partial<Record<StepKind, Stroops>>;
   estimateBasis: Partial<Record<StepKind, "history" | "default">>;
+  /** The most an unbuilt step of each kind may cost now (fees.ts feeCeiling): what a plan advertises for a later step,
+   *  and what assertPlanAffordable counts for it. Max keeps it back for every step. A Disperse batch's is a full
+   *  batch's, its fee class's ceiling. */
+  ceilings: Partial<Record<StepKind, Stroops>>;
   updatedAt: IsoTime | null;
 }
 

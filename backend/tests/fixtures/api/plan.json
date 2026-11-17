@@ -35,14 +35,14 @@
       "label": "Swap",
       "status": "pending",
       "stepKind": "swap_soroswap",
-      "maxFee": "750000",
+      "maxFee": "750225",
       "feePayer": "user",
       "sponsorReason": null,
       "reserveDelta": 0
     }
   ],
   "fees": {
-    "userMax": "760000",
+    "userMax": "760225",
     "sponsored": false,
     "newReserves": 1
   }

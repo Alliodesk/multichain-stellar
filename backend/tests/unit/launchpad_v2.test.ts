@@ -747,8 +747,8 @@ Deno.test("insufficient_xlm: short before any fee (the fee's estimate added), or
   const spec = { kind: v2.LAUNCH_V2_STEPS.create, quote: USDC, venue: 0, name: "E2E Cat", symbol: "ECAT", uri: "", creatorFeeBps: 0, holderSharing: true, recipient: null, exempt: [], initialBuy: "0", minOut: "0", nonce: "7" };
   const early = await rejects(() => v2.launchCreateStepV2(ME, spec));
   // 0.5 XLM short of the buffer, plus launch_create's ceiling: its default estimate (fees.ts DEFAULT_ESTIMATES, 0.25
-  // XLM) with half again for headroom (feeCeiling), 0.375 XLM.
-  assertEquals([early.code, (early.detail as any).shortfall], ["insufficient_xlm", "8750000"]);
+  // XLM) and today's bid (100), with half again for headroom (feeCeiling), 0.375015 XLM.
+  assertEquals([early.code, (early.detail as any).shortfall], ["insufficient_xlm", "8750150"]);
   assert(!calls.includes("launch"), "refused before simulating");
   // 11.53 XLM: the launch fits before the network fee, which it then can't pay with the buffer kept.
   reset((w) => (w.account = { xlm: "11.5300000" }));
@@ -1412,11 +1412,12 @@ Deno.test("plans.ts builds every v2 step through the verifier: each one built, w
     assertEquals([s.status, s.stepKind, s.feePayer], ["built", spec.kind, "user"], name);
     assert(estimates[spec.kind] > 0n, `${name}: ${spec.kind} has a fee estimate`);
   }
-  // Unbuilt, a v2 step is priced at its own kind's ceiling (its estimate and half again), under the kind it is built as.
+  // Unbuilt, a v2 step is priced at its own kind's ceiling (its estimate and today's bid, 100, and half again), under the
+  // kind it is built as.
   reset(GRADUATED(nowS() - 3_601, 99_000n));
   const plan = await v2.buildLaunchV2(ME, { action: "recipient_transfer", token: TOKEN, to: NEXT });
   assertEquals(plan.steps.map((s) => [s.status, s.stepKind]), [["built", v2.LAUNCH_V2_STEPS.harvest], ["pending", v2.LAUNCH_V2_STEPS.recipient_transfer]]);
-  assertEquals(plan.steps[1].maxFee, (estimates[v2.LAUNCH_V2_STEPS.recipient_transfer] * 3n / 2n).toString());
+  assertEquals(plan.steps[1].maxFee, ((estimates[v2.LAUNCH_V2_STEPS.recipient_transfer] + 100n) * 3n / 2n).toString());
 });
 
 Deno.test("plans.ts hands out no v2 step its verifier refuses: 500 self_check_failed", async () => {

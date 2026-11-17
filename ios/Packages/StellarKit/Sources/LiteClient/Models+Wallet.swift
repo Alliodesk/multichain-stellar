@@ -20,10 +20,16 @@ public struct StellarFees: Codable, Equatable, Sendable {
     public let estimates: [String: String]
     /// Where each estimate comes from: "history" (the last 7 days' fees) or "default".
     public let estimateBasis: [String: String]
+    /// The most an unbuilt step of each kind may cost now (fees.ts `feeCeiling`): what a plan advertises for a later
+    /// step and what the server counts for it before anyone signs. Max keeps it back. Nil from servers before it.
+    public let ceilings: [String: String]?
     public let updatedAt: String?
 
     /// The estimate for a step kind, in stroops.
     public func estimate(_ stepKind: String) -> Int64? { estimates[stepKind].flatMap { Int64($0) } }
+
+    /// The ceiling for a step kind, in stroops, as the server serves it.
+    public func ceiling(_ stepKind: String) -> Int64? { ceilings?[stepKind].flatMap { Int64($0) } }
 }
 
 /// The account's XLM: its balance and the minimum balance Stellar keeps in it. `spendable` is what can leave.

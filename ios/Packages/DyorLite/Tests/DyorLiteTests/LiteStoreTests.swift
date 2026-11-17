@@ -811,19 +811,23 @@ final class LiteStoreTests: XCTestCase {
 
     // MARK: - Max
 
-    func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
+    /// Max keeps back what the server counts before anyone signs (plans.ts assertPlanAffordable): each step at its kind's
+    /// ceiling as GET /v1/fees serves it, an Enable step's for each new reserve, and the reserves.
+    func testMaxOfXLMKeepsTheMinimumBalanceAndWhatTheServerCountsForItsSteps() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         await store.refreshAccount()
         await store.refreshFees()
-        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable; a Soroswap swap's estimate 0.05 XLM, kept with a quarter more.
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), 99_984_375_000)
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), 99_984_375_000 - 5_000_000)
+        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable. A Soroswap swap: its ceiling as served (0.0750225 XLM).
+        let spendable: Int64 = 99_985_000_000
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), spendable - 750_225)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), spendable - 750_225 - 15_150 - 5_000_000,
+                       "behind an Enable step: its ceiling and its reserve too")
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "swap_soroswap"), 52_300_000, "any other asset: its whole balance")
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), 99_985_000_000 - 625_000, "an estimate the server didn't send: the default")
-        // A dispersal of three batches keeps three batches' fees, so a list longer than one batch can still use Max.
-        let batch = try XCTUnwrap(store.fees?.estimate("disperse") ?? StellarFeeDefaults.estimate("disperse"))
-        let one = store.maxAmount(asset: "XLM", stepKind: "disperse")
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), one - batch * 3 * 5 / 4 + batch * 5 / 4)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), spendable - 750_000,
+                       "a kind with no ceiling served: its estimate, or the default, and half again, as a server before ceilings counted it")
+        // A dispersal of three batches keeps three full batches' ceilings, which bound each batch, so a list longer than
+        // one batch can still use Max.
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * 1_010_000)
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "disperse", transactions: 3), 52_300_000, "any other asset: its whole balance")
         XCTAssertNotNil(StellarFeeDefaults.estimate("launch_v2_buy"), "the v2 kinds have defaults too")
     }

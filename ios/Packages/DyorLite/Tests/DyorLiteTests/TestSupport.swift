@@ -371,7 +371,8 @@ final class FakeLite: @unchecked Sendable {
 
     static let fees = Data("""
     {"network":"testnet","baseReserve":"5000000","baseFee":"100","inclusionFee":{"classic":"100","soroban":"150"},
-     "estimates":{"trust":"10000","swap_soroswap":"500000","payment":"10000"},"estimateBasis":{"trust":"default"},"updatedAt":null}
+     "estimates":{"trust":"10000","swap_soroswap":"500000","payment":"10000"},"estimateBasis":{"trust":"default"},
+     "ceilings":{"trust":"15150","swap_soroswap":"750225","payment":"15150","disperse":"1010000"},"updatedAt":null}
     """.utf8)
 
     /// An account with 10,000 XLM and one subentry (Friendbot, USDC enabled): 1.5 XLM kept, 9,998.5 spendable. With

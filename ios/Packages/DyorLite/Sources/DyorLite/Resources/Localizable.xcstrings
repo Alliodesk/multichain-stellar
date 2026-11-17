@@ -3739,6 +3739,35 @@
         }
       }
     },
+    "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent." : {
+      "comment" : "An error: the transaction's own resource fee is above what the app allows for its kind of call, so trying again won't help.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: esta transacción necesita una comisión de red mayor de la que la app permite. No se envió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : cette transaction demande des frais de réseau plus élevés que ce que l'app autorise. Rien n'a été envoyé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: 이 거래에는 앱이 허용하는 것보다 큰 네트워크 수수료가 필요합니다. 아무것도 보내지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：此交易需要的网络费用超出应用允许的范围。未发送任何内容。"
+          }
+        }
+      }
+    },
     "Not signed: this would spend more than you confirmed. Nothing was sent." : {
       "comment" : "An error: a step would spend more than the amount confirmed.",
       "localizations" : {

@@ -51,6 +51,8 @@ public enum LiteErrorText {
         case "not_enough_xlm_for_reserve": return notEnoughForReserve
         case "not_enough_xlm": return notEnoughXLM(detail)
         case "fee_too_high": return feeTooHigh(detail["fee"])
+        // The transaction's own size, not the network's rate: trying again won't help.
+        case "fee_above_ceiling": return tr("Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.")
         case "tx_rejected":
             // Stellar's own result code: the fee and reserve ones have words of their own; any other is the server's.
             return detail["code"].flatMap(resultCode) ?? message

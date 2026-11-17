@@ -6,7 +6,10 @@ import Foundation
 ///
 ///     minBalance = max(0, 2 + subentries + sponsoring − sponsored) × baseReserve
 ///     spendable  = max(0, balance − minBalance − sellingLiabilities)
-///     maxSend    = max(0, spendable − feeEstimate × 5/4 − newReserves × baseReserve)
+///     maxSend    = max(0, spendable − fees − newReserves × baseReserve)
+///
+/// `fees` is what the server will count for the plan's steps before anyone signs (plans.ts `assertPlanAffordable`):
+/// each step at its kind's ceiling, as GET /v1/fees serves it (`LiteStore.maxAmount`).
 public struct XLMReserve: Equatable, Sendable {
     public let balance: Int64
     /// The ledger's base reserve (0.5 XLM today), from the ledger header: never assumed.
@@ -40,12 +43,11 @@ public struct XLMReserve: Equatable, Sendable {
         max(0, balance.subtractingSaturated(minBalance).subtractingSaturated(sellingLiabilities))
     }
 
-    /// The most XLM an action can send and still pay its own fee and hold the reserves it adds: Max on an XLM amount.
-    /// `feeEstimate` is the step's estimate (or, with the review open, the built step's real fee), kept with a quarter
-    /// more; `newReserves` is what the plan's new trustlines hold back.
-    public func maxSend(feeEstimate: Int64, newReserves: Int = 0) -> Int64 {
-        let fee = max(0, feeEstimate).multipliedSaturated(by: 5) / 4
-        return max(0, spendable.subtractingSaturated(fee).subtractingSaturated(reserves(newReserves)))
+    /// The most XLM an action can send and still pay its steps' fees and hold the reserves it adds: Max on an XLM
+    /// amount. `fees` is what the plan's steps may cost together, as the server counts them (each step at its kind's
+    /// ceiling), kept back exactly; `newReserves` is what the plan's new trustlines hold back.
+    public func maxSend(keeping fees: Int64, newReserves: Int = 0) -> Int64 {
+        max(0, spendable.subtractingSaturated(max(0, fees)).subtractingSaturated(reserves(newReserves)))
     }
 
     /// What `count` base reserves hold back.

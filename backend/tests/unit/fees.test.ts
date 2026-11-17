@@ -15,7 +15,7 @@ const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const fees = await import("../../supabase/functions/_shared/fees.ts");
 const { classicBalances, invoke, sorobanDataOf, sv, withInclusionBid, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
 const { ApiError, clientIp } = await import("../../supabase/functions/_shared/http.ts");
-const { createPlan, registerBuilder, submitStep, uniqueStepIds } = await import("../../supabase/functions/_shared/plans.ts");
+const { buildStep, createPlan, registerBuilder, submitStep, uniqueStepIds } = await import("../../supabase/functions/_shared/plans.ts");
 const { refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
@@ -318,18 +318,42 @@ Deno.test("estimates: history's p90 × 5/4, the defaults without it, never above
   assertEquals(est.updatedAt, at("09:40:00"));
 });
 
-Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their kind's estimate from the history and half again, within their class ceiling", async () => {
+/** The network's bids: getFeeStats answers `p90` for both lanes; `account`'s entry is on the ledger. */
+function bids(p90: string, account?: string) {
+  fees.resetInclusionFees();
+  rpc = (method) => {
+    if (method === "getFeeStats") return { sorobanInclusionFee: { p90 }, inclusionFee: { p90 }, latestLedger: 1 };
+    if (method === "getLedgerEntries" && account) return accountEntry(account, 22096910953218048n);
+    throw new Error(`unexpected RPC ${method}`);
+  };
+}
+
+Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their estimate and today's bid, and half again, within their class ceiling", async () => {
   replaceSql(fakeSql((q) => {
     if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [{ step_kind: "trust", p90: "8000", latest: new Date("2026-10-14T09:40:00Z") }];
     throw new Error(`unexpected query: ${q}`);
   }));
+  bids("100");
   assertEquals(await fees.feeCeiling("activate"), POLICY.activationMaxFee);
-  // Trust: 10,000 from the history (8,000 × 5/4), and half again; within classic's ceiling (20,000).
-  assertEquals(await fees.feeCeiling("trust"), 15_000n);
-  // launch_create: its default (2,500,000) and half again, within launch's ceiling (5,510,000).
-  assertEquals(await fees.feeCeiling("launch_create"), 3_750_000n);
-  // blend_submit_deposit: 750,000 and half again (1,125,000), within earn's (1,510,000).
-  assertEquals(await fees.feeCeiling("blend_submit_deposit"), 1_125_000n);
+  // Trust: 10,000 from the history (8,000 × 5/4) and the bid, and half again: 15,150, within classic's ceiling (20,000).
+  assertEquals(await fees.feeCeiling("trust"), 15_150n);
+  // launch_create: its default (2,500,000) and the bid, and half again, within its class's ceiling.
+  assertEquals(await fees.feeCeiling("launch_create"), 3_750_150n);
+  // A classic step's bid at a surge: 1,000 a operation, and half again with the estimate (16,500); at 5,000 it
+  // reaches classic's ceiling (20,000).
+  bids("1000");
+  assertEquals(await fees.feeCeiling("trust"), 16_500n);
+  bids("5000");
+  assertEquals(await fees.feeCeiling("trust"), POLICY.userCaps.classic.maxFee);
+  // A Disperse batch: at least its share of its class's ceiling by payout count; a full batch's is the whole ceiling.
+  bids("100");
+  const cap = POLICY.userCaps.disperse.maxFee;
+  const batch = BigInt(TESTNET.limits.disperseBatch);
+  assertEquals(await fees.feeCeiling("disperse"), cap);
+  assertEquals(await fees.feeCeiling("disperse", TESTNET.limits.disperseBatch), cap);
+  const one = await fees.feeCeiling("disperse", 1);
+  assertEquals(one, (500_000n + 100n) * 3n / 2n > (cap + batch - 1n) / batch ? (500_000n + 100n) * 3n / 2n : (cap + batch - 1n) / batch);
+  fees.resetInclusionFees();
 });
 
 Deno.test("the add-funds card: needsXlm under the floor, 2 XLM for a missing account, 1 XLM plus any reserve lacking", () => {
@@ -442,8 +466,10 @@ Deno.test("a fee above its class ceiling is 422 fee_too_high when the step is bu
     throw new Error(`unexpected query: ${q}`);
   }));
   const e = await assertRejects(() => createPlan(USER.publicKey(), "test", [{ label: "Costly", spec: { kind: "test_costly" } }]), ApiError);
-  // A token transfer: the token class's ceiling (networks.ts TESTNET_USER_CAPS).
-  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "1010000" }]);
+  // A token transfer: the token class's ceiling (networks.ts TESTNET_USER_CAPS). Its own resource fee is above it, which
+  // no surge explains: fee_above_ceiling, with its own words, not "try again in a minute".
+  assertEquals([e.status, e.code, e.detail], [422, "fee_above_ceiling", { fee: "40000100", max: String(POLICY.userCaps.token.maxFee) }]);
+  assert(!e.message.includes("Try again"), e.message);
 });
 
 Deno.test("a signed step whose fee is above its class ceiling is 422 fee_too_high, and nothing is sent", async () => {
@@ -847,7 +873,8 @@ Deno.test("a starter swap's SDEX route that brings less than the picked minimum 
     // 1.5 XLM is less than the 2 XLM the user picked, so the phone would refuse the SDEX step: the swap stays on its
     // route as the user's own, whose fee (1,085,100) is above the swap class's ceiling.
     const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(15_000_000n) }]), ApiError);
-    assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "1085100", max: "1010000" }]);
+    // Its own resource fee is above its class's: the transaction's size, not the network's rate.
+    assertEquals([e.status, e.code, e.detail], [422, "fee_above_ceiling", { fee: "1085100", max: "1010000" }]);
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
   }
@@ -883,7 +910,8 @@ Deno.test("an SDEX route out under starterMinXlmOut isn't a starter swap: the st
     // user would pay for (1,085,100 stroops) is above the swap class's ceiling (1,010,000): refused before anything is
     // stored or signed.
     const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(5_000_000n) }]), ApiError);
-    assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "1085100", max: "1010000" }]);
+    // Its own resource fee is above its class's: the transaction's size, not the network's rate.
+    assertEquals([e.status, e.code, e.detail], [422, "fee_above_ceiling", { fee: "1085100", max: "1010000" }]);
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
   }
@@ -1085,4 +1113,113 @@ Deno.test("an upkeep run: checks the oldest first, extends the low entries from 
 Deno.test("a plan whose steps share an id is never shown: the phone finds each step by its id", () => {
   assertEquals(uniqueStepIds([{ id: "s1" }, { id: "s1r" }, { id: "s2" }]), true);
   assertEquals(uniqueStepIds([{ id: "s1" }, { id: "s2" }, { id: "s1" }]), false);
+});
+
+// ------------------------------------------------------------------------------------------------ Max and later steps
+
+const MAX_PLAN = "3c0e2b9a-0000-4000-8000-00000000000a";
+
+/** The database for plans made from the fee defaults (no history): every plan stored is answered with an id. */
+function noHistory() {
+  replaceSql(fakeSql((q) => {
+    if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [];
+    if (q.startsWith("insert into lite.plans")) return [{ id: MAX_PLAN, expires_at: new Date(Date.now() + 1_800_000) }];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+}
+
+/** A Disperse batch as its builder would make it: a contract call declaring `resourceFee`, sending its payouts' XLM. */
+registerBuilder("disperse", (u, spec) => {
+  const total = (spec.payouts as { amount: string }[]).reduce((sum, p) => sum + BigInt(p.amount), 0n);
+  const tx = new TransactionBuilder(new Account(u, "22096910953218048"), { fee: "100", networkPassphrase: PASS })
+    .addOperation(Operation.invokeContractFunction({ contract: XLM_SAC, function: "transfer", args: [nativeToScVal(Address.fromString(u)), nativeToScVal(Address.fromString(OTHER.publicKey())), nativeToScVal(total, { type: "i128" })] }))
+    .setSorobanData(new SorobanDataBuilder().setResourceFee(400_000).build())
+    .setTimeout(600)
+    .build();
+  return Promise.resolve({ tx, intent: { kind: "payment", summary: "", spend: { [XLM_SAC]: total.toString() }, calls: [{ contract: XLM_SAC, fn: "transfer" }], to: OTHER.publicKey() } });
+});
+
+Deno.test("Max keeps back what the server counts: an XLM swap behind an Enable step, and an XLM dispersal of full batches, each accepted at the phone's Max", async () => {
+  noHistory();
+  const user = Keypair.random().publicKey();
+  bids("100", user);
+  horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000" }));
+  const spendable = 99n * ONE;
+  // What the phone keeps back (LiteStore.maxAmount): each step at its kind's ceiling as GET /v1/fees serves it, an
+  // Enable step's for each new reserve, and the reserves.
+  const served = (await fees.feesView()).ceilings;
+  const reserve = 5_000_000n;
+
+  // A swap of XLM into USDC, not enabled yet: Enable, then the swap.
+  const keep = BigInt(served.swap_soroswap!) + BigInt(served.trust!) + reserve;
+  const swap = (amountIn: bigint) => [
+    { label: "Enable USDC", spec: { kind: "trust", asset: USDC.classic! } },
+    { label: "Swap", spec: { kind: "swap_soroswap", sell: "XLM", buy: "USDC", amountIn: amountIn.toString() } },
+  ];
+  const plan = await createPlan(user, "swap", swap(spendable - keep));
+  assertEquals(plan.steps[1].maxFee, served.swap_soroswap, "the later step is advertised at the ceiling the phone kept back");
+  // The server counts the built Enable at its own fee, under its ceiling: the phone's Max leaves that much unspent,
+  // never less than the server needs.
+  const slack = BigInt(served.trust!) - BigInt(plan.steps[0].maxFee!);
+  assert(slack >= 0n, `the Enable's fee ${plan.steps[0].maxFee} is within its ceiling ${served.trust}`);
+  await createPlan(user, "swap", swap(spendable - keep + slack));
+  const over = await assertRejects(() => createPlan(user, "swap", swap(spendable - keep + slack + 1n)), ApiError);
+  assertEquals(over.code, "not_enough_xlm");
+
+  // A dispersal of three full batches of XLM: three of the batch ceiling, which bounds the built first batch too.
+  const size = TESTNET.limits.disperseBatch;
+  const batches = (amount: bigint) =>
+    Array.from({ length: 3 }, (_, b) => ({
+      label: `Batch ${b + 1}`,
+      spec: { kind: "disperse", asset: "XLM", payouts: Array.from({ length: size }, (_, i) => ({ to: OTHER.publicKey(), amount: (b === 2 && i === size - 1 ? amount - BigInt(size * 3 - 1) : 1n).toString() })) },
+    }));
+  const keepBatches = 3n * BigInt(served.disperse!);
+  assertEquals(BigInt(served.disperse!), POLICY.userCaps.disperse.maxFee, "a full batch's ceiling is its class's");
+  const dispersal = await createPlan(user, "disperse", batches(spendable - keepBatches));
+  assertEquals(dispersal.steps.slice(1).map((s) => s.maxFee), [served.disperse, served.disperse]);
+  fees.resetInclusionFees();
+});
+
+Deno.test("a later step's advertised ceiling follows today's bid, so a surge doesn't refuse it after the steps before it went out", async () => {
+  noHistory();
+  const user = Keypair.random().publicKey();
+  horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000" }));
+  const steps = [
+    { label: "Enable USDC", spec: { kind: "trust", asset: USDC.classic! } },
+    { label: "Swap", spec: { kind: "swap_sdex", sell: "XLM", buy: "USDC", amountIn: ONE.toString() } },
+  ];
+  for (const [p90, ceiling] of [["100", "15150"], ["1000", "16500"], ["9000", String(POLICY.userCaps.classic.maxFee)]] as const) {
+    bids(p90, user);
+    const plan = await createPlan(user, "swap", steps);
+    assertEquals(plan.steps[1].maxFee, ceiling, `bid ${p90}`);
+    assert(BigInt(plan.steps[1].maxFee!) >= BigInt(p90), "a classic step at today's bid fits its ceiling");
+  }
+  fees.resetInclusionFees();
+});
+
+Deno.test("a later step built above the ceiling the plan advertised is 422 before anything is stored: fee_too_high for the bid, fee_above_ceiling for its own size", async () => {
+  const user = USER.publicKey();
+  registerBuilder("test_later", (u, spec) => {
+    const tx = new TransactionBuilder(new Account(u, "22096910953218048"), { fee: "100", networkPassphrase: PASS })
+      .addOperation(Operation.invokeContractFunction({ contract: XLM_SAC, function: "transfer", args: [nativeToScVal(Address.fromString(u)), nativeToScVal(Address.fromString(OTHER.publicKey())), nativeToScVal(1n, { type: "i128" })] }))
+      .setSorobanData(new SorobanDataBuilder().setResourceFee(Number(spec.resourceFee)).build())
+      .setTimeout(600)
+      .build();
+    return Promise.resolve({ tx, intent: { kind: "payment", summary: "", spend: { [XLM_SAC]: "1" }, calls: [{ contract: XLM_SAC, fn: "transfer" }], to: OTHER.publicKey() } });
+  });
+  // Today's bid at the inclusion cap: 45,000 of resource fee fits the step's ceiling (50,000), the bid takes it over.
+  bids("10000", user);
+  horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000" }));
+  for (const [resourceFee, code] of [[45_000, "fee_too_high"], [60_000, "fee_above_ceiling"]] as const) {
+    const done = { id: "s1", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "done" };
+    const later = { id: "s2", label: "Send", spec: { kind: "test_later", resourceFee }, status: "pending", ceiling: "50000" };
+    replaceSql(fakeSql((q) => {
+      if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") return [{ kind: "test", steps: [done, later], expires_at: new Date(Date.now() + 600_000) }];
+      if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [];
+      throw new Error(`unexpected query: ${q}`);
+    }));
+    const e = await assertRejects(() => buildStep(user, MAX_PLAN, "s2"), ApiError);
+    assertEquals([e.status, e.code, e.detail], [422, code, { fee: String(resourceFee + 10_000), max: "50000" }], String(resourceFee));
+  }
+  fees.resetInclusionFees();
 });
