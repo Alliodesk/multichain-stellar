@@ -199,6 +199,11 @@ const SOROBAN_ALONE = "a contract call must be the transaction's only operation"
 const RESTORE_ONLY = "a restore may only bring back archived data";
 /** A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee. */
 const TRUST_NOT_NEEDED = "the transaction enables a token this action doesn't need";
+/** A trustline added or changed at any limit but the maximum, the only one the server builds: a lower limit would cap
+ *  what the account can hold, and the app has no way to raise it again. TxVerifier.trustLimit is the same. */
+const TRUST_LIMIT = "a trustline's limit must be the maximum";
+/** The largest limit a trustline can have (an int64), as changeTrust sets it when no limit is given. */
+const MAX_TRUST_LIMIT = 9_223_372_036_854_775_807n;
 /** A fee of 0 on a trustline that isn't exactly the sponsor's sandwich around one changeTrust (verifyFeePayer). */
 const SETUP_SHAPE = "a setup trustline must be the sponsor's sandwich around one changeTrust";
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
@@ -895,8 +900,10 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
         const spec = line.isNative() ? "native" : `${line.getCode()}:${line.getIssuer()}`;
         if (!(intent.trust ?? []).includes(spec)) fail(`unexpected trustline ${spec}`);
         if (ctx.enables && !ctx.enables.has(assetId(line, ctx.passphrase))) fail(TRUST_NOT_NEEDED);
-        // A limit of 0 removes the trustline; a negative one is malformed. Swift refuses both alike (limit > 0).
+        // A limit of 0 removes the trustline; a negative one is malformed. Swift refuses both alike (limit > 0). Any
+        // other limit but the maximum caps the account's balance (TxVerifier.checkTrustline is the same).
         if (stroops(op.limit) <= 0n) fail("the transaction removes a trustline");
+        if (stroops(op.limit) !== MAX_TRUST_LIMIT) fail(TRUST_LIMIT);
         break;
       }
       case "beginSponsoringFutureReserves":

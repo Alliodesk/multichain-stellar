@@ -26,8 +26,9 @@ final class PlanRunnerTests: XCTestCase {
     /// What the user typed for `send`: the friend's address, no memo.
     private var toFriend: PlanBindings { PlanBindings(destination: .confirmed(to: friend, memo: nil)) }
 
-    /// The account's setup: its trustline is DyorHQ's, so which asset it enables is unbound (`PlanBindings.enabling`).
-    private var setup: PlanBindings { PlanBindings(enabling: [PlanBindings.anyAsset]) }
+    /// The account's setup: its trustline is DyorHQ's, and of the one asset the build pins for it
+    /// (`PinnedContracts.setupAsset`; here the test USDC).
+    private var setup: PlanBindings { PlanBindings(enabling: [usdc]) }
 
     private func runner(_ backend: FakePlanBackend) -> PlanRunner {
         PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
@@ -178,6 +179,26 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(signed.value, 1)
         let submitted = await backend.submitted
         XCTAssertEqual(submitted.count, 1)
+
+        // The same exact sandwich around another asset (another USDC-coded issuer, which the intent names): refused, as
+        // the setup is bound to its one pinned asset.
+        let stranger = try StellarSigner(seed: [UInt8](repeating: 4, count: 32)).address
+        let other = TestTransaction.envelope(source: user.address, fee: 0, ops: [
+            .beginSponsoring(sponsored: user.address, source: sponsor),
+            .changeTrust(code: "USDC", issuer: stranger),
+            .endSponsoring(source: user.address),
+        ])
+        let otherIntent = Intent(kind: "trust", summary: "", spend: [:], ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"],
+                                 trust: ["USDC:\(stranger)"])
+        let otherPlan = TestPlan.view([TestPlan.step("s1", "Enable USDC", xdr: other, intent: otherIntent, feePayer: "sponsor", sponsorReason: "setup", reserveDelta: 0)])
+        do {
+            try await runner(FakePlanBackend(plan: otherPlan)).run(otherPlan, limits: [:], bindings: setup, fees: try PlanFees(plan: otherPlan, pinned: pinned),
+                                                                  signer: signer(signed))
+            XCTFail("the setup enabled another asset than its pinned one")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: "Enable USDC", reason: "The transaction enables a token this action doesn't need."))
+        }
+        XCTAssertEqual(signed.value, 1, "nothing more signed")
     }
 
     // MARK: - What a plan may enable
@@ -224,7 +245,8 @@ final class PlanRunnerTests: XCTestCase {
     func testATradeMayEnableOnlyTheTokenItReceives() {
         XCTAssertEqual(PlanBindings(minimums: [usdc: 1]).enables, [usdc])
         XCTAssertEqual(PlanBindings(minimums: [PlanBindings.anyAsset: 1]).enables, [], "a new coin's first buy is a contract token")
-        XCTAssertNil(setup.enables, "only the setup is unbound")
+        XCTAssertEqual(setup.enables, [usdc], "the setup enables its one pinned asset")
+        XCTAssertEqual(PlanBindings(enabling: [PlanBindings.anyAsset]).enables, [], "no plan is unbound")
     }
 
     func testRefusesAStepConfirmedAsPaidByDyorHQThatNoLongerIs() async throws {

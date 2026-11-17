@@ -57,6 +57,7 @@ public struct PlanBindings: Equatable, Sendable {
     }
 
     /// A minimum for whatever the step receives, for an asset whose contract doesn't exist yet (a new coin's first buy).
+    /// A minimum only: it lets a step enable nothing.
     public static let anyAsset = "*"
 
     /// The least the user accepts, per asset contract id (base units), or for `anyAsset`: what the screen showed (the
@@ -76,16 +77,15 @@ public struct PlanBindings: Equatable, Sendable {
     public var shown: [String: [String: StellarJSON]]
 
     /// What a step may enable besides what `minimums` names (a changeTrust holds the user's reserve and costs a fee): the
-    /// asset contracts the action is about, such as the token the user chose to enable. `anyAsset` binds nothing, and is
-    /// for the account's setup alone, whose trustline the phone has checked is DyorHQ's (its reserve sponsored, its fee
-    /// 0: the setup's confirmed fees).
+    /// asset contracts the action is about, such as the token the user chose to enable, or the account's setup's one
+    /// asset as the build pins it (`PinnedContracts.setupAsset`).
     public var enabling: Set<String>
 
     /// The asset contracts a step may enable (`TxVerifier.enables`): what the user's form receives (`minimums`: a swap's
     /// bought token, an Earn withdrawal's asset) and `enabling`. Nothing else, so a send enables nothing and a swap only
-    /// the token it buys. Nil binds nothing (`enabling` holds `anyAsset`).
-    public var enables: Set<String>? {
-        enabling.contains(Self.anyAsset) ? nil : Set(minimums.keys).subtracting([Self.anyAsset]).union(enabling)
+    /// the token it buys. Every plan is bound.
+    public var enables: Set<String> {
+        Set(minimums.keys).union(enabling).subtracting([Self.anyAsset])
     }
 
     /// The pinned contract (by role) a step matching a `shown` entry must call, by the entry's key.

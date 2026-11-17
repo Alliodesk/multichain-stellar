@@ -100,7 +100,9 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(s.state, .ready, "\(s.steps)")
         XCTAssertEqual(s.steps.map(\.status), [.done, .done])
         XCTAssertEqual(tally("owner"), 1, "Face ID or the passcode once, at the Set Up tap, whatever App Lock says")
-        XCTAssertNil(backend.lastBindings?.enables, "the setup's trustline is DyorHQ's: whichever asset it enables costs nothing")
+        XCTAssertEqual(backend.lastBindings?.enables, [PinnedContracts.testnet.setupAsset],
+                       "the setup may enable the one asset the build pins for it, never one the server picks")
+        XCTAssertEqual(PinnedContracts.testnet.setupAsset, LiteStore.assetContract(FakeLite.circleUSDC, network: .testnet), "testnet's USDC")
         XCTAssertEqual(tally("seedRead"), 2, "the Enable USDC signature read the seed for itself")
         XCTAssertEqual(backend.plans, ["setup"])
         XCTAssertEqual(backend.signatures, 1)

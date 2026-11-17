@@ -272,7 +272,25 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(enable.bindings.enables, [usdc], "only the token the user chose")
         XCTAssertEqual(PlanBindings(destination: .confirmed(to: TestAccount.passkeyAddress, memo: nil)).enables, [], "a send enables nothing")
         XCTAssertEqual(PlanBindings.none.enables, [], "nor does anything that doesn't say")
-        XCTAssertNil(PlanBindings(enabling: [PlanBindings.anyAsset]).enables, "the setup alone binds nothing")
+        XCTAssertEqual(PlanBindings(enabling: [PlanBindings.anyAsset]).enables, [], "no plan is unbound")
+    }
+
+    /// The Enable review names the issuer from the account's balances (`/v1/account`); the plan binds the asset by the
+    /// registry's id (`/v1/config`). Testnet pins two USDC-coded assets: when the review's isn't the id's, nothing is
+    /// built or signed.
+    func testAnEnableOfAnotherAssetThanTheReviewShowsIsRefused() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        let usdc = try XCTUnwrap(LiteStore.assetContract(FakeLite.circleUSDC, network: .testnet))
+        let shown = try await store.enablePlan(asset: "USDC", shown: FakeLite.circleUSDC)
+        XCTAssertEqual(shown.bindings.enables, [usdc])
+        let plans = server.paths.filter { $0.contains("/v1/account/trust") }.count
+        do {
+            _ = try await store.enablePlan(asset: "USDC", shown: FakeLite.blendClassic)
+            XCTFail("enabled Circle's USDC under a review that names Blend's")
+        } catch {
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Enable USDC", reason: "the asset shown isn't the one this enables"))
+        }
+        XCTAssertEqual(server.paths.filter { $0.contains("/v1/account/trust") }.count, plans, "nothing was asked of the server")
     }
 
     /// Reviewer: the phone filed a swap of any contract outside the registry under Launch while the server files it as

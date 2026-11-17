@@ -466,11 +466,17 @@ public final class LiteStore {
     }
 
     /// Enables `asset` (a trustline: the registry's id or `CODE:ISSUER`): it holds one base reserve of the user's own XLM
-    /// while enabled. The plan may enable that asset and no other (`PlanBindings.enabling`).
-    public func enablePlan(asset: String) async throws -> PreparedAction {
+    /// while enabled. The plan may enable that asset and no other (`PlanBindings.enabling`). `shown`: the asset as the
+    /// review names it (`CODE:ISSUER`, from the account's balances), when it shows an issuer: the id is read in
+    /// `/v1/config` and the review's issuer in `/v1/account`, and testnet pins two USDC-coded assets, so when the two
+    /// differ nothing is enabled.
+    public func enablePlan(asset: String, shown: String? = nil) async throws -> PreparedAction {
         let code = code(asset)
         guard case .classic? = spendAsset(id: asset), let contract = spendAsset(id: asset)?.key(network: env.pinned.network)?.contract else {
             throw PlanRunner.Failure.refused(step: tr("Enable \(code)"), reason: "the asset can't be checked")
+        }
+        if let shown, Self.assetContract(shown, network: env.pinned.network) != contract {
+            throw PlanRunner.Failure.refused(step: tr("Enable \(code)"), reason: "the asset shown isn't the one this enables")
         }
         try await ensureSession()
         let plan = try await api.enable(asset: asset)
@@ -691,11 +697,23 @@ public final class LiteStore {
     }
 
     /// The steps the server built already, against `bindings`, in plan order: the review never shows a minimum, a
-    /// destination or a memo the run would refuse. A step not built yet is checked when the run builds it.
+    /// destination, a memo or a trustline the run would refuse, and a plan whose later step enables what the action
+    /// doesn't need is refused before its first step signs. A step not built yet is checked when the run builds it.
     nonisolated static func checkBuilt(_ plan: PlanView, bindings: PlanBindings, user: String, pinned: PinnedContracts) throws {
         // A plan with nothing to sign is never shown for review: the run would refuse it, and nothing would be sent.
         guard !plan.steps.isEmpty else { throw PlanRunner.Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
+        let trust = TxVerifier(user: user, pinned: pinned, enables: bindings.enables)
+        for step in plan.steps {
+            guard let xdr = step.xdr, let intent = step.intent else { continue }
+            do {
+                try trust.checkTrustlines(try TransactionEnvelope(base64: xdr), intent: intent)
+            } catch let f as VerificationFailure {
+                throw PlanRunner.Failure.refused(step: step.label, reason: f.reason)
+            } catch {
+                throw PlanRunner.Failure.refused(step: step.label, reason: "\(error)")
+            }
+        }
         for (index, step) in plan.steps.enumerated() {
             guard let intent = step.intent else { continue }
             do {

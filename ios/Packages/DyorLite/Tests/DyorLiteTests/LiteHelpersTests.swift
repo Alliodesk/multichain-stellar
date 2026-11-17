@@ -339,6 +339,40 @@ final class LiteHelpersTests: XCTestCase {
 
     private let unbuiltSwap = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"500000"}"#
 
+    // MARK: - What a built plan may enable, before anything signs
+
+    /// A plan whose built steps enable what the action doesn't need is refused before the review, whatever the order
+    /// of its steps: a send whose last step enables a token never sends its payment first and then stops. Every built
+    /// step's trustline is held to the bindings, at the maximum limit.
+    func testABuiltPlanIsHeldToWhatItMayEnableBeforeAnythingSigns() throws {
+        let (trust, pinned) = try Self.vector("user-paid trust ok")
+        let trustJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(trust.utf8)) as? [String: Any])
+        let intent = try XCTUnwrap(trustJSON["intent"] as? [String: Any])
+        let spec = try XCTUnwrap((intent["trust"] as? [String])?.first)
+        let usdc = try XCTUnwrap(LiteStore.assetContract(spec, network: .testnet))
+        let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
+        let send = #"{"id":"s1","label":"Send","status":"built","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"maxFee":"100","feePayer":"user","reserveDelta":0}"#
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"payment","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let toFriend = PlanBindings(destination: .confirmed(to: friend, memo: nil))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([send, trust]), bindings: toFriend, user: user, pinned: pinned), "the Enable last") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "user-paid trust ok", reason: "The transaction enables a token this action doesn't need."))
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([trust, send]), bindings: toFriend, user: user, pinned: pinned), "the Enable first") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "user-paid trust ok", reason: "The transaction enables a token this action doesn't need."))
+        }
+
+        // The token the user chose to enable: its trustline at the maximum passes, one at a lower limit doesn't.
+        let chosen = PlanBindings(enabling: [usdc])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([trust]), bindings: chosen, user: user, pinned: pinned))
+        let (capped, _) = try Self.vector("trust of the bound asset below the maximum")
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([capped]), bindings: chosen, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "trust of the bound asset below the maximum", reason: "A trustline's limit must be the maximum."))
+        }
+    }
+
     func testTheNetworkFeeRowSaysWhatThePhoneWorkedOut() throws {
         let (trust, pinned) = try Self.vector("user-paid trust ok")
         XCTAssertEqual(StellarFeeSummary(try fees([trust], pinned: pinned)).value, .upTo(stroops: 100))

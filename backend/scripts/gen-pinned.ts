@@ -27,6 +27,7 @@ import {
   V2_FILES,
 } from "../supabase/functions/_shared/deployments/index.ts";
 import {
+  assetById,
   contractAllowlist,
   FEE_CLASSES,
   networkByName,
@@ -66,6 +67,9 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
   const v2 = net.deploymentV2;
   if (!v1 && !v2) throw new Error(`deployment "${name}" has no contracts yet`);
   if (!net.phoneRpcUrl) throw new Error(`networks.ts: ${net.name}'s phoneRpcUrl is missing.`);
+  // The one asset DyorHQ's setup trusts (account.ts usdcAsset): the phone binds the setup's trustline to it.
+  const setupAsset = assetById(net, "USDC")?.contract;
+  if (!setupAsset) throw new Error(`networks.ts: ${net.name} has no USDC asset for the setup's trustline.`);
   const allow = contractAllowlist(net);
   const qa = new Set(Object.values(v2?.qa ?? {}));
   const leaked = Object.entries(allow).filter(([, ids]) => ids.some((id) => qa.has(id))).map(([role]) => role);
@@ -89,6 +93,7 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     "        roles: [",
     roles,
     "        ],",
+    `        setupAsset: "${setupAsset}",`,
     `        feePolicy: FeePolicy(`,
     `            maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${grouped(fees.maxInclusionPerOp)},`,
     "            caps: [",

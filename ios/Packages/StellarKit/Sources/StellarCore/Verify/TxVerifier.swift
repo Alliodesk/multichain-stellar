@@ -220,6 +220,9 @@ public struct TxVerifier {
     static let restoreOnly = "A restore may only bring back archived data."
     /// A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee.
     static let trustNotNeeded = "The transaction enables a token this action doesn't need."
+    /// A trustline added or changed at any limit but the maximum, the only one the server builds: a lower limit would
+    /// cap what the account can hold, and the app has no way to raise it again. verify.ts TRUST_LIMIT is the same.
+    static let trustLimit = "A trustline's limit must be the maximum."
     /// A fee of 0 on a trustline that isn't exactly the sponsor's sandwich around one changeTrust (`feePayer`).
     static let setupShape = "A setup trustline must be the sponsor's sandwich around one changeTrust."
 
@@ -296,9 +299,7 @@ public struct TxVerifier {
                 guard destMin > 0 else { throw fail(Self.noMinimum) }
                 guard let want = try Self.minimum(intent, for: sac(destAsset)), destMin >= want else { throw fail(Self.belowMinimum) }
             case let .changeTrust(asset, limit):
-                guard (intent.trust ?? []).contains(asset.spec) else { throw fail("Unexpected trustline \(asset.spec).") }
-                if let enables, try !enables.contains(sac(asset)) { throw fail(Self.trustNotNeeded) }
-                guard limit > 0 else { throw fail("The transaction removes a trustline.") }
+                try checkTrustline(asset, limit: limit, intent: intent)
             case let .beginSponsoringFutureReserves(sponsored):
                 guard sponsored == user, opSource == sponsor else { throw fail("Unexpected sponsorship.") }
             case .endSponsoringFutureReserves:
@@ -343,6 +344,24 @@ public struct TxVerifier {
             guard let cap = Self.units(capText), amount <= cap else { throw fail("The transaction spends more than this action declares (\(asset)).") }
         }
         return outflow.byAsset
+    }
+
+    /// One changeTrust: of an asset the intent declares and the user's action needs (`enables`), at the maximum limit,
+    /// never a removal (a limit of 0) or a lower limit. verify.ts's changeTrust case is the same rule.
+    public func checkTrustline(_ asset: Asset, limit: Int64, intent: Intent) throws {
+        guard (intent.trust ?? []).contains(asset.spec) else { throw fail("Unexpected trustline \(asset.spec).") }
+        if let enables, try !enables.contains(sac(asset)) { throw fail(Self.trustNotNeeded) }
+        guard limit > 0 else { throw fail("The transaction removes a trustline.") }
+        guard limit == .max else { throw fail(Self.trustLimit) }
+    }
+
+    /// Every changeTrust of a built step (`checkTrustline`), before anything of its plan is signed
+    /// (`LiteStore.checkBuilt`): a plan whose later step enables what the action doesn't need is refused before its first
+    /// step goes out.
+    public func checkTrustlines(_ envelope: TransactionEnvelope, intent: Intent) throws {
+        for op in envelope.transaction.operations {
+            if case let .changeTrust(asset, limit) = op.body { try checkTrustline(asset, limit: limit, intent: intent) }
+        }
     }
 
     /// Who pays the step's fee, read from the transaction itself, never from the server's word

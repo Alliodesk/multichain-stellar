@@ -334,10 +334,10 @@ function withFee(t: Transaction, fee: number): Transaction {
   envelope.v1().tx().fee(fee);
   return new Transaction(envelope, PASS);
 }
-/** The same trustline change with another limit (stellar-sdk won't build a negative one). */
-function withLimit(t: Transaction, limit: bigint): Transaction {
+/** The same trustline change with another limit (stellar-sdk won't build a negative one); `index` is the changeTrust's. */
+function withLimit(t: Transaction, limit: bigint, index = 0): Transaction {
   const envelope = t.toEnvelope();
-  envelope.v1().tx().operations()[0].body().changeTrustOp().limit(xdr.Int64.fromString(limit.toString()));
+  envelope.v1().tx().operations()[index].body().changeTrustOp().limit(xdr.Int64.fromString(limit.toString()));
   return new Transaction(envelope, PASS);
 }
 const resources = (resourceFee: number, readWrite: xdr.LedgerKey[] = []) => new SorobanDataBuilder().setResourceFee(resourceFee).setReadWrite(readWrite).build();
@@ -484,6 +484,9 @@ const syn: Synthetic[] = [
   ["trust undeclared asset", tx([Operation.changeTrust({ asset: new Asset("EVIL", sponsor) })]), trustIntent],
   ["trust removed", tx([Operation.changeTrust({ asset: USDC_ASSET, limit: "0" })]), trustIntent],
   ["trust with a negative limit", withLimit(tx([Operation.changeTrust({ asset: USDC_ASSET })]), -1n), trustIntent],
+  ["trust with a limit below the maximum", tx([Operation.changeTrust({ asset: USDC_ASSET, limit: "1000" })]), trustIntent],
+  ["trust one stroop below the maximum", withLimit(tx([Operation.changeTrust({ asset: USDC_ASSET })]), 9_223_372_036_854_775_806n), trustIntent],
+  ["setup trust with a limit below the maximum", withLimit(withFee(tx(sponsoredTrust(USDC_ASSET)), 0), 1n, 1), sponsoredTrustIntent, { ...SETUP, enables: [USDC] }],
 
   // Which asset a trustline may enable: the one the phone's form implies (a swap's bought token, an Earn withdrawal's
   // asset, the token the user chose to enable), never one the server added; none for a send.
@@ -497,7 +500,31 @@ const syn: Synthetic[] = [
     { enables: [USDC] },
   ],
   ["setup trust of the asset the setup needs", withFee(tx(sponsoredTrust(USDC_ASSET)), 0), sponsoredTrustIntent, { ...SETUP, enables: [USDC] }],
+  // The setup is bound to the one asset the build pins for it (the network's USDC): another USDC-coded classic, or any
+  // other asset, is refused, though the sandwich is exact and the intent names it.
+  [
+    "setup trust of an asset the setup doesn't need",
+    withFee(tx(sponsoredTrust(new Asset("USDC", third))), 0),
+    { ...sponsoredTrustIntent, trust: [`USDC:${third}`] },
+    { ...SETUP, enables: [USDC] },
+  ],
+  [
+    "setup trust with its changeTrust outside the sandwich",
+    withFee(tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), Operation.endSponsoringFutureReserves({ source: user }), Operation.changeTrust({ asset: USDC_ASSET, source: user })]), 0),
+    sponsoredTrustIntent,
+    { ...SETUP, enables: [USDC] },
+  ],
   ["activation of an asset the setup doesn't need", tx(activateOps(), { source: sponsor }), activateIntent, { enables: [] }],
+  // Under a binding, the bound asset too must be at the maximum limit, every changeTrust must be bound, and nothing is
+  // removed.
+  ["trust of the bound asset below the maximum", tx([Operation.changeTrust({ asset: USDC_ASSET, limit: "1000" })]), trustIntent, { ...USER, enables: [USDC] }],
+  [
+    "trust of a bound and an unbound asset in one transaction",
+    tx([Operation.changeTrust({ asset: USDC_ASSET }), Operation.changeTrust({ asset: new Asset("SPAM", third) })]),
+    { ...trustIntent, trust: [USDC_SPEC, `SPAM:${third}`] },
+    { ...USER, enables: [USDC] },
+  ],
+  ["removal of the bound asset's trustline", tx([Operation.changeTrust({ asset: USDC_ASSET, limit: "0" })]), trustIntent, { ...USER, enables: [USDC] }],
 
   // Destinations and memos (§5.2).
   ["payment to another destination", tx([pay("5", third)]), payIntent("50000000")],
