@@ -220,6 +220,8 @@ public struct TxVerifier {
     static let restoreOnly = "A restore may only bring back archived data."
     /// A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee.
     static let trustNotNeeded = "The transaction enables a token this action doesn't need."
+    /// A fee of 0 on a trustline that isn't exactly the sponsor's sandwich around one changeTrust (`feePayer`).
+    static let setupShape = "A setup trustline must be the sponsor's sandwich around one changeTrust."
 
     public init(
         user: String,
@@ -354,16 +356,28 @@ public struct TxVerifier {
         let tx = envelope.transaction
         if tx.source == pinned.sponsor, intent?.kind == "activate" { return .dyorHQ(.setup) }
         if tx.fee == 0 {
-            let sponsorsReserve = tx.operations.contains { op in
-                guard op.source == pinned.sponsor, case .beginSponsoringFutureReserves = op.body else { return false }
-                return true
+            if intent?.kind == "trust" {
+                guard isSetupTrustline(tx, intent: intent) else { throw fail(Self.setupShape) }
+                return .dyorHQ(.setup)
             }
-            if intent?.kind == "trust", sponsorsReserve { return .dyorHQ(.setup) }
             if intent?.kind == "swap" { return .dyorHQ(.starterSwap) }
             throw fail("DyorHQ pays the network fee only of an account's setup and a starter swap.")
         }
         guard flaggedPayer != "sponsor" else { throw fail("The sponsored step's own network fee is not zero.") }
         return .user
+    }
+
+    /// A setup trustline exactly (docs/DESIGN-stellar-native.md §2.3): the pinned sponsor's beginSponsoringFutureReserves
+    /// for the transaction's own account, that account's changeTrust of the one asset the intent names, and its
+    /// endSponsoringFutureReserves, in that order and nothing else. Any other shape could hold the user's reserve while
+    /// the review says DyorHQ pays.
+    private func isSetupTrustline(_ tx: Transaction, intent: Intent?) -> Bool {
+        let ops = tx.operations
+        guard ops.count == 3, let trust = intent?.trust, trust.count == 1 else { return false }
+        guard ops[0].source == pinned.sponsor, case let .beginSponsoringFutureReserves(sponsored) = ops[0].body, sponsored == tx.source else { return false }
+        guard (ops[1].source ?? tx.source) == tx.source, case let .changeTrust(asset, _) = ops[1].body, asset.spec == trust[0] else { return false }
+        guard (ops[2].source ?? tx.source) == tx.source, case .endSponsoringFutureReserves = ops[2].body else { return false }
+        return true
     }
 
     /// The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. A fee of 0

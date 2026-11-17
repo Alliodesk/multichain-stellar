@@ -310,6 +310,9 @@ final class VerifierVectorTests: XCTestCase {
             "starter swap that declares a fee", "starter swap with a resource fee above the cap",
             "a fee of 0 the server calls the user's", "a swap with a fee of 0 the server calls the user's",
             "a trustline with a fee of 0 and no sponsor", "setup flag on a user's transaction",
+            "setup trust in the wrong order", "setup trust with two trustlines", "setup trust with no trustline",
+            "setup trust with an extra operation", "setup trust of another asset than the intent names",
+            "trust of the asset the action needs", "trust of another asset than the action needs", "trust in an action that needs none",
         ] {
             XCTAssertTrue(names.contains(name), name)
         }

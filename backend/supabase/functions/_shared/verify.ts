@@ -177,6 +177,8 @@ const SOROBAN_ALONE = "a contract call must be the transaction's only operation"
 const RESTORE_ONLY = "a restore may only bring back archived data";
 /** A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee. */
 const TRUST_NOT_NEEDED = "the transaction enables a token this action doesn't need";
+/** A fee of 0 on a trustline that isn't exactly the sponsor's sandwich around one changeTrust (verifyFeePayer). */
+const SETUP_SHAPE = "a setup trustline must be the sponsor's sandwich around one changeTrust";
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 
 // Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs,
@@ -972,6 +974,24 @@ export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, 
  *  sponsor's sandwich around the user's changeTrust: "setup") or a starter swap ("starter_swap"). The user pays every
  *  other step, at the fee it declares (checkFees caps it). A fee of 0 on any other step is refused (DyorHQ pays for
  *  nothing else), and so is a step the server marks as sponsored that declares a fee of the user's own. */
+/** A setup trustline exactly (DESIGN-stellar-native §2.3): the pinned sponsor's beginSponsoringFutureReserves for the
+ *  transaction's own account, that account's changeTrust of the one asset the intent names, and its
+ *  endSponsoringFutureReserves, in that order and nothing else. Any other shape could hold the user's reserve while the
+ *  review says DyorHQ pays. TxVerifier.isSetupTrustline is the same rule. */
+function isSetupTrustline(tx: Transaction, intent: Intent, sponsor: string): boolean {
+  const ops = tx.operations as any[];
+  const trust = intent.trust ?? [];
+  if (ops.length !== 3 || trust.length !== 1) return false;
+  const own = tx.source;
+  const [begin, change, end] = ops;
+  if (begin.type !== "beginSponsoringFutureReserves" || begin.source !== sponsor || begin.sponsoredId !== own) return false;
+  if (change.type !== "changeTrust" || (change.source ?? own) !== own) return false;
+  const line = change.line as Asset;
+  const spec = line.isNative() ? "native" : `${line.getCode()}:${line.getIssuer()}`;
+  if (spec !== trust[0]) return false;
+  return end.type === "endSponsoringFutureReserves" && (end.source ?? own) === own;
+}
+
 export function verifyFeePayer(
   tx: Transaction,
   intent: Intent | undefined,
@@ -980,8 +1000,10 @@ export function verifyFeePayer(
 ): "user" | "setup" | "starter_swap" {
   if (tx.source === ctx.sponsor && intent?.kind === "activate") return "setup";
   if (BigInt(tx.fee) === 0n) {
-    const sponsorsReserve = (tx.operations as any[]).some((op) => op.source === ctx.sponsor && op.type === "beginSponsoringFutureReserves");
-    if (intent?.kind === "trust" && sponsorsReserve) return "setup";
+    if (intent?.kind === "trust") {
+      if (!isSetupTrustline(tx, intent, ctx.sponsor)) fail(SETUP_SHAPE);
+      return "setup";
+    }
     if (intent?.kind === "swap") return "starter_swap";
     fail("DyorHQ pays the network fee only of an account's setup and a starter swap");
   }

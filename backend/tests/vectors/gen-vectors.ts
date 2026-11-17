@@ -637,6 +637,37 @@ const syn: Synthetic[] = [
   ["a fee of 0 the server calls the user's", withFee(tx([pay("1")]), 0), payIntent("10000000"), USER],
   ["a swap with a fee of 0 the server calls the user's", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 0), swapIntent(100n), USER],
   ["a trustline with a fee of 0 and no sponsor", withFee(tx([Operation.changeTrust({ asset: USDC_ASSET })]), 0), trustIntent, SETUP],
+  // A setup trustline is exactly the sponsor's sandwich around one changeTrust (DESIGN-stellar-native §2.3).
+  [
+    "setup trust in the wrong order",
+    withFee(tx([Operation.changeTrust({ asset: USDC_ASSET, source: user }), Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), Operation.endSponsoringFutureReserves({ source: user })]), 0),
+    sponsoredTrustIntent,
+    SETUP,
+  ],
+  [
+    "setup trust with two trustlines",
+    withFee(tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), Operation.changeTrust({ asset: USDC_ASSET, source: user }), Operation.changeTrust({ asset: new Asset("EURC", third), source: user }), Operation.endSponsoringFutureReserves({ source: user })]), 0),
+    { ...sponsoredTrustIntent, trust: [USDC_SPEC, `EURC:${third}`] },
+    SETUP,
+  ],
+  [
+    "setup trust with no trustline",
+    withFee(tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), Operation.endSponsoringFutureReserves({ source: user })]), 0),
+    sponsoredTrustIntent,
+    SETUP,
+  ],
+  [
+    "setup trust with an extra operation",
+    withFee(tx([...sponsoredTrust(USDC_ASSET), Operation.payment({ destination: friend, asset: Asset.native(), amount: "1" })]), 0),
+    { ...sponsoredTrustIntent, ops: [...sponsoredTrustIntent.ops!, "payment"], to: friend, spend: { [XLM]: "10000000" } },
+    SETUP,
+  ],
+  [
+    "setup trust of another asset than the intent names",
+    withFee(tx(sponsoredTrust(new Asset("EURC", third))), 0),
+    { ...sponsoredTrustIntent, trust: [USDC_SPEC, `EURC:${third}`] },
+    SETUP,
+  ],
   ["setup flag on a user's transaction", tx([pay("1")]), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
   ["setup flag on a user's transaction with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
 ];

@@ -110,7 +110,8 @@ final class PlanFeesTests: XCTestCase {
             .changeTrust(code: "USDC", issuer: usdc),
             .endSponsoring(source: user),
         ])
-        let trust = Intent(kind: "trust", summary: "", spend: [:], ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"])
+        let trust = Intent(kind: "trust", summary: "", spend: [:], ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"],
+                           trust: ["USDC:\(usdc)"])
         // (c) A starter swap the server hasn't built and says DyorHQ's fee-bump pays: confirmed at 0, whatever ceiling it
         // names.
         let plan = TestPlan.view([

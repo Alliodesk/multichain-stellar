@@ -9514,7 +9514,7 @@
    "outflow": {},
    "step": {
     "ok": false,
-    "reason": "DyorHQ pays the network fee only of an account's setup and a starter swap"
+    "reason": "a setup trustline must be the sponsor's sandwich around one changeTrust"
    }
   },
   "decoded": {
@@ -9524,6 +9524,500 @@
    "maxTime": 1800000300,
    "ops": [
     "changeTrust"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "setup trust in the wrong order",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "enables": null,
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": false,
+    "reason": "a setup trustline must be the sponsor's sandwich around one changeTrust"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "changeTrust",
+    "beginSponsoringFutureReserves",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "setup trust with two trustlines",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAQAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAUVVUkMAAAAA/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hh//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "EURC:GD6ROJBYLKQMOW3E7N4M2YBPUHMZD7PL65VRHRMO24BOVSBV5H3BQRSL"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "enables": null,
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": false,
+    "reason": "a setup trustline must be the sponsor's sandwich around one changeTrust"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "setup trust with no trustline",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAIAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "enables": null,
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": false,
+    "reason": "a setup trustline must be the sponsor's sandwich around one changeTrust"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "setup trust with an extra operation",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAQAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAEAAAAAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8oAAAAAAAAAAACYloAAAAAAAAAAAA==",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves",
+    "payment"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ],
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "enables": null,
+  "expect": {
+   "ok": true,
+   "outflow": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "10000000"
+   },
+   "step": {
+    "ok": false,
+    "reason": "a setup trustline must be the sponsor's sandwich around one changeTrust"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves",
+    "payment"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "setup trust of another asset than the intent names",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAUVVUkMAAAAA/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hh//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+    "EURC:GD6ROJBYLKQMOW3E7N4M2YBPUHMZD7PL65VRHRMO24BOVSBV5H3BQRSL"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "enables": null,
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": false,
+    "reason": "a setup trustline must be the sponsor's sandwich around one changeTrust"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
    ],
    "resourceFee": null,
    "memo": null,

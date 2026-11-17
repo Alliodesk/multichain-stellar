@@ -133,7 +133,18 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
   assertEquals(byName.get("a swap with a fee of 0 the server calls the user's")?.step, { ok: true, payer: "starter_swap" });
   assertEquals(byName.get("a payment with a fee of 0")?.step, { ok: false, reason: only });
   assertEquals(byName.get("a fee of 0 the server calls the user's")?.step, { ok: false, reason: only });
-  assertEquals(byName.get("a trustline with a fee of 0 and no sponsor")?.step, { ok: false, reason: only });
+  // A setup trustline is exactly the sponsor's sandwich around one changeTrust: any other shape is refused.
+  const shape = "a setup trustline must be the sponsor's sandwich around one changeTrust";
+  for (const name of [
+    "a trustline with a fee of 0 and no sponsor",
+    "setup trust in the wrong order",
+    "setup trust with two trustlines",
+    "setup trust with no trustline",
+    "setup trust with an extra operation",
+    "setup trust of another asset than the intent names",
+  ]) {
+    assertEquals(byName.get(name)?.step, { ok: false, reason: shape }, name);
+  }
   assertEquals(byName.get("sponsored step that declares a fee")?.step, { ok: false, reason: notZero });
   assertEquals(byName.get("sponsored step that declares one stroop")?.step, { ok: false, reason: notZero });
   assertEquals(byName.get("starter swap that declares a fee")?.step, { ok: false, reason: notZero });
