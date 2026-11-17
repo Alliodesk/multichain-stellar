@@ -698,10 +698,9 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 
 | Status, code | When | App copy |
 |---|---|---|
-| 409 `not_enough_xlm_for_fee` | the fee is above spendable XLM; also `tx_insufficient_balance` / `tx_insufficient_fee` at submit | Not enough XLM for the network fee. |
+| 409 `not_enough_xlm_for_fee` | the fees are above spendable XLM (`detail: {need, spendable}`, and `action`, the plan's kind); also `tx_insufficient_balance` / `tx_insufficient_fee` at submit | Not enough XLM for the network fee. Swap some of what you hold for XLM first. (For a swap, `action` "swap": Not enough XLM for this swap's network fee. Add XLM to your account first.) |
 | 409 `not_enough_xlm_for_reserve` | a new trustline's 0.5 XLM doesn't fit; `op_low_reserve`, `CHANGE_TRUST_LOW_RESERVE` | Not enough XLM for Stellar's minimum balance. |
 | 409 `not_enough_xlm` | amount + fee + reserve > spendable; `op_underfunded` (native) | Not enough XLM. %@ XLM stays in your account. |
-| 409 `not_enough_xlm_for_fee` (phone) | | Not enough XLM for the network fee. Swap some of what you hold for XLM first. (For a swap, `detail.action` "swap": Not enough XLM for this swap's network fee. Add XLM to your account first.) |
 | 422 `fee_too_high` | a fee above its fee class's ceiling, or above the ceiling the plan advertised for the step, because of the bid; or a bid above `maxInclusionPerOp` (`detail: {fee, max}`), before anything is stored or signed | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
 | 422 `fee_above_ceiling` | the step's own resource fee above its fee class's ceiling, or above the ceiling the plan advertised for it (`detail: {fee, max}`): its size, not the network's rate, so trying again won't help | Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent. |
 | 429 `sponsor_limit` | a daily, IP or attempt cap on DyorHQ's setup | DyorHQ's free setup is busy today. Try again tomorrow. |

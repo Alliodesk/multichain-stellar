@@ -452,9 +452,7 @@ function sponsoredByDyorHQ(acct: ClassicAccount): number {
   return (acct.accountSponsor === sp ? 2 : 0) + acct.balances.filter((b) => b.sponsor === sp).length + acct.signerSponsors.filter((s) => s === sp).length;
 }
 
-/** The starter swap's state on the add-funds card (DESIGN-stellar-native §2.4): only on mainnet; `used` once it is
- *  reserved, sent or done; `available` while the account has too little XLM to spend. */
-/** Whether the account's one starter swap is there to take, from DyorHQ's sponsorship record: "used" once one was
+/** The starter swap's state on the add-funds card (DESIGN-stellar-native §2.4). Whether the account's one starter swap is there to take, from DyorHQ's sponsorship record: "used" once one was
  *  reserved, sent or paid; "unavailable" where none is offered, the account holds enough XLM, or a limit refuses it now
  *  (its attempts, the day's count or the sponsor's ceiling); "available" otherwise. */
 async function starterSwapState(address: string, spendable: bigint | null, ip: string | null): Promise<FirstFunding["starterSwap"]> {

@@ -754,10 +754,6 @@ const RULES_BY_ROLE: Record<string, Record<string, CallRule>> = {
   lpLocker: LOCKER_RULES,
 };
 
-/** The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation, so a user
- *  never pays more than the network's normal fee. A fee of 0 is a step DyorHQ pays (a setup trustline, a starter swap:
- *  verifyFeePayer says which, DESIGN-stellar-native §2.4): the network takes it only inside a fee-bump, whose source
- *  pays, so it can't cost its signer anything; the resource fee its payer is asked for still fits the cap. */
 /** The fee caps: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; a user-paid
  *  step declares at most its fee class's ceiling (`cls`), its resource fee at most that class's, and an inclusion bid of
  *  at most maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
@@ -1067,12 +1063,6 @@ export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, 
   return by !== null && v2!.launchpad !== "" && by === v2!.launchpad ? hash : null;
 }
 
-/** Who pays a step's network fee, read from the transaction itself, never from the server's word
- *  (DESIGN-stellar-native §2.4). DyorHQ pays an activation whose source is the sponsor ("setup"), and a transaction
- *  whose own fee is 0, which the network takes only inside a fee-bump that pays for it: only a setup trustline (the
- *  sponsor's sandwich around the user's changeTrust: "setup") or a starter swap ("starter_swap"). The user pays every
- *  other step, at the fee it declares (checkFees caps it). A fee of 0 on any other step is refused (DyorHQ pays for
- *  nothing else), and so is a step the server marks as sponsored that declares a fee of the user's own. */
 /** A setup trustline exactly (DESIGN-stellar-native §2.3): the pinned sponsor's beginSponsoringFutureReserves for the
  *  transaction's own account, that account's changeTrust of the one asset the intent names, and its
  *  endSponsoringFutureReserves, in that order and nothing else. Any other shape could hold the user's reserve while the
@@ -1091,6 +1081,12 @@ function isSetupTrustline(tx: Transaction, intent: Intent, sponsor: string): boo
   return end.type === "endSponsoringFutureReserves" && (end.source ?? own) === own;
 }
 
+/** Who pays a step's network fee, read from the transaction itself, never from the server's word
+ *  (DESIGN-stellar-native §2.4). DyorHQ pays an activation whose source is the sponsor ("setup"), and a transaction
+ *  whose own fee is 0, which the network takes only inside a fee-bump that pays for it: only a setup trustline (the
+ *  sponsor's sandwich around the user's changeTrust: "setup") or a starter swap ("starter_swap"). The user pays every
+ *  other step, at the fee it declares (checkFees caps it). A fee of 0 on any other step is refused (DyorHQ pays for
+ *  nothing else), and so is a step the server marks as sponsored that declares a fee of the user's own. */
 export function verifyFeePayer(
   tx: Transaction,
   intent: Intent | undefined,

@@ -88,8 +88,9 @@ export function horizon(net: NetworkConfig = env.network): Horizon.Server {
 }
 
 let sponsorKp: Keypair | null = null;
-/** Pays an account's setup, the reserves of its trustlines and every step's network fee (DESIGN-stellar-native §2.3,
- *  §2.4). */
+/** DyorHQ's sponsor: it pays an account's setup (the account with 0 XLM, its reserves and its setup trustline's) and,
+ *  on mainnet, one starter swap's fee-bump; users pay every other network fee (DESIGN-stellar-native §2.3, §2.4). On
+ *  testnet its key also runs the keepers. */
 export function sponsor(): Keypair {
   if (!sponsorKp) sponsorKp = Keypair.fromSecret(env.sponsorSecret);
   return sponsorKp;

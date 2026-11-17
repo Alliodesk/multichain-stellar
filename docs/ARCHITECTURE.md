@@ -125,7 +125,7 @@ sequenceDiagram
 ```
 
 A plan can have several steps (for example *enable USDC*, then *swap*: a Soroban transaction allows one operation,
-so a missing trustline is its own sponsored step). Steps run in order; a failed step stops the plan and reports what
+so a missing trustline is its own step, at the user's fee; only an account's setup trustline is DyorHQ's). Steps run in order; a failed step stops the plan and reports what
 was and wasn't sent, the same contract the Pro app's `TransactionRun` keeps.
 
 ### 3.2 Keys: one secret, two chains
@@ -184,7 +184,8 @@ OpenZeppelin `FungibleToken` with `Base` storage and the burnable extension, met
   `amount` of `token` from `from` straight to each `to`, in order. It never holds a balance. An empty list or an
   amount of zero or less fails the whole call: all of a batch is paid, or none of it.
 - The server builds one plan step per 50 payouts, what one transaction carries (`POST /v1/disperse`, at most 500
-  payouts). Every step is built with fee 0 and sent in the sponsor's fee bump, like every other step.
+  payouts). Each step is the user's, at the user's own fee within the Disperse class's ceiling, signed and sent as it
+  is.
 - The phone confirms the whole list once and signs a step only when its call is the pinned Disperse contract's
   `disperse`, its payouts are exactly the next slice of the confirmed list, and the transfers the user authorizes are
   those and nothing else (`PlanBindings.Destination.confirmedList`; `TxVerifier` and `_shared/verify.ts`, held equal by
@@ -232,7 +233,8 @@ Soroban archives any entry whose TTL runs out.
   10 days remain.
 - **User data:** users pay only for their own small entries (balances, a launch's curve), at 30 days.
 
-What a call costs on testnet, all paid by the sponsor:
+What a call costs on testnet, paid by the user (DyorHQ pays only an account's setup and, on mainnet, one starter
+swap):
 
 | Call | Fee |
 |---|---|
@@ -271,7 +273,7 @@ no access outside `lite`. Public data (launch lists) is still served only by the
 | `testers` | The allowlist | `address` (G…), `invite_id`, `label`, `created_at`, `revoked_at` |
 | `auth_nonces` | Sign-in challenges | `nonce`, `address`, `expires_at`, `used_at` |
 | `plans` | What the server built | `id`, `address`, `kind`, `steps` (jsonb: step id, built hash, xdr, intent), `expires_at` |
-| `tx_log` | Every sponsored submission | `hash`, `inner_hash`, `address`, `plan_id`, `step_id`, `kind`, `status`, `fee_charged`, `ledger`, `error` |
+| `tx_log` | Every submission, with who paid it (`fee_payer`: the user, the sponsor, or Friendbot) | `hash`, `inner_hash`, `address`, `plan_id`, `step_id`, `kind`, `status`, `fee_charged`, `ledger`, `error` |
 | `sponsorships` | What DyorHQ's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
 | `swap_quotes` | Quotes the build step redeems | `id`, `address`, `request`, `best`, `alternatives`, `expires_at` |
 | `launches` | Indexed launches + curve state | `token`, `creator`, `name`, `symbol`, `uri`, `quote`, reserves, `completed`, `graduated`, `pair`, `last_price`, `volume`, `trades` |
@@ -296,7 +298,7 @@ active tester. Rate limits per address and per IP.
 | GET | `/config` | Network, passphrase, RPC/Horizon URLs, asset registry, contract IDs, feature flags |
 | GET | `/account` | Exists?, balances (classic + Soroban tokens), sponsored reserves |
 | POST | `/account/activate` | A plan for DyorHQ's setup on every network: a sponsored account (0 XLM) with USDC, one signature; for an account that already exists, a sponsored USDC trustline. Testnet's test XLM is the first task (`/account/faucet`) |
-| POST | `/account/trust` | `{asset}` → plan: sponsored trustline |
+| POST | `/account/trust` | `{asset}` → plan: a trustline at the user's fee, its reserve on the user's balance |
 | POST | `/account/faucet` | Testnet only: 10,000 test XLM, once a day |
 | POST | `/send` | `{asset, to, amount, memo?, memoType?}` → plan (classic payment, account creation, or Soroban token transfer) |
 | POST | `/plans/{plan}/steps/{step}/build` | Builds a later step once the previous one confirmed (fresh sequence and simulation) |
@@ -316,12 +318,12 @@ active tester. Rate limits per address and per IP.
 | POST | `/disperse` | `{asset, payouts: [{to, amount}]}` → plan, one step per 50 payouts |
 | POST | `/bridge/quote` | `{direction, amount}` → route (CCTP testnet / 1Click mainnet), fee, time |
 | POST | `/bridge/start` | Monad → Stellar: EVM steps for the account's Monad wallet to sign. Stellar → Monad: a plan (approve, then `deposit_for_burn`) |
-| POST | `/bridge/{id}/source` | `{txHash}`: the burn's hash (Iris indexes Stellar burns by the fee-bump hash) |
+| POST | `/bridge/{id}/source` | `{txHash}`: the burn's hash (the user's own transaction, the one Iris indexes) |
 | POST | `/bridge/{id}/claimed` | `{txHash}`: the Monad claim was sent |
 | GET | `/bridge/{id}` | Status. Monad → Stellar: the API relays `mint_and_forward`. Stellar → Monad: a `receiveMessage` claim step |
 | GET | `/cash/anchors` | SEP-24 anchors for the network and country |
 | POST | `/cash/track` | `{anchor, kind, anchorTxId}` → recorded for Activity |
-| GET | `/activity` | Merged: sponsored txs, curve trades, collects, bridges, anchor transfers |
+| GET | `/activity` | Merged: the account's transactions (user-paid and DyorHQ's), curve trades, collects, bridges, anchor transfers |
 | GET | `/prices` | Reference USD prices (mainnet XLM/USDC book), curve prices for launches |
 
 ## 6. iOS
