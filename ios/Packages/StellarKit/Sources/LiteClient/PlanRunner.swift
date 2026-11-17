@@ -351,6 +351,7 @@ public struct PlanRunner: Sendable {
         // A plan with nothing to sign is never reported as sent.
         guard !plan.steps.isEmpty else { throw Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
         var spent: [String: Int64] = [:]
+        var userFees: Int64 = 0
         var results: [TxStatus] = []
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         for (index, reviewed) in plan.steps.enumerated() {
@@ -391,6 +392,9 @@ public struct PlanRunner: Sendable {
                   confirmed.payer == .user || checked.payer == confirmed.payer else {
                 throw Failure.feeAboveConfirmed(step: step.label)
             }
+            // One approval signs the whole plan: its user-paid fees together stay within the pinned plan total.
+            if checked.payer == .user { userFees += checked.maxFee }
+            guard userFees <= pinned.feePolicy.planMaxFee else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
             for (asset, amount) in outflow {
                 spent[asset, default: 0] += amount
                 guard let cap = limits[asset], spent[asset]! <= cap else { throw Failure.overLimit(asset: asset) }

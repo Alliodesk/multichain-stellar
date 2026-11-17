@@ -132,8 +132,8 @@ step: an action is one tap, and a plan of one or two transactions is approved on
 | Piece | Rule |
 |---|---|
 | `plans.ts` `payerOf` | The sponsor for the setup (`activate`, and the setup trustline of an account that already exists: reason `setup`) and the mainnet starter swap (`starter_swap`); the user for every other step |
-| A user step's fee | The simulation's resource fee plus an inclusion bid: the p90 of recent ledgers' bids, between 100 and half of `maxInclusionPerOp` (`fees.ts`) |
-| The ceiling | `FeePolicy.maxFee` (3 XLM a transaction) and `maxInclusionPerOp` (0.02 XLM an operation), pinned in the app. The server refuses to build above them, and both verifiers refuse to sign above them |
+| A user step's fee | The simulation's resource fee plus an inclusion bid: the network's p90 of recent ledgers' bids, at least 100, refused above `maxInclusionPerOp` (`fees.ts`). A later step is held to the ceiling the plan advertised for it (its estimate and half again) |
+| The ceiling | Per fee class, read from what the transaction calls, and per plan (the fee ceilings below), pinned in the app. The server refuses to build above them (422 `fee_too_high`), and both verifiers refuse to sign above them |
 | A sponsored step | Declares fee 0, and `submitStep` wraps it in the sponsor's fee-bump after reserving the sponsorship. A transaction with fee 0 is valid only inside a fee-bump, so an unwrapped copy can never charge the user |
 | `TxVerifier`, `verify.ts` | Fee 0 only for a setup trustline (the sponsor's sandwich) or the starter swap; a step marked as DyorHQ's with a fee, or fee 0 anywhere else, is refused. "Paid by DyorHQ" is shown from what the phone decoded, never from the server's word |
 | Limits (`lite.reserve_sponsorship`) | Kinds `activate` and `starter`: once per address, per-IP and daily counts, and the sponsor's daily ceiling. The `fee` kind and its per-address daily limits are gone (migration 16) |
@@ -142,6 +142,41 @@ step: an action is one tap, and a plan of one or two transactions is approved on
 | Trustlines | A trustline holds the user's reserve and costs a fee, so a step may enable only an asset the phone's own form implies: the token a swap buys, an Earn withdrawal's asset, the token chosen in Add token; a send enables nothing (`PlanBindings.enabling`, `TxVerifier.enables`, `verify.ts` `enables`, shared vectors). The setup's trustline is DyorHQ's and unbound |
 | Approval | One Face ID per action, for every account whatever App Lock says (App Lock governs opening the app): `PlanApproval` signs each step of one plan once and lets the key go at the last signature, with nothing kept between actions (§2.1). A phone with no passcode signs on the user's Confirm, and `approvalAuthenticates` tells the screens to show the review |
 | Confirmation | Shown only when something is unusual: a high price impact, an unverified or look-alike token, an amount above a limit |
+
+#### Fee ceilings (testnet, measured 2026-11-17; proposed to the owner)
+
+A user-paid transaction declares at most its fee class's ceiling. The class is read from what the transaction calls, by
+the called contract's pinned role, never from the server's step kind (`TxVerifier.feeClass`, `verify.ts feeClassOf`).
+Each ceiling's resource fee is max(k × the p90 of what DyorHQ's own such steps declared since protocol 30, the
+simulated legitimate worst case × headroom), with k = 2 and headroom = 2, rounded up. Its fee is that plus one
+operation's inclusion cap. One plan's user-paid steps may declare at most `planMaxFee` together, so one approval can't
+sign ten transactions at the largest ceiling. `PlanFees` and `PlanRunner` refuse above it, and the server refuses to
+build above any ceiling (422 `fee_too_high`, before anyone signs).
+
+| Class | What it calls | Simulated (stroops of resource fee) | History (resource fee) | Ceiling: resource fee / fee |
+|---|---|---|---|---|
+| classic | no contract | the fee is 100 per operation | charged 100 per operation | 0 / 20,000 |
+| token | a SAC or SEP-41 token | approve 62,774; a transfer that restores an archived balance 904,620 (recorded 2026-10-15) | transfer n 359, p90 223,524; approve n 1,108, p90 11,043 | 1,000,000 / 1,010,000 |
+| swap | the Soroswap router | one hop 74,806 (testnet's routes are one hop) | one hop n 190, p90 222,893, max 791,678 | 1,000,000 / 1,010,000 |
+| aquarius | the Aquarius router | not routed on testnet today | n 233, p90 1,866,509 | 4,000,000 / 4,010,000 |
+| earn | a Blend pool | first deposit 719,342; later deposit 139,180; withdrawal 70,157 | deposit n 66, p90 569,804 | 1,500,000 / 1,510,000 |
+| launch | launchpad v2, lp-locker | create 2,491,277; graduation 2,729,216; buy 451,607; refund 336,731 | since protocol 30: launches 2,159,066, graduations 2,205,784 (October's, before protocol 30, ~16M, not used) | 5,500,000 / 5,510,000 |
+| disperse | Disperse | — | 50 payouts n 13 (2026-11-15 → 17), max 288,202 | 1,000,000 / 1,010,000 |
+| bridge | CCTP's token messenger | burn 79,928 | direct burns n 94, p90 26,147, max 157,582 | 200,000 / 210,000 |
+| restore | restoreFootprint | — | n 1, 220,277 | 1,000,000 / 1,010,000 |
+
+- **Inclusion:** getFeeStats sampled every 60 s (43 samples, 11:06–11:49 UTC): Soroban and classic p90 100, p99 200.
+  `maxInclusionPerOp` 10,000 (50 × p99). The history (33,224 testnet transactions, 2026-10-13 → 11-17) was charged 100
+  per operation throughout. The server bids the network's p90, never capped below it, and refuses above the cap; a
+  failed fee read keeps the last bid read, and with none it builds nothing (502 `rpc_unavailable`).
+- **Totals:** `maxFee` 6,000,000 (the largest ceiling, with room for the sponsor's setup); `planMaxFee` 12,000,000 (a
+  500-payout dispersal's ten batches at their measured fee, with headroom).
+- **Sources:** the simulations are this branch's e2e journeys on local stacks (testnet and testnet-qa) and their built
+  steps; the history is the sponsor's Horizon record, Stellar Expert's record of DyorHQ's contracts, and RPC events over
+  its 7-day window for other users of the same contracts. Few samples for restores and multi-hop swaps: both ceilings
+  lean on headroom.
+- **Mainnet:** to be measured on mainnet before release. Its values are testnet's, copied; mainnet is on protocol 29
+  until its protocol-30 vote (2026-11-23), and its surge pricing differs.
 
 - **What the sponsor pays** is bounded: only setup and starter steps of plans this server built for a signed-in
   account (the hash must match), once per address, under the sponsor's own daily ceiling.

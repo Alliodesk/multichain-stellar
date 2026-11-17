@@ -11,7 +11,10 @@ final class PlanRunnerTests: XCTestCase {
     private let user = try! StellarSigner(seed: [UInt8](repeating: 7, count: 32))
     private let friend = try! StellarSigner(seed: [UInt8](repeating: 8, count: 32)).address
     private let sponsor = try! StellarSigner(seed: [UInt8](repeating: 9, count: 32)).address
-    private var pinned: PinnedContracts { PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:]) }
+    /// Pins with a 3 XLM cap and no class ceilings: these tests are about the run, not testnet's figures.
+    private var pinned: PinnedContracts {
+        PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000))
+    }
     private var xlm: String { AssetContract.id(.native, network: .testnet) }
 
     private func send(_ stroops: Int64, fee: UInt32, payments: Int = 1) -> (xdr: String, intent: Intent) {
@@ -692,13 +695,20 @@ enum TestTransaction {
 enum SharedVectors {
     struct Vector: Decodable {
         struct Expect: Decodable { let ok: Bool; let reason: String? }
-        struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String }
+        struct Fees: Decodable {
+            struct Cap: Decodable { let maxFee: String; let maxResourceFee: String }
+            let maxFee: String
+            let maxInclusionPerOp: String
+            let userCaps: [String: Cap]?
+        }
         let name: String
         let envelope: String
         let intent: Intent
         let user: String
         let sponsor: String
         let allowed: [String]
+        /// The pinned contracts by role, which decide a transaction's fee class.
+        let roles: [String: [String]]
         let launchTokens: [String]
         let launchTokenWasmHash: String
         let monadDomain: UInt32
@@ -709,8 +719,18 @@ enum SharedVectors {
         let expect: Expect
 
         var pinned: PinnedContracts {
-            let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!)
-            var roles = ["all": allowed]
+            var caps: [FeeClass: FeeCap] = [:]
+            for (name, cap) in feePolicy.userCaps ?? [:] {
+                if let feeClass = FeeClass(rawValue: name), let maxFee = Int64(cap.maxFee), let maxResourceFee = Int64(cap.maxResourceFee) {
+                    caps[feeClass] = FeeCap(maxFee: maxFee, maxResourceFee: maxResourceFee)
+                }
+            }
+            let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps)
+            // The roles name each pinned contract's fee class; the contracts pinned are the vector's own.
+            let pinnedHere = Set(allowed)
+            var roles = self.roles.mapValues { $0.filter(pinnedHere.contains) }
+            roles["disperse"] = nil
+            roles["all"] = allowed
             if let disperse { roles["disperse"] = [disperse] }
             return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)
         }

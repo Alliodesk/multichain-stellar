@@ -10,7 +10,10 @@ final class PlanFeesTests: XCTestCase {
     private let user = try! StellarSigner(seed: [UInt8](repeating: 7, count: 32)).address
     private let friend = try! StellarSigner(seed: [UInt8](repeating: 8, count: 32)).address
     private let sponsor = try! StellarSigner(seed: [UInt8](repeating: 9, count: 32)).address
-    private var pinned: PinnedContracts { PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:]) }
+    /// Pins with a 3 XLM cap and no class ceilings: these tests are about how a plan is priced, not testnet's figures.
+    private var pinned: PinnedContracts {
+        PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000))
+    }
     private var xlm: String { AssetContract.id(.native, network: .testnet) }
 
     private func payment(fee: UInt32, payments: Int = 1, source: String? = nil) -> String {
@@ -25,9 +28,9 @@ final class PlanFeesTests: XCTestCase {
         let plan = try ApiFixtures.decode("plan", as: PlanView.self)
         let fees = try PlanFees(plan: plan, pinned: .testnet)
         XCTAssertEqual(fees.step("s1"), PlanFees.Step(id: "s1", stepKind: "trust", maxFee: 10_000, built: true, payer: .user, reserveDelta: 1))
-        XCTAssertEqual(fees.step("s2"), PlanFees.Step(id: "s2", stepKind: "swap_soroswap", maxFee: 500_000, built: false, payer: .user, reserveDelta: 0))
+        XCTAssertEqual(fees.step("s2"), PlanFees.Step(id: "s2", stepKind: "swap_soroswap", maxFee: 750_000, built: false, payer: .user, reserveDelta: 0))
         XCTAssertEqual(String(fees.userMax), plan.fees?.userMax)
-        XCTAssertEqual(fees.userMax, 510_000)
+        XCTAssertEqual(fees.userMax, 760_000)
         XCTAssertEqual(fees.newReserves, plan.fees?.newReserves)
         XCTAssertEqual(fees.unbuiltUserSteps, 1)
         XCTAssertFalse(fees.sponsorVerified)
@@ -150,6 +153,35 @@ final class PlanFeesTests: XCTestCase {
         XCTAssertEqual(own.unbuiltUserSteps, 1)
         XCTAssertEqual(own.newReserves, 1)
         XCTAssertFalse(PlanFees(steps: []).paidByDyorHQ)
+    }
+
+    func testAPlansUserFeesTogetherStayWithinThePinnedTotal() throws {
+        // Testnet's pins: 12,000,000 stroops for one plan's user-paid steps (one approval signs them all).
+        let total = PinnedContracts.testnet.feePolicy.planMaxFee
+        XCTAssertEqual(total, 12_000_000)
+        let fits = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "disperse", maxFee: "1000000") })
+        XCTAssertEqual(try PlanFees(plan: fits, pinned: .testnet).userMax, total)
+        let over = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "disperse", maxFee: $0 == 12 ? "1000001" : "1000000") })
+        XCTAssertThrowsError(try PlanFees(plan: over, pinned: .testnet)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Batch 1", reason: PlanFees.planAboveCap))
+        }
+    }
+
+    func testAnUnbuiltUserStepIsBoundByTheHighestClassCeiling() throws {
+        // Its class isn't known before it is built: the highest ceiling (launch's 5,510,000 on testnet) bounds it, and its
+        // transaction's own class bounds it once built.
+        XCTAssertEqual(PinnedContracts.testnet.feePolicy.maxUserFee, 5_510_000)
+        let at = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5510000")])
+        XCTAssertEqual(try PlanFees(plan: at, pinned: .testnet).maxFee("s1"), 5_510_000)
+        let over = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5510001")])
+        XCTAssertThrowsError(try PlanFees(plan: over, pinned: .testnet)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Launch", reason: "The network fee is above the limit."))
+        }
+        // A built classic payment above the classic ceiling (20,000), though far under the highest.
+        let classic = TestPlan.view([TestPlan.step("s1", "Send", xdr: payment(fee: 20_001, payments: 3), intent: paymentIntent)])
+        XCTAssertThrowsError(try PlanFees(plan: classic, pinned: .testnet)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Send", reason: "The network fee is above the limit."))
+        }
     }
 
     func testAStepMarkedAsSponsoredThatDeclaresAFeeIsRefused() {

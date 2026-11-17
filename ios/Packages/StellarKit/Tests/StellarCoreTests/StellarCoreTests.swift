@@ -25,7 +25,13 @@ private struct VerifierVector: Decodable {
         let memo: Memo?
         let to: String?
     }
-    struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String }
+    struct Fees: Decodable {
+        struct Cap: Decodable { let maxFee: String; let maxResourceFee: String }
+        let maxFee: String
+        let maxInclusionPerOp: String
+        /// A fee class's ceiling, by class name; absent: maxFee alone.
+        let userCaps: [String: Cap]?
+    }
     struct Step: Decodable { let feePayer: String?; let sponsorReason: String? }
     /// v2's pins as the vector carries them (gen-vectors.ts VectorV2).
     struct V2: Decodable {
@@ -47,6 +53,8 @@ private struct VerifierVector: Decodable {
     let user: String
     let sponsor: String
     let allowed: [String]
+    /// The pinned contracts by role, which decide a transaction's fee class.
+    let roles: [String: [String]]
     let launchTokens: [String]
     let launchTokenWasmHash: String
     let monadDomain: UInt32
@@ -65,8 +73,18 @@ private struct VerifierVector: Decodable {
     /// The pins the vector was judged with: its contracts, and v2's roles, runtime WASM hashes, durations and launch-fee
     /// bound as gen-pinned.ts writes them into PinnedContracts. `withV2: false` leaves v2 unpinned.
     func pinned(withV2: Bool = true) throws -> PinnedContracts {
-        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!)
-        var roles = ["all": allowed]
+        var caps: [FeeClass: FeeCap] = [:]
+        for (name, cap) in feePolicy.userCaps ?? [:] {
+            let feeClass = try XCTUnwrap(FeeClass(rawValue: name), "\(self.name): fee class \(name)")
+            caps[feeClass] = FeeCap(maxFee: try XCTUnwrap(Int64(cap.maxFee)), maxResourceFee: try XCTUnwrap(Int64(cap.maxResourceFee)))
+        }
+        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps)
+        // The roles name each pinned contract's fee class; the contracts pinned are the vector's own (`allowed`, its
+        // Disperse), as the server judged it.
+        let pinnedHere = Set(allowed)
+        var roles = self.roles.mapValues { $0.filter(pinnedHere.contains) }
+        roles["disperse"] = nil
+        roles["all"] = allowed
         if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
             return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)

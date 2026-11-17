@@ -29,6 +29,67 @@ export interface AssetInfo {
   listed?: boolean;
 }
 
+/** What a user-paid transaction calls, which decides its fee ceiling (docs/DESIGN-stellar-native.md §2.4): read from
+ *  the transaction itself, never from the server's step kind. TxVerifier's FeeClass is the same list. */
+export type FeeClass = "classic" | "token" | "swap" | "aquarius" | "earn" | "launch" | "disperse" | "bridge" | "restore";
+export const FEE_CLASSES: readonly FeeClass[] = ["classic", "token", "swap", "aquarius", "earn", "launch", "disperse", "bridge", "restore"];
+
+/** The fee class of a call to a contract of each pinned role (contractAllowlist). A call to any other contract the
+ *  verifier allows (a launch token, a contract made at runtime) is a token call. FeeClass.of(role:) is the same table. */
+export const ROLE_FEE_CLASS: Record<string, FeeClass> = {
+  soroswapRouter: "swap",
+  aquariusRouter: "aquarius",
+  blendPool: "earn",
+  launchpad: "launch",
+  launchpadV2: "launch",
+  lpLocker: "launch",
+  execSoroswap: "launch",
+  execAquarius: "launch",
+  disperse: "disperse",
+  cctpTokenMessenger: "bridge",
+  token: "token",
+};
+
+/** The fee class a step kind's transaction calls: an unbuilt step's, for its advertised ceiling, before its
+ *  transaction exists. Once built, the transaction itself decides (feeClassOf). */
+export function feeClassOfKind(kind: string): FeeClass {
+  if (kind === "payment_token" || kind === "token_approve") return "token";
+  if (kind === "swap_soroswap") return "swap";
+  if (kind === "swap_aquarius") return "aquarius";
+  if (kind.startsWith("blend_submit")) return "earn";
+  if (kind.startsWith("launch_")) return "launch";
+  if (kind === "disperse") return "disperse";
+  if (kind === "cctp_burn") return "bridge";
+  if (kind === "restore") return "restore";
+  return "classic";
+}
+
+/** A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares. */
+export interface FeeCap {
+  maxFee: bigint;
+  maxResourceFee: bigint;
+}
+
+/** Testnet's ceilings for a user-paid transaction, by what it calls, and one plan's total (DESIGN-stellar-native §2.4,
+ *  "Fee ceilings"): the resource fee at max(2 × the p90 of what DyorHQ's own such steps declared since protocol 30, the
+ *  simulated legitimate worst case × 2), the fee at that plus one operation's inclusion cap. Measured 2026-11-17 on
+ *  testnet; proposed to the owner. */
+const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
+  classic: { maxFee: 20_000n, maxResourceFee: 0n },
+  // A token transfer or a swap that restores an archived balance in the same transaction: 0.90 XLM declared, recorded.
+  token: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
+  swap: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
+  aquarius: { maxFee: 4_010_000n, maxResourceFee: 4_000_000n },
+  earn: { maxFee: 1_510_000n, maxResourceFee: 1_500_000n },
+  launch: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
+  disperse: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
+  bridge: { maxFee: 210_000n, maxResourceFee: 200_000n },
+  restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
+};
+/** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but
+ *  never ten steps at the largest class ceiling. */
+const TESTNET_PLAN_MAX_FEE = 12_000_000n;
+
 /** Network fees, in stroops (§4.2). The app pins maxFee, maxInclusionPerOp and starterInnerFeeMax too: a cap the
  *  server served couldn't bound the server. */
 export interface FeePolicy {
@@ -46,6 +107,11 @@ export interface FeePolicy {
   starterMinXlmOut: bigint;
   /** Spendable XLM below which the app shows the add-funds card. */
   fundingFloor: bigint;
+  /** A user-paid transaction's ceilings by what it calls (DESIGN-stellar-native §2.4): its whole fee and its resource
+   *  fee, near the legitimate worst case of that kind of call. Pinned in the app. */
+  userCaps: Record<FeeClass, FeeCap>;
+  /** The most one plan's user-paid steps may declare together: one approval signs them all. Pinned in the app. */
+  planMaxFee: bigint;
 }
 
 /** Rent upkeep by the keeper (§4.8b). */
@@ -175,16 +241,20 @@ export const TESTNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/testnet",
   activation: "sponsored",
   faucet: { amount: "10000" },
-  // Measured on testnet (§4.2): a launch 0.42 XLM, a keeper graduation 0.80, a first Blend deposit 0.30. The starter
-  // values apply only where a starter swap is sponsored (mainnet).
+  // Measured on testnet 2026-11-17 (DESIGN-stellar-native §2.4, "Fee ceilings"). The starter values apply only where a
+  // starter swap is sponsored (mainnet).
   feePolicy: {
-    maxFee: 30_000_000n,
-    maxInclusionPerOp: 200_000n,
+    // The most any transaction may declare: the largest class ceiling, with room for the sponsor's own setup.
+    maxFee: 6_000_000n,
+    // getFeeStats sampled 2026-11-17 (Soroban and classic inclusion p90 100, p99 200): 50 × p99.
+    maxInclusionPerOp: 10_000n,
     starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
     starterThreshold: 500_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
+    userCaps: TESTNET_USER_CAPS,
+    planMaxFee: TESTNET_PLAN_MAX_FEE,
   },
   ttlPolicy: { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 },
   limits: LIMITS,
@@ -268,15 +338,18 @@ export const MAINNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/public",
   activation: "sponsored",
   faucet: null,
-  // Testnet's values, copied: re-measure every one on mainnet before use (§4.2).
   feePolicy: {
-    maxFee: 30_000_000n,
-    maxInclusionPerOp: 200_000n,
+    // MEASURE ON MAINNET BEFORE RELEASE: testnet's ceilings, copied. Mainnet is on protocol 29 until its protocol-30
+    // vote (2026-11-23), and its surge pricing differs.
+    maxFee: 6_000_000n,
+    maxInclusionPerOp: 10_000n,
     starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
     starterThreshold: 500_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
+    userCaps: TESTNET_USER_CAPS,
+    planMaxFee: TESTNET_PLAN_MAX_FEE,
   },
   // Re-measure: mainnet rent is about 44 XLM a month for today's contracts.
   ttlPolicy: { thresholdDays: 30, extendToDays: 150, perRun: 400, idleDays: 90 },

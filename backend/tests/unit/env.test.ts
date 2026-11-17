@@ -7,7 +7,7 @@ import { setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 const { env } = await import("../../supabase/functions/_shared/env.ts");
-const { MAINNET, networkByName, TESTNET, withDeployment } = await import("../../supabase/functions/_shared/networks.ts");
+const { FEE_CLASSES, MAINNET, networkByName, TESTNET, withDeployment } = await import("../../supabase/functions/_shared/networks.ts");
 const { DEPLOYMENTS } = await import("../../supabase/functions/_shared/deployments/index.ts");
 
 const KEEPER = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(4) as any);
@@ -196,25 +196,35 @@ Deno.test("LITE_KEEPER: on unless set off", () => {
 
 Deno.test("the old fee knobs are gone: the cap is the network's maxFee, and nothing reads a per-user budget", () => {
   withEnv({ LITE_NETWORK: "testnet", LITE_MAX_FEE_PER_TX: "1", LITE_DAILY_FEE_BUDGET: "1" }, () => {
-    assertEquals(env.network.feePolicy.maxFee, 30_000_000n);
+    assertEquals(env.network.feePolicy.maxFee, 6_000_000n);
     assert(!("maxFeePerTx" in env) && !("dailyFeeBudget" in env));
   });
   assert(!("soroswapApiKey" in env) && !("monadRelayerKey" in env));
 });
 
 Deno.test("fee policy (§4.2): testnet's values, mainnet's copies", () => {
-  const stroops = (p: typeof TESTNET.feePolicy) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.toString()]));
-  const expected = {
-    maxFee: "30000000",
-    maxInclusionPerOp: "200000",
+  const { userCaps, ...scalars } = TESTNET.feePolicy;
+  const stroops = (p: Record<string, bigint>) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.toString()]));
+  assertEquals(stroops(scalars), {
+    maxFee: "6000000",
+    maxInclusionPerOp: "10000",
     starterInnerFeeMax: "1000000",
     activationMaxFee: "100000",
     starterThreshold: "500000",
     starterMinXlmOut: "10000000",
     fundingFloor: "1000000",
-  };
-  assertEquals(stroops(TESTNET.feePolicy), expected);
-  assertEquals(stroops(MAINNET.feePolicy), expected);
+    planMaxFee: "12000000",
+  });
+  // A user-paid transaction's ceiling by what it calls (DESIGN-stellar-native §2.4): every class, its resource fee
+  // under its fee, each within maxFee, and the plan total under ten of the largest.
+  assertEquals(Object.keys(userCaps).sort(), [...FEE_CLASSES].sort());
+  for (const [cls, cap] of Object.entries(userCaps)) {
+    assert(cap.maxResourceFee <= cap.maxFee && cap.maxFee <= scalars.maxFee, cls);
+  }
+  assert(scalars.planMaxFee < 10n * scalars.maxFee);
+  assertEquals(userCaps.classic, { maxFee: 20_000n, maxResourceFee: 0n });
+  // Mainnet's are testnet's, copied, to be measured on mainnet before release.
+  assertEquals(MAINNET.feePolicy, TESTNET.feePolicy);
   assertEquals(TESTNET.ttlPolicy, { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 });
   assertEquals(MAINNET.ttlPolicy, { thresholdDays: 30, extendToDays: 150, perRun: 400, idleDays: 90 });
   assertEquals([TESTNET.phoneRpcUrl, TESTNET.explorer, TESTNET.faucet], ["https://soroban-testnet.stellar.org", "https://stellar.expert/explorer/testnet", { amount: "10000" }]);

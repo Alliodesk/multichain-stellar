@@ -145,7 +145,7 @@ final class ApiFixtureTests: XCTestCase {
     func testNewFieldsDecodeAndOldPayloadsLeaveThemNil() throws {
         let config = try ApiFixtures.decode("config", as: LiteConfig.self)
         XCTAssertEqual(config.inviteRequired, false)
-        XCTAssertEqual(config.fees?.maxFee, "30000000")
+        XCTAssertEqual(config.fees?.maxFee, "6000000")
         XCTAssertEqual(config.limits?.launchSymbol, [2, 10])
         XCTAssertEqual(config.limits?.disperseMax, 500)
         XCTAssertEqual(config.pricing?.source, "Kraken")

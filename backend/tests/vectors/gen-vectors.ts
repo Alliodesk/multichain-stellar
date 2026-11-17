@@ -43,6 +43,9 @@ const FEES: FeeCaps = {
   maxFee: TESTNET.feePolicy.maxFee,
   maxInclusionPerOp: TESTNET.feePolicy.maxInclusionPerOp,
 };
+/** FEES' whole-fee cap and inclusion bid cap per operation, as numbers for the boundary vectors. */
+const FEE_CAP = Number(FEES.maxFee);
+const BID_CAP = Number(FEES.maxInclusionPerOp);
 const MONAD_DOMAIN = TESTNET.bridge.monad!.domain;
 const WASM = TESTNET.deployment!.launchTokenWasmHash;
 
@@ -68,7 +71,9 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  /** The pinned contracts by role, which decide a transaction's fee class. */
+  roles: Record<string, string[]>;
   /** v2's pins; null where v2 isn't deployed. */
   v2: VectorV2 | null;
   /** The pinned Disperse contract (PinnedContracts' `disperse` role); null where there is none. */
@@ -151,6 +156,8 @@ function decodedOf(tx: Transaction): Vector["decoded"] {
 
 /** What a vector is judged against: the contracts the app pins, v2's pins and the pinned Disperse. */
 interface Pins {
+  /** The pinned contracts by role (contractAllowlist), which decide a transaction's fee class. */
+  roles: Record<string, string[]>;
   allowed: string[];
   v2: VectorV2 | null;
   disperse: string | null;
@@ -161,6 +168,7 @@ interface Pins {
 function pinsOf(net: NetworkConfig): Pins {
   const d = net.deploymentV2;
   return {
+    roles: contractAllowlist(net),
     allowed: Object.values(contractAllowlist(net)).flat(),
     v2: d
       ? {
@@ -187,6 +195,19 @@ interface Judged {
   step?: Step;
   /** The assets the phone's form lets a changeTrust enable (PlanBindings.enables); absent binds nothing. */
   enables?: string[];
+  /** Fee caps of the vector's own (a fee class's ceiling); FEES otherwise. */
+  feePolicy?: FeeCaps;
+}
+
+/** A vector's fee caps as JSON: stroops as strings. */
+function policyJson(p: FeeCaps): Vector["feePolicy"] {
+  return {
+    maxFee: p.maxFee.toString(),
+    maxInclusionPerOp: p.maxInclusionPerOp.toString(),
+    ...(p.userCaps
+      ? { userCaps: Object.fromEntries(Object.entries(p.userCaps).map(([c, cap]) => [c, { maxFee: cap.maxFee.toString(), maxResourceFee: cap.maxResourceFee.toString() }])) }
+      : {}),
+  };
 }
 
 function judge(j: Judged): Vector {
@@ -199,7 +220,8 @@ function judge(j: Judged): Vector {
     passphrase: PASS,
     allowedContracts: new Set([...j.pins.allowed, ...launchTokens]),
     now: j.now,
-    feePolicy: FEES,
+    feePolicy: j.feePolicy ?? FEES,
+    roles: j.pins.roles,
     launchTokenWasmHash: WASM,
     monadDomain: MONAD_DOMAIN,
     v2: v2 ? v2Pins(v2, BigInt(v2.maxLaunchFeeStroops)) : null,
@@ -231,7 +253,8 @@ function judge(j: Judged): Vector {
     launchTokens,
     launchTokenWasmHash: WASM,
     monadDomain: MONAD_DOMAIN,
-    feePolicy: { maxFee: FEES.maxFee.toString(), maxInclusionPerOp: FEES.maxInclusionPerOp.toString() },
+    feePolicy: policyJson(j.feePolicy ?? FEES),
+    roles: j.pins.roles,
     v2,
     disperse: j.pins.disperse,
     runtime,
@@ -389,6 +412,21 @@ const balanceKey = (token: string) =>
 const codeKey = (hex: string) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hex, "hex") }));
 const restoreIntent = (kind = "restore"): Intent => ({ kind, summary: "", spend: {}, ops: ["restoreFootprint"] });
 const sponsoredTrustIntent: Intent = { ...trustIntent, ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"] };
+/** Fee caps with a ceiling per fee class (DESIGN-stellar-native §2.4), for the vectors about them. */
+const CLASS_FEES: FeeCaps = {
+  ...FEES,
+  userCaps: {
+    classic: { maxFee: 1_000n, maxResourceFee: 0n },
+    token: { maxFee: 500_000n, maxResourceFee: 495_000n },
+    swap: { maxFee: 1_000_000n, maxResourceFee: 995_000n },
+    aquarius: { maxFee: 4_000_000n, maxResourceFee: 3_900_000n },
+    earn: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
+    launch: { maxFee: 6_000_000n, maxResourceFee: 5_500_000n },
+    disperse: { maxFee: 8_000_000n, maxResourceFee: 7_500_000n },
+    bridge: { maxFee: 1_000_000n, maxResourceFee: 900_000n },
+    restore: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
+  },
+};
 /** A step DyorHQ's fee-bump pays (DESIGN-stellar-native §2.4): a setup trustline, or a mainnet starter swap. */
 const SETUP = { step: { feePayer: "sponsor", sponsorReason: "setup" } };
 const STARTER = { step: { feePayer: "sponsor", sponsorReason: "starter_swap" } };
@@ -424,12 +462,13 @@ const syn: Synthetic[] = [
   ["create account for another", tx([Operation.createAccount({ destination: third, startingBalance: "2" })]), { kind: "payment", summary: "", spend: { [XLM]: "20000000" }, ops: ["createAccount"], to: friend }],
 
   // Fee caps (§4.4).
-  ["classic fee at the cap ok", tx([pay("1")], { fee: "200000" }), payIntent("10000000")],
-  ["inclusion over the cap", tx([pay("1")], { fee: "200001" }), payIntent("10000000")],
-  ["two operations at the cap ok", tx([pay("1"), pay("1")], { fee: "200000" }), payIntent("20000000")],
-  ["soroban fee at the caps ok", tx([swapOp(100n, 100n)], { fee: "200000", soroban: resources(29_800_000) }), swapIntent(100n)],
-  ["soroban fee over the cap", tx([swapOp(100n, 100n)], { fee: "200001", soroban: resources(29_800_000) }), swapIntent(100n)],
-  ["soroban inclusion over the cap", tx([swapOp(100n, 100n)], { fee: "200001", soroban: resources(1_000_000) }), swapIntent(100n)],
+  // At and one stroop over the pinned caps (FEES: the testnet policy's whole-fee cap and inclusion bid per operation).
+  ["classic fee at the cap ok", tx([pay("1")], { fee: String(BID_CAP) }), payIntent("10000000")],
+  ["inclusion over the cap", tx([pay("1")], { fee: String(BID_CAP + 1) }), payIntent("10000000")],
+  ["two operations at the cap ok", tx([pay("1"), pay("1")], { fee: String(BID_CAP) }), payIntent("20000000")],
+  ["soroban fee at the caps ok", tx([swapOp(100n, 100n)], { fee: String(BID_CAP), soroban: resources(FEE_CAP - BID_CAP) }), swapIntent(100n)],
+  ["soroban fee over the cap", tx([swapOp(100n, 100n)], { fee: String(BID_CAP + 1), soroban: resources(FEE_CAP - BID_CAP) }), swapIntent(100n)],
+  ["soroban inclusion over the cap", tx([swapOp(100n, 100n)], { fee: String(BID_CAP + 1), soroban: resources(FEE_CAP / 10) }), swapIntent(100n)],
   ["resource fee above fee", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 400_000), swapIntent(100n)],
 
   // The sponsor only in an activation and as a trustline's sponsor (§4.4 rule 4; DESIGN-stellar-native §2.3).
@@ -632,8 +671,8 @@ const syn: Synthetic[] = [
   ["sponsored step that declares one stroop", withFee(tx([pay("1")]), 1), payIntent("10000000"), STARTER],
   ["starter swap with a fee of 0", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 0), swapIntent(100n), STARTER],
   ["starter swap that declares a fee", tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), swapIntent(100n), STARTER],
-  ["starter swap with a resource fee at the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(30_000_000) }), 0), swapIntent(100n), STARTER],
-  ["starter swap with a resource fee above the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(30_000_001) }), 0), swapIntent(100n), STARTER],
+  ["starter swap with a resource fee at the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(FEE_CAP) }), 0), swapIntent(100n), STARTER],
+  ["starter swap with a resource fee above the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(FEE_CAP + 1) }), 0), swapIntent(100n), STARTER],
   ["a fee of 0 the server calls the user's", withFee(tx([pay("1")]), 0), payIntent("10000000"), USER],
   ["a swap with a fee of 0 the server calls the user's", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 0), swapIntent(100n), USER],
   ["a trustline with a fee of 0 and no sponsor", withFee(tx([Operation.changeTrust({ asset: USDC_ASSET })]), 0), trustIntent, SETUP],
@@ -669,6 +708,27 @@ const syn: Synthetic[] = [
     SETUP,
   ],
   ["setup flag on a user's transaction", tx([pay("1")]), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
+
+  // A user-paid transaction's ceiling is its fee class's, read from what it calls (DESIGN-stellar-native §2.4): the
+  // router is a swap, a SAC a token call, no contract a classic transaction. CLASS_FEES' ceilings, both sides of each.
+  ["user-paid swap at its class ceiling ok", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_000) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
+  ["user-paid swap above its class ceiling", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_000) }), 1_000_001), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
+  ["user-paid swap whose resource fee is above its class's", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_001) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
+  [
+    "user-paid token transfer above its class ceiling, under the swap's",
+    withFee(tx([invoke(call(USDC, "transfer", [addr(user), addr(friend), i128(100n)]))], { soroban: resources(595_000) }), 600_000),
+    callIntent("payment", USDC, "transfer", { [USDC]: "100" }, { to: friend }),
+    { ...USER, feePolicy: CLASS_FEES },
+  ],
+  [
+    "user-paid token transfer at its class ceiling ok",
+    withFee(tx([invoke(call(USDC, "transfer", [addr(user), addr(friend), i128(100n)]))], { soroban: resources(495_000) }), 500_000),
+    callIntent("payment", USDC, "transfer", { [USDC]: "100" }, { to: friend }),
+    { ...USER, feePolicy: CLASS_FEES },
+  ],
+  ["user-paid classic payment at its class ceiling ok", tx([pay("1")], { fee: "1000" }), payIntent("10000000"), { ...USER, feePolicy: CLASS_FEES }],
+  ["user-paid classic payment above its class ceiling", tx([pay("1")], { fee: "1001" }), payIntent("10000000"), { ...USER, feePolicy: CLASS_FEES }],
+  ["a starter swap at fee 0 isn't held to the swap ceiling", withFee(tx([swapOp(100n, 100n)], { soroban: resources(5_000_000) }), 0), swapIntent(100n), { ...STARTER, feePolicy: CLASS_FEES }],
   ["setup flag on a user's transaction with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
 ];
 {

@@ -103,11 +103,41 @@ function position(address: string) {
 
 // ------------------------------------------------------------------------------------------------ pure parts
 
-Deno.test("the inclusion bid: getFeeStats' p90, at least 100, at most half maxInclusionPerOp; 100 when unsaid", () => {
-  const p = { maxInclusionPerOp: 200_000n };
-  assertEquals([fees.inclusionBid("100", p), fees.inclusionBid("150", p), fees.inclusionBid("50", p)], [100n, 150n, 100n]);
-  assertEquals([fees.inclusionBid("100001", p), fees.inclusionBid("99999999", p)], [100_000n, 100_000n]);
-  assertEquals([fees.inclusionBid(undefined, p), fees.inclusionBid("1e5", p), fees.inclusionBid(150, p)], [100n, 100n, 100n]);
+Deno.test("the inclusion bid: getFeeStats' p90, at least 100, never capped here (a surge is refused when built); none when unsaid", () => {
+  assertEquals([fees.inclusionBid("100"), fees.inclusionBid("150"), fees.inclusionBid("50")], [100n, 150n, 100n]);
+  assertEquals([fees.inclusionBid("100001"), fees.inclusionBid("99999999")], [100_001n, 99_999_999n]);
+  assertEquals([fees.inclusionBid(undefined), fees.inclusionBid("1e5"), fees.inclusionBid(150)], [null, null, null]);
+});
+
+Deno.test("a failed fee read keeps the last bids read; with none ever read, nothing is built (502 rpc_unavailable), never a guessed bid", async () => {
+  fees.resetInclusionFees();
+  rpc = () => {
+    throw new Error("RPC down");
+  };
+  const e = await assertRejects(() => fees.inclusionFee("soroban"), ApiError);
+  assertEquals([e.status, e.code], [502, "rpc_unavailable"]);
+  rpc = (method) => {
+    if (method === "getFeeStats") return { sorobanInclusionFee: { p90: "4200" }, inclusionFee: { p90: "300" }, latestLedger: 1 };
+    throw new Error(`unexpected RPC ${method}`);
+  };
+  assertEquals([await fees.inclusionFee("soroban"), await fees.inclusionFee("classic")], [4_200n, 300n]);
+  fees.resetInclusionFees();
+  rpc = (method) => {
+    if (method === "getFeeStats") return { sorobanInclusionFee: { p90: "4200" }, inclusionFee: { p90: "300" }, latestLedger: 1 };
+    throw new Error(`unexpected RPC ${method}`);
+  };
+  await fees.inclusionFee("soroban");
+  rpc = () => {
+    throw new Error("RPC down");
+  };
+  const realNow = Date.now;
+  Date.now = () => realNow() + 60_000;
+  try {
+    assertEquals(await fees.inclusionFee("soroban"), 4_200n, "the last bid read, a minute on");
+  } finally {
+    Date.now = realNow;
+    fees.resetInclusionFees();
+  }
 });
 
 Deno.test("the resource fee: the simulation's minimum × 1.15 + 50,000, rounded up", () => {
@@ -268,7 +298,7 @@ Deno.test("assertAffordable: the fee first, then the reserve, then the XLM spent
 
 Deno.test("estimates: history's p90 × 5/4, the defaults without it, never above maxFee; updatedAt the newest counted", () => {
   const none = fees.estimatesFrom([], POLICY.maxFee);
-  assertEquals([none.estimates.trust, none.estimates.launch_create, none.estimates.launch_buy, none.updatedAt], [10_000n, 10_000_000n, fees.DEFAULT_ESTIMATES.launch_buy, null]);
+  assertEquals([none.estimates.trust, none.estimates.launch_create, none.estimates.launch_buy, none.updatedAt], [10_000n, 2_500_000n, fees.DEFAULT_ESTIMATES.launch_buy, null]);
   assert(Object.values(none.basis).every((b) => b === "default"));
   // v1's 16 kinds, a dispersal's batch and contracts v2's 15.
   assertEquals(Object.keys(none.estimates).length, 32);
@@ -288,14 +318,18 @@ Deno.test("estimates: history's p90 × 5/4, the defaults without it, never above
   assertEquals(est.updatedAt, at("09:40:00"));
 });
 
-Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their kind's estimate from the history", async () => {
+Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their kind's estimate from the history and half again, within their class ceiling", async () => {
   replaceSql(fakeSql((q) => {
     if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [{ step_kind: "trust", p90: "8000", latest: new Date("2026-10-14T09:40:00Z") }];
     throw new Error(`unexpected query: ${q}`);
   }));
   assertEquals(await fees.feeCeiling("activate"), POLICY.activationMaxFee);
-  assertEquals(await fees.feeCeiling("trust"), 10_000n);
-  assertEquals(await fees.feeCeiling("launch_create"), 10_000_000n);
+  // Trust: 10,000 from the history (8,000 × 5/4), and half again; within classic's ceiling (20,000).
+  assertEquals(await fees.feeCeiling("trust"), 15_000n);
+  // launch_create: its default (2,500,000) and half again, within launch's ceiling (5,510,000).
+  assertEquals(await fees.feeCeiling("launch_create"), 3_750_000n);
+  // blend_submit_deposit: 750,000 and half again (1,125,000), within earn's (1,510,000).
+  assertEquals(await fees.feeCeiling("blend_submit_deposit"), 1_125_000n);
 });
 
 Deno.test("the add-funds card: needsXlm under the floor, 2 XLM for a missing account, 1 XLM plus any reserve lacking", () => {
@@ -372,7 +406,7 @@ function sendAnswer(hash: string, error?: "txBadSeq") {
   return { status: "ERROR", hash, errorResultXdr: result.toXDR("base64"), latestLedger: 5_200_000, latestLedgerCloseTime: "0" };
 }
 
-Deno.test("a fee above maxFee is 422 fee_too_high when the step is built, before anything is stored", async () => {
+Deno.test("a fee above its class ceiling is 422 fee_too_high when the step is built, before anything is stored", async () => {
   rpc = (method) => {
     if (method === "getFeeStats") return { sorobanInclusionFee: { p90: "100" }, inclusionFee: { p90: "100" }, latestLedger: 1 };
     throw new Error(`unexpected RPC ${method}`);
@@ -381,10 +415,11 @@ Deno.test("a fee above maxFee is 422 fee_too_high when the step is built, before
     throw new Error(`unexpected query: ${q}`);
   }));
   const e = await assertRejects(() => createPlan(USER.publicKey(), "test", [{ label: "Costly", spec: { kind: "test_costly" } }]), ApiError);
-  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "30000000" }]);
+  // A token transfer: the token class's ceiling (networks.ts TESTNET_USER_CAPS).
+  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "1010000" }]);
 });
 
-Deno.test("a signed step whose fee is above maxFee is 422 fee_too_high, and nothing is sent", async () => {
+Deno.test("a signed step whose fee is above its class ceiling is 422 fee_too_high, and nothing is sent", async () => {
   const user = USER.publicKey();
   const tx = costlyTransfer(user, 40_000_000n);
   const planId = crypto.randomUUID();
@@ -394,7 +429,7 @@ Deno.test("a signed step whose fee is above maxFee is 422 fee_too_high, and noth
   };
   tx.sign(USER);
   const e = await assertRejects(() => submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1"), ApiError);
-  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "30000000" }]);
+  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "1010000" }]);
 });
 
 /** A payment of 1 XLM to OTHER from `user`, at `fee`. */
@@ -735,9 +770,10 @@ Deno.test("an SDEX route out under starterMinXlmOut isn't a starter swap: the st
   starterNetwork(user);
   try {
     // 0.5 XLM is under the starter's 1 XLM: nothing marked as DyorHQ's for the user to sign, and the Soroswap route the
-    // user would pay for (1,085,100 stroops) is more than the account can spend.
+    // user would pay for (1,085,100 stroops) is above the swap class's ceiling (1,010,000): refused before anything is
+    // stored or signed.
     const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(5_000_000n) }]), ApiError);
-    assertEquals([e.status, e.code, e.detail], [409, "not_enough_xlm_for_fee", { need: "1085100", spendable: "0" }]);
+    assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "1085100", max: "1010000" }]);
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
   }

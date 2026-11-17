@@ -712,6 +712,12 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), 99_984_375_000 - 5_000_000)
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "swap_soroswap"), 52_300_000, "any other asset: its whole balance")
         XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), 99_985_000_000 - 625_000, "an estimate the server didn't send: the default")
+        // A dispersal of three batches keeps three batches' fees, so a list longer than one batch can still use Max.
+        let batch = try XCTUnwrap(store.fees?.estimate("disperse") ?? StellarFeeDefaults.estimate("disperse"))
+        let one = store.maxAmount(asset: "XLM", stepKind: "disperse")
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), one - batch * 3 * 5 / 4 + batch * 5 / 4)
+        XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "disperse", transactions: 3), 52_300_000, "any other asset: its whole balance")
+        XCTAssertNotNil(StellarFeeDefaults.estimate("launch_v2_buy"), "the v2 kinds have defaults too")
     }
 
     // MARK: - History parts

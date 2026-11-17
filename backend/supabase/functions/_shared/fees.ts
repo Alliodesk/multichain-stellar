@@ -6,7 +6,7 @@ import type { Fees, FirstFunding, StarterSwapReason, StepKind, XlmPosition } fro
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError } from "./http.ts";
-import { FeePolicy } from "./networks.ts";
+import { FeePolicy, feeClassOfKind } from "./networks.ts";
 import { ClassicAccount, fromStroops, horizon, rpcServer } from "./stellar.ts";
 
 /** Step kinds a user pays for, each with an estimate. An activation is the sponsor's, capped by activationMaxFee. */
@@ -21,31 +21,32 @@ export const DEFAULT_ESTIMATES: Readonly<Record<EstimatedKind, bigint>> = {
   swap_sdex: 10_000n,
   swap_soroswap: 500_000n,
   swap_aquarius: 500_000n,
-  blend_submit_deposit: 5_000_000n,
+  blend_submit_deposit: 750_000n,
   blend_submit_withdraw: 500_000n,
-  launch_create: 10_000_000n,
+  launch_create: 2_500_000n,
   launch_buy: 500_000n,
   launch_sell: 500_000n,
-  launch_graduate: 15_000_000n,
+  launch_graduate: 2_750_000n,
   launch_claim: 500_000n,
   token_approve: 300_000n,
   cctp_burn: 500_000n,
   // One batch of up to 50 payouts through the Disperse contract: 0.029 XLM declared for 50 on testnet (2026-11-15).
   disperse: 500_000n,
   // Contracts v2, as their v1 counterparts where there is one. Creating a launch deploys a contract, as a v1 launch
-  // does; a harvest takes several token calls.
-  launch_v2_create: 10_000_000n,
+  // does; a harvest takes several token calls. Measured on testnet 2026-11-17 (protocol 30): a launch 2.49M declared,
+  // a graduation 2.73M, a first Blend deposit 0.72M.
+  launch_v2_create: 2_500_000n,
   launch_v2_buy: 500_000n,
   launch_v2_sell: 500_000n,
   launch_v2_refund: 500_000n,
-  launch_v2_graduate: 15_000_000n,
-  launch_v2_graduate_fallback: 15_000_000n,
+  launch_v2_graduate: 2_750_000n,
+  launch_v2_graduate_fallback: 2_750_000n,
   launch_v2_mark_stuck: 500_000n,
   launch_v2_rescue: 500_000n,
   launch_v2_claim: 500_000n,
   launch_v2_claim_owed: 500_000n,
   launch_v2_claim_rewards: 500_000n,
-  launch_v2_harvest: 3_000_000n,
+  launch_v2_harvest: 2_500_000n,
   launch_v2_recipient_transfer: 500_000n,
   launch_v2_recipient_cancel: 500_000n,
   launch_v2_recipient_execute: 500_000n,
@@ -58,33 +59,40 @@ export const ESTIMATED_KINDS = Object.keys(DEFAULT_ESTIMATES) as EstimatedKind[]
 /** The least a transaction bids for inclusion per operation: the network's minimum. */
 const MIN_BID = 100n;
 
-/** The bid per operation (§4.2): the p90 of recent ledgers' bids, clamped to [100, maxInclusionPerOp ÷ 2], so a bid
- *  never comes near the cap the phone enforces; 100 when the network didn't say. */
-export function inclusionBid(p90: unknown, policy: Pick<FeePolicy, "maxInclusionPerOp">): bigint {
-  if (typeof p90 !== "string" || !/^[0-9]{1,18}$/.test(p90)) return MIN_BID;
+/** The bid per operation (§4.2): the network's p90 of recent ledgers' bids, at least the minimum, and never capped
+ *  here. A bid above what the app accepts (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone
+ *  signs (plans.ts: 422 fee_too_high), rather than sent too low to be included. Null when the network didn't say. */
+export function inclusionBid(p90: unknown): bigint | null {
+  if (typeof p90 !== "string" || !/^[0-9]{1,18}$/.test(p90)) return null;
   const bid = BigInt(p90);
-  const ceiling = policy.maxInclusionPerOp / 2n;
-  return bid < MIN_BID ? MIN_BID : bid > ceiling ? ceiling : bid;
+  return bid < MIN_BID ? MIN_BID : bid;
 }
 
 const STATS_TTL_MS = 30_000;
 let stats: { at: number; classic: bigint; soroban: bigint } | null = null;
 
-/** The current bid per operation for a classic or a Soroban transaction (getFeeStats), kept 30 s. RPC down: 100, and
- *  the next call asks again. */
+/** Forgets the bids read (tests). */
+export function resetInclusionFees(): void {
+  stats = null;
+}
+
+/** The current bid per operation for a classic or a Soroban transaction (getFeeStats), kept 30 s. A failed read keeps
+ *  the last bids read, however old; with none ever read, nothing is built (502 rpc_unavailable): never a guessed bid. */
 export async function inclusionFee(kind: "classic" | "soroban"): Promise<bigint> {
   const now = Date.now();
   if (!stats || now - stats.at > STATS_TTL_MS) {
-    const policy = env.network.feePolicy;
     try {
       const s = await rpcServer().getFeeStats();
-      stats = { at: now, classic: inclusionBid(s.inclusionFee?.p90, policy), soroban: inclusionBid(s.sorobanInclusionFee?.p90, policy) };
+      const classic = inclusionBid(s.inclusionFee?.p90) ?? stats?.classic ?? null;
+      const soroban = inclusionBid(s.sorobanInclusionFee?.p90) ?? stats?.soroban ?? null;
+      if (classic === null || soroban === null) throw new Error("getFeeStats gave no p90");
+      stats = { at: now, classic, soroban };
     } catch (err) {
-      console.warn("fees: getFeeStats failed, bidding the minimum", String((err as Error)?.message ?? err).slice(0, 120));
-      return MIN_BID;
+      console.warn("fees: getFeeStats failed, keeping the last bids", String((err as Error)?.message ?? err).slice(0, 120));
+      if (!stats) throw new ApiError(502, "rpc_unavailable", "Stellar's network isn't answering right now. Nothing was sent. Try again in a minute.");
     }
   }
-  return stats[kind];
+  return stats![kind];
 }
 
 // ------------------------------------------------------------------------------------------------ the ledger's fees
@@ -164,12 +172,15 @@ export async function feeEstimates(): Promise<FeeEstimates> {
   return value;
 }
 
-/** The most an unbuilt step of `kind` is expected to cost: its estimate, or for an activation the most the sponsor's
- *  setup may declare. Either is at most the policy's maxFee. */
+/** The most an unbuilt step of `kind` may cost, as the plan advertises it and the build then holds to (plans.ts): its
+ *  estimate with half again for headroom, within its fee class's ceiling; for an activation, the most the sponsor's setup
+ *  may declare. */
 export async function feeCeiling(kind: StepKind): Promise<bigint> {
   const policy = env.network.feePolicy;
   if (kind === "activate") return policy.activationMaxFee;
-  return (await feeEstimates()).estimates[kind];
+  const estimate = (await feeEstimates()).estimates[kind] * 3n / 2n;
+  const cap = policy.userCaps[feeClassOfKind(kind)].maxFee;
+  return estimate < cap ? estimate : cap;
 }
 
 /** GET /v1/fees (§6.3). */

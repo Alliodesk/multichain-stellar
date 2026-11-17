@@ -45,7 +45,9 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  /** The pinned contracts by role, which decide a transaction's fee class. */
+  roles: Record<string, string[]>;
   v2: (V2PinSource & { maxLaunchFeeStroops: string }) | null;
   disperse: string | null;
   runtime: Record<string, string>;
@@ -69,7 +71,14 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     passphrase: PASS,
     allowedContracts: new Set([...v.allowed, ...v.launchTokens]),
     now: v.now,
-    feePolicy: { maxFee: BigInt(v.feePolicy.maxFee), maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp) },
+    feePolicy: {
+      maxFee: BigInt(v.feePolicy.maxFee),
+      maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp),
+      ...(v.feePolicy.userCaps
+        ? { userCaps: Object.fromEntries(Object.entries(v.feePolicy.userCaps).map(([c, cap]) => [c, { maxFee: BigInt(cap.maxFee), maxResourceFee: BigInt(cap.maxResourceFee) }])) as any }
+        : {}),
+    },
+    roles: v.roles,
     launchTokenWasmHash: v.launchTokenWasmHash,
     monadDomain: v.monadDomain,
     v2: v.v2 ? v2Pins(v.v2, BigInt(v.v2.maxLaunchFeeStroops)) : null,
@@ -431,9 +440,9 @@ Deno.test("fee caps: the network's policy applies when the context names none", 
   const pay = Operation.payment({ destination: friend, asset: Asset.native(), amount: "1" });
   const intent: Intent = { kind: "payment", summary: "", spend: { [XLM]: "10000000" }, ops: ["payment"], to: friend };
   const { feePolicy: _caps, ...envCtx } = ctx;
-  // Testnet's maxInclusionPerOp is 0.02 XLM (networks.ts), the same as FEES.
-  verifyTransaction(withFee(tx([pay]), 200_000), intent, envCtx);
-  assertThrows(() => verifyTransaction(withFee(tx([pay]), 200_001), intent, envCtx), VerifyError, "inclusion fee is above the limit");
+  // Testnet's maxInclusionPerOp is 0.001 XLM (networks.ts), under the classic ceiling of 0.002 XLM.
+  verifyTransaction(withFee(tx([pay]), 10_000), intent, envCtx);
+  assertThrows(() => verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx), VerifyError, "inclusion fee is above the limit");
   const tight = { ...ctx, feePolicy: { ...FEES, maxFee: 150n } };
   assertThrows(() => verifyTransaction(withFee(tx([pay]), 151), intent, tight), VerifyError, "network fee is above the limit");
 });

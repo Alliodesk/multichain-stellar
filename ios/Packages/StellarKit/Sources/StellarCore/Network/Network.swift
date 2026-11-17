@@ -12,25 +12,70 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
     public var networkID: [UInt8] { Array(SHA256.hash(data: Data(passphrase.utf8))) }
 }
 
-/// The most a transaction may declare, in stroops (docs/DESIGN-stellar-parity.md §4.2). Pinned, because a cap the server
-/// served couldn't bound the server. Generated with the contracts from networks.ts's `feePolicy`. The user pays their
-/// own network fees (docs/DESIGN-stellar-native.md §2.4): these bound what a transaction may declare, so nobody pays
-/// above the network's normal fee. A step DyorHQ's fee-bump pays (a setup trustline, a starter swap) declares 0, and
-/// they bound the resource fee it may ask its payer for.
+/// What a user-paid transaction calls, which decides its fee ceiling (docs/DESIGN-stellar-native.md §2.4): read from the
+/// transaction itself, never from the server's step kind. verify.ts `FeeClass` is the same list.
+public enum FeeClass: String, CaseIterable, Hashable, Sendable {
+    case classic, token, swap, aquarius, earn, launch, disperse, bridge, restore
+
+    /// The class of a call to a contract of each pinned role. A call to any other contract the verifier allows (a launch
+    /// token, a contract made at runtime) is a token call. verify.ts `ROLE_FEE_CLASS` is the same table.
+    public static let byRole: [String: FeeClass] = [
+        "soroswapRouter": .swap, "aquariusRouter": .aquarius, "blendPool": .earn,
+        "launchpad": .launch, "launchpadV2": .launch, "lpLocker": .launch, "execSoroswap": .launch, "execAquarius": .launch,
+        "disperse": .disperse, "cctpTokenMessenger": .bridge, "token": .token,
+    ]
+}
+
+/// A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares.
+public struct FeeCap: Equatable, Hashable, Sendable {
+    public let maxFee: Int64
+    public let maxResourceFee: Int64
+
+    public init(maxFee: Int64, maxResourceFee: Int64) {
+        self.maxFee = maxFee
+        self.maxResourceFee = maxResourceFee
+    }
+}
+
+/// The most a transaction may declare, in stroops (docs/DESIGN-stellar-parity.md §4.2; docs/DESIGN-stellar-native.md
+/// §2.4). Pinned, because a cap the server served couldn't bound the server. Generated with the contracts from
+/// networks.ts's `feePolicy`. The user pays their own network fees: a user-paid transaction declares at most its fee
+/// class's ceiling (`caps`), near the legitimate worst case of that kind of call, and one plan's user-paid steps at most
+/// `planMaxFee` together, so one approval can't sign many transactions at the most each may declare. A step DyorHQ's
+/// fee-bump pays (a setup trustline, a starter swap) declares 0, and `maxFee` bounds the resource fee it may ask its
+/// payer for.
 public struct FeePolicy: Equatable, Hashable, Sendable {
-    /// The most one transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
+    /// The most any transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
     public let maxFee: Int64
     /// The most a transaction may bid for inclusion, per operation: a classic transaction's whole fee, a Soroban
     /// transaction's fee above its resource fee.
     public let maxInclusionFeePerOp: Int64
+    /// A user-paid transaction's ceiling by what it calls; a class without one is bounded by `maxFee` alone.
+    public let caps: [FeeClass: FeeCap]
+    /// The most one plan's user-paid steps may declare together.
+    public let planMaxFee: Int64
 
-    public init(maxFee: Int64, maxInclusionFeePerOp: Int64) {
+    public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil) {
         self.maxFee = maxFee
         self.maxInclusionFeePerOp = maxInclusionFeePerOp
+        self.caps = caps
+        self.planMaxFee = planMaxFee ?? .max
     }
 
-    /// Testnet's measured caps (3 XLM, 0.02 XLM per operation), also mainnet's until it is re-measured.
-    public static let standard = FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000)
+    /// `class`'s ceiling for a user-paid transaction: its own, within `maxFee`.
+    public func cap(_ feeClass: FeeClass) -> FeeCap {
+        let own = caps[feeClass]
+        return FeeCap(maxFee: min(own?.maxFee ?? maxFee, maxFee), maxResourceFee: min(own?.maxResourceFee ?? maxFee, maxFee))
+    }
+
+    /// The most any one user-paid step may declare: the highest class ceiling (an unbuilt step's class isn't known yet).
+    public var maxUserFee: Int64 {
+        FeeClass.allCases.map { cap($0).maxFee }.max() ?? maxFee
+    }
+
+    /// Testnet's measured caps, as gen-pinned.ts writes them into PinnedContracts.testnet; mainnet's too until they are
+    /// measured there (networks.ts: "measure on mainnet before release").
+    public static var standard: FeePolicy { PinnedContracts.testnet.feePolicy }
 }
 
 /// A v2 deployment's durations, in seconds (dyor_common::LaunchDurations; docs/DESIGN-stellar-contracts-v2.md §4,
@@ -138,4 +183,13 @@ public struct PinnedContracts: Equatable, Sendable {
     public var allContracts: Set<String> { Set(roles.values.flatMap { $0 }) }
 
     public func contracts(_ role: String) -> [String] { roles[role] ?? [] }
+
+    /// The fee class of a call to `contract`, by its pinned role (`FeeClass.byRole`); any other contract's call is a token
+    /// call.
+    public func feeClass(ofCall contract: String) -> FeeClass {
+        for (role, ids) in roles where ids.contains(contract) {
+            if let feeClass = FeeClass.byRole[role] { return feeClass }
+        }
+        return .token
+    }
 }

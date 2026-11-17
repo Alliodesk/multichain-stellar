@@ -27,7 +27,9 @@
 import { Address, Asset, scValToNative, Transaction, xdr } from "@stellar/stellar-sdk";
 import { DeploymentV2, LAUNCH_DURATION_KEYS, LaunchDurationsV2 } from "./deployments/index.ts";
 import { env } from "./env.ts";
-import type { NetworkConfig } from "./networks.ts";
+import { contractAllowlist, type FeeCap, type FeeClass, type NetworkConfig, ROLE_FEE_CLASS } from "./networks.ts";
+export { FEE_CLASSES, ROLE_FEE_CLASS } from "./networks.ts";
+export type { FeeCap, FeeClass } from "./networks.ts";
 
 export interface Intent {
   kind: string;
@@ -55,10 +57,27 @@ export interface Intent {
   payouts?: { to: string; amount: string }[];
 }
 
-/** The network's fee caps, in stroops (networks.ts FeePolicy; the app pins the same two values). */
+/** The network's fee caps, in stroops (networks.ts FeePolicy; the app pins the same values). */
 export interface FeeCaps {
   maxFee: bigint;
   maxInclusionPerOp: bigint;
+  /** A user-paid transaction's ceilings by what it calls; without them, maxFee alone bounds it. */
+  userCaps?: Record<FeeClass, FeeCap>;
+}
+
+/** What `tx` calls (FeeClass): a classic transaction, a restore, or the class of the contract its one call reaches, by
+ *  that contract's pinned role in `roles`. TxVerifier.feeClass is the same rule. */
+export function feeClassOf(tx: Transaction, roles: Record<string, string[]>): FeeClass {
+  const op = (tx.operations as any[]).find((o) => SOROBAN_OPS.has(o.type));
+  if (!op) return "classic";
+  if (op.type === "restoreFootprint") return "restore";
+  if (op.type !== "invokeHostFunction" || op.func.switch() !== xdr.HostFunctionType.hostFunctionTypeInvokeContract()) return "token";
+  const contract = Address.fromScAddress(op.func.invokeContract().contractAddress()).toString();
+  for (const [role, ids] of Object.entries(roles)) {
+    const cls = ROLE_FEE_CLASS[role];
+    if (cls && ids.includes(contract)) return cls;
+  }
+  return "token";
 }
 
 /** v2's pins (DESIGN-stellar-contracts-v2 §20.1): the live generation's singletons, the WASM hash of the launch tokens
@@ -119,6 +138,9 @@ export interface VerifyContext {
   /** The pinned Disperse contract; the network's (env.network.contracts.disperse) when absent, null where there is
    *  none. A call to it is judged by Disperse's own rule. */
   disperse?: string | null;
+  /** The pinned contracts by role (contractAllowlist), which decide a transaction's fee class; the network's when
+   *  absent. */
+  roles?: Record<string, string[]>;
   /** The assets a changeTrust may enable, by contract id, as the phone's own form implies them (PlanBindings.enables):
    *  a swap's bought token, an Earn withdrawal's asset, the token the user chose to enable; none for a send. A trustline
    *  holds the user's reserve and costs a fee, so a step may not enable one the action doesn't need. Absent or null
@@ -689,7 +711,10 @@ function rulesFor(contract: string, v2: V2Pins | null, disperse: string | null):
  *  never pays more than the network's normal fee. A fee of 0 is a step DyorHQ pays (a setup trustline, a starter swap:
  *  verifyFeePayer says which, DESIGN-stellar-native §2.4): the network takes it only inside a fee-bump, whose source
  *  pays, so it can't cost its signer anything; the resource fee its payer is asked for still fits the cap. */
-function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps) {
+/** The fee caps: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; a user-paid
+ *  step declares at most its fee class's ceiling (`cls`), its resource fee at most that class's, and an inclusion bid of
+ *  at most maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
+function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps, cls: FeeClass) {
   const fee = BigInt(tx.fee);
   const ops = BigInt(tx.operations.length);
   if (fee === 0n) {
@@ -697,10 +722,11 @@ function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, 
     if (resourceFee < 0n || resourceFee > policy.maxFee) fail("the resource fee is out of range");
     return;
   }
-  if (fee > policy.maxFee) fail("the network fee is above the limit");
+  const cap = policy.userCaps?.[cls];
+  if (fee > policy.maxFee || (cap && fee > cap.maxFee)) fail("the network fee is above the limit");
   if (soroban) {
     const resourceFee = BigInt(soroban.resourceFee().toString());
-    if (resourceFee < 0n || resourceFee > fee) fail("the resource fee is out of range");
+    if (resourceFee < 0n || resourceFee > fee || (cap && resourceFee > cap.maxResourceFee)) fail("the resource fee is out of range");
     if (fee - resourceFee > policy.maxInclusionPerOp * ops) fail("the inclusion fee is above the limit");
   } else if (fee > policy.maxInclusionPerOp * ops) {
     fail("the inclusion fee is above the limit");
@@ -809,7 +835,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
   if (tx.operations.length === 0 || tx.operations.length > 8) fail("unexpected number of operations");
   if (tx.operations.length > 1 && tx.operations.some((op: any) => SOROBAN_OPS.has(op.type))) fail(SOROBAN_ALONE);
   const soroban = sorobanDataOf(tx);
-  checkFees(tx, soroban, policy);
+  checkFees(tx, soroban, policy, feeClassOf(tx, ctx.roles ?? contractAllowlist(env.network)));
   if (!memoMatches(tx, intent.memo)) fail("the memo is not the one you confirmed");
 
   const outflow = new Map<string, bigint>();

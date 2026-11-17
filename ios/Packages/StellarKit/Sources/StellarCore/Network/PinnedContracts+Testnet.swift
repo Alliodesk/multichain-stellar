@@ -19,7 +19,21 @@ public extension PinnedContracts {
             "cctpTokenMessenger": ["CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP"],
             "token": ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"],
         ],
-        feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000),
+        feePolicy: FeePolicy(
+            maxFee: 6_000_000, maxInclusionFeePerOp: 10_000,
+            caps: [
+                .classic: FeeCap(maxFee: 20_000, maxResourceFee: 0),
+                .token: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
+                .swap: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
+                .aquarius: FeeCap(maxFee: 4_010_000, maxResourceFee: 4_000_000),
+                .earn: FeeCap(maxFee: 1_510_000, maxResourceFee: 1_500_000),
+                .launch: FeeCap(maxFee: 5_510_000, maxResourceFee: 5_500_000),
+                .disperse: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
+                .bridge: FeeCap(maxFee: 210_000, maxResourceFee: 200_000),
+                .restore: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
+            ],
+            planMaxFee: 12_000_000
+        ),
         rpcURL: URL(string: "https://soroban-testnet.stellar.org")!,
         runtimeWasmHashes: [
             "launchTokenV2": "f09bc5743aaf94626d04f5831759abf7ed9d03fa42f3ac791b7d9d747a256707",

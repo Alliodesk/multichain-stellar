@@ -544,7 +544,7 @@ struct StellarLaunchDetailView: View {
     /// balance; a sale the coins held.
     private var maxUnits: Int64 {
         guard let store else { return 0 }
-        if side == .buy, buysOpen { return store.maxAmount(asset: quoteIsXLM ? "XLM" : quoteID, stepKind: "launch_buy") }
+        if side == .buy, buysOpen { return store.maxAmount(asset: quoteIsXLM ? "XLM" : quoteID, stepKind: "launch_v2_buy") }
         return tokenBalance
     }
 

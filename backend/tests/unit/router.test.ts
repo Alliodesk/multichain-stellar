@@ -365,7 +365,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(c.sponsor, SPONSOR.publicKey());
     assertEquals(c.deployment, { id: "testnet", launchpad: testnetDeployment.launchpad });
     assertEquals(c.explorer, "https://stellar.expert/explorer/testnet");
-    assertEquals(c.fees, { payer: "user", maxFee: "30000000", maxInclusionPerOp: "200000", starterInnerFeeMax: "1000000", starterSwap: false, fundingFloor: "1000000" });
+    assertEquals(c.fees, { payer: "user", maxFee: "6000000", maxInclusionPerOp: "10000", starterInnerFeeMax: "1000000", starterSwap: false, fundingFloor: "1000000" });
     assertEquals(c.faucet, { amount: "10000" });
     assertEquals(c.limits, { launchName: [1, 32], launchSymbol: [2, 10], uriMax: 256, uploadBytes: 26214400, disperseMax: 500, disperseBatch: 50 });
     assertEquals(c.pricing, { kind: "reference", source: "Kraken", network: "mainnet", note: "Testnet assets have no market. XLM and USDC are valued at mainnet market prices." });

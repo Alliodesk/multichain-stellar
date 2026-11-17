@@ -28,6 +28,7 @@ import {
 } from "../supabase/functions/_shared/deployments/index.ts";
 import {
   contractAllowlist,
+  FEE_CLASSES,
   networkByName,
   type NetworkConfig,
   withDeployment,
@@ -88,7 +89,13 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     "        roles: [",
     roles,
     "        ],",
-    `        feePolicy: FeePolicy(maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${grouped(fees.maxInclusionPerOp)}),`,
+    `        feePolicy: FeePolicy(`,
+    `            maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${grouped(fees.maxInclusionPerOp)},`,
+    "            caps: [",
+    ...FEE_CLASSES.map((c) => `                .${c}: FeeCap(maxFee: ${grouped(fees.userCaps[c].maxFee)}, maxResourceFee: ${grouped(fees.userCaps[c].maxResourceFee)}),`),
+    "            ],",
+    `            planMaxFee: ${grouped(fees.planMaxFee)}`,
+    "        ),",
     `        rpcURL: URL(string: "${net.phoneRpcUrl}")!${v2 ? "," : ""}`,
   ];
   if (v2) {

@@ -65,8 +65,10 @@ public struct PlanFees: Equatable, Sendable {
     }
 
     /// Works out every step of `plan`. Throws `PlanRunner.Failure.refused` for a step the runner would refuse anyway:
-    /// a built step outside the verifier's fee caps (the whole fee, the resource fee's range, the inclusion bid), an
-    /// unbuilt step's ceiling above the pinned cap, or a step marked as sponsored that declares a fee of its own.
+    /// a built step outside the verifier's fee caps (its fee class's ceiling, the resource fee's, the inclusion bid), an
+    /// unbuilt user step's ceiling above the highest class ceiling, a step marked as sponsored that declares a fee of its
+    /// own, or a plan whose user-paid steps together may declare more than the pinned plan total (one approval signs
+    /// them all).
     /// `estimates` prices an unbuilt step the server sent no ceiling for and doesn't say it pays; without either, its
     /// ceiling is the pinned cap.
     public init(plan: PlanView, pinned: PinnedContracts, estimates: StellarFees? = nil) throws {
@@ -82,14 +84,17 @@ public struct PlanFees: Equatable, Sendable {
             }
             let ceiling: Int64 = step.maxFee.flatMap(TxVerifier.units)
                 ?? step.stepKind.flatMap { estimates?.estimate($0) }.flatMap { $0 >= 0 ? $0 : nil }
-                ?? pinned.feePolicy.maxFee
-            guard ceiling <= pinned.feePolicy.maxFee else {
+                ?? (sponsored ? pinned.feePolicy.maxFee : pinned.feePolicy.maxUserFee)
+            guard ceiling <= (sponsored ? pinned.feePolicy.maxFee : pinned.feePolicy.maxUserFee) else {
                 throw PlanRunner.Failure.refused(step: step.label, reason: Self.aboveCap)
             }
             // An account's setup is the sponsor's own transaction: its ceiling is the sponsor's fee, and the runner signs
             // it only if, once built, it is still the pinned sponsor's (the same payer as confirmed).
             return Step(id: step.id, stepKind: step.stepKind, maxFee: ceiling, built: false, payer: sponsored ? .dyorHQ(.setup) : .user,
                         reserveDelta: max(0, step.reserveDelta ?? 0))
+        }
+        guard userMax <= pinned.feePolicy.planMaxFee else {
+            throw PlanRunner.Failure.refused(step: plan.steps.first?.label ?? plan.kind, reason: Self.planAboveCap)
         }
     }
 
@@ -120,6 +125,8 @@ public struct PlanFees: Equatable, Sendable {
 
     /// The verifier's reason for a fee above the cap, so an unbuilt step's ceiling reads the same.
     static let aboveCap = "The network fee is above the limit."
+    /// A plan whose user-paid steps may declare more than the pinned plan total together.
+    public static let planAboveCap = "The network fees of this action together are above the limit."
 }
 
 public extension XLMReserve {

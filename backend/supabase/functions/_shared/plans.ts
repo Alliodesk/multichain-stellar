@@ -38,7 +38,7 @@ import {
   withInclusionBid,
   xdr,
 } from "./stellar.ts";
-import { Intent, verifyFeePayer, verifyTransaction, VerifyError } from "./verify.ts";
+import { feeClassOf, Intent, verifyFeePayer, verifyTransaction, VerifyError } from "./verify.ts";
 
 /** What createPlan() and buildStep() answer: the plan as the phone sees it (contract.ts). */
 export type { PlanView };
@@ -78,6 +78,9 @@ export interface PlanStep {
   reserveDelta?: number;
   /** Base reserves the sponsor holds for the step once it lands (a trustline: 1; a setup: the account's 2 and USDC's). */
   sponsoredReserves?: number;
+  /** An unbuilt user step's advertised ceiling, stroops, as the plan first showed it (fees.ts feeCeiling): the build
+   *  holds the step to it, so a step is never built above the figure the user confirmed. */
+  ceiling?: string;
 }
 
 export interface BuiltTx {
@@ -272,8 +275,14 @@ async function build(user: string, step: PlanStep): Promise<PlanStep> {
     if (paid > cap) throw feeTooHigh(paid, cap);
     const reserves = BigInt(made.sponsoredReserves ?? 0) * (made.sponsoredReserves ? await baseReserve() : 0n);
     await assertSponsorAvailable(user, starter ? "starter" : "activate", null, paid, reserves);
-  } else if (fee > policy.maxFee) {
-    throw feeTooHigh(fee, policy.maxFee);
+  } else {
+    // The user's own: within its fee class's ceiling (what it calls), the resource fee's and the inclusion bid's, and
+    // the ceiling the plan advertised for it. Above any, nothing is built (the phone would refuse it anyway).
+    const cap = policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))];
+    const resourceFee = BigInt(sorobanDataOf(tx)?.resourceFee().toString() ?? "0");
+    const bidPerOp = (fee - resourceFee) / BigInt(tx.operations.length);
+    if (fee > cap.maxFee || resourceFee > cap.maxResourceFee || bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
+    if (step.ceiling && fee > BigInt(step.ceiling)) throw feeTooHigh(fee, BigInt(step.ceiling));
   }
   // Nobody signs here: the step goes out unsigned, and the sponsor signs only in submitStep, after its sponsorship is
   // reserved.
@@ -407,7 +416,7 @@ async function ceilingOf(kind: StepKind | null): Promise<bigint> {
 async function stepView(s: PlanStep): Promise<StepView> {
   const kind = s.stepKind ?? stepKindOf(s.spec);
   const payer = payerOf(kind, s.spec);
-  const unbuilt = kind === "activate" ? await feeCeiling("activate") : bumped(s.spec) ? 0n : await ceilingOf(kind);
+  const unbuilt = kind === "activate" ? await feeCeiling("activate") : bumped(s.spec) ? 0n : s.ceiling ? BigInt(s.ceiling) : await ceilingOf(kind);
   return {
     id: s.id,
     label: s.label,
@@ -444,6 +453,11 @@ async function view(id: string, kind: string, expiresAt: Date | string, steps: P
 export async function createPlan(user: string, kind: string, steps: { label: string; spec: StepSpec }[]): Promise<PlanView> {
   if (steps.length === 0) throw bad("empty_plan", "Nothing to do.");
   let all: PlanStep[] = steps.map((s, i) => ({ id: `s${i + 1}`, label: s.label, spec: s.spec, status: "pending" }));
+  // Each later step's ceiling, fixed now: the plan shows it, the user confirms it, the build holds to it.
+  for (const s of all.slice(1)) {
+    const kind = stepKindOf(s.spec);
+    if (kind && kind !== "activate" && !bumped(s.spec)) s.ceiling = (await feeCeiling(kind)).toString();
+  }
   all = await buildAt(user, all, 0);
   await assertPlanAffordable(user, all, 0);
   const rows = await sql()`
@@ -509,7 +523,9 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   if (sponsored && !dyorHQs) throw new ApiError(409, "stale_step", "This was prepared under an earlier fee rule. Nothing was sent. Try again.");
   if (sponsored && !own && tx.fee !== "0") throw new ApiError(409, "stale_step", "This isn't the transaction we prepared. Nothing was sent.");
   if (!sponsored && tx.fee === "0") throw new ApiError(409, "stale_step", "This was prepared under an earlier fee rule. Nothing was sent. Try again.");
-  if (BigInt(tx.fee) > policy.maxFee) throw feeTooHigh(BigInt(tx.fee), policy.maxFee);
+  // The most it may declare: the user's own within its fee class's ceiling (what it calls), anything within maxFee.
+  const feeCap = sponsored ? policy.maxFee : policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))].maxFee;
+  if (BigInt(tx.fee) > feeCap) throw feeTooHigh(BigInt(tx.fee), feeCap);
   try {
     verifyTransaction(tx, step.intent, verifyContext(user, await launchTokensIn(step.intent, tx)));
   } catch (err) {

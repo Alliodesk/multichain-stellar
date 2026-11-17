@@ -367,6 +367,17 @@ public struct TxVerifier {
         return .user
     }
 
+    /// What `tx` calls (`FeeClass`): a classic transaction, a restore, or the class of the contract its one call reaches,
+    /// by that contract's pinned role. verify.ts `feeClassOf` is the same rule.
+    public func feeClass(_ tx: Transaction) -> FeeClass {
+        guard let op = tx.operations.first(where: \.body.isSoroban) else { return .classic }
+        if case .restoreFootprint = op.body { return .restore }
+        guard case let .invokeHostFunction(fn, _) = op.body, case let .invokeContract(call) = fn, case let .contract(contract) = call.contract else {
+            return .token
+        }
+        return pinned.feeClass(ofCall: contract)
+    }
+
     /// A setup trustline exactly (docs/DESIGN-stellar-native.md §2.3): the pinned sponsor's beginSponsoringFutureReserves
     /// for the transaction's own account, that account's changeTrust of the one asset the intent names, and its
     /// endSponsoringFutureReserves, in that order and nothing else. Any other shape could hold the user's reserve while
@@ -393,9 +404,11 @@ public struct TxVerifier {
             guard resourceFee >= 0, resourceFee <= policy.maxFee else { throw fail("The resource fee is out of range.") }
             return
         }
-        guard fee <= policy.maxFee else { throw fail("The network fee is above the limit.") }
+        // A user-paid transaction: its fee class's ceiling, read from what it calls.
+        let cap = policy.cap(feeClass(tx))
+        guard fee <= cap.maxFee else { throw fail("The network fee is above the limit.") }
         if let resourceFee = tx.resourceFee {
-            guard resourceFee >= 0, resourceFee <= fee else { throw fail("The resource fee is out of range.") }
+            guard resourceFee >= 0, resourceFee <= fee, resourceFee <= cap.maxResourceFee else { throw fail("The resource fee is out of range.") }
             guard fee - resourceFee <= policy.maxInclusionFeePerOp * ops else { throw fail("The inclusion fee is above the limit.") }
         } else {
             guard fee <= policy.maxInclusionFeePerOp * ops else { throw fail("The inclusion fee is above the limit.") }
