@@ -141,6 +141,34 @@ final class PlanApprovalTests: XCTestCase {
         XCTAssertTrue(run.ended)
     }
 
+    /// A step's signer handed out, then its approval ended (the action cancelled, the app away) before it signs: it signs
+    /// nothing.
+    func testAStepsSignerWhoseApprovalEndedBeforeItSignedIsRefused() async throws {
+        let run = FakeKeyRun(key: user)
+        let approval = PlanApproval(plan: twoSends(), run: run)
+        let first = try await approval.signer(reason: "Send")
+        approval.end()
+        do {
+            _ = try await first.signHash(digest)
+            XCTFail("signed after its approval ended")
+        } catch let refusal as PlanApproval.Refusal {
+            XCTAssertEqual(refusal, .ended)
+        }
+        XCTAssertEqual(run.signatures, 0)
+    }
+
+    /// A step's signer keeps nothing of the key once its signature is made, though the runner keeps the step's signer
+    /// through the submit and the wait.
+    func testAStepsSignerLetsTheKeyGoAtItsSignature() async throws {
+        let run = FreshKeyRun(key: user)
+        let approval = PlanApproval(plan: twoSends(), run: run)
+        let first = try await approval.signer(reason: "Send")
+        XCTAssertNotNil(run.lastHanded, "handed out, not signed yet: the step's signer holds the key's signer")
+        _ = try await first.signHash(digest)
+        XCTAssertNil(run.lastHanded, "signed: nothing of the key stays in the step's signer")
+        withExtendedLifetime(first) {}
+    }
+
     func testEndingTwiceEndsTheRunOnce() {
         let run = FakeKeyRun(key: user)
         let approval = PlanApproval(plan: twoSends(), run: run)
@@ -159,6 +187,33 @@ final class PlanApprovalTests: XCTestCase {
             XCTFail("nothing to sign")
         } catch is PlanApproval.Refusal {}
         XCTAssertEqual(run.prompts, 0)
+    }
+}
+
+/// A run that hands out a new signer each time and keeps none: `lastHanded` is the last one, weakly, so a test sees
+/// whether anything still holds it.
+final class FreshKeyRun: PlanSigning, @unchecked Sendable {
+    private let lock = NSLock()
+    private let key: StellarSigner
+    private weak var handed: Handed?
+
+    init(key: StellarSigner) { self.key = key }
+
+    var lastHanded: AnyObject? { lock.withLock { handed } }
+
+    func signer(reason: String) async throws -> any StellarHashSigner {
+        let signer = Handed(key: key)
+        lock.withLock { handed = signer }
+        return signer
+    }
+
+    func end() {}
+
+    final class Handed: StellarHashSigner, @unchecked Sendable {
+        let key: StellarSigner
+        init(key: StellarSigner) { self.key = key }
+        var address: String { key.address }
+        func signHash(_ hash: [UInt8]) async throws -> [UInt8] { try key.sign(hash) }
     }
 }
 

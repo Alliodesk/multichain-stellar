@@ -88,38 +88,39 @@ public final class PlanApproval: PlanSigning, @unchecked Sendable {
         if first { run.end() }
     }
 
-    /// Whether the approval has ended (its last signer given, or `end()`).
+    /// Whether the approval has ended: its last step's signature made or failed, a step's signer not had, or `end()`.
     public var hasEnded: Bool { lock.withLock { isEnded } }
 
     /// The signatures it still covers: 0 once it ended.
     public var remaining: Int { lock.withLock { isEnded ? 0 : signatures - given } }
 
     /// One step's signer: it signs once, never after its approval ended (the action was cancelled, or the app left), and
-    /// on the plan's last step it ends the approval once its signature is made or has failed.
+    /// on the plan's last step it ends the approval once its signature is made or has failed. The key's signer is taken
+    /// out for that one signature, so nothing of the key stays here while the runner keeps this through the submit and
+    /// the wait.
     private final class StepSigner: StellarHashSigner, @unchecked Sendable {
-        let inner: any StellarHashSigner
+        let address: String
         let approval: PlanApproval
         let last: Bool
         private let lock = NSLock()
-        private var used = false
+        private var inner: (any StellarHashSigner)?
 
         init(inner: any StellarHashSigner, approval: PlanApproval, last: Bool) {
             self.inner = inner
+            address = inner.address
             self.approval = approval
             self.last = last
         }
 
-        var address: String { inner.address }
-
         func signHash(_ hash: [UInt8]) async throws -> [UInt8] {
-            let first = lock.withLock { () -> Bool in
-                defer { used = true }
-                return !used
+            let taken = lock.withLock { () -> (any StellarHashSigner)? in
+                defer { inner = nil }
+                return inner
             }
-            guard first else { throw Refusal.beyondPlan(planId: approval.planId, steps: approval.signatures) }
+            guard let signer = taken else { throw Refusal.beyondPlan(planId: approval.planId, steps: approval.signatures) }
             defer { if last { approval.end() } }
             guard !approval.hasEnded else { throw Refusal.ended }
-            return try await inner.signHash(hash)
+            return try await signer.signHash(hash)
         }
     }
 
