@@ -30,6 +30,8 @@ const SETTINGS: Record<string, RegExp> = {
   LITE_SPONSOR_PER_IP_PER_DAY: /^[0-9]{1,9}$/,
   // Rehearses mainnet's one starter swap into XLM on testnet (env.ts starterSwap).
   LITE_STARTER_SWAP: /^[01]$/,
+  // The starter's cap, lowered so its SDEX fallback is taken (local-stack.sh --starter-fallback; env.ts network).
+  LITE_STARTER_INNER_FEE_MAX: /^[1-9][0-9]{0,8}$/,
 };
 const DEFAULT_DB_URL = "postgresql://lite_api@127.0.0.1:54329/lite";
 

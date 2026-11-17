@@ -9,7 +9,7 @@ import type { AccountView, ActivationResult, BalanceRow, FirstFunding, Recipient
 import { classicAssetInfo, registryAsset, resolveAsset, ResolvedAsset } from "./assets.ts";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
-import { baseReserve, firstFunding, positionOf, starterSwapOffered } from "./fees.ts";
+import { baseReserve, feeEstimates, firstFunding, positionOf, starterSwapOffered } from "./fees.ts";
 import { ApiError, bad } from "./http.ts";
 import { AssetInfo, assetById } from "./networks.ts";
 import { createPlan, registerBuilder } from "./plans.ts";
@@ -457,9 +457,13 @@ function sponsoredByDyorHQ(acct: ClassicAccount): number {
 /** Whether the account's one starter swap is there to take, from DyorHQ's sponsorship record: "used" once one was
  *  reserved, sent or paid; "unavailable" where none is offered, the account holds enough XLM, or a limit refuses it now
  *  (its attempts, the day's count or the sponsor's ceiling); "available" otherwise. */
-async function starterSwapState(address: string, spendable: bigint | null): Promise<FirstFunding["starterSwap"]> {
+async function starterSwapState(address: string, spendable: bigint | null, ip: string | null): Promise<FirstFunding["starterSwap"]> {
   if (!starterSwapOffered() || spendable === null) return "unavailable";
-  const refusal = await sponsorRefusal(address, "starter", null, 0n);
+  // What the build would ask the sponsor for: a Soroswap swap's estimate, within the starter's cap, and the request's
+  // IP, so the card never offers what the build would refuse.
+  const policy = env.network.feePolicy;
+  const estimate = (await feeEstimates()).estimates.swap_soroswap;
+  const refusal = await sponsorRefusal(address, "starter", ip, estimate < policy.starterInnerFeeMax ? estimate : policy.starterInnerFeeMax);
   if (refusal === "once") return "used";
   if (refusal) return "unavailable";
   return spendable < env.network.feePolicy.starterThreshold ? "available" : "unavailable";
@@ -467,14 +471,14 @@ async function starterSwapState(address: string, spendable: bigint | null): Prom
 
 /** GET /v1/account (§6.4): the owner's view, or the public view of any account (`scope` "public"): the same shape
  *  from the ledger and the indexer only, with DyorHQ's own records (the starter swap, the faucet's claim) null. */
-export async function accountView(address: string, scope: View = "owner"): Promise<AccountView> {
+export async function accountView(address: string, scope: View = "owner", ip: string | null = null): Promise<AccountView> {
   const net = env.network;
   const owner = scope === "owner";
   const [acct, reserve] = await Promise.all([classicBalances(address), baseReserve()]);
   const balances = classicRows(acct);
   if (acct) balances.push(...(await launchRows(address, owner)));
   const xlm = positionOf(acct, reserve);
-  const starter = owner ? await starterSwapState(address, xlm ? BigInt(xlm.spendable) : null) : null;
+  const starter = owner ? await starterSwapState(address, xlm ? BigInt(xlm.spendable) : null, ip) : null;
   const faucet = net.faucet ? { amount: net.faucet.amount, claimed: owner ? await faucetClaimed(address) : null } : null;
   return {
     address,

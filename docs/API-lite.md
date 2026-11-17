@@ -701,13 +701,13 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 409 `not_enough_xlm_for_fee` | the fee is above spendable XLM; also `tx_insufficient_balance` / `tx_insufficient_fee` at submit | Not enough XLM for the network fee. |
 | 409 `not_enough_xlm_for_reserve` | a new trustline's 0.5 XLM doesn't fit; `op_low_reserve`, `CHANGE_TRUST_LOW_RESERVE` | Not enough XLM for Stellar's minimum balance. |
 | 409 `not_enough_xlm` | amount + fee + reserve > spendable; `op_underfunded` (native) | Not enough XLM. %@ XLM stays in your account. |
-| 409 `not_enough_xlm_for_fee` (phone) | | Not enough XLM for the network fee. Swap some of what you hold for XLM first. |
+| 409 `not_enough_xlm_for_fee` (phone) | | Not enough XLM for the network fee. Swap some of what you hold for XLM first. (For a swap, `detail.action` "swap": Not enough XLM for this swap's network fee. Add XLM to your account first.) |
 | 422 `fee_too_high` | a fee above its fee class's ceiling, or above the ceiling the plan advertised for the step, because of the bid; or a bid above `maxInclusionPerOp` (`detail: {fee, max}`), before anything is stored or signed | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
 | 422 `fee_above_ceiling` | the step's own resource fee above its fee class's ceiling, or above the ceiling the plan advertised for it (`detail: {fee, max}`): its size, not the network's rate, so trying again won't help | Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent. |
 | 429 `sponsor_limit` | a daily, IP or attempt cap on DyorHQ's setup | DyorHQ's free setup is busy today. Try again tomorrow. |
 | 409 `already_set_up` | the account's setup already used | Your account is already set up. |
-| 409 `starter_used` | the account's starter swap already reserved, sent or paid (when a send races its build; the build itself makes the swap the user's) | DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself. |
-| 429 `starter_unavailable` | a limit refuses the starter swap between its build and its send | DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself. |
+| 409 `starter_used` | the account's starter swap already reserved, sent or paid (when a send races its build; the build itself makes the swap the user's); `detail.canPay` whether the account could pay the swap's fee itself | DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
+| 429 `starter_unavailable` | a limit refuses the starter swap between its build and its send, or the sponsor can't fund its fee-bump; `detail.canPay` as above. The build asks every limit the send will, the request's IP's included | DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
 | 400 `unsupported_asset` | not a registry id, a launch, a valid `CODE:ISSUER` or a C… token | DyorHQ doesn't support that token on Stellar. |
 | 422 `bad_symbol` | create with a ticker that isn't 2 to 10 ASCII letters or digits | Use 2 to 10 letters or digits for the symbol. |
 | 400 `look_alike_symbol` | create with a reserved-looking ticker | That ticker looks like another token's. Choose another. |
@@ -732,7 +732,8 @@ Every %@ is in the error's `detail`, so a refusal can be worded from the error a
 | Code | `detail` |
 |---|---|
 | `not_enough_xlm` | `minBalance`: what stays in the account (stroops); also `need`, `spendable` |
-| `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops) |
+| `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops); `action`: the plan's kind, when a plan was refused for its fee |
+| `starter_used`, `starter_unavailable` | `limit`, `kind`; `canPay`: whether the account's XLM covers the swap's fee itself |
 | `fee_too_high`, `fee_above_ceiling` | `fee`: the built fee (stroops); also `max` |
 | `recipient_missing`, `recipient_no_trust`, `trust.missing` | `assetCode`; also `asset` (its id) |
 

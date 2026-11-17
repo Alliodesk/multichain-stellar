@@ -516,6 +516,16 @@ final class LiteHelpersTests: XCTestCase {
         // The starter swap's own refusals: trying again is the user's own swap.
         XCTAssertEqual(copy("starter_used"), "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
         XCTAssertEqual(copy("starter_unavailable"), "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        // Worded for their case: a swap short of XLM for its own fee isn't sent to a swap, and an account that can't pay
+        // the starter's fee itself is told to add XLM.
+        XCTAssertEqual(copy("not_enough_xlm_for_fee", ["action": "swap", "need": "100", "spendable": "0"]),
+                       "Not enough XLM for this swap's network fee. Add XLM to your account first.")
+        XCTAssertEqual(copy("starter_used", ["canPay": "false"], status: 409),
+                       "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.")
+        XCTAssertEqual(copy("starter_unavailable", ["canPay": "false"], status: 429),
+                       "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.")
+        XCTAssertEqual(copy("starter_unavailable", ["canPay": "true"], status: 429),
+                       "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
         XCTAssertEqual(copy("sponsor_limit"), "DyorHQ's free setup is busy today. Try again tomorrow.", "a setup's limit stays its own")
         XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_fee"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_balance"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")

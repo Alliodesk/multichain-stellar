@@ -270,9 +270,10 @@ function swapLabel(venue: Venue): string {
 }
 
 /** POST /v1/swap/build: the route of `venue` (the best when absent), after a user-paid trust step when the bought asset
- *  isn't enabled. A starter swap is marked for DyorHQ to pay, with its SDEX route to fall back on (§4.3), which the
- *  plan takes only if that route qualifies too (plans.ts). */
-export async function buildSwap(user: string, quoteId: string, venue?: Venue) {
+ *  isn't enabled. A starter swap is marked for DyorHQ to pay, with the quote's SDEX route to fall back on (§4.3), which
+ *  the plan takes when the picked route's fee-bump doesn't fit and the SDEX route qualifies (plans.ts); the phone binds
+ *  a starter to the lesser of the two minimums. `ip`: the request's, for the sponsor's limits. */
+export async function buildSwap(user: string, quoteId: string, venue?: Venue, ip: string | null = null) {
   if (!/^[0-9a-f-]{36}$/.test(quoteId)) throw notFound("Quote");
   const rows = await sql()`select request, best, alternatives, expires_at from lite.swap_quotes where id = ${quoteId} and address = ${user}`;
   if (rows.length === 0) throw notFound("Quote");
@@ -295,14 +296,14 @@ export async function buildSwap(user: string, quoteId: string, venue?: Venue) {
   const spec = swapSpec(req, route);
   const starter = await starterSwapFor(user, sell, buy, account.spendable, route.minOut);
   if (starter.eligible) {
-    // Its SDEX route, should the picked route's fee-bump not fit DyorHQ's cap: only one that brings at least the minimum
-    // the user picked, since the phone binds the step to that minimum (PlanBindings.minimums).
-    const sdex = route.venue === "sdex" ? null : routes.find((r) => r.venue === "sdex" && BigInt(r.minOut) >= BigInt(route.minOut));
+    // Its SDEX route, should the picked route's fee-bump not fit DyorHQ's cap: the quote's own, whose minimum the quote
+    // showed, and which the phone binds a starter swap to when it is the lesser (LiteStore.swapPlan).
+    const sdex = route.venue === "sdex" ? null : routes.find((r) => r.venue === "sdex");
     spec.starter = true;
     spec.fallback = sdex ? { label: swapLabel("sdex"), spec: swapSpec(req, sdex) } : null;
   }
   steps.push({ label: swapLabel(route.venue), spec });
-  return await createPlan(user, "swap", steps);
+  return await createPlan(user, "swap", steps, ip);
 }
 
 function swapIntent(user: string, sell: ResolvedAsset, buy: ResolvedAsset, amountIn: string, out: string, venue: string): Intent {

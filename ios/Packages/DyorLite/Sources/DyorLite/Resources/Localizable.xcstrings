@@ -1535,6 +1535,35 @@
         }
       }
     },
+    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: the account's one free swap into XLM was already used, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ a déjà payé votre premier échange vers XLM. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ가 이미 XLM으로의 첫 스왑 비용을 지불했습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 已为你首次兑换成 XLM 付费。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
     "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself." : {
       "comment" : "An error: the account's one free swap into XLM (paid by DyorHQ) was already used. Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
       "localizations" : {
@@ -1647,6 +1676,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stellar 上的 DyorHQ 返回了此版本无法读取的应答。重试，或更新 DyorHQ。"
+          }
+        }
+      }
+    },
+    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: DyorHQ can't pay for the account's free first swap into XLM right now, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratis a XLM de DyorHQ no está disponible ahora mismo. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit vers XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ의 XLM 무료 첫 스왑을 지금은 이용할 수 없습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 的首次免费兑换成 XLM 暂时不可用。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
           }
         }
       }
@@ -3416,6 +3474,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "XLM 不足以支付网络费用。请先将部分持有资产兑换为 XLM。"
+          }
+        }
+      }
+    },
+    "Not enough XLM for this swap's network fee. Add XLM to your account first." : {
+      "comment" : "An error: a swap was refused before signing because the account's XLM can't pay its network fee.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suficiente XLM para la comisión de red de este intercambio. Añade XLM a tu cuenta primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de XLM pour les frais de réseau de cet échange. Ajoutez d'abord des XLM à votre compte."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 스왑의 네트워크 수수료에 필요한 XLM이 부족합니다. 먼저 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XLM 不足以支付此兑换的网络费用。请先向你的账户添加 XLM。"
           }
         }
       }

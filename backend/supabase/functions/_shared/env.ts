@@ -71,6 +71,13 @@ export const env = {
   get network(): NetworkConfig {
     const base = networkByName(networkName());
     const net = { ...withDeployment(base, this.deployment), activation: activation() };
+    // On testnet a local stack can lower the starter's cap (local-stack.sh --starter-fallback), so its Soroswap route's
+    // fee-bump doesn't fit and the build takes its SDEX route, as a surge would on mainnet.
+    const starterCap = testnetOverride("LITE_STARTER_INNER_FEE_MAX");
+    if (starterCap !== undefined) {
+      if (!/^[1-9][0-9]{0,8}$/.test(starterCap)) throw new Error("LITE_STARTER_INNER_FEE_MAX must be a whole number of stroops");
+      net.feePolicy = { ...net.feePolicy, starterInnerFeeMax: BigInt(starterCap) };
+    }
     const rpc = read("STELLAR_RPC_URL");
     return rpc ? { ...net, rpcUrl: rpc } : net;
   },

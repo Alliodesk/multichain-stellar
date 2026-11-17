@@ -187,6 +187,21 @@ function feeAboveCeiling(fee: bigint, max: bigint): ApiError {
   });
 }
 
+/** A starter swap refused at the send, in its own words: the sponsor short of XLM for the fee-bump is the starter's
+ *  unavailability (starter_unavailable, not the setup's sponsor_limit), and a used or unavailable starter says whether
+ *  the account could pay the swap's fee itself (`canPay`), so the copy never tells an account with no XLM to. */
+async function starterRefusal(user: string, step: PlanStep, err: unknown): Promise<unknown> {
+  if (!(err instanceof ApiError)) return err;
+  const own = err.code === "sponsor_limit"
+    ? new ApiError(429, "starter_unavailable", "DyorHQ's free first swap isn't available right now. Nothing was sent.", { ...(err.detail as object), kind: "starter" })
+    : err;
+  if (own.code !== "starter_unavailable" && own.code !== "starter_used") return own;
+  const position = positionOf(await classicBalances(user), await baseReserve());
+  const kind = stepKindOf(step.spec);
+  const fee = kind ? await feeCeiling(kind) : env.network.feePolicy.maxFee;
+  return new ApiError(own.status, own.code, own.message, { ...(own.detail as object), canPay: BigInt(position?.spendable ?? "0") >= fee });
+}
+
 /** How many payouts a Disperse batch's spec carries; undefined for any other step. */
 function payoutsOf(spec: StepSpec): number | undefined {
   return Array.isArray(spec.payouts) ? spec.payouts.length : undefined;
@@ -255,17 +270,17 @@ function bidFor(tx: Transaction): Promise<bigint> {
 
 /** Builds a step: the transaction, its fee checks and the verifier's. The user's own fee must fit the network's cap
  *  (maxFee: 422 fee_too_high otherwise, before anyone signs). A starter swap stays DyorHQ's only while it qualifies
- *  and its fee-bump fits starterInnerFeeMax; when its route's doesn't fit it takes its SDEX route, which must qualify
- *  too, and failing that the user pays it. What DyorHQ would pay must fit its cap and its limits (429 sponsor_limit
- *  otherwise). */
-async function build(user: string, step: PlanStep): Promise<PlanStep> {
+ *  and its fee-bump fits starterInnerFeeMax; when its route's doesn't fit it takes its SDEX route, the quote's own,
+ *  which must qualify too, and failing that the user pays it. What DyorHQ would pay must fit its cap and its limits,
+ *  the IP's included when the request's `ip` is known (otherwise the starter is the user's own swap). */
+async function build(user: string, step: PlanStep, ip: string | null = null): Promise<PlanStep> {
   let { label, spec } = step;
   if (spec.starter && !(await starterVerdict(user, spec)).eligible) spec = { ...spec, starter: false, fallback: null };
   let made = await make(user, spec);
   if (spec.starter && !(await starterFits(made.tx))) {
-    // Its SDEX route only when that brings at least the minimum the user picked: the phone binds the step to it.
-    const atLeast = spec.fallback && BigInt(String(spec.fallback.spec.minOut ?? "0")) >= BigInt(String(spec.minOut ?? "0"));
-    const fallback = spec.fallback && atLeast ? { label: spec.fallback.label, spec: { ...spec.fallback.spec, starter: true } } : null;
+    // Its SDEX route, as the quote listed it: the phone binds a starter swap to the lesser of the two routes' minimums,
+    // which its review shows (LiteStore.swapPlan).
+    const fallback = spec.fallback ? { label: spec.fallback.label, spec: { ...spec.fallback.spec, starter: true } } : null;
     const alt = fallback && (await starterVerdict(user, fallback.spec)).eligible ? await make(user, fallback.spec) : null;
     if (fallback && alt && (await starterFits(alt.tx))) {
       ({ label, spec } = fallback);
@@ -291,7 +306,9 @@ async function build(user: string, step: PlanStep): Promise<PlanStep> {
     if (paid > cap) throw feeTooHigh(paid, cap);
     const reserves = BigInt(made.sponsoredReserves ?? 0) * (made.sponsoredReserves ? await baseReserve() : 0n);
     try {
-      await assertSponsorAvailable(user, starter ? "starter" : "activate", null, paid, reserves);
+      // Every limit, the IP's too when the request's is known: a starter the IP's count refuses at the send would be
+      // built the same way again on every retry.
+      await assertSponsorAvailable(user, starter ? "starter" : "activate", ip, paid, reserves);
     } catch (err) {
       // DyorHQ won't pay this starter swap now (used, or a limit reached): the user's own swap at the user's own fee,
       // which assertPlanAffordable then weighs against the account's XLM.
@@ -365,10 +382,10 @@ registerBuilder("restore", async (user, spec) => {
 /** Builds `steps[idx]`. When it needs archived data restored first, a restore step goes in before it (built) and it
  *  stays to be built after; when even that can't be offered (the data isn't the app's own), the step's 409
  *  needs_restore stands. */
-async function buildAt(user: string, steps: PlanStep[], idx: number): Promise<PlanStep[]> {
+async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string | null = null): Promise<PlanStep[]> {
   const step = steps[idx];
   try {
-    const built = await build(user, step);
+    const built = await build(user, step, ip);
     return steps.map((s, i) => (i === idx ? built : s));
   } catch (err) {
     if (!(err instanceof NeedsRestore)) throw err;
@@ -491,7 +508,9 @@ async function view(id: string, kind: string, expiresAt: Date | string, steps: P
   };
 }
 
-export async function createPlan(user: string, kind: string, steps: { label: string; spec: StepSpec }[]): Promise<PlanView> {
+/** A plan of `steps` for `user`, its first step built. `ip`: the request's, where a step may be DyorHQ's (a starter
+ *  swap), so the build checks every limit its send will. */
+export async function createPlan(user: string, kind: string, steps: { label: string; spec: StepSpec }[], ip: string | null = null): Promise<PlanView> {
   if (steps.length === 0) throw bad("empty_plan", "Nothing to do.");
   let all: PlanStep[] = steps.map((s, i) => ({ id: `s${i + 1}`, label: s.label, spec: s.spec, status: "pending" }));
   // Each later step's ceiling, fixed now: the plan shows it, the user confirms it, the build holds to it.
@@ -499,9 +518,15 @@ export async function createPlan(user: string, kind: string, steps: { label: str
     const kind = stepKindOf(s.spec);
     if (kind && kind !== "activate" && !bumped(s.spec)) s.ceiling = (await feeCeiling(kind, payoutsOf(s.spec))).toString();
   }
-  all = await buildAt(user, all, 0);
+  all = await buildAt(user, all, 0, ip);
   if (!uniqueStepIds(all)) throw new ApiError(500, "plan_invalid", "This plan can't be made. Try again.");
-  await assertPlanAffordable(user, all, 0);
+  try {
+    await assertPlanAffordable(user, all, 0);
+  } catch (err) {
+    // A swap short of XLM for its own fee: the copy can't send the user to a swap for it.
+    if (err instanceof ApiError && err.code === "not_enough_xlm_for_fee") throw new ApiError(err.status, err.code, err.message, { ...(err.detail as object), action: kind });
+    throw err;
+  }
   const rows = await sql()`
     insert into lite.plans (address, kind, steps) values (${user}, ${kind}, ${sql().json(all as any)})
     returning id, expires_at`;
@@ -521,14 +546,14 @@ async function savePlan(planId: string, steps: PlanStep[]): Promise<void> {
 }
 
 /** Builds (or rebuilds) a step once every step before it has confirmed. */
-export async function buildStep(user: string, planId: string, stepId: string): Promise<PlanView> {
+export async function buildStep(user: string, planId: string, stepId: string, ip: string | null = null): Promise<PlanView> {
   const plan = await loadPlan(user, planId);
   const idx = plan.steps.findIndex((s) => s.id === stepId);
   if (idx < 0) throw notFound("Step");
   const step = plan.steps[idx];
   if (step.status === "submitted" || step.status === "done") throw new ApiError(409, "already_sent", "This step was already sent.");
   if (plan.steps.slice(0, idx).some((s) => s.status !== "done")) throw new ApiError(409, "not_ready", "Finish the previous step first.");
-  plan.steps = await buildAt(user, plan.steps, idx);
+  plan.steps = await buildAt(user, plan.steps, idx, ip);
   await assertPlanAffordable(user, plan.steps, idx);
   await savePlan(planId, plan.steps);
   return await view(planId, plan.kind, plan.expiresAt, plan.steps);
@@ -610,7 +635,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
       if (sponsorship) await releaseSponsorship(sponsorship);
       plan.steps[idx] = { ...step, status: "failed", error: (err as Error).message };
       await savePlan(planId, plan.steps);
-      throw err;
+      throw step.sponsorReason === "starter_swap" ? await starterRefusal(user, step, err) : err;
     }
     // It may land: a failed step could be built and sent again, a released sponsorship paid for twice. Settling it
     // (trackTx, jobs/settle.ts) settles both: success, or failed once it can no longer land.

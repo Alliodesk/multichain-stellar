@@ -417,7 +417,14 @@ public final class LiteStore {
         let buy = code(quote.buy)
         let route = venue.flatMap { v in quote.routes?.first { $0.venue == v } }
         let out = route?.amountOut ?? quote.best.amountOut
-        let least = try Self.swapMinimum(quoted: out, minOut: route?.minOut ?? quote.best.minOut, slippageBps: quote.slippageBps)
+        var least = try Self.swapMinimum(quoted: out, minOut: route?.minOut ?? quote.best.minOut, slippageBps: quote.slippageBps)
+        // A starter swap DyorHQ pays for may go out through the quote's SDEX route instead, when the picked route's
+        // fee-bump doesn't fit DyorHQ's cap (plans.ts): it is bound to the lesser of the two minimums the quote showed,
+        // which the review shows.
+        if quote.starterSwap?.eligible == true, (venue ?? quote.best.venue) != "sdex", let sdex = quote.routes?.first(where: { $0.venue == "sdex" }),
+           let fallback = try? Self.swapMinimum(quoted: sdex.amountOut, minOut: sdex.minOut, slippageBps: quote.slippageBps) {
+            least = min(least, fallback)
+        }
         // The asset the user chose to buy, pinned on the phone: the verifiers let the bought token off the route
         // allowlist because the intent names it, so the run must hold the intent to this one.
         let bought = (buying ?? spendAsset(id: quote.buy))?.key(network: env.pinned.network)?.contract ?? PlanBindings.anyAsset

@@ -704,6 +704,29 @@ final class LiteStoreTests: XCTestCase {
 
     // MARK: - What the user confirmed besides the spends (PlanBindings)
 
+    /// A starter swap DyorHQ pays for may go out through the quote's SDEX route when its picked route's fee-bump doesn't
+    /// fit (plans.ts): it is bound to the lesser of the two minimums the quote showed. Any other swap keeps its own.
+    func testAStarterSwapIsBoundToTheLesserOfItsRoutesMinimums() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
+        func quote(starter: Bool) throws -> SwapQuote {
+            let json = #"""
+            {"quoteId":"q1","sell":"USDC","buy":"XLM","amountIn":"30000000","slippageBps":100,
+             "best":{"venue":"soroswap","amountOut":"200000000","path":[],"minOut":"198000000"},"alternatives":[],"expiresAt":"2030-01-01T00:00:00.000Z",
+             "routes":[{"venue":"soroswap","amountOut":"200000000","minOut":"198000000","priceImpactBps":10,"path":[],"best":true},
+                       {"venue":"sdex","amountOut":"150000000","minOut":"148500000","priceImpactBps":10,"path":[],"best":false}],
+             "needsEnable":[],"starterSwap":{"eligible":\#(starter),"reason":null}}
+            """#
+            return try JSONDecoder().decode(SwapQuote.self, from: Data(json.utf8))
+        }
+        let xlm = try XCTUnwrap(LiteStore.assetContract("native", network: .testnet))
+        let starter = try await store.swapPlan(try quote(starter: true), selling: .classic(FakeLite.circleUSDC), buying: .classic("native"))
+        XCTAssertEqual(starter.bindings.minimums, [xlm: 148_500_000], "the SDEX route's minimum, the lesser")
+        let own = try await store.swapPlan(try quote(starter: false), selling: .classic(FakeLite.circleUSDC), buying: .classic("native"))
+        XCTAssertEqual(own.bindings.minimums, [xlm: 198_000_000], "a swap of the user's own keeps its route's")
+        _ = usdc
+    }
+
     func testASwapBindsTheMinimumItsQuoteShowedAndTheRunIsHeldToIt() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let action = try await swapAction(store)

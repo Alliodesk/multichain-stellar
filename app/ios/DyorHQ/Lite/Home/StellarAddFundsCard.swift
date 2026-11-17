@@ -54,9 +54,10 @@ enum StellarFunding {
 
         /// Nothing to use: next to no XLM, and no other asset worth $1.
         var isEmpty: Bool { needsXlm && !hasOtherFunds }
-        /// The asset the free swap into XLM sells: the most valuable one held but XLM.
+        /// The asset the free swap into XLM sells: the registry's USDC, while the account holds some. The server makes a
+        /// starter swap only from a registry asset, so the card never offers one it would refuse.
         var starterSell: String? {
-            balances.filter { !$0.isXLM && $0.units > 0 }.max { ($0.valueUsd ?? 0) < ($1.valueUsd ?? 0) }?.id
+            balances.first { $0.id == "USDC" && $0.units > 0 }?.id
         }
 
         func balance(_ id: String) -> Balance? { balances.first { $0.id == id } }

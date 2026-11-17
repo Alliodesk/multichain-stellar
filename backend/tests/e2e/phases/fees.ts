@@ -1,6 +1,6 @@
 // fees (docs/DESIGN-stellar-parity.md §1.1 decision 7, §4.5, §6.3, §6.4, §12.6): GET /v1/fees is public; Max sends the
-// account's XLM to an address that doesn't exist yet, keeping back what XLMReserve's maxSend keeps (the payment's
-// estimate × 5/4), and the user pays the fee; a swap is then refused before signing for its network fee (409
+// account's XLM to an address that doesn't exist yet, keeping back what the server counts for it (the payment's ceiling,
+// as LiteStore.maxAmount keeps it), and the user pays the fee; a swap is then refused before signing for its network fee (409
 // not_enough_xlm_for_fee). Friendbot's test XLM is one claim per address, ever: the first task's claim (auth) was the
 // account's, so the faucet refuses another (429 faucet_used), and the test's own Friendbot account restores its XLM. An
 // account that existed before it signed in claims once (its fee is Friendbot's: `external`), then is refused too. The
@@ -45,9 +45,10 @@ export default async function fees(t: E2E): Promise<string> {
   if (kinds.length < 18 || kinds.some((k) => BigInt(fees.estimates[k]) <= 0n || BigInt(fees.estimates[k]) > cap)) throw new Error(`estimates: ${JSON.stringify(fees.estimates)}`);
   if (BigInt(fees.baseReserve) <= 0n || BigInt(fees.inclusionFee.classic) < 100n) throw new Error(`fees: ${JSON.stringify(fees)}`);
 
-  // Max: everything spendable but the payment's estimate × 5/4 (XLMReserve.maxSend), to an address that doesn't exist.
+  // Max: everything spendable but what the server counts for the send, its kind's ceiling (GET /v1/fees ceilings, as
+  // LiteStore.maxAmount keeps it back), to an address that doesn't exist.
   const before = (await t.api("GET", "/account")).xlm;
-  const keep = (BigInt(fees.estimates.payment) * 5n) / 4n;
+  const keep = BigInt(fees.ceilings.payment);
   const max = BigInt(before.spendable) - keep;
   const to = Keypair.random().publicKey();
   const plan = await t.api("POST", "/send", { asset: "XLM", to, amount: max.toString() });

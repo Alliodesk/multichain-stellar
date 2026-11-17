@@ -4,7 +4,9 @@
 // starter swap, which DyorHQ pays for (the sponsor fee-bumps it, on its own route or on an SDEX route that brings at
 // least the minimum picked: tx_log.fee_payer sponsor, the sponsorship `success`); its state reads "used"; the next swap
 // is the user's own (has_xlm); drained of XLM again, a third gets no sponsorship (used) and is refused before signing
-// (not_enough_xlm_for_fee). The phase signs in an account of its own; elsewhere it is skipped.
+// (not_enough_xlm_for_fee). On a stack started with --starter-fallback (the starter's cap at 50,000 stroops), the first
+// swap is asked through Soroswap, whose fee-bump doesn't fit, and the build takes the quote's SDEX route instead. The
+// phase signs in an account of its own; elsewhere it is skipped.
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { E2E } from "../lite_e2e.ts";
 import { client, expectFeePaidBy, expectRefusal, logged, runAs, signIn } from "./auth.ts";
@@ -64,16 +66,24 @@ export default async function starter(t: E2E): Promise<string | null> {
   // 2. USDC arrives; selling some for XLM is the starter swap, which DyorHQ pays for.
   const usdc = t.config.assets.find((a: any) => a.id === "USDC");
   await deliver(t, address, usdc.classic, "3");
-  // Quoted, then built through the SDEX route when there is one: testnet's AMM quote APIs can trail their pools.
-  const swap = async (amount: string, expected: { eligible: boolean; reason: string | null }) => {
+  // Quoted, then built through the SDEX route when there is one (testnet's AMM quote APIs can trail their pools), or,
+  // to take the fallback, through Soroswap.
+  const fallback = BigInt(t.config.fees.starterInnerFeeMax) <= 50_000n;
+  const swap = async (amount: string, expected: { eligible: boolean; reason: string | null }, venue?: string) => {
     const q = await api("POST", "/swap/quote", { sell: "USDC", buy: "XLM", amount, slippageBps: 300 });
     if (JSON.stringify(q.starterSwap) !== JSON.stringify(expected)) throw new Error(`starterSwap ${JSON.stringify(q.starterSwap)}, expected ${JSON.stringify(expected)}`);
-    return { quoteId: q.quoteId, ...(q.routes.some((r: any) => r.venue === "sdex") ? { venue: "sdex" } : {}) };
+    if (venue && !q.routes.some((r: any) => r.venue === venue)) throw new Error(`no ${venue} route quoted: ${JSON.stringify(q.routes.map((r: any) => r.venue))}`);
+    if (venue && !q.routes.some((r: any) => r.venue === "sdex")) throw new Error("no SDEX route quoted to fall back on");
+    return { quoteId: q.quoteId, ...(venue ? { venue } : q.routes.some((r: any) => r.venue === "sdex") ? { venue: "sdex" } : {}) };
   };
-  const plan1 = await api("POST", "/swap/build", await swap("10000000", { eligible: true, reason: null }));
+  const plan1 = await api("POST", "/swap/build", await swap("10000000", { eligible: true, reason: null }, fallback ? "soroswap" : undefined));
   const s1 = plan1.steps[0];
   if (s1.feePayer !== "sponsor" || s1.sponsorReason !== "starter_swap" || BigInt(s1.maxFee) > BigInt(t.config.fees.starterInnerFeeMax) || plan1.fees.userMax !== "0") {
     throw new Error(`the starter step: ${JSON.stringify({ ...s1, xdr: undefined, intent: undefined })}`);
+  }
+  // Asked through Soroswap with the starter's cap at 50,000: its fee-bump doesn't fit, and the quote's SDEX route does.
+  if (fallback && (s1.stepKind !== "swap_sdex" || s1.label !== "Swap via SDEX")) {
+    throw new Error(`the starter didn't take its SDEX fallback: ${JSON.stringify({ ...s1, xdr: undefined, intent: undefined })}`);
   }
   const [first] = await run(plan1);
   await expectFeePaidBy(t, first.hash, sponsor, BigInt(first.feeCharged));
@@ -94,7 +104,8 @@ export default async function starter(t: E2E): Promise<string | null> {
   const fees = await client(t, null).api("GET", "/fees");
   let xlm = (await api("GET", "/account")).xlm;
   const away = Keypair.random().publicKey();
-  const keep = (BigInt(fees.estimates.payment) * 5n) / 4n;
+  // Max keeps back what the server counts for the send: its kind's ceiling (GET /v1/fees ceilings).
+  const keep = BigInt(fees.ceilings.payment);
   await run(await api("POST", "/send", { asset: "XLM", to: away, amount: (BigInt(xlm.spendable) - keep).toString() }));
   xlm = (await api("GET", "/account")).xlm;
   const rest = BigInt(xlm.spendable) - BigInt(fees.inclusionFee.classic);
@@ -104,5 +115,5 @@ export default async function starter(t: E2E): Promise<string | null> {
   expectRefusal(third, 409, "not_enough_xlm_for_fee", `a third swap with ${xlm.spendable} stroops spendable`);
   if ((await sponsorships("starter")).length !== 1) throw new Error("a second starter sponsorship was reserved");
 
-  return `setup paid by DyorHQ (fee ${created.feeCharged}); the starter swap sponsored once (fee ${first.feeCharged}, sponsorship success); the second user-paid; drained to ${xlm.spendable} stroops, a third refused (used, not_enough_xlm_for_fee)`;
+  return `setup paid by DyorHQ (fee ${created.feeCharged}); the starter swap sponsored once${fallback ? " through its SDEX fallback" : ""} (fee ${first.feeCharged}, sponsorship success); the second user-paid; drained to ${xlm.spendable} stroops, a third refused (used, not_enough_xlm_for_fee)`;
 }

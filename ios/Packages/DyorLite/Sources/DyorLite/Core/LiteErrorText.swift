@@ -47,7 +47,8 @@ public enum LiteErrorText {
     /// The API's codes (§6.13), the contracts' stable codes included.
     static func describe(code: String, message: String, detail: [String: String]) -> String {
         switch code {
-        case "not_enough_xlm_for_fee": return notEnoughForFee
+        // A swap short of XLM for its own fee: the copy can't send the user to a swap for it.
+        case "not_enough_xlm_for_fee": return detail["action"] == "swap" ? tr("Not enough XLM for this swap's network fee. Add XLM to your account first.") : notEnoughForFee
         case "not_enough_xlm_for_reserve": return notEnoughForReserve
         case "not_enough_xlm": return notEnoughXLM(detail)
         case "fee_too_high": return feeTooHigh(detail["fee"])
@@ -59,8 +60,13 @@ public enum LiteErrorText {
         case "sponsor_limit": return tr("DyorHQ's free setup is busy today. Try again tomorrow.")
         case "already_set_up": return tr("Your account is already set up.")
         // The starter swap's own (docs/DESIGN-stellar-native.md §2.4): trying again builds it at the user's own fee.
-        case "starter_used": return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
-        case "starter_unavailable": return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        // An account that can't pay the swap's fee itself (`canPay` false) is told to add XLM, never to pay it.
+        case "starter_used":
+            if detail["canPay"] == "false" { return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.") }
+            return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+        case "starter_unavailable":
+            if detail["canPay"] == "false" { return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.") }
+            return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
         case "unsupported_asset": return tr("DyorHQ doesn't support that token on Stellar.")
         case "bad_symbol": return tr("Use 2 to 10 letters or digits for the symbol.")
         case "look_alike_symbol": return tr("That ticker looks like another token's. Choose another.")

@@ -866,17 +866,95 @@ Deno.test("a starter swap its own route makes too costly for DyorHQ takes its SD
   }
 });
 
-Deno.test("a starter swap's SDEX route that brings less than the picked minimum is never taken: the user's own swap, refused for its fee", async () => {
+Deno.test("a starter swap takes the quote's SDEX route even below the picked route's minimum: the phone binds the lesser of the two", async () => {
   const user = Keypair.random().publicKey();
   starterNetwork(user);
   try {
-    // 1.5 XLM is less than the 2 XLM the user picked, so the phone would refuse the SDEX step: the swap stays on its
-    // route as the user's own, whose fee (1,085,100) is above the swap class's ceiling.
-    const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(15_000_000n) }]), ApiError);
-    // Its own resource fee is above its class's: the transaction's size, not the network's rate.
-    assertEquals([e.status, e.code, e.detail], [422, "fee_above_ceiling", { fee: "1085100", max: "1010000" }]);
+    // 1.5 XLM is less than the 2 XLM of the picked route: the quote showed both, and the phone binds a starter swap to
+    // the lesser (LiteStore.swapPlan), so the SDEX route goes out as DyorHQ's.
+    const plan = await createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(15_000_000n) }]);
+    const [step] = plan.steps;
+    assertEquals([step.label, step.stepKind, step.feePayer, step.sponsorReason], ["Swap via SDEX", "swap_sdex", "sponsor", "starter_swap"]);
+    assertEquals(step.intent!.receive![XLM_SAC], "15000000");
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
+  }
+});
+
+Deno.test("a starter swap the request's IP has used up is the user's own swap at the build, so trying again never builds the same sponsored step", async () => {
+  const user = Keypair.random().publicKey();
+  starterNetwork(user, { minResourceFee: "100000" });
+  const asked: (string | null)[] = [];
+  replaceSql(fakeSql((q, ps) => {
+    if (q.startsWith("select 1 from lite.sponsorships where address = ? and kind = 'starter'")) return [];
+    // The IP's daily count refuses; every other limit holds.
+    if (q.startsWith("select lite.sponsorship_refusal(")) {
+      asked.push(ps[2] as string | null);
+      return [{ refusal: ps[2] === null ? null : "ip" }];
+    }
+    if (q.startsWith("insert into lite.plans")) return [{ id: "3c0e2b9a-0000-4000-8000-00000000000b", expires_at: new Date(Date.now() + 1_800_000) }];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  try {
+    // With the request's IP, the build asks every limit the send will: the IP's refuses, so the swap is the user's, and
+    // with no XLM to spend, refused for its fee, in a swap's words (detail.action).
+    const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(25_000_000n) }], "198.51.100.9"), ApiError);
+    assertEquals([e.status, e.code, (e.detail as { action?: string }).action], [409, "not_enough_xlm_for_fee", "swap"]);
+    assert(asked.length > 0 && asked.every((ip) => ip !== null), "the IP reached the build's check");
+  } finally {
+    Deno.env.delete("LITE_STARTER_SWAP");
+  }
+});
+
+Deno.test("a starter swap refused at the send is the starter's own refusal, saying whether the account can pay: a limit, or the sponsor short of XLM", async () => {
+  const kp = Keypair.random();
+  const user = kp.publicKey();
+  const planId = "3c0e2b9a-0000-4000-8000-00000000000c";
+  for (const at of ["limit", "sponsor_short"] as const) {
+    starterNetwork(user, { minResourceFee: "100000" });
+    let stored: Record<string, unknown>[] = [];
+    const released: unknown[] = [];
+    replaceSql(fakeSql((q, ps) => {
+      if (q.startsWith("select 1 from lite.sponsorships where address = ? and kind = 'starter'")) return [];
+      if (q.startsWith("select lite.sponsorship_refusal(")) return [{ refusal: null }];
+      if (q.startsWith("insert into lite.plans")) {
+        stored = ps[2] as Record<string, unknown>[];
+        return [{ id: planId, expires_at: new Date(Date.now() + 1_800_000) }];
+      }
+      if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") return [{ kind: "swap", steps: stored, expires_at: new Date(Date.now() + 600_000) }];
+      // A limit reached between the build and the send, or the sponsorship reserved and the fee-bump refused for the
+      // sponsor's XLM.
+      if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) {
+        return at === "limit" ? [{ id: null, refusal: "ceiling" }] : [{ id: "8e1f6d2a-0000-4000-8000-00000000000c", refusal: null }];
+      }
+      if (q.startsWith("update lite.sponsorships set status = 'released'")) {
+        released.push(ps);
+        return [];
+      }
+      if (q.startsWith("update lite.plans set steps")) return [];
+      throw new Error(`unexpected query: ${q}`);
+    }));
+    const base = rpc;
+    rpc = (method, params) => {
+      if (method === "sendTransaction") {
+        const result = new xdr.TransactionResult({ feeCharged: xdr.Int64.fromString("0"), result: xdr.TransactionResultResult.txInsufficientBalance(), ext: new xdr.TransactionResultExt(0) });
+        return { status: "ERROR", hash: "00".repeat(32), errorResultXdr: result.toXDR("base64"), latestLedger: 5_200_000, latestLedgerCloseTime: "0" };
+      }
+      return base(method, params);
+    };
+    try {
+      const plan = await createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(25_000_000n) }]);
+      const [step] = plan.steps;
+      assertEquals([step.feePayer, step.sponsorReason], ["sponsor", "starter_swap"]);
+      const tx = TransactionBuilder.fromXDR(step.xdr!, PASS) as Transaction;
+      tx.sign(kp);
+      const e = await assertRejects(() => submitStep(user, planId, step.id, tx.toEnvelope().toXDR("base64"), "198.51.100.10"), ApiError);
+      // Never the setup's sponsor_limit; and an account with no XLM can't pay the swap's fee itself.
+      assertEquals([e.status, e.code, (e.detail as { canPay?: boolean }).canPay], [429, "starter_unavailable", false], at);
+      if (at === "sponsor_short") assertEquals(released.length, 1, "the sponsorship goes back when nothing reached the network");
+    } finally {
+      Deno.env.delete("LITE_STARTER_SWAP");
+    }
   }
 });
 
@@ -1222,4 +1300,31 @@ Deno.test("a later step built above the ceiling the plan advertised is 422 befor
     assertEquals([e.status, e.code, e.detail], [422, code, { fee: String(resourceFee + 10_000), max: "50000" }], String(resourceFee));
   }
   fees.resetInclusionFees();
+});
+
+Deno.test("the card's starter state asks what the build would: a Soroswap swap's fee within the starter's cap, and the request's IP", async () => {
+  const { accountView } = await import("../../supabase/functions/_shared/account.ts");
+  const user = Keypair.random().publicKey();
+  for (const [refusal, ip, state] of [[null, "198.51.100.11", "available"], ["once", "198.51.100.11", "used"], ["ip", "198.51.100.11", "unavailable"], ["ceiling", null, "unavailable"]] as const) {
+    starterNetwork(user);
+    const asked: unknown[][] = [];
+    replaceSql(fakeSql((q, ps) => {
+      if (q.startsWith("select lite.sponsorship_refusal(")) {
+        asked.push(ps);
+        return [{ refusal }];
+      }
+      if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [];
+      // The account's launch coins and its faucet claim: none.
+      return [];
+    }));
+    try {
+      const view = await accountView(user, "owner", ip);
+      assertEquals(view.firstFunding?.starterSwap, state, String(refusal));
+      // The fee asked: a Soroswap swap's estimate (its default, 500,000), within the starter's cap; the IP as given.
+      assertEquals([asked[0][1], asked[0][3]], ["starter", "500000"], String(refusal));
+      assertEquals(asked[0][2] === null, ip === null, "the request's IP, hashed, when there is one");
+    } finally {
+      Deno.env.delete("LITE_STARTER_SWAP");
+    }
+  }
 });

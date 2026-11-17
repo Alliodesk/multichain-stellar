@@ -22,7 +22,7 @@ export function register(router: Router): void {
   // The owner's view with a token; without one, the public view of ?address= (400 address_required with neither).
   router.on("GET /v1/account", async ({ req }) => {
     const v = await accountViewer(req);
-    if (v.scope === "owner") return json(await accountView(v.address));
+    if (v.scope === "owner") return json(await accountView(v.address, "owner", clientIp(req)));
     return json(await publicAccountView(v.address), 200, PUBLIC_VIEW_CACHE);
   });
 

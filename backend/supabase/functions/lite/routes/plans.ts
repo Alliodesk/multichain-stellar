@@ -4,7 +4,7 @@ import { buildStep, submitStep, trackTx } from "../../_shared/plans.ts";
 import { user } from "./auth.ts";
 
 export function register(router: Router): void {
-  router.on("POST /v1/plans/:plan/steps/:step/build", async ({ req, params }) => json(await buildStep(await user(req), params.plan, params.step)));
+  router.on("POST /v1/plans/:plan/steps/:step/build", async ({ req, params }) => json(await buildStep(await user(req), params.plan, params.step, clientIp(req))));
 
   router.on("POST /v1/tx/submit", async ({ req }) => {
     const u = await user(req);
