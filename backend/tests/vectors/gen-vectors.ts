@@ -423,25 +423,50 @@ const balanceKey = (token: string) =>
 const codeKey = (hex: string) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hex, "hex") }));
 const restoreIntent = (kind = "restore"): Intent => ({ kind, summary: "", spend: {}, ops: ["restoreFootprint"] });
 const sponsoredTrustIntent: Intent = { ...trustIntent, ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"] };
-/** Fee caps with a ceiling per fee class (DESIGN-stellar-native §2.4), for the vectors about them. */
+/** Fee caps with a ceiling per fee class (DESIGN-stellar-native §2.4), for the vectors about them: each its own, within
+ *  FEES' whole-fee cap, and 5,000 above its resource fee (within one operation's inclusion cap), so a transaction at a
+ *  ceiling passes every other cap. */
 const CLASS_FEES: FeeCaps = {
   ...FEES,
   userCaps: {
     classic: { maxFee: 1_000n, maxResourceFee: 0n },
     token: { maxFee: 500_000n, maxResourceFee: 495_000n },
     swap: { maxFee: 1_000_000n, maxResourceFee: 995_000n },
-    aquarius: { maxFee: 4_000_000n, maxResourceFee: 3_900_000n },
-    earnDeposit: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
-    earnWithdraw: { maxFee: 300_000n, maxResourceFee: 250_000n },
-    launchCreate: { maxFee: 6_000_000n, maxResourceFee: 5_500_000n },
-    launchTrade: { maxFee: 900_000n, maxResourceFee: 850_000n },
-    launchGraduate: { maxFee: 5_800_000n, maxResourceFee: 5_400_000n },
-    launchClaim: { maxFee: 400_000n, maxResourceFee: 350_000n },
-    disperse: { maxFee: 8_000_000n, maxResourceFee: 7_500_000n },
-    bridge: { maxFee: 1_000_000n, maxResourceFee: 900_000n },
-    restore: { maxFee: 2_000_000n, maxResourceFee: 1_800_000n },
+    aquarius: { maxFee: 3_905_000n, maxResourceFee: 3_900_000n },
+    earnDeposit: { maxFee: 1_805_000n, maxResourceFee: 1_800_000n },
+    earnWithdraw: { maxFee: 255_000n, maxResourceFee: 250_000n },
+    launchCreate: { maxFee: 5_505_000n, maxResourceFee: 5_500_000n },
+    launchTrade: { maxFee: 855_000n, maxResourceFee: 850_000n },
+    launchGraduate: { maxFee: 5_405_000n, maxResourceFee: 5_400_000n },
+    launchClaim: { maxFee: 355_000n, maxResourceFee: 350_000n },
+    disperse: { maxFee: 2_005_000n, maxResourceFee: 2_000_000n },
+    bridge: { maxFee: 905_000n, maxResourceFee: 900_000n },
+    restore: { maxFee: 1_805_000n, maxResourceFee: 1_800_000n },
   },
 };
+
+/** The same transaction declaring another resource fee (its Soroban data) and another fee. */
+function withResourceFee(t: Transaction, resourceFee: bigint, fee: bigint): Transaction {
+  const envelope = t.toEnvelope();
+  const body = envelope.v1().tx();
+  const ext = body.ext();
+  const data = ext.switch() === 1 ? ext.sorobanData() : resources(0);
+  data.resourceFee(xdr.Int64.fromString(resourceFee.toString()));
+  body.ext(new xdr.TransactionExt(1, data));
+  body.fee(Number(fee));
+  return new Transaction(envelope, PASS);
+}
+
+/** A vector of `base`'s transaction at `cls`'s CLASS_FEES ceiling (accepted, as `base` is), and one stroop over it. */
+function atTheCeiling(base: Synthetic, cls: keyof NonNullable<FeeCaps["userCaps"]>): Synthetic[] {
+  const [name, t, intent, extra] = base;
+  const cap = CLASS_FEES.userCaps![cls];
+  const named = `${name.replace(/ ok$/, "")} at the ${cls} ceiling`;
+  return [
+    [`${named} ok`, withResourceFee(t, cap.maxResourceFee, cap.maxFee), intent, { ...extra, ...USER, feePolicy: CLASS_FEES }],
+    [`${named}, one stroop over`, withResourceFee(t, cap.maxResourceFee, cap.maxFee + 1n), intent, { ...extra, ...USER, feePolicy: CLASS_FEES }],
+  ];
+}
 /** A step DyorHQ's fee-bump pays (DESIGN-stellar-native §2.4): a setup trustline, or a mainnet starter swap. */
 const SETUP = { step: { feePayer: "sponsor", sponsorReason: "setup" } };
 const STARTER = { step: { feePayer: "sponsor", sponsorReason: "starter_swap" } };
@@ -773,6 +798,8 @@ const syn: Synthetic[] = [
     SETUP,
   ],
   ["setup flag on a user's transaction", tx([pay("1")]), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
+  // The intent names one asset and the sandwich's changeTrust another: the setup shape refuses it at the asset itself.
+  ["setup trust whose changeTrust isn't the asset the intent names", withFee(tx(sponsoredTrust(new Asset("EURC", third))), 0), sponsoredTrustIntent, SETUP],
 
   // A user-paid transaction's ceiling is its fee class's, read from what it calls (DESIGN-stellar-native §2.4): the
   // router is a swap, a SAC a token call, no contract a classic transaction. CLASS_FEES' ceilings, both sides of each.
@@ -1094,6 +1121,38 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
   );
 }
 
+// Every fee class's ceiling, both sides, read from what each transaction calls (the role and the function): a launch's
+// trade apart from its creation and graduation, a Blend withdrawal apart from a deposit, a launch token's call as a
+// token's, and each of v1's launchpad, launchpad v2, the lp-locker, Aquarius, CCTP and a restore.
+{
+  const bases: [string, keyof NonNullable<FeeCaps["userCaps"]>][] = [
+    ["launch token transfer ok", "token"],
+    ["cctp approve ok", "token"],
+    ["aquarius swap ok", "aquarius"],
+    ["blend submit ok", "earnDeposit"],
+    ["blend withdrawal ok", "earnWithdraw"],
+    ["v2 launch create ok", "launchCreate"],
+    ["curve buy ok", "launchTrade"],
+    ["curve sell ok", "launchTrade"],
+    ["v2 curve buy ok", "launchTrade"],
+    ["v2 refund ok", "launchTrade"],
+    ["launchpad graduate ok", "launchGraduate"],
+    ["v2 graduate ok", "launchGraduate"],
+    ["v2 harvest ok", "launchGraduate"],
+    ["claim creator fees ok", "launchClaim"],
+    ["v2 claim owed ok", "launchClaim"],
+    ["v2 claim rewards ok", "launchClaim"],
+    ["a v2 launch token's claim ok", "launchClaim"],
+    ["cctp burn ok", "bridge"],
+    ["restore ok", "restore"],
+  ];
+  for (const [name, cls] of bases) {
+    const base = syn.find(([n]) => n === name);
+    if (!base) throw new Error(`no vector named ${name}`);
+    syn.push(...atTheCeiling(base, cls));
+  }
+}
+
 for (const [name, t, intent, extra] of syn) {
   const { v1Only, ...rest } = extra ?? {};
   vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: v1Only ? { ...SYNTHETIC, v2: null } : SYNTHETIC, now: NOW, ...rest }));
@@ -1210,6 +1269,7 @@ for (const [name, t, intent, extra] of syn) {
     ["disperse through a listed contract that isn't pinned as Disperse", dtx(), dIntent(), { pins: { ...SYNTHETIC, disperse: null } }],
     ["disperse where v2 isn't pinned ok", dtx(), dIntent(), { v1Only: true }],
   ];
+  cases.push(...atTheCeiling(["disperse ok", dtx(), dIntent()], "disperse"));
   for (const [name, t, intent, extra] of cases) {
     const { v1Only, ...rest } = extra ?? {};
     vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: v1Only ? { ...SYNTHETIC, v2: null } : SYNTHETIC, now: NOW, ...rest }));
