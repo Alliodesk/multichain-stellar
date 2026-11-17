@@ -1,7 +1,7 @@
 -- What DyorHQ sponsors in the database (migrations 20261115000015 and 20261117000016; docs/DESIGN-stellar-native.md
 -- §2.3, §2.4): an account's setup ('activate') and, on mainnet, one starter swap ('starter'), each once per address; a
--- daily cap per hashed IP over both; one daily ceiling for everything the sponsor pays; no sponsorship of a step's fee
--- ('fee'); a new tx_log row is the user's; and access: lite_api runs the functions, anon and authenticated don't.
+-- daily cap per hashed IP over both; one daily ceiling for everything the sponsor pays, a failed transaction's reserves
+-- left out; no sponsorship of a step's fee ('fee'), though a 'fee' row in flight still settles; a new tx_log row is the user's; and access: lite_api runs the functions, anon and authenticated don't.
 -- One transaction, rolled back.
 begin;
 
@@ -85,6 +85,60 @@ begin
   execute 'reset role';
   delete from lite.sponsorships;
   raise notice 'ok: the sponsor''s daily ceiling';
+end $$;
+
+-- 4b. Settling: a settled row counts the fee charged instead of the one reserved; a failed transaction's fee counts but
+--     its reserves don't (it held none), so failures can't fill the ceiling; with no ceiling, nothing is refused for it.
+do $$
+declare r record; ip constant text := repeat('4', 64); setup uuid;
+begin
+  execute 'set local role lite_api';
+  select * into r from lite.reserve_sponsorship('G' || repeat('J', 55), 'activate', ip, 500, 3, 10, 100000, 10, 900, null, null, 2000);
+  if r.id is null then raise exception 'a setup of 500 + 900: %', r.refusal; end if;
+  setup := r.id;
+  -- Sent, then failed at 100 stroops charged: 100 counts, the 900 of reserves don't.
+  update lite.sponsorships set status = 'sent', tx_hash = repeat('a', 64) where id = setup;
+  update lite.sponsorships set status = 'failed', fee_charged = 100 where tx_hash = repeat('a', 64) and status = 'sent';
+  select * into r from lite.reserve_sponsorship('G' || repeat('K', 55), 'starter', ip, 1900, 3, 10, 100000, 10, 0, null, null, 2000);
+  if r.id is null then raise exception 'a failed setup''s reserves counted: %', r.refusal; end if;
+  update lite.sponsorships set status = 'released' where id = r.id;
+  select * into r from lite.reserve_sponsorship('G' || repeat('K', 55), 'starter', ip, 1901, 3, 10, 100000, 10, 0, null, null, 2000);
+  if r.refusal is distinct from 'ceiling' then raise exception 'a failed setup''s fee wasn''t counted: %', r.refusal; end if;
+  -- A success at 50 charged of 500 reserved: the 50 counts, with its reserves.
+  select * into r from lite.reserve_sponsorship('G' || repeat('L', 55), 'activate', ip, 500, 3, 10, 100000, 10, 900, null, null, 3000);
+  if r.id is null then raise exception 'a second setup: %', r.refusal; end if;
+  update lite.sponsorships set status = 'success', fee_charged = 50 where id = r.id;
+  if lite.sponsorship_refusal('G' || repeat('M', 55), 'starter', null, 1950, 3, 10, 100000, 10, 0, null, null, 3000) is not null then
+    raise exception '100 + 50 + 900 + 1,950 of 3,000 refused';
+  end if;
+  if lite.sponsorship_refusal('G' || repeat('M', 55), 'starter', null, 1951, 3, 10, 100000, 10, 0, null, null, 3000) is distinct from 'ceiling' then
+    raise exception '100 + 50 + 900 + 1,951 of 3,000 not refused';
+  end if;
+  if lite.sponsorship_refusal('G' || repeat('M', 55), 'starter', null, 1000000000, 3, 10, 100000000000, 10, 0, null, null, null) is not null then
+    raise exception 'no ceiling, yet refused';
+  end if;
+  execute 'reset role';
+  delete from lite.sponsorships;
+  raise notice 'ok: settling and the ceiling';
+end $$;
+
+-- 4c. A 'fee' row written before migration 16 still settles (its transaction may land after the functions changed);
+--     no new 'fee' row can be reserved.
+do $$
+declare a constant text := 'G' || repeat('N', 55);
+begin
+  insert into lite.sponsorships (address, kind, ip_hash, fee_reserved, status, tx_hash) values (a, 'fee', repeat('5', 64), 100, 'sent', repeat('b', 64));
+  execute 'set local role lite_api';
+  update lite.sponsorships set status = 'success', fee_charged = 80 where tx_hash = repeat('b', 64) and status = 'sent';
+  execute 'reset role';
+  if (select status from lite.sponsorships where address = a) <> 'success' then raise exception 'an in-flight fee row didn''t settle'; end if;
+  begin
+    insert into lite.sponsorships (address, kind, ip_hash, fee_reserved) values (a, 'fee', repeat('5', 64), 100);
+    raise exception 'a new fee row was reserved';
+  exception when check_violation then null;
+  end;
+  delete from lite.sponsorships;
+  raise notice 'ok: in-flight fee rows';
 end $$;
 
 -- 5. A new tx_log row is the user's; anon and authenticated reach neither function.

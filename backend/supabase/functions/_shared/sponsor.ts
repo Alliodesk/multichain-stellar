@@ -89,6 +89,9 @@ export async function releaseSponsorship(id: string): Promise<void> {
 export async function settleSponsorship(hash: string, status: "success" | "failed", feeCharged?: string | null): Promise<void> {
   await sql()`update lite.sponsorships set status = ${status}, fee_charged = ${feeCharged ?? null}, updated_at = now()
                where tx_hash = ${hash} and status = 'sent'`;
+  // A failed transaction held no reserve: its fee counts toward the sponsor's daily ceiling, its reserves never do (the
+  // ceiling also leaves a failed row's reserves out, migration 16), so failures can't lock new accounts out of setup.
+  if (status === "failed") await sql()`update lite.sponsorships set reserves = 0 where tx_hash = ${hash} and status = 'failed' and reserves > 0`;
 }
 
 /** Whether this address has a starter swap reserved, sent or done: then it has had its one. */

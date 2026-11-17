@@ -145,6 +145,9 @@ step: an action is one tap, and a plan of one or two transactions is approved on
 
 - **What the sponsor pays** is bounded: only setup and starter steps of plans this server built for a signed-in
   account (the hash must match), once per address, under the sponsor's own daily ceiling.
+- **Release order.** The functions deploy before migration 16: from then on nothing reserves a `fee` sponsorship, and
+  a step built under the earlier rule (reason `network_fee`) is answered `409 stale_step` and built again. The
+  migration releases reserved `fee` rows and lets sent ones settle.
 - **Sponsor key.** A function secret on testnet, as now. Mainnet reopens it (a signing service with its own
   limits); out of scope here.
 - **Abuse on mainnet.** The setup and the starter are once per address, so farming them means many addresses. A

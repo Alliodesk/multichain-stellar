@@ -16,6 +16,7 @@ const fees = await import("../../supabase/functions/_shared/fees.ts");
 const { classicBalances, invoke, sorobanDataOf, sv, withInclusionBid, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
 const { ApiError, clientIp } = await import("../../supabase/functions/_shared/http.ts");
 const { createPlan, registerBuilder, submitStep } = await import("../../supabase/functions/_shared/plans.ts");
+const { settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
 await import("../../supabase/functions/_shared/swap.ts");
@@ -394,6 +395,64 @@ Deno.test("a signed step whose fee is above maxFee is 422 fee_too_high, and noth
   tx.sign(USER);
   const e = await assertRejects(() => submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1"), ApiError);
   assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "30000000" }]);
+});
+
+/** A payment of 1 XLM to OTHER from `user`, at `fee`. */
+function onePayment(user: string, fee: string): Transaction {
+  return new TransactionBuilder(new Account(user, "22096910953218048"), { fee, networkPassphrase: PASS })
+    .addOperation(Operation.payment({ destination: OTHER.publicKey(), asset: Asset.native(), amount: "1" }))
+    .setTimeout(600)
+    .build();
+}
+
+const ONE_PAYMENT_INTENT = { kind: "payment", summary: "Send 1 XLM", spend: { [XLM_SAC]: ONE.toString() }, ops: ["payment"], to: OTHER.publicKey() };
+
+Deno.test("a step built as DyorHQ's under the earlier rule, or flagged as DyorHQ's for any other reason, is 409 stale_step: nothing is reserved or sent", async () => {
+  const user = USER.publicKey();
+  for (const [reason, spec] of [
+    ["network_fee", { kind: "payment" }],
+    ["setup", { kind: "payment" }],
+    ["starter_swap", { kind: "payment" }],
+    [null, { kind: "payment" }],
+  ] as const) {
+    const tx = onePayment(user, "0");
+    const planId = crypto.randomUUID();
+    const seen = planDb(planId, { ...builtStep(tx, ONE_PAYMENT_INTENT, { stepKind: "payment", feePayer: "sponsor", sponsorReason: reason }), spec });
+    rpc = (method) => {
+      throw new Error(`nothing may reach RPC (${method})`);
+    };
+    tx.sign(USER);
+    const e = await assertRejects(() => submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1"), ApiError);
+    assertEquals([e.status, e.code], [409, "stale_step"], String(reason));
+    assertEquals(seen.some((q) => q.q.includes("lite.reserve_sponsorship(")), false, String(reason));
+  }
+});
+
+Deno.test("a user-paid step that declares a fee of 0 is 409 stale_step: DyorHQ's fee-bump pays nothing of the user's", async () => {
+  const user = USER.publicKey();
+  const tx = onePayment(user, "0");
+  const planId = crypto.randomUUID();
+  const seen = planDb(planId, builtStep(tx, ONE_PAYMENT_INTENT, { stepKind: "payment", feePayer: "user", sponsorReason: null }));
+  rpc = (method) => {
+    throw new Error(`nothing may reach RPC (${method})`);
+  };
+  tx.sign(USER);
+  const e = await assertRejects(() => submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1"), ApiError);
+  assertEquals([e.status, e.code], [409, "stale_step"]);
+  assertEquals(seen.map((s) => s.q), ["select kind, steps, expires_at from lite.plans where id = ? and address = ?"]);
+});
+
+Deno.test("a failed sponsorship's reserves are reset when it settles, so the ceiling counts only its fee", async () => {
+  const queries: string[] = [];
+  replaceSql(fakeSql((q) => {
+    queries.push(q);
+    return [];
+  }));
+  await settleSponsorship("ab".repeat(32), "failed", "100");
+  assert(queries.some((q) => q.startsWith("update lite.sponsorships set reserves = 0")), queries.join("\n"));
+  queries.length = 0;
+  await settleSponsorship("cd".repeat(32), "success", "100");
+  assertEquals(queries.some((q) => q.startsWith("update lite.sponsorships set reserves = 0")), false, "a success keeps its reserves");
 });
 
 Deno.test("a user-paid step is sent exactly as signed and logged as the user's, with its kind and section", async () => {

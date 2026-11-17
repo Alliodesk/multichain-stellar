@@ -498,11 +498,15 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   if (!signedBy(tx, user)) throw bad("unsigned", "Your signature is missing.");
   const policy = env.network.feePolicy;
   const sp = sponsor();
-  // Who pays is what the step was built as: the sponsor's own setup, the user's transaction inside DyorHQ's fee-bump
-  // (its own fee 0), or the user's own transaction at the user's own fee. A step built under the other rule is built
-  // again (its hash would not match anyway).
+  // Who pays is what the step was built as: the sponsor's own setup, the user's setup trustline or starter swap inside
+  // DyorHQ's fee-bump (its own fee 0), or the user's own transaction at the user's own fee. DyorHQ pays nothing else: a
+  // step built under the earlier rule (reason "network_fee") or flagged as sponsored for any other reason is built
+  // again, and so is one whose fee doesn't match its payer.
   const sponsored = step.feePayer === "sponsor";
   const own = sponsored && tx.source === sp.publicKey();
+  const dyorHQs = own || (step.sponsorReason === "setup" && step.spec.setup === true) ||
+    (step.sponsorReason === "starter_swap" && step.spec.starter === true);
+  if (sponsored && !dyorHQs) throw new ApiError(409, "stale_step", "This was prepared under an earlier fee rule. Nothing was sent. Try again.");
   if (sponsored && !own && tx.fee !== "0") throw new ApiError(409, "stale_step", "This isn't the transaction we prepared. Nothing was sent.");
   if (!sponsored && tx.fee === "0") throw new ApiError(409, "stale_step", "This was prepared under an earlier fee rule. Nothing was sent. Try again.");
   if (BigInt(tx.fee) > policy.maxFee) throw feeTooHigh(BigInt(tx.fee), policy.maxFee);
