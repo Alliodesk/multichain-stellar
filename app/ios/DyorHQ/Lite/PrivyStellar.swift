@@ -65,8 +65,8 @@ extension DyorHQLiteKeys {
         }
     }
 
-    /// The provider of a Privy account whose wallet this iPhone knows: signs in silently, and asks App Lock once per
-    /// action where it applies, as a seed account does; each signature is the user's Privy key's to authorize. With
+    /// The provider of a Privy account whose wallet this iPhone knows: signs in silently, and asks for Face ID or the
+    /// passcode once per action, whatever App Lock says, as a seed account does; each signature is the user's Privy key's to authorize. With
     /// `recheck`, the wallet, read from this iPhone's storage, is confirmed at Privy before the first signature
     /// (`PrivyWalletCheck.confirm`), once for the provider's life: a wallet given another signer since is never used.
     @MainActor
@@ -81,12 +81,12 @@ extension DyorHQLiteKeys {
         let signer = PrivyStellarSigner(wallet: wallet, appId: session.config.privyAppID, backend: api, authorize: { [session] request in
             try await session.privyAuthorizationSignature(url: request.url, method: request.method, headers: request.headers, body: request.body)
         }, recheck: confirm)
-        let appLockApplies: @MainActor @Sendable () -> Bool = { [session, settings] in settings.appLockApplies(to: session.account) }
-        return RemoteKeyProvider(signer: signer, methodLabel: method.title) { reason in
-            guard await appLockApplies() else { return }
-            guard BiometricGate.canAuthenticateOwner else { throw StellarSigningFailure.noDevicePasscode }
+        // Face ID or the passcode once per action, whatever App Lock says (docs/DESIGN-stellar-native.md §2.4), through
+        // `BiometricGate` so the privacy cover stays off behind the prompt; nothing where the iPhone has no passcode.
+        let owner = LiteOwnerCheck(canAuthenticate: { BiometricGate.canAuthenticateOwner }, authenticate: { reason in
             guard await BiometricGate.authenticate(reason: reason) else { throw LiteSession.Failure.cancelled }
-        }
+        })
+        return RemoteKeyProvider(signer: signer, methodLabel: method.title, owner: owner)
     }
 
     /// The lookups under way, one per account: two switches at once share one, and one whose switch was cancelled still

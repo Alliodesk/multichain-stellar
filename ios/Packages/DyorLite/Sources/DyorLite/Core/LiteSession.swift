@@ -369,7 +369,9 @@ public final class LiteSession {
     }
 
     /// The app went to the background (the host calls this on `scenePhase == .background`): the renewal timer stops,
-    /// and a passkey account's setup run ends with its signer ("Not finished. Try again."). Nothing else is held.
+    /// and a passkey account's setup run lets its signer go. A setup that hasn't signed its transaction yet ends there
+    /// ("Not finished. Try again."); one that has may be on the network already, so it goes on and reads what became of
+    /// it rather than being called cancelled. Nothing else is held.
     public func appDidEnterBackground() {
         isActive = false
         renewalTimer?.cancel()
@@ -378,6 +380,8 @@ public final class LiteSession {
         dropRunSigner()
         // A sign-in outside the setup run only loses its signer (it then throws `.cancelled`).
         guard state == .running else { return }
+        // Signed: its outcome is the network's now, and `activate` reads it (the account, once it lands).
+        if setupSigned?.value == true { return }
         generation += 1
         isSending = false
         let step = steps.first { $0.status == .running }?.step ?? .setUp
@@ -698,6 +702,9 @@ public final class LiteSession {
         isSending = true
         defer { isSending = false }
         let sent = SentFlag()
+        let signed = SentFlag()
+        setupSigned = signed
+        defer { if setupSigned === signed { setupSigned = nil } }
         do {
             // A stack that activates through Friendbot can take 20 s: the activation keeps the API's long timeout.
             let result = try await api.activate()
@@ -708,7 +715,13 @@ public final class LiteSession {
                 // The step's own figure once it exists (its decoded fee when built), never above the one shown.
                 setupFee = fees
                 _ = try await backend.run(plan, user: address, limits: [:], bindings: .none, fees: fees, signer: signer, onEvent: { event in
-                    if case .submitted = event { sent.mark() }
+                    switch event {
+                    case .signed: signed.mark()
+                    case .submitted:
+                        signed.mark()
+                        sent.mark()
+                    default: break
+                    }
                 })
             }
             let account = try await api.account(timeout: Self.readTimeout)
@@ -817,6 +830,10 @@ public final class LiteSession {
         if runSigner === box { runSigner = nil }
     }
 
+    /// Whether the setup under way has signed its transaction (`activate`): from then on it may be on the network, and
+    /// going to the background doesn't end it.
+    private var setupSigned: SentFlag?
+
     private func dropRunSigner() {
         runSigner?.drop()
         runSigner = nil
@@ -827,9 +844,23 @@ public final class LiteSession {
 
     // MARK: - Signing an action
 
-    /// The signing of one confirmed action (`LiteStore.run`): the provider's run, where App Lock is asked once when it
-    /// applies (seed accounts) and the passkey once per signature (passkey accounts). Every signer it gives is checked
-    /// to be the account's.
+    /// The user's one approval of `plan` (`LiteStore.run`; docs/DESIGN-stellar-native.md §2.4): App Lock once when it
+    /// applies (seed accounts), or the passkey once at the plan's first signature (passkey accounts). It signs each of the
+    /// plan's steps once and nothing more, the provider's run ends at the last signature, and the next action asks again.
+    public func approve(_ plan: PlanView, reason: String) async throws -> PlanApproval {
+        PlanApproval(plan: plan, run: try await beginSigning(reason: reason))
+    }
+
+    /// Whether an action's approval will ask the user (Face ID, Touch ID or the passcode; a passkey): a screen may run an
+    /// action on its tap only then, and otherwise shows the review and waits for Confirm (a phone with no passcode, a
+    /// watched account).
+    public var approvalAuthenticates: Bool {
+        guard let keys, keys.canSign else { return false }
+        return keys.approvalAuthenticates
+    }
+
+    /// The provider's run for one confirmed action (`approve`, the setup): App Lock once when it applies (seed accounts),
+    /// the passkey at its first signature (passkey accounts). Every signer it gives is checked to be the account's.
     func beginSigning(reason: String) async throws -> LiteSigningRun {
         guard let keys, let address else { throw Failure.keyNotOnDevice }
         guard keys.canSign else { throw KeyError.badSeed }
@@ -1212,7 +1243,8 @@ public final class LiteSession {
             case .notSignedIn, .decoding: return .server(LiteErrorText.describe(api))
             }
         }
-        if error is CancellationError { return .cancelled }
+        // A signer asked for after the action's approval ended: nothing more was signed.
+        if error is CancellationError || error is PlanApproval.Refusal { return .cancelled }
         // A Privy account's wallet and signatures, which the phone asks Privy for itself: in this build's words.
         if let privy = error as? PrivyAPIError, case .transport = privy { return .offline }
         if error is StellarSigningError || error is PrivyAPIError || error is PrivyWalletCheck.Failure {
@@ -1279,7 +1311,8 @@ final class SignerBox: @unchecked Sendable {
     func drop() { lock.withLock { held = nil } }
 }
 
-/// Whether a run sent a step (`PlanRunner.Event.submitted`): from then on its fee may be spent.
+/// Whether a run reached a point it can't take back: a step signed (`PlanRunner.Event.signed`), or sent (`.submitted`),
+/// after which its fee may be spent.
 private final class SentFlag: @unchecked Sendable {
     private let lock = NSLock()
     private var sent = false

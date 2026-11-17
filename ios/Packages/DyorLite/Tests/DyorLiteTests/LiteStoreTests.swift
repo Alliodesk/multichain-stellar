@@ -2,8 +2,8 @@
 import StellarKit
 import XCTest
 
-/// `LiteStore`'s actions and reads (docs/DESIGN-stellar-parity.md §7.2): one signing run per confirmed action (App Lock
-/// once when it applies, the passkey once per step), a plan that settles once from the store's own task whether or not
+/// `LiteStore`'s actions and reads (docs/DESIGN-stellar-parity.md §7.2): one approval per confirmed action (the device
+/// owner once whatever App Lock says, or the passkey once for the plan), a plan that settles once from the store's own task whether or not
 /// a view still watches it (LiteSettled), plans priced on the phone, Max from the account's own XLM figures, the
 /// history parts of a passkey account in the public view, Friendbot's one claim, and a new coin's ticker.
 @MainActor
@@ -58,34 +58,72 @@ final class LiteStoreTests: XCTestCase {
 
     // MARK: - Signing runs
 
-    func testASeedActionAsksAppLockOnceAndReadsTheSeedPerStep() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: true, tally: tally))
+    func testASeedActionAsksTheOwnerOnceAndReadsTheSeedPerStep() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: true, tally: tally))
         let action = try await swapAction(store)
         XCTAssertEqual(action.plan.steps.count, 2)
         XCTAssertEqual(tally.prompts, 0, "building and pricing ask nothing")
         _ = try await store.run(action, reason: "Confirm Swap")
-        XCTAssertEqual(tally("appLock"), 1, "App Lock once for the whole action")
+        XCTAssertEqual(tally("owner"), 1, "Face ID or the passcode once for the whole action")
         XCTAssertEqual(tally("seedRead"), 2, "each step's signature read the seed for itself")
         XCTAssertEqual(backend.signatures, 2)
     }
 
-    func testWithAppLockOffAnActionSignsWithNoPrompt() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+    func testOnAPhoneWithNoPasscodeAnActionSignsOnItsConfirmAndTheStoreSaysSo() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        XCTAssertFalse(store.approvalAuthenticates, "the screens show the review and wait for Confirm")
         _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
         XCTAssertEqual(tally.prompts, 0)
         XCTAssertEqual(backend.signatures, 2)
     }
 
-    func testAPasskeyActionAsksThePasskeyOnceForItsWholePlanAndNeverAppLock() async throws {
+    func testTheStoreSaysWhetherAnActionsApprovalAuthenticates() async throws {
+        let (_, seed) = try await readySession(keys: TestAccount.seedKeys(tally: tally))
+        XCTAssertTrue(seed.approvalAuthenticates, "a seed account with a passcode: Face ID or the passcode")
+        let (_, passkey) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        XCTAssertTrue(passkey.approvalAuthenticates, "a passkey account: its passkey")
+        let (_, watched) = try await readySession(keys: WatchOnlyKeyProvider(address: TestAccount.seedSigner.address))
+        XCTAssertFalse(watched.approvalAuthenticates, "a watched account signs nothing")
+    }
+
+    func testAPasskeyActionAsksThePasskeyOnceForItsWholePlanAndNotTheOwner() async throws {
         let (_, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
         _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
         XCTAssertEqual(tally("passkey"), 1, "one passkey prompt for the action, however many steps it signs")
-        XCTAssertEqual(tally("appLock"), 0)
+        XCTAssertEqual(tally("owner"), 0)
+    }
+
+    func testEachActionIsItsOwnApprovalWithNoKeyKeptBetween() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
+        _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
+        XCTAssertEqual(tally("passkey"), 2, "the second action asks again: nothing was kept from the first")
+        XCTAssertEqual(backend.signatures, 4)
+    }
+
+    func testAnApprovalCoversThePlansStepsOnceAndEndsAtTheLast() async throws {
+        let keys = RecordingKeys(address: TestAccount.seedSigner.address)
+        let (session, store) = try await readySession(keys: keys)
+        let action = try await swapAction(store)
+        let approval = try await session.approve(action.plan, reason: "Confirm Swap")
+        XCTAssertEqual(approval.signatures, 2)
+        _ = try await approval.signer(reason: "Enable USDC")
+        XCTAssertFalse(keys.runEnded)
+        _ = try await approval.signer(reason: "Swap")
+        XCTAssertTrue(keys.runEnded, "the provider's run ends at the plan's last signature")
+        do {
+            _ = try await approval.signer(reason: "One more")
+            XCTFail("a signature beyond the plan")
+        } catch {
+            XCTAssertEqual(LiteSession.failure(for: error), .cancelled)
+        }
+        _ = try await store.run(action, reason: "Confirm Swap")
+        XCTAssertTrue(keys.runEnded, "the store's run ended its own approval too")
     }
 
     func testACancelledPromptSendsNothingAndTheRunEnds() async throws {
-        let keys = StoredSeedKeyProvider(address: TestAccount.seedSigner.address, methodLabel: "Test", network: "testnet", appLock: { true },
-                                         seed: { TestAccount.seed }, authenticate: { _ in throw LiteSession.Failure.cancelled })
+        let keys = StoredSeedKeyProvider(address: TestAccount.seedSigner.address, methodLabel: "Test", network: "testnet", seed: { TestAccount.seed },
+                                         owner: LiteOwnerCheck(canAuthenticate: { true }, authenticate: { _ in throw LiteSession.Failure.cancelled }))
         let (_, store) = try await readySession(keys: keys)
         do {
             _ = try await store.run(try await swapAction(store), reason: "Confirm Swap")
@@ -109,7 +147,7 @@ final class LiteStoreTests: XCTestCase {
     // MARK: - Settled once (LiteSettled)
 
     func testAPlanSettlesOnceWithItsSectionAndReference() async throws {
-        let (session, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (session, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         var settled: [LiteSettledAction] = []
         session.onSettled = { settled.append($0) }
         let action = try await swapAction(store)
@@ -127,7 +165,7 @@ final class LiteStoreTests: XCTestCase {
     }
 
     func testAPlanSettlesWithNoViewWatching() async throws {
-        let (session, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (session, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         var settled = 0
         session.onSettled = { _ in settled += 1 }
         backend.stepPause = 0.2
@@ -142,7 +180,7 @@ final class LiteStoreTests: XCTestCase {
     // MARK: - Prepared actions
 
     func testAnActionIsPricedOnThePhone() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let action = try await swapAction(store)
         // Enable USDC, then the swap: the user's, each at its ceiling, with the new trustline's reserve
         // (DESIGN-stellar-native §2.4).
@@ -160,7 +198,7 @@ final class LiteStoreTests: XCTestCase {
     /// a swap. A swap is a launch's only when one side is a coin the store
     /// read as a launch's, as the server's launches list decides.
     func testASwapIsALaunchsOnlyWhenASideIsACoinTheStoreReadAsALaunchs() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let otherToken = "CCFEDXIDE4Q4FDPWQKVXQE4JEEDK2NPYNNVEYZEJGUKIKBRJHUSX2PGG"
         let ecat = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
         XCTAssertFalse(store.isLaunchToken(otherToken), "another token's contract")
@@ -174,7 +212,7 @@ final class LiteStoreTests: XCTestCase {
     /// Reviewer: a curve trade of a coin the store hadn't read asked for its page with its candles, the page's slowest
     /// read on the hosted API, only to learn the coin's quote asset. It asks for the page alone.
     func testATradeReadsItsCoinsQuoteAssetFromThePageWithoutItsCandles() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let token = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
         let fake: FakeLite = server
         StubServer.handle(host: fake.host) { request in
@@ -215,7 +253,7 @@ final class LiteStoreTests: XCTestCase {
             default: return fake.answer(request)
             }
         }
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         XCTAssertEqual(store.asset("EURC")?.contract, usdcContract, "the config the store holds maps EURC to USDC's contract")
         return store
     }
@@ -333,7 +371,7 @@ final class LiteStoreTests: XCTestCase {
     /// server sent it, so a "USDC" market mapped to XLM's contract, or to a token the build doesn't pin, got a plan
     /// moving that token. The market's asset must be one the build pins, by the code and decimals the screen shows.
     func testAnEarnMarketMappedToAnotherContractGetsNoPlan() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         server.forget()
         for asset in [Self.xlmContract, Self.unpinnedCoin] {
             for deposit in [true, false] {
@@ -362,7 +400,7 @@ final class LiteStoreTests: XCTestCase {
     /// a launch whose quote the server mapped to another token got a plan spending it. The quote must be one the build
     /// pins; the review names it from that value.
     func testALaunchTradeWhoseQuoteIsMappedToAnotherContractGetsNoPlan() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let token = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
         var page = try XCTUnwrap(JSONSerialization.jsonObject(with: FakeLite.fixture("launch")) as? [String: Any])
         var launch = try XCTUnwrap(page["launch"] as? [String: Any])
@@ -391,7 +429,7 @@ final class LiteStoreTests: XCTestCase {
     /// Fails before the change: a create's developer buy was capped by `form.quote` as the config mapped it, or by the
     /// contract itself, so a quote the build doesn't pin got a plan spending it.
     func testALaunchCreateWithAQuoteTheBuildDoesntPinGetsNoPlan() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         server.forget()
         let form = StellarLaunchForm(name: "E Cat", symbol: "ECAT", quote: Self.unpinnedCoin, creatorFeeBps: 0, developerBuy: 10_000_000, minOut: 1)
         do {
@@ -412,7 +450,7 @@ final class LiteStoreTests: XCTestCase {
         let contract = StrKey.contractID([UInt8](repeating: 9, count: 32))
         pinned = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
                                  roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 })
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let fake: FakeLite = server
         StubServer.handle(host: fake.host) { request in
             switch (request.method, request.path) {
@@ -512,7 +550,7 @@ final class LiteStoreTests: XCTestCase {
     /// says the market's code (Earn's own review names Blend's test USDC by it).
     func testAnEarnPlanKeepsTheCodeOfAListedAssetAndOfOneNotNamed() async throws {
         server.update { $0.blendTestUSDC = true }
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
         let circle = try await store.earnPlan(deposit: true, market: try earnMarket(asset: usdc, code: "USDC"), amount: 50_000_000, name: "Blend test USDC")
         XCTAssertEqual(circle.plan.steps.map(circle.title(of:)), ["Deposit 5 USDC to earn"], "Circle's USDC")
@@ -545,7 +583,7 @@ final class LiteStoreTests: XCTestCase {
     // MARK: - What the user confirmed besides the spends (PlanBindings)
 
     func testASwapBindsTheMinimumItsQuoteShowedAndTheRunIsHeldToIt() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let action = try await swapAction(store)
         let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
         XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341]), "the quote's 18.938032 USDC less its 0.5%")
@@ -554,7 +592,7 @@ final class LiteStoreTests: XCTestCase {
     }
 
     func testTheAssetASwapBuysIsWorkedOutOnThePhone() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let pinned = PinnedContracts.testnet.contracts("token")
         XCTAssertEqual(store.contract("USDC"), "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA")
         XCTAssertTrue(pinned.contains(store.contract("USDC")) && pinned.contains(store.contract("XLM")), "the build's pinned token contracts")
@@ -586,7 +624,7 @@ final class LiteStoreTests: XCTestCase {
         for code in ["ÉÉÉÉÉÉÉ", "ÉURC", "€URC", "１２３", "EU-C", "EU RC", "", "ABCDEFGHIJKLM", "EURC:"] {
             XCTAssertNil(LiteStore.assetContract("\(code):\(issuer)", network: .testnet), code)
         }
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         XCTAssertEqual(store.contract("ÉÉÉÉÉÉÉ:\(issuer)"), PlanBindings.anyAsset)
     }
 
@@ -632,7 +670,7 @@ final class LiteStoreTests: XCTestCase {
     }
 
     func testAStepAboveThePinnedCapIsRefusedBeforeTheReview() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let plan = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "swap_soroswap", "Swap", 40_000_000)], payer: "user").utf8))
         XCTAssertThrowsError(try store.prepare(plan, limits: [:], title: "Swap", section: .spot, reference: nil,
                                                summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1)))
@@ -651,7 +689,7 @@ final class LiteStoreTests: XCTestCase {
     // MARK: - Max
 
     func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         await store.refreshAccount()
         await store.refreshFees()
         // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable; a Soroswap swap's estimate 0.05 XLM, kept with a quarter more.
@@ -679,7 +717,7 @@ final class LiteStoreTests: XCTestCase {
 
         // A seed account in the public view signs in silently and reads.
         server.forget()
-        let (seed, seedStore) = try await readySession(keys: TestAccount.seedKeys(appLock: true, tally: tally), saved: false)
+        let (seed, seedStore) = try await readySession(keys: TestAccount.seedKeys(passcode: true, tally: tally), saved: false)
         XCTAssertEqual(seed.access, .session, "renewed at launch, silently")
         await seedStore.refreshActivity()
         XCTAssertEqual(seedStore.status(.activity), .read)
@@ -691,7 +729,7 @@ final class LiteStoreTests: XCTestCase {
     /// read `activity` again only while its status isn't `.read`, so a filtered read kept there would leave them showing
     /// one screen's filters.
     func testAScreensOwnActivityReadLeavesTheSharedListAlone() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let swaps = await store.readActivity(kind: "swap", period: .day)
         XCTAssertEqual(swaps.status, .read)
         XCTAssertFalse(swaps.items.isEmpty)
@@ -718,7 +756,7 @@ final class LiteStoreTests: XCTestCase {
     /// the page before's cursor, each page a read of its own that leaves the shared list alone; a passkey account with no
     /// session gets the sign-in row and is asked nothing.
     func testRecentActivityPagesAreReadsOfTheirOwnWithTheLedgersPayments() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let first = await store.readActivityPage(section: nil, kinds: ["deposit", "faucet"], cursor: nil, limit: 40)
         XCTAssertEqual(first.status, .read)
         XCTAssertEqual(first.page?.items.isEmpty, false)
@@ -765,7 +803,7 @@ final class LiteStoreTests: XCTestCase {
     /// read, not in the public view, and never again once claimed.
     func testFriendbotIsOfferedOnlyWhileTheClaimIsOpen() async throws {
         server.update { $0.claimed = false }
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         XCTAssertFalse(store.canClaimFriendbot, "unknown before the account is read")
         await store.refreshAccount()
         XCTAssertTrue(store.canClaimFriendbot)
@@ -788,7 +826,7 @@ final class LiteStoreTests: XCTestCase {
     /// already holds, loses "Fund with Friendbot" at the first refusal instead of offering it again.
     func testARefusedClaimHidesFriendbot() async throws {
         server.update { $0.claimed = false }
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         await store.refreshAccount()
         XCTAssertTrue(store.canClaimFriendbot)
         server.update { $0.claimed = true }
@@ -809,7 +847,7 @@ final class LiteStoreTests: XCTestCase {
 
     func testAnAccountThatClaimedIsNeverOfferedFriendbot() async throws {
         server.update { $0.claimed = true }
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: false, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         await store.refreshAccount()
         XCTAssertEqual(store.account?.firstFunding?.faucet?.claimed, true)
         XCTAssertFalse(store.canClaimFriendbot)
@@ -841,7 +879,7 @@ final class LiteStoreTests: XCTestCase {
         // Sent upper-cased, once checked as typed: upper-casing first would turn "ßcat" into "SSCAT", "ﬁre" into "FIRE"
         // and "ıcat" into "ICAT", tickers the user never typed.
         XCTAssertEqual(["ecat", " ecat2 ", "AB", "aBcDeFgHiJ"].map(LiteStore.launchSymbol), ["ECAT", "ECAT2", "AB", "ABCDEFGHIJ"])
-        let (_, store) = try await readySession(keys: TestAccount.seedKeys(appLock: true, tally: tally))
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: true, tally: tally))
         server.forget()
         for symbol in ["ÉCAT", "ßcat"] {
             let form = StellarLaunchForm(name: "E Cat", symbol: symbol, quote: "XLM", creatorFeeBps: 0)
@@ -865,5 +903,25 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(session.access, .session)
         _ = try await swapAction(store)
         XCTAssertEqual(tally("ceremony"), 1, "a session is held now")
+    }
+}
+
+/// A seed key provider whose latest run says whether it ended.
+private final class RecordingKeys: LiteKeyProvider, @unchecked Sendable {
+    let address: String
+    let canSign = true
+    let methodLabel = "Test"
+    let canExportSecret = false
+    private let lock = NSLock()
+    private var latest: SeedSigningRun?
+
+    init(address: String) { self.address = address }
+
+    var runEnded: Bool { lock.withLock { latest?.hasEnded ?? false } }
+
+    func beginSigning(reason: String) async throws -> LiteSigningRun {
+        let run = SeedSigningRun(address: address, seed: { TestAccount.seed })
+        lock.withLock { latest = run }
+        return run
     }
 }

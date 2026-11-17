@@ -748,10 +748,15 @@ public final class LiteStore {
 
     // MARK: - Running
 
-    /// Verifies, signs and sends every step of `action`, within the limits and fees the user confirmed. One signing run
-    /// for the whole action (`reason` is its prompt, in the current language): App Lock once when it applies, or the
-    /// passkey once per step, named by the step's title. It runs in the store's own task, so it goes on, and the plan
-    /// settles once (`LiteSession.onSettled`), even if the sheet that started it closes; a second call for the same
+    /// Whether running an action asks the user first (Face ID, Touch ID or the passcode; a passkey): a screen may run an
+    /// action on its tap only when it does, and otherwise shows the review and waits for Confirm (`LiteSession`).
+    public var approvalAuthenticates: Bool { session?.approvalAuthenticates ?? false }
+
+    /// Verifies, signs and sends every step of `action`, within the limits and fees the user confirmed. One approval for
+    /// the whole plan (`LiteSession.approve`; `reason` is its prompt, in the current language): Face ID or the passcode
+    /// once, whatever App Lock says, or the passkey once, named by the first step's title. It signs each step once, lets the key go at the
+    /// last signature, and keeps nothing for the next action. It runs in the store's own task, so it goes on, and the
+    /// plan settles once (`LiteSession.onSettled`), even if the sheet that started it closes; a second call for the same
     /// plan waits for the first.
     @discardableResult
     public func run(_ action: PreparedAction, reason: String, onEvent: @escaping @Sendable (PlanRunner.Event) -> Void = { _ in }) async throws -> [TxStatus] {
@@ -766,11 +771,11 @@ public final class LiteStore {
         guard let session else { throw LiteAPIError.notSignedIn }
         // A step not built yet is built during the run, which needs a session.
         try await ensureSession()
-        let signing = try await session.beginSigning(reason: reason)
-        defer { signing.end() }
+        let approval = try await session.approve(action.plan, reason: reason)
+        defer { approval.end() }
         let step = StepTitle()
         let results = try await backend.run(action.plan, user: address, limits: action.limits, bindings: action.bindings, fees: action.fees,
-                                            signer: { try await signing.signer(reason: step.title ?? action.title) },
+                                            signer: { try await approval.signer(reason: step.title ?? action.title) },
                                             onEvent: { event in
                                                 if case let .signing(id, label) = event {
                                                     step.title = action.plan.steps.first { $0.id == id }.map(action.title(of:)) ?? label

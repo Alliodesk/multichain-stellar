@@ -1,6 +1,6 @@
 // Onboarding's setup (docs/DESIGN-stellar-native.md §2.5): Setting up's checklist reads the session's own state and
-// never a timer, the setup runs through from the sign-in's one tap (a seed account with no prompt and App Lock only when
-// it applies, a passkey account from one ceremony), DyorHQ pays every fee, and the first task claims testnet's XLM once.
+// never a timer, the setup runs through from the sign-in's one tap (a seed account with one owner prompt whatever App Lock
+// says, a passkey account from one ceremony), DyorHQ pays every fee, and the first task claims testnet's XLM once.
 // Against a Lite server of the test's own, and a stand-in session for the checklist's every state.
 @testable import DyorHQ
 import DyorKit
@@ -168,10 +168,10 @@ final class StellarSetupTests: XCTestCase {
     // MARK: - Runs against a Lite server
 
     /// A seed account (email and password, an imported phrase): the sign-in signs its challenge with no prompt, the
-    /// setup follows at once, App Lock is read once at it and asks only while it applies, and every row completes from
-    /// what the server answered. The setup's transaction is the account's own signature with no fee of its own.
-    func testASeedAccountSetsUpThroughWithNoPromptAndAppLockOnlyWhenItApplies() async throws {
-        for appLock in [false, true] {
+    /// setup follows at once, Face ID or the passcode is asked once at it whatever App Lock says, and every row completes
+    /// from what the server answered. The setup's transaction is the account's own signature with no fee of its own.
+    func testASeedAccountSetsUpThroughWithOneOwnerPrompt() async throws {
+        do {
             let server = SetupServer(inviteRequired: false, friendbot: "25000", sponsored: true)
             let asked = Asked()
             let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
@@ -179,7 +179,6 @@ final class StellarSetupTests: XCTestCase {
             defer { server.stop(); Self.forget(address) }
             let keys = GatedSeedKeyProvider(
                 address: address, methodLabel: "Email & Password", network: "testnet",
-                appLockApplies: { asked.appLockReads += 1; return appLock },
                 seed: { seed },
                 ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in asked.prompts += 1; return true }))
             let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
@@ -188,8 +187,7 @@ final class StellarSetupTests: XCTestCase {
             await Model.drive(session)
             XCTAssertEqual(session.state, .ready, "steps: \(session.steps)")
             XCTAssertEqual(Model.rows(for: session), Model.Rows(account: .done, usdc: .done, fees: .done))
-            XCTAssertEqual(asked.appLockReads, 1, "App Lock is read once, at the setup")
-            XCTAssertEqual(asked.prompts, appLock ? 1 : 0, "Face ID or the passcode once, only while App Lock applies")
+            XCTAssertEqual(asked.prompts, 1, "Face ID or the passcode once, at the setup, whatever App Lock says")
             XCTAssertEqual(server.inviteCodes, [nil], "no code is asked for on testnet")
             XCTAssertEqual(server.submitted.count, 1)
             XCTAssertTrue(try server.submitted.allSatisfy { try TransactionEnvelope(base64: $0).isSigned(by: address, network: PinnedContracts.testnet.network) })
@@ -208,8 +206,7 @@ final class StellarSetupTests: XCTestCase {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
-        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false },
-                                        seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
         await Model.drive(session)
         XCTAssertEqual(session.state, .ready)
@@ -234,8 +231,7 @@ final class StellarSetupTests: XCTestCase {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
-        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false },
-                                        seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
         await Model.drive(session)
         XCTAssertEqual(session.state, .ready)
@@ -249,8 +245,7 @@ final class StellarSetupTests: XCTestCase {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
-        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false },
-                                        seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
 
         // The server builds the step at 0.002 XLM of the account's own, though the setup was priced as DyorHQ's to pay:
@@ -380,10 +375,9 @@ final class StellarSetupTests: XCTestCase {
 
     // MARK: - Support
 
-    /// What a seed account's provider asked: App Lock's setting read, and the owner's prompts.
+    /// What a seed account's provider asked: the owner's prompts.
     @MainActor
     final class Asked {
-        var appLockReads = 0
         var prompts = 0
     }
 

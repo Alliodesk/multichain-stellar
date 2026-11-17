@@ -66,7 +66,7 @@ final class LaunchV2StoreTests: XCTestCase {
 
     /// A ready seed account, with a live session saved, on `pinned`.
     private func ready(pinned: PinnedContracts = v2Pins) async throws -> (LiteSession, LaunchV2Store) {
-        let keys = TestAccount.seedKeys(appLock: false, tally: tally)
+        let keys = TestAccount.seedKeys(passcode: false, tally: tally)
         defaults.set(true, forKey: LiteSession.activatedKey(keys.address))
         vault.save(server.issueSession(), account: keys.address, network: "testnet")
         let env = LiteEnvironment(apiURL: server.base, pinned: pinned, buildNumber: 23)

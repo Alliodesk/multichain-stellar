@@ -5,7 +5,7 @@ import XCTest
 /// `LiteSession` without access gating (docs/DESIGN-stellar-parity.md §1.1 decision 6, §7.2, §8.14), against a fake
 /// server with the real `LiteAPI`, and key providers that count every prompt and every Keychain read: nothing prompts
 /// to resume, renew, recover from a 401 or read; renewal goes refresh token → silent sign-in → public view; no locked
-/// state exists; App Lock is asked once per run and only when it applies; a passkey setup is one ceremony; no signer
+/// state exists; the device owner is asked once per run, whatever App Lock says; a passkey setup is one ceremony; no signer
 /// outlives a run or the background; Sign out makes the next switch a sign-in.
 @MainActor
 final class LiteSessionTests: XCTestCase {
@@ -35,9 +35,9 @@ final class LiteSessionTests: XCTestCase {
 
     private var seedAddress: String { TestAccount.seedSigner.address }
 
-    /// A seed account's session (its seed is on this iPhone): `appLock` is App Lock's setting.
-    private func seedSession(appLock: Bool = true) -> LiteSession {
-        LiteSession(env: env, stellarAddress: seedAddress, monad: nil, keys: TestAccount.seedKeys(appLock: appLock, tally: tally), setupKey: nil,
+    /// A seed account's session (its seed is on this iPhone): `passcode` says whether this iPhone can check its owner.
+    private func seedSession(passcode: Bool = true) -> LiteSession {
+        LiteSession(env: env, stellarAddress: seedAddress, monad: nil, keys: TestAccount.seedKeys(passcode: passcode, tally: tally), setupKey: nil,
                     backend: backend, vault: vault, defaults: defaults)
     }
 
@@ -76,12 +76,12 @@ final class LiteSessionTests: XCTestCase {
 
     // MARK: - Seed accounts' setup
 
-    func testASeedSetupSignsInSilentlyAndAsksAppLockOnceAtSetUp() async throws {
+    func testASeedSetupSignsInSilentlyAndAsksTheOwnerOnceAtSetUp() async throws {
         server.update {
             $0.exists = false
             $0.usdc = false
         }
-        let s = seedSession(appLock: true)
+        let s = seedSession(passcode: true)
         await s.run()
         XCTAssertEqual(s.state, .waiting(.setUp))
         XCTAssertEqual(steps(s), [.signIn, .setUp])
@@ -99,7 +99,7 @@ final class LiteSessionTests: XCTestCase {
         await s.setUp()
         XCTAssertEqual(s.state, .ready, "\(s.steps)")
         XCTAssertEqual(s.steps.map(\.status), [.done, .done])
-        XCTAssertEqual(tally("appLock"), 1, "App Lock once, at the Set Up tap")
+        XCTAssertEqual(tally("owner"), 1, "Face ID or the passcode once, at the Set Up tap, whatever App Lock says")
         XCTAssertEqual(tally("seedRead"), 2, "the Enable USDC signature read the seed for itself")
         XCTAssertEqual(backend.plans, ["setup"])
         XCTAssertEqual(backend.signatures, 1)
@@ -111,16 +111,18 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertNotNil(vault.load(account: seedAddress, network: "testnet")?.refreshToken, "the refresh token is kept")
     }
 
-    func testASeedSetupWithAppLockOffNeverPrompts() async throws {
+    func testOnAPhoneWithNoPasscodeASeedSetupSignsOnItsTapAndSaysSo() async throws {
         server.update {
             $0.exists = false
             $0.usdc = false
         }
-        let s = seedSession(appLock: false)
+        let s = seedSession(passcode: false)
         await s.run()
+        XCTAssertFalse(s.approvalAuthenticates, "nothing can check the owner: the tap is the approval")
         await s.setUp()
         XCTAssertEqual(s.state, .ready)
         XCTAssertEqual(tally.prompts, 0)
+        XCTAssertTrue(seedSession().approvalAuthenticates, "with a passcode, every action asks")
     }
 
     /// A check whose read of `/v1/fees` failed (testnet's RPC behind it slow or down a moment) reads the fees again before
@@ -132,7 +134,7 @@ final class LiteSessionTests: XCTestCase {
             $0.usdc = false
             $0.offlineOnce = ["/v1/fees"]
         }
-        let seed = seedSession(appLock: false)
+        let seed = seedSession(passcode: false)
         await seed.run()
         XCTAssertEqual(seed.state, .waiting(.setUp))
         XCTAssertEqual(seed.setupFee?.paidByDyorHQ, true, "the price shown before the tap")
@@ -158,7 +160,7 @@ final class LiteSessionTests: XCTestCase {
             $0.usdc = false
             $0.offline = ["/v1/fees"]
         }
-        let seed = seedSession(appLock: true)
+        let seed = seedSession(passcode: true)
         await seed.run()
         XCTAssertEqual(seed.state, .failed(nil, .offline))
         XCTAssertNil(seed.setupFee)
@@ -204,7 +206,7 @@ final class LiteSessionTests: XCTestCase {
                 $0.usdc = false
                 $0.claimed = claimed
             }
-            let s = seedSession(appLock: false)
+            let s = seedSession(passcode: false)
             await s.run()
             XCTAssertEqual(s.state, .waiting(.setUp))
             await s.setUp()
@@ -258,7 +260,7 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(s.address, TestAccount.passkeyAddress, "the ceremony gave the address")
         XCTAssertEqual(s.methodLabel, "Passkey")
         XCTAssertFalse(s.holdsSigner, "dropped once the run ended")
-        XCTAssertEqual(tally("appLock"), 0, "a passkey account never gets App Lock")
+        XCTAssertEqual(tally("owner"), 0, "a passkey account's prompt is its passkey")
         XCTAssertEqual(tally("reason:\(tr("Set up your Stellar account"))"), 1)
     }
 
@@ -292,6 +294,25 @@ final class LiteSessionTests: XCTestCase {
         await run.value
         XCTAssertEqual(backend.signatures, 0, "the step couldn't sign once the signer was gone")
         XCTAssertNotEqual(s.home, .ready)
+    }
+
+    func testASetupSentBeforeTheBackgroundGoesOnAndItsOutcomeIsRead() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        backend.sendPause = 1
+        let s = passkeySession()
+        await s.run()
+        let run = Task { await s.setUp(invite: nil) }
+        await waitUntil { self.backend.signatures == 1 }
+        s.appDidEnterBackground()
+        XCTAssertFalse(s.holdsSigner, "no signer survives the background")
+        XCTAssertEqual(s.state, .running, "a signed setup may be on the network: it isn't called cancelled")
+        await run.value
+        XCTAssertEqual(s.state, .ready, "the run read what became of it")
+        XCTAssertEqual(backend.signatures, 1)
+        XCTAssertEqual(s.home, .ready)
     }
 
     func testACeremonyForAnotherAccountIsRefused() async throws {
@@ -591,7 +612,7 @@ final class LiteSessionTests: XCTestCase {
         backend.failure = nil
         await s.retry()
         XCTAssertEqual(s.state, .ready)
-        XCTAssertEqual(tally("appLock"), 2, "each Set Up is its own confirmed action")
+        XCTAssertEqual(tally("owner"), 2, "each Set Up is its own confirmed action")
     }
 
     /// Enable USDC is user-paid (§4.1): once its transaction reached the network the setup never says nothing was spent.
@@ -601,7 +622,7 @@ final class LiteSessionTests: XCTestCase {
             $0.usdc = false
         }
         backend.failureAfterSending = PlanRunner.Failure.failedOnChain(step: "Enable USDC", hash: "h", error: "op_low_reserve")
-        let s = seedSession(appLock: false)
+        let s = seedSession(passcode: false)
         await s.run()
         await s.setUp()
         XCTAssertEqual(s.state, .failed(.setUp, .server(tr("Not enough XLM for Stellar's minimum balance."))))

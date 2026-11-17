@@ -7,7 +7,7 @@ import XCTest
 // `LiteAPI` runs: its renewal on a 401, its public view, its checks of the sign-in challenge), key providers that count
 // every prompt and every Keychain read, and a plan runner that signs without a chain.
 
-/// What the tests count: prompts (App Lock, a passkey ceremony) and reads of the Keychain's seed.
+/// What the tests count: prompts (the device owner's check, a passkey ceremony) and reads of the Keychain's seed.
 final class Tally: @unchecked Sendable {
     private let lock = NSLock()
     private var counts: [String: Int] = [:]
@@ -15,8 +15,8 @@ final class Tally: @unchecked Sendable {
     func add(_ name: String) { lock.withLock { counts[name, default: 0] += 1 } }
     func callAsFunction(_ name: String) -> Int { lock.withLock { counts[name] ?? 0 } }
 
-    /// Every prompt the user would have seen: App Lock's Face ID, the passkey.
-    var prompts: Int { self("appLock") + self("passkey") }
+    /// Every prompt the user would have seen: the owner's Face ID or passcode, the passkey.
+    var prompts: Int { self("owner") + self("passkey") }
 }
 
 enum TestAccount {
@@ -27,12 +27,12 @@ enum TestAccount {
     static let phrase = Mnemonic.phrase(entropy: Array(repeating: 0x5A, count: 16))!
     static let passkeyAddress = try! StellarDerivation.sep5(mnemonic: phrase).address
 
-    /// A seed account's provider: the sign-in reads the seed with no prompt; an action asks App Lock once when
-    /// `appLock` says it applies.
-    static func seedKeys(appLock: Bool, tally: Tally) -> StoredSeedKeyProvider {
-        StoredSeedKeyProvider(address: seedSigner.address, methodLabel: "Test", network: "testnet", appLock: { appLock },
+    /// A seed account's provider: the sign-in reads the seed with no prompt; an action asks the device owner once
+    /// (whatever App Lock says) where `passcode` says this iPhone can check its owner, and nothing where it can't.
+    static func seedKeys(passcode: Bool = true, tally: Tally) -> StoredSeedKeyProvider {
+        StoredSeedKeyProvider(address: seedSigner.address, methodLabel: "Test", network: "testnet",
                               seed: { tally.add("seedRead"); return seed },
-                              authenticate: { _ in tally.add("appLock") })
+                              owner: LiteOwnerCheck(canAuthenticate: { passcode }, authenticate: { _ in tally.add("owner") }))
     }
 
     /// A passkey account's provider: one passkey prompt per confirmed action.
@@ -55,7 +55,7 @@ enum TestAccount {
     }
 }
 
-/// A setting the code under test reads when it needs it (App Lock's), changed by the test meanwhile.
+/// A setting the code under test reads when it needs it (whether the phone has a passcode), changed by the test meanwhile.
 final class Setting: @unchecked Sendable {
     private let lock = NSLock()
     private var current: Bool
@@ -430,6 +430,8 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
     var failure: Error?
     /// Thrown once the first step was sent (`.submitted`): what Stellar answered about it.
     var failureAfterSending: Error?
+    /// A pause once a step was sent, before it confirms: a run waiting on the network.
+    var sendPause: TimeInterval = 0
 
     init(api: LiteAPI) {
         self.api = api
@@ -457,9 +459,11 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
             onEvent(.signing(stepId: step.id, label: step.label))
             let key = try await signer()
             guard key.address == user else { throw PlanRunner.Failure.refused(step: step.label, reason: "wrong signing key") }
-            lock.withLock { signed += 1 }
             let hash = String(repeating: String(index), count: 64)
+            onEvent(.signed(stepId: step.id, hash: hash, payouts: 0))
+            lock.withLock { signed += 1 }
             onEvent(.submitted(stepId: step.id, hash: hash))
+            if sendPause > 0 { try await Task.sleep(for: .seconds(sendPause)) }
             if let failureAfterSending { throw failureAfterSending }
             onEvent(.confirmed(stepId: step.id, hash: hash))
             results.append(try JSONDecoder().decode(TxStatus.self, from: Data(#"{"hash":"\#(hash)","status":"success"}"#.utf8)))

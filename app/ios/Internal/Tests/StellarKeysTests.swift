@@ -1,6 +1,7 @@
 // How the app's Stellar key providers ask for the device owner (docs/DESIGN-stellar-parity.md §1.1 decision 6, §5.8, §7.2,
-// §8.7): never to sign the sign-in, once per confirmed action and only while App Lock applies, always to show the secret
-// key, and never App Lock for a passkey account.
+// §8.7; docs/DESIGN-stellar-native.md §2.4): never to sign the sign-in, once per confirmed action whatever App Lock says
+// (nothing on a phone with no passcode, whose actions sign on their Confirm), always to show the secret key, and a
+// passkey account its passkey instead.
 @testable import DyorHQ
 import DyorKit
 import DyorLite
@@ -16,8 +17,6 @@ final class StellarKeysTests: XCTestCase {
         var prompts = 0
         /// Whether a passcode is set, asked.
         var passcodeChecks = 0
-        /// App Lock's setting, read.
-        var appLockReads = 0
         /// Passkey ceremonies.
         var ceremonies = 0
     }
@@ -25,10 +24,9 @@ final class StellarKeysTests: XCTestCase {
     private let seed = [UInt8](repeating: 3, count: 32)
     private var address: String { try! StellarSigner(seed: seed).address }
 
-    private func seedKeys(appLock: Bool, passcode: Bool = true, allow: Bool = true, asked: Asked) -> GatedSeedKeyProvider {
+    private func seedKeys(passcode: Bool = true, allow: Bool = true, asked: Asked) -> GatedSeedKeyProvider {
         GatedSeedKeyProvider(
             address: address, methodLabel: "Email & Password", network: "testnet",
-            appLockApplies: { asked.appLockReads += 1; return appLock },
             seed: { [seed] in seed },
             ownerCheck: StellarOwnerCheck(canAuthenticate: { asked.passcodeChecks += 1; return passcode },
                                           authenticate: { _ in asked.prompts += 1; return allow }))
@@ -91,27 +89,20 @@ final class StellarKeysTests: XCTestCase {
     }
 
     func testTheSignInIsSignedWithNoPrompt() async throws {
-        for appLock in [false, true] {
-            let asked = Asked()
-            let keys = seedKeys(appLock: appLock, asked: asked)
-            XCTAssertTrue(keys.signsInSilently)
-            let signature = try await keys.signInSignature(for: challenge)
-            XCTAssertTrue(StellarSigner.verifyMessage(challenge, signature: signature, address: address), "a SEP-53 signature of the challenge")
-            XCTAssertEqual(asked.prompts, 0, "the sign-in never asks for the owner")
-            XCTAssertEqual(asked.appLockReads, 0, "nor reads App Lock")
-        }
+        let asked = Asked()
+        let keys = seedKeys(asked: asked)
+        XCTAssertTrue(keys.signsInSilently)
+        let signature = try await keys.signInSignature(for: challenge)
+        XCTAssertTrue(StellarSigner.verifyMessage(challenge, signature: signature, address: address), "a SEP-53 signature of the challenge")
+        XCTAssertEqual(asked.prompts, 0, "the sign-in never asks for the owner")
     }
 
-    func testAnActionAsksOnceAndOnlyWhileAppLockApplies() async throws {
-        let off = Asked()
-        let quiet = try await seedKeys(appLock: false, asked: off).beginSigning(reason: "Confirm Swap")
-        for step in ["Enable USDC", "Swap"] { _ = try await quiet.signer(reason: step) }
-        XCTAssertEqual(off.appLockReads, 1, "App Lock is read when the action starts")
-        XCTAssertEqual(off.prompts, 0, "App Lock off: no prompt at all")
-
+    func testAnActionAsksOnceWhateverAppLockSays() async throws {
         let on = Asked()
-        let run = try await seedKeys(appLock: true, asked: on).beginSigning(reason: "Confirm Swap")
-        XCTAssertEqual(on.prompts, 1, "App Lock on: Face ID or the passcode once, at Confirm")
+        let keys = seedKeys(asked: on)
+        XCTAssertTrue(keys.approvalAuthenticates, "a phone with a passcode: every action asks")
+        let run = try await keys.beginSigning(reason: "Confirm Swap")
+        XCTAssertEqual(on.prompts, 1, "Face ID or the passcode once, at Confirm, App Lock on or off")
         for step in ["Enable USDC", "Swap", "Deposit"] {
             let signer = try await run.signer(reason: step)
             XCTAssertEqual(signer.address, address)
@@ -126,29 +117,24 @@ final class StellarKeysTests: XCTestCase {
             XCTAssertEqual(error as? LiteSession.Failure, .cancelled)
         }
 
-        // The next action asks again: once per confirmed action.
-        _ = try await seedKeys(appLock: true, asked: on).beginSigning(reason: "Confirm Send")
+        // The next action asks again: once per confirmed action, nothing kept between them.
+        _ = try await seedKeys(asked: on).beginSigning(reason: "Confirm Send")
         XCTAssertEqual(on.prompts, 2)
     }
 
-    func testAppLockFailsClosedWithoutADevicePasscode() async {
+    func testWithoutADevicePasscodeAnActionSignsOnItsConfirmAndSaysSo() async throws {
         let asked = Asked()
-        do {
-            _ = try await seedKeys(appLock: true, passcode: false, asked: asked).beginSigning(reason: "Confirm Swap")
-            XCTFail("nothing is signed when the owner can't be verified")
-        } catch {
-            XCTAssertEqual(error as? StellarSigningFailure, .noDevicePasscode)
-            // Monad's words, as the review shows them.
-            XCTAssertEqual(LiteErrorText.describe(error), "App Lock needs a device passcode. Set one in iOS Settings, then try again.")
-        }
-        XCTAssertEqual(asked.passcodeChecks, 1)
-        XCTAssertEqual(asked.prompts, 0)
+        let keys = seedKeys(passcode: false, asked: asked)
+        XCTAssertFalse(keys.approvalAuthenticates, "the screens show the review and wait for Confirm")
+        let run = try await keys.beginSigning(reason: "Confirm Swap")
+        XCTAssertEqual(try await run.signer(reason: "Swap").address, address)
+        XCTAssertEqual(asked.prompts, 0, "nothing can check the owner: the Confirm is the approval")
     }
 
     func testACancelledPromptSignsNothing() async {
         let asked = Asked()
         do {
-            _ = try await seedKeys(appLock: true, allow: false, asked: asked).beginSigning(reason: "Confirm Swap")
+            _ = try await seedKeys(allow: false, asked: asked).beginSigning(reason: "Confirm Swap")
             XCTFail("a cancelled prompt starts no run")
         } catch {
             XCTAssertEqual(error as? LiteSession.Failure, .cancelled)
@@ -158,16 +144,13 @@ final class StellarKeysTests: XCTestCase {
     }
 
     func testShowingTheSecretKeyAlwaysAsks() async throws {
-        for appLock in [false, true] {
-            let asked = Asked()
-            let secret = try await seedKeys(appLock: appLock, asked: asked).revealSecret(reason: "Show Stellar secret key")
-            XCTAssertEqual(secret, try StellarSigner(seed: seed).secret)
-            XCTAssertEqual(asked.prompts, 1, "whatever App Lock says")
-            XCTAssertEqual(asked.appLockReads, 0)
-        }
+        let asked = Asked()
+        let secret = try await seedKeys(asked: asked).revealSecret(reason: "Show Stellar secret key")
+        XCTAssertEqual(secret, try StellarSigner(seed: seed).secret)
+        XCTAssertEqual(asked.prompts, 1)
         let refused = Asked()
         do {
-            _ = try await seedKeys(appLock: false, allow: false, asked: refused).revealSecret(reason: "Show Stellar secret key")
+            _ = try await seedKeys(allow: false, asked: refused).revealSecret(reason: "Show Stellar secret key")
             XCTFail("a cancelled prompt shows nothing")
         } catch {
             XCTAssertEqual(error as? LiteSession.Failure, .cancelled)
@@ -177,7 +160,7 @@ final class StellarKeysTests: XCTestCase {
     func testAnotherAccountsSeedSignsNothing() async throws {
         let asked = Asked()
         let keys = GatedSeedKeyProvider(address: address, methodLabel: "Imported wallet", network: "testnet",
-                                        appLockApplies: { false }, seed: { [UInt8](repeating: 4, count: 32) })
+                                        seed: { [UInt8](repeating: 4, count: 32) }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         do {
             _ = try await keys.signInSignature(for: challenge)
             XCTFail("another account's seed")
@@ -185,7 +168,7 @@ final class StellarKeysTests: XCTestCase {
             XCTAssertEqual(error as? KeyError, .badSeed)
         }
         let missing = GatedSeedKeyProvider(address: address, methodLabel: "Imported wallet", network: "testnet",
-                                           appLockApplies: { false }, seed: { nil })
+                                           seed: { nil }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         let run = try await missing.beginSigning(reason: "Confirm Swap")
         do {
             _ = try await run.signer(reason: "Swap")
@@ -196,12 +179,11 @@ final class StellarKeysTests: XCTestCase {
         XCTAssertEqual(asked.prompts, 0)
     }
 
-    func testThePasskeyProviderNeverConsultsAppLockAndAsksOncePerAction() async throws {
+    func testThePasskeyProviderAsksItsPasskeyOncePerAction() async throws {
         let words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
         let stellar = try StellarDerivation.sep5(mnemonic: words).address
         let asked = Asked()
         let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .meraPasskey, stellar: stellar,
-                                                     appLockApplies: { asked.appLockReads += 1; return true },
                                                      phrase: { _ in
                                                          await MainActor.run { asked.ceremonies += 1 }
                                                          return words
@@ -216,7 +198,8 @@ final class StellarKeysTests: XCTestCase {
             XCTAssertEqual(signer.address, stellar)
         }
         XCTAssertEqual(asked.ceremonies, 1, "the passkey once for the action: the run holds its key until it ends")
-        XCTAssertEqual(asked.appLockReads, 0, "App Lock never applies to a passkey account")
+        XCTAssertEqual(asked.prompts, 0, "a passkey account's prompt is its passkey")
+        XCTAssertTrue(keys.approvalAuthenticates)
 
         // The sign-in can't be signed silently: it needs the passkey (`LiteSession.signIn()`).
         do {
@@ -231,13 +214,13 @@ final class StellarKeysTests: XCTestCase {
     func testEachSignInMethodGetsItsProvider() {
         let none: @Sendable (String) async throws -> String = { _ in "" }
         for method in [Session.Method.emailPassword, .imported] {
-            XCTAssertTrue(DyorHQLiteKeys.make(method: method, stellar: address, appLockApplies: { true }, phrase: none) is GatedSeedKeyProvider, "\(method)")
+            XCTAssertTrue(DyorHQLiteKeys.make(method: method, stellar: address, phrase: none) is GatedSeedKeyProvider, "\(method)")
         }
-        XCTAssertTrue(DyorHQLiteKeys.make(method: .meraPasskey, stellar: address, appLockApplies: { true }, phrase: none) is PhraseKeyProvider)
+        XCTAssertTrue(DyorHQLiteKeys.make(method: .meraPasskey, stellar: address, phrase: none) is PhraseKeyProvider)
         for method in [Session.Method.apple, .google, .email, .passkey] {
-            XCTAssertNil(DyorHQLiteKeys.make(method: method, stellar: address, appLockApplies: { true }, phrase: none), "\(method): Privy's wallet")
+            XCTAssertNil(DyorHQLiteKeys.make(method: method, stellar: address, phrase: none), "\(method): Privy's wallet")
         }
-        let watched = DyorHQLiteKeys.make(method: .watchOnly, stellar: address, appLockApplies: { true }, phrase: none)
+        let watched = DyorHQLiteKeys.make(method: .watchOnly, stellar: address, phrase: none)
         XCTAssertTrue(watched is WatchOnlyKeyProvider, "a watched address reads in the public view")
         XCTAssertEqual(watched?.canSign, false)
     }

@@ -30,7 +30,7 @@ final class StellarSignInTests: XCTestCase {
         XCTAssertEqual(DyorHQLiteKeys.stellarAddress(for: evm, defaults: fresh), stellar)
         XCTAssertEqual(fresh.string(forKey: "lite.stellar.\(evm)"), stellar, "kept in the preferences again")
         XCTAssertEqual(DyorHQLiteKeys.stellarAddress(for: evm), stellar)
-        XCTAssertNotNil(DyorHQLiteKeys.make(method: .imported, stellar: stellar, appLockApplies: { false }, phrase: { _ in "" }))
+        XCTAssertNotNil(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
 
         // The app's sign-out forgets it, Keychain included: the next launch finds nothing.
         LiteKeyBootstrap.forget(evm: evm)
@@ -124,7 +124,7 @@ final class StellarSignInTests: XCTestCase {
         let friendbot = try XCTUnwrap(URL(string: "https://friendbot.stellar.org/?addr=\(stellar)"))
         let (_, response) = try await URLSession.shared.data(from: friendbot)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "Friendbot made the account outside DyorHQ")
-        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, appLockApplies: { false }, phrase: { _ in "" }))
+        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
         let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar, monad: nil,
                                   keys: keys)
         await session.run()
@@ -160,15 +160,12 @@ final class StellarSignInTests: XCTestCase {
         addTeardownBlock { @MainActor in LiteKeyBootstrap.forget(evm: evm) }
         LiteKeyBootstrap.didImport(privateKey: Data((0..<32).map { _ in UInt8.random(in: 0...255) }), evm: evm)
         let stellar = try XCTUnwrap(DyorHQLiteKeys.stellarAddress(for: evm))
-        let appLock = AppLockReads()
-        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, appLockApplies: { appLock.count += 1; return false },
-                                                     phrase: { _ in "" }))
+        let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
         let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar, monad: nil,
                                   keys: keys)
         await session.run()
         await session.setUp(invite: nil)
         XCTAssertEqual(session.state, .ready, "steps: \(session.steps)")
-        let setUpReads = appLock.count
         func saved() throws -> (token: String, expiresAt: Date) { try XCTUnwrap(StellarKeychain.session(account: stellar, network: "testnet")) }
         let first = try saved()
         XCTAssertLessThanOrEqual(first.expiresAt.timeIntervalSinceNow, 125, "a short-lived session")
@@ -198,13 +195,6 @@ final class StellarSignInTests: XCTestCase {
         await store.refreshActivity()
         XCTAssertEqual(store.status(.activity), .read)
         XCTAssertEqual(session.access, .session)
-        XCTAssertEqual(appLock.count, setUpReads, "no renewal consults App Lock")
-    }
-
-    /// How many times App Lock's setting was read.
-    @MainActor
-    private final class AppLockReads {
-        var count = 0
     }
 
     /// An imported wallet's first use of Stellar, against a Lite server on testnet (TEST_RUNNER_LITE_API, a package's local
@@ -228,7 +218,7 @@ final class StellarSignInTests: XCTestCase {
         XCTAssertEqual(stellar, try StellarDerivation.fromSecp256k1(privateKey: [UInt8](privateKey)).address)
         XCTAssertNotNil(StellarKeychain.seed(account: stellar, network: "testnet"))
         func keys() throws -> LiteKeyProvider {
-            try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, appLockApplies: { false }, phrase: { _ in "" }))
+            try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, phrase: { _ in "" }))
         }
         print("WP-56 imported wallet \(stellar)")
 
