@@ -15,8 +15,10 @@ Each entry is short: the decision, why, and what would change it.
 5. **Launch tokens are curve-only until graduation** (the transfer lock). This prevents pre-seeded pools.
    Graduation deposits straight into the Soroswap pair, not through the router, so a dust or `sync` griefer can't
    block it. LP stays in the launchpad forever.
-6. **The server builds, the phone verifies and signs, the sponsor fee-bumps.** Users hold 0 XLM for fees. The
-   sponsor pays only for transactions whose hash the API built, within a daily budget per user.
+6. **The server builds, the phone verifies and signs.** The user pays each step's normal network fee from their XLM,
+   never above the pinned ceiling of what the transaction calls (docs/DESIGN-stellar-native.md §2.4, decided by the
+   owner 2026-11-17). DyorHQ's sponsor fee-bumps only an account's setup and, on mainnet, its one starter swap into
+   XLM, and only transactions whose hash the API built, once per address, under the sponsor's daily ceiling.
 7. **Two limits on the phone.**
    - Each transaction is checked against its intent: pinned contracts, function names, op types, source-account auth,
      outflow from the authorized invocation tree.

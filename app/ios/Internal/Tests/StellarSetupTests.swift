@@ -1,6 +1,6 @@
 // Onboarding's setup (docs/DESIGN-stellar-native.md §2.5): Setting up's checklist reads the session's own state and
 // never a timer, the setup runs through from the sign-in's one tap (a seed account with one owner prompt whatever App Lock
-// says, a passkey account from one ceremony), DyorHQ pays every fee, and the first task claims testnet's XLM once.
+// says, a passkey account from one ceremony), DyorHQ pays the setup's fee, and the first task claims testnet's XLM once.
 // Against a Lite server of the test's own, and a stand-in session for the checklist's every state.
 @testable import DyorHQ
 import DyorKit

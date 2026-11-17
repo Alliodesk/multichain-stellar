@@ -502,10 +502,11 @@ export async function buildStep(user: string, planId: string, stepId: string): P
 }
 
 /** Sends a signed step (§4.8; DESIGN-stellar-native §2.4): the hash must be the step's and the signature the user's,
- *  and the verifier must pass it again. Then DyorHQ's sponsorship is reserved (the fee it would pay, and the reserves
- *  it would hold, against the caps), and only then does the sponsor sign: the setup itself, or its half of a trustline's
- *  sponsorship, and the fee-bump that carries the user's transaction at the network's going rate. Refused, nothing was
- *  sent: the step fails, and the sponsorship is released. Unconfirmed (RPC gave no answer), it may land: it counts as
+ *  its fee within its class's ceiling, and the verifier must pass it again. A user-paid step goes out as the user
+ *  signed it. A step DyorHQ pays (the setup, a setup trustline, a starter swap; any other is stale) reserves its
+ *  sponsorship first (the fee it would pay, and the reserves it would hold, against the caps), and only then does the
+ *  sponsor sign: the setup itself, or its half of a trustline's sponsorship, and the fee-bump that carries the user's
+ *  transaction at the network's going rate. Refused, nothing was sent: the step fails, and the sponsorship is released. Unconfirmed (RPC gave no answer), it may land: it counts as
  *  sent, keeping its sponsorship, and settling it tells. Logged in lite.tx_log by the hash that reached the network
  *  (the fee-bump's), with the step's own hash, who pays, the step kind, the section and the declared fee. */
 export async function submitStep(user: string, planId: string, stepId: string, signedXdr: string, ip: string): Promise<{ hash: string; status: "pending" }> {

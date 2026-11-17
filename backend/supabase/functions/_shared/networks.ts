@@ -90,8 +90,9 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
  *  never ten steps at the largest class ceiling. */
 const TESTNET_PLAN_MAX_FEE = 12_000_000n;
 
-/** Network fees, in stroops (§4.2). The app pins maxFee, maxInclusionPerOp and starterInnerFeeMax too: a cap the
- *  server served couldn't bound the server. */
+/** Network fees, in stroops (§4.2; DESIGN-stellar-native §2.4). The app pins maxFee, maxInclusionPerOp, the class
+ *  ceilings (userCaps) and planMaxFee too (gen-pinned.ts): a cap the server served couldn't bound the server. The user
+ *  pays every step's fee within them; DyorHQ pays only a setup and a mainnet starter swap. */
 export interface FeePolicy {
   /** The most one transaction may declare (tx.fee). */
   maxFee: bigint;
