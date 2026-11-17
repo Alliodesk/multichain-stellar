@@ -159,21 +159,22 @@ final class PlanFeesTests: XCTestCase {
         // Testnet's pins: 12,000,000 stroops for one plan's user-paid steps (one approval signs them all).
         let total = PinnedContracts.testnet.feePolicy.planMaxFee
         XCTAssertEqual(total, 12_000_000)
-        let fits = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "disperse", maxFee: "1000000") })
+        // Twelve swaps of 1,000,000 each (within a swap's class ceiling): the total exactly, and a stroop more refused.
+        let fits = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "swap_soroswap", maxFee: "1000000") })
         XCTAssertEqual(try PlanFees(plan: fits, pinned: .testnet).userMax, total)
-        let over = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "disperse", maxFee: $0 == 12 ? "1000001" : "1000000") })
+        let over = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "swap_soroswap", maxFee: $0 == 12 ? "1000001" : "1000000") })
         XCTAssertThrowsError(try PlanFees(plan: over, pinned: .testnet)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Batch 1", reason: PlanFees.planAboveCap))
         }
     }
 
     func testAnUnbuiltUserStepIsBoundByTheHighestClassCeiling() throws {
-        // Its class isn't known before it is built: the highest ceiling (launch's 5,510,000 on testnet) bounds it, and its
-        // transaction's own class bounds it once built.
-        XCTAssertEqual(PinnedContracts.testnet.feePolicy.maxUserFee, 5_510_000)
-        let at = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5510000")])
-        XCTAssertEqual(try PlanFees(plan: at, pinned: .testnet).maxFee("s1"), 5_510_000)
-        let over = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5510001")])
+        // Before it is built, its kind's class ceiling bounds it (a launch's creation: 5,000,000 on testnet), and its
+        // transaction's own class once built. The highest ceiling is a graduation's.
+        XCTAssertEqual(PinnedContracts.testnet.feePolicy.maxUserFee, 5_480_000)
+        let at = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5000000")])
+        XCTAssertEqual(try PlanFees(plan: at, pinned: .testnet).maxFee("s1"), 5_000_000)
+        let over = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5000001")])
         XCTAssertThrowsError(try PlanFees(plan: over, pinned: .testnet)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Launch", reason: "The network fee is above the limit."))
         }

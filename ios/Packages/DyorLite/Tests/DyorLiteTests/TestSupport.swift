@@ -311,9 +311,9 @@ final class FakeLite: @unchecked Sendable {
         case ("POST", "/v1/earn/build"):
             // A withdrawal enables the asset first, as for an account that no longer holds its trustline.
             guard String(decoding: r.body ?? Data(), as: UTF8.self).contains(#""action":"withdraw""#) else {
-                return (200, Data(Self.plan(id: "earn1", steps: [("s1", "blend_submit_deposit", "Deposit to Earn", 5_000_000)]).utf8))
+                return (200, Data(Self.plan(id: "earn1", steps: [("s1", "blend_submit_deposit", "Deposit to Earn", 1_000_000)]).utf8))
             }
-            return (200, Data(Self.plan(id: "earn1", steps: [("s1", "trust", "Enable USDC", 10_000), ("s2", "blend_submit_withdraw", "Withdraw from Earn", 500_000)]).utf8))
+            return (200, Data(Self.plan(id: "earn1", steps: [("s1", "trust", "Enable USDC", 10_000), ("s2", "blend_submit_withdraw", "Withdraw from Earn", 150_000)]).utf8))
         default: return (404, Self.error("not_found", "No such route."))
         }
     }
@@ -372,7 +372,7 @@ final class FakeLite: @unchecked Sendable {
     static let fees = Data("""
     {"network":"testnet","baseReserve":"5000000","baseFee":"100","inclusionFee":{"classic":"100","soroban":"150"},
      "estimates":{"trust":"10000","swap_soroswap":"500000","payment":"10000"},"estimateBasis":{"trust":"default"},
-     "ceilings":{"trust":"15150","swap_soroswap":"750225","payment":"15150","disperse":"1010000"},"updatedAt":null}
+     "ceilings":{"trust":"15150","swap_soroswap":"750225","payment":"15150","disperse":"590000"},"updatedAt":null}
     """.utf8)
 
     /// An account with 10,000 XLM and one subentry (Friendbot, USDC enabled): 1.5 XLM kept, 9,998.5 spendable. With

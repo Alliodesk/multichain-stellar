@@ -148,37 +148,50 @@ step: an action is one tap, and a plan of one or two transactions is approved on
 
 A user-paid transaction declares at most its fee class's ceiling. The class is read from what the transaction calls, by
 the called contract's pinned role and the function (a launch's buy apart from its creation, a Blend withdrawal apart
-from a deposit), never from the server's step kind (`TxVerifier.feeClass`, `verify.ts feeClassOf`).
-Each ceiling's resource fee is max(k × the p90 of what DyorHQ's own such steps declared since protocol 30, the
-simulated legitimate worst case × headroom), with k = 2 and headroom = 2, rounded up. Its fee is that plus one
-operation's inclusion cap. One plan's user-paid steps may declare at most `planMaxFee` together, so one approval can't
-sign ten transactions at the largest ceiling. `PlanFees` and `PlanRunner` refuse above it, and the server refuses to
-build above any ceiling (422 `fee_too_high`, before anyone signs).
+from a deposit), never from the server's step kind (`TxVerifier.feeClass`, `verify.ts feeClassOf`). An unbuilt step is
+held to its kind's class ceiling, and once built to its transaction's. One plan's user-paid steps may declare at most
+`planMaxFee` together, so one approval can't sign many transactions at the largest ceiling. `PlanFees` and `PlanRunner`
+refuse above them, and the server refuses to build above any (422 `fee_too_high` for the bid, `fee_above_ceiling` for
+the transaction's own size), before anyone signs.
 
-| Class | What it calls | Simulated (stroops of resource fee) | History (resource fee) | Ceiling: resource fee / fee |
-|---|---|---|---|---|
-| classic | no contract | the fee is 100 per operation | charged 100 per operation | 0 / 20,000 |
-| token | a SAC or SEP-41 token | approve 62,774; a transfer that restores an archived balance 904,620 (recorded 2026-10-15) | transfer n 359, p90 223,524; approve n 1,108, p90 11,043 | 1,000,000 / 1,010,000 |
-| swap | the Soroswap router | one hop 74,806 (testnet's routes are one hop) | one hop n 190, p90 222,893, max 791,678 | 1,000,000 / 1,010,000 |
-| aquarius | the Aquarius router | not routed on testnet today | n 233, p90 1,866,509 | 4,000,000 / 4,010,000 |
-| earn | a Blend pool | first deposit 719,342; later deposit 139,180; withdrawal 70,157 | deposit n 66, p90 569,804 | 1,500,000 / 1,510,000 |
-| launch | launchpad v2, lp-locker | create 2,491,277; graduation 2,729,216; buy 451,607; refund 336,731 | since protocol 30: launches 2,159,066, graduations 2,205,784 (October's, before protocol 30, ~16M, not used) | 5,500,000 / 5,510,000 |
-| disperse | Disperse | — | 50 payouts n 13 (2026-11-15 → 17), max 288,202 | 1,000,000 / 1,010,000 |
-| bridge | CCTP's token messenger | burn 79,928 | direct burns n 94, p90 26,147, max 157,582 | 200,000 / 210,000 |
-| restore | restoreFootprint | — | n 1, 220,277 | 1,000,000 / 1,010,000 |
+**One rule for every row** (`backend/scripts/measure-fees.ts`, which re-measures mainnet the same way before release):
+the resource fee is max(2 × the p90 of the declared resource fee since protocol 30, 2 × the worst legitimate case),
+rounded up to the next 10,000, where the worst legitimate case is the largest simulated case
+(`backend/scripts/fee-simulations.testnet.json`) or the largest counted transaction of the class that restored
+archived data inline (a call that touches an archived balance restores it in the same transaction). The fee is that
+plus one operation's inclusion cap (10,000). The history counts DyorHQ's own transactions and other users' of the same
+contracts, classed exactly as the verifiers class them; protocol 30 is active on testnet from ledger 5,540,313
+(2026-11-03).
 
-- **Inclusion:** getFeeStats sampled every 60 s (60 samples, 11:06–12:06 UTC): Soroban and classic p90 100, p99 200.
-  `maxInclusionPerOp` 10,000 (50 × p99). The history (33,224 testnet transactions, 2026-10-13 → 11-17) was charged 100
-  per operation throughout. The server bids the network's p90, never capped below it, and refuses above the cap; a
-  failed fee read keeps the last bid read, and with none it builds nothing (502 `rpc_unavailable`).
-- **Totals:** `maxFee` 6,000,000 (the largest ceiling, with room for the sponsor's setup); `planMaxFee` 12,000,000 (a
-  500-payout dispersal's ten batches at their measured fee, with headroom).
-- **Sources:** the simulations are this branch's e2e journeys on local stacks (testnet and testnet-qa) and their built
-  steps; the history is the sponsor's Horizon record, Stellar Expert's record of DyorHQ's contracts, and RPC events over
-  its 7-day window for other users of the same contracts. Few samples for restores and multi-hop swaps: both ceilings
-  lean on headroom.
-- **Mainnet:** to be measured on mainnet before release. Its values are testnet's, copied; mainnet is on protocol 29
-  until its protocol-30 vote (2026-11-23), and its surge pricing differs.
+| Class | What it calls | n (DyorHQ's) | p90 | Worst legitimate case | Ceiling: resource / fee | Set by |
+|---|---|---:|---:|---|---|---|
+| classic | no contract | 120 (120) | – | – | 0 / 20,000 | fixed: two operations at the inclusion cap |
+| token | a token's transfer or approve | 162 (4) | 10,821 | a transfer restoring an archived balance, 904,620 (recorded) | 1,810,000 / 1,820,000 | the restore |
+| swap | the Soroswap router's swap | 208 (11) | 222,893 | a swap restoring four archived entries inline, 612,410 | 1,230,000 / 1,240,000 | the inline restore |
+| aquarius | the Aquarius router's swap | 30 (0) | 664,052 | none simulated (not routed on testnet) | 1,330,000 / 1,340,000 | the p90 |
+| earnDeposit | Blend's submit with a deposit | 15 (9) | 719,342 | a first deposit, 719,342 | 1,440,000 / 1,450,000 | both |
+| earnWithdraw | Blend's submit of withdrawals | 14 (8) | 70,157 | a withdrawal, 70,157 | 150,000 / 160,000 | both |
+| launchCreate | a launch (v1, v2) | 14 (14) | 2,349,626 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
+| launchTrade | a buy, sale or refund | 34 (34) | 336,291 | a buy, 451,607 | 910,000 / 920,000 | the simulation |
+| launchGraduate | a graduation, a harvest | 22 (22) | 2,586,198 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
+| launchClaim | claims, rescues, a recipient change | 12 (12) | 121,918 | marking a graduation delayed, 60,161 | 250,000 / 260,000 | the p90 |
+| disperse | Disperse | 19 (19) | 288,202 | – | 580,000 / 590,000 | the p90 (see the exception) |
+| bridge | CCTP's burn | 67 (4) | 34,133 | a burn restoring the messenger's entry inline, 157,582 | 320,000 / 330,000 | the inline restore |
+| restore | restoreFootprint | 0 | – | – | 1,000,000 / 1,010,000 | not measured: the earlier value kept |
+
+- **The exception, Disperse to contracts:** DyorHQ's batches so far pay accounts (G…), whose balances can't be
+  archived. A payout to a contract (C…) that restores or creates its balance costs about 127,000 more (simulated
+  2026-11-17 against the testnet-qa Disperse: one archived recipient 419,982 declared, seven 1,298,164). A batch with
+  three or more such payouts is above the ceiling and refused before signing (`fee_above_ceiling`). The owner decides:
+  smaller batches for contract recipients, or a higher ceiling (which also needs a higher `planMaxFee`).
+- **Inclusion:** getFeeStats sampled over time (60 samples every 60 s, then 10 every 30 s): Soroban and classic p90 100,
+  p99 200. `maxInclusionPerOp` 10,000 (50 × p99). The server bids the network's p90, never capped below it, and
+  refuses above the cap; a failed fee read keeps the last bid read, and with none it builds nothing (502
+  `rpc_unavailable`). Keepers bid the p90 within the cap.
+- **Totals:** `maxFee` 6,000,000 (above the largest ceiling, a graduation's); `planMaxFee` 12,000,000 (a 500-payout
+  dispersal's ten batches at the Disperse ceiling, with room).
+- **Mainnet:** to be measured on mainnet before release with the same script (its header has the steps). Its values are
+  testnet's, copied; mainnet is on protocol 29 until its protocol-30 vote (2026-11-23), and its surge pricing differs.
 
 - **What the sponsor pays** is bounded: only setup and starter steps of plans this server built for a signed-in
   account (the hash must match), once per address, under the sponsor's own daily ceiling.

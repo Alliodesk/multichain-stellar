@@ -352,7 +352,8 @@ Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their es
   assertEquals(await fees.feeCeiling("disperse"), cap);
   assertEquals(await fees.feeCeiling("disperse", TESTNET.limits.disperseBatch), cap);
   const one = await fees.feeCeiling("disperse", 1);
-  assertEquals(one, (500_000n + 100n) * 3n / 2n > (cap + batch - 1n) / batch ? (500_000n + 100n) * 3n / 2n : (cap + batch - 1n) / batch);
+  const higher = (500_000n + 100n) * 3n / 2n > (cap + batch - 1n) / batch ? (500_000n + 100n) * 3n / 2n : (cap + batch - 1n) / batch;
+  assertEquals(one, higher < cap ? higher : cap);
   fees.resetInclusionFees();
 });
 
@@ -482,7 +483,7 @@ Deno.test("a signed step whose fee is above its class ceiling is 422 fee_too_hig
   };
   tx.sign(USER);
   const e = await assertRejects(() => submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1"), ApiError);
-  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: "1010000" }]);
+  assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: String(POLICY.userCaps.token.maxFee) }]);
 });
 
 /** A payment of 1 XLM to OTHER from `user`, at `fee`. */
@@ -675,14 +676,14 @@ Deno.test("an account's setup trustline is DyorHQ's, once: its reserve and fee a
 });
 
 Deno.test("a user-paid step at exactly its class ceiling is built; one stroop of bid above the inclusion cap is 422 fee_too_high", async () => {
-  // A token transfer declaring the token class's whole resource fee (1,000,000): with the network's p90 at the inclusion
-  // cap (10,000) its fee is the class ceiling exactly (1,010,000); one stroop more of bid is refused before anything is
-  // stored.
+  // A token transfer declaring the token class's whole resource fee: with the network's p90 at the inclusion cap (10,000)
+  // its fee is the class ceiling exactly; one stroop more of bid is refused before anything is stored.
+  const cap = POLICY.userCaps.token;
   const user = USER.publicKey();
   registerBuilder("test_at_the_token_cap", (u) => {
     const tx = new TransactionBuilder(new Account(u, "22096910953218048"), { fee: "100", networkPassphrase: PASS })
       .addOperation(Operation.invokeContractFunction({ contract: XLM_SAC, function: "transfer", args: [nativeToScVal(Address.fromString(u)), nativeToScVal(Address.fromString(OTHER.publicKey())), nativeToScVal(1n, { type: "i128" })] }))
-      .setSorobanData(new SorobanDataBuilder().setResourceFee(1_000_000).build())
+      .setSorobanData(new SorobanDataBuilder().setResourceFee(Number(cap.maxResourceFee)).build())
       .setTimeout(600)
       .build();
     return Promise.resolve({ tx, intent: { kind: "payment", summary: "", spend: { [XLM_SAC]: "1" }, calls: [{ contract: XLM_SAC, fn: "transfer" }], to: OTHER.publicKey() } });
@@ -700,10 +701,10 @@ Deno.test("a user-paid step at exactly its class ceiling is built; one stroop of
     horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000", subentries: 0 }));
     if (ok) {
       const plan = await createPlan(user, "test", [{ label: "At the cap", spec: { kind: "test_at_the_token_cap" } }]);
-      assertEquals([plan.steps[0].feePayer, plan.steps[0].maxFee], ["user", "1010000"]);
+      assertEquals([plan.steps[0].feePayer, plan.steps[0].maxFee], ["user", cap.maxFee.toString()]);
     } else {
       const e = await assertRejects(() => createPlan(user, "test", [{ label: "Over", spec: { kind: "test_at_the_token_cap" } }]), ApiError);
-      assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "1010001", max: "1010000" }]);
+      assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: (cap.maxFee + 1n).toString(), max: cap.maxFee.toString() }]);
     }
   }
   fees.resetInclusionFees();
@@ -985,11 +986,10 @@ Deno.test("an SDEX route out under starterMinXlmOut isn't a starter swap: the st
   starterNetwork(user);
   try {
     // 0.5 XLM is under the starter's 1 XLM: nothing marked as DyorHQ's for the user to sign, and the Soroswap route the
-    // user would pay for (1,085,100 stroops) is above the swap class's ceiling (1,010,000): refused before anything is
-    // stored or signed.
+    // user would pay for (1,085,100 stroops, within the swap class's ceiling) is more than the account can spend:
+    // refused before anything is stored or signed, in a swap's words.
     const e = await assertRejects(() => createPlan(user, "swap", [{ label: "Swap via Soroswap", spec: starterSpec(5_000_000n) }]), ApiError);
-    // Its own resource fee is above its class's: the transaction's size, not the network's rate.
-    assertEquals([e.status, e.code, e.detail], [422, "fee_above_ceiling", { fee: "1085100", max: "1010000" }]);
+    assertEquals([e.status, e.code, e.detail], [409, "not_enough_xlm_for_fee", { need: "1085100", spendable: "0", action: "swap" }]);
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
   }

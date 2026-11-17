@@ -84,10 +84,14 @@ public struct PlanFees: Equatable, Sendable {
                 let reason: StellarSponsorReason = step.sponsorReason == StellarSponsorReason.starterSwap.rawValue ? .starterSwap : .setup
                 return Step(id: step.id, stepKind: step.stepKind, maxFee: 0, built: false, payer: .dyorHQ(reason), reserveDelta: max(0, step.reserveDelta ?? 0))
             }
+            // An unbuilt user step is bounded by its kind's class ceiling (FeeClass.of(stepKind:)); without a kind, the
+            // highest one. The run holds the built transaction to its own class.
+            let bound = sponsored ? pinned.feePolicy.maxFee
+                : step.stepKind.map { pinned.feePolicy.cap(FeeClass.of(stepKind: $0)).maxFee } ?? pinned.feePolicy.maxUserFee
             let ceiling: Int64 = step.maxFee.flatMap(TxVerifier.units)
                 ?? step.stepKind.flatMap { estimates?.estimate($0) }.flatMap { $0 >= 0 ? $0 : nil }
-                ?? (sponsored ? pinned.feePolicy.maxFee : pinned.feePolicy.maxUserFee)
-            guard ceiling <= (sponsored ? pinned.feePolicy.maxFee : pinned.feePolicy.maxUserFee) else {
+                ?? bound
+            guard ceiling <= bound else {
                 throw PlanRunner.Failure.refused(step: step.label, reason: Self.aboveCap)
             }
             // An account's setup is the sponsor's own transaction: its ceiling is the sponsor's fee, and the runner signs

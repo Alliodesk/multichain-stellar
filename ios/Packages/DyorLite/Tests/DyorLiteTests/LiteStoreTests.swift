@@ -850,7 +850,7 @@ final class LiteStoreTests: XCTestCase {
                        "a kind with no ceiling served: its estimate, or the default, and half again, as a server before ceilings counted it")
         // A dispersal of three batches keeps three full batches' ceilings, which bound each batch, so a list longer than
         // one batch can still use Max.
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * 1_010_000)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * 590_000)
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "disperse", transactions: 3), 52_300_000, "any other asset: its whole balance")
         XCTAssertNotNil(StellarFeeDefaults.estimate("launch_v2_buy"), "the v2 kinds have defaults too")
     }

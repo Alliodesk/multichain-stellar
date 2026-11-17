@@ -113,24 +113,40 @@ export interface FeeCap {
   maxResourceFee: bigint;
 }
 
-/** Testnet's ceilings for a user-paid transaction, by what it calls, and one plan's total (DESIGN-stellar-native §2.4,
- *  "Fee ceilings"): the resource fee at max(2 × the p90 of what DyorHQ's own such steps declared since protocol 30, the
- *  simulated legitimate worst case × 2), the fee at that plus one operation's inclusion cap. Measured 2026-11-17 on
- *  testnet; proposed to the owner. */
+/** Testnet's ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"):
+ *  the resource fee at max(2 × the p90 of the declared resource fee since protocol 30, 2 × the worst legitimate case),
+ *  rounded up to the next 10,000, where the worst legitimate case is the largest simulated case or the largest counted
+ *  transaction of the class that restored archived data inline; the fee at that plus one operation's inclusion cap.
+ *  Measured 2026-11-17 on testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed
+ *  to the owner. */
 const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
+  // Two operations at the inclusion cap.
   classic: { maxFee: 20_000n, maxResourceFee: 0n },
-  // A token transfer or a swap that restores an archived balance in the same transaction: 0.90 XLM declared, recorded.
-  token: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
-  swap: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
-  aquarius: { maxFee: 4_010_000n, maxResourceFee: 4_000_000n },
-  earnDeposit: { maxFee: 1_510_000n, maxResourceFee: 1_500_000n },
-  earnWithdraw: { maxFee: 1_510_000n, maxResourceFee: 1_500_000n },
-  launchCreate: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
-  launchTrade: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
-  launchGraduate: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
-  launchClaim: { maxFee: 5_510_000n, maxResourceFee: 5_500_000n },
-  disperse: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
-  bridge: { maxFee: 210_000n, maxResourceFee: 200_000n },
+  // 2 × a token transfer that restored an archived balance inline: 904,620 (recorded simulation, 2026-10-15).
+  token: { maxFee: 1_820_000n, maxResourceFee: 1_810_000n },
+  // 2 × a swap that restored four archived entries inline: 612,410 (third party, 2026-11). The p90 is 222,893.
+  swap: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
+  // 2 × p90 664,052 (n 30, third parties; Aquarius isn't routed on testnet, so nothing is simulated).
+  aquarius: { maxFee: 1_340_000n, maxResourceFee: 1_330_000n },
+  // 2 × a first deposit, 719,342 (simulated and the p90 alike).
+  earnDeposit: { maxFee: 1_450_000n, maxResourceFee: 1_440_000n },
+  // 2 × a withdrawal, 70,157 (simulated and the p90 alike).
+  earnWithdraw: { maxFee: 160_000n, maxResourceFee: 150_000n },
+  // 2 × a launch, 2,491,277 (simulated).
+  launchCreate: { maxFee: 5_000_000n, maxResourceFee: 4_990_000n },
+  // 2 × a buy, 451,607 (simulated); refunds and sales are below it.
+  launchTrade: { maxFee: 920_000n, maxResourceFee: 910_000n },
+  // 2 × a graduation, 2,730,292 (simulated).
+  launchGraduate: { maxFee: 5_480_000n, maxResourceFee: 5_470_000n },
+  // 2 × p90 121,918 (n 12).
+  launchClaim: { maxFee: 260_000n, maxResourceFee: 250_000n },
+  // 2 × p90 288,202 (n 19): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
+  // (C…) that restores or creates its balance costs about 127,000 more (simulated), so a batch with three or more is
+  // refused before signing (fee_above_ceiling): the exception the owner decides (smaller batches, or a higher ceiling).
+  disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
+  // 2 × a CCTP burn that restored the messenger's entry inline: 157,582 (DyorHQ's, 2026-11).
+  bridge: { maxFee: 330_000n, maxResourceFee: 320_000n },
+  // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
 };
 /** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but

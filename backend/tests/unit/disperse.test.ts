@@ -424,7 +424,8 @@ Deno.test("120 payouts of XLM are three steps of 50, 50 and 20: the first built,
   const cap = TESTNET.feePolicy.userCaps.disperse.maxFee;
   const share = (cap * 20n + 49n) / 50n;
   const estimated = (500_000n + 150n) * 3n / 2n; // the default estimate and the Soroban bid the fixture's network answers
-  assertEquals([first.maxFee, a.body.steps[1].maxFee, a.body.steps[2].maxFee], [said(first).tx.fee, cap.toString(), (share > estimated ? share : estimated).toString()]);
+  const last = share > estimated ? share : estimated;
+  assertEquals([first.maxFee, a.body.steps[1].maxFee, a.body.steps[2].maxFee], [said(first).tx.fee, cap.toString(), (last < cap ? last : cap).toString()]);
   const later = BigInt(a.body.steps[1].maxFee) + BigInt(a.body.steps[2].maxFee);
   assertEquals([a.body.fees.userMax, a.body.fees.sponsored], [(BigInt(first.maxFee) + later).toString(), false]);
   assertEquals(ledger.simulations, 1, "only the first batch is simulated");
