@@ -177,6 +177,8 @@ public final class LiteSession {
     @ObservationIgnored private var liveSignings: [LiveSigning] = []
     /// Ends the signings under way once the app has been in the background for `backgroundGrace`.
     @ObservationIgnored private var backgroundEnd: Task<Void, Never>?
+    /// When the app went to the background: a suspended app runs no timer, so coming back checks the time itself.
+    @ObservationIgnored private var backgroundedAt: Date?
     /// How long the app may stay in the background before an action's signing ends: a step already signed goes on and
     /// reads its outcome; the next asks again.
     @ObservationIgnored var backgroundGrace: Duration = .seconds(30)
@@ -369,9 +371,14 @@ public final class LiteSession {
 
     /// The app came to the front (the host calls this on `scenePhase == .active`): the session renews if it is gone or
     /// ends within 10 minutes (half a token's lifetime, for a token that lasts less than 20), and the renewal timer runs
-    /// again. Never a prompt.
+    /// again. Never a prompt. Back after `backgroundGrace` or longer, every action's signing under way ends first, by the
+    /// clock, though the grace's timer didn't run while the app was suspended.
     public func appDidBecomeActive() {
         isActive = true
+        // Away for the grace or longer, whether or not its timer ran (iOS runs none while the app is suspended): the
+        // signings under way end before anything else resumes.
+        if let at = backgroundedAt, now().timeIntervalSince(at) >= Self.seconds(backgroundGrace) { endLiveSignings() }
+        backgroundedAt = nil
         backgroundEnd?.cancel()
         backgroundEnd = nil
         guard home == .ready else { return }
@@ -386,6 +393,7 @@ public final class LiteSession {
     /// refused rather than signed with no prompt when the app comes back.
     public func appDidEnterBackground() {
         isActive = false
+        backgroundedAt = now()
         renewalTimer?.cancel()
         renewalTimer = nil
         backgroundEnd?.cancel()
@@ -435,11 +443,14 @@ public final class LiteSession {
 
     /// Ends the Stellar session on this iPhone: the refresh token's family is revoked (best effort), the saved session
     /// goes and the figures with it, and the next switch signs in again (silently for a seed account, one passkey
-    /// prompt for a passkey account). The Stellar key stays where the account keeps it, and the account stays set up.
+    /// prompt for a passkey account). The Stellar key stays where the account keeps it, and the account stays set up. An
+    /// action's signing under way ends too: a step already signed goes on, and nothing more is signed.
     public func signOut() async {
         generation += 1
         sessionEpoch += 1
         dropRunSigner()
+        // An action under way signs nothing more: its approval, and a passkey account's key with it, end here.
+        endLiveSignings()
         isSending = false
         renewalTimer?.cancel()
         renewalTimer = nil
@@ -704,14 +715,17 @@ public final class LiteSession {
         defer { run.end() }
         if let signing = run as? AnyObject & PlanSigning { track(signing) }
         guard gen == generation else { return }
-        await activate(signer: { try await run.signer(reason: tr("Enable USDC")) }, gen)
+        // The run, and a passkey account's key with it, ends right after the setup's last signature, not after the
+        // account read that follows.
+        await activate(signer: { try await run.signer(reason: tr("Enable USDC")) }, gen, afterLastSignature: { run.end() })
     }
 
     /// Runs the account's setup plan (DyorHQ's sponsored account with 0 XLM and USDC, one signature; USDC's sponsored
     /// trustline alone for an account that exists), at no more than what was shown before the tap; then the account must
     /// read as set up. Without a price shown, nothing is asked of the server: Try again reads the price first. Testnet's
     /// one claim of Friendbot's test XLM is never made here: it is the user's own first task (`LiteStore.faucet()`).
-    private func activate(signer: @escaping @Sendable () async throws -> any StellarHashSigner, _ gen: Int) async {
+    private func activate(signer: @escaping @Sendable () async throws -> any StellarHashSigner, _ gen: Int,
+                          afterLastSignature: @escaping @Sendable () -> Void = {}) async {
         guard let address else { return }
         guard let confirmed = setupFee else {
             fail(nil, .setUpFailed)
@@ -736,9 +750,12 @@ public final class LiteSession {
                 // The setup's trustline is DyorHQ's (its reserve sponsored, its fee 0: `fees`, confirmed above), and of
                 // the one asset the build pins for it (the network's USDC), never one the server picked.
                 let setup = PlanBindings(enabling: [env.pinned.setupAsset], classes: [.classic])
+                let signatures = SignatureCount(of: plan.steps.count)
                 _ = try await backend.run(plan, user: address, limits: [:], bindings: setup, fees: fees, signer: signer, onEvent: { event in
                     switch event {
-                    case .signed: signed.mark()
+                    case .signed:
+                        signed.mark()
+                        if signatures.add() { afterLastSignature() }
                     case .submitted:
                         signed.mark()
                         sent.mark()
@@ -879,6 +896,11 @@ public final class LiteSession {
     func track(_ signing: AnyObject & PlanSigning) {
         liveSignings.removeAll { $0.signing == nil }
         liveSignings.append(LiveSigning(signing))
+    }
+
+    /// A duration in seconds.
+    static func seconds(_ duration: Duration) -> TimeInterval {
+        TimeInterval(duration.components.seconds) + TimeInterval(duration.components.attoseconds) / 1e18
     }
 
     /// Ends every signing under way: a step already signed goes on; nothing more is signed under them.
@@ -1356,6 +1378,17 @@ private final class SentFlag: @unchecked Sendable {
 
     var value: Bool { lock.withLock { sent } }
     func mark() { lock.withLock { sent = true } }
+}
+
+/// Counts a plan's signatures: true once the last is made.
+final class SignatureCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private let steps: Int
+    private var made = 0
+
+    init(of steps: Int) { self.steps = steps }
+
+    func add() -> Bool { lock.withLock { made += 1; return made == steps } }
 }
 
 /// A signing under way, held weakly: going to the background ends it (`LiteSession.endLiveSignings`).

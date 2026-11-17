@@ -158,6 +158,8 @@ final class LiteStoreTests: XCTestCase {
         let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
         session.backgroundGrace = .milliseconds(100)
         backend.stepPause = 0.6
+        // The first step is on the network, not confirmed yet, when the app leaves: it goes on and reads its outcome.
+        backend.sendPause = 0.3
         let action = try await swapAction(store)
         let run = Task { try await store.run(action, reason: "Confirm Swap") }
         await waitUntil { self.backend.signatures == 1 }
@@ -169,14 +171,71 @@ final class LiteStoreTests: XCTestCase {
             XCTAssertEqual(LiteSession.failure(for: error), .cancelled)
         }
         XCTAssertEqual(backend.signatures, 1, "the first step, signed before, went on; the second wasn't signed")
+        XCTAssertEqual(backend.confirmed, [action.plan.steps[0].id], "the step in flight still reached its outcome")
         XCTAssertEqual(tally("passkey"), 1)
     }
 
-    /// Back within the grace: the action goes on under its approval, with no new prompt.
+    /// iOS runs no timer while the app is suspended: back past the grace, the action's approval ends on return, before
+    /// its next step is signed, though its timer never ran.
+    func testComingBackPastTheGraceEndsTheApprovalThoughItsTimerNeverRan() async throws {
+        let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        session.backgroundGrace = .seconds(30)
+        let start = Date()
+        session.now = { start }
+        backend.stepPause = 0.4
+        let action = try await swapAction(store)
+        let run = Task { try await store.run(action, reason: "Confirm Swap") }
+        await waitUntil { self.backend.signatures == 1 }
+        session.appDidEnterBackground()
+        // Ten minutes away, by the clock; the 30 s timer has had no time to run.
+        session.now = { start.addingTimeInterval(600) }
+        session.appDidBecomeActive()
+        do {
+            _ = try await run.value
+            XCTFail("the second step was signed with no prompt after ten minutes away")
+        } catch {
+            XCTAssertEqual(LiteSession.failure(for: error), .cancelled)
+        }
+        XCTAssertEqual(backend.signatures, 1)
+        XCTAssertEqual(tally("passkey"), 1)
+    }
+
+    /// An action's approval ends right after its last signature: once both steps are signed, while the second is still
+    /// on its way to confirming, no signer is handed out under it.
+    func testAnActionsApprovalEndsRightAfterItsLastSignature() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        backend.probeAfterLastStep = true
+        let action = try await swapAction(store)
+        _ = try await store.run(action, reason: "Confirm Swap")
+        XCTAssertEqual(backend.signatures, 2)
+        XCTAssertEqual(backend.confirmed, action.plan.steps.map(\.id))
+        XCTAssertEqual(backend.signerAfterLastStep, false, "the approval ended at the last signature, not when the run settled")
+        XCTAssertEqual(tally("passkey"), 1)
+    }
+
+    /// Signing out ends an action's approval under way: its next step signs nothing.
+    func testSigningOutEndsAnActionsApproval() async throws {
+        let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        backend.stepPause = 0.4
+        let action = try await swapAction(store)
+        let run = Task { try await store.run(action, reason: "Confirm Swap") }
+        await waitUntil { self.backend.signatures == 1 }
+        await session.signOut()
+        do {
+            _ = try await run.value
+            XCTFail("the second step was signed after the sign-out")
+        } catch {
+            XCTAssertEqual(LiteSession.failure(for: error), .cancelled)
+        }
+        XCTAssertEqual(backend.signatures, 1)
+    }
+
+    /// Back within the grace: the action goes on under its approval, with no new prompt, though it runs on past the
+    /// grace's timer.
     func testComingBackWithinTheGraceKeepsTheApproval() async throws {
         let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
-        session.backgroundGrace = .seconds(5)
-        backend.stepPause = 0.3
+        session.backgroundGrace = .milliseconds(100)
+        backend.stepPause = 0.6
         let action = try await swapAction(store)
         let run = Task { try await store.run(action, reason: "Confirm Swap") }
         await waitUntil { self.backend.signatures == 1 }

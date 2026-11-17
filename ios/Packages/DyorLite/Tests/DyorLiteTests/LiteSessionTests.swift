@@ -74,6 +74,52 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(tally("seedRead"), 0)
     }
 
+    // MARK: - A setup's signing in the background
+
+    /// A passkey account with a saved session sets up through its own signing run (seedSetUp): gone to the background
+    /// past the grace before its signer is asked, the setup ends as cancelled, with no key held and nothing signed.
+    func testASetupsRunEndsWhenTheAppStaysAwayBeforeItsSignature() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        activate(TestAccount.passkeyAddress)
+        defaults.removeObject(forKey: LiteSession.activatedKey(TestAccount.passkeyAddress))
+        vault.save(server.issueSession(), account: TestAccount.passkeyAddress, network: "testnet")
+        let s = passkeySession(known: true)
+        await s.run()
+        XCTAssertEqual(s.state, .waiting(.setUp), "\(s.steps)")
+        s.backgroundGrace = .milliseconds(100)
+        backend.stepPause = 0.6
+        let setUp = Task { await s.setUp() }
+        await waitUntil { self.backend.plans.count == 1 }
+        s.appDidEnterBackground()
+        await setUp.value
+        XCTAssertEqual(s.state, .failed(.setUp, .cancelled), "\(s.steps)")
+        XCTAssertEqual(backend.signatures, 0, "nothing was signed")
+        XCTAssertFalse(s.holdsSigner, "no key is held")
+    }
+
+    /// The setup's run, and a passkey account's key with it, ends right after its last signature: no signer is handed
+    /// out after it, while the run is still reading the transaction's outcome and before the account read.
+    func testASetupsRunEndsRightAfterItsLastSignature() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        activate(TestAccount.passkeyAddress)
+        defaults.removeObject(forKey: LiteSession.activatedKey(TestAccount.passkeyAddress))
+        vault.save(server.issueSession(), account: TestAccount.passkeyAddress, network: "testnet")
+        let s = passkeySession(known: true)
+        await s.run()
+        XCTAssertEqual(s.state, .waiting(.setUp), "\(s.steps)")
+        backend.probeAfterLastStep = true
+        await s.setUp()
+        XCTAssertEqual(s.state, .ready, "\(s.steps)")
+        XCTAssertEqual(backend.signatures, 1)
+        XCTAssertEqual(backend.signerAfterLastStep, false, "the run ended at its last signature, not when it settled")
+    }
+
     // MARK: - Seed accounts' setup
 
     func testASeedSetupSignsInSilentlyAndAsksTheOwnerOnceAtSetUp() async throws {

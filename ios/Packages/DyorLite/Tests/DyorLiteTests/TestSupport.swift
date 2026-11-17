@@ -434,11 +434,20 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
     var failureAfterSending: Error?
     /// A pause once a step was sent, before it confirms: a run waiting on the network.
     var sendPause: TimeInterval = 0
+    /// Asks the run's signer once more after the last step confirmed, still inside the run: whether the approval ended
+    /// at the last signature, or only when the run settles.
+    var probeAfterLastStep = false
+    private var probed: Bool?
+    /// Whether that extra signer was handed out (true) or refused (false); nil when not probed.
+    var signerAfterLastStep: Bool? { lock.withLock { probed } }
 
     init(api: LiteAPI) {
         self.api = api
     }
 
+    private var confirmedSteps: [String] = []
+    /// The steps that confirmed, in order.
+    var confirmed: [String] { lock.withLock { confirmedSteps } }
     var plans: [String] { lock.withLock { runPlans } }
     var signatures: Int { lock.withLock { signed } }
     /// The fees the last run was held to.
@@ -471,7 +480,12 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
             if sendPause > 0 { try await Task.sleep(for: .seconds(sendPause)) }
             if let failureAfterSending { throw failureAfterSending }
             onEvent(.confirmed(stepId: step.id, hash: hash))
+            lock.withLock { confirmedSteps.append(step.id) }
             results.append(try JSONDecoder().decode(TxStatus.self, from: Data(#"{"hash":"\#(hash)","status":"success"}"#.utf8)))
+        }
+        if probeAfterLastStep {
+            let handed = (try? await signer()) != nil
+            lock.withLock { probed = handed }
         }
         afterRun?(plan)
         return results
