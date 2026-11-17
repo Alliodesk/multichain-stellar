@@ -165,7 +165,7 @@ build above any ceiling (422 `fee_too_high`, before anyone signs).
 | bridge | CCTP's token messenger | burn 79,928 | direct burns n 94, p90 26,147, max 157,582 | 200,000 / 210,000 |
 | restore | restoreFootprint | — | n 1, 220,277 | 1,000,000 / 1,010,000 |
 
-- **Inclusion:** getFeeStats sampled every 60 s (43 samples, 11:06–11:49 UTC): Soroban and classic p90 100, p99 200.
+- **Inclusion:** getFeeStats sampled every 60 s (60 samples, 11:06–12:06 UTC): Soroban and classic p90 100, p99 200.
   `maxInclusionPerOp` 10,000 (50 × p99). The history (33,224 testnet transactions, 2026-10-13 → 11-17) was charged 100
   per operation throughout. The server bids the network's p90, never capped below it, and refuses above the cap; a
   failed fee read keeps the last bid read, and with none it builds nothing (502 `rpc_unavailable`).
