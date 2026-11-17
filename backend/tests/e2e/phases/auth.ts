@@ -1,8 +1,9 @@
 // auth (docs/DESIGN-stellar-parity.md §1.1 item 6, §4.3, §12.6): sign in, with an invite only where
 // config.inviteRequired: on testnet a first sign-in registers the tester, and with LITE_INVITE_REQUIRED=1 one without an
-// invite is refused (403) and one with it succeeds; a nonce can't be replayed. Then the account's setup: Friendbot, and
-// USDC enabled by a trust step the user pays for (feePayer user, one new reserve), so the account's XLM falls by the fee
-// charged and its spendable XLM by that plus the 0.5 XLM reserve, and Horizon names the user as the fee account.
+// invite is refused (403) and one with it succeeds; a nonce can't be replayed. Then the account's setup, DyorHQ's
+// (docs/DESIGN-stellar-native.md §2.3): the sponsor's activation, the account with 0 XLM and USDC enabled from one
+// signature (feePayer sponsor, reason setup, nothing of the user's), Horizon naming the sponsor as the fee account; and
+// the first task, Friendbot's one claim of test XLM, paid by Friendbot (`external`).
 //
 // The helpers below are shared by the fee phases (fees, starter, send, swap).
 import { Keypair, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
@@ -111,12 +112,14 @@ export async function logged(t: E2E, hash: string): Promise<any> {
   return row;
 }
 
-/** The test's account signed in and set up (Friendbot, USDC enabled): what the auth phase leaves, for a phase run alone. */
+/** The test's account signed in and set up (DyorHQ's setup, USDC enabled, the first task's test XLM): what the auth
+ *  phase leaves, for a phase run alone. */
 export async function setUp(t: E2E): Promise<void> {
   if (t.token) return;
   t.token = await signIn(t, t.user);
   const act = await t.api("POST", "/account/activate");
   if (act.planId) await t.runPlan(act);
+  if ((await t.api("GET", "/account")).firstFunding?.faucet?.claimed === false) await t.api("POST", "/account/faucet");
 }
 
 export default async function auth(t: E2E): Promise<string> {
@@ -157,30 +160,33 @@ export default async function auth(t: E2E): Promise<string> {
   if (replay.status !== 401) throw new Error(`expected 401 on replay, got ${replay.status}`);
   await replay.body?.cancel();
 
-  // Setup: Friendbot, then USDC enabled at the user's cost.
+  // Setup (docs/DESIGN-stellar-native.md §2.3): DyorHQ's, once. The sponsor's own transaction creates the account with
+  // 0 XLM and enables USDC inside its sponsoring sandwich, one signature of the user's, at no cost to the user.
   const act = await t.api("POST", "/account/activate");
-  if (!act.planId) throw new Error(`expected a trust plan after Friendbot, got ${JSON.stringify(act).slice(0, 200)}`);
+  if (!act.planId) throw new Error(`expected the sponsored setup plan, got ${JSON.stringify(act).slice(0, 200)}`);
   const step = act.steps[0];
-  const shape = [step.stepKind, step.feePayer, step.sponsorReason, step.reserveDelta, act.fees.sponsored, act.fees.newReserves, act.fees.userMax === step.maxFee];
-  if (JSON.stringify(shape) !== JSON.stringify(["trust", "user", null, 1, false, 1, true])) throw new Error(`the trust step: ${JSON.stringify(shape)}`);
+  const shape = [act.steps.length, step.stepKind, step.feePayer, step.sponsorReason, step.reserveDelta, act.fees.sponsored, act.fees.newReserves, String(act.fees.userMax)];
+  if (JSON.stringify(shape) !== JSON.stringify([1, "activate", "sponsor", "setup", 0, true, 0, "0"])) throw new Error(`the setup step: ${JSON.stringify(shape)}`);
   const built = TransactionBuilder.fromXDR(step.xdr, t.config.passphrase) as Transaction;
-  if (built.fee !== step.maxFee || built.source !== address || built.operations.length !== 1) throw new Error("the trust step's transaction isn't a plain changeTrust the user pays");
-  const before = (await t.api("GET", "/account")).xlm;
+  const ops = built.operations.map((op: any) => `${op.type}:${op.source ?? built.source}`);
+  const expected = [`createAccount:${t.config.sponsor}`, `beginSponsoringFutureReserves:${t.config.sponsor}`, `changeTrust:${address}`, `endSponsoringFutureReserves:${address}`];
+  if (built.source !== t.config.sponsor || JSON.stringify([...ops].sort()) !== JSON.stringify([...expected].sort())) {
+    throw new Error(`the setup isn't the sponsor's activation with the user's USDC trustline: ${built.source} ${JSON.stringify(ops)}`);
+  }
   const [status] = await t.runPlan(act);
-  const after = await t.api("GET", "/account");
   const fee = BigInt(status.feeCharged);
-  if (status.feePayer !== "user") throw new Error(`the trust step was paid by ${status.feePayer}`);
-  await expectFeePaidBy(t, status.hash, address, fee);
-  const fell = BigInt(before.balance) - BigInt(after.xlm.balance);
-  const spendableFell = BigInt(before.spendable) - BigInt(after.xlm.spendable);
-  if (fell !== fee || spendableFell !== fee + BigInt(after.xlm.baseReserve)) {
-    throw new Error(`XLM fell by ${fell} (spendable ${spendableFell}), expected the fee ${fee} (plus the reserve ${after.xlm.baseReserve})`);
-  }
+  if (status.feePayer !== "sponsor") throw new Error(`the setup was paid by ${status.feePayer}`);
+  await expectFeePaidBy(t, status.hash, t.config.sponsor, fee);
+  const after = await t.api("GET", "/account");
   const usdc = after.balances.find((b: any) => b.asset === "USDC");
-  if (!after.exists || !usdc?.enabled) throw new Error("account not active with USDC");
+  if (!after.exists || !usdc?.enabled || after.xlm.balance !== "0") throw new Error(`the account after its setup: ${JSON.stringify(after.xlm)}, USDC ${JSON.stringify(usdc)}`);
   const row = await logged(t, status.hash);
-  if (row.fee_payer !== "user" || row.step_kind !== "trust" || row.section !== "account" || String(row.fee_charged) !== String(fee)) {
-    throw new Error(`the trust step's log row: ${JSON.stringify(row)}`);
-  }
-  return `signed in ${address.slice(0, 8)}… (${invites}); USDC enabled at the user's cost: fee ${fee} stroops + the ${Number(after.xlm.baseReserve) / 1e7} XLM reserve, Horizon fee account the user`;
+  if (row.fee_payer !== "sponsor" || row.step_kind !== "activate" || row.section !== "account") throw new Error(`the setup's log row: ${JSON.stringify(row)}`);
+
+  // The first task: Friendbot's one claim of test XLM, which every later phase spends from.
+  const claim = await t.api("POST", "/account/faucet");
+  const funded = await t.api("GET", "/account");
+  if (BigInt(funded.xlm.balance) < 9_999n * t.ONE) throw new Error(`the first task's claim added ${funded.xlm.balance}`);
+  if ((await logged(t, claim.hash)).fee_payer !== "external") throw new Error("the claim's row isn't paid by an external account");
+  return `signed in ${address.slice(0, 8)}… (${invites}); set up by DyorHQ (fee ${fee} stroops, Horizon fee account the sponsor, 0 XLM and USDC enabled); first task claimed ${Number(funded.xlm.balance) / 1e7} test XLM`;
 }

@@ -28,6 +28,8 @@ const SETTINGS: Record<string, RegExp> = {
   LITE_PUBLIC_BASE: /^http:\/\/127\.0\.0\.1:[0-9]{4,5}\/lite$/,
   // The sponsor's daily cap per IP: a local stack's requests all come from 127.0.0.1.
   LITE_SPONSOR_PER_IP_PER_DAY: /^[0-9]{1,9}$/,
+  // Rehearses mainnet's one starter swap into XLM on testnet (env.ts starterSwap).
+  LITE_STARTER_SWAP: /^[01]$/,
 };
 const DEFAULT_DB_URL = "postgresql://lite_api@127.0.0.1:54329/lite";
 
