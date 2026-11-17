@@ -367,14 +367,14 @@ Deno.test("the check refuses what isn't a list of addresses, an M… address, an
 
 // ------------------------------------------------------------------------------------------------ the plan
 
-Deno.test("POST /v1/disperse is plan-disperse.json: one step for 3 payouts, bound to them, its network fee DyorHQ's", async () => {
+Deno.test("POST /v1/disperse is plan-disperse.json: one step for 3 payouts, bound to them, its network fee the user's", async () => {
   seed();
   const payouts = [{ to: TRUSTS, amount: "125000000" }, { to: CONTRACT, amount: "30000000" }, { to: TRUSTS, amount: "5000000" }];
   const a = await post("/disperse", { asset: "USDC", payouts });
   assertEquals(a.status, 200, a.text);
   const step = a.body.steps[0];
   assertEquals([a.body.kind, a.body.steps.length, step.label, step.status, step.stepKind, step.feePayer, step.sponsorReason, step.reserveDelta], [
-    "disperse", 1, "Send to 3 recipients", "built", "disperse", "sponsor", "network_fee", 0,
+    "disperse", 1, "Send to 3 recipients", "built", "disperse", "user", null, 0,
   ]);
   assertEquals(step.intent, {
     kind: "disperse",
@@ -388,8 +388,10 @@ Deno.test("POST /v1/disperse is plan-disperse.json: one step for 3 payouts, boun
   assertEquals([tx.source, tx.operations, tx.contract, tx.fn, tx.from, tx.token], [ME, 1, DISPERSE, "disperse", ME, USDC.contract]);
   assertEquals(tx.payouts, payouts, "the call pays the payouts asked for, in order (the same recipient twice is paid twice)");
   assertEquals(tx.authorized, [3], "one authorization: the call, with a transfer per payout");
-  // A dispersal is sponsored as every step is: built with a fee of 0, which only the sponsor's fee-bump makes valid.
-  assertEquals([tx.tx.fee, step.maxFee, a.body.fees.userMax, a.body.fees.sponsored, a.body.fees.newReserves], ["0", "0", "0", true, 0]);
+  // The user pays a dispersal's network fee, as every step's but a setup's and a starter swap's
+  // (DESIGN-stellar-native §2.4): its own fee, under the cap, is what the plan says it costs.
+  assert(BigInt(tx.tx.fee) > 0n, "a fee of the user's own");
+  assertEquals([step.maxFee, a.body.fees.userMax, a.body.fees.sponsored, a.body.fees.newReserves], [tx.tx.fee, tx.tx.fee, false, 0]);
   // The fixture is this plan as recorded; its envelope is built afresh here, so the two are compared by what they say.
   const steady = ({ planId: _p, expiresAt: _e, fees: _f, steps, ...plan }: any) => ({ ...plan, steps: steps.map(({ xdr: _x, hash: _h, builtAt: _b, maxFee: _m, ...s }: any) => s) });
   if (RECORD) await matches("plan-disperse", a.body);
@@ -398,16 +400,16 @@ Deno.test("POST /v1/disperse is plan-disperse.json: one step for 3 payouts, boun
   assertEquals(said(a.body.steps[0]).payouts, said(expected.steps[0]).payouts);
 });
 
-Deno.test("120 payouts of XLM are three steps of 50, 50 and 20: the first built, the others built as the run reaches them, none at the user's cost", async () => {
+Deno.test("120 payouts of XLM are three steps of 50, 50 and 20: the first built, the others built as the run reaches them, each at the user's fee", async () => {
   seed();
   // Every recipient is a new account: each payout creates one, so each is at least 1 XLM.
   const crowd = Array.from({ length: 120 }, (_, i) => ({ to: G(100 + i), amount: (ONE + BigInt(i)).toString() }));
   const a = await post("/disperse", { asset: "XLM", payouts: crowd });
   assertEquals(a.status, 200, a.text);
   assertEquals(a.body.steps.map((s: any) => [s.id, s.label, s.status, s.stepKind, s.feePayer]), [
-    ["s1", "Send to 50 recipients (1 of 3)", "built", "disperse", "sponsor"],
-    ["s2", "Send to 50 recipients (2 of 3)", "pending", "disperse", "sponsor"],
-    ["s3", "Send to 20 recipients (3 of 3)", "pending", "disperse", "sponsor"],
+    ["s1", "Send to 50 recipients (1 of 3)", "built", "disperse", "user"],
+    ["s2", "Send to 50 recipients (2 of 3)", "pending", "disperse", "user"],
+    ["s3", "Send to 20 recipients (3 of 3)", "pending", "disperse", "user"],
   ]);
   const first = a.body.steps[0];
   assertEquals(first.intent.payouts, crowd.slice(0, 50));
@@ -416,8 +418,11 @@ Deno.test("120 payouts of XLM are three steps of 50, 50 and 20: the first built,
   assertEquals(said(first).payouts, crowd.slice(0, 50));
   assertEquals(said(first).authorized, [50]);
   assert(a.body.steps[1].xdr === undefined && a.body.steps[1].intent === undefined, "a later batch is built when the one before it confirmed");
-  assertEquals([first.maxFee, a.body.steps[1].maxFee, a.body.steps[2].maxFee], ["0", "0", "0"]);
-  assertEquals([a.body.fees.userMax, a.body.fees.sponsored], ["0", true]);
+  // The built batch at its own fee, the later ones at a dispersal's ceiling until they are built.
+  const unbuilt = a.body.steps[1].maxFee;
+  assert(BigInt(unbuilt) > 0n);
+  assertEquals([first.maxFee, a.body.steps[2].maxFee], [said(first).tx.fee, unbuilt]);
+  assertEquals([a.body.fees.userMax, a.body.fees.sponsored], [(BigInt(first.maxFee) + 2n * BigInt(unbuilt)).toString(), false]);
   assertEquals(ledger.simulations, 1, "only the first batch is simulated");
 });
 

@@ -78,9 +78,16 @@ export const env = {
   get deployment(): string {
     return read("LITE_DEPLOYMENT") ?? networkName();
   },
-  /** sponsored (the default on every network), or on testnet friendbot: Friendbot funds a new account instead. */
+  /** sponsored (the default on every network): DyorHQ sets an account up with 0 XLM, its reserves and USDC's paid once;
+   *  or on testnet friendbot: Friendbot funds a new account instead. */
   get activation(): "friendbot" | "sponsored" {
     return activation();
+  },
+  /** Whether DyorHQ offers a mainnet account its one starter swap into XLM (DESIGN-stellar-native §2.4): always on
+   *  mainnet; on testnet only where a local stack rehearses it (LITE_STARTER_SWAP=1), since testnet has Friendbot. */
+  get starterSwap(): boolean {
+    if (this.network.name === "mainnet") return true;
+    return read("LITE_STARTER_SWAP") === "1";
   },
   get jwtSecret(): string {
     return required("LITE_JWT_SECRET");
@@ -170,28 +177,20 @@ export const env = {
   get sponsorActivationsPerDay(): number {
     return count("LITE_SPONSOR_ACTIVATIONS_PER_DAY", 1000, 200);
   },
-  /** Sponsored activations per hashed IP per UTC day. */
+  /** Sponsored starter swaps per UTC day. */
+  get sponsorStartersPerDay(): number {
+    return count("LITE_SPONSOR_STARTERS_PER_DAY", 1000, 200);
+  },
+  /** Sponsorships per hashed IP per UTC day. */
   get sponsorPerIpPerDay(): number {
     return count("LITE_SPONSOR_PER_IP_PER_DAY", 5, 3);
   },
-  /** The sponsor's activation fees per UTC day, in stroops. */
+  /** The sponsor's fees per kind per UTC day, in stroops. */
   get sponsorDailyFeeCap(): bigint {
     return BigInt(count("LITE_SPONSOR_DAILY_FEE_CAP", 1_000_000_000, 200_000_000));
   },
-  /** Transactions whose network fee DyorHQ pays, per address per UTC day (DESIGN-stellar-native §2.4, §5). */
-  get sponsorFeeTxPerDay(): number {
-    return count("LITE_SPONSOR_FEE_TX_PER_DAY", 50, 50);
-  },
-  /** The fees and trustline reserves DyorHQ pays per address per UTC day, in stroops: 5 XLM. */
-  get sponsorFeeStroopsPerDay(): bigint {
-    return BigInt(count("LITE_SPONSOR_FEE_STROOPS_PER_DAY", 50_000_000, 50_000_000));
-  },
-  /** Transactions whose network fee DyorHQ pays, per hashed IP per UTC day. */
-  get sponsorFeePerIpPerDay(): number {
-    return count("LITE_SPONSOR_FEE_PER_IP_PER_DAY", 500, 200);
-  },
-  /** Everything the sponsor account pays per UTC day, any address and kind, in stroops: 5,000 XLM on testnet, 500 on
-   *  mainnet. Above it, nothing more is sponsored until tomorrow. */
+  /** Everything the sponsor account pays per UTC day (setups and starter swaps), any address, in stroops: 5,000 XLM on
+   *  testnet, 500 on mainnet. Above it, nothing more is sponsored until tomorrow. */
   get sponsorDailyCeiling(): bigint {
     return BigInt(count("LITE_SPONSOR_DAILY_CEILING", 50_000_000_000, 5_000_000_000));
   },

@@ -292,9 +292,9 @@ struct StellarConfirmationSheet<Details: View>: View {
                 switch summary.sponsorReason {
                 case .setup?:
                     Paragraph(LocalizedStringResource("DyorHQ pays this one: your account's setup.", table: "StellarReview", comment: "The Stellar review, under the network fee DyorHQ pays: it pays the fee of the account's setup only. DyorHQ is never translated"))
-                case .networkFee?, nil:
-                    // "Paid by DyorHQ" says it all: the fee of every step is DyorHQ's, as the phone read it from each
-                    // transaction (docs/DESIGN-stellar-native.md §2.4).
+                case .starterSwap?, nil:
+                    // A starter swap's "Paid by DyorHQ" says it all; every other step's fee is the user's own
+                    // (docs/DESIGN-stellar-native.md §2.4).
                     EmptyView()
                 }
             }

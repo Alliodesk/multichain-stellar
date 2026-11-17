@@ -298,7 +298,8 @@ final class FakeLite: @unchecked Sendable {
             }
             if s.exists && s.usdc { return (200, Self.json(["status": "active"], account: Self.account(exists: true, usdc: true, view: "owner"))) }
             update { $0.exists = true }
-            return (200, Data(Self.plan(id: "setup", steps: [("s1", "trust", "Enable USDC", 10_000)]).utf8))
+            // The rest of the account's setup: DyorHQ's, once (a setup trustline).
+            return (200, Data(Self.plan(id: "setup", steps: [("s1", "trust", "Enable USDC", 10_000)], payer: "sponsor").utf8))
         case ("POST", "/v1/account/faucet"):
             // Friendbot's test XLM: one claim per address, ever.
             if s.claimed != false { return (429, Self.error("faucet_used", "You already claimed your test XLM.")) }
@@ -391,13 +392,14 @@ final class FakeLite: @unchecked Sendable {
         """.utf8)
     }
 
-    /// A plan whose steps the server hasn't built yet, as it answers them now (docs/DESIGN-stellar-native.md §2.4): DyorHQ
-    /// pays each one, so each costs its signer 0 and holds nothing back. `maxFee` is what the sponsor's fee-bump would
-    /// cost, which the phone is never shown. `payer: "user"` answers them as a server did before, each at its ceiling.
-    static func plan(id: String, steps: [(id: String, kind: String, label: String, maxFee: Int)], payer: String = "sponsor") -> String {
+    /// A plan whose steps the server hasn't built yet, as it answers them now (docs/DESIGN-stellar-native.md §2.4): the
+    /// user pays each one, at its ceiling (`maxFee`), and a trustline holds a reserve back. `payer: "sponsor"` answers
+    /// them as DyorHQ's fee-bump would pay them (a setup trustline, a starter swap): each confirmed at 0, holding
+    /// nothing back.
+    static func plan(id: String, steps: [(id: String, kind: String, label: String, maxFee: Int)], payer: String = "user") -> String {
         let rows = steps.map { step in
             payer == "sponsor"
-                ? #"{"id":"\#(step.id)","label":"\#(step.label)","status":"pending","stepKind":"\#(step.kind)","maxFee":"0","feePayer":"sponsor","sponsorReason":"network_fee","reserveDelta":0}"#
+                ? #"{"id":"\#(step.id)","label":"\#(step.label)","status":"pending","stepKind":"\#(step.kind)","maxFee":"0","feePayer":"sponsor","sponsorReason":"\#(step.kind == "trust" ? "setup" : "starter_swap")","reserveDelta":0}"#
                 : #"{"id":"\#(step.id)","label":"\#(step.label)","status":"pending","stepKind":"\#(step.kind)","maxFee":"\#(step.maxFee)","feePayer":"user","reserveDelta":\#(step.kind == "trust" ? 1 : 0)}"#
         }
         return #"{"planId":"\#(id)","kind":"\#(steps.last?.kind ?? "")","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(rows.joined(separator: ","))]}"#

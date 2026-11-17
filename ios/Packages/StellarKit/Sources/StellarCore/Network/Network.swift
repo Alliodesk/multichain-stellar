@@ -13,9 +13,10 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
 }
 
 /// The most a transaction may declare, in stroops (docs/DESIGN-stellar-parity.md §4.2). Pinned, because a cap the server
-/// served couldn't bound the server. Generated with the contracts from networks.ts's `feePolicy`. DyorHQ pays every
-/// network fee (docs/DESIGN-stellar-native.md §2.4): a step it pays declares a fee of 0, which needs no cap; these bound
-/// a transaction that declares a fee of its own, and the resource fee a sponsored one may ask its payer for.
+/// served couldn't bound the server. Generated with the contracts from networks.ts's `feePolicy`. The user pays their
+/// own network fees (docs/DESIGN-stellar-native.md §2.4): these bound what a transaction may declare, so nobody pays
+/// above the network's normal fee. A step DyorHQ's fee-bump pays (a setup trustline, a starter swap) declares 0, and
+/// they bound the resource fee it may ask its payer for.
 public struct FeePolicy: Equatable, Hashable, Sendable {
     /// The most one transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
     public let maxFee: Int64

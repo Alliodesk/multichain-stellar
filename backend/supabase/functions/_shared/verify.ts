@@ -676,9 +676,10 @@ function rulesFor(contract: string, v2: V2Pins | null, disperse: string | null):
   return CALL_RULES;
 }
 
-/** The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. A fee of 0
- *  is a step DyorHQ pays (DESIGN-stellar-native §2.4): the network takes it only inside a fee-bump, whose source pays,
- *  so it can't cost its signer anything; the resource fee its payer is asked for still fits the cap. */
+/** The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation, so a user
+ *  never pays more than the network's normal fee. A fee of 0 is a step DyorHQ pays (a setup trustline, a starter swap:
+ *  verifyFeePayer says which, DESIGN-stellar-native §2.4): the network takes it only inside a fee-bump, whose source
+ *  pays, so it can't cost its signer anything; the resource fee its payer is asked for still fits the cap. */
 function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps) {
   const fee = BigInt(tx.fee);
   const ops = BigInt(tx.operations.length);
@@ -830,8 +831,8 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     const opSource: string = op.source ?? tx.source;
     if (opSource !== ctx.user && opSource !== ctx.sponsor) fail("an operation runs from a third account");
     if (opSource === ctx.sponsor) {
-      // The sponsor acts in an account's setup (it creates the account and sponsors its reserves) and in a trustline
-      // (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
+      // The sponsor acts in an account's setup (it creates the account and sponsors its reserves) and in a setup
+      // trustline (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
       if (intent.kind !== "activate" && intent.kind !== "trust") fail("the sponsor appears outside an account setup or a trustline");
       const sponsorOps = intent.kind === "activate" ? ["beginSponsoringFutureReserves", "createAccount"] : ["beginSponsoringFutureReserves"];
       if (!sponsorOps.includes(op.type)) fail("the sponsor account runs an unexpected operation");
@@ -958,18 +959,24 @@ export function runtimeWasmHashOf(entry: xdr.LedgerEntryData, contract: string, 
 }
 
 /** Who pays a step's network fee, read from the transaction itself, never from the server's word
- *  (DESIGN-stellar-native §2.4): DyorHQ for an activation whose source is the sponsor ("setup"), and for a transaction
- *  whose own fee is 0 ("network_fee"), which the network takes only inside a fee-bump that pays for it; the user
- *  otherwise. A step the server marks as sponsored must be one of the two: a server that claims to pay and doesn't is
- *  refused. */
+ *  (DESIGN-stellar-native §2.4). DyorHQ pays an activation whose source is the sponsor ("setup"), and a transaction
+ *  whose own fee is 0, which the network takes only inside a fee-bump that pays for it: only a setup trustline (the
+ *  sponsor's sandwich around the user's changeTrust: "setup") or a starter swap ("starter_swap"). The user pays every
+ *  other step, at the fee it declares (checkFees caps it). A fee of 0 on any other step is refused (DyorHQ pays for
+ *  nothing else), and so is a step the server marks as sponsored that declares a fee of the user's own. */
 export function verifyFeePayer(
   tx: Transaction,
   intent: Intent | undefined,
   step: { feePayer?: string | null; sponsorReason?: string | null },
   ctx: Pick<VerifyContext, "sponsor">,
-): "user" | "setup" | "network_fee" {
+): "user" | "setup" | "starter_swap" {
   if (tx.source === ctx.sponsor && intent?.kind === "activate") return "setup";
-  if (BigInt(tx.fee) === 0n) return "network_fee";
-  if (step.feePayer === "sponsor") fail("the sponsored step's network fee is not zero");
+  if (BigInt(tx.fee) === 0n) {
+    const sponsorsReserve = (tx.operations as any[]).some((op) => op.source === ctx.sponsor && op.type === "beginSponsoringFutureReserves");
+    if (intent?.kind === "trust" && sponsorsReserve) return "setup";
+    if (intent?.kind === "swap") return "starter_swap";
+    fail("DyorHQ pays the network fee only of an account's setup and a starter swap");
+  }
+  if (step.feePayer === "sponsor") fail("the sponsored step's own network fee is not zero");
   return "user";
 }

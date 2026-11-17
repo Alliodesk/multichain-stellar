@@ -106,19 +106,22 @@ public struct VerificationFailure: Error, Equatable, CustomStringConvertible {
 /// Who pays a step's network fee, read from the transaction itself, never from the server's word
 /// (docs/DESIGN-stellar-native.md §2.4).
 public enum StellarFeePayer: Equatable, Sendable {
-    /// The transaction declares a fee of its signer's own.
+    /// The transaction declares a fee of its signer's own (the user pays every step but these two, never above the
+    /// pinned caps).
     case user
-    /// DyorHQ, and the phone checked it: an activation the pinned sponsor is the source of, or a transaction whose own
-    /// fee is 0.
+    /// DyorHQ, and the phone checked it: an activation the pinned sponsor is the source of, or a setup trustline or a
+    /// starter swap whose own fee is 0.
     case dyorHQ(StellarSponsorReason)
 }
 
 public enum StellarSponsorReason: String, Equatable, Sendable {
-    /// The account's setup (`activate`): the sponsor's own transaction.
+    /// The account's setup: the sponsor's own transaction (`activate`), or a setup trustline, the user's changeTrust
+    /// inside the pinned sponsor's sandwich with a fee of 0.
     case setup
-    /// Any other step: the user's transaction declares a fee of 0. The network takes such a transaction only inside a
-    /// fee-bump, whose source pays its resource fee and its inclusion bid, so no copy of it can charge its signer.
-    case networkFee = "network_fee"
+    /// A mainnet account's one starter swap into XLM, with a fee of 0. The network takes a transaction with a fee of 0
+    /// only inside a fee-bump, whose source pays its resource fee and its inclusion bid, so no copy of it can charge its
+    /// signer.
+    case starterSwap = "starter_swap"
 }
 
 extension OperationBody {
@@ -256,7 +259,7 @@ public struct TxVerifier {
             guard opSource == user || opSource == sponsor else { throw fail("An operation runs from a third account.") }
             if opSource == sponsor {
                 // The sponsor acts in an account's setup (it creates the account and sponsors its reserves) and in a
-                // trustline (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
+                // setup trustline (it sponsors the reserve); anywhere else, the sponsor in a transaction is refused.
                 guard intent.kind == "activate" || intent.kind == "trust" else {
                     throw fail("The sponsor appears outside an account setup or a trustline.")
                 }
@@ -330,15 +333,25 @@ public struct TxVerifier {
     }
 
     /// Who pays the step's fee, read from the transaction itself, never from the server's word
-    /// (docs/DESIGN-stellar-native.md §2.4): DyorHQ for an activation whose source is the pinned sponsor (`setup`), and
-    /// for a transaction whose own fee is 0 (`networkFee`), which the network takes only inside a fee-bump that pays for
-    /// it; the user otherwise. A step the server marks as sponsored must be one of the two: a server that claims to pay
-    /// and doesn't is refused. `sponsorReason` is the server's word and decides nothing.
+    /// (docs/DESIGN-stellar-native.md §2.4). DyorHQ pays an activation whose source is the pinned sponsor (`setup`),
+    /// and a transaction whose own fee is 0, which the network takes only inside a fee-bump that pays for it: only a
+    /// setup trustline (the pinned sponsor's sandwich around the user's changeTrust: `setup`) or a starter swap
+    /// (`starterSwap`). The user pays every other step, at the fee it declares (`checkFees` caps it). A fee of 0 on any
+    /// other step is refused (DyorHQ pays for nothing else), and so is a step the server marks as sponsored that declares
+    /// a fee of the user's own. `sponsorReason` is the server's word and decides nothing.
     public func feePayer(_ envelope: TransactionEnvelope, intent: Intent?, flaggedPayer: String?, sponsorReason: String? = nil) throws -> StellarFeePayer {
         let tx = envelope.transaction
         if tx.source == pinned.sponsor, intent?.kind == "activate" { return .dyorHQ(.setup) }
-        if tx.fee == 0 { return .dyorHQ(.networkFee) }
-        guard flaggedPayer != "sponsor" else { throw fail("The sponsored step's network fee is not zero.") }
+        if tx.fee == 0 {
+            let sponsorsReserve = tx.operations.contains { op in
+                guard op.source == pinned.sponsor, case .beginSponsoringFutureReserves = op.body else { return false }
+                return true
+            }
+            if intent?.kind == "trust", sponsorsReserve { return .dyorHQ(.setup) }
+            if intent?.kind == "swap" { return .dyorHQ(.starterSwap) }
+            throw fail("DyorHQ pays the network fee only of an account's setup and a starter swap.")
+        }
+        guard flaggedPayer != "sponsor" else { throw fail("The sponsored step's own network fee is not zero.") }
         return .user
     }
 

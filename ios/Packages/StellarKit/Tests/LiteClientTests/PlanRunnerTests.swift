@@ -91,11 +91,11 @@ final class PlanRunnerTests: XCTestCase {
 
     func testRefusesAStepDyorHQIsSaidToPayThatDeclaresAFee() async throws {
         // Confirmed before it was built, at the 0 a sponsored step is confirmed at; built declaring one stroop.
-        let plan = TestPlan.view([TestPlan.step("s1", "Swap", maxFee: "0", feePayer: "sponsor", sponsorReason: "network_fee")])
+        let plan = TestPlan.view([TestPlan.step("s1", "Swap", maxFee: "0", feePayer: "sponsor", sponsorReason: "starter_swap")])
         XCTAssertEqual(try PlanFees(plan: plan, pinned: pinned).maxFee("s1"), 0)
-        for (flag, expected) in [("sponsor", PlanRunner.Failure.refused(step: "Swap", reason: "The sponsored step's network fee is not zero.")), ("user", .feeAboveConfirmed(step: "Swap"))] {
+        for (flag, expected) in [("sponsor", PlanRunner.Failure.refused(step: "Swap", reason: "The sponsored step's own network fee is not zero.")), ("user", .feeAboveConfirmed(step: "Swap"))] {
             let charged = send(1_000_000, fee: 1)
-            let rebuilt = TestPlan.step("s1", "Swap", xdr: charged.xdr, intent: charged.intent, feePayer: flag, sponsorReason: flag == "sponsor" ? "network_fee" : nil)
+            let rebuilt = TestPlan.step("s1", "Swap", xdr: charged.xdr, intent: charged.intent, feePayer: flag, sponsorReason: flag == "sponsor" ? "starter_swap" : nil)
             let backend = FakePlanBackend(plan: plan, builds: ["s1": rebuilt])
             let signed = SignCount()
             do {
@@ -111,23 +111,23 @@ final class PlanRunnerTests: XCTestCase {
 
         // Built from the start, the same step can't even be priced for the review.
         let charged = send(1_000_000, fee: 1)
-        let built = TestPlan.step("s1", "Swap", xdr: charged.xdr, intent: charged.intent, feePayer: "sponsor", sponsorReason: "network_fee")
+        let built = TestPlan.step("s1", "Swap", xdr: charged.xdr, intent: charged.intent, feePayer: "sponsor", sponsorReason: "starter_swap")
         XCTAssertThrowsError(try PlanFees(plan: TestPlan.view([built]), pinned: pinned)) { error in
-            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Swap", reason: "The sponsored step's network fee is not zero."))
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Swap", reason: "The sponsored step's own network fee is not zero."))
         }
     }
 
     func testSignsAStepBuiltLaterWithNoFeeAsConfirmed() async throws {
-        // A trustline DyorHQ sponsors, built after the review: confirmed at a fee of 0, and built with none.
+        // A setup trustline DyorHQ sponsors, built after the review: confirmed at a fee of 0, and built with none.
         let usdcIssuer = try StellarSigner(seed: [UInt8](repeating: 3, count: 32)).address
-        let plan = TestPlan.view([TestPlan.step("s1", "Enable USDC", stepKind: "trust", maxFee: "0", feePayer: "sponsor", sponsorReason: "network_fee")])
+        let plan = TestPlan.view([TestPlan.step("s1", "Enable USDC", stepKind: "trust", maxFee: "0", feePayer: "sponsor", sponsorReason: "setup")])
         let sandwich = TestTransaction.envelope(source: user.address, fee: 0, ops: [
             .beginSponsoring(sponsored: user.address, source: sponsor),
             .changeTrust(code: "USDC", issuer: usdcIssuer),
             .endSponsoring(source: user.address),
         ])
         let intent = Intent(kind: "trust", summary: "", spend: [:], ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"], trust: ["USDC:\(usdcIssuer)"])
-        let rebuilt = TestPlan.step("s1", "Enable USDC", xdr: sandwich, intent: intent, feePayer: "sponsor", sponsorReason: "network_fee")
+        let rebuilt = TestPlan.step("s1", "Enable USDC", xdr: sandwich, intent: intent, feePayer: "sponsor", sponsorReason: "setup")
         let backend = FakePlanBackend(plan: plan, builds: ["s1": rebuilt])
         let signed = SignCount()
         try await runner(backend).run(plan, limits: [:], fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
@@ -135,13 +135,14 @@ final class PlanRunnerTests: XCTestCase {
     }
 
     func testRefusesTheSponsorOutsideAnActivationOrATrustline() async throws {
-        let sandwich = TestTransaction.envelope(source: user.address, fee: 0, ops: [
+        // At the user's own fee, so the sponsor's operation is what is refused.
+        let sandwich = TestTransaction.envelope(source: user.address, fee: 300, ops: [
             .beginSponsoring(sponsored: user.address, source: sponsor),
             .payment(to: friend, stroops: 1),
             .endSponsoring(source: user.address),
         ])
         let intent = Intent(kind: "payment", summary: "", spend: [xlm: "1"], ops: ["beginSponsoringFutureReserves", "payment", "endSponsoringFutureReserves"], to: friend)
-        let plan = TestPlan.view([TestPlan.step("s1", "Pay", xdr: sandwich, intent: intent, feePayer: "sponsor", sponsorReason: "network_fee")])
+        let plan = TestPlan.view([TestPlan.step("s1", "Pay", xdr: sandwich, intent: intent, feePayer: "user")])
         let backend = FakePlanBackend(plan: plan)
         let signed = SignCount()
         do {
@@ -153,7 +154,7 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(signed.value, 0)
     }
 
-    func testSignsATrustlineDyorHQSponsorsWithNoFeeOfTheUsers() async throws {
+    func testSignsASetupTrustlineDyorHQSponsorsWithNoFeeOfTheUsers() async throws {
         let usdcIssuer = try StellarSigner(seed: [UInt8](repeating: 3, count: 32)).address
         let sandwich = TestTransaction.envelope(source: user.address, fee: 0, ops: [
             .beginSponsoring(sponsored: user.address, source: sponsor),
@@ -161,9 +162,9 @@ final class PlanRunnerTests: XCTestCase {
             .endSponsoring(source: user.address),
         ])
         let intent = Intent(kind: "trust", summary: "", spend: [:], ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"], trust: ["USDC:\(usdcIssuer)"])
-        let plan = TestPlan.view([TestPlan.step("s1", "Enable USDC", xdr: sandwich, intent: intent, feePayer: "sponsor", sponsorReason: "network_fee", reserveDelta: 0)])
+        let plan = TestPlan.view([TestPlan.step("s1", "Enable USDC", xdr: sandwich, intent: intent, feePayer: "sponsor", sponsorReason: "setup", reserveDelta: 0)])
         let fees = try PlanFees(plan: plan, pinned: pinned)
-        XCTAssertEqual(fees.step("s1")?.payer, .dyorHQ(.networkFee))
+        XCTAssertEqual(fees.step("s1")?.payer, .dyorHQ(.setup))
         XCTAssertTrue(fees.paidByDyorHQ)
         let backend = FakePlanBackend(plan: plan)
         let signed = SignCount()
@@ -174,10 +175,10 @@ final class PlanRunnerTests: XCTestCase {
     }
 
     func testRefusesAStepConfirmedAsPaidByDyorHQThatNoLongerIs() async throws {
-        let free = send(1_000_000, fee: 0)
-        let sponsored = TestPlan.view([TestPlan.step("s1", "Swap", xdr: free.xdr, intent: free.intent, feePayer: "sponsor", sponsorReason: "network_fee")])
+        // A starter swap confirmed before it was built, at the 0 DyorHQ's fee-bump holds it to.
+        let sponsored = TestPlan.view([TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "0", feePayer: "sponsor", sponsorReason: "starter_swap")])
         let fees = try PlanFees(plan: sponsored, pinned: pinned)
-        XCTAssertEqual(fees.step("s1")?.payer, .dyorHQ(.networkFee))
+        XCTAssertEqual(fees.step("s1")?.payer, .dyorHQ(.starterSwap))
         XCTAssertEqual(fees.userMax, 0)
         // The same send, now declaring a fee of the user's own.
         let charged = send(1_000_000, fee: 100)

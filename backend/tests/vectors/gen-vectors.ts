@@ -383,8 +383,11 @@ const balanceKey = (token: string) =>
 const codeKey = (hex: string) => xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: Buffer.from(hex, "hex") }));
 const restoreIntent = (kind = "restore"): Intent => ({ kind, summary: "", spend: {}, ops: ["restoreFootprint"] });
 const sponsoredTrustIntent: Intent = { ...trustIntent, ops: ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"] };
-/** A step DyorHQ's fee-bump pays (DESIGN-stellar-native §2.4). */
-const SPONSORED = { step: { feePayer: "sponsor", sponsorReason: "network_fee" } };
+/** A step DyorHQ's fee-bump pays (DESIGN-stellar-native §2.4): a setup trustline, or a mainnet starter swap. */
+const SETUP = { step: { feePayer: "sponsor", sponsorReason: "setup" } };
+const STARTER = { step: { feePayer: "sponsor", sponsorReason: "starter_swap" } };
+/** A step the user pays, at the fee it declares. */
+const USER = { step: { feePayer: "user", sponsorReason: null } };
 
 /** A synthetic vector: judged against SYNTHETIC's pins (v2 pinned), or with `v1Only` against the same contracts without
  *  v2's pins (v1's rules alone, as before v2 was deployed). */
@@ -426,7 +429,8 @@ const syn: Synthetic[] = [
   // The sponsor only in an activation and as a trustline's sponsor (§4.4 rule 4; DESIGN-stellar-native §2.3).
   ["activate ok", tx(activateOps(), { source: sponsor }), activateIntent, { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
   ["activate funds XLM", tx(activateOps("5"), { source: sponsor }), activateIntent],
-  ["sponsored trust ok", withFee(tx(sponsoredTrust(USDC_ASSET)), 0), sponsoredTrustIntent, SPONSORED],
+  ["setup trust ok", withFee(tx(sponsoredTrust(USDC_ASSET)), 0), sponsoredTrustIntent, SETUP],
+  ["setup trust that declares a fee", tx(sponsoredTrust(USDC_ASSET)), sponsoredTrustIntent, SETUP],
   ["sponsor outside a setup or a trustline", tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), pay("1"), Operation.endSponsoringFutureReserves({ source: user })]), { ...payIntent("10000000"), ops: ["beginSponsoringFutureReserves", "payment", "endSponsoringFutureReserves"] }],
   ["sponsor creates an account in a trust", tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), Operation.createAccount({ destination: user, startingBalance: "0", source: sponsor }), Operation.endSponsoringFutureReserves({ source: user })]), { ...trustIntent, ops: ["beginSponsoringFutureReserves", "createAccount", "endSponsoringFutureReserves"] }],
   ["trust sponsoring another account", tx([Operation.beginSponsoringFutureReserves({ sponsoredId: third, source: sponsor }), Operation.changeTrust({ asset: USDC_ASSET, source: user }), Operation.endSponsoringFutureReserves({ source: user })]), sponsoredTrustIntent],
@@ -599,13 +603,20 @@ const syn: Synthetic[] = [
 
   // Who pays (DESIGN-stellar-native §2.4): a fee of 0 is DyorHQ's to pay, whatever the server says; a step marked as
   // sponsored that declares a fee is refused (verifyFeePayer, PlanFees).
-  ["sponsored payment with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), SPONSORED],
-  ["sponsored step that declares a fee", tx([pay("1")]), payIntent("10000000"), SPONSORED],
-  ["sponsored step that declares one stroop", withFee(tx([pay("1")]), 1), payIntent("10000000"), SPONSORED],
-  ["sponsored contract call with a fee of 0", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 0), swapIntent(100n), SPONSORED],
-  ["sponsored contract call with a resource fee at the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(30_000_000) }), 0), swapIntent(100n), SPONSORED],
-  ["sponsored contract call with a resource fee above the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(30_000_001) }), 0), swapIntent(100n), SPONSORED],
-  ["a fee of 0 the server calls the user's", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "user", sponsorReason: null } }],
+  // Who pays (DESIGN-stellar-native §2.4): the user, at the fee the step declares, except an account's setup and a
+  // starter swap, whose own fee is 0 for DyorHQ's fee-bump.
+  ["user-paid payment ok", tx([pay("1")]), payIntent("10000000"), USER],
+  ["user-paid contract call ok", tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), swapIntent(100n), USER],
+  ["a payment with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), STARTER],
+  ["sponsored step that declares a fee", tx([pay("1")]), payIntent("10000000"), STARTER],
+  ["sponsored step that declares one stroop", withFee(tx([pay("1")]), 1), payIntent("10000000"), STARTER],
+  ["starter swap with a fee of 0", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 0), swapIntent(100n), STARTER],
+  ["starter swap that declares a fee", tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), swapIntent(100n), STARTER],
+  ["starter swap with a resource fee at the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(30_000_000) }), 0), swapIntent(100n), STARTER],
+  ["starter swap with a resource fee above the cap", withFee(tx([swapOp(100n, 100n)], { soroban: resources(30_000_001) }), 0), swapIntent(100n), STARTER],
+  ["a fee of 0 the server calls the user's", withFee(tx([pay("1")]), 0), payIntent("10000000"), USER],
+  ["a swap with a fee of 0 the server calls the user's", withFee(tx([swapOp(100n, 100n)], { soroban: resources(500_000) }), 0), swapIntent(100n), USER],
+  ["a trustline with a fee of 0 and no sponsor", withFee(tx([Operation.changeTrust({ asset: USDC_ASSET })]), 0), trustIntent, SETUP],
   ["setup flag on a user's transaction", tx([pay("1")]), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
   ["setup flag on a user's transaction with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
 ];

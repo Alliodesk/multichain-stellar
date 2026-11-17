@@ -1157,7 +1157,7 @@ public final class LiteSession {
             ["id": "activate", "label": "Create your account", "status": "pending", "stepKind": "activate",
              "maxFee": String(pinned.feePolicy.maxFee), "feePayer": "sponsor", "sponsorReason": "setup", "reserveDelta": 0],
             ["id": "trust", "label": "Enable USDC", "status": "pending", "stepKind": "trust",
-             "maxFee": "0", "feePayer": "sponsor", "sponsorReason": "network_fee", "reserveDelta": 0],
+             "maxFee": "0", "feePayer": "sponsor", "sponsorReason": "setup", "reserveDelta": 0],
         ]
         let plan: [String: Any] = ["planId": "setup", "kind": "activate", "expiresAt": "", "steps": steps]
         guard let data = try? JSONSerialization.data(withJSONObject: plan),

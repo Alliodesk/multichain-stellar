@@ -343,14 +343,17 @@ public final class LiteStore {
 
     // MARK: - Max
 
-    /// The most of `asset` an action can spend (base units): for XLM everything the account can spend, from its own
-    /// figures (`XLMReserve.maxSend`, §4.5); for any other asset, the whole balance. Nothing is kept back for the
-    /// action's fee or for the reserves of the trustlines it adds: DyorHQ pays both (docs/DESIGN-stellar-native.md
-    /// §2.4), so `stepKind` and `newReserves` no longer change the answer; they stay for the screens that pass them.
-    public func maxAmount(asset: String, stepKind _: String = "", newReserves _: Int = 0) -> Int64 {
+    /// The most of `asset` an action of `stepKind` can spend (base units), so a spend never strands the account: for
+    /// XLM what it can send and still pay the action's own network fee (the step kind's estimate, kept with a quarter
+    /// more) and hold the `newReserves` it adds, from the account's own figures (`XLMReserve.maxSend`, §4.5); for any
+    /// other asset, the whole balance (its fee is the user's XLM, checked before it is signed). The user pays their own
+    /// network fees (docs/DESIGN-stellar-native.md §2.4): Max on an XLM amount is the one place that keeps XLM back for
+    /// them, and the screens' Max buttons call it.
+    public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0) -> Int64 {
         guard isXLM(asset) else { return balance(asset) }
         guard let position = account?.xlm ?? holdings?.xlm, let reserve = XLMReserve(position) else { return 0 }
-        return reserve.maxSend
+        let fee = fees?.estimate(stepKind) ?? StellarFeeDefaults.estimate(stepKind) ?? env.pinned.feePolicy.maxFee
+        return reserve.maxSend(feeEstimate: fee, newReserves: newReserves)
     }
 
     /// Whether `id` (a registry id or a contract) is XLM.

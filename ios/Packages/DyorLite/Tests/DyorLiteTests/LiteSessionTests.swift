@@ -637,7 +637,7 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(tally("seedRead"), 1, "the sign-in's one read; nothing signed for the setup")
 
         // Answered as DyorHQ's, it runs, held to the fee of 0 it was shown at.
-        server.update { $0.plan = FakeLite.plan(id: "setup", steps: [("s1", "trust", "Enable USDC", 100_000)]) }
+        server.update { $0.plan = FakeLite.plan(id: "setup", steps: [("s1", "trust", "Enable USDC", 100_000)], payer: "sponsor") }
         await s.retry()
         XCTAssertEqual(s.state, .ready, "\(s.steps)")
         XCTAssertEqual(backend.lastFees?.maxFee("s1"), 0, "the step must be built with no fee of the user's")

@@ -1406,14 +1406,14 @@ Deno.test("plans.ts builds every v2 step through the verifier: each one built, w
     // createPlan builds the step at once (plans.ts build()): the builder, the fee caps, then verifyTransaction.
     const plan = await createPlan(ME, `launch_${name}`, [{ label: name, spec }]);
     const [s] = plan.steps;
-    assertEquals([s.status, s.stepKind, s.feePayer, s.sponsorReason, s.maxFee], ["built", spec.kind, "sponsor", "network_fee", "0"], name);
+    assertEquals([s.status, s.stepKind, s.feePayer], ["built", spec.kind, "user"], name);
     assert(estimates[spec.kind] > 0n, `${name}: ${spec.kind} has a fee estimate`);
   }
-  // Unbuilt, a v2 step is named by the kind it is built as, and costs its signer nothing either: DyorHQ pays.
+  // Unbuilt, a v2 step is priced at its own kind's estimate, under the kind it is built as.
   reset(GRADUATED(nowS() - 3_601, 99_000n));
   const plan = await v2.buildLaunchV2(ME, { action: "recipient_transfer", token: TOKEN, to: NEXT });
   assertEquals(plan.steps.map((s) => [s.status, s.stepKind]), [["built", v2.LAUNCH_V2_STEPS.harvest], ["pending", v2.LAUNCH_V2_STEPS.recipient_transfer]]);
-  assertEquals([plan.steps[1].maxFee, plan.steps[1].feePayer, plan.fees!.userMax], ["0", "sponsor", "0"]);
+  assertEquals(plan.steps[1].maxFee, estimates[v2.LAUNCH_V2_STEPS.recipient_transfer].toString());
 });
 
 Deno.test("plans.ts hands out no v2 step its verifier refuses: 500 self_check_failed", async () => {

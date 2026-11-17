@@ -44,18 +44,6 @@ public enum LiteErrorText {
         }
     }
 
-    /// A cap on what DyorHQ pays (docs/DESIGN-stellar-native.md §2.4), said plainly rather than as a failure: the
-    /// account's own daily allowance of sponsored network fees, DyorHQ's pause for everyone, or a busy day for setups.
-    private static func sponsorLimit(_ detail: [String: String]) -> String {
-        guard detail["kind"] == "fee" else { return tr("DyorHQ's free setup is busy today. Try again tomorrow.") }
-        switch detail["limit"] {
-        case "address_count", "address_fee":
-            return tr("You've used today's free transactions. DyorHQ pays your network fees again tomorrow.")
-        default:
-            return tr("DyorHQ has paused free transactions for today. Nothing was sent. Try again tomorrow.")
-        }
-    }
-
     /// The API's codes (§6.13), the contracts' stable codes included.
     static func describe(code: String, message: String, detail: [String: String]) -> String {
         switch code {
@@ -66,7 +54,7 @@ public enum LiteErrorText {
         case "tx_rejected":
             // Stellar's own result code: the fee and reserve ones have words of their own; any other is the server's.
             return detail["code"].flatMap(resultCode) ?? message
-        case "sponsor_limit": return sponsorLimit(detail)
+        case "sponsor_limit": return tr("DyorHQ's free setup is busy today. Try again tomorrow.")
         case "already_set_up": return tr("Your account is already set up.")
         case "unsupported_asset": return tr("DyorHQ doesn't support that token on Stellar.")
         case "bad_symbol": return tr("Use 2 to 10 letters or digits for the symbol.")

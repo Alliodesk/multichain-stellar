@@ -10,7 +10,7 @@ import { Keypair, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import postgres from "postgres";
 import { verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import activity from "./phases/activity.ts";
-import auth, { expectSponsored } from "./phases/auth.ts";
+import auth from "./phases/auth.ts";
 import bridge from "./phases/bridge.ts";
 import disperse from "./phases/disperse.ts";
 import earn from "./phases/earn.ts";
@@ -102,8 +102,7 @@ const t: E2E = {
     return json;
   },
 
-  /** The phone's loop: for each step, build if needed, verify against the pinned allowlist and that nothing is the
-   *  user's to pay, sign, submit, wait. */
+  /** The phone's loop: for each step, build if needed, verify against the pinned allowlist, sign, submit, wait. */
   async runPlan(plan: any, extraContracts: string[] = []): Promise<any[]> {
     const outs: any[] = [];
     for (let i = 0; i < plan.steps.length; i++) {
@@ -121,8 +120,6 @@ const t: E2E = {
         allowedContracts: allowed,
         disperse: t.config.contracts?.disperse ?? null,
       });
-      // DyorHQ pays every step, as the phone reads it from the transaction (a fee of 0, or the sponsor's own setup).
-      expectSponsored(tx, step, t.config.sponsor);
       tx.sign(t.user);
       const sent = await t.api("POST", "/tx/submit", { planId: plan.planId, stepId: step.id, signedXdr: tx.toEnvelope().toXDR("base64") });
       let status = sent;

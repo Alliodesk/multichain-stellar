@@ -1564,35 +1564,6 @@
         }
       }
     },
-    "DyorHQ has paused free transactions for today. Nothing was sent. Try again tomorrow." : {
-      "comment" : "An error: DyorHQ reached today's limit of network fees it pays for everyone. Nothing was sent.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ha pausado las transacciones gratuitas por hoy. No se envió nada. Vuelve a intentarlo mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ a suspendu les transactions gratuites pour aujourd'hui. Rien n'a été envoyé. Réessayez demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 오늘의 무료 거래를 일시 중지했습니다. 아무것도 전송되지 않았습니다. 내일 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 今天已暂停免费交易。没有发送任何内容。明天再试。"
-          }
-        }
-      }
-    },
     "DyorHQ on Stellar is paused for maintenance. Monad is unaffected." : {
       "comment" : "Stellar Home's card and the setup's error while DyorHQ pauses its Stellar features. Monad and Stellar are network names.",
       "localizations" : {
@@ -7101,35 +7072,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你今天上传了很多内容。明天再试。"
-          }
-        }
-      }
-    },
-    "You've used today's free transactions. DyorHQ pays your network fees again tomorrow." : {
-      "comment" : "An error: this account reached today's limit of transactions whose network fee DyorHQ pays. Nothing was sent.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Has usado las transacciones gratuitas de hoy. DyorHQ volverá a pagar tus comisiones de red mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez utilisé les transactions gratuites d'aujourd'hui. DyorHQ paiera de nouveau vos frais de réseau demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘의 무료 거래를 모두 사용했습니다. 내일부터 DyorHQ가 다시 네트워크 수수료를 냅니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已用完今天的免费交易。明天起 DyorHQ 会继续支付你的网络费用。"
           }
         }
       }

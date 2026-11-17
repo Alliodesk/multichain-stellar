@@ -4,24 +4,26 @@ import StellarCore
 /// A plan's network fees as the phone works them out (docs/DESIGN-stellar-parity.md §4.4; docs/DESIGN-stellar-native.md
 /// §2.4): from each built step's own transaction, and for a step the server hasn't built yet, from its ceiling. This is
 /// what the review shows and what the user confirms: `PlanRunner` refuses any step whose fee comes out above its figure
-/// here. DyorHQ pays every step, and the phone reads that from the transaction, never from the server's word: a built
-/// step is DyorHQ's when its own fee is 0 (or it is the pinned sponsor's setup). A step the server hasn't built yet and
-/// says it will pay is confirmed at a fee of 0, so the runner signs it only if it is built with none.
+/// here. The user pays every step's fee, at the network's going rate and never above the pinned caps, except an
+/// account's setup and a mainnet starter swap, which DyorHQ pays. The phone reads that from the transaction, never from
+/// the server's word: a built step is DyorHQ's when it is the pinned sponsor's setup, or a setup trustline or a starter
+/// swap whose own fee is 0. A step the server hasn't built yet and says DyorHQ's fee-bump will pay is confirmed at a fee
+/// of 0, so the runner signs it only if it is built with none.
 public struct PlanFees: Equatable, Sendable {
     public struct Step: Equatable, Sendable {
         public let id: String
         /// What the step does, as fees are estimated ("swap_soroswap", "trust", …); nil from older servers.
         public let stepKind: String?
         /// The most the step may charge, in stroops: a built step's `tx.fee`, an unbuilt step's ceiling. 0 for a step
-        /// DyorHQ's fee-bump pays.
+        /// DyorHQ's fee-bump pays (a setup trustline, a starter swap).
         public let maxFee: Int64
         /// Whether `maxFee` is the transaction's own fee (else the server's ceiling, or the pinned cap without one).
         public let built: Bool
         /// Who pays: a built step's payer as its transaction shows it; an unbuilt step's as the server says, DyorHQ only
         /// at a ceiling of 0, which the runner holds the built transaction to.
         public let payer: StellarFeePayer
-        /// New base reserves the step holds back on the user's own balance: the server's figure (0 for a trustline
-        /// DyorHQ sponsors).
+        /// New base reserves the step holds back on the user's own balance: the server's figure (a trustline's 1; 0 for
+        /// a setup trustline, whose reserve DyorHQ sponsors).
         public let reserveDelta: Int
     }
 
@@ -71,10 +73,12 @@ public struct PlanFees: Equatable, Sendable {
         steps = try plan.steps.map { step in
             if step.xdr != nil { return try Self.step(step, pinned: pinned) }
             let sponsored = step.feePayer == "sponsor"
-            if sponsored, step.sponsorReason != StellarSponsorReason.setup.rawValue {
-                // DyorHQ's word for a step it hasn't built, taken at a ceiling of 0: built with any fee of the user's,
-                // the runner refuses it (`PlanRunner.Failure.feeAboveConfirmed`), so the promise is free to believe.
-                return Step(id: step.id, stepKind: step.stepKind, maxFee: 0, built: false, payer: .dyorHQ(.networkFee), reserveDelta: max(0, step.reserveDelta ?? 0))
+            if sponsored, step.stepKind != "activate" {
+                // DyorHQ's word for a step of the user's it hasn't built (a setup trustline, a starter swap), taken at a
+                // ceiling of 0: built with any fee of the user's, the runner refuses it
+                // (`PlanRunner.Failure.feeAboveConfirmed`), so the promise is free to believe.
+                let reason: StellarSponsorReason = step.sponsorReason == StellarSponsorReason.starterSwap.rawValue ? .starterSwap : .setup
+                return Step(id: step.id, stepKind: step.stepKind, maxFee: 0, built: false, payer: .dyorHQ(reason), reserveDelta: max(0, step.reserveDelta ?? 0))
             }
             let ceiling: Int64 = step.maxFee.flatMap(TxVerifier.units)
                 ?? step.stepKind.flatMap { estimates?.estimate($0) }.flatMap { $0 >= 0 ? $0 : nil }

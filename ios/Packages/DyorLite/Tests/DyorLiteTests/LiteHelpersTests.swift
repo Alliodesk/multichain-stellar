@@ -355,17 +355,11 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(both.value, .upTo(stroops: 100), "the user's own step is what the row prices")
         XCTAssertEqual(both.sponsorReason, .setup)
 
-        // A step whose own fee is 0 is DyorHQ's (DESIGN-stellar-native §2.4), and so is one not built yet that the server
-        // says it pays: the row says DyorHQ pays. One step of the user's own, and the row prices that step.
-        let (free, freePinned) = try Self.vector("sponsored payment with a fee of 0")
-        let sponsored = StellarFeeSummary(try fees([free], pinned: freePinned))
-        XCTAssertEqual(sponsored.value, .paidByDyorHQ)
-        XCTAssertEqual(sponsored.sponsorReason, .networkFee)
-        let promised = #"{"id":"p","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"0","feePayer":"sponsor","sponsorReason":"network_fee"}"#
-        XCTAssertEqual(StellarFeeSummary(try fees([free, promised], pinned: freePinned)).value, .paidByDyorHQ)
-        XCTAssertTrue(try fees([free, promised], pinned: freePinned).paidByDyorHQ)
-        XCTAssertEqual(StellarFeeSummary(try fees([free, unbuiltSwap], pinned: freePinned)).value, .pricedAsSigned)
-        XCTAssertFalse(try fees([free, unbuiltSwap], pinned: freePinned).paidByDyorHQ)
+        // A mainnet starter swap, its own fee 0 for DyorHQ's fee-bump: the row says DyorHQ pays, and why.
+        let (starter, starterPinned) = try Self.vector("starter swap with a fee of 0")
+        let starterRow = StellarFeeSummary(try fees([starter], pinned: starterPinned))
+        XCTAssertEqual(starterRow.value, .paidByDyorHQ)
+        XCTAssertEqual(starterRow.sponsorReason, .starterSwap)
         XCTAssertEqual(StellarFeeSummary.xlm(154_000), 0.0154)
     }
 
@@ -564,14 +558,10 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertThrowsError(try fees([#"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"40000000"}"#], pinned: .testnet)) { error in
             XCTAssertEqual(LiteErrorText.describe(error), unusual)
         }
-        // Any other check keeps its own words: a resource fee out of range, and a step DyorHQ is said to pay that
-        // declares a fee of the user's own (the server's word against the transaction's).
-        for name in ["resource fee above fee", "sponsored step that declares a fee"] {
-            let (other, otherPinned) = try Self.vector(name)
-            XCTAssertThrowsError(try fees([other], pinned: otherPinned), name) { error in
-                XCTAssertNotEqual(LiteErrorText.describe(error), unusual, name)
-                XCTAssertTrue(LiteErrorText.describe(error).contains("Nothing was sent."), name)
-            }
+        // Any other check keeps its own words.
+        let (other, otherPinned) = try Self.vector("resource fee above fee")
+        XCTAssertThrowsError(try fees([other], pinned: otherPinned)) { error in
+            XCTAssertNotEqual(LiteErrorText.describe(error), unusual)
         }
     }
 

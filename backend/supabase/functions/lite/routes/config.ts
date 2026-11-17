@@ -3,6 +3,7 @@
 import { sql } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
 import { json, PUBLIC_CACHE, Router } from "../../_shared/http.ts";
+import { starterSwapOffered } from "../../_shared/fees.ts";
 import { contractAllowlist } from "../../_shared/networks.ts";
 import { sponsor } from "../../_shared/stellar.ts";
 
@@ -20,11 +21,14 @@ export function register(router: Router): void {
       sponsor: sponsor().publicKey(),
       deployment: { id: net.deployment?.id ?? env.deployment, launchpad: net.contracts.launchpad },
       explorer: net.explorer,
-      // DyorHQ's sponsor pays every network fee and an account's reserves (DESIGN-stellar-native §2.4).
+      // Users pay their own network fees; DyorHQ sponsors only an account's setup and, on mainnet, its first swap into
+      // XLM (DESIGN-stellar-native §2.4).
       fees: {
-        payer: "sponsor",
+        payer: "user",
         maxFee: fees.maxFee,
         maxInclusionPerOp: fees.maxInclusionPerOp,
+        starterInnerFeeMax: fees.starterInnerFeeMax,
+        starterSwap: starterSwapOffered(),
         fundingFloor: fees.fundingFloor,
       },
       faucet: net.faucet,

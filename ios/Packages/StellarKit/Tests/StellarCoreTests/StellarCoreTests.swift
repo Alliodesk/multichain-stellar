@@ -297,14 +297,16 @@ final class VerifierVectorTests: XCTestCase {
         let names = Set(vectors.map(\.name))
         for name in [
             "classic fee at the cap ok", "inclusion over the cap", "soroban fee over the cap", "resource fee above fee",
-            "activate ok", "activate funds XLM", "user-paid trust ok", "sponsored trust ok", "sponsor outside a setup or a trustline",
+            "activate ok", "activate funds XLM", "user-paid trust ok", "setup trust ok", "setup trust that declares a fee", "sponsor outside a setup or a trustline",
             "sponsor creates an account in a trust", "trust sponsoring another account",
             "payment to another destination", "memo mismatch", "SAC transfer to another to", "soroswap to another account",
             "soroswap min below receive", "curve buy min_tokens_out below receive", "blend submit to another account",
             "cctp burn to another mint recipient", "restore with a footprint outside the allowlist", "restore ok",
-            "sponsored payment with a fee of 0", "sponsored step that declares a fee", "sponsored step that declares one stroop",
-            "sponsored contract call with a fee of 0", "sponsored contract call with a resource fee above the cap",
-            "a fee of 0 the server calls the user's", "setup flag on a user's transaction",
+            "user-paid payment ok", "user-paid contract call ok", "a payment with a fee of 0",
+            "sponsored step that declares a fee", "sponsored step that declares one stroop", "starter swap with a fee of 0",
+            "starter swap that declares a fee", "starter swap with a resource fee above the cap",
+            "a fee of 0 the server calls the user's", "a swap with a fee of 0 the server calls the user's",
+            "a trustline with a fee of 0 and no sponsor", "setup flag on a user's transaction",
         ] {
             XCTAssertTrue(names.contains(name), name)
         }

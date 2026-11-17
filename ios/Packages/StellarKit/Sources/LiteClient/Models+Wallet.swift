@@ -57,6 +57,9 @@ public struct StellarFirstFunding: Codable, Equatable, Sendable {
     public let needsXlm: Bool
     /// How much XLM to send, in stroops.
     public let suggestXlm: String
+    /// The mainnet starter swap: "available", "used" or "unavailable"; nil in the public view (DyorHQ's records, not
+    /// the ledger's) and from servers before it.
+    public let starterSwap: String?
     /// Nil off testnet.
     public let faucet: Faucet?
 }

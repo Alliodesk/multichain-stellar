@@ -117,17 +117,27 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
     ["restore with a footprint outside the allowlist", "the restore touches data outside the allowlist"],
   ];
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
-  for (const name of ["classic fee at the cap ok", "activate ok", "user-paid trust ok", "sponsored trust ok", "restore ok"]) assertEquals(byName.get(name)?.ok, true, name);
-  // Who pays is read from the transaction (DESIGN-stellar-native §2.4): a fee of 0 is DyorHQ's, whatever the step says;
-  // a step marked as sponsored that declares a fee is refused.
-  assertEquals(byName.get("sponsored payment with a fee of 0"), { ok: true, outflow: { [XLM]: "10000000" }, step: { ok: true, payer: "network_fee" } });
-  assertEquals(byName.get("sponsored contract call with a fee of 0")?.step, { ok: true, payer: "network_fee" });
-  assertEquals(byName.get("a fee of 0 the server calls the user's")?.step, { ok: true, payer: "network_fee" });
-  assertEquals(byName.get("sponsored step that declares a fee")?.step, { ok: false, reason: "the sponsored step's network fee is not zero" });
-  assertEquals(byName.get("sponsored step that declares one stroop")?.step, { ok: false, reason: "the sponsored step's network fee is not zero" });
-  assertEquals(byName.get("setup flag on a user's transaction")?.step, { ok: false, reason: "the sponsored step's network fee is not zero" });
-  assertEquals(byName.get("sponsored contract call with a resource fee above the cap")?.reason, "the resource fee is out of range");
-  assertEquals(byName.get("sponsored contract call with a resource fee at the cap")?.ok, true);
+  for (const name of ["classic fee at the cap ok", "activate ok", "user-paid trust ok", "setup trust ok", "restore ok"]) assertEquals(byName.get(name)?.ok, true, name);
+  // Who pays is read from the transaction (DESIGN-stellar-native §2.4): the user, at the fee the step declares, except
+  // an account's setup and a starter swap, whose own fee is 0; a fee of 0 on any other step is refused, whatever the
+  // step says, and so is a step marked as sponsored that declares a fee.
+  const only = "DyorHQ pays the network fee only of an account's setup and a starter swap";
+  const notZero = "the sponsored step's own network fee is not zero";
+  assertEquals(byName.get("user-paid payment ok")?.step, { ok: true, payer: "user" });
+  assertEquals(byName.get("user-paid contract call ok")?.step, { ok: true, payer: "user" });
+  assertEquals(byName.get("setup trust ok")?.step, { ok: true, payer: "setup" });
+  assertEquals(byName.get("starter swap with a fee of 0")?.step, { ok: true, payer: "starter_swap" });
+  assertEquals(byName.get("a swap with a fee of 0 the server calls the user's")?.step, { ok: true, payer: "starter_swap" });
+  assertEquals(byName.get("a payment with a fee of 0")?.step, { ok: false, reason: only });
+  assertEquals(byName.get("a fee of 0 the server calls the user's")?.step, { ok: false, reason: only });
+  assertEquals(byName.get("a trustline with a fee of 0 and no sponsor")?.step, { ok: false, reason: only });
+  assertEquals(byName.get("sponsored step that declares a fee")?.step, { ok: false, reason: notZero });
+  assertEquals(byName.get("sponsored step that declares one stroop")?.step, { ok: false, reason: notZero });
+  assertEquals(byName.get("starter swap that declares a fee")?.step, { ok: false, reason: notZero });
+  assertEquals(byName.get("setup trust that declares a fee")?.step, { ok: false, reason: notZero });
+  assertEquals(byName.get("setup flag on a user's transaction")?.step, { ok: false, reason: notZero });
+  assertEquals(byName.get("starter swap with a resource fee above the cap")?.reason, "the resource fee is out of range");
+  assertEquals(byName.get("starter swap with a resource fee at the cap")?.ok, true);
   assertEquals(byName.get("sponsor creates an account in a trust")?.reason, "the sponsor account runs an unexpected operation");
   assertEquals(byName.get("trust sponsoring another account")?.reason, "unexpected sponsorship");
 });
@@ -424,16 +434,18 @@ Deno.test("memo: the one the user confirmed, or none", () => {
   assertThrows(() => verifyTransaction(tx([pay], user, 300, Memo.id("12345")), { ...intent, memo: { type: "id", value: "012345" } }, ctx), VerifyError, "memo");
 });
 
-Deno.test("who pays: setup only from the sponsor in an activation; DyorHQ for a fee of 0, and only then", () => {
+Deno.test("who pays: setup only from the sponsor in an activation or its trustline; DyorHQ for a starter swap's fee of 0; the user otherwise", () => {
   const pay = Operation.payment({ destination: friend, asset: Asset.native(), amount: "1" });
   const intent: Intent = { kind: "swap", summary: "", spend: {}, ops: ["payment"], to: friend };
-  const sponsored = { feePayer: "sponsor", sponsorReason: "network_fee" };
-  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, sponsored, ctx), "network_fee");
+  const sponsored = { feePayer: "sponsor", sponsorReason: "starter_swap" };
+  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, sponsored, ctx), "starter_swap");
   // Read from the transaction, not from the step's word.
-  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, { feePayer: "user" }, ctx), "network_fee");
-  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, {}, ctx), "network_fee");
+  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, { feePayer: "user" }, ctx), "starter_swap");
+  assertEquals(verifyFeePayer(withFee(tx([pay]), 0), intent, {}, ctx), "starter_swap");
+  // A fee of 0 on anything but a setup trustline or a starter swap: DyorHQ pays for nothing else.
+  assertThrows(() => verifyFeePayer(withFee(tx([pay]), 0), { ...intent, kind: "payment" }, sponsored, ctx), VerifyError, "only of an account's setup and a starter swap");
   for (const fee of [1, 100, 1_000_000]) {
-    assertThrows(() => verifyFeePayer(withFee(tx([pay]), fee), intent, sponsored, ctx), VerifyError, "the sponsored step's network fee is not zero");
+    assertThrows(() => verifyFeePayer(withFee(tx([pay]), fee), intent, sponsored, ctx), VerifyError, "the sponsored step's own network fee is not zero");
   }
   assertEquals(verifyFeePayer(tx([pay]), intent, { feePayer: "user" }, ctx), "user");
   assertThrows(() => verifyFeePayer(tx([pay]), { ...intent, kind: "activate" }, { feePayer: "sponsor", sponsorReason: "setup" }, ctx), VerifyError, "not zero");

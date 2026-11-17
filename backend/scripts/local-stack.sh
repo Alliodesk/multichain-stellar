@@ -52,9 +52,9 @@ DENO_CONFIG="$ROOT/backend/supabase/functions/deno.json"
 DENO="$(command -v deno || echo /opt/homebrew/bin/deno)"
 MIGRATIONS_TABLE="public.local_stack_migrations"
 # What make-local-env.ts may read from its environment: the stack's settings, none of them a secret.
-SETTING_NAMES="LITE_DB_URL,LITE_DEPLOYMENT,LITE_ACTIVATION,LITE_KEEPER,LITE_JWT_TTL_S,LITE_REFRESH_TTL_S,LITE_INVITE_REQUIRED,LITE_LOCAL_STORAGE_DIR,LITE_PUBLIC_BASE,LITE_SPONSOR_PER_IP_PER_DAY,LITE_SPONSOR_FEE_PER_IP_PER_DAY"
-# Every request to a local stack comes from 127.0.0.1, so the sponsor's daily caps per IP (5 setups, 500 fees) would
-# refuse the simulator's and the e2e's repeated runs: a local stack sets them out of the way. The hosted defaults stay.
+SETTING_NAMES="LITE_DB_URL,LITE_DEPLOYMENT,LITE_ACTIVATION,LITE_KEEPER,LITE_JWT_TTL_S,LITE_REFRESH_TTL_S,LITE_INVITE_REQUIRED,LITE_LOCAL_STORAGE_DIR,LITE_PUBLIC_BASE,LITE_SPONSOR_PER_IP_PER_DAY"
+# Every request to a local stack comes from 127.0.0.1, so the sponsor's daily cap per IP (5 setups) would refuse the
+# simulator's and the e2e's repeated runs: a local stack sets it out of the way. The hosted default stays.
 LOCAL_PER_IP=100000
 
 say() { printf '%s\n' "$*"; }
@@ -318,7 +318,7 @@ make_env() {
       "(the maintainers keep it). Don't run new-testnet-secrets.ts for it: its new sponsor isn't the one the app pins"
   fi
   vars=(LITE_DB_URL="$LOCAL_DB_URL" LITE_DEPLOYMENT="$DEPLOYMENT" LITE_KEEPER="$KEEPER" LITE_LOCAL_STORAGE_DIR="$MEDIA"
-    LITE_PUBLIC_BASE="$API_URL" LITE_SPONSOR_PER_IP_PER_DAY="$LOCAL_PER_IP" LITE_SPONSOR_FEE_PER_IP_PER_DAY="$LOCAL_PER_IP")
+    LITE_PUBLIC_BASE="$API_URL" LITE_SPONSOR_PER_IP_PER_DAY="$LOCAL_PER_IP")
   if [ -n "$ACTIVATION" ]; then vars+=(LITE_ACTIVATION="$ACTIVATION"); fi
   if [ -n "$SHORT_SESSIONS" ]; then vars+=(LITE_JWT_TTL_S=120 LITE_REFRESH_TTL_S=600); fi
   if [ -n "$INVITE_REQUIRED" ]; then vars+=(LITE_INVITE_REQUIRED=1); fi
@@ -436,7 +436,7 @@ config_lines() {
     console.log(`config    network ${c.network}, deployment ${c.deployment?.id ?? "?"}, ${pinned} pinned contracts, sponsor ${sponsor}, ${invites}`);
     const f = c.fees ?? {};
     const cap = f.maxFee ? `, at most ${Number(f.maxFee) / 1e7} XLM a transaction` : "";
-    console.log(`fees      payer ${f.payer ?? "?"}${cap}; activation ${c.activation}`);' ||
+    console.log(`fees      payer ${f.payer ?? "?"}${cap}; activation ${c.activation}; starter swap ${f.starterSwap ? "offered" : "off"}`);' ||
     say "config    GET $API_URL/v1/config answered something else than the config"
 }
 
