@@ -253,6 +253,7 @@ ACTIVATION=
 SHORT_SESSIONS=
 INVITE_REQUIRED=
 STARTER_SWAP=
+STARTER_FALLBACK=
 
 usage() {
   say "usage: [PORT_BASE=<port>] $0 start [--no-loop] [--deployment testnet|testnet-qa] [--activation friendbot|sponsored]"
