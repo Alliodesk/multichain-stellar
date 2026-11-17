@@ -31,12 +31,12 @@ private final class FakeSwapSource: StellarSwapSource {
     struct Built: Error {}
     struct NoRoute: Error {}
 
-    /// As `LiteStore.maxAmount`: XLM's `XLMReserve.maxSend`, with nothing kept back for the fee or new reserves, which
-    /// DyorHQ pays.
+    /// As `LiteStore.maxAmount`: XLM's `XLMReserve.maxSend`, keeping the step kind's fee estimate and any new reserves,
+    /// which the user pays.
     func maxAmount(asset: String, stepKind: String, newReserves: Int) -> Int64 {
         maxAsked.append((stepKind, newReserves))
         guard let position = account?.xlm, let reserve = XLMReserve(position) else { return 0 }
-        return reserve.maxSend
+        return reserve.maxSend(feeEstimate: StellarFeeDefaults.estimate(stepKind) ?? 0, newReserves: newReserves)
     }
 
     func swapQuote(sell: String, buy: String, amount: Int64, slippageBps: Int) async throws -> SwapQuote {
@@ -429,15 +429,16 @@ final class StellarSwapTests: XCTestCase {
 
     // MARK: - Max, percents and the amount
 
-    func testMaxOfXLMKeepsTheMinimumBalanceAndNothingForTheFee() async throws {
+    func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
         let source = FakeSwapSource()
         let model = try model(source)
-        // 10,000 XLM with USDC enabled: 1.5 XLM is kept, and nothing for the swap's fee, which DyorHQ pays.
+        // 10,000 XLM with USDC enabled: 1.5 XLM is kept, and the swap's fee estimate (0.05 XLM) with a quarter more, which
+        // the user pays (docs/DESIGN-stellar-native.md §2.4).
         model.applyMax()
         XCTAssertEqual(Set(source.maxAsked.map(\.stepKind)), Set(StellarSwapModel.swapStepKinds))
         XCTAssertEqual(source.maxAsked.map(\.newReserves), [0, 0], "USDC is enabled: nothing to hold back for it")
-        XCTAssertEqual(model.maxIn, 99_985_000_000, "9,998.5 XLM (§4.5)")
-        XCTAssertEqual(model.amountText, "9998.5")
+        XCTAssertEqual(model.maxIn, 99_984_375_000, "9,998.5 XLM spendable (§4.5), less 0.0625 XLM for the fee")
+        XCTAssertEqual(model.amountText, "9998.43")
         XCTAssertFalse(model.insufficient)
         XCTAssertEqual(model.actionTitle, tr("Review Swap"))
         XCTAssertEqual(model.lockedXLM, 15_000_000, "1.5 XLM locked, under the balance")
@@ -449,7 +450,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(model.actionTitle, tr("Enter an Amount"))
     }
 
-    func testMaxHoldsNothingBackForAnAssetToEnable() throws {
+    func testMaxHoldsBackTheFeeAndTheReserveOfAnAssetToEnable() throws {
         let source = FakeSwapSource()
         let model = try model(source)
         model.select("EURC", for: .receive)
@@ -458,7 +459,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(reserve, 5_000_000)
         let max = try XCTUnwrap(model.maxIn)
         XCTAssertEqual(source.maxAsked.last?.newReserves, 1)
-        XCTAssertEqual(max, 99_985_000_000, "DyorHQ pays the swap's fee, and the trustline's fee and reserve")
+        XCTAssertEqual(max, 99_979_375_000, "the swap's fee and the trustline's 0.5 XLM reserve are the user's")
         let position = try XCTUnwrap(model.xlmReserve)
         XCTAssertGreaterThanOrEqual(position.balance - max, position.minBalance, "the account keeps its minimum balance")
 
@@ -500,7 +501,7 @@ final class StellarSwapTests: XCTestCase {
         source.account = account
         XCTAssertTrue(model.needsEnable, "EURC isn't enabled: its trustline is part of the review")
         model.applyMax()
-        XCTAssertEqual(model.maxIn, 99_985_000_000, "everything spendable: the trustline's fee and reserve are DyorHQ's")
+        XCTAssertEqual(model.maxIn, 99_979_375_000, "what's spendable, less the fee and the trustline's reserve, both the user's")
         XCTAssertEqual(source.maxAsked.last?.newReserves, 1)
 
         // The quote for that amount says EURC is enabled in the review too: the Max filled still fits.
@@ -536,7 +537,7 @@ final class StellarSwapTests: XCTestCase {
         model.applyPercent(50)
         XCTAssertEqual(model.amountText, "4999.25", "half of 9,998.5 spendable XLM, never of the balance")
         model.applyPercent(100)
-        XCTAssertEqual(model.amountText, "9998.5", "100% is Max")
+        XCTAssertEqual(model.amountText, "9998.43", "100% is Max")
         model.select("USDC", for: .pay)
         model.applyPercent(25)
         XCTAssertEqual(model.amountText, "6.25")
@@ -875,8 +876,8 @@ final class StellarSwapTests: XCTestCase {
         guard let base = variables["LITE_API"].flatMap(URL.init(string:)) else { throw XCTSkip("LITE_API not set") }
         let (session, store, address) = try await liveAccount(base: base)
         let horizon = try XCTUnwrap(store.config?.horizonUrl)
-        // DyorHQ pays every network fee (docs/DESIGN-stellar-native.md §2.4): Horizon names its sponsor.
-        let sponsor = try XCTUnwrap(store.config?.sponsor)
+        // The account pays its own network fees (docs/DESIGN-stellar-native.md §2.4): Horizon names it.
+        let payer = address
         let reads = session.publicReads
 
         let model = StellarSwapModel(defaults: try temporaryDefaults())
@@ -888,14 +889,14 @@ final class StellarSwapTests: XCTestCase {
         model.amountText = "10"
         var account = try XCTUnwrap(store.account)
         let (_, toUSDC) = try await swapOnTestnet(model, store: store)
-        try await expectFeePaidBy(sponsor, hash: toUSDC.hash, horizon: horizon)
+        try await expectFeePaidBy(payer, hash: toUSDC.hash, horizon: horizon)
         account = try await settledAccount(store, after: account)
         model.flip()
         XCTAssertEqual([model.sell, model.buy], ["USDC", "XLM"])
         model.applyMax()
         XCTAssertEqual(model.amountIn, account.balance("USDC"), "Max of USDC: the whole balance")
         let (_, toXLM) = try await swapOnTestnet(model, store: store)
-        try await expectFeePaidBy(sponsor, hash: toXLM.hash, horizon: horizon)
+        try await expectFeePaidBy(payer, hash: toXLM.hash, horizon: horizon)
         account = try await settledAccount(store, after: account)
         XCTAssertEqual(account.balance("USDC"), 0, "all of it swapped")
 
@@ -916,7 +917,7 @@ final class StellarSwapTests: XCTestCase {
             let (coinReview, bought) = try await swapOnTestnet(model, store: store)
             XCTAssertEqual(coinReview.route.venue, "soroswap")
             let coins = try XCTUnwrap(bought.result?.amountOut.flatMap { Int64($0) })
-            try await expectFeePaidBy(sponsor, hash: bought.hash, horizon: horizon)
+            try await expectFeePaidBy(payer, hash: bought.hash, horizon: horizon)
 
             // Sold back through the store, as Swap's review builds it: its best route, the minimum it quotes bound.
             let back = try await store.swapQuote(sell: coin, buy: "XLM", amount: coins, slippageBps: 300)
@@ -925,9 +926,9 @@ final class StellarSwapTests: XCTestCase {
             XCTAssertEqual(action.bindings.minimums.values.first, route.minimum)
             let results = try await store.run(action, reason: "Confirm Swap")
             let sold = try XCTUnwrap(results.last)
-            XCTAssertEqual([sold.status, sold.feePayer], ["success", "sponsor"])
+            XCTAssertEqual([sold.status, sold.feePayer], ["success", "user"])
             XCTAssertGreaterThanOrEqual(try XCTUnwrap(sold.result?.amountOut.flatMap { Int64($0) }), route.minimum)
-            try await expectFeePaidBy(sponsor, hash: sold.hash, horizon: horizon)
+            try await expectFeePaidBy(payer, hash: sold.hash, horizon: horizon)
             account = try await settledAccount(store, after: account)
         }
 
@@ -942,7 +943,7 @@ final class StellarSwapTests: XCTestCase {
         let (review, swapped) = try await swapOnTestnet(model, store: store)
         XCTAssertEqual(review.amountIn, model.amountIn)
         let usdcOut = try XCTUnwrap(swapped.result?.amountOut.flatMap { Int64($0) })
-        try await expectFeePaidBy(sponsor, hash: swapped.hash, horizon: horizon)
+        try await expectFeePaidBy(payer, hash: swapped.hash, horizon: horizon)
 
         let after = try await settledAccount(store, after: before)
         let position = try XCTUnwrap(after.xlm)
@@ -977,8 +978,8 @@ final class StellarSwapTests: XCTestCase {
         guard !assets.isEmpty else { throw XCTSkip("LITE_SWAP_ASSETS not set") }
         let (session, store, address) = try await liveAccount(base: base)
         let horizon = try XCTUnwrap(store.config?.horizonUrl)
-        // DyorHQ pays every network fee (docs/DESIGN-stellar-native.md §2.4): Horizon names its sponsor.
-        let sponsor = try XCTUnwrap(store.config?.sponsor)
+        // The account pays its own network fees (docs/DESIGN-stellar-native.md §2.4): Horizon names it.
+        let payer = address
         let reads = session.publicReads
         let model = StellarSwapModel(defaults: try temporaryDefaults())
         model.attach(store) { try await reads.market($0).row }
@@ -997,7 +998,7 @@ final class StellarSwapTests: XCTestCase {
             var account = try XCTUnwrap(store.account)
             let (bought, buy) = try await swapOnTestnet(model, store: store)
             XCTAssertEqual(bought.buy.code, code)
-            try await expectFeePaidBy(sponsor, hash: buy.hash, horizon: horizon)
+            try await expectFeePaidBy(payer, hash: buy.hash, horizon: horizon)
             account = try await settledAccount(store, after: account)
 
             // All of it back to XLM: Max is the whole balance.
@@ -1008,7 +1009,7 @@ final class StellarSwapTests: XCTestCase {
             model.applyMax()
             XCTAssertEqual(model.amountIn, held, "Max of \(code): the whole balance")
             let (_, sell) = try await swapOnTestnet(model, store: store)
-            try await expectFeePaidBy(sponsor, hash: sell.hash, horizon: horizon)
+            try await expectFeePaidBy(payer, hash: sell.hash, horizon: horizon)
             account = try await settledAccount(store, after: account)
             XCTAssertEqual(model.balance(asset), 0, "\(code): all of it sold")
 
@@ -1022,12 +1023,12 @@ final class StellarSwapTests: XCTestCase {
         print("WP55-EVIDENCE swap account \(address) \(evidence.joined(separator: "; "))")
     }
 
-    /// DyorHQ pays every swap's network fee (docs/DESIGN-stellar-native.md §2.4), against a Lite server that rehearses
-    /// mainnet's setup (TEST_RUNNER_LITE_API_SPONSORED, a local stack started with --activation sponsored). DyorHQ sets a
-    /// fresh account up with no XLM of its own; a funder of the test's own (Friendbot made it) buys USDC on Swap and sends
-    /// it 3. Swap sells the whole USDC balance for XLM: its review reads "Paid by DyorHQ" only because the phone proved
-    /// it, and the sponsor pays the swap on chain. So it does the next swap, once the account has XLM of its own.
-    func testAnAccountWithNoXLMSwapsAndDyorHQPaysEverySwapsFee() async throws {
+    /// The starter swap (docs/DESIGN-stellar-native.md §2.4), against a Lite server that rehearses mainnet's
+    /// (TEST_RUNNER_LITE_API_SPONSORED, a local stack started with LITE_STARTER_SWAP=1). DyorHQ sets a fresh account up
+    /// with no XLM of its own; a funder of the test's own (Friendbot made it) buys USDC on Swap and sends it 3. Swap sells
+    /// the whole USDC balance for XLM: its review reads "Paid by DyorHQ" only because the phone proved it, and the sponsor
+    /// pays that one swap on chain. The next swap is the account's own, from the XLM it now holds.
+    func testAnAccountWithNoXLMSwapsOnceOnDyorHQThenPaysItsOwnFees() async throws {
         let variables = ProcessInfo.processInfo.environment
         guard let base = variables["LITE_API_SPONSORED"].flatMap(URL.init(string:)) else { throw XCTSkip("LITE_API_SPONSORED not set") }
         let (session, store, address) = try await liveAccount(base: base)
@@ -1059,13 +1060,13 @@ final class StellarSwapTests: XCTestCase {
         let starter = try await model.plan(for: review)
         XCTAssertTrue(starter.sponsorVerified, "the phone proved DyorHQ pays it")
         XCTAssertEqual(StellarFormat.feeSummary(StellarFeeSummary(starter.fees)), StellarFormat.sponsoredFee, "Max network fee: Paid by DyorHQ")
-        XCTAssertEqual(StellarFeeSummary(starter.fees).sponsorReason, .networkFee)
+        XCTAssertEqual(StellarFeeSummary(starter.fees).sponsorReason, .starterSwap)
         let firstRun = try await store.run(starter, reason: "Confirm Swap")
         let first = try XCTUnwrap(firstRun.last)
         XCTAssertEqual([first.status, first.feePayer], ["success", "sponsor"])
         try await expectFeePaidBy(config.sponsor, hash: first.hash, horizon: config.horizonUrl)
 
-        // The next swap, 1 XLM for USDC: DyorHQ pays its fee too.
+        // The next swap, 1 XLM for USDC: the account's own, now it has XLM.
         await store.refreshAccount()
         XCTAssertGreaterThan(Int64(store.account?.xlm?.spendable ?? "0") ?? 0, 10_000_000)
         model.select("XLM", for: .pay)
@@ -1074,12 +1075,12 @@ final class StellarSwapTests: XCTestCase {
         await model.quote(sleep: { wait in if wait != .milliseconds(400) { throw Stop() } })
         let next = try XCTUnwrap(model.review, "no review: \(model.currentError ?? "no quote")")
         let own = try await model.plan(for: next)
-        XCTAssertTrue(own.sponsorVerified)
-        XCTAssertEqual(StellarFormat.feeSummary(StellarFeeSummary(own.fees)), StellarFormat.sponsoredFee)
+        XCTAssertFalse(own.sponsorVerified, "one starter swap per account")
+        XCTAssertNotEqual(StellarFormat.feeSummary(StellarFeeSummary(own.fees)), StellarFormat.sponsoredFee)
         let secondRun = try await store.run(own, reason: "Confirm Swap")
         let second = try XCTUnwrap(secondRun.last)
-        XCTAssertEqual([second.status, second.feePayer], ["success", "sponsor"])
-        try await expectFeePaidBy(config.sponsor, hash: second.hash, horizon: config.horizonUrl)
+        XCTAssertEqual([second.status, second.feePayer], ["success", "user"])
+        try await expectFeePaidBy(address, hash: second.hash, horizon: config.horizonUrl)
     }
 
     /// A fresh account on the Lite server at `base`, set up as the app sets one up: a silent sign-in, the account (Friendbot
@@ -1138,7 +1139,7 @@ final class StellarSwapTests: XCTestCase {
         let results = try await store.run(action, reason: "Confirm Swap")
         let settled = try XCTUnwrap(results.last)
         XCTAssertEqual(settled.status, "success")
-        XCTAssertEqual(settled.feePayer, "sponsor")
+        XCTAssertEqual(settled.feePayer, "user")
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(settled.result?.amountOut.flatMap { Int64($0) }), review.route.minimum, "at least the minimum")
         return (review, settled)
     }

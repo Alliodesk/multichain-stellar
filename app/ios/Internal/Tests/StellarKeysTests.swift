@@ -127,7 +127,8 @@ final class StellarKeysTests: XCTestCase {
         let keys = seedKeys(passcode: false, asked: asked)
         XCTAssertFalse(keys.approvalAuthenticates, "the screens show the review and wait for Confirm")
         let run = try await keys.beginSigning(reason: "Confirm Swap")
-        XCTAssertEqual(try await run.signer(reason: "Swap").address, address)
+        let signer = try await run.signer(reason: "Swap")
+        XCTAssertEqual(signer.address, address)
         XCTAssertEqual(asked.prompts, 0, "nothing can check the owner: the Confirm is the approval")
     }
 
