@@ -96,12 +96,16 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
     public let caps: [FeeClass: FeeCap]
     /// The most one plan's user-paid steps may declare together.
     public let planMaxFee: Int64
+    /// The most the sponsor's own account activation may declare (four operations of DyorHQ's): held to this, not to
+    /// a user's classic ceiling.
+    public let activationMaxFee: Int64
 
-    public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil) {
+    public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil, activationMaxFee: Int64? = nil) {
         self.maxFee = maxFee
         self.maxInclusionFeePerOp = maxInclusionFeePerOp
         self.caps = caps
         self.planMaxFee = planMaxFee ?? .max
+        self.activationMaxFee = min(activationMaxFee ?? maxFee, maxFee)
     }
 
     /// `class`'s ceiling for a user-paid transaction: its own, within `maxFee`.

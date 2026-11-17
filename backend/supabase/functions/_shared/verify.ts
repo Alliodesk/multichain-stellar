@@ -63,6 +63,8 @@ export interface FeeCaps {
   maxInclusionPerOp: bigint;
   /** A user-paid transaction's ceilings by what it calls; without them, maxFee alone bounds it. */
   userCaps?: Record<FeeClass, FeeCap>;
+  /** The most the sponsor's own account activation may declare (networks.ts activationMaxFee); maxFee when absent. */
+  activationMaxFee?: bigint;
 }
 
 /** What `tx` calls (FeeClass): a classic transaction, a restore, or its one call's class (CALL_CLASSES), by the called
@@ -754,10 +756,11 @@ const RULES_BY_ROLE: Record<string, Record<string, CallRule>> = {
   lpLocker: LOCKER_RULES,
 };
 
-/** The fee caps: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; a user-paid
- *  step declares at most its fee class's ceiling (`cls`), its resource fee at most that class's, and an inclusion bid of
- *  at most maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
-function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps, cls: FeeClass) {
+/** The fee caps: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; the sponsor's
+ *  own account activation (`activation`) declares at most activationMaxFee; a user-paid step declares at most its fee
+ *  class's ceiling (`cls`), its resource fee at most that class's; and every one an inclusion bid of at most
+ *  maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
+function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps, cls: FeeClass, activation = false) {
   const fee = BigInt(tx.fee);
   const ops = BigInt(tx.operations.length);
   if (fee === 0n) {
@@ -765,7 +768,9 @@ function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, 
     if (resourceFee < 0n || resourceFee > policy.maxFee) fail("the resource fee is out of range");
     return;
   }
-  const cap = policy.userCaps?.[cls];
+  // The sponsor's activation is DyorHQ's own transaction of four operations, held to its own cap, not a user's
+  // classic ceiling.
+  const cap = activation ? { maxFee: policy.activationMaxFee ?? policy.maxFee, maxResourceFee: 0n } : policy.userCaps?.[cls];
   if (fee > policy.maxFee || (cap && fee > cap.maxFee)) fail("the network fee is above the limit");
   if (soroban) {
     const resourceFee = BigInt(soroban.resourceFee().toString());
@@ -879,7 +884,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
   if (tx.operations.length > 1 && tx.operations.some((op: any) => SOROBAN_OPS.has(op.type))) fail(SOROBAN_ALONE);
   const soroban = sorobanDataOf(tx);
   const roleMap = ctx.roles ?? contractAllowlist(env.network);
-  checkFees(tx, soroban, policy, feeClassOf(tx, roleMap));
+  checkFees(tx, soroban, policy, feeClassOf(tx, roleMap), intent.kind === "activate" && tx.source === ctx.sponsor);
   if (!memoMatches(tx, intent.memo)) fail("the memo is not the one you confirmed");
 
   const outflow = new Map<string, bigint>();

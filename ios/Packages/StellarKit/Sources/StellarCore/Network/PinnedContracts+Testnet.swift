@@ -37,7 +37,8 @@ public extension PinnedContracts {
                 .bridge: FeeCap(maxFee: 330_000, maxResourceFee: 320_000),
                 .restore: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
             ],
-            planMaxFee: 12_000_000
+            planMaxFee: 12_000_000,
+            activationMaxFee: 100_000
         ),
         rpcURL: URL(string: "https://soroban-testnet.stellar.org")!,
         runtimeWasmHashes: [

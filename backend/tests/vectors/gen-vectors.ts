@@ -43,6 +43,7 @@ const syntheticOnly = Deno.args.includes("--synthetic-only");
 const FEES: FeeCaps = {
   maxFee: TESTNET.feePolicy.maxFee,
   maxInclusionPerOp: TESTNET.feePolicy.maxInclusionPerOp,
+  activationMaxFee: TESTNET.feePolicy.activationMaxFee,
 };
 /** FEES' whole-fee cap and inclusion bid cap per operation, as numbers for the boundary vectors. */
 const FEE_CAP = Number(FEES.maxFee);
@@ -72,7 +73,7 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
   /** v2's pins; null where v2 isn't deployed. */
@@ -205,6 +206,7 @@ function policyJson(p: FeeCaps): Vector["feePolicy"] {
   return {
     maxFee: p.maxFee.toString(),
     maxInclusionPerOp: p.maxInclusionPerOp.toString(),
+    ...(p.activationMaxFee !== undefined ? { activationMaxFee: p.activationMaxFee.toString() } : {}),
     ...(p.userCaps
       ? { userCaps: Object.fromEntries(Object.entries(p.userCaps).map(([c, cap]) => [c, { maxFee: cap.maxFee.toString(), maxResourceFee: cap.maxResourceFee.toString() }])) }
       : {}),
@@ -514,6 +516,11 @@ const syn: Synthetic[] = [
   // The sponsor only in an activation and as a trustline's sponsor (§4.4 rule 4; DESIGN-stellar-native §2.3).
   ["activate ok", tx(activateOps(), { source: sponsor }), activateIntent, { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
   ["activate funds XLM", tx(activateOps("5"), { source: sponsor }), activateIntent],
+  // The sponsor's activation is held to activationMaxFee, not a user's classic ceiling: four operations at the
+  // inclusion cap pass under class ceilings that would refuse a user's classic transaction of that fee.
+  ["activate at the inclusion cap per operation ok", tx(activateOps(), { source: sponsor, fee: String(BID_CAP) }), activateIntent, { feePolicy: CLASS_FEES }],
+  ["a user's classic transaction at that fee", tx([pay("1"), pay("1"), pay("1"), pay("1")], { fee: String(BID_CAP) }), payIntent("40000000"), { feePolicy: CLASS_FEES }],
+  ["activate above activationMaxFee", tx(activateOps(), { source: sponsor, fee: String(BID_CAP) }), activateIntent, { feePolicy: { ...CLASS_FEES, activationMaxFee: BigInt(4 * BID_CAP - 1) } }],
   ["setup trust ok", withFee(tx(sponsoredTrust(USDC_ASSET)), 0), sponsoredTrustIntent, SETUP],
   ["setup trust that declares a fee", tx(sponsoredTrust(USDC_ASSET)), sponsoredTrustIntent, SETUP],
   ["sponsor outside a setup or a trustline", tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), pay("1"), Operation.endSponsoringFutureReserves({ source: user })]), { ...payIntent("10000000"), ops: ["beginSponsoringFutureReserves", "payment", "endSponsoringFutureReserves"] }],

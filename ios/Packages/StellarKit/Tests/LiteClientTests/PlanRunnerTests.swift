@@ -924,6 +924,7 @@ enum SharedVectors {
             struct Cap: Decodable { let maxFee: String; let maxResourceFee: String }
             let maxFee: String
             let maxInclusionPerOp: String
+            let activationMaxFee: String?
             let userCaps: [String: Cap]?
         }
         let name: String
@@ -950,7 +951,8 @@ enum SharedVectors {
                     caps[feeClass] = FeeCap(maxFee: maxFee, maxResourceFee: maxResourceFee)
                 }
             }
-            let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps)
+            let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps,
+                                 activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) })
             // The roles name each pinned contract's fee class; the contracts pinned are the vector's own.
             let pinnedHere = Set(allowed)
             var roles = self.roles.mapValues { $0.filter(pinnedHere.contains) }

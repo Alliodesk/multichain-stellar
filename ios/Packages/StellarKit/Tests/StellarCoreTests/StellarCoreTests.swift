@@ -29,6 +29,8 @@ private struct VerifierVector: Decodable {
         struct Cap: Decodable { let maxFee: String; let maxResourceFee: String }
         let maxFee: String
         let maxInclusionPerOp: String
+        /// The most the sponsor's activation may declare; absent: maxFee.
+        let activationMaxFee: String?
         /// A fee class's ceiling, by class name; absent: maxFee alone.
         let userCaps: [String: Cap]?
     }
@@ -78,7 +80,8 @@ private struct VerifierVector: Decodable {
             let feeClass = try XCTUnwrap(FeeClass(rawValue: name), "\(self.name): fee class \(name)")
             caps[feeClass] = FeeCap(maxFee: try XCTUnwrap(Int64(cap.maxFee)), maxResourceFee: try XCTUnwrap(Int64(cap.maxResourceFee)))
         }
-        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps)
+        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps,
+                             activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) })
         // The roles name each pinned contract's fee class; the contracts pinned are the vector's own (`allowed`, its
         // Disperse), as the server judged it.
         let pinnedHere = Set(allowed)

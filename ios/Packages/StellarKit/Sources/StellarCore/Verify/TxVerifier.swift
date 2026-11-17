@@ -258,7 +258,7 @@ public struct TxVerifier {
         }
         guard (1...8).contains(tx.operations.count) else { throw fail("Unexpected number of operations.") }
         if tx.operations.count > 1, tx.operations.contains(where: \.body.isSoroban) { throw fail(Self.sorobanAlone) }
-        try checkFees(tx)
+        try checkFees(tx, intent: intent)
         guard Self.memo(tx.memo, matches: intent.memo) else { throw fail("The memo is not the one you confirmed.") }
 
         var outflow = Outflow()
@@ -462,7 +462,9 @@ public struct TxVerifier {
     /// is a step DyorHQ pays: it can't cost its signer anything, and the resource fee its payer is asked for still fits
     /// the cap. `verify` runs them, and PlanFees prices a built step with them, so the review never shows a fee the
     /// runner would refuse.
-    public func checkFees(_ tx: Transaction) throws {
+    /// The sponsor's own account activation (`intent` kind "activate", from the pinned sponsor) is held to
+    /// `activationMaxFee`, not to a user's classic ceiling.
+    public func checkFees(_ tx: Transaction, intent: Intent? = nil) throws {
         let policy = pinned.feePolicy
         let fee = Int64(tx.fee)
         let ops = Int64(tx.operations.count)
@@ -471,8 +473,9 @@ public struct TxVerifier {
             guard resourceFee >= 0, resourceFee <= policy.maxFee else { throw fail("The resource fee is out of range.") }
             return
         }
-        // A user-paid transaction: its fee class's ceiling, read from what it calls.
-        let cap = policy.cap(feeClass(tx))
+        // A user-paid transaction: its fee class's ceiling, read from what it calls; the sponsor's activation: its own.
+        let activation = intent?.kind == "activate" && tx.source == pinned.sponsor
+        let cap = activation ? FeeCap(maxFee: policy.activationMaxFee, maxResourceFee: 0) : policy.cap(feeClass(tx))
         guard fee <= cap.maxFee else { throw fail("The network fee is above the limit.") }
         if let resourceFee = tx.resourceFee {
             guard resourceFee >= 0, resourceFee <= fee, resourceFee <= cap.maxResourceFee else { throw fail("The resource fee is out of range.") }

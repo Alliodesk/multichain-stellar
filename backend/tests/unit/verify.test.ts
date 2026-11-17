@@ -45,7 +45,7 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
   v2: (V2PinSource & { maxLaunchFeeStroops: string }) | null;
@@ -74,6 +74,7 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     feePolicy: {
       maxFee: BigInt(v.feePolicy.maxFee),
       maxInclusionPerOp: BigInt(v.feePolicy.maxInclusionPerOp),
+      ...(v.feePolicy.activationMaxFee ? { activationMaxFee: BigInt(v.feePolicy.activationMaxFee) } : {}),
       ...(v.feePolicy.userCaps
         ? { userCaps: Object.fromEntries(Object.entries(v.feePolicy.userCaps).map(([c, cap]) => [c, { maxFee: BigInt(cap.maxFee), maxResourceFee: BigInt(cap.maxResourceFee) }])) as any }
         : {}),

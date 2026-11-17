@@ -39,7 +39,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -165,7 +166,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -289,7 +291,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -413,7 +416,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -537,7 +541,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -661,7 +666,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -785,7 +791,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -909,7 +916,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1033,7 +1041,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1149,7 +1158,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1268,7 +1278,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1389,7 +1400,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1508,7 +1520,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1629,7 +1642,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1752,7 +1766,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1873,7 +1888,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -1992,7 +2008,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2113,7 +2130,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2232,7 +2250,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2353,7 +2372,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2472,7 +2492,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2599,7 +2620,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2725,7 +2747,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2849,7 +2872,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -2973,7 +2997,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3095,7 +3120,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3228,7 +3254,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3316,6 +3343,543 @@
   }
  },
  {
+  "name": "activate at the inclusion cap per operation ok",
+  "envelope": "AAAAAgAAAADqSmxj4pxSCr71UHsTLsX5lUd2rr6+e5JCHuppFEbSLAAAnEAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAQAAAAAAAAAAAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAAAAAABAAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAEQAAAAAAAAAA",
+  "intent": {
+   "kind": "activate",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "createAccount",
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "6000000",
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
+   "userCaps": {
+    "classic": {
+     "maxFee": "1000",
+     "maxResourceFee": "0"
+    },
+    "token": {
+     "maxFee": "500000",
+     "maxResourceFee": "495000"
+    },
+    "swap": {
+     "maxFee": "1000000",
+     "maxResourceFee": "995000"
+    },
+    "aquarius": {
+     "maxFee": "3905000",
+     "maxResourceFee": "3900000"
+    },
+    "earnDeposit": {
+     "maxFee": "1805000",
+     "maxResourceFee": "1800000"
+    },
+    "earnWithdraw": {
+     "maxFee": "255000",
+     "maxResourceFee": "250000"
+    },
+    "launchCreate": {
+     "maxFee": "5505000",
+     "maxResourceFee": "5500000"
+    },
+    "launchTrade": {
+     "maxFee": "855000",
+     "maxResourceFee": "850000"
+    },
+    "launchGraduate": {
+     "maxFee": "5405000",
+     "maxResourceFee": "5400000"
+    },
+    "launchClaim": {
+     "maxFee": "355000",
+     "maxResourceFee": "350000"
+    },
+    "disperse": {
+     "maxFee": "2005000",
+     "maxResourceFee": "2000000"
+    },
+    "bridge": {
+     "maxFee": "905000",
+     "maxResourceFee": "900000"
+    },
+    "restore": {
+     "maxFee": "1805000",
+     "maxResourceFee": "1800000"
+    }
+   }
+  },
+  "roles": {
+   "launchpad": [
+    "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I"
+   ],
+   "launchpadV2": [
+    "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R"
+   ],
+   "lpLocker": [
+    "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU"
+   ],
+   "execSoroswap": [
+    "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ"
+   ],
+   "disperse": [
+    "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   ],
+   "soroswapRouter": [
+    "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
+   ],
+   "aquariusRouter": [
+    "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD"
+   ],
+   "blendPool": [
+    "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
+   ],
+   "cctpTokenMessenger": [
+    "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP"
+   ],
+   "token": [
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+   ]
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": null,
+  "expect": {
+   "ok": true,
+   "outflow": {}
+  },
+  "decoded": {
+   "source": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+   "fee": 40000,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "createAccount",
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+  }
+ },
+ {
+  "name": "a user's classic transaction at that fee",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAnEAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAQAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAABAAAAABOY9ixtGkV8UbpqS189vS9p/KkyFiGNyJl+QWvRfZPKAAAAAAAAAAAAmJaAAAAAAAAAAAEAAAAAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8oAAAAAAAAAAACYloAAAAAAAAAAAQAAAAATmPYsbRpFfFG6aktfPb0vafypMhYhjciZfkFr0X2TygAAAAAAAAAAAJiWgAAAAAAAAAAA",
+  "intent": {
+   "kind": "payment",
+   "summary": "",
+   "spend": {
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": "40000000"
+   },
+   "ops": [
+    "payment"
+   ],
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "6000000",
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
+   "userCaps": {
+    "classic": {
+     "maxFee": "1000",
+     "maxResourceFee": "0"
+    },
+    "token": {
+     "maxFee": "500000",
+     "maxResourceFee": "495000"
+    },
+    "swap": {
+     "maxFee": "1000000",
+     "maxResourceFee": "995000"
+    },
+    "aquarius": {
+     "maxFee": "3905000",
+     "maxResourceFee": "3900000"
+    },
+    "earnDeposit": {
+     "maxFee": "1805000",
+     "maxResourceFee": "1800000"
+    },
+    "earnWithdraw": {
+     "maxFee": "255000",
+     "maxResourceFee": "250000"
+    },
+    "launchCreate": {
+     "maxFee": "5505000",
+     "maxResourceFee": "5500000"
+    },
+    "launchTrade": {
+     "maxFee": "855000",
+     "maxResourceFee": "850000"
+    },
+    "launchGraduate": {
+     "maxFee": "5405000",
+     "maxResourceFee": "5400000"
+    },
+    "launchClaim": {
+     "maxFee": "355000",
+     "maxResourceFee": "350000"
+    },
+    "disperse": {
+     "maxFee": "2005000",
+     "maxResourceFee": "2000000"
+    },
+    "bridge": {
+     "maxFee": "905000",
+     "maxResourceFee": "900000"
+    },
+    "restore": {
+     "maxFee": "1805000",
+     "maxResourceFee": "1800000"
+    }
+   }
+  },
+  "roles": {
+   "launchpad": [
+    "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I"
+   ],
+   "launchpadV2": [
+    "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R"
+   ],
+   "lpLocker": [
+    "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU"
+   ],
+   "execSoroswap": [
+    "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ"
+   ],
+   "disperse": [
+    "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   ],
+   "soroswapRouter": [
+    "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
+   ],
+   "aquariusRouter": [
+    "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD"
+   ],
+   "blendPool": [
+    "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
+   ],
+   "cctpTokenMessenger": [
+    "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP"
+   ],
+   "token": [
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+   ]
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": null,
+  "expect": {
+   "ok": false,
+   "reason": "the network fee is above the limit"
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 40000,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "payment",
+    "payment",
+    "payment",
+    "payment"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GAJZR5RMNUNEK7CRXJVEWXZ5XUXWT7FJGILCDDOITF7EC26RPWJ4UVOE"
+  }
+ },
+ {
+  "name": "activate above activationMaxFee",
+  "envelope": "AAAAAgAAAADqSmxj4pxSCr71UHsTLsX5lUd2rr6+e5JCHuppFEbSLAAAnEAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAQAAAAAAAAAAAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAAAAAABAAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAEQAAAAAAAAAA",
+  "intent": {
+   "kind": "activate",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "createAccount",
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "6000000",
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "39999",
+   "userCaps": {
+    "classic": {
+     "maxFee": "1000",
+     "maxResourceFee": "0"
+    },
+    "token": {
+     "maxFee": "500000",
+     "maxResourceFee": "495000"
+    },
+    "swap": {
+     "maxFee": "1000000",
+     "maxResourceFee": "995000"
+    },
+    "aquarius": {
+     "maxFee": "3905000",
+     "maxResourceFee": "3900000"
+    },
+    "earnDeposit": {
+     "maxFee": "1805000",
+     "maxResourceFee": "1800000"
+    },
+    "earnWithdraw": {
+     "maxFee": "255000",
+     "maxResourceFee": "250000"
+    },
+    "launchCreate": {
+     "maxFee": "5505000",
+     "maxResourceFee": "5500000"
+    },
+    "launchTrade": {
+     "maxFee": "855000",
+     "maxResourceFee": "850000"
+    },
+    "launchGraduate": {
+     "maxFee": "5405000",
+     "maxResourceFee": "5400000"
+    },
+    "launchClaim": {
+     "maxFee": "355000",
+     "maxResourceFee": "350000"
+    },
+    "disperse": {
+     "maxFee": "2005000",
+     "maxResourceFee": "2000000"
+    },
+    "bridge": {
+     "maxFee": "905000",
+     "maxResourceFee": "900000"
+    },
+    "restore": {
+     "maxFee": "1805000",
+     "maxResourceFee": "1800000"
+    }
+   }
+  },
+  "roles": {
+   "launchpad": [
+    "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I"
+   ],
+   "launchpadV2": [
+    "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R"
+   ],
+   "lpLocker": [
+    "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU"
+   ],
+   "execSoroswap": [
+    "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ"
+   ],
+   "disperse": [
+    "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   ],
+   "soroswapRouter": [
+    "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
+   ],
+   "aquariusRouter": [
+    "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD"
+   ],
+   "blendPool": [
+    "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"
+   ],
+   "cctpTokenMessenger": [
+    "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP"
+   ],
+   "token": [
+    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+   ]
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": null,
+  "expect": {
+   "ok": false,
+   "reason": "the network fee is above the limit"
+  },
+  "decoded": {
+   "source": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+   "fee": 40000,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "createAccount",
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+  }
+ },
+ {
   "name": "setup trust ok",
   "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
   "intent": {
@@ -3352,7 +3916,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3483,7 +4048,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3614,7 +4180,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3737,7 +4304,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3860,7 +4428,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -3982,7 +4551,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4102,7 +4672,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4229,7 +4800,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4348,7 +4920,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4467,7 +5040,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4586,7 +5160,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4705,7 +5280,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4826,7 +5402,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -4957,7 +5534,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5086,7 +5664,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5207,7 +5786,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5326,7 +5906,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5449,7 +6030,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5582,7 +6164,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5715,7 +6298,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5849,7 +6433,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -5971,7 +6556,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6101,7 +6687,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6231,7 +6818,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6360,7 +6948,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6478,7 +7067,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6597,7 +7187,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6720,7 +7311,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6848,7 +7440,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -6976,7 +7569,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7104,7 +7698,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7230,7 +7825,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7352,7 +7948,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7478,7 +8075,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7600,7 +8198,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7724,7 +8323,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7848,7 +8448,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -7972,7 +8573,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8093,7 +8695,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8219,7 +8822,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8343,7 +8947,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8467,7 +9072,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8591,7 +9197,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8714,7 +9321,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8838,7 +9446,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -8964,7 +9573,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9088,7 +9698,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9212,7 +9823,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9338,7 +9950,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9462,7 +10075,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9586,7 +10200,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9712,7 +10327,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9831,7 +10447,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -9924,7 +10541,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10043,7 +10661,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10162,7 +10781,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10286,7 +10906,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10407,7 +11028,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10530,7 +11152,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10652,7 +11275,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10771,7 +11395,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -10892,7 +11517,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11011,7 +11637,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11131,7 +11758,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11250,7 +11878,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11369,7 +11998,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11488,7 +12118,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11611,7 +12242,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11730,7 +12362,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11851,7 +12484,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -11973,7 +12607,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12097,7 +12732,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12219,7 +12855,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12340,7 +12977,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12463,7 +13101,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12582,7 +13221,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12704,7 +13344,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12800,7 +13441,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -12896,7 +13538,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13014,7 +13657,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13130,7 +13774,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13246,7 +13891,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13362,7 +14008,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13481,7 +14128,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13601,7 +14249,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13730,7 +14379,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13855,7 +14505,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -13976,7 +14627,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14110,7 +14762,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14239,7 +14892,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14368,7 +15022,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14497,7 +15152,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14631,7 +15287,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14765,7 +15422,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -14899,7 +15557,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15033,7 +15692,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15160,7 +15820,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15294,7 +15955,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15423,7 +16085,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15552,7 +16215,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15684,7 +16348,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15816,7 +16481,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -15950,7 +16616,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -16085,7 +16752,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -16214,7 +16882,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -16345,7 +17014,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -16480,6 +17150,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -16668,6 +17339,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -16854,6 +17526,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -17038,6 +17711,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -17222,6 +17896,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -17405,6 +18080,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -17588,6 +18264,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -17774,6 +18451,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -17956,7 +18634,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18087,7 +18766,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18208,7 +18888,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18334,7 +19015,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18458,7 +19140,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18582,7 +19265,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18708,7 +19392,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18832,7 +19517,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -18956,7 +19642,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19077,7 +19764,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19201,7 +19889,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19325,7 +20014,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19451,7 +20141,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19577,7 +20268,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19701,7 +20393,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19827,7 +20520,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -19951,7 +20645,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20077,7 +20772,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20201,7 +20897,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20325,7 +21022,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20449,7 +21147,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20567,7 +21266,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20694,7 +21394,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20826,7 +21527,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -20955,7 +21657,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21082,7 +21785,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21209,7 +21913,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21336,7 +22041,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21463,7 +22169,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21590,7 +22297,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21717,7 +22425,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21844,7 +22553,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -21971,7 +22681,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22098,7 +22809,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22225,7 +22937,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22352,7 +23065,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22479,7 +23193,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22606,7 +23321,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22736,7 +23452,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22866,7 +23583,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -22985,7 +23703,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23112,7 +23831,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23239,7 +23959,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23369,7 +24090,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23499,7 +24221,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23627,7 +24350,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23754,7 +24478,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -23881,7 +24606,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24008,7 +24734,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24137,7 +24864,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24264,7 +24992,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24391,7 +25120,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24512,7 +25242,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24642,7 +25373,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24769,7 +25501,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -24893,7 +25626,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25012,7 +25746,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25138,7 +25873,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25261,7 +25997,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25384,7 +26121,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25505,7 +26243,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25624,7 +26363,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25743,7 +26483,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25862,7 +26603,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -25981,7 +26723,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26100,7 +26843,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26219,7 +26963,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26338,7 +27083,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26457,7 +27203,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26576,7 +27323,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26695,7 +27443,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26814,7 +27563,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -26935,7 +27685,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27054,7 +27805,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27173,7 +27925,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27294,7 +28047,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27417,7 +28171,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27538,7 +28293,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27659,7 +28415,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27779,7 +28536,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -27899,7 +28657,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28018,7 +28777,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28137,7 +28897,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28253,7 +29014,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28371,7 +29133,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28489,7 +29252,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28610,7 +29374,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28734,7 +29499,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28853,7 +29619,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -28972,7 +29739,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -29065,7 +29833,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -29184,7 +29953,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -29305,7 +30075,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -29432,6 +30203,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -29620,6 +30392,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -29803,6 +30576,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -29988,6 +30762,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -30174,6 +30949,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -30362,6 +31138,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -30545,6 +31322,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -30730,6 +31508,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -30914,6 +31693,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -31098,6 +31878,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -31287,6 +32068,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -31478,6 +32260,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -31664,6 +32447,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -31852,6 +32636,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -32038,6 +32823,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -32226,6 +33012,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -32412,6 +33199,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -32600,6 +33388,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -32783,6 +33572,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -32968,6 +33758,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -33149,6 +33940,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -33330,6 +34122,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -33511,6 +34304,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -33692,6 +34486,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -33873,6 +34668,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -34054,6 +34850,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -34235,6 +35032,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -34416,6 +35214,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -34597,6 +35396,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -34778,6 +35578,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -34959,6 +35760,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -35142,6 +35944,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -35325,6 +36128,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -35508,6 +36312,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -35694,6 +36499,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -35880,6 +36686,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -36060,6 +36867,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -36240,6 +37048,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -36436,7 +37245,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -36573,7 +37383,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -36710,7 +37521,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37035,7 +37847,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37168,7 +37981,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37305,7 +38119,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37442,7 +38257,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37577,7 +38393,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37699,7 +38516,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37826,7 +38644,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -37953,7 +38772,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38080,7 +38900,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38207,7 +39028,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38334,7 +39156,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38461,7 +39284,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38592,7 +39416,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38723,7 +39548,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38858,7 +39684,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -38993,7 +39820,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39128,7 +39956,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39263,7 +40092,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39398,7 +40228,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39519,7 +40350,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39654,7 +40486,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39789,7 +40622,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -39924,7 +40758,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40060,7 +40895,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40195,7 +41031,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40330,7 +41167,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40465,7 +41303,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40600,7 +41439,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40735,7 +41575,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -40870,7 +41711,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41005,7 +41847,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41140,7 +41983,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41275,7 +42119,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41410,7 +42255,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41545,7 +42391,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41680,7 +42527,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41811,7 +42659,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -41942,7 +42791,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42077,7 +42927,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42212,7 +43063,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42347,7 +43199,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42482,7 +43335,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42616,7 +43470,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42751,7 +43606,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42886,7 +43742,8 @@
   "monadDomain": 15,
   "feePolicy": {
    "maxFee": "6000000",
-   "maxInclusionPerOp": "10000"
+   "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000"
   },
   "roles": {
    "launchpad": [
@@ -42998,6 +43855,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",
@@ -43197,6 +44055,7 @@
   "feePolicy": {
    "maxFee": "6000000",
    "maxInclusionPerOp": "10000",
+   "activationMaxFee": "100000",
    "userCaps": {
     "classic": {
      "maxFee": "1000",

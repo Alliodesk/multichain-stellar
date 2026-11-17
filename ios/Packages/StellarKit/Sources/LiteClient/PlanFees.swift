@@ -121,7 +121,7 @@ public struct PlanFees: Equatable, Sendable {
         let payer: StellarFeePayer
         do {
             // The verifier's own fee caps (the whole fee, the resource fee's range, the inclusion bid), then who pays.
-            try verifier.checkFees(envelope.transaction)
+            try verifier.checkFees(envelope.transaction, intent: step.intent)
             payer = try verifier.feePayer(envelope, intent: step.intent, flaggedPayer: step.feePayer)
         } catch let f as VerificationFailure {
             throw PlanRunner.Failure.refused(step: step.label, reason: f.reason)
