@@ -76,3 +76,31 @@ Deno.test("the reviewed file takes SHA256SUMS lines with or without a directory,
   assert(!c.ok);
   assertStringIncludes(c.problems[0], "line 1");
 });
+
+Deno.test("each block of the reviewed file names the commit its WASMs were built from", async () => {
+  const v2 = await sha256Hex(wasmA);
+  const disperse = await sha256Hex(wasmB);
+  const later = "cd".repeat(32);
+  const aba = "aba398da082973ff2898a0f49c697a4a4f22149c";
+  const df = "df361e46059a6268f6b2797dcd150f8f3e5df410";
+  // CT-19's list and its commit line, then Disperse's own block, as the owner's approval appends it.
+  const text = `${v2}  dist/dyor_launchpad_v2.wasm\ncommit ${aba}\n# dyor_disperse.wasm: contracts/disperse\n${disperse}  dist/dyor_disperse.wasm\ncommit ${df}\n`;
+  const r = parseReviewed(text);
+  assertEquals(r.commits.get("dyor_launchpad_v2.wasm"), aba);
+  assertEquals(r.commits.get("dyor_disperse.wasm"), df);
+  const alone = checkReviewed("testnet", text, [{ file: "dyor_disperse.wasm", sha256: disperse }]);
+  assert(alone.ok);
+  assertEquals(alone.commit, df);
+  assertStringIncludes(describeReviewed(alone)[0], `(built from ${df})`);
+  assertEquals(alone.rows[0].commit, df);
+  assertEquals(checkReviewed("testnet", text, [{ file: "dyor_launchpad_v2.wasm", sha256: v2 }]).commit, aba);
+  assertEquals(checkReviewed("testnet", text, [{ file: "dyor_launchpad_v2.wasm", sha256: v2 }, { file: "dyor_disperse.wasm", sha256: disperse }]).commit,
+    `${aba}, ${df}`);
+  // With several blocks, a WASM after the last commit line names none.
+  const trailing = parseReviewed(`${text}${later}  dist/dyor_later.wasm\n`);
+  assertEquals(trailing.commits.get("dyor_later.wasm"), null);
+  assertEquals(checkReviewed("testnet", `${text}${later}  dist/dyor_later.wasm\n`, [{ file: "dyor_later.wasm", sha256: later }]).commit, null);
+  // One commit line names every WASM, wherever it is.
+  const top = parseReviewed(`# commit: 0123abc\n${v2}  dist/dyor_launchpad_v2.wasm\n`);
+  assertEquals(top.commits.get("dyor_launchpad_v2.wasm"), "0123abc");
+});

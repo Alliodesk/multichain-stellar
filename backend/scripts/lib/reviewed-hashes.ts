@@ -11,23 +11,30 @@ export const REVIEWED_FILE = "contracts/review/reviewed-wasm.sha256";
 export interface Reviewed {
   /** WASM file name (no directory) → sha256 hex. */
   hashes: Map<string, string>;
-  /** The commit the reviewed WASMs were built from, when the file names one. */
+  /** WASM file name → the commit it was built from (`parseReviewed`), null when the file doesn't say. */
+  commits: Map<string, string | null>;
+  /** The file's last commit line, when it has one. */
   commit: string | null;
 }
 
 /** Parses the reviewed file. Accepted lines: `<64 hex>  [*][dir/]<name>.wasm`, a commit line (`commit <sha>` or
  *  `# commit: <sha>`), other `#` comments and blank lines. Anything else, or a name listed twice with two hashes, is an
- *  error naming the line. */
+ *  error naming the line.
+ *
+ *  A commit line closes a block: it names the commit the WASMs listed since the previous commit line were built from,
+ *  so WASMs reviewed at different commits each keep their own (CT-19's v2 list, then Disperse's). A file with one
+ *  commit line names it for every WASM, wherever the line is; with several, a WASM after the last one names none. */
 export function parseReviewed(text: string): Reviewed {
   const hashes = new Map<string, string>();
-  let commit: string | null = null;
+  const block: string[] = [];
+  const blocks: { names: string[]; commit: string }[] = [];
   const lines = text.split(/\r?\n/);
   lines.forEach((raw, i) => {
     const line = raw.trim();
     if (line === "") return;
     const c = line.match(/^#?\s*commit\b[:\s]*([0-9a-f]{7,64})\b/i);
     if (c) {
-      commit = c[1].toLowerCase();
+      blocks.push({ names: block.splice(0), commit: c[1].toLowerCase() });
       return;
     }
     if (line.startsWith("#")) return;
@@ -37,8 +44,16 @@ export function parseReviewed(text: string): Reviewed {
     const prev = hashes.get(name);
     if (prev && prev !== h.toLowerCase()) throw new Error(`${REVIEWED_FILE} line ${i + 1}: ${name} is listed twice`);
     hashes.set(name, h.toLowerCase());
+    block.push(name);
   });
-  return { hashes, commit };
+  const commits = new Map<string, string | null>();
+  if (blocks.length === 1) {
+    for (const name of hashes.keys()) commits.set(name, blocks[0].commit);
+  } else {
+    for (const b of blocks) for (const name of b.names) commits.set(name, b.commit);
+    for (const name of block) commits.set(name, null);
+  }
+  return { hashes, commits, commit: blocks.at(-1)?.commit ?? null };
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -56,6 +71,8 @@ export type HashStatus = "match" | "mismatch" | "not-reviewed" | "absent" | "no-
 
 export interface HashRow extends WasmHash {
   reviewed: string | null;
+  /** The commit the reviewed list says this WASM was built from. */
+  commit: string | null;
   status: HashStatus;
 }
 
@@ -64,6 +81,8 @@ export interface HashCheck {
   ok: boolean;
   /** No reviewed file at all. */
   missingFile: boolean;
+  /** The commits the checked WASMs were built from, in their order, as the reviewed list says ("a, b"); null when it
+   *  names none for them. */
   commit: string | null;
   rows: HashRow[];
   /** One line per refusal reason. */
@@ -94,9 +113,10 @@ export function checkReviewed(deployment: string, reviewedText: string | null, w
     if (status === "absent") problems.push(`${w.file} is absent from contracts/dist`);
     if (status === "not-reviewed") problems.push(`${w.file} is not in the reviewed list`);
     if (status === "mismatch") problems.push(`${w.file} differs from the reviewed build (sha256 ${w.sha256}, reviewed ${want})`);
-    return { ...w, reviewed: want, status };
+    return { ...w, reviewed: want, commit: reviewed?.commits.get(w.file) ?? null, status };
   });
-  return { deployment, ok: problems.length === 0, missingFile: reviewedText === null, commit: reviewed?.commit ?? null, rows, problems };
+  const commits = [...new Set(rows.map((r) => r.commit).filter((c): c is string => c !== null))];
+  return { deployment, ok: problems.length === 0, missingFile: reviewedText === null, commit: commits.length ? commits.join(", ") : null, rows, problems };
 }
 
 /** For a real run: throws with every problem when the check fails. */
