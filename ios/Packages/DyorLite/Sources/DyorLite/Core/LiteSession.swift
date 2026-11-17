@@ -714,7 +714,10 @@ public final class LiteSession {
                 guard gen == generation else { return }
                 // The step's own figure once it exists (its decoded fee when built), never above the one shown.
                 setupFee = fees
-                _ = try await backend.run(plan, user: address, limits: [:], bindings: .none, fees: fees, signer: signer, onEvent: { event in
+                // The setup's trustline is DyorHQ's (its reserve sponsored, its fee 0: `fees`, confirmed above), so which
+                // asset it enables costs the user nothing; the phone pins no USDC issuer to bind it to.
+                let setup = PlanBindings(enabling: [PlanBindings.anyAsset])
+                _ = try await backend.run(plan, user: address, limits: [:], bindings: setup, fees: fees, signer: signer, onEvent: { event in
                     switch event {
                     case .signed: signed.mark()
                     case .submitted:

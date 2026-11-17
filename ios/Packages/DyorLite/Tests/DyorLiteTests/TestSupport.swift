@@ -305,6 +305,7 @@ final class FakeLite: @unchecked Sendable {
             if s.claimed != false { return (429, Self.error("faucet_used", "You already claimed your test XLM.")) }
             update { $0.claimed = true }
             return (200, Self.json(["hash": String(repeating: "f0", count: 32)]))
+        case ("POST", "/v1/account/trust"): return (200, Data(Self.plan(id: "trust1", steps: [("s1", "trust", "Enable USDC", 10_000)]).utf8))
         case ("POST", "/v1/swap/quote"): return (200, Self.fixture("swap-quote"))
         case ("POST", "/v1/swap/build"): return (200, Data(Self.plan(id: "swap1", steps: [("s1", "trust", "Enable USDC", 10_000), ("s2", "swap_soroswap", "Swap", 400_000)]).utf8))
         case ("POST", "/v1/earn/build"):

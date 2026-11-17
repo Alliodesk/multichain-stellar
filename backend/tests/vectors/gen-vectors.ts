@@ -78,6 +78,8 @@ interface Vector {
   now: number;
   /** The step's fee-payer flags, when the vector is about who pays. */
   step?: Step;
+  /** The assets (contract ids) a changeTrust may enable, as the phone's form implies them; null binds nothing. */
+  enables: string[] | null;
   expect: {
     ok: boolean;
     reason?: string;
@@ -183,6 +185,8 @@ interface Judged {
   runtime?: Record<string, string>;
   now: number;
   step?: Step;
+  /** The assets the phone's form lets a changeTrust enable (PlanBindings.enables); absent binds nothing. */
+  enables?: string[];
 }
 
 function judge(j: Judged): Vector {
@@ -201,6 +205,7 @@ function judge(j: Judged): Vector {
     v2: v2 ? v2Pins(v2, BigInt(v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: runtime,
     disperse: j.pins.disperse,
+    enables: j.enables ? new Set(j.enables) : null,
   };
   let expect: Vector["expect"];
   try {
@@ -232,6 +237,7 @@ function judge(j: Judged): Vector {
     runtime,
     now: j.now,
     ...(j.step ? { step: j.step } : {}),
+    enables: j.enables ?? null,
     expect,
     decoded: decodedOf(j.tx),
   };
@@ -439,6 +445,20 @@ const syn: Synthetic[] = [
   ["trust undeclared asset", tx([Operation.changeTrust({ asset: new Asset("EVIL", sponsor) })]), trustIntent],
   ["trust removed", tx([Operation.changeTrust({ asset: USDC_ASSET, limit: "0" })]), trustIntent],
   ["trust with a negative limit", withLimit(tx([Operation.changeTrust({ asset: USDC_ASSET })]), -1n), trustIntent],
+
+  // Which asset a trustline may enable: the one the phone's form implies (a swap's bought token, an Earn withdrawal's
+  // asset, the token the user chose to enable), never one the server added; none for a send.
+  ["trust of the asset the action needs", tx([Operation.changeTrust({ asset: USDC_ASSET })]), trustIntent, { ...USER, enables: [USDC] }],
+  ["trust of another asset than the action needs", tx([Operation.changeTrust({ asset: USDC_ASSET })]), trustIntent, { enables: [XLM] }],
+  ["trust in an action that needs none", tx([Operation.changeTrust({ asset: USDC_ASSET })]), trustIntent, { enables: [] }],
+  [
+    "trust the intent declares but the action doesn't need",
+    tx([Operation.changeTrust({ asset: new Asset("SPAM", third) })]),
+    { ...trustIntent, trust: [`SPAM:${third}`] },
+    { enables: [USDC] },
+  ],
+  ["setup trust of the asset the setup needs", withFee(tx(sponsoredTrust(USDC_ASSET)), 0), sponsoredTrustIntent, { ...SETUP, enables: [USDC] }],
+  ["activation of an asset the setup doesn't need", tx(activateOps(), { source: sponsor }), activateIntent, { enables: [] }],
 
   // Destinations and memos (§5.2).
   ["payment to another destination", tx([pay("5", third)]), payIntent("50000000")],

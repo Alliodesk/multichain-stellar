@@ -57,6 +57,8 @@ private struct VerifierVector: Decodable {
     let runtime: [String: String]?
     let now: Double
     let step: Step?
+    /// The assets a changeTrust may enable (`TxVerifier.enables`); nil binds nothing.
+    let enables: [String]?
     let expect: Expect
     let decoded: Decoded
 
@@ -91,7 +93,8 @@ private struct VerifierVector: Decodable {
     }
 
     func verifier(withV2: Bool = true) throws -> TxVerifier {
-        TxVerifier(user: user, pinned: try pinned(withV2: withV2), verifiedLaunchTokens: Set(launchTokens), runtimeContracts: runtime ?? [:], now: { Date(timeIntervalSince1970: now) })
+        TxVerifier(user: user, pinned: try pinned(withV2: withV2), verifiedLaunchTokens: Set(launchTokens), runtimeContracts: runtime ?? [:],
+                   enables: enables.map(Set.init), now: { Date(timeIntervalSince1970: now) })
     }
 }
 

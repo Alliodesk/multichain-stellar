@@ -459,12 +459,17 @@ public final class LiteStore {
                            summary: .disperse(total: total, code: code, count: payouts.count, decimals: list.decimals))
     }
 
-    /// Enables `asset` (a trustline): it holds one base reserve of the user's own XLM while enabled.
+    /// Enables `asset` (a trustline: the registry's id or `CODE:ISSUER`): it holds one base reserve of the user's own XLM
+    /// while enabled. The plan may enable that asset and no other (`PlanBindings.enabling`).
     public func enablePlan(asset: String) async throws -> PreparedAction {
+        let code = code(asset)
+        guard case .classic? = spendAsset(id: asset), let contract = spendAsset(id: asset)?.key(network: env.pinned.network)?.contract else {
+            throw PlanRunner.Failure.refused(step: tr("Enable \(code)"), reason: "the asset can't be checked")
+        }
         try await ensureSession()
         let plan = try await api.enable(asset: asset)
-        let code = code(asset)
-        return try prepare(plan, limits: [:], title: tr("Enable \(code)"), section: .account, reference: "stellar:home", summary: .enable(code: code))
+        return try prepare(plan, limits: [:], bindings: PlanBindings(enabling: [contract]), title: tr("Enable \(code)"), section: .account,
+                           reference: "stellar:home", summary: .enable(code: code))
     }
 
     /// A deposit to an Earn market, or a withdrawal from it; with `all`, a withdrawal of the whole position, with what it

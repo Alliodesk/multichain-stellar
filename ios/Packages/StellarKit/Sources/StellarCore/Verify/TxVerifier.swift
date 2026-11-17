@@ -144,7 +144,8 @@ extension OperationBody {
 /// contracts (and verified launch tokens), only the functions the intent names, each bound by its call rule; Soroban
 /// auth only through the source account, of the call itself only, with nothing beneath it but spends of the user's own
 /// tokens; a positive minimum wherever a trade encodes one; restores only as their own intent, of the app's own data;
-/// and the user's total outflow per asset never above what the intent declares.
+/// a trustline only for an asset the user's action needs (`enables`); and the user's total outflow per asset never
+/// above what the intent declares.
 ///
 /// Contracts v2 (docs/DESIGN-stellar-contracts-v2.md §20.4): the live generation's contracts are pinned by role, and
 /// the ones it creates at runtime (launch tokens) are allowed only by their pinned WASM hash. A call to launchpad-v2 or
@@ -166,6 +167,11 @@ public struct TxVerifier {
     /// Contracts v2 created at runtime, each with the WASM hash (hex) the chain says it runs, as LiteClient read them.
     /// One counts as pinned only when that hash is one of `pinned.runtimeWasmHashes`.
     public var runtimeContracts: [String: String]
+    /// The assets a changeTrust may enable, by contract id (`AssetContract.id`), as the phone's own form implies them
+    /// (`PlanBindings.enables`): a swap's bought token, an Earn withdrawal's asset, the token the user chose to enable;
+    /// none for a send. A trustline holds the user's reserve and costs a fee, so a step may not enable one the action
+    /// doesn't need, whatever its intent declares. Nil binds nothing.
+    public var enables: Set<String>?
     public var now: () -> Date
 
     /// The token-spend functions (SEP-41 and the SAC), with the position of the account the tokens leave, of the
@@ -212,18 +218,22 @@ public struct TxVerifier {
     static let sorobanAlone = "A contract call must be the transaction's only operation."
     /// A restore step that does anything but bring archived data back (a trustline would hold the user's reserve).
     static let restoreOnly = "A restore may only bring back archived data."
+    /// A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee.
+    static let trustNotNeeded = "The transaction enables a token this action doesn't need."
 
     public init(
         user: String,
         pinned: PinnedContracts,
         verifiedLaunchTokens: Set<String> = [],
         runtimeContracts: [String: String] = [:],
+        enables: Set<String>? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.user = user
         self.pinned = pinned
         self.verifiedLaunchTokens = verifiedLaunchTokens
         self.runtimeContracts = runtimeContracts
+        self.enables = enables
         self.now = now
     }
 
@@ -285,6 +295,7 @@ public struct TxVerifier {
                 guard let want = try Self.minimum(intent, for: sac(destAsset)), destMin >= want else { throw fail(Self.belowMinimum) }
             case let .changeTrust(asset, limit):
                 guard (intent.trust ?? []).contains(asset.spec) else { throw fail("Unexpected trustline \(asset.spec).") }
+                if let enables, try !enables.contains(sac(asset)) { throw fail(Self.trustNotNeeded) }
                 guard limit > 0 else { throw fail("The transaction removes a trustline.") }
             case let .beginSponsoringFutureReserves(sponsored):
                 guard sponsored == user, opSource == sponsor else { throw fail("Unexpected sponsorship.") }

@@ -23,6 +23,9 @@ final class PlanRunnerTests: XCTestCase {
     /// What the user typed for `send`: the friend's address, no memo.
     private var toFriend: PlanBindings { PlanBindings(destination: .confirmed(to: friend, memo: nil)) }
 
+    /// The account's setup: its trustline is DyorHQ's, so which asset it enables is unbound (`PlanBindings.enabling`).
+    private var setup: PlanBindings { PlanBindings(enabling: [PlanBindings.anyAsset]) }
+
     private func runner(_ backend: FakePlanBackend) -> PlanRunner {
         PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
     }
@@ -130,7 +133,7 @@ final class PlanRunnerTests: XCTestCase {
         let rebuilt = TestPlan.step("s1", "Enable USDC", xdr: sandwich, intent: intent, feePayer: "sponsor", sponsorReason: "setup")
         let backend = FakePlanBackend(plan: plan, builds: ["s1": rebuilt])
         let signed = SignCount()
-        try await runner(backend).run(plan, limits: [:], fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
+        try await runner(backend).run(plan, limits: [:], bindings: setup, fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
         XCTAssertEqual(signed.value, 1)
     }
 
@@ -168,10 +171,57 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertTrue(fees.paidByDyorHQ)
         let backend = FakePlanBackend(plan: plan)
         let signed = SignCount()
-        try await runner(backend).run(plan, limits: [:], fees: fees, signer: signer(signed))
+        try await runner(backend).run(plan, limits: [:], bindings: setup, fees: fees, signer: signer(signed))
         XCTAssertEqual(signed.value, 1)
         let submitted = await backend.submitted
         XCTAssertEqual(submitted.count, 1)
+    }
+
+    // MARK: - What a plan may enable
+
+    private var usdcIssuer: String { try! StellarSigner(seed: [UInt8](repeating: 3, count: 32)).address }
+    private var usdc: String { AssetContract.id(.credit(code: "USDC", issuer: usdcIssuer), network: .testnet) }
+
+    /// A user-paid Enable of `code` (issued by the USDC issuer), as a server would add one.
+    private func enable(_ code: String = "USDC") -> PlanStep {
+        let xdr = TestTransaction.envelope(source: user.address, fee: 100, ops: [.changeTrust(code: code, issuer: usdcIssuer)])
+        let intent = Intent(kind: "trust", summary: "", spend: [:], ops: ["changeTrust"], trust: ["\(code):\(usdcIssuer)"])
+        return TestPlan.step("s0", "Enable \(code)", xdr: xdr, intent: intent, feePayer: "user")
+    }
+
+    func testASendCarryingAnEnableTheServerAddedIsRefused() async throws {
+        let pay = send(10_000_000, fee: 100)
+        let plan = TestPlan.view([enable(), TestPlan.step("s1", "Send", xdr: pay.xdr, intent: pay.intent)])
+        let signed = SignCount()
+        do {
+            try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [xlm: 10_000_000], bindings: toFriend, signer: signer(signed))
+            XCTFail("a send enabled a token")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: "Enable USDC", reason: "The transaction enables a token this action doesn't need."))
+        }
+        XCTAssertEqual(signed.value, 0, "nothing signed: the reserve and the fee stay the user's")
+    }
+
+    func testAnEnableSignsOnlyForTheTokenTheUserChose() async throws {
+        let plan = TestPlan.view([enable()])
+        let signed = SignCount()
+        try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [:], bindings: PlanBindings(enabling: [usdc]), signer: signer(signed))
+        XCTAssertEqual(signed.value, 1)
+
+        let other = TestPlan.view([enable("EURC")])
+        do {
+            try await runner(FakePlanBackend(plan: other)).run(other, limits: [:], bindings: PlanBindings(enabling: [usdc]), signer: signer(signed))
+            XCTFail("enabled another token than the one chosen")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: "Enable EURC", reason: "The transaction enables a token this action doesn't need."))
+        }
+        XCTAssertEqual(signed.value, 1)
+    }
+
+    func testATradeMayEnableOnlyTheTokenItReceives() {
+        XCTAssertEqual(PlanBindings(minimums: [usdc: 1]).enables, [usdc])
+        XCTAssertEqual(PlanBindings(minimums: [PlanBindings.anyAsset: 1]).enables, [], "a new coin's first buy is a contract token")
+        XCTAssertNil(setup.enables, "only the setup is unbound")
     }
 
     func testRefusesAStepConfirmedAsPaidByDyorHQThatNoLongerIs() async throws {

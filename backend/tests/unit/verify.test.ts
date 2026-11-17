@@ -51,6 +51,8 @@ interface Vector {
   runtime: Record<string, string>;
   now: number;
   step?: { feePayer: string | null; sponsorReason: string | null };
+  /** The assets a changeTrust may enable (PlanBindings.enables); null binds nothing. */
+  enables?: string[] | null;
   expect: { ok: boolean; reason?: string; outflow?: Record<string, string>; step?: { ok: boolean; payer?: string; reason?: string } };
 }
 
@@ -73,6 +75,7 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     v2: v.v2 ? v2Pins(v.v2, BigInt(v.v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: v.runtime,
     disperse: v.disperse,
+    enables: v.enables ? new Set(v.enables) : null,
     ...change,
   };
   let verdict: Vector["expect"];

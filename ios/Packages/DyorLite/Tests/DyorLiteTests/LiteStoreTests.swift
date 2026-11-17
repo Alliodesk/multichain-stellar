@@ -194,6 +194,21 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(action.spends, ["XLM"], "what a shortfall on the network names")
     }
 
+    /// What a plan may enable is the phone's, not the server's (TxVerifier.enables): a swap the token it buys, Add token
+    /// the token tapped, a send nothing at all.
+    func testEachActionBindsWhatItMayEnable() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(tally: tally))
+        let swap = try await swapAction(store)
+        XCTAssertEqual(swap.bindings.minimums.count, 1)
+        XCTAssertEqual(swap.bindings.enables, Set(swap.bindings.minimums.keys), "only the token bought")
+        let usdc = try XCTUnwrap(LiteStore.assetContract(FakeLite.circleUSDC, network: .testnet))
+        let enable = try await store.enablePlan(asset: FakeLite.circleUSDC)
+        XCTAssertEqual(enable.bindings.enables, [usdc], "only the token the user chose")
+        XCTAssertEqual(PlanBindings(destination: .confirmed(to: TestAccount.passkeyAddress, memo: nil)).enables, [], "a send enables nothing")
+        XCTAssertEqual(PlanBindings.none.enables, [], "nor does anything that doesn't say")
+        XCTAssertNil(PlanBindings(enabling: [PlanBindings.anyAsset]).enables, "the setup alone binds nothing")
+    }
+
     /// Reviewer: the phone filed a swap of any contract outside the registry under Launch while the server files it as
     /// a swap. A swap is a launch's only when one side is a coin the store
     /// read as a launch's, as the server's launches list decides.

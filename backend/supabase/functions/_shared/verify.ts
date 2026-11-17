@@ -119,6 +119,11 @@ export interface VerifyContext {
   /** The pinned Disperse contract; the network's (env.network.contracts.disperse) when absent, null where there is
    *  none. A call to it is judged by Disperse's own rule. */
   disperse?: string | null;
+  /** The assets a changeTrust may enable, by contract id, as the phone's own form implies them (PlanBindings.enables):
+   *  a swap's bought token, an Earn withdrawal's asset, the token the user chose to enable; none for a send. A trustline
+   *  holds the user's reserve and costs a fee, so a step may not enable one the action doesn't need. Absent or null
+   *  binds nothing (the server's own check of what it built from the request). */
+  enables?: Set<string> | null;
 }
 
 /** The token-spend functions (SEP-41 and the SAC), with the position of the account the tokens leave, of the amount,
@@ -170,6 +175,8 @@ const PAYOUT_LOST = "a payout goes to the token or to Disperse itself, where it 
 const SOROBAN_ALONE = "a contract call must be the transaction's only operation";
 /** A restore step that does anything but bring archived data back (a trustline would hold the user's reserve). */
 const RESTORE_ONLY = "a restore may only bring back archived data";
+/** A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee. */
+const TRUST_NOT_NEEDED = "the transaction enables a token this action doesn't need";
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 
 // Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs,
@@ -859,6 +866,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
         const line = op.line as Asset;
         const spec = line.isNative() ? "native" : `${line.getCode()}:${line.getIssuer()}`;
         if (!(intent.trust ?? []).includes(spec)) fail(`unexpected trustline ${spec}`);
+        if (ctx.enables && !ctx.enables.has(assetId(line, ctx.passphrase))) fail(TRUST_NOT_NEEDED);
         // A limit of 0 removes the trustline; a negative one is malformed. Swift refuses both alike (limit > 0).
         if (stroops(op.limit) <= 0n) fail("the transaction removes a trustline");
         break;

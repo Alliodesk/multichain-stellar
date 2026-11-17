@@ -71,6 +71,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -162,6 +163,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends more than this action declares (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC)"
@@ -251,6 +253,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "contract CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526 is not on the allowlist"
@@ -340,6 +343,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "call swap_exact_tokens_for_tokens is not part of this action"
@@ -429,6 +433,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction needs a signature from another address"
@@ -518,6 +523,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends an asset this action doesn't declare (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC)"
@@ -607,6 +613,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction is not from your account"
@@ -696,6 +703,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction is not from your account"
@@ -785,6 +793,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction has no short expiry"
@@ -866,6 +875,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "operation setOptions is not part of this action"
@@ -950,6 +960,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -1036,6 +1047,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends more than this action declares (CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC)"
@@ -1120,6 +1132,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "an operation runs from a third account"
@@ -1206,6 +1219,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -1294,6 +1308,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -1380,6 +1395,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "swap output goes to another account"
@@ -1464,6 +1480,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -1550,6 +1567,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -1634,6 +1652,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -1720,6 +1739,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the inclusion fee is above the limit"
@@ -1804,6 +1824,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -1896,6 +1917,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -1987,6 +2009,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the network fee is above the limit"
@@ -2076,6 +2099,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the inclusion fee is above the limit"
@@ -2165,6 +2189,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the resource fee is out of range"
@@ -2256,6 +2281,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "setup"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {},
@@ -2350,6 +2376,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "unexpected account creation"
@@ -2443,6 +2470,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "setup"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {},
@@ -2539,6 +2567,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "setup"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {},
@@ -2631,6 +2660,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the sponsor appears outside an account setup or a trustline"
@@ -2719,6 +2749,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the sponsor account runs an unexpected operation"
@@ -2807,6 +2838,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "unexpected sponsorship"
@@ -2894,6 +2926,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the sponsor account runs an unexpected operation"
@@ -2983,6 +3016,7 @@
    "feePayer": "user",
    "sponsorReason": null
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {},
@@ -3071,6 +3105,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "unexpected trustline EVIL:GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57"
@@ -3155,6 +3190,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction removes a trustline"
@@ -3239,6 +3275,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction removes a trustline"
@@ -3254,6 +3291,550 @@
    "resourceFee": null,
    "memo": null,
    "to": null
+  }
+ },
+ {
+  "name": "trust of the asset the action needs",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAGQAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAAAAAAAAA==",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "changeTrust"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "user",
+   "sponsorReason": null
+  },
+  "enables": [
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  ],
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": true,
+    "payer": "user"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 100,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "changeTrust"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "trust of another asset than the action needs",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAGQAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAAAAAAAAA==",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "changeTrust"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": [
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+  ],
+  "expect": {
+   "ok": false,
+   "reason": "the transaction enables a token this action doesn't need"
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 100,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "changeTrust"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "trust in an action that needs none",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAGQAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAAAAAAAAA==",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "changeTrust"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": [],
+  "expect": {
+   "ok": false,
+   "reason": "the transaction enables a token this action doesn't need"
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 100,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "changeTrust"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "trust the intent declares but the action doesn't need",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAGQAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAABgAAAAFTUEFNAAAAAP0XJDhaoMdbZPt4zWAvodmR/ev3axPFjtcC6sg16fYYf/////////8AAAAAAAAAAA==",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "changeTrust"
+   ],
+   "trust": [
+    "SPAM:GD6ROJBYLKQMOW3E7N4M2YBPUHMZD7PL65VRHRMO24BOVSBV5H3BQRSL"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": [
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  ],
+  "expect": {
+   "ok": false,
+   "reason": "the transaction enables a token this action doesn't need"
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 100,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "changeTrust"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "setup trust of the asset the setup needs",
+  "envelope": "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAMAAAABAAAAAOpKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsAAAAEAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAAGAAAAAVVTREMAAAAAQj59BfLsr7/sGSshWj8b6WrtuNjnAlSr40E+AgfeVrJ//////////wAAAAEAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAARAAAAAAAAAAA=",
+  "intent": {
+   "kind": "trust",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "step": {
+   "feePayer": "sponsor",
+   "sponsorReason": "setup"
+  },
+  "enables": [
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+  ],
+  "expect": {
+   "ok": true,
+   "outflow": {},
+   "step": {
+    "ok": true,
+    "payer": "setup"
+   }
+  },
+  "decoded": {
+   "source": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+   "fee": 0,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": null
+  }
+ },
+ {
+  "name": "activation of an asset the setup doesn't need",
+  "envelope": "AAAAAgAAAADqSmxj4pxSCr71UHsTLsX5lUd2rr6+e5JCHuppFEbSLAAAAZAAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAQAAAAAAAAAAAAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAAAAAAAAAAAAAAAABAAAAAA43JoMKC2DLX1LIRM/81O7WXrpcFV6JsmQRVick5x5UQAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAEQAAAAAAAAAA",
+  "intent": {
+   "kind": "activate",
+   "summary": "",
+   "spend": {},
+   "ops": [
+    "createAccount",
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "trust": [
+    "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+   ]
+  },
+  "user": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6",
+  "sponsor": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+  "allowed": [
+   "CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I",
+   "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+   "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+   "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+   "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+   "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD",
+   "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
+   "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF",
+   "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
+   "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+   "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+  ],
+  "launchTokens": [],
+  "launchTokenWasmHash": "c79168394a6da65b58201c3e73587197e3b6f3157b06fcb1b784a1b6f8c84a2c",
+  "monadDomain": 15,
+  "feePolicy": {
+   "maxFee": "30000000",
+   "maxInclusionPerOp": "200000"
+  },
+  "v2": {
+   "contracts": {
+    "launchpadV2": "CBAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUDN7R",
+    "lpLocker": "CBBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUGQ2DINBUHSPU",
+    "execSoroswap": "CBCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEIRCEJ5HZ",
+    "execAquarius": null,
+    "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O"
+   },
+   "runtimeWasmHashes": {
+    "launchTokenV2": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+   },
+   "durations": {
+    "launch": {
+     "grace": 3600,
+     "fallback_delay": 3600,
+     "rescue_admin": 604800,
+     "rescue_public": 2592000,
+     "locked_fallback": 86400,
+     "takeover_delay": 259200,
+     "takeover_window": 259200,
+     "timelock": 172800,
+     "timelock_window": 604800,
+     "harvest_interval": 3600
+    }
+   },
+   "maxLaunchFeeStroops": "100000000"
+  },
+  "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
+  "runtime": {},
+  "now": 1800000000,
+  "enables": [],
+  "expect": {
+   "ok": false,
+   "reason": "the transaction enables a token this action doesn't need"
+  },
+  "decoded": {
+   "source": "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57",
+   "fee": 400,
+   "seq": "42",
+   "maxTime": 1800000300,
+   "ops": [
+    "createAccount",
+    "beginSponsoringFutureReserves",
+    "changeTrust",
+    "endSponsoringFutureReserves"
+   ],
+   "resourceFee": null,
+   "memo": null,
+   "to": "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
   }
  },
  {
@@ -3323,6 +3904,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -3406,6 +3988,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -3490,6 +4073,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -3578,6 +4162,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -3671,6 +4256,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -3764,6 +4350,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -3857,6 +4444,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the memo is not the one you confirmed"
@@ -3948,6 +4536,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the memo is not the one you confirmed"
@@ -4035,6 +4624,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the memo is not the one you confirmed"
@@ -4126,6 +4716,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the memo is not the one you confirmed"
@@ -4213,6 +4804,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -4302,6 +4894,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -4391,6 +4984,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -4480,6 +5074,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -4566,6 +5161,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -4657,6 +5253,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -4746,6 +5343,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "swap output goes to another account"
@@ -4835,6 +5433,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -4924,6 +5523,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -5012,6 +5612,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -5101,6 +5702,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -5192,6 +5794,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -5281,6 +5884,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -5370,6 +5974,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -5461,6 +6066,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -5550,6 +6156,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -5639,6 +6246,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -5730,6 +6338,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -5788,6 +6397,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -5872,6 +6482,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "this generation no longer takes new launches"
@@ -5956,6 +6567,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -6040,6 +6652,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -6129,6 +6742,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -6215,6 +6829,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -6303,6 +6918,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -6390,6 +7006,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -6479,6 +7096,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -6566,6 +7184,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the bridge sends to another network"
@@ -6652,6 +7271,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -6740,6 +7360,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the allowance is for a contract outside the allowlist"
@@ -6824,6 +7445,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "function add_liquidity is not on the allowlist"
@@ -6885,6 +7507,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -6946,6 +7569,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -7033,6 +7657,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "call ﻿transfer is not part of this action"
@@ -7116,6 +7741,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -7197,6 +7823,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the restore touches data outside the allowlist"
@@ -7278,6 +7905,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the restore touches data outside the allowlist"
@@ -7359,6 +7987,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "restoring archived data is only allowed as its own action"
@@ -7443,6 +8072,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a restore may only bring back archived data"
@@ -7528,6 +8158,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a contract call must be the transaction's only operation"
@@ -7622,6 +8253,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a contract call must be the transaction's only operation"
@@ -7712,6 +8344,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -7802,6 +8435,7 @@
    "feePayer": "user",
    "sponsorReason": null
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -7901,6 +8535,7 @@
    "feePayer": "user",
    "sponsorReason": null
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -7995,6 +8630,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8089,6 +8725,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8183,6 +8820,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8282,6 +8920,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8381,6 +9020,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8480,6 +9120,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8579,6 +9220,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "starter_swap"
   },
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the resource fee is out of range",
@@ -8671,6 +9313,7 @@
    "feePayer": "user",
    "sponsorReason": null
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8770,6 +9413,7 @@
    "feePayer": "user",
    "sponsorReason": null
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -8864,6 +9508,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "setup"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {},
@@ -8956,6 +9601,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "setup"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -9050,6 +9696,7 @@
    "feePayer": "sponsor",
    "sponsorReason": "setup"
   },
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -9142,6 +9789,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends more than this action declares (CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)"
@@ -9228,6 +9876,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -9319,6 +9968,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call that is not a spend of your tokens"
@@ -9408,6 +10058,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call that is not a spend of your tokens"
@@ -9497,6 +10148,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -9588,6 +10240,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -9677,6 +10330,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call that is not a spend of your tokens"
@@ -9766,6 +10420,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call that is not a spend of your tokens"
@@ -9852,6 +10507,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call that is not a spend of your tokens"
@@ -9941,6 +10597,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the swap route goes through a token this app doesn't list"
@@ -10030,6 +10687,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -10121,6 +10779,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -10212,6 +10871,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the swap route goes through a token this app doesn't list"
@@ -10301,6 +10961,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -10392,6 +11053,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the swap route goes through a token this app doesn't list"
@@ -10481,6 +11143,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -10572,6 +11235,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction sets no minimum received"
@@ -10661,6 +11325,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction sets no minimum received"
@@ -10750,6 +11415,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction sets no minimum received"
@@ -10839,6 +11505,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction sets no minimum received"
@@ -10922,6 +11589,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -11014,6 +11682,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -11111,6 +11780,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -11205,6 +11875,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch fee goes to another address than the launchpad"
@@ -11297,6 +11968,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch fee goes to another address than the launchpad"
@@ -11389,6 +12061,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch fee is not the one in the terms"
@@ -11481,6 +12154,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch fee is not the one in the terms"
@@ -11573,6 +12247,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch fee is above the limit"
@@ -11665,6 +12340,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms name a venue this app doesn't pin"
@@ -11757,6 +12433,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms name a venue this app doesn't pin"
@@ -11849,6 +12526,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms name a venue this app doesn't pin"
@@ -11941,6 +12619,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms are not the ones this app pins"
@@ -12033,6 +12712,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms are not the ones this app pins"
@@ -12125,6 +12805,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms are not the ones this app pins"
@@ -12217,6 +12898,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch terms are not the ones this app pins"
@@ -12309,6 +12991,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -12401,6 +13084,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the ticker is not 2 to 10 letters or digits"
@@ -12496,6 +13180,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the minimum received is lower than quoted"
@@ -12591,6 +13276,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -12675,6 +13361,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -12767,6 +13454,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the creator fees go to another address than the one you confirmed"
@@ -12859,6 +13547,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -12954,6 +13643,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -13049,6 +13739,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the creator fees go to another address than the one you confirmed"
@@ -13142,6 +13833,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the creator fees go to another address than the one you confirmed"
@@ -13234,6 +13926,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the creator fees go to another address than the one you confirmed"
@@ -13326,6 +14019,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch settings are not the ones shown"
@@ -13418,6 +14112,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -13512,6 +14207,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch settings are not the ones shown"
@@ -13604,6 +14300,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch settings are not the ones shown"
@@ -13696,6 +14393,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the launch settings are not the ones shown"
@@ -13782,6 +14480,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the creator fees go to another address than the one you confirmed"
@@ -13877,6 +14576,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction sets no minimum received"
@@ -13969,6 +14669,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call that is not a spend of your tokens"
@@ -14058,6 +14759,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -14144,6 +14846,7 @@
    "CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -14233,6 +14936,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -14321,6 +15025,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -14409,6 +15114,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -14495,6 +15201,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends more than this action declares (CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6)"
@@ -14579,6 +15286,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -14663,6 +15371,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -14747,6 +15456,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -14831,6 +15541,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -14915,6 +15626,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -14999,6 +15711,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -15083,6 +15796,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a call anyone may make carries your authorization"
@@ -15167,6 +15881,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -15251,6 +15966,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a call anyone may make carries your authorization"
@@ -15335,6 +16051,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -15419,6 +16136,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -15505,6 +16223,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a claim must not spend anything"
@@ -15589,6 +16308,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a call anyone may make carries your authorization"
@@ -15675,6 +16395,7 @@
    "CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -15761,6 +16482,7 @@
    "CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -15849,6 +16571,7 @@
    "CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a claim must not spend anything"
@@ -15935,6 +16658,7 @@
    "CBFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWMPB": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "contract CBFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWMPB is not on the allowlist"
@@ -16019,6 +16743,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "contract CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6 is not on the allowlist"
@@ -16104,6 +16829,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -16189,6 +16915,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the destination is not the one you confirmed"
@@ -16273,6 +17000,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -16357,6 +17085,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -16440,6 +17169,7 @@
    "CBDUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUOR2HI5DUONP6": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {}
@@ -16523,6 +17253,7 @@
    "CBFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWMPB": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the restore touches data outside the allowlist"
@@ -16606,6 +17337,7 @@
    "CBFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWS2LJNFUWMPB": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
   },
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the restore touches data outside the allowlist"
@@ -16706,6 +17438,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -16808,6 +17541,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -16910,6 +17644,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -17200,6 +17935,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -17298,6 +18034,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -17400,6 +18137,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {
@@ -17502,6 +18240,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call acts for another account"
@@ -17602,6 +18341,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -17689,6 +18429,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -17781,6 +18522,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -17873,6 +18615,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -17965,6 +18708,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -18057,6 +18801,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -18149,6 +18894,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -18241,6 +18987,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the call's arguments are not as expected"
@@ -18337,6 +19084,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a payout goes to the token or to Disperse itself, where it would be lost"
@@ -18433,6 +19181,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "a payout goes to the token or to Disperse itself, where it would be lost"
@@ -18533,6 +19282,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -18633,6 +19383,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -18733,6 +19484,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -18833,6 +19585,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -18933,6 +19686,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -19019,6 +19773,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -19119,6 +19874,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the payouts are not the ones you confirmed"
@@ -19219,6 +19975,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19319,6 +20076,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19420,6 +20178,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19520,6 +20279,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19620,6 +20380,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19720,6 +20481,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19820,6 +20582,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -19920,6 +20683,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -20020,6 +20784,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -20120,6 +20885,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -20220,6 +20986,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction doesn't authorize exactly one transfer per payout"
@@ -20320,6 +21087,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction asks you to authorize a call other than this one"
@@ -20420,6 +21188,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction needs a signature from another address"
@@ -20520,6 +21289,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends more than this action declares (CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)"
@@ -20620,6 +21390,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends an asset this action doesn't declare (CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)"
@@ -20716,6 +21487,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends more than this action declares (CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)"
@@ -20812,6 +21584,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "the transaction spends an asset this action doesn't declare (CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA)"
@@ -20912,6 +21685,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "contract CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526 is not on the allowlist"
@@ -21012,6 +21786,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "function disperse is not on the allowlist"
@@ -21112,6 +21887,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "function transfer is not on the allowlist"
@@ -21212,6 +21988,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "call disperse is not part of this action"
@@ -21311,6 +22088,7 @@
   "disperse": null,
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "contract CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O is not on the allowlist"
@@ -21411,6 +22189,7 @@
   "disperse": null,
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": false,
    "reason": "function disperse is not on the allowlist"
@@ -21485,6 +22264,7 @@
   "disperse": "CBGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU2TKNJVGU3M7O",
   "runtime": {},
   "now": 1800000000,
+  "enables": null,
   "expect": {
    "ok": true,
    "outflow": {

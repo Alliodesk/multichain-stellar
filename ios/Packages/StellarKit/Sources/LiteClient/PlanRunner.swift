@@ -75,15 +75,30 @@ public struct PlanBindings: Equatable, Sendable {
     /// generation's launch binds none of these settings, so showing them would prove nothing.
     public var shown: [String: [String: StellarJSON]]
 
+    /// What a step may enable besides what `minimums` names (a changeTrust holds the user's reserve and costs a fee): the
+    /// asset contracts the action is about, such as the token the user chose to enable. `anyAsset` binds nothing, and is
+    /// for the account's setup alone, whose trustline the phone has checked is DyorHQ's (its reserve sponsored, its fee
+    /// 0: the setup's confirmed fees).
+    public var enabling: Set<String>
+
+    /// The asset contracts a step may enable (`TxVerifier.enables`): what the user's form receives (`minimums`: a swap's
+    /// bought token, an Earn withdrawal's asset) and `enabling`. Nothing else, so a send enables nothing and a swap only
+    /// the token it buys. Nil binds nothing (`enabling` holds `anyAsset`).
+    public var enables: Set<String>? {
+        enabling.contains(Self.anyAsset) ? nil : Set(minimums.keys).subtracting([Self.anyAsset]).union(enabling)
+    }
+
     /// The pinned contract (by role) a step matching a `shown` entry must call, by the entry's key.
     public static let shownContracts: [String: String] = [
         "launch_create": "launchpadV2", "launch": "launchpadV2",
     ]
 
-    public init(minimums: [String: Int64] = [:], destination: Destination = .own, shown: [String: [String: StellarJSON]] = [:]) {
+    public init(minimums: [String: Int64] = [:], destination: Destination = .own, shown: [String: [String: StellarJSON]] = [:],
+                enabling: Set<String> = []) {
         self.minimums = minimums
         self.destination = destination
         self.shown = shown
+        self.enabling = enabling
     }
 
     /// No minimums, nothing sent anywhere but to the user.
@@ -362,6 +377,8 @@ public struct PlanRunner: Sendable {
             let runtime = Self.runtimeContracts(try await inspector.wasmHashes(among: candidates, pinned: pinned), pinned: pinned)
             verifier.verifiedLaunchTokens = runtime.launchTokens
             verifier.runtimeContracts = runtime.v2
+            // A trustline only for an asset the user's own form needs (a send's: none).
+            verifier.enables = bindings.enables
             let outflow: [String: Int64]
             do {
                 outflow = try verifier.verify(envelope, intent: intent)

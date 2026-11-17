@@ -139,7 +139,8 @@ step: an action is one tap, and a plan of one or two transactions is approved on
 | Limits (`lite.reserve_sponsorship`) | Kinds `activate` and `starter`: once per address, per-IP and daily counts, and the sponsor's daily ceiling. The `fee` kind and its per-address daily limits are gone (migration 16) |
 | `assertPlanAffordable`, Max | Count the fees and new reserves with the amount. Max on XLM keeps a fee buffer (`XLMReserve.maxSend`: the fee estimate × 5/4, plus any new reserves). Short of XLM for the fee: `409 not_enough_xlm_for_fee` before anything is signed |
 | No XLM yet | Testnet: the setup's Friendbot claim. Mainnet: the one starter swap, offered by the first-funding card; `LITE_STARTER_SWAP=1` rehearses it on testnet |
-| Approval | One Face ID per action: the key is unlocked for one plan and released when the plan ends, with nothing kept between actions (§2.1) |
+| Trustlines | A trustline holds the user's reserve and costs a fee, so a step may enable only an asset the phone's own form implies: the token a swap buys, an Earn withdrawal's asset, the token chosen in Add token; a send enables nothing (`PlanBindings.enabling`, `TxVerifier.enables`, `verify.ts` `enables`, shared vectors). The setup's trustline is DyorHQ's and unbound |
+| Approval | One Face ID per action, for every account whatever App Lock says (App Lock governs opening the app): `PlanApproval` signs each step of one plan once and lets the key go at the last signature, with nothing kept between actions (§2.1). A phone with no passcode signs on the user's Confirm, and `approvalAuthenticates` tells the screens to show the review |
 | Confirmation | Shown only when something is unusual: a high price impact, an unverified or look-alike token, an amount above a limit |
 
 - **What the sponsor pays** is bounded: only setup and starter steps of plans this server built for a signed-in
