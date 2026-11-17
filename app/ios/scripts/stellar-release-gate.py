@@ -13,14 +13,18 @@ tree     project.yml's Release settings: LITE_API_URL is the hosted function (ht
          STELLAR_QA_PINS; no testnet-qa pins file (PinnedContracts+TestnetQA.swift) in the tree; scripts/dev/
          check-strings.py --enforce; StellarKit's and DyorLite's `swift test` (StellarKit's include the shared verifier
          vectors, Vectors/verifier.json).
-built    Internal/check-lite-strings.py --enforce on the build's .stringsdata (an archive's included), and the app's
-         Info.plist as `plist` checks it.
+built    Internal/check-lite-strings.py --enforce on the build's .stringsdata (an archive's included), the app's
+         Info.plist as `plist` checks it, and the signed app's entitlements its sign-in doors need: Sign in with Apple,
+         and the passkey domain (webcredentials:accounts.dyorhq.fun).
 settings what only the build knows (scripts/testflight.sh and Xcode Cloud can't see a command-line override): the
          configuration is Release, SWIFT_ACTIVE_COMPILATION_CONDITIONS has no STELLAR_QA_PINS, LITE_API_URL is the hosted
          function and DYOR_DEBUG_LITE_PINNED is empty or "testnet".
 plist    the Info.plist that ships: no App Transport Security exception (NSAllowsLocalNetworking, which the Debug build's
          script adds, or any arbitrary-loads key or exception domain), LITE_API_URL the hosted function, LITE_MEDIA_BASE
-         https, LitePinned empty or "testnet".
+         https, LitePinned empty or "testnet", and every sign-in door on: PrivyAppID and PrivyClientID set (Apple, Google
+         and email), SocialLoginsEnabled and PasskeysEnabled YES. Each door shows only where the build carries its
+         setting (AppConfig.swift), so an archive made from a checkout whose Secrets.xcconfig lacks one would quietly
+         ship without it; the owner decided every TestFlight build offers every way in (2026-11-17).
 
 It needs no network: nothing here calls a server. The one exception is SwiftPM's: `swift test` uses StellarKit's single
 dependency (swift-crypto) at the version Package.resolved pins, from the package's own .build or SwiftPM's cache, and
@@ -44,6 +48,10 @@ QA_CONDITION = "STELLAR_QA_PINS"
 PINNED_OK = ("", "testnet")
 ATS_EXCEPTIONS = ("NSAllowsLocalNetworking", "NSAllowsArbitraryLoads", "NSAllowsArbitraryLoadsInWebContent",
                   "NSAllowsArbitraryLoadsForMedia", "NSExceptionDomains")
+# AppConfig.swift's reading of a YES/NO key.
+TRUE_VALUES = ("yes", "true", "1")
+# Passkey accounts' rpId (Mera.relyingParty in DyorKit, project.yml's entitlements): without it no passkey works.
+PASSKEY_DOMAIN = "webcredentials:accounts.dyorhq.fun"
 
 refusals = []
 
@@ -264,6 +272,68 @@ def check_plist(path):
         refuse(f"the Info.plist's LitePinned is {pinned!r}, not empty or 'testnet'")
     say(f"Info.plist: no App Transport Security exception, LITE_API_URL {api}, LitePinned {pinned!r}, "
         f"build {info.get('CFBundleShortVersionString')} ({info.get('CFBundleVersion')})")
+    check_doors(info)
+
+
+def info_string(info, key):
+    """An Info.plist key as AppConfig.swift reads it: trimmed, and an unset xcconfig variable ("$(NAME)") as empty."""
+    raw = info.get(key, "")
+    raw = raw.strip() if isinstance(raw, str) else ""
+    return "" if raw.startswith("$(") else raw
+
+
+def check_doors(info):
+    """Every sign-in door is on in the Info.plist that ships, as AppConfig.swift reads it. Prints which doors are on,
+    never a value."""
+    privy = bool(info_string(info, "PrivyAppID")) and bool(info_string(info, "PrivyClientID"))
+    social = info_string(info, "SocialLoginsEnabled").lower() in TRUE_VALUES
+    passkeys = info_string(info, "PasskeysEnabled").lower() in TRUE_VALUES
+    if not privy:
+        refuse("the Info.plist has no PrivyAppID or no PrivyClientID (PRIVY_APP_ID and PRIVY_CLIENT_ID in "
+               "Secrets.xcconfig): Apple, Google and email sign-in would be missing")
+    if not social:
+        refuse("the Info.plist's SocialLoginsEnabled isn't YES (SOCIAL_LOGINS_ENABLED=YES in Secrets.xcconfig): Apple "
+               "and Google sign-in would be missing")
+    if not passkeys:
+        refuse("the Info.plist's PasskeysEnabled isn't YES (PASSKEYS_ENABLED=YES in Secrets.xcconfig): passkey sign-in "
+               "would be missing")
+    doors = (["Apple", "Google"] if privy and social else []) + (["email"] if privy else []) + \
+        (["passkey"] if passkeys else []) + ["recovery phrase", "secret key", "Watch"]
+    say(f"sign-in doors on: {', '.join(doors)}")
+
+
+def check_entitlements(app):
+    """The signed app's entitlements its doors need: Sign in with Apple (Default) and the passkey domain. Reads them with
+    codesign, after it verifies the signature: an app whose signature doesn't hold can't be checked, and is refused."""
+    try:
+        verified = subprocess.run(["codesign", "--verify", str(app)], capture_output=True)
+        result = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", str(app)], capture_output=True)
+    except OSError as error:
+        refuse(f"codesign couldn't run ({error.__class__.__name__}): the app's entitlements are unchecked")
+        return
+    if verified.returncode:
+        refuse(f"{app} isn't validly signed (codesign --verify, exit {verified.returncode}): its entitlements are "
+               "unchecked")
+        return
+    if result.returncode:
+        refuse(f"codesign couldn't read {app}'s entitlements (exit {result.returncode}; is it signed?): Sign in with Apple "
+               "and passkeys are unchecked")
+        return
+    try:
+        entitlements = plistlib.loads(result.stdout) if result.stdout.strip() else {}
+    except ValueError as error:
+        refuse(f"{app}'s entitlements aren't a readable plist ({error.__class__.__name__})")
+        return
+    apple = entitlements.get("com.apple.developer.applesignin") or []
+    domains = entitlements.get("com.apple.developer.associated-domains") or []
+    if not isinstance(apple, list) or "Default" not in apple:
+        refuse("the app isn't entitled to Sign in with Apple (com.apple.developer.applesignin [Default], project.yml's "
+               "entitlements): Apple sign-in would fail")
+    if not isinstance(domains, list) or PASSKEY_DOMAIN not in domains:
+        refuse(f"the app's associated domains lack {PASSKEY_DOMAIN} (project.yml's entitlements): passkey sign-in would "
+               "fail")
+    if isinstance(apple, list) and "Default" in apple and isinstance(domains, list) and PASSKEY_DOMAIN in domains:
+        say(f"entitlements: Sign in with Apple, {PASSKEY_DOMAIN}")
 
 
 def main(argv):
@@ -277,6 +347,7 @@ def main(argv):
     elif part == "built" and len(argv) == 4:
         check_lite_strings(Path(argv[2]))
         check_plist(Path(argv[3]) / "Info.plist")
+        check_entitlements(Path(argv[3]))
     elif part == "settings" and len(argv) == 2:
         check_settings(os.environ)
     elif part == "plist" and len(argv) == 3:
