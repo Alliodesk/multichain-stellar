@@ -1575,7 +1575,8 @@ private struct StellarClaimAllSheet: View {
         await store.refreshAccount()
         _ = await fees
         guard read == accountReads else { return }
-        accountCheck = store.updatedAt.map { $0 >= started } == true ? .read : .failed
+        // The account read's own time: a holdings read landing meanwhile doesn't count as this one going through.
+        accountCheck = store.accountReadAt.map { $0 >= started } == true ? .read : .failed
     }
 
     /// Sends the claims, each through the store's own task (`StellarReviewRun`), with its own prompt.

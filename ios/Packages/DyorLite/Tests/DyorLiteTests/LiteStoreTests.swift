@@ -275,6 +275,27 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(PlanBindings(enabling: [PlanBindings.anyAsset]).enables, [], "no plan is unbound")
     }
 
+    /// A screen that needs its own account read to have gone through reads `accountReadAt`: a failed account read leaves
+    /// it as it was, though a holdings read landing alongside moves `updatedAt`.
+    func testOnlyASuccessfulAccountReadMovesTheAccountsReadTime() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        await store.refreshAccount()
+        let read = try XCTUnwrap(store.accountReadAt)
+        try await Task.sleep(for: .milliseconds(10))
+
+        server.update { $0.offline.insert("/v1/account") }
+        async let account: Void = store.refreshAccount()
+        async let holdings: Void = store.refreshHoldings()
+        _ = await (account, holdings)
+        XCTAssertEqual(store.accountReadAt, read, "the failed account read left it as it was")
+        XCTAssertGreaterThan(try XCTUnwrap(store.updatedAt), read, "while the holdings read moved updatedAt")
+        XCTAssertEqual(store.status(.spot), .read)
+
+        server.update { $0.offline.remove("/v1/account") }
+        await store.refreshAccount()
+        XCTAssertGreaterThan(try XCTUnwrap(store.accountReadAt), read, "the next account read that goes through moves it")
+    }
+
     /// The Enable review names the issuer from the account's balances (`/v1/account`); the plan binds the asset by the
     /// registry's id (`/v1/config`). Testnet pins two USDC-coded assets: when the review's isn't the id's, nothing is
     /// built or signed.

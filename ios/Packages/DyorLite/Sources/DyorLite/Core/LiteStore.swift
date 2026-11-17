@@ -38,8 +38,12 @@ public final class LiteStore {
     public private(set) var parts: [LitePart: LiteReadStatus] = [:]
     /// The last read's failure, in the current language; nil once a whole round goes through.
     public internal(set) var lastError: String?
-    /// When the balances were last read.
+    /// When the balances were last read: by an account read or a holdings read.
     public private(set) var updatedAt: Date?
+    /// When the account itself was last read, and only then: a failed account read leaves it as it was, whatever else
+    /// landed meanwhile (a holdings read moves `updatedAt` too). A screen that needs its own account read to have gone
+    /// through (a review's preflight, an action run on its tap) compares this with when it asked.
+    public private(set) var accountReadAt: Date?
 
     // MARK: - Today's screens' reads (LiteLegacyScreens; they go with those screens, WP-50)
 
@@ -120,7 +124,9 @@ public final class LiteStore {
     public func refreshAccount() async {
         do {
             adopt(account: try await api.account())
-            updatedAt = Date()
+            let now = Date()
+            updatedAt = now
+            accountReadAt = now
         } catch {
             failed.insert(.account)
             report(error)
