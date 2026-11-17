@@ -420,6 +420,86 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(swap.signed, 0)
     }
 
+    /// A plan of shared vectors, each step built for the review but the one at `unbuiltAt`, reviewed as `reviewedKind`
+    /// and built during the run as the vector `builtAs`; run under `bindings` on the first vector's pins and clock.
+    private func runBuiltMidRun(_ names: [String], unbuiltAt: Int, reviewedKind: String, maxFee: String, builtAs: String, bindings: PlanBindings,
+                                inspector: any LaunchTokenInspecting) async throws -> (signed: Int, submitted: [String], error: Error?) {
+        let vectors = try names.map { try SharedVectors.named($0) }
+        let first = vectors[0]
+        let steps = vectors.enumerated().map { i, v in
+            i == unbuiltAt
+                ? TestPlan.step("s\(i + 1)", "Step \(i + 1)", stepKind: reviewedKind, maxFee: maxFee)
+                : TestPlan.step("s\(i + 1)", "Step \(i + 1)", xdr: v.envelope, intent: v.intent)
+        }
+        let plan = TestPlan.view(steps)
+        let built = try SharedVectors.named(builtAs)
+        let backend = FakePlanBackend(plan: plan, builds: ["s\(unbuiltAt + 1)": TestPlan.step("s\(unbuiltAt + 1)", "Step \(unbuiltAt + 1)", xdr: built.envelope, intent: built.intent)])
+        var runner = PlanRunner(api: backend, user: first.user, pinned: first.pinned, inspector: inspector)
+        let now = first.now
+        runner.now = { Date(timeIntervalSince1970: now) }
+        let key = try SharedVectors.user()
+        let signed = SignCount()
+        var limits: [String: Int64] = [:]
+        for v in vectors + [built] { for (asset, amount) in v.intent.spend.compactMapValues(TxVerifier.units) { limits[asset, default: 0] += amount } }
+        do {
+            try await runner.run(plan, limits: limits, bindings: bindings, fees: try PlanFees(plan: plan, pinned: first.pinned), signer: {
+                signed.add()
+                return key
+            })
+            return (signed.value, await backend.submitted, nil)
+        } catch {
+            return (signed.value, await backend.submitted, error)
+        }
+    }
+
+    /// A restore built during the run in place of a send's step the user reviewed is never signed, whether that step was
+    /// the plan's last or one in the middle: a restore is reviewed as its own step, built with the plan, or not at all.
+    func testARestoreBuiltDuringTheRunInPlaceOfAReviewedSendIsNeverSigned() async throws {
+        let payment = try SharedVectors.named("payment ok")
+        let restore = try SharedVectors.named("restore ok")
+        let send = PlanBindings(destination: .confirmed(to: try XCTUnwrap(payment.intent.to), memo: nil), classes: [.classic, .token, .restore])
+        for (names, unbuiltAt) in [(["payment ok", "payment ok"], 1), (["payment ok", "payment ok", "payment ok"], 1)] {
+            let run = try await runBuiltMidRun(names, unbuiltAt: unbuiltAt, reviewedKind: "payment", maxFee: "20000", builtAs: "restore ok", bindings: send,
+                                               inspector: FakeInspector(launchTokens: Set(restore.launchTokens)))
+            let label = "\(names.count) steps, the unbuilt one at \(unbuiltAt + 1)"
+            XCTAssertEqual(run.error as? PlanRunner.Failure, .refused(step: "Step 2", reason: PlanBindings.notTheReviewedStep), label)
+            XCTAssertEqual(run.signed, 1, "\(label): only the step before it was signed")
+            XCTAssertEqual(run.submitted, ["s1"], label)
+        }
+    }
+
+    /// An Enable of an asset the action doesn't need, built during the run in place of a swap's step the user reviewed,
+    /// is never signed, whether that step was the plan's last or one in the middle.
+    func testAnEnableBuiltDuringTheRunInPlaceOfAReviewedSwapIsNeverSigned() async throws {
+        let swap = PlanBindings(minimums: [usdc: 1], classes: [.classic, .swap, .restore])
+        for count in [2, 3] {
+            let steps = (1...count).map { i -> PlanStep in
+                i == 2 ? TestPlan.step("s2", "Swap", stepKind: "swap_soroswap", maxFee: "1000000") : enable().renamed("s\(i)")
+            }
+            let plan = TestPlan.view(steps)
+            let backend = FakePlanBackend(plan: plan, builds: ["s2": enable("EURC").renamed("s2")])
+            let signed = SignCount()
+            do {
+                try await runner(backend).run(plan, limits: [:], bindings: swap, signer: signer(signed))
+                XCTFail("\(count) steps: an Enable of another asset was signed in place of the swap")
+            } catch let f as PlanRunner.Failure {
+                XCTAssertEqual(f, .refused(step: "Enable EURC", reason: "The transaction enables a token this action doesn't need."), "\(count) steps")
+            }
+            XCTAssertEqual(signed.value, 1, "\(count) steps: only the Enable before it was signed")
+            let submitted = await backend.submitted
+            XCTAssertEqual(submitted, ["s1"], "\(count) steps")
+        }
+        // An Enable of the asset the swap needs, built in place of the swap itself: still not the kind reviewed.
+        let plan = TestPlan.view([TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "1000000")])
+        let backend = FakePlanBackend(plan: plan, builds: ["s1": enable().renamed("s1")])
+        do {
+            try await runner(backend).run(plan, limits: [:], bindings: swap, signer: signer(SignCount()))
+            XCTFail("an Enable was signed in place of the swap")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: "Enable USDC", reason: PlanBindings.notTheReviewedStep))
+        }
+    }
+
     /// A step is found by its id: a plan that names one twice is refused before anything is priced or signed.
     func testAPlanThatNamesAStepTwiceIsRefused() async throws {
         let pay = send(10_000_000, fee: 100)
@@ -906,5 +986,12 @@ enum SharedVectors {
     /// The TS verifier's reason as the Swift verifier words it: a capital letter and a full stop.
     static func swiftReason(_ reason: String) -> String {
         reason.prefix(1).uppercased() + reason.dropFirst() + "."
+    }
+}
+
+extension PlanStep {
+    /// The same step under another id.
+    func renamed(_ id: String) -> PlanStep {
+        TestPlan.step(id, label, xdr: xdr, intent: intent, feePayer: feePayer ?? "user", sponsorReason: sponsorReason)
     }
 }

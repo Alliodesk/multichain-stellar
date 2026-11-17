@@ -113,6 +113,9 @@ public struct PlanBindings: Equatable, Sendable {
     /// Why a step isn't part of the action the user confirmed: its class isn't one of `classes`.
     public static let notThisAction = "the step isn't part of the action you confirmed"
 
+    /// Why a step built during the run is refused: it calls another kind of thing than the step the user reviewed.
+    public static let notTheReviewedStep = "the step isn't the kind you reviewed"
+
     /// Whether the plan names a step twice (a step is found by its id: the review would price one and the run sign
     /// another).
     public static func repeatsAStep(_ plan: PlanView) -> Bool {
@@ -378,6 +381,14 @@ public struct PlanRunner: Sendable {
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         for (index, reviewed) in plan.steps.enumerated() {
             var step = reviewed
+            // A step the server builds now must be the kind the user reviewed (its class), whatever the server names
+            // it then: a restore or an Enable built in place of a send, a swap or a deposit is refused. A starter swap
+            // DyorHQ pays for may go out through the quote's SDEX route, a classic transaction.
+            var reviewedClasses: Set<FeeClass>?
+            if step.xdr == nil, let kind = reviewed.stepKind {
+                reviewedClasses = [FeeClass.of(stepKind: kind)]
+                if reviewed.sponsorReason == StellarSponsorReason.starterSwap.rawValue { reviewedClasses?.insert(.classic) }
+            }
             if step.xdr == nil {
                 onEvent(.building(stepId: step.id, label: step.label))
                 // Of the plan the server answers with, only this step: the others are the ones the user reviewed.
@@ -409,8 +420,10 @@ public struct PlanRunner: Sendable {
                 throw Failure.refused(step: step.label, reason: f.reason)
             }
             // A step of the action the user confirmed, read from what its transaction calls, never from the server's word.
-            guard bindings.classes.contains(verifier.feeClass(envelope.transaction)) else {
-                throw Failure.refused(step: step.label, reason: PlanBindings.notThisAction)
+            let feeClass = verifier.feeClass(envelope.transaction)
+            guard bindings.classes.contains(feeClass) else { throw Failure.refused(step: step.label, reason: PlanBindings.notThisAction) }
+            if let reviewedClasses, !reviewedClasses.contains(feeClass) {
+                throw Failure.refused(step: step.label, reason: PlanBindings.notTheReviewedStep)
             }
             // The step's fee and payer, from its own transaction, against what the user confirmed.
             let checked = try PlanFees.step(step, envelope: envelope, pinned: pinned)
