@@ -193,6 +193,8 @@ export async function feeCeiling(kind: StepKind, payouts?: number): Promise<bigi
   const policy = env.network.feePolicy;
   if (kind === "activate") return policy.activationMaxFee;
   const cls = feeClassOfKind(kind);
+  // Every kind the server builds has a class (STEP_KIND_CLASSES is exact): one without is a bug, never classed.
+  if (!cls) throw new Error(`no fee class for step kind ${kind}`);
   const cap = policy.userCaps[cls].maxFee;
   const bid = await inclusionFee(cls === "classic" ? "classic" : "soroban");
   let ceiling = ((await feeEstimates()).estimates[kind] + bid) * 3n / 2n;

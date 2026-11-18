@@ -67,7 +67,7 @@ final class PlanApprovalTests: XCTestCase {
         let backend = FakePlanBackend(plan: plan)
         let runner = PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
         let results = try await approval.scoped { approval in
-            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]),
+            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic], ops: [.payment, .createAccount]),
                                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { try await approval.signer(reason: "Send") })
         }
         XCTAssertEqual(results.count, 2)
@@ -82,7 +82,7 @@ final class PlanApprovalTests: XCTestCase {
         let backend = FakePlanBackend(plan: plan)
         let runner = PlanRunner(api: backend, user: user.address, pinned: pinned, inspector: NoLaunchTokens())
         let results = try await approval.scoped { approval in
-            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]),
+            try await runner.run(plan, limits: [xlm: 30_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic], ops: [.payment, .createAccount]),
                                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { try await approval.signer(reason: "Send") })
         }
         XCTAssertEqual(results.map(\.status), ["success", "success"])

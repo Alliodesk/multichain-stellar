@@ -106,7 +106,8 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     ...FEE_CLASSES.map((c) => `                .${c}: FeeCap(maxFee: ${grouped(fees.userCaps[c].maxFee)}, maxResourceFee: ${grouped(fees.userCaps[c].maxResourceFee)}),`),
     "            ],",
     `            planMaxFee: ${grouped(fees.planMaxFee)},`,
-    `            activationMaxFee: ${grouped(fees.activationMaxFee)}`,
+    `            activationMaxFee: ${grouped(fees.activationMaxFee)},`,
+    `            starterThreshold: ${grouped(fees.starterThreshold)}`,
     "        ),",
     `        rpcURL: URL(string: "${net.phoneRpcUrl}")!${v2 ? "," : ""}`,
   ];

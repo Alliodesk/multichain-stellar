@@ -445,7 +445,8 @@ final class LiteStoreTests: XCTestCase {
         }
         let action = try await store.launchTradePlan(token: token, buy: false, amount: 1_000_000_000, minOut: 1)
         XCTAssertEqual(fake.seen.filter { $0.path == "/v1/launches/\(token)" }.map(\.route), ["/v1/launches/\(token)"], "the page alone, once")
-        XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1], classes: [.classic, .launchTrade, .restore]),
+        XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1], classes: [.classic, .launchTrade, .restore],
+                                                     ops: [.changeTrust]),
                        "its quote asset, XLM, from the page")
     }
 
@@ -611,7 +612,7 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(deposit.limits, [Self.usdcContract: 50_000_000])
         XCTAssertEqual(deposit.spendNames, [Self.usdcContract: LiteSpendName(code: "USDC", decimals: 7)])
         let withdraw = try await store.earnPlan(deposit: false, market: try earnMarket(asset: Self.usdcContract, code: "USDC"), amount: 50_000_000)
-        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [Self.usdcContract: 50_000_000], classes: [.classic, .earnWithdraw, .restore]))
+        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [Self.usdcContract: 50_000_000], classes: [.classic, .earnWithdraw, .restore], ops: [.changeTrust]))
         // What the reviews name the asset by (`pinnedName`): the pins' value, and nothing for a contract they don't hold.
         XCTAssertEqual(store.pinnedName(Self.usdcContract), LiteSpendName(code: "USDC", decimals: 7))
         XCTAssertEqual(store.pinnedName(Self.xlmContract), LiteSpendName(code: "XLM", decimals: 7))
@@ -756,7 +757,7 @@ final class LiteStoreTests: XCTestCase {
 
         let withdraw = try await store.earnPlan(deposit: false, market: market, amount: 50_000_000, all: true, name: "Blend test USDC")
         XCTAssertEqual(withdraw.plan.steps.map(withdraw.title(of:)), ["Enable Blend test USDC", "Withdraw 5 Blend test USDC from Earn"])
-        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [busdc: 50_000_000], classes: [.classic, .earnWithdraw, .restore]),
+        XCTAssertEqual(withdraw.bindings, PlanBindings(minimums: [busdc: 50_000_000], classes: [.classic, .earnWithdraw, .restore], ops: [.changeTrust]),
                        "the minimum, by contract, as without a name")
         _ = try await store.run(withdraw, reason: "Confirm Withdraw")
         XCTAssertEqual(prompts("reason:Enable Blend test USDC"), 1, "the action's one passkey prompt, named for its first step")
@@ -806,7 +807,9 @@ final class LiteStoreTests: XCTestCase {
     // MARK: - What the user confirmed besides the spends (PlanBindings)
 
     /// A starter swap DyorHQ pays for may go out through the quote's SDEX route when its picked route's fee-bump doesn't
-    /// fit (plans.ts): it is bound to the lesser of the two minimums the quote showed. Any other swap keeps its own.
+    /// fit (plans.ts): that step alone is bound to the lesser of the two minimums the quote showed, and only where the
+    /// phone's own facts make the swap a starter. The quote's `eligible` decides nothing: on testnet, or for any other
+    /// swap, every step keeps the picked route's minimum.
     func testAStarterSwapIsBoundToTheLesserOfItsRoutesMinimums() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
@@ -821,18 +824,40 @@ final class LiteStoreTests: XCTestCase {
             return try JSONDecoder().decode(SwapQuote.self, from: Data(json.utf8))
         }
         let xlm = try XCTUnwrap(LiteStore.assetContract("native", network: .testnet))
-        let starter = try await store.swapPlan(try quote(starter: true), selling: .classic(FakeLite.circleUSDC), buying: .classic("native"))
-        XCTAssertEqual(starter.bindings.minimums, [xlm: 148_500_000], "the SDEX route's minimum, the lesser")
+        let flagged = try await store.swapPlan(try quote(starter: true), selling: .classic(FakeLite.circleUSDC), buying: .classic("native"))
+        XCTAssertEqual(flagged.bindings.minimums, [xlm: 198_000_000], "testnet: the picked route's minimum, whatever the quote says")
+        XCTAssertNil(flagged.bindings.starterMinimums, "the quote's word lowers nothing")
         let own = try await store.swapPlan(try quote(starter: false), selling: .classic(FakeLite.circleUSDC), buying: .classic("native"))
         XCTAssertEqual(own.bindings.minimums, [xlm: 198_000_000], "a swap of the user's own keeps its route's")
+        XCTAssertNil(own.bindings.starterMinimums)
         _ = usdc
+
+        // The phone's own facts: mainnet, the pinned USDC sold for XLM, the account's spendable XLM below the pinned
+        // threshold. Any one missing, and no step is a starter.
+        let mainnetUSDC = AssetContract.id(.credit(code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"), network: .mainnet)
+        let mainnetXLM = AssetContract.id(.native, network: .mainnet)
+        let t = PinnedContracts.testnet
+        func pins(network: StellarNetwork, setupAsset: String) -> PinnedContracts {
+            PinnedContracts(network: network, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles, setupAsset: setupAsset,
+                            feePolicy: t.feePolicy)
+        }
+        let mainnet = pins(network: .mainnet, setupAsset: mainnetUSDC)
+        XCTAssertEqual(mainnet.feePolicy.starterThreshold, 500_000, "pinned from networks.ts")
+        XCTAssertTrue(LiteStore.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM, spendable: 499_999, pinned: mainnet))
+        XCTAssertFalse(LiteStore.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM, spendable: 500_000, pinned: mainnet), "has XLM")
+        XCTAssertFalse(LiteStore.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM, spendable: nil, pinned: mainnet), "unread")
+        XCTAssertFalse(LiteStore.isStarterSwap(sold: mainnetXLM, bought: mainnetUSDC, spendable: 0, pinned: mainnet), "buys USDC")
+        XCTAssertFalse(LiteStore.isStarterSwap(sold: AssetContract.id(.credit(code: "EURC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"), network: .mainnet),
+                                               bought: mainnetXLM, spendable: 0, pinned: mainnet), "sells another asset")
+        let testnetUSDC = AssetContract.id(.credit(code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"), network: .testnet)
+        XCTAssertFalse(LiteStore.isStarterSwap(sold: testnetUSDC, bought: xlm, spendable: 0, pinned: pins(network: .testnet, setupAsset: testnetUSDC)), "testnet")
     }
 
     func testASwapBindsTheMinimumItsQuoteShowedAndTheRunIsHeldToIt() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let action = try await swapAction(store)
         let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
-        XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341], classes: [.classic, .swap, .restore]),
+        XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341], classes: [.classic, .swap, .restore], ops: [.changeTrust, .pathPaymentStrictSend]),
                        "the quote's 18.938032 USDC less its 0.5%, and the steps of a Soroswap swap only")
         _ = try await store.run(action, reason: "Confirm Swap")
         XCTAssertEqual(backend.lastBindings, action.bindings)
@@ -902,10 +927,10 @@ final class LiteStoreTests: XCTestCase {
             let memoJSON = memo.map { #","memo":{"type":"id","value":"\#($0)"}"# } ?? ""
             let json = #"{"planId":"p","kind":"payment","expiresAt":"2026-10-15T14:47:36.511Z","steps":[{"id":"s1","label":"Send","status":"built","#
                 + #""intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(to)"\#(memoJSON)},"#
-                + #""maxFee":"100","feePayer":"user","reserveDelta":0}]}"#
+                + #""stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}]}"#
             return try JSONDecoder().decode(PlanView.self, from: Data(json.utf8))
         }
-        let typed = PlanBindings(destination: .confirmed(to: friend, memo: Intent.Memo(type: "id", value: "42")))
+        let typed = PlanBindings(destination: .confirmed(to: friend, memo: Intent.Memo(type: "id", value: "42")), classes: [.classic], ops: [.payment, .createAccount])
         XCTAssertNoThrow(try LiteStore.checkBuilt(plan(to: friend, memo: "42"), bindings: typed, user: me, pinned: .testnet))
         for (other, memo) in [(lookalike, "42"), (friend, "43"), (friend, nil)] as [(String, String?)] {
             XCTAssertThrowsError(try LiteStore.checkBuilt(plan(to: other, memo: memo), bindings: typed, user: me, pinned: .testnet)) { error in
@@ -913,13 +938,14 @@ final class LiteStoreTests: XCTestCase {
             }
         }
         // Nothing typed: a step may pay only the user.
-        XCTAssertThrowsError(try LiteStore.checkBuilt(plan(to: friend, memo: nil), bindings: .none, user: me, pinned: .testnet))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(plan(to: friend, memo: nil), bindings: PlanBindings(classes: [.classic], ops: [.payment]), user: me, pinned: .testnet))
     }
 
     func testAStepAboveThePinnedCapIsRefusedBeforeTheReview() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let plan = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "swap_soroswap", "Swap", 40_000_000)], payer: "user").utf8))
-        XCTAssertThrowsError(try store.prepare(plan, limits: [:], classes: [.classic, .swap, .restore], title: "Swap", section: .spot, reference: nil,
+        XCTAssertThrowsError(try store.prepare(plan, limits: [:], classes: [.classic, .swap, .restore], ops: [.changeTrust, .pathPaymentStrictSend], title: "Swap",
+                                               section: .spot, reference: nil,
                                                summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1)))
     }
 

@@ -185,6 +185,8 @@ public struct TxVerifier {
     static let destination = "The destination is not the one you confirmed."
     static let forAnother = "The call acts for another account."
     static let arguments = "The call's arguments are not as expected."
+    /// An approval for any spender but the pinned CCTP messenger (verify.ts APPROVE_SPENDER).
+    static let approveSpender = "The allowance is for another contract than the bridge's."
     static let belowMinimum = "The minimum received is lower than quoted."
     static let outOfRange = "Amount out of range."
     static let assetCode = "The transaction names an asset code Stellar doesn't allow."
@@ -463,7 +465,7 @@ public struct TxVerifier {
     /// the cap. `verify` runs them, and PlanFees prices a built step with them, so the review never shows a fee the
     /// runner would refuse.
     /// The sponsor's own account activation (`intent` kind "activate", from the pinned sponsor) is held to
-    /// `activationMaxFee`, not to a user's classic ceiling.
+    /// `activationMaxFee` alone, not to a user's classic ceiling nor to the inclusion cap per operation.
     public func checkFees(_ tx: Transaction, intent: Intent? = nil) throws {
         let policy = pinned.feePolicy
         let fee = Int64(tx.fee)
@@ -473,9 +475,14 @@ public struct TxVerifier {
             guard resourceFee >= 0, resourceFee <= policy.maxFee else { throw fail("The resource fee is out of range.") }
             return
         }
-        // A user-paid transaction: its fee class's ceiling, read from what it calls; the sponsor's activation: its own.
-        let activation = intent?.kind == "activate" && tx.source == pinned.sponsor
-        let cap = activation ? FeeCap(maxFee: policy.activationMaxFee, maxResourceFee: 0) : policy.cap(feeClass(tx))
+        // The sponsor's activation: DyorHQ's own fee, held to activationMaxFee alone (its bid per operation is DyorHQ's to
+        // pay, so the inclusion cap, which protects the user's XLM, doesn't apply).
+        if intent?.kind == "activate" && tx.source == pinned.sponsor {
+            guard fee <= policy.activationMaxFee, tx.resourceFee == nil else { throw fail("The network fee is above the limit.") }
+            return
+        }
+        // A user-paid transaction: its fee class's ceiling, read from what it calls.
+        let cap = policy.cap(feeClass(tx))
         guard fee <= cap.maxFee else { throw fail("The network fee is above the limit.") }
         if let resourceFee = tx.resourceFee {
             guard resourceFee >= 0, resourceFee <= fee, resourceFee <= cap.maxResourceFee else { throw fail("The resource fee is out of range.") }
@@ -750,12 +757,13 @@ extension TxVerifier {
                 try actsForUser(0)
                 guard TxVerifier.isConfirmed(args[1], intent) else { throw fail(TxVerifier.destination) }
             case "approve":
-                // approve(from, spender, amount, live_until_ledger): an allowance for a pinned contract (the CCTP
-                // messenger).
+                // approve(from, spender, amount, live_until_ledger): an allowance for the pinned CCTP messenger, the only
+                // contract the app approves (a bridge burn's): any other spender, pinned or not, could take the allowance
+                // in its own way.
                 try arity(4)
                 try actsForUser(0)
-                guard let spender = args[1].addressString, allowed.contains(spender) else {
-                    throw fail("The allowance is for a contract outside the allowlist.")
+                guard let spender = args[1].addressString, verifier.pinned.contracts("cctpTokenMessenger").contains(spender) else {
+                    throw fail(TxVerifier.approveSpender)
                 }
             case "swap_exact_tokens_for_tokens":
                 // Soroswap router swap_exact_tokens_for_tokens(amount_in, amount_out_min, path, to, deadline).

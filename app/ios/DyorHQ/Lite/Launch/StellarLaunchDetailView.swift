@@ -1069,7 +1069,7 @@ struct StellarLaunchDetailView: View {
                 }
             case .recipient(let change):
                 StellarRecipientReview(launches: launches, token: token, symbol: symbol, quoteCode: quoteCode, change: change,
-                                       proposed: state?.pendingTakeover?.new) { reloads += 1 }
+                                       proposed: state?.pendingTakeover?.new, pool: state?.pool) { reloads += 1 }
             }
         }
     }
@@ -1457,7 +1457,7 @@ private struct StellarRecipientChangeSheet: View {
             .sheet(isPresented: $reviewing) {
                 if let address {
                     StellarRecipientReview(launches: launches, token: token, symbol: symbol, quoteCode: state.quote.code,
-                                           change: .transfer(to: address.checksummed), proposed: nil) {
+                                           change: .transfer(to: address.checksummed), proposed: nil, pool: state.pool) {
                         onDone()
                         dismiss()
                     }
@@ -1478,6 +1478,8 @@ private struct StellarRecipientReview: View {
     let change: LaunchV2RecipientChange
     /// The takeover's proposed recipient, for a veto or an apply.
     let proposed: String?
+    /// The coin's pool as its read names it: the one whose fees a transfer or an apply may collect first.
+    let pool: String?
     let onDone: () -> Void
     @State private var backlog: StellarHarvestBacklogV2?
 
@@ -1492,7 +1494,7 @@ private struct StellarRecipientReview: View {
     var body: some View {
         StellarConfirmationSheet(title: title, confirmTitle: title,
                                  build: {
-                                     let plan = try await launches.recipientPlan(token: token, symbol: symbol, change: change)
+                                     let plan = try await launches.recipientPlan(token: token, symbol: symbol, change: change, pool: pool)
                                      backlog = plan.backlog
                                      return plan.action
                                  },

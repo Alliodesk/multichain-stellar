@@ -17,7 +17,7 @@ final class DisperseRunnerTests: XCTestCase {
                      lostAnswers: Set<String> = [], events: Events = Events()) async throws -> [TxStatus] {
         let first = try XCTUnwrap(steps.first)
         let built = steps.enumerated().map { i, v in TestPlan.step("s\(i + 1)", v.name, xdr: v.envelope, intent: v.intent, maxFee: "100") }
-        let plan = TestPlan.view(built.enumerated().map { i, step in i == 0 ? step : TestPlan.step(step.id, step.label, maxFee: "100") })
+        let plan = TestPlan.view(built.enumerated().map { i, step in i == 0 ? step : TestPlan.step(step.id, step.label, stepKind: "disperse", maxFee: "100") })
         let later = Dictionary(uniqueKeysWithValues: built.dropFirst().map { ($0.id, $0) })
         var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: later, lostAnswers: lostAnswers), user: first.user, pinned: first.pinned,
                                 inspector: NoLaunchTokens())

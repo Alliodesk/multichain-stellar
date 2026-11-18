@@ -173,7 +173,8 @@ contracts, classed exactly as the verifiers class them; protocol 30 is active on
 | earnWithdraw | Blend's submit of withdrawals | 14 (8) | 70,157 | a withdrawal, 70,157 | 150,000 / 160,000 | both |
 | launchCreate | a launch (v1, v2) | 14 (14) | 2,349,626 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
 | launchTrade | a buy, sale or refund | 34 (34) | 336,291 | a buy, 451,607 | 910,000 / 920,000 | the simulation |
-| launchGraduate | a graduation, a harvest | 22 (22) | 2,586,198 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
+| launchGraduate | a graduation | 22 (22) | 2,586,198 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
+| launchHarvest | the lp-locker's harvest | 5 (5) | 542,903 | – | 1,090,000 / 1,100,000 | the p90 |
 | launchClaim | claims, rescues, a recipient change | 12 (12) | 121,918 | marking a graduation delayed, 60,161 | 250,000 / 260,000 | the p90 |
 | disperse | Disperse | 19 (19) | 288,202 | – | 580,000 / 590,000 | the p90 (see the exception) |
 | bridge | CCTP's burn | 67 (4) | 34,133 | a burn restoring the messenger's entry inline, 157,582 | 320,000 / 330,000 | the inline restore |

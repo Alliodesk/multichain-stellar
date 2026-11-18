@@ -19,8 +19,8 @@ const { buildStep, createPlan, registerBuilder, submitStep, uniqueStepIds } = aw
 const { refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
-await import("../../supabase/functions/_shared/swap.ts");
-const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
+const { starterFallback } = await import("../../supabase/functions/_shared/swap.ts");
+const { TESTNET, STEP_KIND_CLASSES, feeClassOfKind } = await import("../../supabase/functions/_shared/networks.ts");
 type StarterInput = import("../../supabase/functions/_shared/fees.ts").StarterInput;
 
 const PASS = TESTNET.passphrase;
@@ -355,6 +355,30 @@ Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their es
   const higher = (500_000n + 100n) * 3n / 2n > (cap + batch - 1n) / batch ? (500_000n + 100n) * 3n / 2n : (cap + batch - 1n) / batch;
   assertEquals(one, higher < cap ? higher : cap);
   fees.resetInclusionFees();
+});
+
+Deno.test("every step kind the server prices has exactly one class, and a kind the table doesn't list has none", async () => {
+  // The kinds the server builds: each one estimated, and the sponsor's activation (TxVerifier's FeeClass.stepKinds is the
+  // same table, checked against classes.json).
+  assertEquals(new Set(Object.keys(STEP_KIND_CLASSES)), new Set([...fees.ESTIMATED_KINDS, "activate"]));
+  assertEquals(feeClassOfKind("launch_v2_harvest"), "launchHarvest", "a pool fee collection, apart from graduations");
+  // No prefix classes anything: an unknown kind is never classic, a claim, or a deposit.
+  for (const unknown of ["", "launch_mystery", "blend_submit_borrow", "payment ", "toString", "__proto__", "constructor"]) {
+    assertEquals(feeClassOfKind(unknown), null, unknown);
+  }
+  bids("100");
+  await assertRejects(() => fees.feeCeiling("launch_mystery" as never), Error, "no fee class");
+  fees.resetInclusionFees();
+});
+
+Deno.test("a starter swap falls back on the quote's SDEX route only for the network's USDC sold for XLM, the swap the phone binds as one", () => {
+  const routes = [{ venue: "soroswap" }, { venue: "sdex" }];
+  assertEquals(starterFallback(USDC.contract, routes[0], routes), routes[1]);
+  assertEquals(starterFallback(USDC.contract, routes[1], routes), null, "the SDEX route itself has none");
+  assertEquals(starterFallback(USDC.contract, routes[0], [routes[0]]), null, "a quote without an SDEX route");
+  const other = TESTNET.assets.find((a) => a.classic !== null && a.id !== "USDC" && a.id !== "XLM");
+  if (other) assertEquals(starterFallback(other.contract, routes[0], routes), null, `${other.id}: another asset sold`);
+  assertEquals(starterFallback(XLM_SAC, routes[0], routes), null, "XLM sold");
 });
 
 Deno.test("the add-funds card: needsXlm under the floor, 2 XLM for a missing account, 1 XLM plus any reserve lacking", () => {

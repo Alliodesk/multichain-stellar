@@ -296,14 +296,21 @@ export async function buildSwap(user: string, quoteId: string, venue?: Venue, ip
   const spec = swapSpec(req, route);
   const starter = await starterSwapFor(user, sell, buy, account.spendable, route.minOut);
   if (starter.eligible) {
-    // Its SDEX route, should the picked route's fee-bump not fit DyorHQ's cap: the quote's own, whose minimum the quote
-    // showed, and which the phone binds a starter swap to when it is the lesser (LiteStore.swapPlan).
-    const sdex = route.venue === "sdex" ? null : routes.find((r) => r.venue === "sdex");
+    const sdex = starterFallback(sell.contract, route, routes);
     spec.starter = true;
     spec.fallback = sdex ? { label: swapLabel("sdex"), spec: swapSpec(req, sdex) } : null;
   }
   steps.push({ label: swapLabel(route.venue), spec });
   return await createPlan(user, "swap", steps, ip);
+}
+
+/** A starter swap's route to fall back on, should the picked route's fee-bump not fit DyorHQ's cap: the quote's SDEX
+ *  route, whose minimum the quote showed, and only for a swap of the network's USDC (`sold`, its contract) into XLM, the
+ *  one the phone binds as a starter by its own facts (LiteStore.isStarterSwap). The phone holds any other swap's every
+ *  step to the picked route's minimum, so it would refuse that swap's SDEX route below it. Null for none. */
+export function starterFallback<R extends { venue: string }>(sold: string, picked: R, routes: R[]): R | null {
+  if (picked.venue === "sdex" || sold !== assetById(env.network, "USDC")?.contract) return null;
+  return routes.find((r) => r.venue === "sdex") ?? null;
 }
 
 function swapIntent(user: string, sell: ResolvedAsset, buy: ResolvedAsset, amountIn: string, out: string, venue: string): Intent {

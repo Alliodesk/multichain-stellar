@@ -16,8 +16,8 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
 /// transaction itself, never from the server's step kind, per call (the contract's role and the function), so a launch's
 /// buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. verify.ts `FeeClass` is the same list.
 public enum FeeClass: String, CaseIterable, Hashable, Sendable {
-    case classic, token, swap, aquarius, earnDeposit, earnWithdraw, launchCreate, launchTrade, launchGraduate, launchClaim, disperse,
-         bridge, restore
+    case classic, token, swap, aquarius, earnDeposit, earnWithdraw, launchCreate, launchTrade, launchGraduate, launchHarvest, launchClaim,
+         disperse, bridge, restore
 
     /// The functions each role's contracts may be called with, and each call's class (verify.ts `CALL_CLASSES` is the same
     /// table): a rule applies only to the role it was written for. The roles are the pins', and two the app recognises
@@ -38,7 +38,7 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
             "mark_stuck": .launchClaim, "rescue": .launchClaim, "claim_creator_fees": .launchClaim, "claim_owed": .launchClaim,
             "execute_recipient_change": .launchClaim, "transfer_creator_fee_recipient": .launchClaim, "cancel_recipient_change": .launchClaim,
         ],
-        "lpLocker": ["harvest": .launchGraduate],
+        "lpLocker": ["harvest": .launchHarvest],
         "disperse": ["disperse": .disperse],
         "cctpTokenMessenger": ["deposit_for_burn": .bridge],
     ]
@@ -46,26 +46,28 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
     /// The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target.
     public static let v2OnlyRoles: Set<String> = ["launchpadV2", "lpLocker", "execSoroswap", "execAquarius", "launchTokenV2"]
 
-    /// The class a step kind's transaction calls (verify.ts `feeClassOfKind` is the same rule): what an unbuilt step will
-    /// be, by the server's word, before its transaction exists. Once built, the transaction itself decides.
-    public static func of(stepKind kind: String) -> FeeClass {
-        switch kind {
-        case "payment_token", "token_approve": return .token
-        case "swap_soroswap": return .swap
-        case "swap_aquarius": return .aquarius
-        case "blend_submit_withdraw": return .earnWithdraw
-        case "launch_create", "launch_v2_create": return .launchCreate
-        case "launch_buy", "launch_sell", "launch_v2_buy", "launch_v2_sell", "launch_v2_refund": return .launchTrade
-        case "launch_graduate", "launch_v2_graduate", "launch_v2_graduate_fallback", "launch_v2_harvest": return .launchGraduate
-        case "disperse": return .disperse
-        case "cctp_burn": return .bridge
-        case "restore": return .restore
-        default:
-            if kind.hasPrefix("blend_submit") { return .earnDeposit }
-            if kind.hasPrefix("launch_") { return .launchClaim }
-            return .classic
-        }
-    }
+    /// Every step kind the server builds, with the class its transaction calls (verify.ts `STEP_KIND_CLASSES` is the same
+    /// table). Exact: a kind not listed has no class.
+    public static let stepKinds: [String: FeeClass] = [
+        "payment": .classic, "trust": .classic, "activate": .classic, "swap_sdex": .classic,
+        "payment_token": .token, "token_approve": .token,
+        "swap_soroswap": .swap, "swap_aquarius": .aquarius,
+        "blend_submit_deposit": .earnDeposit, "blend_submit_withdraw": .earnWithdraw,
+        "launch_create": .launchCreate, "launch_v2_create": .launchCreate,
+        "launch_buy": .launchTrade, "launch_sell": .launchTrade, "launch_v2_buy": .launchTrade, "launch_v2_sell": .launchTrade,
+        "launch_v2_refund": .launchTrade,
+        "launch_graduate": .launchGraduate, "launch_v2_graduate": .launchGraduate, "launch_v2_graduate_fallback": .launchGraduate,
+        "launch_v2_harvest": .launchHarvest,
+        "launch_claim": .launchClaim, "launch_v2_mark_stuck": .launchClaim, "launch_v2_rescue": .launchClaim, "launch_v2_claim": .launchClaim,
+        "launch_v2_claim_owed": .launchClaim, "launch_v2_claim_rewards": .launchClaim, "launch_v2_recipient_transfer": .launchClaim,
+        "launch_v2_recipient_cancel": .launchClaim, "launch_v2_recipient_execute": .launchClaim,
+        "disperse": .disperse, "cctp_burn": .bridge, "restore": .restore,
+    ]
+
+    /// The class a step kind's transaction calls (`stepKinds`): what an unbuilt step will be, by the server's word,
+    /// before its transaction exists. Once built, the transaction itself decides. Nil for a kind the table doesn't list:
+    /// such a step is refused, never classed.
+    public static func of(stepKind kind: String) -> FeeClass? { stepKinds[kind] }
 }
 
 /// A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares.
@@ -96,16 +98,22 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
     public let caps: [FeeClass: FeeCap]
     /// The most one plan's user-paid steps may declare together.
     public let planMaxFee: Int64
-    /// The most the sponsor's own account activation may declare (four operations of DyorHQ's): held to this, not to
-    /// a user's classic ceiling.
+    /// The most the sponsor's own account activation may declare (four operations of DyorHQ's): held to this alone, not
+    /// to a user's classic ceiling nor to the inclusion cap per operation.
     public let activationMaxFee: Int64
+    /// Spendable XLM, in stroops, below which a mainnet account's swap of USDC into XLM may be DyorHQ's starter swap
+    /// (networks.ts `starterThreshold`): the phone's own fact, never the quote's word, before it binds a starter swap's
+    /// step to the quote's SDEX minimum (`LiteStore.isStarterSwap`). 0 binds none.
+    public let starterThreshold: Int64
 
-    public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil, activationMaxFee: Int64? = nil) {
+    public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil, activationMaxFee: Int64? = nil,
+                starterThreshold: Int64 = 0) {
         self.maxFee = maxFee
         self.maxInclusionFeePerOp = maxInclusionFeePerOp
         self.caps = caps
         self.planMaxFee = planMaxFee ?? .max
         self.activationMaxFee = min(activationMaxFee ?? maxFee, maxFee)
+        self.starterThreshold = starterThreshold
     }
 
     /// `class`'s ceiling for a user-paid transaction: its own, within `maxFee`.

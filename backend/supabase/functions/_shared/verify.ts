@@ -205,6 +205,8 @@ const MIN_I64 = -(2n ** 63n);
 const DESTINATION = "the destination is not the one you confirmed";
 const FOR_ANOTHER = "the call acts for another account";
 const ARGUMENTS = "the call's arguments are not as expected";
+/** An approval for any spender but the pinned CCTP messenger (TxVerifier.approveSpender). */
+const APPROVE_SPENDER = "the allowance is for another contract than the bridge's";
 const MINIMUM = "the minimum received is lower than quoted";
 const AMOUNT = "amount out of range";
 const ANYONE = "a call anyone may make carries your authorization";
@@ -423,6 +425,8 @@ interface RuleContext {
   /** The XLM Stellar Asset Contract: a v2 launch pays its fee in it. */
   xlm: string;
   v2: V2Pins | null;
+  /** The pinned CCTP token messengers: the only spender an approval may name. */
+  messengers: string[];
   /** The call being judged, its contract and the operation's authorizations. */
   contract: string;
   call: xdr.InvokeContractArgs;
@@ -497,12 +501,13 @@ const CALL_RULES: Record<string, CallRule> = {
     actsFor(rc, args[0]);
     if (!isConfirmed(args[1], rc.intent)) fail(DESTINATION);
   },
-  // approve(from, spender, amount, live_until_ledger): an allowance for a pinned contract (the CCTP messenger).
+  // approve(from, spender, amount, live_until_ledger): an allowance for the pinned CCTP messenger, the only contract
+  // the app approves (a bridge burn's): any other spender, pinned or not, could take the allowance in its own way.
   approve: (args, rc) => {
     arity(args, 4);
     actsFor(rc, args[0]);
     const spender = addrOf(args[1]);
-    if (spender === null || !rc.allowedContracts.has(spender)) fail("the allowance is for a contract outside the allowlist");
+    if (spender === null || !rc.messengers.includes(spender)) fail(APPROVE_SPENDER);
   },
   // Soroswap router swap_exact_tokens_for_tokens(amount_in, amount_out_min, path, to, deadline).
   swap_exact_tokens_for_tokens: (args, rc) => {
@@ -757,9 +762,9 @@ const RULES_BY_ROLE: Record<string, Record<string, CallRule>> = {
 };
 
 /** The fee caps: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; the sponsor's
- *  own account activation (`activation`) declares at most activationMaxFee; a user-paid step declares at most its fee
- *  class's ceiling (`cls`), its resource fee at most that class's; and every one an inclusion bid of at most
- *  maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
+ *  own account activation (`activation`) declares at most activationMaxFee, and nothing else binds it; a user-paid step
+ *  declares at most its fee class's ceiling (`cls`), its resource fee at most that class's, and an inclusion bid of at
+ *  most maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
 function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps, cls: FeeClass, activation = false) {
   const fee = BigInt(tx.fee);
   const ops = BigInt(tx.operations.length);
@@ -768,9 +773,13 @@ function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, 
     if (resourceFee < 0n || resourceFee > policy.maxFee) fail("the resource fee is out of range");
     return;
   }
-  // The sponsor's activation is DyorHQ's own transaction of four operations, held to its own cap, not a user's
-  // classic ceiling.
-  const cap = activation ? { maxFee: policy.activationMaxFee ?? policy.maxFee, maxResourceFee: 0n } : policy.userCaps?.[cls];
+  // The sponsor's activation: DyorHQ's own transaction of four operations, held to activationMaxFee alone (its bid per
+  // operation is DyorHQ's to pay, so the inclusion cap, which protects the user's XLM, doesn't apply).
+  if (activation) {
+    if (fee > policy.maxFee || fee > (policy.activationMaxFee ?? policy.maxFee) || soroban) fail("the network fee is above the limit");
+    return;
+  }
+  const cap = policy.userCaps?.[cls];
   if (fee > policy.maxFee || (cap && fee > cap.maxFee)) fail("the network fee is above the limit");
   if (soroban) {
     const resourceFee = BigInt(soroban.resourceFee().toString());
@@ -929,6 +938,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     monadDomain: ctx.monadDomain !== undefined ? ctx.monadDomain : env.network.bridge.monad?.domain ?? null,
     xlm: Asset.native().contractId(ctx.passphrase),
     v2,
+    messengers: roleMap.cctpTokenMessenger ?? [],
   };
 
   for (const op of tx.operations as any[]) {

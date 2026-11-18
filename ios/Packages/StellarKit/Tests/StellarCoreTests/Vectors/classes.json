@@ -9,6 +9,7 @@
   "launchCreate",
   "launchTrade",
   "launchGraduate",
+  "launchHarvest",
   "launchClaim",
   "disperse",
   "bridge",
@@ -57,7 +58,7 @@
    "transfer_creator_fee_recipient": "launchClaim"
   },
   "lpLocker": {
-   "harvest": "launchGraduate"
+   "harvest": "launchHarvest"
   },
   "soroswapRouter": {
    "swap_exact_tokens_for_tokens": "swap"
@@ -92,7 +93,7 @@
   "launch_v2_create": "launchCreate",
   "launch_v2_graduate": "launchGraduate",
   "launch_v2_graduate_fallback": "launchGraduate",
-  "launch_v2_harvest": "launchGraduate",
+  "launch_v2_harvest": "launchHarvest",
   "launch_v2_mark_stuck": "launchClaim",
   "launch_v2_recipient_cancel": "launchClaim",
   "launch_v2_recipient_execute": "launchClaim",

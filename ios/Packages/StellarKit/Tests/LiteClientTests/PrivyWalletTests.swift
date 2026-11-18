@@ -123,7 +123,7 @@ final class PrivyWalletTests: XCTestCase {
         let good = FakePlanBackend(plan: plan)
         let signer = privySigner(FakePrivy(signer: key)) { _ in "auth" }
         _ = try await PlanRunner(api: good, user: key.address, pinned: pinned, inspector: NoLaunchTokens())
-            .run(plan, limits: [xlm: 5_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]),
+            .run(plan, limits: [xlm: 5_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic], ops: [.payment, .createAccount]),
                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { signer })
         let signed = await good.signed
         XCTAssertTrue(try TransactionEnvelope(base64: XCTUnwrap(signed["s1"])).isSigned(by: key.address, network: .testnet))
@@ -132,7 +132,7 @@ final class PrivyWalletTests: XCTestCase {
         let badSigner = privySigner(FakePrivy(signer: stranger)) { _ in "auth" }
         do {
             _ = try await PlanRunner(api: bad, user: key.address, pinned: pinned, inspector: NoLaunchTokens())
-                .run(plan, limits: [xlm: 5_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic]),
+                .run(plan, limits: [xlm: 5_000_000], bindings: PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic], ops: [.payment, .createAccount]),
                  fees: try PlanFees(plan: plan, pinned: pinned), signer: { badSigner })
             XCTFail("a step went out with a signature that doesn't verify")
         } catch {

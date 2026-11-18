@@ -463,12 +463,19 @@ Deno.test("the sponsor appears only in an activation and a trustline: it begins 
   verifyTransaction(tx([Operation.changeTrust({ asset: USDC_ASSET })]), { ...intent, kind: "trust", ops: ["changeTrust"] }, ctx);
 });
 
-Deno.test("an approval counts as outflow in full", () => {
-  const c = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), nativeToScVal(100, { type: "u32" })]);
-  const op = Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(c), auth: [sourceAuth(inv(c))] });
+Deno.test("an approval counts as outflow in full, and only the bridge's messenger may be its spender", () => {
+  // The pinned CCTP messenger: the only spender an approval may name (TxVerifier's approve rule is the same).
+  const messenger = StrKey.encodeContract(Buffer.alloc(32, 7));
+  const pinned = { ...ctx, allowedContracts: new Set([...ctx.allowedContracts, messenger]), roles: { token: [USDC, XLM], soroswapRouter: [ROUTER], cctpTokenMessenger: [messenger] } };
+  const approve = (spender: string) => {
+    const c = call(USDC, "approve", [addr(user), addr(spender), i128(500n), nativeToScVal(100, { type: "u32" })]);
+    return Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(c), auth: [sourceAuth(inv(c))] });
+  };
   const intent: Intent = { kind: "approve", summary: "", spend: { [USDC]: "499" }, calls: [{ contract: USDC, fn: "approve" }] };
-  assertThrows(() => verifyTransaction(tx([op]), intent, ctx), VerifyError, "spends more");
-  verifyTransaction(tx([op]), { ...intent, spend: { [USDC]: "500" } }, ctx);
+  assertThrows(() => verifyTransaction(tx([approve(messenger)]), intent, pinned), VerifyError, "spends more");
+  verifyTransaction(tx([approve(messenger)]), { ...intent, spend: { [USDC]: "500" } }, pinned);
+  // Another pinned contract (the router) could take the allowance in its own way.
+  assertThrows(() => verifyTransaction(tx([approve(ROUTER)]), { ...intent, spend: { [USDC]: "500" } }, pinned), VerifyError, "another contract than the bridge's");
 });
 
 Deno.test("fee caps: the network's policy applies when the context names none", () => {

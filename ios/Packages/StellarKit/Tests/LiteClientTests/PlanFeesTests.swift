@@ -51,16 +51,22 @@ final class PlanFeesTests: XCTestCase {
         let plan = TestPlan.view([
             TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "700000"),
             TestPlan.step("s2", "Swap", stepKind: "swap_soroswap"),
-            TestPlan.step("s3", "Something new", stepKind: "unheard_of"),
             TestPlan.step("s4", "Swap", stepKind: "swap_soroswap", maxFee: "-5"),
         ])
         let fees = try PlanFees(plan: plan, pinned: pinned, estimates: estimates)
         XCTAssertEqual(fees.maxFee("s1"), 700_000)
         XCTAssertEqual(fees.maxFee("s2"), 500_000)
-        XCTAssertEqual(fees.maxFee("s3"), 30_000_000)
         XCTAssertEqual(fees.maxFee("s4"), 500_000, "a ceiling that isn't a whole number of stroops is ignored")
-        XCTAssertEqual(fees.userMax, 700_000 + 500_000 + 30_000_000 + 500_000)
+        XCTAssertEqual(fees.userMax, 700_000 + 500_000 + 500_000)
         XCTAssertEqual(try PlanFees(plan: plan, pinned: pinned).maxFee("s2"), 30_000_000)
+        // An unbuilt step of a kind the phone doesn't know, or of none, is never priced: nothing would hold its
+        // transaction to what the review shows.
+        for kind in ["unheard_of", nil] {
+            let unknown = TestPlan.view([TestPlan.step("s3", "Something new", stepKind: kind)])
+            XCTAssertThrowsError(try PlanFees(plan: unknown, pinned: pinned, estimates: estimates)) { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Something new", reason: PlanBindings.unknownKind), kind ?? "no kind")
+            }
+        }
     }
 
     func testAnythingAboveThePinnedCapThrows() {

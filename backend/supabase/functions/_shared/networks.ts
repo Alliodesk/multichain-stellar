@@ -2,6 +2,7 @@
 // reads it through GET /v1/config and pins the contract allowlist, the fee caps and its RPC at build time
 // (ios/Packages/StellarKit/.../PinnedContracts+*.swift is generated from this file and deployments/*.json by
 // backend/scripts/gen-pinned.ts). docs/DESIGN-stellar-parity.md §4.2 and §6.2.
+import type { StepKind } from "./contract.ts";
 import { Deployment, DEPLOYMENTS, DeploymentV2, deploymentsByName } from "./deployments/index.ts";
 
 export type NetworkName = "testnet" | "mainnet";
@@ -43,13 +44,14 @@ export type FeeClass =
   | "launchCreate"
   | "launchTrade"
   | "launchGraduate"
+  | "launchHarvest"
   | "launchClaim"
   | "disperse"
   | "bridge"
   | "restore";
 export const FEE_CLASSES: readonly FeeClass[] = [
   "classic", "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate",
-  "launchClaim", "disperse", "bridge", "restore",
+  "launchHarvest", "launchClaim", "disperse", "bridge", "restore",
 ];
 
 /** The functions each role's contracts may be called with, and each call's fee class (TxVerifier.callClasses is the
@@ -81,7 +83,7 @@ export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
     transfer_creator_fee_recipient: "launchClaim",
     cancel_recipient_change: "launchClaim",
   },
-  lpLocker: { harvest: "launchGraduate" },
+  lpLocker: { harvest: "launchHarvest" },
   disperse: { disperse: "disperse" },
   cctpTokenMessenger: { deposit_for_burn: "bridge" },
 };
@@ -89,22 +91,49 @@ export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
 /** The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target. */
 export const V2_ONLY_ROLES: ReadonlySet<string> = new Set(["launchpadV2", "lpLocker", "execSoroswap", "execAquarius", "launchTokenV2"]);
 
-/** The fee class a step kind's transaction calls: an unbuilt step's, for its advertised ceiling, before its
- *  transaction exists. Once built, the transaction itself decides (feeClassOf). */
-export function feeClassOfKind(kind: string): FeeClass {
-  if (kind === "payment_token" || kind === "token_approve") return "token";
-  if (kind === "swap_soroswap") return "swap";
-  if (kind === "swap_aquarius") return "aquarius";
-  if (kind === "blend_submit_withdraw") return "earnWithdraw";
-  if (kind.startsWith("blend_submit")) return "earnDeposit";
-  if (kind === "launch_create" || kind === "launch_v2_create") return "launchCreate";
-  if (["launch_buy", "launch_sell", "launch_v2_buy", "launch_v2_sell", "launch_v2_refund"].includes(kind)) return "launchTrade";
-  if (["launch_graduate", "launch_v2_graduate", "launch_v2_graduate_fallback", "launch_v2_harvest"].includes(kind)) return "launchGraduate";
-  if (kind.startsWith("launch_")) return "launchClaim";
-  if (kind === "disperse") return "disperse";
-  if (kind === "cctp_burn") return "bridge";
-  if (kind === "restore") return "restore";
-  return "classic";
+/** Every step kind the server builds, with the class its transaction calls (TxVerifier's FeeClass.stepKinds is the
+ *  same table): an unbuilt step's class, for its advertised ceiling, before its transaction exists. Once built, the
+ *  transaction itself decides (feeClassOf). Exact: a kind not listed has no class. */
+export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
+  payment: "classic",
+  trust: "classic",
+  activate: "classic",
+  swap_sdex: "classic",
+  payment_token: "token",
+  token_approve: "token",
+  swap_soroswap: "swap",
+  swap_aquarius: "aquarius",
+  blend_submit_deposit: "earnDeposit",
+  blend_submit_withdraw: "earnWithdraw",
+  launch_create: "launchCreate",
+  launch_v2_create: "launchCreate",
+  launch_buy: "launchTrade",
+  launch_sell: "launchTrade",
+  launch_v2_buy: "launchTrade",
+  launch_v2_sell: "launchTrade",
+  launch_v2_refund: "launchTrade",
+  launch_graduate: "launchGraduate",
+  launch_v2_graduate: "launchGraduate",
+  launch_v2_graduate_fallback: "launchGraduate",
+  launch_v2_harvest: "launchHarvest",
+  launch_claim: "launchClaim",
+  launch_v2_mark_stuck: "launchClaim",
+  launch_v2_rescue: "launchClaim",
+  launch_v2_claim: "launchClaim",
+  launch_v2_claim_owed: "launchClaim",
+  launch_v2_claim_rewards: "launchClaim",
+  launch_v2_recipient_transfer: "launchClaim",
+  launch_v2_recipient_cancel: "launchClaim",
+  launch_v2_recipient_execute: "launchClaim",
+  disperse: "disperse",
+  cctp_burn: "bridge",
+  restore: "restore",
+};
+
+/** The class a step kind's transaction calls (STEP_KIND_CLASSES); null for a kind the table doesn't list, which no
+ *  ceiling is advertised for and the phone refuses. */
+export function feeClassOfKind(kind: string): FeeClass | null {
+  return Object.hasOwn(STEP_KIND_CLASSES, kind) ? STEP_KIND_CLASSES[kind as StepKind] : null;
 }
 
 /** A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares. */
@@ -138,6 +167,8 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   launchTrade: { maxFee: 920_000n, maxResourceFee: 910_000n },
   // 2 × a graduation, 2,730,292 (simulated).
   launchGraduate: { maxFee: 5_480_000n, maxResourceFee: 5_470_000n },
+  // 2 × p90 542,903 (n 5, lp-locker harvests): a pool fee collection, apart from the graduations it was classed with.
+  launchHarvest: { maxFee: 1_100_000n, maxResourceFee: 1_090_000n },
   // 2 × p90 121,918 (n 12).
   launchClaim: { maxFee: 260_000n, maxResourceFee: 250_000n },
   // 2 × p90 288,202 (n 19): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract

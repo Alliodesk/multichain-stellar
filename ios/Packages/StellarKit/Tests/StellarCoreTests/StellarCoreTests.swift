@@ -469,7 +469,8 @@ final class VerifierVectorTests: XCTestCase {
     }
 
     /// The fee classes are the server's (networks.ts, written to classes.json by gen-vectors.ts): the same classes, the
-    /// same functions per role with the same class, the same v2-only roles, and the same class for every step kind.
+    /// same functions per role with the same class, the same v2-only roles, and the same step kinds, each with the same
+    /// class: both tables are exact, so a kind one side doesn't list is refused on both.
     func testTheFeeClassesAreTheServers() throws {
         struct Classes: Decodable {
             let classes: [String]
@@ -483,7 +484,7 @@ final class VerifierVectorTests: XCTestCase {
         XCTAssertEqual(server.callClasses, FeeClass.callClasses.mapValues { $0.mapValues(\.rawValue) })
         XCTAssertEqual(Set(server.v2OnlyRoles), FeeClass.v2OnlyRoles)
         XCTAssertGreaterThan(server.stepKinds.count, 30)
-        for (kind, feeClass) in server.stepKinds { XCTAssertEqual(FeeClass.of(stepKind: kind).rawValue, feeClass, kind) }
+        XCTAssertEqual(server.stepKinds, FeeClass.stepKinds.mapValues(\.rawValue))
     }
 
     /// Without v2's pins, v2's contracts are no call target and a runtime contract's hash allows nothing (verify.test.ts

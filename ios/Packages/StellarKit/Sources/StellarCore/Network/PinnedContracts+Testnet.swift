@@ -32,13 +32,15 @@ public extension PinnedContracts {
                 .launchCreate: FeeCap(maxFee: 5_000_000, maxResourceFee: 4_990_000),
                 .launchTrade: FeeCap(maxFee: 920_000, maxResourceFee: 910_000),
                 .launchGraduate: FeeCap(maxFee: 5_480_000, maxResourceFee: 5_470_000),
+                .launchHarvest: FeeCap(maxFee: 1_100_000, maxResourceFee: 1_090_000),
                 .launchClaim: FeeCap(maxFee: 260_000, maxResourceFee: 250_000),
                 .disperse: FeeCap(maxFee: 590_000, maxResourceFee: 580_000),
                 .bridge: FeeCap(maxFee: 330_000, maxResourceFee: 320_000),
                 .restore: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
             ],
             planMaxFee: 12_000_000,
-            activationMaxFee: 100_000
+            activationMaxFee: 100_000,
+            starterThreshold: 500_000
         ),
         rpcURL: URL(string: "https://soroban-testnet.stellar.org")!,
         runtimeWasmHashes: [

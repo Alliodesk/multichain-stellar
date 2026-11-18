@@ -30,8 +30,8 @@ import {
 } from "@stellar/stellar-sdk";
 import postgres from "postgres";
 import { DURATION_SETS_V2, parseDeploymentV2 } from "../../supabase/functions/_shared/deployments/index.ts";
-import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, feeClassOfKind, NetworkConfig, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
-import { DEFAULT_ESTIMATES, ESTIMATED_KINDS } from "../../supabase/functions/_shared/fees.ts";
+import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, NetworkConfig, STEP_KIND_CLASSES, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
+import { DEFAULT_ESTIMATES } from "../../supabase/functions/_shared/fees.ts";
 import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
 
@@ -440,10 +440,11 @@ const CLASS_FEES: FeeCaps = {
     launchCreate: { maxFee: 5_505_000n, maxResourceFee: 5_500_000n },
     launchTrade: { maxFee: 855_000n, maxResourceFee: 850_000n },
     launchGraduate: { maxFee: 5_405_000n, maxResourceFee: 5_400_000n },
+    launchHarvest: { maxFee: 1_105_000n, maxResourceFee: 1_100_000n },
     launchClaim: { maxFee: 355_000n, maxResourceFee: 350_000n },
     disperse: { maxFee: 2_005_000n, maxResourceFee: 2_000_000n },
     bridge: { maxFee: 905_000n, maxResourceFee: 900_000n },
-    restore: { maxFee: 1_805_000n, maxResourceFee: 1_800_000n },
+    restore: { maxFee: 1_705_000n, maxResourceFee: 1_700_000n },
   },
 };
 
@@ -521,6 +522,10 @@ const syn: Synthetic[] = [
   ["activate at the inclusion cap per operation ok", tx(activateOps(), { source: sponsor, fee: String(BID_CAP) }), activateIntent, { feePolicy: CLASS_FEES }],
   ["a user's classic transaction at that fee", tx([pay("1"), pay("1"), pay("1"), pay("1")], { fee: String(BID_CAP) }), payIntent("40000000"), { feePolicy: CLASS_FEES }],
   ["activate above activationMaxFee", tx(activateOps(), { source: sponsor, fee: String(BID_CAP) }), activateIntent, { feePolicy: { ...CLASS_FEES, activationMaxFee: BigInt(4 * BID_CAP - 1) } }],
+  // Held to activationMaxFee alone: a bid per operation above the user's inclusion cap is DyorHQ's to pay, so the
+  // activation at activationMaxFee passes whatever that is per operation, and one stroop over it doesn't.
+  ["activate at activationMaxFee, above the inclusion cap per operation ok", withFee(tx(activateOps(), { source: sponsor }), Number(FEES.activationMaxFee)), activateIntent, { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
+  ["activate one stroop over activationMaxFee", withFee(tx(activateOps(), { source: sponsor }), Number(FEES.activationMaxFee) + 1), activateIntent],
   ["setup trust ok", withFee(tx(sponsoredTrust(USDC_ASSET)), 0), sponsoredTrustIntent, SETUP],
   ["setup trust that declares a fee", tx(sponsoredTrust(USDC_ASSET)), sponsoredTrustIntent, SETUP],
   ["sponsor outside a setup or a trustline", tx([Operation.beginSponsoringFutureReserves({ sponsoredId: user, source: sponsor }), pay("1"), Operation.endSponsoringFutureReserves({ source: user })]), { ...payIntent("10000000"), ops: ["beginSponsoringFutureReserves", "payment", "endSponsoringFutureReserves"] }],
@@ -745,6 +750,14 @@ const syn: Synthetic[] = [
 
   // Restores (§4.9).
   ["restore ok", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD), balanceKey(TOKEN), codeKey(WASM)]) }), restoreIntent(), { launchTokens: [TOKEN] }],
+  // The step a restore serves uses what it brings back (its footprint holds every restored entry): the phone ties a
+  // restore to the step right after it (PlanBindings.Check.transaction), and these are the steps "restore ok" serves.
+  [
+    "launch token transfer that uses the restored data ok",
+    tx([invoke(call(TOKEN, "transfer", [addr(user), addr(friend), i128(100n)]))], { soroban: resources(50_000, [instanceKey(LAUNCHPAD), balanceKey(TOKEN), codeKey(WASM)]) }),
+    callIntent("payment", TOKEN, "transfer", { [TOKEN]: "100" }, { to: friend }),
+    { launchTokens: [TOKEN] },
+  ],
   ["restore with a footprint outside the allowlist", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD), balanceKey(EVIL)]) }), restoreIntent()],
   ["restore of another WASM", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [codeKey("cd".repeat(32))]) }), restoreIntent()],
   ["restore outside its own intent", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD)]) }), restoreIntent("swap")],
@@ -839,9 +852,12 @@ const syn: Synthetic[] = [
   ["setup flag on a user's transaction with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
 ];
 {
-  const ic = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), u32(100)]);
+  const ic = call(USDC, "approve", [addr(user), addr(MESSENGER), i128(500n), u32(100)]);
   syn.push(["approve counts in full", tx([invoke(ic)]), callIntent("approve", USDC, "approve", { [USDC]: "499" })]);
   syn.push(["approve within cap", tx([invoke(ic)]), callIntent("approve", USDC, "approve", { [USDC]: "500" })]);
+  // The bridge's messenger is the only spender: another pinned contract (the router) is refused.
+  const router = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), u32(100)]);
+  syn.push(["approve for a pinned contract other than the bridge", tx([invoke(router)]), callIntent("approve", USDC, "approve", { [USDC]: "500" })]);
 }
 
 // The authorization tree holds only the call itself and the user's own token spends beneath it: a nested call that is
@@ -996,13 +1012,15 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
       nonce: u64(7n),
     });
   /** A launch whose authorization pays `fee` of XLM to `feeTo` and then an initial buy of `buy` XLM to `buyTo`. */
-  const launch = (o: { who?: string; terms?: TermsChange; params?: Parameters<typeof params>[0]; fee?: bigint; feeTo?: string; buy?: bigint; buyTo?: string } = {}) =>
+  const launch = (
+    o: { who?: string; terms?: TermsChange; params?: Parameters<typeof params>[0]; fee?: bigint; feeTo?: string; buy?: bigint; buyTo?: string; footprint?: xdr.LedgerKey[] } = {},
+  ) =>
     tx([
       invoke(call(PAD2, "launch", [addr(o.who ?? user), params(o.params), terms(o.terms)]), [
         ...((o.fee ?? FEE) > 0n ? [pull(XLM, o.feeTo ?? PAD2, o.fee ?? FEE)] : []),
         ...(o.buy ? [pull(XLM, o.buyTo ?? PAD2, o.buy)] : []),
       ]),
-    ]);
+    ], o.footprint ? { soroban: resources(50_000, o.footprint) } : {});
   /** A launch's intent, showing what the user chose as launchpad_v2.ts's builder does: the creator-fee recipient (the
    *  user unless `to` names one), the snipe exemptions, the creator fee and holder sharing. */
   const launchIntent = (spend: bigint, receive?: Record<string, string>, o: { to?: string; display?: Record<string, string | number | boolean> } = {}) =>
@@ -1024,6 +1042,8 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
   syn.push(
     // launch: the terms are the pins, and the creator pays exactly their fee, at most 10 XLM, to the launchpad.
     ["v2 launch create ok", launch(), launchIntent(FEE)],
+    // A launch built behind "v2 restore of a launch token's data and code ok": its footprint holds every restored entry.
+    ["v2 launch create that uses the restored data ok", launch({ footprint: [instanceKey(PAD2), balanceKey(TOKEN2), codeKey(HASHES.launchTokenV2)] }), launchIntent(FEE)],
     ["v2 launch create with an initial buy ok", launch(withBuy), launchIntent(FEE + BUY, { [TOKEN2]: "4000" })],
     ["v2 launch fee to the treasury", launch({ feeTo: TREASURY }), launchIntent(FEE)],
     ["v2 launch fee to another address than the launchpad", launch({ feeTo: LOCKER2 }), launchIntent(FEE)],
@@ -1099,6 +1119,13 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     ["v2 claim owed with a spend", claimOwed(user), callIntent("launch_claim_owed", PAD2, "claim_owed", { [XLM]: "1" })],
     ["v2 claim owed with your authorization", claimOwed(user, true), callIntent("launch_claim_owed", PAD2, "claim_owed")],
     ["v2 claim rewards ok", rewards(user), callIntent("launch_claim_rewards", TOKEN2, "claim"), runtime(TOKEN2, HASHES.launchTokenV2)],
+    // The step "v2 restore of a launch token's data and code ok" serves: its footprint holds every restored entry.
+    [
+      "v2 claim rewards that uses the restored data ok",
+      tx([invoke(call(TOKEN2, "claim", [addr(user)]))], { soroban: resources(50_000, [instanceKey(PAD2), balanceKey(TOKEN2), codeKey(HASHES.launchTokenV2)]) }),
+      callIntent("launch_claim_rewards", TOKEN2, "claim"),
+      runtime(TOKEN2, HASHES.launchTokenV2),
+    ],
     ["v2 claim rewards for another account", rewards(third), callIntent("launch_claim_rewards", TOKEN2, "claim"), runtime(TOKEN2, HASHES.launchTokenV2)],
     ["v2 claim rewards with a spend", rewards(user), callIntent("launch_claim_rewards", TOKEN2, "claim", { [TOKEN2]: "1" }), runtime(TOKEN2, HASHES.launchTokenV2)],
     ["v2 claim rewards from an unknown runtime WASM", rewards(user, STRANGER), callIntent("launch_claim_rewards", STRANGER, "claim"), runtime(STRANGER, UNKNOWN_WASM)],
@@ -1153,7 +1180,7 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     ["v2 refund ok", "launchTrade"],
     ["launchpad graduate ok", "launchGraduate"],
     ["v2 graduate ok", "launchGraduate"],
-    ["v2 harvest ok", "launchGraduate"],
+    ["v2 harvest ok", "launchHarvest"],
     ["claim creator fees ok", "launchClaim"],
     ["v2 claim owed ok", "launchClaim"],
     ["v2 claim rewards ok", "launchClaim"],
@@ -1367,7 +1394,7 @@ const classes = {
   classes: [...FEE_CLASSES],
   callClasses: sorted(Object.fromEntries(Object.entries(CALL_CLASSES).map(([role, fns]) => [role, sorted(fns)]))),
   v2OnlyRoles: [...V2_ONLY_ROLES].sort(),
-  stepKinds: sorted(Object.fromEntries([...ESTIMATED_KINDS, "activate"].map((kind) => [kind, feeClassOfKind(kind)]))),
+  stepKinds: sorted({ ...STEP_KIND_CLASSES }),
   // The fee estimates without history (fees.ts DEFAULT_ESTIMATES), which the phone ships as StellarFeeDefaults.
   defaultEstimates: sorted(Object.fromEntries(Object.entries(DEFAULT_ESTIMATES).map(([kind, stroops]) => [kind, stroops.toString()]))),
 };

@@ -200,6 +200,9 @@ public final class LiteSession {
     static let renewalFloor: TimeInterval = 30
     /// Reads made while someone watches the checklist: offline after this long (spec §4).
     static let readTimeout: TimeInterval = 10
+    /// The classic operations the account's setup may hold (`PlanBindings.ops`): DyorHQ's sponsored activation (the
+    /// sponsor's sandwich around the account it creates) and USDC's sponsored trustline.
+    static let setupOps: Set<PlanBindings.Op> = [.beginSponsoringFutureReserves, .createAccount, .changeTrust, .endSponsoringFutureReserves]
     /// A sign-in or a refresh: a little longer, they are two requests or one that rotates.
     static let authTimeout: TimeInterval = 20
     /// - Parameters:
@@ -752,7 +755,7 @@ public final class LiteSession {
                 setupFee = fees
                 // The setup's trustline is DyorHQ's (its reserve sponsored, its fee 0: `fees`, confirmed above), and of
                 // the one asset the build pins for it (the network's USDC), never one the server picked.
-                let setup = PlanBindings(enabling: [env.pinned.setupAsset], classes: [.classic])
+                let setup = PlanBindings(enabling: [env.pinned.setupAsset], classes: [.classic], ops: Self.setupOps)
                 let signatures = SignatureCount(of: plan.steps.count)
                 _ = try await backend.run(plan, user: address, limits: [:], bindings: setup, fees: fees, signer: signer, onEvent: { event in
                     switch event {

@@ -366,11 +366,12 @@ final class LiteHelpersTests: XCTestCase {
         let usdc = try XCTUnwrap(LiteStore.assetContract(spec, network: .testnet))
         let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
         let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
-        let send = #"{"id":"s1","label":"Send","status":"built","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"maxFee":"100","feePayer":"user","reserveDelta":0}"#
+        let send = #"{"id":"s1","label":"Send","status":"built","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}"#
         func plan(_ steps: [String]) throws -> PlanView {
             try decode(PlanView.self, #"{"planId":"p","kind":"payment","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
         }
-        let toFriend = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic, .token, .restore])
+        // Every classic operation allowed, so the trustline is judged by what the action may enable alone.
+        let toFriend = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic, .token, .restore], ops: Set(PlanBindings.Op.allCases))
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([send, trust]), bindings: toFriend, user: user, pinned: pinned), "the Enable last") { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "user-paid trust ok", reason: "The transaction enables a token this action doesn't need."))
         }
@@ -379,11 +380,77 @@ final class LiteHelpersTests: XCTestCase {
         }
 
         // The token the user chose to enable: its trustline at the maximum passes, one at a lower limit doesn't.
-        let chosen = PlanBindings(enabling: [usdc], classes: [.classic])
+        let chosen = PlanBindings(enabling: [usdc], classes: [.classic], ops: [.changeTrust])
         XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([trust]), bindings: chosen, user: user, pinned: pinned))
         let (capped, _) = try Self.vector("trust of the bound asset below the maximum")
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([capped]), bindings: chosen, user: user, pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "trust of the bound asset below the maximum", reason: "A trustline's limit must be the maximum."))
+        }
+    }
+
+    /// The review is held to the step binding the run is held to (`PlanBindings.checkPlan`, `Check.transaction`), so
+    /// it never shows a plan the run would stop in: a path payment in a send or a deposit (classic, but not a classic
+    /// operation either action holds), a step it holds unbuilt of no kind it knows, or a restore that serves no step
+    /// right after it, or whose next step doesn't use what it brings back.
+    func testTheReviewRefusesWhatTheStepBindingRefuses() throws {
+        let (path, pinned) = try Self.vector("path payment ok")
+        let (pay, _) = try Self.vector("payment ok")
+        let payJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(pay.utf8)) as? [String: Any])
+        let friend = try XCTUnwrap((payJSON["intent"] as? [String: Any])?["to"] as? String)
+        let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"k","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let shape = LiteStore.sendShape(.classic("native"), to: friend)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops)
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([pay]), bindings: send, user: user, pinned: pinned))
+        let deposit = PlanBindings(classes: [.earnDeposit, .restore], ops: [])
+        for (action, bindings) in [("send", send), ("deposit", deposit)] {
+            XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([path, pay]), bindings: bindings, user: user, pinned: pinned), action) { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "path payment ok", reason: PlanBindings.notThisAction), action)
+            }
+        }
+
+        // A step held unbuilt: of a kind the phone knows and the action has, never a restore.
+        for (kind, reason) in [(nil, PlanBindings.unknownKind), ("launch_mystery", PlanBindings.unknownKind), ("restore", PlanBindings.restoreServesNothing),
+                               ("payment_token", PlanBindings.notThisAction)] as [(String?, String)] {
+            let next = #"{"id":"s2","label":"Next","status":"pending","maxFee":"100","feePayer":"user"\#(kind.map { #","stepKind":"\#($0)""# } ?? "")}"#
+            let after = #"{"id":"s3","label":"After","status":"pending","maxFee":"100","feePayer":"user","stepKind":"payment"}"#
+            XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([pay, next, after]), bindings: send, user: user, pinned: pinned), kind ?? "no kind") { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Next", reason: reason), kind ?? "no kind")
+            }
+        }
+
+        // A restore serves the step right after it, which must use what it brings back.
+        let (restore, _) = try Self.vector("restore ok")
+        let (served, _) = try Self.vector("launch token transfer that uses the restored data ok")
+        let (other, _) = try Self.vector("launch token transfer ok")
+        let token = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.token, .restore], ops: [])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([restore, served]), bindings: token, user: user, pinned: pinned))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([restore, other]), bindings: token, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "launch token transfer ok", reason: PlanBindings.restoreServesNothing))
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([served, restore]), bindings: token, user: user, pinned: pinned), "a restore last") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "restore ok", reason: PlanBindings.restoreServesNothing))
+        }
+        // A classic send calls no contract: it has no restore at all.
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([restore, pay]), bindings: send, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "restore ok", reason: PlanBindings.notThisAction))
+        }
+    }
+
+    /// What a send's steps may be, from what is sent and where (plans.ts `stepKindOf`): a classic asset to an account is
+    /// a classic payment with no restore; a token, or anything to a contract, is the token's transfer, with a restore.
+    func testASendsStepsFollowWhatItSendsAndWhere() {
+        let account = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
+        let contract = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+        let classic = LiteStore.sendShape(.classic("native"), to: account)
+        XCTAssertEqual(classic.classes, [.classic])
+        XCTAssertEqual(classic.ops, [.payment, .createAccount])
+        for (asset, to) in [(LiteSpendAsset.classic("native"), contract), (.token(contract: contract, code: "ECAT", decimals: 7), account)] {
+            let token = LiteStore.sendShape(asset, to: to)
+            XCTAssertEqual(token.classes, [.token, .restore])
+            XCTAssertEqual(token.ops, [])
         }
     }
 
