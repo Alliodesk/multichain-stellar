@@ -641,7 +641,10 @@ public struct PlanRunner: Sendable {
                !Self.starterFallback(reviewed: reviewed, built: feeClass, payer: checked.payer, bindings: bindings) {
                 throw Failure.refused(step: step.label, reason: PlanBindings.notTheReviewedStep)
             }
-            guard let confirmed = fees.step(step.id), checked.maxFee <= confirmed.maxFee,
+            // Who pays is held everywhere (a step confirmed as DyorHQ's is signed only as DyorHQ's); the fee the review
+            // priced only where the network has user fee ceilings.
+            let ceilings = pinned.feePolicy.userCeilings
+            guard let confirmed = fees.step(step.id), !ceilings || checked.maxFee <= confirmed.maxFee,
                   confirmed.payer == .user || checked.payer == confirmed.payer else {
                 throw Failure.feeAboveConfirmed(step: step.label)
             }
@@ -652,7 +655,7 @@ public struct PlanRunner: Sendable {
                 guard !overflow else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
                 userFees = fees
             }
-            guard userFees <= pinned.feePolicy.planMaxFee else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
+            guard !ceilings || userFees <= pinned.feePolicy.planMaxFee else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
             // An allowance lasts no longer than the action needs, by the latest ledger the pinned RPC reports, never the
             // server's word: an allowance whose expiry can't be read, or that the RPC can't date, isn't signed.
             if let granted = Self.allowance(envelope.transaction) {

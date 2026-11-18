@@ -1756,6 +1756,6 @@ final class V2RecipientBindingTests: XCTestCase {
         let harvest = try call("v2 harvest ok")
         XCTAssertEqual(TxVerifier(user: "", pinned: harvest.pinned).feeClass(harvest.tx), .launchHarvest)
         XCTAssertEqual(FeeClass.of(stepKind: "launch_v2_harvest"), .launchHarvest)
-        XCTAssertLessThan(PinnedContracts.testnet.feePolicy.cap(.launchHarvest).maxFee, PinnedContracts.testnet.feePolicy.cap(.launchGraduate).maxFee)
+        XCTAssertLessThan(FeePolicy.mainnetCeilings.cap(.launchHarvest).maxFee, FeePolicy.mainnetCeilings.cap(.launchGraduate).maxFee)
     }
 }

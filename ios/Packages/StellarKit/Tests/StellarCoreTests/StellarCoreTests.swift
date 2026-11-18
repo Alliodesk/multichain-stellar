@@ -33,6 +33,8 @@ private struct VerifierVector: Decodable {
         let activationMaxFee: String?
         /// A fee class's ceiling, by class name; absent: maxFee alone.
         let userCaps: [String: Cap]?
+        /// False: no user fee ceilings at all (testnet's policy); absent: ceilings.
+        let userCeilings: Bool?
     }
     struct Step: Decodable { let feePayer: String?; let sponsorReason: String? }
     /// v2's pins as the vector carries them (gen-vectors.ts VectorV2).
@@ -81,7 +83,7 @@ private struct VerifierVector: Decodable {
             caps[feeClass] = FeeCap(maxFee: try XCTUnwrap(Int64(cap.maxFee)), maxResourceFee: try XCTUnwrap(Int64(cap.maxResourceFee)))
         }
         let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps,
-                             activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) })
+                             activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) }, userCeilings: feePolicy.userCeilings ?? true)
         // The roles name each pinned contract's fee class; the contracts pinned are the vector's own (`allowed`, its
         // Disperse), as the server judged it.
         let pinnedHere = Set(allowed)

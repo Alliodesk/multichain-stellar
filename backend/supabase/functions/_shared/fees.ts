@@ -201,6 +201,10 @@ export async function feeCeiling(kind: StepKind, payouts?: number): Promise<bigi
   const cls = feeClassOfKind(kind);
   // Every kind the server builds has a class (STEP_KIND_CLASSES is exact): one without is a bug, never classed.
   if (!cls) throw new Error(`no fee class for step kind ${kind}`);
+  // Without user ceilings (testnet): twice the kind's current estimate, what the phone's Max and review keep back for
+  // it (LiteStore.feeKeepBack), so the plan's affordability counts what they do; nothing refuses the built step for
+  // its fee.
+  if (!policy.userCaps) return 2n * (await feeEstimates()).estimates[kind];
   const cap = policy.userCaps[cls].maxFee;
   if (HEAVY_CLASSES.has(cls)) return cap;
   const bid = await inclusionFee(cls === "classic" ? "classic" : "soroban");

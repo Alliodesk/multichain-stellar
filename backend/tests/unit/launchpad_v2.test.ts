@@ -748,9 +748,9 @@ Deno.test("insufficient_xlm: short before any fee (the fee's estimate added), or
   reset((w) => (w.account = { xlm: "11.0000000" }));
   const spec = { kind: v2.LAUNCH_V2_STEPS.create, quote: USDC, venue: 0, name: "E2E Cat", symbol: "ECAT", uri: "", creatorFeeBps: 0, holderSharing: true, recipient: null, exempt: [], initialBuy: "0", minOut: "0", nonce: "7" };
   const early = await rejects(() => v2.launchCreateStepV2(ME, spec));
-  // 0.5 XLM short of the buffer, plus launch_create's ceiling: its default estimate (fees.ts DEFAULT_ESTIMATES, 0.25
-  // XLM) and today's bid (100), with half again for headroom (feeCeiling), 0.375015 XLM.
-  assertEquals([early.code, (early.detail as any).shortfall], ["insufficient_xlm", "8750150"]);
+  // 0.5 XLM short of the buffer, plus launch_create's ceiling: testnet has no user fee ceilings, so twice its default
+  // estimate (fees.ts DEFAULT_ESTIMATES, 0.25 XLM), what the phone's Max keeps back: 0.5 XLM.
+  assertEquals([early.code, (early.detail as any).shortfall], ["insufficient_xlm", "10000000"]);
   assert(!calls.includes("launch"), "refused before simulating");
   // 11.51 XLM: the launch fits before the network fee, which it then can't pay with the buffer kept (0.01 XLM left).
   reset((w) => (w.account = { xlm: "11.5100000" }));
@@ -1414,20 +1414,13 @@ Deno.test("plans.ts builds every v2 step through the verifier: each one built, w
     assertEquals([s.status, s.stepKind, s.feePayer], ["built", spec.kind, "user"], name);
     assert(estimates[spec.kind] > 0n, `${name}: ${spec.kind} has a fee estimate`);
   }
-  // Unbuilt, a v2 step is priced at its own kind's ceiling (fees.ts feeCeiling: its estimate and today's bid, 100, with
-  // half again, never below its class's measured worst case with the bid, within its class's ceiling), under the kind
-  // it is built as.
+  // Unbuilt, a v2 step is priced at its own kind's ceiling (fees.ts feeCeiling), under the kind it is built as.
   reset(GRADUATED(nowS() - 3_601, 99_000n));
   const plan = await v2.buildLaunchV2(ME, { action: "recipient_transfer", token: TOKEN, to: NEXT });
   assertEquals(plan.steps.map((s) => [s.status, s.stepKind]), [["built", v2.LAUNCH_V2_STEPS.harvest], ["pending", v2.LAUNCH_V2_STEPS.recipient_transfer]]);
-  // A claim's worst case (an aged launch's entries bumped, half its resource ceiling) with the bid is above the estimate
-  // with half again (750,150), and decides.
-  const advertised = (estimates[v2.LAUNCH_V2_STEPS.recipient_transfer] + 100n) * 3n / 2n;
-  const cap = TESTNET.feePolicy.userCaps.launchClaim;
-  const worst = cap.maxResourceFee / 2n + 100n;
-  const ceiling = advertised > worst ? advertised : worst;
-  assertEquals(plan.steps[1].maxFee, (ceiling < cap.maxFee ? ceiling : cap.maxFee).toString());
-  assertEquals(plan.steps[1].maxFee, "1645100");
+  // Testnet has no user fee ceilings: twice its kind's estimate, what the phone's Max keeps back for it (fees.test.ts
+  // covers the ceiling path).
+  assertEquals(plan.steps[1].maxFee, (2n * estimates[v2.LAUNCH_V2_STEPS.recipient_transfer]).toString());
 });
 
 Deno.test("plans.ts hands out no v2 step its verifier refuses: 500 self_check_failed", async () => {

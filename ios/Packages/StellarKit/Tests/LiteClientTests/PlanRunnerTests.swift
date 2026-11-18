@@ -98,6 +98,33 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(submitted, [])
     }
 
+    /// Where the network has user fee ceilings (mainnet), a step built during the run is held to the fee the review
+    /// priced it at; without them (testnet) it is signed at its own, and a plan above the old total too. Who pays is held
+    /// either way.
+    func testWithoutFeeCeilingsAStepBuiltLaterIsSignedAtItsOwnFee() async throws {
+        let plan = TestPlan.view([TestPlan.step("s1", "Send", stepKind: "payment", maxFee: "100")])
+        let built = send(1_000_000, fee: 1_000)
+        func run(userCeilings: Bool) async throws -> (signed: Int, error: Error?) {
+            let pins = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                       feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000, planMaxFee: 500, userCeilings: userCeilings))
+            let backend = FakePlanBackend(plan: plan, builds: ["s1": TestPlan.step("s1", "Send", xdr: built.xdr, intent: built.intent)])
+            let signed = SignCount()
+            do {
+                try await PlanRunner(api: backend, user: user.address, pinned: pins, inspector: NoLaunchTokens())
+                    .run(plan, limits: [xlm: 1_000_000], bindings: toFriend.everyClass(), fees: try PlanFees(plan: plan, pinned: pins), signer: signer(signed))
+                return (signed.value, nil)
+            } catch {
+                return (signed.value, error)
+            }
+        }
+        let held = try await run(userCeilings: true)
+        XCTAssertEqual(held.error as? PlanRunner.Failure, .feeAboveConfirmed(step: "Send"))
+        XCTAssertEqual(held.signed, 0)
+        let free = try await run(userCeilings: false)
+        XCTAssertNil(free.error, "testnet: its fee of 1,000, above the 100 priced and the 500 plan total")
+        XCTAssertEqual(free.signed, 1)
+    }
+
     func testRefusesAStepDyorHQIsSaidToPayThatDeclaresAFee() async throws {
         // Confirmed before it was built, at the 0 a sponsored step is confirmed at; built declaring one stroop.
         let plan = TestPlan.view([TestPlan.step("s1", "Swap", stepKind: "payment", maxFee: "0", feePayer: "sponsor", sponsorReason: "starter_swap")])
@@ -1394,6 +1421,7 @@ enum SharedVectors {
             let maxInclusionPerOp: String
             let activationMaxFee: String?
             let userCaps: [String: Cap]?
+            let userCeilings: Bool?
         }
         let name: String
         let envelope: String
@@ -1420,7 +1448,7 @@ enum SharedVectors {
                 }
             }
             let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps,
-                                 activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) })
+                                 activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) }, userCeilings: feePolicy.userCeilings ?? true)
             // The roles name each pinned contract's fee class; the contracts pinned are the vector's own.
             let pinnedHere = Set(allowed)
             var roles = self.roles.mapValues { $0.filter(pinnedHere.contains) }

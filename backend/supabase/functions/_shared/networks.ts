@@ -142,13 +142,15 @@ export interface FeeCap {
   maxResourceFee: bigint;
 }
 
-/** Testnet's ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"):
+/** The ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"): mainnet's,
+ *  copied from testnet's measurement until mainnet is measured before release. Testnet has no user fee ceilings
+ *  (TESTNET.feePolicy.userCaps null). The rule:
  *  the resource fee at max(2 × the p90 of the declared resource fee of successful transactions since protocol 30,
  *  2 × the worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest
  *  simulated or recorded case or the largest counted transaction of the class that restored archived data inline; the
  *  fee at that plus one operation's inclusion cap (maxInclusionPerOp, 50 × the sampled p99). Measured 2026-11-18 on
  *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed to the owner. */
-const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
+const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // Two operations at the inclusion cap.
   classic: { maxFee: 20_000n, maxResourceFee: 0n },
   // 2 × a token transfer that restored an archived balance inline: 904,620 (recorded simulation, 2026-10-15).
@@ -189,11 +191,14 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
 };
 /** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but
  *  never ten steps at the largest class ceiling. */
-const TESTNET_PLAN_MAX_FEE = 12_000_000n;
+const MAINNET_PLAN_MAX_FEE = 12_000_000n;
 
 /** Network fees, in stroops (§4.2; DESIGN-stellar-native §2.4). The app pins maxFee, maxInclusionPerOp, the class
  *  ceilings (userCaps) and planMaxFee too (gen-pinned.ts): a cap the server served couldn't bound the server. The user
- *  pays every step's fee within them; DyorHQ pays only a setup and a mainnet starter swap. */
+ *  pays every step's fee, within them where the network has them; DyorHQ pays only a setup and a mainnet starter swap.
+ *  A network without user ceilings (userCaps null: testnet) checks a user-paid step for what it calls, never for its
+ *  fee: no class ceiling, no plan total, no inclusion cap on the user's bid, no advertised ceiling. The sponsor's own
+ *  limits (maxFee on a sponsored step, activationMaxFee, starterInnerFeeMax) hold everywhere. */
 export interface FeePolicy {
   /** The most one transaction may declare (tx.fee). */
   maxFee: bigint;
@@ -214,10 +219,12 @@ export interface FeePolicy {
   /** Spendable XLM below which the app shows the add-funds card. */
   fundingFloor: bigint;
   /** A user-paid transaction's ceilings by what it calls (DESIGN-stellar-native §2.4): its whole fee and its resource
-   *  fee, near the legitimate worst case of that kind of call. Pinned in the app. */
-  userCaps: Record<FeeClass, FeeCap>;
-  /** The most one plan's user-paid steps may declare together: one approval signs them all. Pinned in the app. */
-  planMaxFee: bigint;
+   *  fee, near the legitimate worst case of that kind of call. Pinned in the app. Null: the network has no user fee
+   *  ceilings (testnet), and maxInclusionPerOp doesn't bound a user's bid either. */
+  userCaps: Record<FeeClass, FeeCap> | null;
+  /** The most one plan's user-paid steps may declare together: one approval signs them all. Pinned in the app. Null
+   *  with userCaps. */
+  planMaxFee: bigint | null;
 }
 
 /** Rent upkeep by the keeper (§4.8b). */
@@ -347,10 +354,10 @@ export const TESTNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/testnet",
   activation: "sponsored",
   faucet: { amount: "10000" },
-  // Measured on testnet 2026-11-17 (DESIGN-stellar-native §2.4, "Fee ceilings"). The starter values apply only where a
-  // starter swap is sponsored (mainnet).
+  // The starter values apply only where a starter swap is sponsored (mainnet).
   feePolicy: {
-    // The most any transaction may declare: the largest class ceiling, with room for the sponsor's own setup.
+    // The most any transaction may declare where the network has user ceilings, and here the most a sponsored step's
+    // resource fee may be.
     maxFee: 6_000_000n,
     // getFeeStats sampled 2026-11-17 (Soroban and classic inclusion p90 100, p99 200): 50 × p99.
     maxInclusionPerOp: 10_000n,
@@ -360,8 +367,9 @@ export const TESTNET: NetworkConfig = {
     baseReserve: 5_000_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
-    userCaps: TESTNET_USER_CAPS,
-    planMaxFee: TESTNET_PLAN_MAX_FEE,
+    // No user fee ceilings on testnet: a user-paid step is checked for what it calls, never for its fee.
+    userCaps: null,
+    planMaxFee: null,
   },
   ttlPolicy: { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 },
   limits: LIMITS,
@@ -456,8 +464,8 @@ export const MAINNET: NetworkConfig = {
     baseReserve: 5_000_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
-    userCaps: TESTNET_USER_CAPS,
-    planMaxFee: TESTNET_PLAN_MAX_FEE,
+    userCaps: MAINNET_USER_CAPS,
+    planMaxFee: MAINNET_PLAN_MAX_FEE,
   },
   // Re-measure: mainnet rent is about 44 XLM a month for today's contracts.
   ttlPolicy: { thresholdDays: 30, extendToDays: 150, perRun: 400, idleDays: 90 },

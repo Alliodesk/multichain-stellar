@@ -57,6 +57,14 @@ enum StellarFormat {
         }
     }
 
+    /// The review's "Network fee" value where the network has no fee ceilings (testnet): about what the user's steps cost
+    /// together (`StellarFeeSummary.estimatedTotal`), or the sponsored value when DyorHQ pays every step (§4.3).
+    static func feeEstimate(_ summary: StellarFeeSummary, stroops: Int64) -> String {
+        guard summary.value != .paidByDyorHQ else { return sponsoredFee }
+        let fee = xlm(stroops: stroops)
+        return tr("About \(fee)")
+    }
+
     /// A server time (ISO 8601, with or without fractions of a second) as a date.
     static func date(_ text: String) -> Date? {
         fractional.date(from: text) ?? whole.date(from: text)

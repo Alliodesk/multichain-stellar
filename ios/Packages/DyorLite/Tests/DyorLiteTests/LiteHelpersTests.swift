@@ -749,10 +749,12 @@ final class LiteHelpersTests: XCTestCase {
                 XCTAssertEqual(LiteErrorText.describe(error), unusual, "\(name): \(error)")
             }
         }
-        // A step not built yet, whose ceiling is above the pinned cap.
-        XCTAssertThrowsError(try fees([#"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"40000000"}"#], pinned: .testnet)) { error in
+        // A step not built yet, whose ceiling is above the pinned cap (where the network has ceilings: mainnet's pins).
+        let unbuilt = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"40000000"}"#
+        XCTAssertThrowsError(try fees([unbuilt], pinned: LiteStoreTests.mainnetPins)) { error in
             XCTAssertEqual(LiteErrorText.describe(error), unusual)
         }
+        XCTAssertNoThrow(try fees([unbuilt], pinned: .testnet), "testnet has no user fee ceilings")
         // Any other check keeps its own words: a resource fee out of range, and a step DyorHQ is said to pay that
         // declares a fee of the user's own (the server's word against the transaction's).
         for name in ["resource fee above fee", "setup flag on a user's transaction"] {

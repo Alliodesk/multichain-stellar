@@ -45,7 +45,7 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }>; userCeilings?: false };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
   v2: (V2PinSource & { maxLaunchFeeStroops: string }) | null;
@@ -78,6 +78,7 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
       ...(v.feePolicy.userCaps
         ? { userCaps: Object.fromEntries(Object.entries(v.feePolicy.userCaps).map(([c, cap]) => [c, { maxFee: BigInt(cap.maxFee), maxResourceFee: BigInt(cap.maxResourceFee) }])) as any }
         : {}),
+      ...(v.feePolicy.userCeilings === false ? { userCaps: null } : {}),
     },
     roles: v.roles,
     launchTokenWasmHash: v.launchTokenWasmHash,
@@ -482,9 +483,17 @@ Deno.test("fee caps: the network's policy applies when the context names none", 
   const pay = Operation.payment({ destination: friend, asset: Asset.native(), amount: "1" });
   const intent: Intent = { kind: "payment", summary: "", spend: { [XLM]: "10000000" }, ops: ["payment"], to: friend };
   const { feePolicy: _caps, ...envCtx } = ctx;
-  // Testnet's maxInclusionPerOp is 0.001 XLM (networks.ts), under the classic ceiling of 0.002 XLM.
-  verifyTransaction(withFee(tx([pay]), 10_000), intent, envCtx);
-  assertThrows(() => verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx), VerifyError, "inclusion fee is above the limit");
+  // Testnet has no user fee ceilings (networks.ts): a user's payment bidding far above mainnet's inclusion cap passes.
+  verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx);
+  verifyTransaction(withFee(tx([pay]), 50_000_000), intent, envCtx);
+  // Held to mainnet's (LITE_FEE_CEILINGS), its maxInclusionPerOp is 0.001 XLM, under the classic ceiling of 0.002 XLM.
+  Deno.env.set("LITE_FEE_CEILINGS", "mainnet");
+  try {
+    verifyTransaction(withFee(tx([pay]), 10_000), intent, envCtx);
+    assertThrows(() => verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx), VerifyError, "inclusion fee is above the limit");
+  } finally {
+    Deno.env.delete("LITE_FEE_CEILINGS");
+  }
   const tight = { ...ctx, feePolicy: { ...FEES, maxFee: 150n } };
   assertThrows(() => verifyTransaction(withFee(tx([pay]), 151), intent, tight), VerifyError, "network fee is above the limit");
 });

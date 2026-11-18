@@ -1027,7 +1027,7 @@ function resultsOf(counted: Row[], sims: SimCase[], inclusion: bigint): ClassRes
     return {
       cls, n: mine.length, nOwn: own.length, from: dates[0] ?? null, to: dates.at(-1) ?? null, p90, max,
       maxHash: max === null ? null : mine.find((r) => BigInt(r.resourceFee ?? "0") === max)!.hash, ownP90: percentile(own, 90), sim,
-      restore, historyTerm, simTerm, restoreTerm, cap, decidedBy, current: NETWORK.feePolicy.userCaps[cls],
+      restore, historyTerm, simTerm, restoreTerm, cap, decidedBy, current: (NETWORK.feePolicy.userCaps ?? networkByName("mainnet").feePolicy.userCaps!)[cls],
     };
   });
 }

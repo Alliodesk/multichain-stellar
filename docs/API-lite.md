@@ -386,7 +386,7 @@ step (409 `stale_step`) and carry the user's signature (400 `unsigned`); the ser
 as DyorHQ's for anything but the setup or a starter swap (an earlier fee rule's `network_fee`) is 409 `stale_step`
 and built again. A user-paid fee above its fee class's ceiling: 422 `fee_too_high`, or 422 `fee_above_ceiling` when the
 step's own resource fee is above it; a later step's own resource fee above the ceiling its plan advertised, within its
-class's: 422 `fee_above_advertised`.
+class's: 422 `fee_above_advertised`. On testnet, which has no user fee ceilings, none of these is answered: a user-paid step is built and sent at its own fee, and a later step is advertised at twice its kind's estimate.
 
 **`GET /v1/tx/:hash`** → `TxStatus` `{hash, status: "pending" | "success" | "failed", ledger?, error?, returnValue?}`,
 plus *added* `feeCharged` (stroops), `feePayer` (`user | sponsor | external`) and `result: {amountOut}`. `returnValue`

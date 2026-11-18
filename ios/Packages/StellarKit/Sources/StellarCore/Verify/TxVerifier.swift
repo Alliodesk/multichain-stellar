@@ -498,6 +498,11 @@ public struct TxVerifier {
             guard fee <= policy.activationMaxFee, tx.resourceFee == nil else { throw fail("The network fee is above the limit.") }
             return
         }
+        // No user fee ceilings (testnet): a resource fee within the transaction's own fee, and nothing else.
+        guard policy.userCeilings else {
+            if let resourceFee = tx.resourceFee, resourceFee < 0 || resourceFee > fee { throw fail("The resource fee is out of range.") }
+            return
+        }
         // A user-paid transaction: its fee class's ceiling, read from what it calls.
         let cap = policy.cap(feeClass(tx))
         guard fee <= cap.maxFee else { throw fail("The network fee is above the limit.") }

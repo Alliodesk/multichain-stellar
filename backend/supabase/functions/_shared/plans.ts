@@ -341,16 +341,19 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
     // the ceiling the plan advertised for it. Above any, nothing is built (the phone would refuse it anyway).
     // A resource fee above its class's is the transaction's own size (fee_above_ceiling); a bid above the cap is the
     // network's rate (fee_too_high, try again).
-    const cap = policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))];
-    const resourceFee = BigInt(sorobanDataOf(tx)?.resourceFee().toString() ?? "0");
-    const bidPerOp = (fee - resourceFee) / BigInt(tx.operations.length);
-    if (resourceFee > cap.maxResourceFee) throw feeAboveCeiling(fee, cap.maxFee);
-    if (bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
-    if (fee > cap.maxFee) throw feeTooHigh(fee, cap.maxFee);
-    // Above the ceiling the plan advertised, within the class's: the bid (fee_too_high), or the call's own cost now
-    // (fee_above_advertised); both may pass later.
-    if (step.ceiling && fee > BigInt(step.ceiling)) {
-      throw resourceFee > BigInt(step.ceiling) ? feeAboveAdvertised(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
+    // A network without user ceilings (testnet) checks a user-paid step for what it calls only, below.
+    const cap = policy.userCaps?.[feeClassOf(tx, contractAllowlist(env.network))];
+    if (cap) {
+      const resourceFee = BigInt(sorobanDataOf(tx)?.resourceFee().toString() ?? "0");
+      const bidPerOp = (fee - resourceFee) / BigInt(tx.operations.length);
+      if (resourceFee > cap.maxResourceFee) throw feeAboveCeiling(fee, cap.maxFee);
+      if (bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
+      if (fee > cap.maxFee) throw feeTooHigh(fee, cap.maxFee);
+      // Above the ceiling the plan advertised, within the class's: the bid (fee_too_high), or the call's own cost now
+      // (fee_above_advertised); both may pass later.
+      if (step.ceiling && fee > BigInt(step.ceiling)) {
+        throw resourceFee > BigInt(step.ceiling) ? feeAboveAdvertised(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
+      }
     }
   }
   // Nobody signs here: the step goes out unsigned, and the sponsor signs only in submitStep, after its sponsorship is
@@ -429,7 +432,7 @@ async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string 
     const kind = stepKindOf(step.spec);
     const cls = kind ? feeClassOfKind(kind) : null;
     const ceiling = step.ceiling ??
-      (cls && kind !== "activate" && !bumped(step.spec) ? env.network.feePolicy.userCaps[cls].maxFee.toString() : undefined);
+      (cls && kind !== "activate" && !bumped(step.spec) && env.network.feePolicy.userCaps ? env.network.feePolicy.userCaps[cls].maxFee.toString() : undefined);
     const waiting: PlanStep = { id: step.id, label: step.label, spec: step.spec, status: "pending", ...(ceiling ? { ceiling } : {}) };
     return [...steps.slice(0, idx), restore, waiting, ...steps.slice(idx + 1)];
   }
@@ -623,8 +626,9 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   if (sponsored && !own && tx.fee !== "0") throw new ApiError(409, "stale_step", "This isn't the transaction we prepared. Nothing was sent.");
   if (!sponsored && tx.fee === "0") throw new ApiError(409, "stale_step", "This was prepared under an earlier fee rule. Nothing was sent. Try again.");
   // The most it may declare: the user's own within its fee class's ceiling (what it calls), anything within maxFee.
-  const feeCap = sponsored ? policy.maxFee : policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))].maxFee;
-  if (BigInt(tx.fee) > feeCap) throw feeTooHigh(BigInt(tx.fee), feeCap);
+  // Without user ceilings (testnet) a user-paid step has no fee cap here.
+  const feeCap = sponsored ? policy.maxFee : policy.userCaps?.[feeClassOf(tx, contractAllowlist(env.network))].maxFee ?? null;
+  if (feeCap !== null && BigInt(tx.fee) > feeCap) throw feeTooHigh(BigInt(tx.fee), feeCap);
   try {
     verifyTransaction(tx, step.intent, verifyContext(user, await launchTokensIn(step.intent, tx)));
   } catch (err) {

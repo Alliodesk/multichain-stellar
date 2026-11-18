@@ -83,11 +83,12 @@ public struct FeeCap: Equatable, Hashable, Sendable {
 
 /// The most a transaction may declare, in stroops (docs/DESIGN-stellar-parity.md §4.2; docs/DESIGN-stellar-native.md
 /// §2.4). Pinned, because a cap the server served couldn't bound the server. Generated with the contracts from
-/// networks.ts's `feePolicy`. The user pays their own network fees: a user-paid transaction declares at most its fee
-/// class's ceiling (`caps`), near the legitimate worst case of that kind of call, and one plan's user-paid steps at most
-/// `planMaxFee` together, so one approval can't sign many transactions at the most each may declare. A step DyorHQ's
-/// fee-bump pays (a setup trustline, a starter swap) declares 0, and `maxFee` bounds the resource fee it may ask its
-/// payer for.
+/// networks.ts's `feePolicy`. The user pays their own network fees: where the network has user fee ceilings
+/// (`userCeilings`: mainnet), a user-paid transaction declares at most its fee class's ceiling (`caps`), near the
+/// legitimate worst case of that kind of call, and one plan's user-paid steps at most `planMaxFee` together, so one
+/// approval can't sign many transactions at the most each may declare. Without them (testnet), a user-paid step is
+/// checked for what it calls, never for its fee. A step DyorHQ's fee-bump pays (a setup trustline, a starter swap)
+/// declares 0, and `maxFee` bounds the resource fee it may ask its payer for, everywhere.
 public struct FeePolicy: Equatable, Hashable, Sendable {
     /// The most any transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
     public let maxFee: Int64
@@ -110,9 +111,13 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
     /// The network's base reserve, in stroops (networks.ts `baseReserve`): what the phone's own read of an account's
     /// entry counts its reserves at. 0 when not pinned: no account read is then trusted for a starter.
     public let baseReserve: Int64
+    /// Whether user-paid transactions have fee ceilings (networks.ts `userCaps` set: mainnet). False (testnet): no
+    /// `maxFee`, class ceiling, inclusion cap or `planMaxFee` applies to a user-paid step, and no step built during the
+    /// run is held to the fee the review priced it at; the sponsor's limits hold either way.
+    public let userCeilings: Bool
 
     public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil, activationMaxFee: Int64? = nil,
-                starterThreshold: Int64 = 0, baseReserve: Int64 = 0) {
+                starterThreshold: Int64 = 0, baseReserve: Int64 = 0, userCeilings: Bool = true) {
         self.maxFee = maxFee
         self.maxInclusionFeePerOp = maxInclusionFeePerOp
         self.caps = caps
@@ -120,6 +125,7 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
         self.activationMaxFee = min(activationMaxFee ?? maxFee, maxFee)
         self.starterThreshold = starterThreshold
         self.baseReserve = baseReserve
+        self.userCeilings = userCeilings
     }
 
     /// `class`'s ceiling for a user-paid transaction: its own, within `maxFee`.
@@ -133,8 +139,8 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
         FeeClass.allCases.map { cap($0).maxFee }.max() ?? maxFee
     }
 
-    /// Testnet's measured caps, as gen-pinned.ts writes them into PinnedContracts.testnet; mainnet's too until they are
-    /// measured there (networks.ts: "measure on mainnet before release").
+    /// The policy pins default to: testnet's, as gen-pinned.ts writes it into PinnedContracts.testnet (no user fee
+    /// ceilings).
     public static var standard: FeePolicy { PinnedContracts.testnet.feePolicy }
 }
 

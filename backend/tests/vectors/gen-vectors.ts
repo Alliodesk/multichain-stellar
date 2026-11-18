@@ -73,7 +73,7 @@ interface Vector {
   launchTokens: string[];
   launchTokenWasmHash: string;
   monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCeilings?: false; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
   /** v2's pins; null where v2 isn't deployed. */
@@ -210,6 +210,8 @@ function policyJson(p: FeeCaps): Vector["feePolicy"] {
     ...(p.userCaps
       ? { userCaps: Object.fromEntries(Object.entries(p.userCaps).map(([c, cap]) => [c, { maxFee: cap.maxFee.toString(), maxResourceFee: cap.maxResourceFee.toString() }])) }
       : {}),
+    // No user fee ceilings at all (testnet's policy): FeePolicy.userCeilings false on the phone.
+    ...(p.userCaps === null ? { userCeilings: false } : {}),
   };
 }
 
@@ -447,6 +449,9 @@ const CLASS_FEES: FeeCaps = {
     restore: { maxFee: 1_705_000n, maxResourceFee: 1_700_000n },
   },
 };
+
+/** Testnet's policy: no user fee ceilings (userCaps null), the sponsor's caps as FEES'. */
+const NO_CEILINGS: FeeCaps = { ...FEES, userCaps: null };
 
 /** The same transaction declaring another resource fee (its Soroban data) and another fee. */
 function withResourceFee(t: Transaction, resourceFee: bigint, fee: bigint): Transaction {
@@ -858,6 +863,13 @@ const syn: Synthetic[] = [
   // A user-paid transaction's ceiling is its fee class's, read from what it calls (DESIGN-stellar-native §2.4): the
   // router is a swap, a SAC a token call, no contract a classic transaction. CLASS_FEES' ceilings, both sides of each.
   ["user-paid swap at its class ceiling ok", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_000) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
+  // Without user fee ceilings (testnet's policy, userCaps null), a user-paid step is checked for what it calls only:
+  // far above every ceiling and FEES' whole-fee and inclusion caps, it passes; its resource fee must still fit its own
+  // fee, and a step DyorHQ pays is still held to maxFee.
+  ["user-paid swap far above every ceiling, with no user ceilings ok", withFee(tx([swapOp(100n, 100n)], { soroban: resources(40_000_000) }), 45_000_000), swapIntent(100n), { ...USER, feePolicy: NO_CEILINGS }],
+  ["user-paid payment bidding above the inclusion cap, with no user ceilings ok", withFee(tx([pay("5")]), 2_000_000), payIntent("50000000"), { ...USER, feePolicy: NO_CEILINGS }],
+  ["user-paid swap whose resource fee is above its own fee, with no user ceilings", withFee(tx([swapOp(100n, 100n)], { soroban: resources(1_000_001) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: NO_CEILINGS }],
+  ["starter swap with a resource fee above maxFee, with no user ceilings", withFee(tx([swapOp(100n, 100n)], { soroban: resources(Number(FEES.maxFee) + 1) }), 0), swapIntent(100n), { ...STARTER, feePolicy: NO_CEILINGS }],
   ["user-paid swap above its class ceiling", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_000) }), 1_000_001), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
   ["user-paid swap whose resource fee is above its class's", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_001) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
   [

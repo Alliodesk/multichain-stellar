@@ -1011,12 +1011,30 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertThrowsError(try LiteStore.checkBuilt(plan(to: friend, memo: nil), bindings: PlanBindings(classes: [.classic], ops: [.payment]), user: me, pinned: .testnet))
     }
 
-    func testAStepAboveThePinnedCapIsRefusedBeforeTheReview() async throws {
+    /// Testnet has no user fee ceilings: a step far above mainnet's swap ceiling is priced for the review, never refused
+    /// for its fee. With ceilings (a mainnet policy), the same step is refused before the review.
+    func testAStepAboveMainnetsCapIsPricedOnTestnetAndRefusedWithCeilings() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let plan = try JSONDecoder().decode(PlanView.self, from: Data(FakeLite.plan(id: "p", steps: [("s1", "swap_soroswap", "Swap", 40_000_000)], payer: "user").utf8))
-        XCTAssertThrowsError(try store.prepare(plan, limits: [:], classes: [.classic, .swap, .restore], ops: [.changeTrust, .pathPaymentStrictSend], title: "Swap",
-                                               section: .spot, reference: nil,
-                                               summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1)))
+        XCTAssertFalse(store.feeCeilings)
+        let action = try store.prepare(plan, limits: [:], classes: [.classic, .swap, .restore], ops: [.changeTrust], title: "Swap", section: .spot, reference: nil,
+                                       summary: .swap(amountIn: 1, sell: "XLM", buy: "USDC", quotedOut: 1))
+        XCTAssertEqual(action.fees.maxFee("s1"), 40_000_000)
+        XCTAssertThrowsError(try PlanFees(plan: plan, pinned: Self.mainnetPins))
+    }
+
+    /// Testnet's pins with mainnet's swap and classic ceilings (networks.ts MAINNET_USER_CAPS).
+    nonisolated static var mainnetPins: PinnedContracts {
+        let t = PinnedContracts.testnet
+        return PinnedContracts(network: t.network, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles, setupAsset: t.setupAsset,
+                               feePolicy: mainnetPolicy)
+    }
+
+    nonisolated static var mainnetPolicy: FeePolicy {
+        FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, caps: [
+            .classic: FeeCap(maxFee: 20_000, maxResourceFee: 0), .swap: FeeCap(maxFee: 1_240_000, maxResourceFee: 1_230_000),
+            .launchTrade: FeeCap(maxFee: 4_790_000, maxResourceFee: 4_780_000), .disperse: FeeCap(maxFee: 590_000, maxResourceFee: 580_000),
+        ], planMaxFee: 12_000_000, activationMaxFee: 100_000)
     }
 
     func testANewCoinIsReferencedByWhatItsTransactionReturned() throws {
@@ -1031,35 +1049,36 @@ final class LiteStoreTests: XCTestCase {
 
     // MARK: - Max
 
-    /// Max keeps back at least what the server counts before anyone signs (plans.ts assertPlanAffordable), whenever it
-    /// counts it: each step at its kind's pinned class ceiling, the most any step of the kind may declare, an Enable
-    /// step's for each new reserve, and the reserves. The server's figures may rise between the phone's read and the plan;
-    /// the class ceiling can't, so a rise never refuses Max.
-    func testMaxOfXLMKeepsTheMinimumBalanceAndWhatTheServerCountsForItsSteps() async throws {
+    /// Max keeps back what the action's network fees keep back (`LiteStore.feeKeepBack`), the same figure the review's
+    /// not-enough-XLM check counts and what the server counts before anyone signs: on testnet, which has no user fee
+    /// ceilings, twice each transaction's current estimate (GET /v1/fees), an Enable step's for each new reserve, and the
+    /// reserves. With ceilings (mainnet), each transaction's class ceiling.
+    func testMaxOfXLMKeepsTheMinimumBalanceAndTwiceEachTransactionsEstimate() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         await store.refreshAccount()
         await store.refreshFees()
-        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable. A Soroswap swap: its class's ceiling (0.124 XLM).
+        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable. A Soroswap swap: twice its estimate (0.05 XLM).
         let spendable: Int64 = 99_985_000_000
-        let caps = PinnedContracts.testnet.feePolicy
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), spendable - caps.cap(.swap).maxFee)
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), spendable - caps.cap(.swap).maxFee - caps.cap(.classic).maxFee - 5_000_000,
-                       "behind an Enable step: its ceiling and its reserve too")
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), spendable - 2 * 500_000)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), spendable - 2 * 500_000 - 2 * 10_000 - 5_000_000,
+                       "behind an Enable step: its fee and its reserve too")
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "swap_soroswap"), 52_300_000, "any other asset: its whole balance")
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), spendable - caps.cap(.launchTrade).maxFee)
-        // A dispersal of three batches keeps three full batches' ceilings, which bound each batch, so a list longer than
-        // one batch can still use Max.
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * caps.cap(.disperse).maxFee)
-        // Fees that rose since the read (every served figure up to its class's ceiling) change nothing: what Max keeps is
-        // never below what the server can count for the step.
-        let before = store.maxAmount(asset: "XLM", stepKind: "payment", newReserves: 1)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), spendable - 2 * 500_000)
+        // A dispersal of three batches keeps three batches' fees.
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * 2 * 500_000)
+        // The one figure Max and the review share.
+        XCTAssertEqual(store.feeKeepBack(stepKinds: ["swap_soroswap", "trust"]), 2 * 500_000 + 2 * 10_000)
+        // Estimates that rose since the read move it: what the server counts moves with them.
         var raised = try XCTUnwrap(try JSONSerialization.jsonObject(with: FakeLite.fixture("fees")) as? [String: Any])
-        raised["ceilings"] = Dictionary(uniqueKeysWithValues: FeeClass.stepKinds.keys.map { ($0, String(caps.cap(FeeClass.stepKinds[$0]!).maxFee)) })
+        raised["estimates"] = Dictionary(uniqueKeysWithValues: FeeClass.stepKinds.keys.map { ($0, "700000") })
         store.adopt(fees: try JSONDecoder().decode(StellarFees.self, from: JSONSerialization.data(withJSONObject: raised)))
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "payment", newReserves: 1), before)
-        XCTAssertEqual(spendable - before, caps.cap(.classic).maxFee * 2 + 5_000_000, "a send's and an Enable's class ceilings, at any served fee")
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "payment", newReserves: 1), spendable - 2 * 700_000 * 2 - 5_000_000)
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "disperse", transactions: 3), 52_300_000, "any other asset: its whole balance")
         XCTAssertNotNil(StellarFeeDefaults.estimate("launch_v2_buy"), "the v2 kinds have defaults too")
+        // With ceilings (mainnet): each transaction's class ceiling, whatever the estimate.
+        let mainnet = Self.mainnetPolicy
+        XCTAssertEqual(LiteStore.feeKeepBack(stepKinds: ["swap_soroswap", "trust"], policy: mainnet, estimates: nil), 1_240_000 + 20_000)
+        XCTAssertEqual(LiteStore.feeKeepBack(stepKinds: ["disperse", "disperse"], policy: mainnet, estimates: nil), 2 * 590_000)
     }
 
     // MARK: - History parts

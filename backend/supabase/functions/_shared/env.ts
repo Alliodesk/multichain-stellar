@@ -78,6 +78,14 @@ export const env = {
       if (!/^[1-9][0-9]{0,8}$/.test(starterCap)) throw new Error("LITE_STARTER_INNER_FEE_MAX must be a whole number of stroops");
       net.feePolicy = { ...net.feePolicy, starterInnerFeeMax: BigInt(starterCap) };
     }
+    // Testnet has no user fee ceilings; a local stack or a test can hold user-paid steps to mainnet's
+    // (LITE_FEE_CEILINGS=mainnet), to exercise that path before mainnet.
+    const ceilings = testnetOverride("LITE_FEE_CEILINGS");
+    if (ceilings !== undefined) {
+      if (ceilings !== "mainnet") throw new Error("LITE_FEE_CEILINGS must be mainnet");
+      const mainnet = networkByName("mainnet").feePolicy;
+      net.feePolicy = { ...net.feePolicy, userCaps: mainnet.userCaps, planMaxFee: mainnet.planMaxFee };
+    }
     const rpc = read("STELLAR_RPC_URL");
     return rpc ? { ...net, rpcUrl: rpc } : net;
   },

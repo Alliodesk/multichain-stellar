@@ -98,8 +98,8 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// the plan, and until then (Confirm stays off meanwhile).
     private var shortage: StellarXLMShortage? {
         guard accountCheck == .read, let action, let store, let position = store.account?.xlm.flatMap({ XLMReserve($0) }) else { return nil }
-        return StellarXLMShortage.of(fees: action.fees, limits: action.limits, position: position, estimates: store.fees,
-                                     isXLM: { Self.isXLM($0, store: store) })
+        return StellarXLMShortage.of(fees: store.feeKeepBack(action.fees), newReserves: action.fees.newReserves, limits: action.limits,
+                                     position: position, isXLM: { Self.isXLM($0, store: store) })
     }
 
     var body: some View {
@@ -279,14 +279,21 @@ struct StellarConfirmationSheet<Details: View>: View {
         }
     }
 
-    /// The most the plan's network fees can come to, or that DyorHQ pays, as the phone checked it (§4.3, §4.6).
+    /// The most the plan's network fees can come to, or that DyorHQ pays, as the phone checked it (§4.3, §4.6). Where the
+    /// network has no fee ceilings (testnet), about what they will cost instead, with no "most" to state.
     @ViewBuilder private func feeSection(_ action: PreparedAction) -> some View {
         let summary = StellarFeeSummary(action.fees)
+        let ceilings = store?.feeCeilings ?? true
         Section {
-            DetailRow(Text("Max network fee"), Text(verbatim: StellarFormat.feeSummary(summary)))
+            if ceilings {
+                DetailRow(Text("Max network fee"), Text(verbatim: StellarFormat.feeSummary(summary)))
+            } else {
+                DetailRow(Text("Network fee"),
+                          Text(verbatim: StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))))
+            }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                if summary.value != .paidByDyorHQ {
+                if ceilings, summary.value != .paidByDyorHQ {
                     Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
                 }
                 switch summary.sponsorReason {
@@ -508,18 +515,12 @@ struct StellarXLMShortage: Equatable {
     /// What the account keeps to stay open.
     let minBalance: Int64
 
-    /// Nil when `position` covers a plan's `fees` and the XLM among its `limits` (`PreparedAction`'s): a built step counts
-    /// its own fee, an unbuilt one its estimate (`estimates`, or the shipped defaults), and DyorHQ's verified steps nothing.
-    static func of(fees plan: PlanFees, limits: [String: Int64], position: XLMReserve, estimates: StellarFees?,
-                   isXLM: (String) -> Bool) -> StellarXLMShortage? {
-        var fees: Int64 = 0
-        for step in plan.steps where step.payer == .user {
-            let estimate = step.stepKind.flatMap { estimates?.estimate($0) ?? StellarFeeDefaults.estimate($0) }
-            fees = sum(fees, step.built ? step.maxFee : estimate ?? step.maxFee)
-        }
+    /// Nil when `position` covers a plan's network fees (`fees`: what they keep back, `LiteStore.feeKeepBack(_:)`, the
+    /// figure Max keeps too), the XLM among its `limits` (`PreparedAction`'s) and the `newReserves` it adds.
+    static func of(fees: Int64, newReserves: Int, limits: [String: Int64], position: XLMReserve, isXLM: (String) -> Bool) -> StellarXLMShortage? {
         let spent = limits.filter { isXLM($0.key) }.values.reduce(Int64(0)) { sum($0, max(0, $1)) }
-        let payable = sum(fees, spent)
-        let need = sum(payable, position.reserves(plan.newReserves))
+        let payable = sum(max(0, fees), spent)
+        let need = sum(payable, position.reserves(newReserves))
         guard position.spendable < need else { return nil }
         return StellarXLMShortage(fee: position.spendable < payable, need: need, spendable: position.spendable, minBalance: position.minBalance)
     }

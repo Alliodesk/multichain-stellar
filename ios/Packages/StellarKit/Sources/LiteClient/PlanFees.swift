@@ -90,11 +90,14 @@ public struct PlanFees: Equatable, Sendable {
             guard let feeClass = step.stepKind.flatMap(FeeClass.of(stepKind:)) else {
                 throw PlanRunner.Failure.refused(step: step.label, reason: PlanBindings.unknownKind)
             }
+            // Without user fee ceilings (testnet) a user step is bounded by nothing but what it calls: its figure here is
+            // the server's (or the estimate), shown and counted, never a refusal.
+            let bounded = sponsored || pinned.feePolicy.userCeilings
             let bound = sponsored ? pinned.feePolicy.maxFee : pinned.feePolicy.cap(feeClass).maxFee
             let ceiling: Int64 = step.maxFee.flatMap(TxVerifier.units)
                 ?? step.stepKind.flatMap { estimates?.estimate($0) }.flatMap { $0 >= 0 ? $0 : nil }
                 ?? bound
-            guard ceiling <= bound else {
+            guard !bounded || ceiling <= bound else {
                 throw PlanRunner.Failure.refused(step: step.label, reason: Self.aboveCap)
             }
             // An account's setup is the sponsor's own transaction: its ceiling is the sponsor's fee, and the runner signs
@@ -102,7 +105,7 @@ public struct PlanFees: Equatable, Sendable {
             return Step(id: step.id, stepKind: step.stepKind, maxFee: ceiling, built: false, payer: sponsored ? .dyorHQ(.setup) : .user,
                         reserveDelta: max(0, step.reserveDelta ?? 0))
         }
-        guard userMax <= pinned.feePolicy.planMaxFee else {
+        guard !pinned.feePolicy.userCeilings || userMax <= pinned.feePolicy.planMaxFee else {
             throw PlanRunner.Failure.refused(step: plan.steps.first?.label ?? plan.kind, reason: Self.planAboveCap)
         }
     }

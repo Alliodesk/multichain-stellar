@@ -421,7 +421,7 @@ struct StellarLaunchpadProfileView: View {
                                    onClaimed: { model.claimed($0, by: store.address) }, onDone: { Task { await load() } })
             case .all(let claims):
                 StellarClaimAllSheet(claims: claims, account: store.address, build: { try await $0.plan(store: store, launches: launches) },
-                                     estimate: { kind in store.fees?.estimate(kind) ?? StellarFeeDefaults.estimate(kind) },
+                                     estimate: { kind in store.feeKeepBack(stepKinds: [kind]) }, holdsFees: store.feeCeilings,
                                      onClaimed: { model.claimed($0, by: store.address) }, onDone: { Task { await load() } })
             }
         }
@@ -1205,16 +1205,21 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
     private let account: String
     private let build: (StellarLaunchClaim) async throws -> Plan
     private let estimate: (String) -> Int64?
+    /// Whether a claim built again before it is sent is held to the fee the review showed (the network has fee
+    /// ceilings: mainnet); without them (testnet) nothing refuses it for its fee.
+    private let holdsFees: Bool
     /// The plans built before a claim was handed to a run: each is built again before it is sent.
     @ObservationIgnored private var stale: Set<String> = []
 
-    /// `account`: who every claim must pay. `build`: a claim's plan, built now. `estimate`: a step kind's fee estimate.
+    /// `account`: who every claim must pay. `build`: a claim's plan, built now. `estimate`: what a step kind's fee keeps
+    /// back (`LiteStore.feeKeepBack(stepKinds:)`). `holdsFees`: `LiteStore.feeCeilings`.
     init(claims: [StellarLaunchClaim], account: String, build: @escaping (StellarLaunchClaim) async throws -> Plan,
-         estimate: @escaping (String) -> Int64?) {
+         estimate: @escaping (String) -> Int64?, holdsFees: Bool = true) {
         self.claims = claims
         self.account = account
         self.build = build
         self.estimate = estimate
+        self.holdsFees = holdsFees
     }
 
     /// The claims with a plan, not settled yet, in order.
@@ -1224,8 +1229,9 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
     /// A send reached the network and failed: nothing more is sent from here.
     var stopped: Bool { failure?.reachedNetwork == true }
 
-    /// The most `id`'s network fee may come to: its plan's own fee, or its kind's estimate (`/v1/fees`) where that is
-    /// higher, as the claim may be built again before it is sent. The review shows it, and that build is held to it.
+    /// The most `id`'s network fee may come to: its plan's own fee, or what its kind keeps back (`estimate`) where that
+    /// is higher, as the claim may be built again before it is sent. The review shows it and counts it against the
+    /// account's XLM; with fee ceilings, that build is held to it.
     func cap(_ id: String) -> Int64? {
         guard let plan = prepared[id] else { return nil }
         return max(plan.claimFee, plan.claimStepKind.flatMap(estimate) ?? 0)
@@ -1286,7 +1292,7 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
                     setAside(claim, refusal)
                     continue
                 }
-                guard plan.claimFee <= cap else {
+                guard !holdsFees || plan.claimFee <= cap else {
                     setAside(claim, LiteErrorText.describe(PlanRunner.Failure.feeAboveConfirmed(step: claim.subject)))
                     continue
                 }
@@ -1359,11 +1365,12 @@ private struct StellarClaimAllSheet: View {
     @State private var cleanedUp = false
 
     init(claims: [StellarLaunchClaim], account: String, build: @escaping (StellarLaunchClaim) async throws -> PreparedAction,
-         estimate: @escaping (String) -> Int64?, onClaimed: @escaping (StellarLaunchClaim.Fee?) -> Void, onDone: @escaping () -> Void) {
+         estimate: @escaping (String) -> Int64?, holdsFees: Bool = true, onClaimed: @escaping (StellarLaunchClaim.Fee?) -> Void,
+         onDone: @escaping () -> Void) {
         self.account = account
         self.onClaimed = onClaimed
         self.onDone = onDone
-        _model = State(initialValue: StellarClaimAllModel(claims: claims, account: account, build: build, estimate: estimate))
+        _model = State(initialValue: StellarClaimAllModel(claims: claims, account: account, build: build, estimate: estimate, holdsFees: holdsFees))
     }
 
     /// The sheet's read of the account's XLM: on appear, and again on return to the app.

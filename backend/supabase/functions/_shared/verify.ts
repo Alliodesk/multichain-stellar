@@ -61,8 +61,10 @@ export interface Intent {
 export interface FeeCaps {
   maxFee: bigint;
   maxInclusionPerOp: bigint;
-  /** A user-paid transaction's ceilings by what it calls; without them, maxFee alone bounds it. */
-  userCaps?: Record<FeeClass, FeeCap>;
+  /** A user-paid transaction's ceilings by what it calls; without them (undefined), maxFee alone bounds it. Null: the
+   *  network has no user fee ceilings (testnet), so a user-paid transaction is checked for what it calls only: no
+   *  maxFee, class ceiling or inclusion cap on it (TxVerifier, FeePolicy.userCeilings false). */
+  userCaps?: Record<FeeClass, FeeCap> | null;
   /** The most the sponsor's own account activation may declare (networks.ts activationMaxFee); maxFee when absent. */
   activationMaxFee?: bigint;
 }
@@ -810,6 +812,14 @@ function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, 
   // operation is DyorHQ's to pay, so the inclusion cap, which protects the user's XLM, doesn't apply).
   if (activation) {
     if (fee > policy.maxFee || fee > (policy.activationMaxFee ?? policy.maxFee) || soroban) fail("the network fee is above the limit");
+    return;
+  }
+  // No user fee ceilings: a resource fee within the transaction's own fee, and nothing else.
+  if (policy.userCaps === null) {
+    if (soroban) {
+      const resourceFee = BigInt(soroban.resourceFee().toString());
+      if (resourceFee < 0n || resourceFee > fee) fail("the resource fee is out of range");
+    }
     return;
   }
   const cap = policy.userCaps?.[cls];
