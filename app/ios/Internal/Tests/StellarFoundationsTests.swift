@@ -187,10 +187,10 @@ final class StellarFoundationsTests: XCTestCase {
         for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarFoundationsTests.swift → Tests → Internal → ios
         let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
         let start = try XCTUnwrap(sheet.range(of: "func start(titles: [String: String]")).lowerBound
-        let run = String(sheet[start...].prefix(2_400))
-        XCTAssertTrue(run.contains("let results = try await run { event in sink.yield(event) }"), "every event through the stream")
-        XCTAssertEqual(run.components(separatedBy: "await applied()").count - 1, 3, "drained before .done, and before each failure")
-        XCTAssertFalse(run.contains("Task { @MainActor in self.record"), "no task per event")
+        let source = String(sheet[start...].prefix(2_400))
+        XCTAssertTrue(source.contains("let results = try await run { event in sink.yield(event) }"), "every event through the stream")
+        XCTAssertEqual(source.components(separatedBy: "await applied()").count - 1, 3, "drained before .done, and before each failure")
+        XCTAssertFalse(source.contains("Task { @MainActor in self.record"), "no task per event")
     }
 
     /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
