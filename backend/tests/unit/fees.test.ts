@@ -638,6 +638,50 @@ Deno.test("a step the network has is answered with its hash, even when logging i
   }
 });
 
+Deno.test("a setup trustline's fee-bump bids at most the inclusion cap, as a keeper's: a surge makes the setup wait, DyorHQ pays no rate above it", async () => {
+  const user = Keypair.random();
+  horizonAccounts.set(user.publicKey(), horizonAccount(user.publicKey(), { xlm: "0.0000000", sponsored: 2 }));
+  let stored: Record<string, unknown>[] = [];
+  const reserved: unknown[][] = [];
+  const sent: string[] = [];
+  fees.resetInclusionFees();
+  rpc = (method, params) => {
+    // A surge: the going bid is five times the cap.
+    if (method === "getFeeStats") return { sorobanInclusionFee: { p90: "50000" }, inclusionFee: { p90: "50000" }, latestLedger: 1 };
+    if (method === "getLedgerEntries") return accountEntry(user.publicKey(), 22096910953218048n);
+    if (method === "sendTransaction") {
+      sent.push(params.transaction);
+      return sendAnswer(TransactionBuilder.fromXDR(params.transaction, PASS).hash().toString("hex"));
+    }
+    throw new Error(`unexpected RPC ${method}`);
+  };
+  const planId = "3c0e2b9a-0000-4000-8000-00000000000e";
+  replaceSql(fakeSql((q, ps) => {
+    if (q.startsWith("select lite.sponsorship_refusal(")) return [{ refusal: null }];
+    if (q.startsWith("insert into lite.plans")) {
+      stored = ps[2] as Record<string, unknown>[];
+      return [{ id: planId, expires_at: new Date(Date.now() + 1_800_000) }];
+    }
+    if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") return [{ kind: "trust", steps: stored, expires_at: new Date(Date.now() + 600_000) }];
+    if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) {
+      reserved.push(ps);
+      return [{ id: "8e1f6d2a-0000-4000-8000-00000000000e", refusal: null }];
+    }
+    if (q.startsWith("update lite.sponsorships set status = 'sent'") || q.startsWith("update lite.plans set steps") || q.startsWith("insert into lite.tx_log")) return [];
+    if (q.startsWith("select token from lite.launches")) return [];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  const plan = await createPlan(user.publicKey(), "trust", [{ label: "Enable USDC", spec: { kind: "trust", asset: USDC.classic!, setup: true } }]);
+  const tx = TransactionBuilder.fromXDR(plan.steps[0].xdr!, PASS) as Transaction;
+  tx.sign(user);
+  await submitStep(user.publicKey(), planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.14");
+  const cap = POLICY.maxInclusionPerOp;
+  const fb = TransactionBuilder.fromXDR(sent[0], PASS) as FeeBumpTransaction;
+  // Three operations and the bump, each at the cap (10,000), not at the going 50,000.
+  assertEquals([reserved[0][3], fb.fee], [String(4n * cap), String(4n * cap)]);
+  fees.resetInclusionFees();
+});
+
 Deno.test("an account's setup trustline is DyorHQ's, once: its reserve and fee are reserved as the setup, and the sponsor signs only when it is sent", async () => {
   const user = Keypair.random();
   horizonAccounts.set(user.publicKey(), horizonAccount(user.publicKey(), { xlm: "0.0000000", sponsored: 2 }));
@@ -1072,6 +1116,52 @@ Deno.test("a simulation that finds archived data puts a user-paid restore step b
   archived = [ROUTER];
   const claim = await createPlan(user, "test", [{ label: "Claim", spec: { kind: "launch_claim" } }]);
   assertEquals([claim.steps[1].id, claim.steps[1].stepKind, claim.steps[1].maxFee], ["s1", "launch_claim", String(POLICY.userCaps.launchClaim.maxFee)]);
+
+  // A later step whose simulation finds archived data during the run waits behind its restore with the ceiling its
+  // plan advertised, not its class's.
+  replaceSql(fakeSql((q) => {
+    if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") {
+      return [{ kind: "test", steps: [
+        { id: "s1", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "done" },
+        { id: "s2", label: "Claim", spec: { kind: "launch_claim" }, status: "pending", ceiling: "123456" },
+      ], expires_at: new Date(Date.now() + 600_000) }];
+    }
+    if (q.startsWith("update lite.plans set steps")) return [];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  const later = await buildStep(user, MAX_PLAN, "s2");
+  assertEquals(later.steps.map((s) => [s.id, s.status, s.stepKind]), [["s1", "done", "trust"], ["s2r", "built", "restore"], ["s2", "pending", "launch_claim"]]);
+  assertEquals(later.steps[2].maxFee, "123456");
+
+  // A stored plan that names a step twice is never shown: the phone finds a step by its id.
+  replaceSql(fakeSql((q) => {
+    if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") {
+      return [{ kind: "test", steps: [
+        { id: "s1", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "done" },
+        { id: "s2", label: "Claim", spec: { kind: "launch_claim" }, status: "pending", ceiling: "123456" },
+        { id: "s2r", label: "Restore", spec: { kind: "test_archived" }, status: "pending" },
+      ], expires_at: new Date(Date.now() + 600_000) }];
+    }
+    if (q.startsWith("update lite.plans set steps")) return [];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  // buildAt names its restore s2r2 beside a stored s2r: no two steps share an id, so the plan is shown.
+  const unique = await buildStep(user, MAX_PLAN, "s2");
+  assertEquals(unique.steps.map((s) => s.id), ["s1", "s2r2", "s2", "s2r"]);
+  // Two later steps under one id: the step built is shown in no plan (500 plan_invalid).
+  const twice = [
+    { id: "s1", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "done" },
+    { id: "s2", label: "Claim", spec: { kind: "launch_claim" }, status: "pending", ceiling: "123456" },
+    { id: "s3", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "pending" },
+    { id: "s3", label: "Enable again", spec: { kind: "trust", asset: USDC.classic! }, status: "pending" },
+  ];
+  replaceSql(fakeSql((q) => {
+    if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") return [{ kind: "test", steps: twice, expires_at: new Date(Date.now() + 600_000) }];
+    if (q.startsWith("update lite.plans set steps")) return [];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  const dup = await assertRejects(() => buildStep(user, MAX_PLAN, "s2"), ApiError);
+  assertEquals([dup.status, dup.code], [500, "plan_invalid"]);
 
   // Data that isn't the app's own is never restored by a user's step: the step's 409 needs_restore stands.
   archived = [STRANGER];

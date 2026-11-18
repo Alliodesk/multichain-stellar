@@ -110,14 +110,20 @@ final class LiteSessionTests: XCTestCase {
         activate(TestAccount.passkeyAddress)
         defaults.removeObject(forKey: LiteSession.activatedKey(TestAccount.passkeyAddress))
         vault.save(server.issueSession(), account: TestAccount.passkeyAddress, network: "testnet")
-        let s = passkeySession(known: true)
+        let log = EventLog()
+        let s = LiteSession(env: env, stellarAddress: TestAccount.passkeyAddress, monad: nil,
+                            keys: EndLoggingKeys(inner: TestAccount.passkeyKeys(tally: tally), log: log), setupKey: TestAccount.setupKey(tally: tally),
+                            backend: backend, vault: vault, defaults: defaults)
         await s.run()
         XCTAssertEqual(s.state, .waiting(.setUp), "\(s.steps)")
-        backend.probeAfterLastStep = true
+        backend.log = log
+        backend.sendPause = 0.1
         await s.setUp()
         XCTAssertEqual(s.state, .ready, "\(s.steps)")
         XCTAssertEqual(backend.signatures, 1)
-        XCTAssertEqual(backend.signerAfterLastStep, false, "the run ended at its last signature, not when it settled")
+        let end = try XCTUnwrap(log.index("end"), "\(log.entries)")
+        XCTAssertLessThan(end, try XCTUnwrap(log.index("confirmed:\(backend.confirmed.last ?? "")")),
+                          "the run ended at its last signature, not when it settled: \(log.entries)")
     }
 
     // MARK: - Seed accounts' setup

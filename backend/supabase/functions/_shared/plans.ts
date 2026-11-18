@@ -278,6 +278,15 @@ function bidFor(tx: Transaction): Promise<bigint> {
   return inclusionFee(sorobanDataOf(tx) ? "soroban" : "classic");
 }
 
+/** The bid of DyorHQ's fee-bump for a step it pays, per operation: a starter swap's at the going rate (its cap,
+ *  starterInnerFeeMax, bounds it); a setup trustline's at most the inclusion cap, as a keeper's (fees.ts keeperBid), so a
+ *  surge makes the setup wait rather than DyorHQ pay any rate. */
+async function sponsorBid(tx: Transaction, starter: boolean): Promise<bigint> {
+  const bid = await bidFor(tx);
+  const cap = env.network.feePolicy.maxInclusionPerOp;
+  return starter || bid < cap ? bid : cap;
+}
+
 /** Builds a step: the transaction, its fee checks and the verifier's. The user's own fee must fit its fee class's
  *  ceiling and, for a later step, the ceiling the plan advertised for it (422 fee_too_high or fee_above_ceiling
  *  otherwise, before anyone signs). A starter swap stays DyorHQ's only while it qualifies
@@ -311,8 +320,8 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
     // The sponsor's own transaction; its sponsorship was checked when the setup plan was offered.
     if (fee > policy.activationMaxFee) throw feeTooHigh(fee, policy.activationMaxFee);
   } else if (payer.feePayer === "sponsor") {
-    const paid = sponsoredFee(tx, await bidFor(tx));
     const starter = payer.sponsorReason === "starter_swap";
+    const paid = sponsoredFee(tx, await sponsorBid(tx, starter));
     const cap = starter ? policy.starterInnerFeeMax : policy.maxFee;
     if (paid > cap) throw feeTooHigh(paid, cap);
     const reserves = BigInt(made.sponsoredReserves ?? 0) * (made.sponsoredReserves ? await baseReserve() : 0n);
@@ -639,7 +648,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
       // A setup trustline or a starter swap: DyorHQ's fee-bump pays it, under its cap and the account's limits.
       const starter = step.sponsorReason === "starter_swap";
       const cap = starter ? policy.starterInnerFeeMax : policy.maxFee;
-      const bid = await bidFor(tx);
+      const bid = await sponsorBid(tx, starter);
       paid = sponsoredFee(tx, bid);
       if (paid > cap) throw feeTooHigh(paid, cap);
       sponsorship = await reserveSponsorship(user, starter ? "starter" : "activate", ip, paid, reserves);

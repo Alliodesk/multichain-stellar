@@ -225,16 +225,23 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(tally("passkey"), 1)
     }
 
-    /// An action's approval ends right after its last signature: once both steps are signed, while the second is still
-    /// on its way to confirming, no signer is handed out under it.
+    /// An action's approval ends right after its last signature: the provider's run (and a passkey account's key with
+    /// it) lets go while the second step is still on its way to confirming, not when the run settles, and not before the
+    /// first step's.
     func testAnActionsApprovalEndsRightAfterItsLastSignature() async throws {
-        let (_, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
-        backend.probeAfterLastStep = true
+        let log = EventLog()
+        let (_, store) = try await readySession(keys: EndLoggingKeys(inner: TestAccount.passkeyKeys(tally: tally), log: log))
+        backend.log = log
+        backend.sendPause = 0.1
         let action = try await swapAction(store)
         _ = try await store.run(action, reason: "Confirm Swap")
         XCTAssertEqual(backend.signatures, 2)
-        XCTAssertEqual(backend.confirmed, action.plan.steps.map(\.id))
-        XCTAssertEqual(backend.signerAfterLastStep, false, "the approval ended at the last signature, not when the run settled")
+        let (first, last) = (action.plan.steps[0].id, action.plan.steps[1].id)
+        XCTAssertEqual(backend.confirmed, [first, last])
+        let end = try XCTUnwrap(log.index("end"), "\(log.entries)")
+        XCTAssertGreaterThan(end, try XCTUnwrap(log.index("confirmed:\(first)")), "not at the first step: \(log.entries)")
+        XCTAssertLessThan(end, try XCTUnwrap(log.index("confirmed:\(last)")), "at the last signature, before it confirmed: \(log.entries)")
+        XCTAssertEqual(log.entries.filter { $0 == "end" }.count, 1)
         XCTAssertEqual(tally("passkey"), 1)
     }
 

@@ -55,6 +55,51 @@ enum TestAccount {
     }
 }
 
+/// What happened, in order, across the key provider's run and the plan runner: "signed:s1", "end" (the provider's run
+/// let its key go), "confirmed:s2"… A test reads whether the run ended at the last signature or only when the run settled.
+final class EventLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var log: [String] = []
+
+    func add(_ event: String) { lock.withLock { log.append(event) } }
+    var entries: [String] { lock.withLock { log } }
+    func index(_ event: String) -> Int? { entries.firstIndex(of: event) }
+}
+
+/// A key provider whose signing runs write their end into `log` (and otherwise are `inner`'s).
+struct EndLoggingKeys: LiteKeyProvider {
+    let inner: any LiteKeyProvider
+    let log: EventLog
+
+    var address: String { inner.address }
+    var canSign: Bool { inner.canSign }
+    var methodLabel: String { inner.methodLabel }
+    var canExportSecret: Bool { inner.canExportSecret }
+    var signsInSilently: Bool { inner.signsInSilently }
+    func signInSignature(for message: String) async throws -> String { try await inner.signInSignature(for: message) }
+    func beginSigning(reason: String) async throws -> LiteSigningRun { RecordingRun(inner: try await inner.beginSigning(reason: reason), log: log) }
+    @MainActor var approvalAuthenticates: Bool { inner.approvalAuthenticates }
+    func revealSecret(reason: String) async throws -> String { try await inner.revealSecret(reason: reason) }
+
+    final class RecordingRun: LiteSigningRun, @unchecked Sendable {
+        let inner: LiteSigningRun
+        let log: EventLog
+        private let lock = NSLock()
+        private var ended = false
+
+        init(inner: LiteSigningRun, log: EventLog) {
+            self.inner = inner
+            self.log = log
+        }
+
+        func signer(reason: String) async throws -> any StellarHashSigner { try await inner.signer(reason: reason) }
+        func end() {
+            if lock.withLock({ defer { ended = true }; return !ended }) { log.add("end") }
+            inner.end()
+        }
+    }
+}
+
 /// A setting the code under test reads when it needs it (whether the phone has a passcode), changed by the test meanwhile.
 final class Setting: @unchecked Sendable {
     private let lock = NSLock()
@@ -446,6 +491,8 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
     private var probedAfterRun: Bool?
     /// What `probeAfterRun` answered; nil when not asked.
     var afterRunProbe: Bool? { lock.withLock { probedAfterRun } }
+    /// Where each step's signature, send and confirmation is written, in order with the key provider's run's end.
+    var log: EventLog?
 
     init(api: LiteAPI) {
         self.api = api
@@ -480,11 +527,13 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
             // fails here.
             _ = try await key.signHash([UInt8](repeating: UInt8(index), count: 32))
             let hash = String(repeating: String(index), count: 64)
+            log?.add("signed:\(step.id)")
             onEvent(.signed(stepId: step.id, hash: hash, payouts: 0))
             lock.withLock { signed += 1 }
             onEvent(.submitted(stepId: step.id, hash: hash))
             if sendPause > 0 { try await Task.sleep(for: .seconds(sendPause)) }
             if let failureAfterSending { throw failureAfterSending }
+            log?.add("confirmed:\(step.id)")
             onEvent(.confirmed(stepId: step.id, hash: hash))
             lock.withLock { confirmedSteps.append(step.id) }
             results.append(try JSONDecoder().decode(TxStatus.self, from: Data(#"{"hash":"\#(hash)","status":"success"}"#.utf8)))

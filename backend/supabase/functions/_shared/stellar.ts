@@ -264,7 +264,7 @@ export class NeedsRestore extends ApiError {
  *  budget fails on-chain (invokeHostFunctionResourceLimitExceeded). Instructions get +25% (+100k), bytes +20% (+1k)
  *  and the resource fee withResourceMargin(), all in the transaction assembled (rpc.assembleTransaction takes the
  *  resources and the fee from the simulation it is given). The margin is part of the fee its payer signs for: the
- *  sponsor's fee-bump, for every user transaction; the keeper's, for upkeep. */
+ *  user's own fee, or the sponsor's fee-bump for a setup or starter step; the keeper's, for upkeep. */
 export async function prepare(tx: Transaction): Promise<Transaction> {
   let sim: rpc.Api.SimulateTransactionResponse;
   try {

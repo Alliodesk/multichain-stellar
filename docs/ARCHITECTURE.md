@@ -389,7 +389,8 @@ NetworkRoot (app): the account's network, remembered per account; a new account 
     │   ├── Split equally · Merge duplicates · the issues to fix before Review
     │   └── Review (one confirmation for every batch) → the result, batch by batch, with who was and wasn't paid
     └── Sheets: SwapSheet · SendSheet (Withdraw) · ReceiveSheet (Deposit, QR) · CashSheet (SEP-24) · BridgeSheet ·
-        ConfirmSheet (steps in words built on the phone, "Network fee: Paid by DyorHQ", one confirmation)
+        ConfirmSheet (steps in words built on the phone, the network fee the user pays, or "Paid by DyorHQ" only for
+        the setup and the starter swap, one confirmation)
 
 Network sheet (app): Select → Confirm (first switch to Stellar only) → Setup checklist (unlock, invite, sign in,
 account setup); Monad is one tap back, with no prompt

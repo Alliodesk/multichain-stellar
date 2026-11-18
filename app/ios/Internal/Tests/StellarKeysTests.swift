@@ -244,10 +244,6 @@ final class StellarKeysTests: XCTestCase {
         }
     }
 
-    /// The providers the app makes for a signed-in account (`provider(session:settings:)` → `provider(for:session:)`,
-    /// `privyProvider`) ask the device owner's check they're given once per action, a Privy account's as a seed account's;
-    /// `approvalAuthenticates` follows it, so a screen runs an action on its tap only where a prompt will come; and the
-    /// check they're given in the app is `BiometricGate`'s.
     /// The factories' default owner check is BiometricGate's, read from the source: the runtime comparison with
     /// `BiometricGate.canAuthenticateOwner` below can't tell a stub from it on a simulator without a passcode, where both
     /// say false.
@@ -266,6 +262,10 @@ final class StellarKeysTests: XCTestCase {
         XCTAssertEqual(keys.components(separatedBy: "owner: StellarOwnerCheck =").count - 1, 2, "no other default owner check")
     }
 
+    /// The providers the app makes for a signed-in account (`provider(session:settings:)` → `provider(for:session:)`,
+    /// `privyProvider`) ask the device owner's check they're given once per action, a Privy account's as a seed account's;
+    /// `approvalAuthenticates` follows it, so a screen runs an action on its tap only where a prompt will come; and the
+    /// check they're given in the app is `BiometricGate`'s.
     func testTheAppsFactoriesAskTheOwnersCheckOncePerAction() async throws {
         let app = Session(config: .current, backend: SocialSession(config: .current))
         let seedOwner = Address(literal: "0x00000000000000000000000000000000000000cc")

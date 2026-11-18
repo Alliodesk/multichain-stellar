@@ -548,8 +548,14 @@ struct StellarLaunchDetailView: View {
     /// balance; a sale the coins held.
     private var maxUnits: Int64 {
         guard let store else { return 0 }
-        if side == .buy, buysOpen { return store.maxAmount(asset: quoteIsXLM ? "XLM" : quoteID, stepKind: Self.buyStepKind) }
+        if side == .buy, buysOpen { return Self.buyLimit(quoteIsXLM: quoteIsXLM, quoteID: quoteID) { store.maxAmount(asset: $0, stepKind: $1) } }
         return tokenBalance
+    }
+
+    /// What a curve buy may spend: one figure, which Max fills in and the shortfall measures against, from the kind the
+    /// buy is built as (`buyStepKind`), so the two never disagree. `maxAmount`: the store's, by asset and step kind.
+    static func buyLimit(quoteIsXLM: Bool, quoteID: String, maxAmount: (String, String) -> Int64) -> Int64 {
+        maxAmount(quoteIsXLM ? "XLM" : quoteID, buyStepKind)
     }
 
     /// The fees of the quote, apart (from the curve's own breakdown).
@@ -591,7 +597,7 @@ struct StellarLaunchDetailView: View {
         guard let store, store.account != nil, amountUnits > 0 else { return nil }
         if side == .buy, buysOpen {
             if quoteIsXLM {
-                let spendable = store.maxAmount(asset: "XLM", stepKind: Self.buyStepKind)
+                let spendable = Self.buyLimit(quoteIsXLM: true, quoteID: quoteID) { store.maxAmount(asset: $0, stepKind: $1) }
                 guard amountUnits > spendable else { return nil }
                 return liteTr(LocalizedStringResource("Not enough XLM: you can spend \(StellarFormat.units(spendable)). The rest keeps your account open and pays the network fee.", table: "StellarLaunch", comment: "Under a Stellar curve buy with XLM, when the amount is more than the account can spend. The value is an amount of XLM. XLM is never translated"))
             }
