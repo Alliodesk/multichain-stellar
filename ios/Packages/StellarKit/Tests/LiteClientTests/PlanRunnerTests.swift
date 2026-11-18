@@ -170,6 +170,30 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(signed.value, 1)
     }
 
+    /// Who pays is held with or without fee ceilings: a step the user confirmed as DyorHQ's (a sponsored setup
+    /// trustline) built during the run as the user's own, with a fee, is refused before it is signed. Without ceilings
+    /// (testnet) the payer is the only thing that refuses it.
+    func testAStepConfirmedAsDyorHQsIsSignedOnlyAsDyorHQsWithOrWithoutCeilings() async throws {
+        let usdcIssuer = try StellarSigner(seed: [UInt8](repeating: 3, count: 32)).address
+        let plan = TestPlan.view([TestPlan.step("s1", "Enable USDC", stepKind: "trust", maxFee: "0", feePayer: "sponsor", sponsorReason: "setup")])
+        let own = TestTransaction.envelope(source: user.address, fee: 300, ops: [.changeTrust(code: "USDC", issuer: usdcIssuer)])
+        let intent = Intent(kind: "trust", summary: "", spend: [:], ops: ["changeTrust"], trust: ["USDC:\(usdcIssuer)"])
+        for userCeilings in [true, false] {
+            let pins = PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                       feePolicy: FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000, userCeilings: userCeilings))
+            let backend = FakePlanBackend(plan: plan, builds: ["s1": TestPlan.step("s1", "Enable USDC", xdr: own, intent: intent, feePayer: "user")])
+            let signed = SignCount()
+            do {
+                try await PlanRunner(api: backend, user: user.address, pinned: pins, inspector: NoLaunchTokens())
+                    .run(plan, limits: [:], bindings: setup, fees: try PlanFees(plan: plan, pinned: pins), signer: signer(signed))
+                XCTFail("a step confirmed as DyorHQ's was signed as the user's, ceilings \(userCeilings)")
+            } catch let f as PlanRunner.Failure {
+                XCTAssertEqual(f, .feeAboveConfirmed(step: "Enable USDC"), "ceilings \(userCeilings)")
+            }
+            XCTAssertEqual(signed.value, 0)
+        }
+    }
+
     func testRefusesTheSponsorOutsideAnActivationOrATrustline() async throws {
         // At the user's own fee, so the sponsor's operation is what is refused.
         let sandwich = TestTransaction.envelope(source: user.address, fee: 300, ops: [
