@@ -73,18 +73,26 @@ final class StellarSetupTests: XCTestCase {
         let done = Model.rows(for: setup)
         XCTAssertEqual(done, Model.Rows(account: .done, usdc: .done, fees: .done), "an account set up already needed nothing paid")
         XCTAssertTrue(done.allDone)
-        XCTAssertNil(Model.failure(of: setup))
+        XCTAssertNil(Model.issue(of: setup, method: .imported))
     }
 
     func testAFailedSetupMarksTheRowsItStoppedAt() {
         let setup = FakeSetup()
         setup.state = .failed(.signIn, .cancelled)
         XCTAssertEqual(Model.rows(for: setup), Model.Rows(account: .failed, usdc: .pending, fees: .failed))
-        XCTAssertNotNil(Model.failure(of: setup))
+        XCTAssertEqual(Model.issue(of: setup, method: .imported), .generic)
+        // A passkey account that closed the signature sheet: nothing failed and nothing runs, so the rows wait, and
+        // Setting up says it as a note.
+        XCTAssertEqual(Model.rows(for: setup, method: .meraPasskey), Model.Rows(account: .pending, usdc: .pending, fees: .pending))
+        XCTAssertEqual(Model.issue(of: setup, method: .meraPasskey), .signatureCancelled)
+        setup.state = .failed(.signIn, .offline)
+        XCTAssertEqual(Model.rows(for: setup), Model.Rows(account: .failed, usdc: .pending, fees: .failed))
+        XCTAssertEqual(Model.issue(of: setup, method: .meraPasskey), .offline)
         setup.accountExists = true
         setup.state = .failed(.setUp, .setUpFailed)
         XCTAssertEqual(Model.rows(for: setup), Model.Rows(account: .done, usdc: .failed, fees: .failed))
         XCTAssertFalse(Model.rows(for: setup).allDone)
+        XCTAssertEqual(Model.issue(of: setup, method: .imported), .generic)
     }
 
     /// The setup runs through from the sign-in's tap, which was the consent to it: the session's run, then its setup at
@@ -123,29 +131,33 @@ final class StellarSetupTests: XCTestCase {
 
     func testTheScreensGoSettingUpFirstTaskReadyThenTheApp() throws {
         let model = Model()
-        XCTAssertEqual(model.screen(signedIn: false), .landing)
-        XCTAssertEqual(model.screen(signedIn: true), .settingUp, "signed in: the setup, at once")
         let owner = try XCTUnwrap(Address(data: Data(repeating: 3, count: 20)))
+        let other = try XCTUnwrap(Address(data: Data(repeating: 4, count: 20)))
+        XCTAssertEqual(model.phase, .landing)
+        XCTAssertEqual(model.screen(for: owner), .settingUp, "signed in: the setup, at once")
         model.began(for: owner)
         XCTAssertEqual(model.holding, owner)
         model.firstTaskDone()
-        XCTAssertEqual(model.screen(signedIn: true), .settingUp, "no skipping ahead")
+        XCTAssertEqual(model.screen(for: owner), .settingUp, "no skipping ahead")
         model.setUpFinished(canClaim: true)
-        XCTAssertEqual(model.screen(signedIn: true), .firstTask)
+        XCTAssertEqual(model.screen(for: owner), .firstTask)
+        XCTAssertEqual(model.screen(for: other), .settingUp, "another account never shows this one's step")
         model.setUpFinished(canClaim: false)
-        XCTAssertEqual(model.screen(signedIn: true), .firstTask, "once")
+        XCTAssertEqual(model.screen(for: owner), .firstTask, "once")
         model.firstTaskDone()
-        XCTAssertEqual(model.screen(signedIn: true), .ready)
+        XCTAssertEqual(model.screen(for: owner), .ready)
         model.finish()
         XCTAssertNil(model.holding)
-        XCTAssertEqual(model.screen(signedIn: true), .settingUp)
+        XCTAssertEqual(model.screen(for: owner), .ready, "the departing screen stays Ready while it fades")
+        XCTAssertEqual(model.screen(for: other), .settingUp, "another account signed in after Enter starts at its setup")
 
         // Mainnet, or a claim already made: Ready straight after the setup.
         model.began(for: owner)
         model.setUpFinished(canClaim: false)
-        XCTAssertEqual(model.screen(signedIn: true), .ready)
+        XCTAssertEqual(model.screen(for: owner), .ready)
         model.reset()
-        XCTAssertEqual(model.screen(signedIn: false), .landing)
+        XCTAssertEqual(model.phase, .landing)
+        XCTAssertEqual(model.screen(for: owner), .settingUp, "signed in again after a sign-out: the setup first")
     }
 
     /// Onboarding shows while the account isn't set up on this iPhone, and after its setup until the user enters.
@@ -259,7 +271,7 @@ final class StellarSetupTests: XCTestCase {
         XCTAssertEqual(session.state, .failed(.setUp, .setUpFailed))
         XCTAssertTrue(server.submitted.isEmpty, "nothing was signed or sent")
         XCTAssertEqual(Model.rows(for: session), Model.Rows(account: .done, usdc: .failed, fees: .failed))
-        XCTAssertEqual(Model.failure(of: session), LiteErrorText.describe(LiteSession.Failure.setUpFailed))
+        XCTAssertEqual(Model.issue(of: session, method: .imported), .generic)
     }
 
     /// A new passkey account: the ceremony that made it is the only one, its key handed to the setup.
@@ -366,7 +378,7 @@ final class StellarSetupTests: XCTestCase {
         XCTAssertEqual(session.state, .failed(.setUp, .cancelled))
         XCTAssertEqual(ceremonies.value, 1)
         XCTAssertTrue(server.submitted.isEmpty, "nothing is signed once the run has ended")
-        XCTAssertNotNil(Model.failure(of: session))
+        XCTAssertEqual(Model.issue(of: session, method: .meraPasskey), .signatureCancelled)
         XCTAssertFalse(Model.rows(for: session).allDone)
 
         // Try again asks for the passkey again: the run kept no signer.
@@ -397,7 +409,7 @@ final class StellarSetupTests: XCTestCase {
     }
 
     /// The API's plan fixture's built step: an Enable USDC transaction declaring 0.001 XLM, from GCLJ….
-    private static let trustXDR = "AAAAAgAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54AAAJxAAToEGAAAAAQAAAAEAAAAAas9OLAAAAABqz1CEAAAAAAAAAAEAAAAAAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAAAAAAAAA=="
+    static let trustXDR = "AAAAAgAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54AAAJxAAToEGAAAAAQAAAAEAAAAAas9OLAAAAABqz1CEAAAAAAAAAAEAAAAAAAAABgAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layf/////////8AAAAAAAAAAA=="
 
     /// Enable USDC as a plan's step: built (`trustXDR`, 0.001 XLM), or not yet, priced by its ceiling `maxFee`.
     private func step(built: Bool, maxFee: String) -> [String: Any] {
