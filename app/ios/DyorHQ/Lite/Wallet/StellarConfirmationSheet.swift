@@ -355,11 +355,11 @@ struct StellarConfirmationSheet<Details: View>: View {
     private func confirm() async {
         guard let action, let store, !run.isRunning else { return }
         let reason = tr("Confirm \(tr(confirmTitle))")
+        // The run applies every event before it returns, so its progress is where it got: a run that stopped after
+        // reaching the network ends here too, and the screen records what may have been paid.
         let results = await run.start(action, store: store, reason: reason, passkey: isPasskey)
         if !ended, results != nil || run.progress.reachedNetwork {
             ended = true
-            // The run's last events are applied on the main actor after it returns: let them land first.
-            await Task.yield()
             onEnded?(action, run.progress)
         }
         guard let results, !completed else { return }
@@ -503,6 +503,18 @@ final class StellarReviewRun {
     /// Runs `action` and returns its transactions once it settles; nil when it didn't. A plan that sent something is never
     /// started again from the same sheet (`TransactionRun.alreadySent`): a call that already landed would land twice.
     func start(_ action: PreparedAction, store: LiteStore, reason: String, passkey: Bool) async -> [TxStatus]? {
+        var titles: [String: String] = [:]
+        for step in action.plan.steps where titles[step.id] == nil { titles[step.id] = action.title(of: step) }
+        return await start(titles: titles, title: action.title, passkey: passkey, failure: { LiteErrorText.describe($0, for: action) }) { onEvent in
+            try await store.run(action, reason: reason, onEvent: onEvent)
+        }
+    }
+
+    /// The run through `run` (the store's, or a test's): each step's progress row titled from `titles` (else `title`).
+    /// Every event `run` reports is applied before this returns, whether it settled or stopped: what the caller reads of
+    /// `progress` then, such as whether anything reached the network, is where the run got.
+    func start(titles: [String: String], title: String, passkey: Bool, failure: (Error) -> String,
+               run: (@escaping @Sendable (PlanRunner.Event) -> Void) async throws -> [TxStatus]) async -> [TxStatus]? {
         guard !isRunning else { return nil }
         guard !progress.reachedNetwork else {
             fail(TransactionRun.alreadySent)
@@ -514,28 +526,38 @@ final class StellarReviewRun {
         // (GL-2).
         let background = BackgroundTime("Transaction") // not localized: the background task's name, never shown
         defer { background.end() }
+        // The runner reports from its own task; its events are applied here, in order, and all of them before the run's end
+        // is read.
+        let (events, sink) = AsyncStream.makeStream(of: PlanRunner.Event.self)
+        let applying = Task { @MainActor in
+            for await event in events { self.record(event, titles: titles, title: title, passkey: passkey) }
+        }
+        func applied() async {
+            sink.finish()
+            await applying.value
+        }
         do {
-            let results = try await store.run(action, reason: reason) { event in
-                Task { @MainActor in self.record(event, action: action, passkey: passkey) }
-            }
+            let results = try await run { event in sink.yield(event) }
+            await applied()
             phase = .done
             return results
         } catch where Self.isCancellation(error) {
+            await applied()
             // A prompt the person dismissed: say plainly what did and didn't happen.
             fail(progress.reachedNetwork ? tr("Stopped at \(BiometricGate.promptName). Only the steps above were sent.") : TransactionRun.notSent)
         } catch {
-            fail(LiteErrorText.describe(error, for: action))
+            await applied()
+            fail(failure(error))
         }
         return nil
     }
 
-    private func record(_ event: PlanRunner.Event, action: PreparedAction, passkey: Bool) {
+    private func record(_ event: PlanRunner.Event, titles: [String: String], title: String, passkey: Bool) {
         let id: String
         switch event {
         case .building(let step, _), .signing(let step, _), .signed(let step, _, _), .submitted(let step, _), .confirmed(let step, _): id = step
         }
-        let title = action.plan.steps.first { $0.id == id }.map(action.title(of:)) ?? action.title
-        progress.apply(event, title: title, passkey: passkey)
+        progress.apply(event, title: titles[id] ?? title, passkey: passkey)
     }
 
     private func fail(_ message: String) {

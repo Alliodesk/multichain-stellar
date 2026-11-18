@@ -150,6 +150,37 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertFalse(Review.restores(try reviewStep("s1", label: "trust", intent: "trust", xdr: Self.trustXDR)))
     }
 
+    // MARK: - The review's run
+
+    func testARunThatStopsAfterReachingTheNetworkSaysSoWhenItReturns() async {
+        // The runner reports from its own task: a step signed and sent, then a prompt dismissed. When the run returns, its
+        // progress is already where it got, so the sheet records what may have been paid (`onEnded`), and says only the
+        // steps above were sent.
+        let run = StellarReviewRun()
+        let results = await run.start(titles: ["s1": "Send to 2 recipients (1 of 2)"], title: "Send", passkey: false, failure: { _ in "failed" }) { onEvent in
+            await Task.detached {
+                onEvent(.signing(stepId: "s1", label: "Send"))
+                onEvent(.signed(stepId: "s1", hash: "ab", payouts: 50))
+                onEvent(.submitted(stepId: "s1", hash: "ab"))
+            }.value
+            throw LiteSession.Failure.cancelled
+        }
+        XCTAssertNil(results)
+        XCTAssertTrue(run.progress.reachedNetwork, "every event was applied before the run returned")
+        XCTAssertEqual(run.phase, .failed(tr("Stopped at \(BiometricGate.promptName). Only the steps above were sent.")))
+        XCTAssertEqual(run.progress.payouts("s1"), 50)
+
+        // One that settles: its last event is in too.
+        let settled = StellarReviewRun()
+        let done = await settled.start(titles: [:], title: "Send", passkey: false, failure: { _ in "failed" }) { onEvent in
+            await Task.detached { onEvent(.confirmed(stepId: "s1", hash: "ab")) }.value
+            return []
+        }
+        XCTAssertEqual(done, [])
+        XCTAssertEqual(settled.phase, .done)
+        XCTAssertTrue(settled.progress.reachedNetwork)
+    }
+
     /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
     private static var removeTrustXDR: String {
         var bytes = [UInt8](Data(base64Encoded: trustXDR) ?? Data())
