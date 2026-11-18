@@ -24,6 +24,9 @@ public protocol PlanSigning: Sendable {
 ///   there, and the next try is a new approval.
 /// - A signer asked for after `end()`, or whose prompt was still open when the approval ended, is refused (`.ended`);
 ///   one more than the plan's steps is refused as `.beyondPlan`.
+/// - `live` is asked before each signer is given and again at each signature, on whatever thread signs: once it says no
+///   (the app has been away past its grace, by the clock), the approval ends there and nothing more is signed, even by
+///   a run that resumed before the main actor heard the app came back.
 public final class PlanApproval: PlanSigning, @unchecked Sendable {
     public enum Refusal: Error, Equatable, LocalizedError {
         /// The plan's run ended (it settled, failed or was cancelled): nothing more is signed under this approval.
@@ -43,18 +46,32 @@ public final class PlanApproval: PlanSigning, @unchecked Sendable {
     /// How many signatures the approval covers: one per step of the plan.
     public let signatures: Int
     private let run: any PlanSigning
+    private let live: @Sendable () -> Bool
     private let lock = NSLock()
     private var given = 0
     private var isEnded = false
 
     /// An approval of `plan`, signing through `run` (the provider's run the user just approved, or whose first signer
-    /// asks for that approval).
-    public init(plan: PlanView, run: any PlanSigning) {
+    /// asks for that approval). `live`: whether a signature may still be made now (DyorLite's background clock); always,
+    /// by default.
+    public init(plan: PlanView, run: any PlanSigning, live: @escaping @Sendable () -> Bool = { true }) {
         planId = plan.planId
         signatures = plan.steps.count
         self.run = run
+        self.live = live
         // A plan with nothing to sign is approved for nothing: its run ends at once.
         if signatures == 0 { end() }
+    }
+
+    /// Whether a signature may be made now: the approval hasn't ended, and `live` still says yes. Once `live` says no,
+    /// the approval ends here, whatever thread asks.
+    func maySign() -> Bool {
+        guard !hasEnded else { return false }
+        guard live() else {
+            end()
+            return false
+        }
+        return true
     }
 
     /// The signer for the plan's next step; `reason` names that step in a prompt, if one is asked. It signs that step's
@@ -66,6 +83,8 @@ public final class PlanApproval: PlanSigning, @unchecked Sendable {
             given += 1
             return given == signatures
         }
+        // Away past the grace: no prompt, nothing given.
+        guard maySign() else { throw Refusal.ended }
         let signer: any StellarHashSigner
         do {
             signer = try await run.signer(reason: reason)
@@ -73,8 +92,9 @@ public final class PlanApproval: PlanSigning, @unchecked Sendable {
             end()
             throw error
         }
-        // The approval ended while the user was being asked (the action was cancelled): nothing is signed.
-        if hasEnded { throw Refusal.ended }
+        // The approval ended while the user was being asked (the action was cancelled, the app was away too long):
+        // nothing is signed.
+        guard maySign() else { throw Refusal.ended }
         return StepSigner(inner: signer, approval: self, last: last)
     }
 
@@ -119,7 +139,9 @@ public final class PlanApproval: PlanSigning, @unchecked Sendable {
             }
             guard let signer = taken else { throw Refusal.beyondPlan(planId: approval.planId, steps: approval.signatures) }
             defer { if last { approval.end() } }
-            guard !approval.hasEnded else { throw Refusal.ended }
+            // At the signature itself, on the runner's thread: the approval may have ended, or the app may have been away
+            // past its grace since this signer was given.
+            guard approval.maySign() else { throw Refusal.ended }
             return try await signer.signHash(hash)
         }
     }

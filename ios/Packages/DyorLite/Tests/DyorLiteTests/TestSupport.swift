@@ -440,6 +440,12 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
     private var probed: Bool?
     /// Whether that extra signer was handed out (true) or refused (false); nil when not probed.
     var signerAfterLastStep: Bool? { lock.withLock { probed } }
+    /// Asked once the last step confirmed, still inside the run (before the account read that follows a setup): what
+    /// the test wants to know then, such as whether the session still holds a key.
+    var probeAfterRun: (@Sendable () async -> Bool)?
+    private var probedAfterRun: Bool?
+    /// What `probeAfterRun` answered; nil when not asked.
+    var afterRunProbe: Bool? { lock.withLock { probedAfterRun } }
 
     init(api: LiteAPI) {
         self.api = api
@@ -486,6 +492,10 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
         if probeAfterLastStep {
             let handed = (try? await signer()) != nil
             lock.withLock { probed = handed }
+        }
+        if let probeAfterRun {
+            let answer = await probeAfterRun()
+            lock.withLock { probedAfterRun = answer }
         }
         afterRun?(plan)
         return results

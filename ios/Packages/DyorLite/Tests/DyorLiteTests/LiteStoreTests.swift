@@ -200,6 +200,31 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(tally("passkey"), 1)
     }
 
+    /// The signing runs off the main actor: a run that resumes before the main actor hears the app came back reaches its
+    /// next signature first. Every signature reads the background clock itself, so past the grace that step is refused
+    /// with no prompt, though neither the grace's timer nor the return ran.
+    func testARunThatResumesBeforeTheReturnIsHeardSignsNothingPastTheGrace() async throws {
+        let (session, store) = try await readySession(keys: TestAccount.passkeyKeys(tally: tally))
+        session.backgroundGrace = .seconds(30)
+        let start = Date()
+        session.now = { start }
+        backend.stepPause = 0.4
+        let action = try await swapAction(store)
+        let run = Task { try await store.run(action, reason: "Confirm Swap") }
+        await waitUntil { self.backend.signatures == 1 }
+        session.appDidEnterBackground()
+        // Ten minutes away, by the clock; neither the 30 s timer nor appDidBecomeActive has run.
+        session.now = { start.addingTimeInterval(600) }
+        do {
+            _ = try await run.value
+            XCTFail("the second step was signed after ten minutes away")
+        } catch {
+            XCTAssertEqual(LiteSession.failure(for: error), .cancelled)
+        }
+        XCTAssertEqual(backend.signatures, 1)
+        XCTAssertEqual(tally("passkey"), 1)
+    }
+
     /// An action's approval ends right after its last signature: once both steps are signed, while the second is still
     /// on its way to confirming, no signer is handed out under it.
     func testAnActionsApprovalEndsRightAfterItsLastSignature() async throws {

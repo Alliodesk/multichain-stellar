@@ -169,6 +169,38 @@ final class PlanApprovalTests: XCTestCase {
         withExtendedLifetime(first) {}
     }
 
+    /// `live` is asked at each signer and again at the signature itself, on the signing thread: once it says no (the app
+    /// has been away past its grace, by the clock), a signer already handed out signs nothing, no other is given or
+    /// prompted for, and the approval ends with its run.
+    func testAnApprovalThatIsNoLongerLiveSignsNothingFromThere() async throws {
+        let run = FakeKeyRun(key: user)
+        let live = LiveFlag()
+        let approval = PlanApproval(plan: twoSends(), run: run, live: { live.value })
+        let first = try await approval.signer(reason: "Send")
+        _ = try await first.signHash(digest)
+        let second = try await approval.signer(reason: "Send again")
+        live.value = false
+        do {
+            _ = try await second.signHash(digest)
+            XCTFail("signed after the approval stopped being live")
+        } catch {
+            XCTAssertEqual(error as? PlanApproval.Refusal, .ended)
+        }
+        XCTAssertTrue(approval.hasEnded)
+        XCTAssertTrue(run.ended, "the run let the key go")
+        // Not live before a signer is asked for: no prompt at all.
+        let quiet = FakeKeyRun(key: user)
+        let closed = PlanApproval(plan: twoSends(), run: quiet, live: { false })
+        do {
+            _ = try await closed.signer(reason: "Send")
+            XCTFail("a signer given while not live")
+        } catch {
+            XCTAssertEqual(error as? PlanApproval.Refusal, .ended)
+        }
+        XCTAssertEqual(quiet.prompts, 0, "nothing prompted")
+        XCTAssertTrue(quiet.ended)
+    }
+
     func testEndingTwiceEndsTheRunOnce() {
         let run = FakeKeyRun(key: user)
         let approval = PlanApproval(plan: twoSends(), run: run)
@@ -275,5 +307,15 @@ final class FakeKeyRun: PlanSigning, @unchecked Sendable {
             run.lock.withLock { run.log.append("sign") }
             return try inner.sign(hash)
         }
+    }
+}
+
+/// A flag a test turns, read from any thread.
+final class LiveFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var live = true
+    var value: Bool {
+        get { lock.withLock { live } }
+        set { lock.withLock { live = newValue } }
     }
 }

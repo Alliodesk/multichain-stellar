@@ -178,15 +178,19 @@ public final class LiteSession {
     @ObservationIgnored private var liveSignings: [LiveSigning] = []
     /// Ends the signings under way once the app has been in the background for `backgroundGrace`.
     @ObservationIgnored private var backgroundEnd: Task<Void, Never>?
-    /// When the app went to the background: a suspended app runs no timer, so coming back checks the time itself.
-    @ObservationIgnored private var backgroundedAt: Date?
+    /// When the app went to the background, and the grace it has there, behind a lock: a suspended app runs no timer, so
+    /// coming back checks the time itself, and every signature checks it too, on whatever thread signs
+    /// (`PlanApproval`'s `live`), so a run that resumes before the main actor hears the app came back signs nothing.
+    @ObservationIgnored let backgroundClock = BackgroundClock()
     /// How long the app may stay in the background before an action's signing ends: a step already signed goes on and
     /// reads its outcome; the next asks again.
     @ObservationIgnored var backgroundGrace: Duration = .seconds(30)
     @ObservationIgnored private var apiReady = false
     /// A passkey account's setup run's signer, while that run lasts. Memory only.
     @ObservationIgnored private var runSigner: SignerBox?
-    @ObservationIgnored var now: () -> Date = Date.init
+    @ObservationIgnored var now: @Sendable () -> Date = { Date() } {
+        didSet { backgroundClock.now = now }
+    }
 
     private enum Action { case run, join(String), setUp(String?) }
 
@@ -382,8 +386,8 @@ public final class LiteSession {
         isActive = true
         // Away for the grace or longer, whether or not its timer ran (iOS runs none while the app is suspended): the
         // signings under way end before anything else resumes.
-        if let at = backgroundedAt, now().timeIntervalSince(at) >= Self.seconds(backgroundGrace) { endLiveSignings() }
-        backgroundedAt = nil
+        if backgroundClock.isPastGrace { endLiveSignings() }
+        backgroundClock.returned()
         backgroundEnd?.cancel()
         backgroundEnd = nil
         guard home == .ready else { return }
@@ -398,7 +402,7 @@ public final class LiteSession {
     /// refused rather than signed with no prompt when the app comes back.
     public func appDidEnterBackground() {
         isActive = false
-        backgroundedAt = now()
+        backgroundClock.enteredBackground(grace: Self.seconds(backgroundGrace))
         renewalTimer?.cancel()
         renewalTimer = nil
         backgroundEnd?.cancel()
@@ -701,7 +705,7 @@ public final class LiteSession {
             release(box)
             await waitForSetUpTap(gen)
         } else {
-            await activate(signer: { try box.signer() }, gen)
+            await activate(run: BoxRun(box), reason: tr("Set up your Stellar account"), gen)
         }
     }
 
@@ -721,17 +725,19 @@ public final class LiteSession {
         defer { run.end() }
         if let signing = run as? AnyObject & PlanSigning { track(signing) }
         guard gen == generation else { return }
-        // The run, and a passkey account's key with it, ends right after the setup's last signature, not after the
-        // account read that follows.
-        await activate(signer: { try await run.signer(reason: tr("Enable USDC")) }, gen, afterLastSignature: { run.end() })
+        await activate(run: run, reason: tr("Enable USDC"), gen)
     }
 
     /// Runs the account's setup plan (DyorHQ's sponsored account with 0 XLM and USDC, one signature; USDC's sponsored
     /// trustline alone for an account that exists), at no more than what was shown before the tap; then the account must
     /// read as set up. Without a price shown, nothing is asked of the server: Try again reads the price first. Testnet's
     /// one claim of Friendbot's test XLM is never made here: it is the user's own first task (`LiteStore.faucet()`).
-    private func activate(signer: @escaping @Sendable () async throws -> any StellarHashSigner, _ gen: Int,
-                          afterLastSignature: @escaping @Sendable () -> Void = {}) async {
+    ///
+    /// `run` signs it through one approval of the plan (`PlanApproval`), as an action's does: one signer per step, each
+    /// signing once and keeping nothing of the key after, the run (and a passkey account's key with it) ended right after
+    /// the last signature, not after the account read that follows, and nothing signed once the app has been away past
+    /// its grace. `reason` names the step in a prompt, if one is asked.
+    private func activate(run: any PlanSigning, reason: String, _ gen: Int) async {
         guard let address else { return }
         guard let confirmed = setupFee else {
             fail(nil, .setUpFailed)
@@ -756,12 +762,14 @@ public final class LiteSession {
                 // The setup's trustline is DyorHQ's (its reserve sponsored, its fee 0: `fees`, confirmed above), and of
                 // the one asset the build pins for it (the network's USDC), never one the server picked.
                 let setup = PlanBindings(enabling: [env.pinned.setupAsset], classes: [.classic], ops: Self.setupOps)
-                let signatures = SignatureCount(of: plan.steps.count)
-                _ = try await backend.run(plan, user: address, limits: [:], bindings: setup, fees: fees, signer: signer, onEvent: { event in
+                let approval = PlanApproval(plan: plan, run: run, live: { [clock = backgroundClock] in !clock.isPastGrace })
+                track(approval)
+                defer { approval.end() }
+                _ = try await backend.run(plan, user: address, limits: [:], bindings: setup, fees: fees,
+                                          signer: { try await approval.signer(reason: reason) }, onEvent: { event in
                     switch event {
                     case .signed:
                         signed.mark()
-                        if signatures.add() { afterLastSignature() }
                     case .submitted:
                         signed.mark()
                         sent.mark()
@@ -769,9 +777,11 @@ public final class LiteSession {
                     }
                 })
             }
+            // Timed when it was asked, as `refreshAccount`'s reads are: a read asked earlier that lands later replaces nothing.
+            let asked = Date()
             let account = try await api.account(timeout: Self.readTimeout)
             guard gen == generation else { return }
-            store?.adopt(account: account)
+            store?.adopt(account: account, askedAt: asked)
             guard Self.isSetUp(account) else { throw Failure.setUpFailed }
             completeSetUp()
         } catch {
@@ -802,10 +812,11 @@ public final class LiteSession {
     /// The account read during the run; nil when the read failed (the run failed) or the run moved on.
     private func setupAccount(_ gen: Int) async -> AccountView? {
         do {
+            let asked = Date()
             let account = try await api.account(timeout: Self.readTimeout)
             guard gen == generation else { return nil }
             makeStore()
-            store?.adopt(account: account)
+            store?.adopt(account: account, askedAt: asked)
             return account
         } catch {
             guard gen == generation else { return nil }
@@ -894,7 +905,7 @@ public final class LiteSession {
     /// at the plan's first signature (passkey accounts). It signs each of the plan's steps once and nothing more, the
     /// provider's run ends at the last signature, and the next action asks again.
     public func approve(_ plan: PlanView, reason: String) async throws -> PlanApproval {
-        let approval = PlanApproval(plan: plan, run: try await beginSigning(reason: reason))
+        let approval = PlanApproval(plan: plan, run: try await beginSigning(reason: reason), live: { [clock = backgroundClock] in !clock.isPastGrace })
         track(approval)
         return approval
     }
@@ -1387,15 +1398,46 @@ private final class SentFlag: @unchecked Sendable {
     func mark() { lock.withLock { sent = true } }
 }
 
-/// Counts a plan's signatures: true once the last is made.
-final class SignatureCount: @unchecked Sendable {
+/// A passkey account's setup run as a signing run (`PlanSigning`), so its setup signs through a `PlanApproval` like any
+/// action: the ceremony's key, until the run lets it go (at the setup's last signature, or when the run ends).
+final class BoxRun: PlanSigning, @unchecked Sendable {
+    private let box: SignerBox
+
+    init(_ box: SignerBox) { self.box = box }
+
+    func signer(reason: String) async throws -> any StellarHashSigner { try box.signer() }
+    func end() { box.drop() }
+}
+
+/// When the app went to the background and how long it may stay there before the signings under way end, behind a
+/// lock (`LiteSession.backgroundClock`): an action's or a setup's run reads it at every signature, on whatever thread
+/// signs (`PlanApproval`'s `live`), so a run that resumes before the main actor hears the app came back signs nothing
+/// once the grace has passed by the clock.
+final class BackgroundClock: @unchecked Sendable {
     private let lock = NSLock()
-    private let steps: Int
-    private var made = 0
+    private var deadline: Date?
+    private var clock: @Sendable () -> Date = { Date() }
 
-    init(of steps: Int) { self.steps = steps }
+    /// The time the deadline is read against (the session's `now`).
+    var now: @Sendable () -> Date {
+        get { lock.withLock { clock } }
+        set { lock.withLock { clock = newValue } }
+    }
 
-    func add() -> Bool { lock.withLock { made += 1; return made == steps } }
+    /// The app went to the background: the signings under way may go on for `grace` seconds from now.
+    func enteredBackground(grace: TimeInterval) {
+        lock.withLock { deadline = clock().addingTimeInterval(grace) }
+    }
+
+    /// The app came back (after the session ended whatever was past its grace).
+    func returned() {
+        lock.withLock { deadline = nil }
+    }
+
+    /// Whether the app is away and has been past its grace.
+    var isPastGrace: Bool {
+        lock.withLock { deadline.map { clock() >= $0 } ?? false }
+    }
 }
 
 /// A signing under way, held weakly: going to the background ends it (`LiteSession.endLiveSignings`).

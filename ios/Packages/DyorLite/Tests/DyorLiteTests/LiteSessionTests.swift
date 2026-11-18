@@ -313,6 +313,46 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(tally("reason:\(tr("Set up your Stellar account"))"), 1)
     }
 
+    /// A passkey account's setup signs through one approval of its plan, as an action does: the ceremony's key goes at
+    /// the setup's last signature, before the account read that follows, and no signer is handed out after it.
+    func testAPasskeySetupLetsItsKeyGoAtItsSignatureBeforeTheAccountRead() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let s = passkeySession()
+        await s.run()
+        XCTAssertEqual(s.state, .waiting(.setUp))
+        backend.probeAfterLastStep = true
+        backend.probeAfterRun = { await MainActor.run { s.holdsSigner } }
+        await s.setUp(invite: nil)
+        XCTAssertEqual(s.state, .ready, "\(s.steps)")
+        XCTAssertEqual(backend.signatures, 1)
+        XCTAssertEqual(backend.afterRunProbe, false, "the key went at the signature, not after the account read")
+        XCTAssertEqual(backend.signerAfterLastStep, false, "nothing handed out after the setup's last signature")
+        XCTAssertEqual(tally.prompts, 1)
+    }
+
+    /// The session's own account reads (the sign-in's, the setup's) are timed when they were asked, as `refreshAccount`'s
+    /// are: the store's `accountReadAt` is the time the setup's read went out, not the time it landed.
+    func testTheSetupsAccountReadCountsAtTheTimeItWasAsked() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let s = seedSession(passcode: false)
+        await s.run()
+        XCTAssertEqual(s.state, .waiting(.setUp))
+        server.update { $0.slow["/v1/account"] = 0.4 }
+        let before = Date()
+        await s.setUp()
+        let after = Date()
+        XCTAssertEqual(s.state, .ready, "\(s.steps)")
+        let read = try XCTUnwrap(s.store?.accountReadAt, "the setup's read is timed")
+        XCTAssertGreaterThanOrEqual(read, before)
+        XCTAssertLessThanOrEqual(read, after.addingTimeInterval(-0.35), "asked at least the read's 0.4 s before it landed")
+    }
+
     func testAPasskeyAccountAskedForAnInviteRunsANewCeremonyWithTheCode() async throws {
         server.update { $0.invited = false }
         let s = passkeySession()
