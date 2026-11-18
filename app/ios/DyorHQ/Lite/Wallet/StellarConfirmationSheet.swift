@@ -121,7 +121,12 @@ struct StellarConfirmationSheet<Details: View>: View {
                     if StellarChain.isTestnet { StellarNetworkLine() }
                 } footer: {
                     if action != nil, !run.isDone {
-                        Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
+                        if store?.feeCeilings ?? true {
+                            Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
+                        } else {
+                            // No fee ceilings (testnet): say what the phone checks, and that the fee isn't among it.
+                            Paragraph(LocalizedStringResource("Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarReview", comment: "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there"))
+                        }
                     }
                 }
                 if let action, !run.isDone {
@@ -293,6 +298,9 @@ struct StellarConfirmationSheet<Details: View>: View {
             }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
+                if !ceilings, summary.value != .paidByDyorHQ {
+                    Paragraph(LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there"))
+                }
                 if ceilings, summary.value != .paidByDyorHQ {
                     Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
                 }
@@ -634,13 +642,20 @@ struct StellarBoundRows: View {
         Self.minimums(action.bindings, intents: intents).sorted { $0.key < $1.key }.map { Line(asset: $0.key, units: $0.value) }
     }
 
-    /// The least each asset must bring back: from the last step that names it (`intent.receive`), else the least the run
-    /// holds it to (`PlanBindings.minimums`, what the screen showed), for a step that is built only once the ones before
-    /// it confirm (a swap after the Enable step it needs).
+    /// The least each asset must bring back, as the phone enforces it: the minimum the user's form computed
+    /// (`PlanBindings.minimums`), or where the plan is bound as a starter the lesser figure a starter step the review
+    /// held built is held to (`PlanBindings.starterMinimums`). For an action that takes any asset at its minimum
+    /// (`PlanBindings.anyAsset`), that minimum, under each asset a built step names. Never a figure only a step's intent
+    /// claims: a step can't show more than the run holds it to.
     static func minimums(_ bindings: PlanBindings, intents: [Intent]) -> [String: Int64] {
-        var found = bindings.minimums.filter { $0.key != PlanBindings.anyAsset && $0.value > 0 }
-        for intent in intents {
-            for (asset, text) in intent.receive ?? [:] { if let units = Int64(text), units > 0 { found[asset] = units } }
+        var found: [String: Int64] = [:]
+        for (asset, least) in bindings.minimums where least > 0 {
+            let enforced = bindings.starterMinimums?[asset].map { min($0, least) } ?? least
+            if asset == PlanBindings.anyAsset {
+                for named in intents.flatMap({ ($0.receive ?? [:]).keys }) { found[named] = min(found[named] ?? .max, enforced) }
+            } else {
+                found[asset] = enforced
+            }
         }
         return found
     }

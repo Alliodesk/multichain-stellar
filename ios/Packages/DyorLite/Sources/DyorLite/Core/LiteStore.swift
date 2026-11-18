@@ -471,10 +471,10 @@ public final class LiteStore {
         guard bought != PlanBindings.anyAsset else { throw PlanRunner.Failure.refused(step: tr("Swap"), reason: "the asset you buy can't be checked") }
         var bindings = PlanBindings(minimums: [bought: least])
         // A starter swap DyorHQ pays for may go out through the quote's SDEX route instead, when the picked route's
-        // fee-bump doesn't fit DyorHQ's cap (plans.ts): that step alone, built with a fee of 0 and shown built with its
-        // own minimum, is bound to the lesser of the two minimums the quote showed (a starter built during the run keeps
-        // the picked route's: `PlanBindings.starterMinimums`). Only where the swap is a starter by what the phone reads
-        // itself, never on the quote's or the account view's word.
+        // fee-bump doesn't fit DyorHQ's cap (plans.ts): that step alone, built with a fee of 0 and held built by the
+        // review, is bound to the lesser of the two minimums the quote showed, which the review shows for the asset (a
+        // starter built during the run keeps the picked route's: `PlanBindings.starterMinimums`). Only where the swap is
+        // a starter by what the phone reads itself, never on the quote's or the account view's word.
         if let sold = cap.limits.keys.first, (venue ?? quote.best.venue) != "sdex", await isStarterSwap(sold: sold, bought: bought),
            let sdex = quote.routes?.first(where: { $0.venue == "sdex" }),
            let fallback = try? Self.swapMinimum(quoted: sdex.amountOut, minOut: sdex.minOut, slippageBps: quote.slippageBps) {
@@ -799,7 +799,7 @@ public final class LiteStore {
         }
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         let trust = TxVerifier(user: user, pinned: pinned, enables: bindings.enables)
-        // Who pays each built step, from its transaction: a starter swap DyorHQ pays is held to its own minimums.
+        // Who pays each built step, from its transaction: a starter swap DyorHQ pays is held to the starter's minimums.
         var starters: Set<String> = []
         for step in plan.steps {
             // A step of the action the user confirms: a built one by what its transaction holds and calls, one not built

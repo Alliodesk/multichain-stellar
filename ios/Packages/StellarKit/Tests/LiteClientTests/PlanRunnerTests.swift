@@ -803,6 +803,64 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertNoThrow(try PlanBindings.Check(optional, user: user).finish())
     }
 
+    /// What the review shows for an asset to receive is the one minimum the phone enforces for it, so no step's figure
+    /// may stand in front of another's: a step not built yet carries no intent (what it does is its transaction's, once
+    /// built), and one asset is received by one step at most, refused before anything is signed when the steps are built
+    /// already and as soon as a later one names it again.
+    func testNoStepsFigureStandsInFrontOfTheMinimumEnforced() async throws {
+        let vector = try SharedVectors.named("path payment ok")
+        let usdc = try XCTUnwrap(vector.intent.receive?.keys.first)
+        let quoted = try XCTUnwrap(vector.intent.receive?[usdc].flatMap(TxVerifier.units))
+        let sdex = PlanBindings(minimums: [usdc: quoted / 2], classes: [.classic], ops: [.changeTrust, .pathPaymentStrictSend])
+        func run(_ steps: [PlanStep], builds: [String: PlanStep] = [:], bindings: PlanBindings = sdex) async throws -> (signed: Int, built: Int, error: Error?) {
+            let plan = TestPlan.view(steps)
+            let backend = FakePlanBackend(plan: plan, builds: builds)
+            var runner = PlanRunner(api: backend, user: vector.user, pinned: vector.pinned, inspector: NoLaunchTokens())
+            let now = vector.now
+            runner.now = { Date(timeIntervalSince1970: now) }
+            let key = try SharedVectors.user()
+            let signed = SignCount()
+            do {
+                try await runner.run(plan, limits: vector.intent.spend.compactMapValues { TxVerifier.units($0).map { $0 * 2 } }, bindings: bindings,
+                                     fees: try PlanFees(plan: plan, pinned: vector.pinned), signer: {
+                                         signed.add()
+                                         return key
+                                     })
+                return (signed.value, await backend.builds.count, nil)
+            } catch {
+                return (signed.value, await backend.builds.count, error)
+            }
+        }
+        let built = TestPlan.step("s1", "Swap", xdr: vector.envelope, intent: vector.intent)
+        // An unbuilt SDEX swap whose intent names more than the run holds it to (the review would have shown it): refused
+        // before anything is built or signed.
+        let claims = Intent(kind: vector.intent.kind, summary: "", spend: vector.intent.spend, receive: [usdc: String(quoted * 2)], ops: vector.intent.ops,
+                            to: vector.intent.to)
+        let unbuiltWithIntent = TestPlan.step("s1", "Swap", intent: claims, stepKind: "swap_sdex", maxFee: "20000")
+        let first = try await run([unbuiltWithIntent], builds: ["s1": built])
+        XCTAssertEqual(first.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.unbuiltIntent))
+        XCTAssertEqual([first.signed, first.built], [0, 0])
+        // Every step built, no starter: a second step naming the same asset is refused before the first signs.
+        let twice = try await run([built, built.renamed("s2")])
+        XCTAssertEqual(twice.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.receivedTwice))
+        XCTAssertEqual(twice.signed, 0)
+        // A built starter at the starter's figure, with a decoy naming more of the same asset: refused before either signs.
+        let starter = TestPlan.step("s1", "Swap", xdr: try withoutFee(vector.envelope), intent: vector.intent, feePayer: "sponsor", sponsorReason: "starter_swap")
+        let starterBound = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic, .swap, .restore], ops: [.changeTrust], starterMinimums: [usdc: quoted])
+        let decoy = TestPlan.step("s2", "Swap", xdr: vector.envelope, intent: claims)
+        let decoyed = try await run([starter, decoy], bindings: starterBound)
+        XCTAssertEqual(decoyed.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.receivedTwice))
+        XCTAssertEqual(decoyed.signed, 0)
+        // A later step built during the run that names an asset an earlier step received: refused before it signs.
+        let later = try await run([built, TestPlan.step("s2", "Swap", stepKind: "swap_sdex", maxFee: "20000")], builds: ["s2": built.renamed("s2")])
+        XCTAssertEqual(later.error as? PlanRunner.Failure, .minimumNotConfirmed(step: "Swap"))
+        XCTAssertEqual(later.signed, 1, "the first step only")
+        // checkPlan names the step.
+        XCTAssertThrowsError(try sdex.checkPlan(TestPlan.view([built, built.renamed("s2")])) { PlanRunner.feeClass(of: $0, pinned: vector.pinned) }) { error in
+            XCTAssertEqual(error as? PlanBindings.Refusal, .planStep(index: 1, reason: PlanBindings.receivedTwice))
+        }
+    }
+
     /// A step the review holds unbuilt is checked by its kind: one with no kind, or a kind the phone doesn't know (the
     /// table is exact: no prefix classes anything), or a restore (the server builds a restore with the plan, so one
     /// left unbuilt would be built during the run, tied to nothing) is refused before anything is signed.

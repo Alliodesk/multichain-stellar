@@ -1197,11 +1197,11 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(StellarBoundRows.recipient(PlanBindings(destination: .unchecked), intents: [send]), friend)
     }
 
-    /// A swap that enables the asset it buys has its swap step built only once the Enable step confirmed, so the review had
-    /// no swap intent to read and showed no "Minimum received", which Monad's review always shows, though the run holds the
-    /// swap to the minimum the quotes footer showed. The review shows that bound minimum until the step that names its own
-    /// is built, then that one; never a minimum the run doesn't hold any step to.
-    func testTheReviewShowsTheBoundMinimumOfASwapBuiltAfterItsEnableStep() throws {
+    /// The review's "Minimum received" is the least the phone enforces for the asset, whatever the steps' intents claim:
+    /// the bound minimum the quotes footer showed, built or not, or for a plan bound as a starter the lesser starter
+    /// figure a built starter step is held to; for an action that takes any asset at its minimum, that minimum under the
+    /// asset a built step names. A step's own higher figure is never shown: the run doesn't hold every step to it.
+    func testTheReviewShowsTheLeastMinimumThePhoneEnforces() throws {
         let me = FakeSwapSource().address
         let trust = try decode(Intent.self, """
             {"kind": "trust", "summary": "Enable EURC", "spend": {}, "trust": ["\(eurcClassic)"], "to": "\(me)"}
@@ -1212,9 +1212,14 @@ final class StellarSwapTests: XCTestCase {
             {"kind": "swap", "summary": "Swap 10 XLM for at least 89.1000005 EURC", "spend": {"\(xlmContract)": "100000000"},
              "receive": {"\(eurcContract)": "891000005"}, "to": "\(me)"}
             """)
-        XCTAssertEqual(StellarBoundRows.minimums(bindings, intents: [trust, swap]), [eurcContract: 891_000_005], "once built, the step's own")
-        XCTAssertEqual(StellarBoundRows.minimums(PlanBindings(minimums: [PlanBindings.anyAsset: 5]), intents: [trust]), [:],
-                       "a minimum for whatever a step brings names no asset to show")
+        XCTAssertEqual(StellarBoundRows.minimums(bindings, intents: [trust, swap]), [eurcContract: 891_000_000], "built, still the minimum enforced")
+        var starter = bindings
+        starter.starterMinimums = [eurcContract: 1]
+        XCTAssertEqual(StellarBoundRows.minimums(starter, intents: [trust, swap]), [eurcContract: 1],
+                       "bound as a starter: the starter's lesser figure, which a built starter step is held to")
+        let any = PlanBindings(minimums: [PlanBindings.anyAsset: 5])
+        XCTAssertEqual(StellarBoundRows.minimums(any, intents: [trust]), [:], "a minimum for whatever a step brings names no asset to show")
+        XCTAssertEqual(StellarBoundRows.minimums(any, intents: [trust, swap]), [eurcContract: 5], "under the asset a built step names, the enforced 5")
         XCTAssertEqual(StellarBoundRows.minimums(.none, intents: [trust]), [:])
     }
 

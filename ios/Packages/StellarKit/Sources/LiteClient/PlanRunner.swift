@@ -144,12 +144,12 @@ public struct PlanBindings: Equatable, Sendable {
     public static let callMissing = "the plan doesn't make the call you confirmed"
 
     /// The minimums a starter swap DyorHQ pays (its transaction's fee 0: `StellarFeePayer.dyorHQ(.starterSwap)`) is held
-    /// to instead of `minimums`, when the review showed it built: the lesser of the picked route's and the quote's SDEX
-    /// route's, at or above the minimum the review showed for it (its intent's `receive`). A starter step the review held
-    /// unbuilt was shown at `minimums` and is held to them, whatever it is built as; so is every other step, a starter
-    /// rebuilt as the user's included. Set only when the swap is a starter by what the phone reads itself
-    /// (`LiteStore.swapPlan`); nil for every other plan. In a plan where it is set, the starter's own step (and only it)
-    /// may hold the SDEX route's path payment, however `ops` lists none.
+    /// to instead of `minimums`, when the review held it built: the lesser of the picked route's and the quote's SDEX
+    /// route's. The review shows that lesser figure for the asset (the least the phone enforces), never a step's own
+    /// claim. A starter step the review held unbuilt is held to `minimums`, whatever it is built as; so is every other
+    /// step, a starter rebuilt as the user's included. Set only when the swap is a starter by what the phone reads
+    /// itself (`LiteStore.swapPlan`); nil for every other plan. In a plan where it is set, the starter's own step (and
+    /// only it) may hold the SDEX route's path payment, however `ops` lists none.
     public var starterMinimums: [String: Int64]?
 
     /// The pinned contract (by role) a step matching a `shown` entry must call, by the entry's key.
@@ -185,6 +185,15 @@ public struct PlanBindings: Equatable, Sendable {
     /// that serves no step right after it, or one whose data the step after it doesn't use.
     public static let restoreServesNothing = "the restore doesn't serve the step after it"
 
+    /// Why a step not built yet is refused when it carries an intent: what it will do is its transaction's, once built,
+    /// and the honest server sends none before; an intent there would only be a figure the review could show and
+    /// nothing hold the step to.
+    public static let unbuiltIntent = "the step says what it does before it is built"
+
+    /// Why a plan is refused when a second step names an asset to receive that an earlier one names: one minimum per
+    /// asset, the one the review shows, so no step can stand behind another's figure.
+    public static let receivedTwice = "two steps name the same asset to receive"
+
     /// Whether every classic operation of `tx` is one `ops` lists (a contract call, a restore and an extension are
     /// Soroban operations, which `classes` and `calls` judge). `starter`: whether `tx` is a starter swap DyorHQ pays
     /// (`StellarFeePayer.dyorHQ(.starterSwap)`), which may also hold the SDEX route's path payment in a plan bound as a
@@ -213,12 +222,14 @@ public struct PlanBindings: Equatable, Sendable {
     }
 
     /// The plan's shape before anything is checked step by step: a step at all, each named once, every unbuilt step of
-    /// a kind the action may have (`checkUnbuilt`), and every restore built for the review and right before a step that
-    /// isn't one, the step it serves: at most one restore per step, never last. `feeClass`: each built step's class, as
+    /// a kind the action may have (`checkUnbuilt`) and with no intent of its own, every restore built for the review and
+    /// right before a step that isn't one, the step it serves (at most one restore per step, never last), and each asset
+    /// to receive named by one step at most. `feeClass`: each built step's class, as
     /// its transaction calls (`TxVerifier.feeClass`); nil for a step not built. Throws `Refusal.step` with the step's
     /// index.
     public func checkPlan(_ plan: PlanView, feeClass: (PlanStep) -> FeeClass?) throws {
         let classes = try plan.steps.enumerated().map { index, step -> FeeClass in
+            if step.xdr == nil, step.intent != nil { throw Refusal.planStep(index: index, reason: Self.unbuiltIntent) }
             if step.xdr == nil || step.intent == nil {
                 do { return try checkUnbuilt(kind: step.stepKind) } catch let Refusal.step(reason) { throw Refusal.planStep(index: index, reason: reason) }
             }
@@ -228,6 +239,14 @@ public struct PlanBindings: Equatable, Sendable {
             guard index + 1 < classes.count, classes[index + 1] != .restore else {
                 throw Refusal.planStep(index: index, reason: Self.restoreServesNothing)
             }
+        }
+        // Each asset received by one step at most, among the steps already built (the run checks the ones built later
+        // the same way, `Check.step`): no step's figure stands in front of another's.
+        var received: Set<String> = []
+        for (index, step) in plan.steps.enumerated() {
+            let named = Set((step.intent?.receive ?? [:]).keys)
+            guard received.isDisjoint(with: named) else { throw Refusal.planStep(index: index, reason: Self.receivedTwice) }
+            received.formUnion(named)
         }
     }
 
@@ -270,6 +289,8 @@ public struct PlanBindings: Equatable, Sendable {
         private var called: Set<Call> = []
         /// The data the restore just before this step brings back: the step must use all of it.
         private var restored: [StellarLedgerKey]?
+        /// The assets the steps so far name to receive: each at most once in the plan.
+        private var received: Set<String> = []
 
         public init(_ bindings: PlanBindings, user: String, pinned: PinnedContracts? = nil) {
             self.bindings = bindings
@@ -280,8 +301,8 @@ public struct PlanBindings: Equatable, Sendable {
 
         /// Checks one step's intent. `spends`: whether the step moves any of the user's assets (its verified outflow, or for
         /// the review its intent's `spend`); `last`: whether it is the plan's last step; `starter`: whether its
-        /// transaction is a starter swap DyorHQ pays (`StellarFeePayer.dyorHQ(.starterSwap)`) that the review showed
-        /// built, with its own minimum, which `starterMinimums` hold instead of `minimums` where the action sets them.
+        /// transaction is a starter swap DyorHQ pays (`StellarFeePayer.dyorHQ(.starterSwap)`) that the review held built,
+        /// which `starterMinimums` hold instead of `minimums` where the action sets them (the review shows the lesser).
         public mutating func step(_ intent: Intent, spends: Bool, last: Bool, starter: Bool = false) throws {
             try receive(intent, spends: spends, last: last, starter: starter)
             try destination(intent, last: last)
@@ -390,6 +411,10 @@ public struct PlanBindings: Equatable, Sendable {
                 guard let units = Int64(text), units > 0 else { throw Refusal.minimum(reason: "the transaction accepts receiving nothing") }
                 named[asset] = units
             }
+            // One step per asset received: the minimum the review shows for it is that step's, never one a second
+            // step's figure stands in front of.
+            guard received.isDisjoint(with: named.keys) else { throw Refusal.minimum(reason: PlanBindings.receivedTwice) }
+            received.formUnion(named.keys)
             // An action whose form receives nothing (a send, a deposit, a claim) signs no step that trades the user's
             // assets for something at a minimum only the server named.
             if bindings.minimums.isEmpty, !named.isEmpty { throw Refusal.minimum(reason: "the transaction receives something you didn't choose") }
@@ -578,7 +603,7 @@ public struct PlanRunner: Sendable {
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         for (index, reviewed) in plan.steps.enumerated() {
             var step = reviewed
-            // A step the review showed built, with its own intent (its minimum on the sheet): signed exactly as reviewed.
+            // A step the review held built: signed exactly as reviewed.
             let reviewedBuilt = reviewed.xdr != nil && reviewed.intent != nil
             // A step the server builds now must be the kind the user reviewed (its class), whatever the server names
             // it then: a restore or an Enable built in place of a send, a swap or a deposit is refused.
@@ -649,8 +674,9 @@ public struct PlanRunner: Sendable {
                 spent[asset] = total
             }
             // What it brings back and where it pays, against the user's own figures and address, not the server's. Only a
-            // starter the review showed built is held to the starter's minimums: one built now was shown at the picked
-            // route's, and a user-paid swap built with a fee of 0 is still the swap the user priced.
+            // starter the review held built is held to the starter's minimums (the review showed the lesser): one built
+            // now is held to the picked route's, and a user-paid swap built with a fee of 0 is still the swap the user
+            // priced.
             let paidBefore = check.paid
             do {
                 try check.step(intent, spends: outflow.values.contains { $0 > 0 }, last: index == plan.steps.count - 1,

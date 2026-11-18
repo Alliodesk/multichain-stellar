@@ -364,9 +364,9 @@ final class LiteHelpersTests: XCTestCase {
         let intent = try XCTUnwrap(trustJSON["intent"] as? [String: Any])
         let spec = try XCTUnwrap((intent["trust"] as? [String])?.first)
         let usdc = try XCTUnwrap(LiteStore.assetContract(spec, network: .testnet))
-        let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6" // the vectors' user
         let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
-        let send = #"{"id":"s1","label":"Send","status":"built","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}"#
+        let send = #"{"id":"s1","label":"Send","status":"built","xdr":"\#(TestEnvelope.payment(from: user, to: friend, stroops: 10_000_000))","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}"#
         func plan(_ steps: [String]) throws -> PlanView {
             try decode(PlanView.self, #"{"planId":"p","kind":"payment","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
         }
@@ -443,6 +443,31 @@ final class LiteHelpersTests: XCTestCase {
             XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([bad, served]), bindings: token, user: user, pinned: pinned), name) { error in
                 XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: name, reason: PlanBindings.restoreServesNothing), name)
             }
+        }
+    }
+
+    /// The review never shows a figure that stands in front of the minimum enforced: a step not built yet with an
+    /// intent of its own, or a second step naming an asset to receive that another names, is refused before the review.
+    func testTheReviewRefusesAnUnbuiltIntentAndAnAssetReceivedTwice() throws {
+        let (path, pinned) = try Self.vector("path payment ok")
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(path.utf8)) as? [String: Any])
+        let intent = try XCTUnwrap(json["intent"] as? [String: Any])
+        let usdc = try XCTUnwrap((intent["receive"] as? [String: Any])?.keys.first)
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"swap","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let sdex = PlanBindings(minimums: [usdc: 1], classes: [.classic], ops: [.changeTrust, .pathPaymentStrictSend])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([path]), bindings: sdex, user: user, pinned: pinned))
+        // An unbuilt SDEX swap whose intent names 100: the review would show 100 while the run held the step to the bound.
+        let unbuilt = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_sdex","maxFee":"20000","feePayer":"user","intent":{"kind":"swap","summary":"","spend":{},"receive":{"\#(usdc)":"100"}}}"#
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([unbuilt]), bindings: sdex, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.unbuiltIntent))
+        }
+        // Two built steps naming the same asset (no starter): refused.
+        let second = path.replacingOccurrences(of: #""id":"path payment ok""#, with: #""id":"second""#)
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([path, second]), bindings: sdex, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "path payment ok", reason: PlanBindings.receivedTwice))
         }
     }
 

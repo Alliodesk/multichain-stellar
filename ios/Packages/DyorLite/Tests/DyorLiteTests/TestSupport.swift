@@ -55,6 +55,41 @@ enum TestAccount {
     }
 }
 
+/// Classic transactions written as XDR in the tests, unsigned: a built step's transaction where a test needs one.
+enum TestEnvelope {
+    /// From `source`, sequence 41, one native payment to `to`, with an id memo if given, expiring in five minutes.
+    static func payment(from source: String, to: String, stroops: Int64, memoID: UInt64? = nil, fee: UInt32 = 100) -> String {
+        var w = XDRWriter()
+        w.uint32(2) // ENVELOPE_TYPE_TX
+        account(&w, source)
+        w.uint32(fee)
+        w.int64(41)
+        w.uint32(1) // PRECOND_TIME
+        w.uint64(0)
+        w.uint64(UInt64(Date().timeIntervalSince1970 + 300))
+        if let memoID {
+            w.uint32(2) // MEMO_ID
+            w.uint64(memoID)
+        } else {
+            w.uint32(0) // MEMO_NONE
+        }
+        w.uint32(1) // one operation
+        w.uint32(0) // no operation source
+        w.uint32(1) // PAYMENT
+        account(&w, to)
+        w.uint32(0) // native
+        w.int64(stroops)
+        w.uint32(0) // ext
+        w.uint32(0) // signatures
+        return Data(w.bytes).base64EncodedString()
+    }
+
+    private static func account(_ w: inout XDRWriter, _ address: String) {
+        w.uint32(0) // KEY_TYPE_ED25519 (a MuxedAccount's first arm)
+        w.raw(try! StrKey.decode(.accountID, address))
+    }
+}
+
 /// What happened, in order, across the key provider's run and the plan runner: "signed:s1", "end" (the provider's run
 /// let its key go), "confirmed:s2"… A test reads whether the run ended at the last signature or only when the run settled.
 final class EventLog: @unchecked Sendable {

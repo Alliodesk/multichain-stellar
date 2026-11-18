@@ -990,12 +990,14 @@ final class LiteStoreTests: XCTestCase {
     }
 
     func testABuiltSendToAnotherAddressOrMemoIsRefusedBeforeTheReview() throws {
-        let me = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        let me = TestAccount.seedSigner.address
         let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
         let lookalike = "GDWUSKGGFDI4FRXK5EBTRECZSVQSSWJHHJOGH6JWG3AUMFFMQ435DIAG"
+        // The send built: its payment, and its intent naming what it pays.
         func plan(to: String, memo: String?) throws -> PlanView {
             let memoJSON = memo.map { #","memo":{"type":"id","value":"\#($0)"}"# } ?? ""
-            let json = #"{"planId":"p","kind":"payment","expiresAt":"2026-10-15T14:47:36.511Z","steps":[{"id":"s1","label":"Send","status":"built","#
+            let xdr = TestEnvelope.payment(from: me, to: to, stroops: 10_000_000, memoID: memo.flatMap { UInt64($0) })
+            let json = #"{"planId":"p","kind":"payment","expiresAt":"2026-10-15T14:47:36.511Z","steps":[{"id":"s1","label":"Send","status":"built","xdr":"\#(xdr)","#
                 + #""intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(to)"\#(memoJSON)},"#
                 + #""stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}]}"#
             return try JSONDecoder().decode(PlanView.self, from: Data(json.utf8))

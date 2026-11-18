@@ -145,7 +145,7 @@ export interface FeeCap {
  *  2 × the worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest
  *  simulated or recorded case or the largest counted transaction of the class that restored archived data inline; the
  *  fee at that plus one operation's inclusion cap (maxInclusionPerOp, 50 × the sampled p99). Measured 2026-11-18 on
- *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed to the owner. */
+ *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); re-measured on mainnet before release. */
 const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // Two operations at the inclusion cap.
   classic: { maxFee: 20_000n, maxResourceFee: 0n },
@@ -177,8 +177,8 @@ const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   launchClaim: { maxFee: 3_300_000n, maxResourceFee: 3_290_000n },
   // 2 × p90 288,236 (n 25): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
   // (C…) that restores or creates its balance costs about 146,000 more (simulated): two such payouts sit within about
-  // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling): the exception
-  // the owner decides (smaller batches, or a higher ceiling).
+  // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling) where the ceiling
+  // applies (mainnet): smaller batches for contract recipients, or a higher ceiling, would lift it.
   disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
   // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
