@@ -29,8 +29,6 @@ export const DEFAULT_ESTIMATES: Readonly<Record<EstimatedKind, bigint>> = {
   launch_sell: 500_000n,
   launch_graduate: 2_750_000n,
   launch_claim: 500_000n,
-  token_approve: 300_000n,
-  cctp_burn: 500_000n,
   // One batch of up to 50 payouts through the Disperse contract: 0.029 XLM declared for 50 on testnet (2026-11-15).
   disperse: 500_000n,
   // Contracts v2, as their v1 counterparts where there is one. Creating a launch deploys a contract, as a v1 launch

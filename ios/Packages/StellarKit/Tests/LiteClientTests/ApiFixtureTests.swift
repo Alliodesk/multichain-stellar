@@ -49,8 +49,8 @@ final class ApiFixtureTests: XCTestCase {
         "auth-verify": (roundTrip(AuthResult.self), []),
         "auth-verify.legacy": (roundTrip(AuthResult.self), []),
         "auth-refresh": (roundTrip(AuthResult.self), []),
-        "config": (roundTrip(LiteConfig.self), ["contracts.soroswapFactory", "contracts.aquariusRouter", "contracts.cctp"]),
-        "config.legacy": (roundTrip(LiteConfig.self), ["contracts.soroswapFactory", "contracts.aquariusRouter", "contracts.cctp"]),
+        "config": (roundTrip(LiteConfig.self), ["contracts.soroswapFactory", "contracts.aquariusRouter", "bridge", "bridge.routes"]),
+        "config.legacy": (roundTrip(LiteConfig.self), ["contracts.soroswapFactory", "contracts.aquariusRouter", "bridge", "bridge.routes"]),
         "fees": (roundTrip(StellarFees.self), []),
         "account": (roundTrip(AccountView.self), []),
         "account.legacy": (roundTrip(AccountView.self), []),
@@ -105,13 +105,6 @@ final class ApiFixtureTests: XCTestCase {
         "activity.legacy": (roundTrip(StellarActivityPage.self), []),
         "activity.onchain": (roundTrip(StellarActivityPage.self), []),
         "activity.disperse": (roundTrip(StellarActivityPage.self), []),
-        "bridge-quote": (roundTrip(StellarBridgeQuote.self), []),
-        "bridge-quote.legacy": (roundTrip(StellarBridgeQuote.self), []),
-        "bridge-start-in": (roundTrip(BridgeStart.self), []),
-        "bridge-start-out": (roundTrip(BridgeStart.self), ["plan.steps[].builtAt"]),
-        "bridge-status": (roundTrip(BridgeStatus.self), ["route"]),
-        "bridge-source": (roundTrip(AnyJSON.self), []),
-        "bridge-claimed": (roundTrip(AnyJSON.self), []),
         "error": (roundTrip(ErrorEnvelope.self), []),
         "error.legacy": (roundTrip(ErrorEnvelope.self), []),
         "error-contract": (roundTrip(ErrorEnvelope.self), []),
@@ -251,7 +244,6 @@ final class ApiFixtureTests: XCTestCase {
         let history = try ApiFixtures.decode("market-history", as: StellarPriceHistory.self)
         XCTAssertEqual(history.range, .day)
         XCTAssertEqual(history.points.last?.usd, 0.1901)
-        XCTAssertNil(try ApiFixtures.decode("bridge-quote", as: StellarBridgeQuote.self).etaSeconds)
     }
 
     /// Sessions (refresh tokens) and the public views of the viewer routes: on-chain facts kept, DyorHQ's history nil.
@@ -482,11 +474,6 @@ final class LiteAPIRouteTests: XCTestCase {
         }
         XCTAssertEqual(StubServer.json(metadata), ["name": "E2E Cat", "symbol": "ECAT", "website": "https://ecat.dyorhq.fun"])
         try await expect("POST", "/v1/launches/CTOKEN/quote", fixture: "launch-quote") { _ = try await $0.quoteTrade(token: "CTOKEN", buy: true, amount: 1) }
-        try await expect("POST", "/v1/bridge/quote", fixture: "bridge-quote") { _ = try await $0.bridgeQuote(toStellar: true, amount: "12500000") }
-        try await expect("POST", "/v1/bridge/start", fixture: "bridge-start-out") {
-            _ = try await $0.bridgeStart(toStellar: false, amount: "125000000", monadAddress: "0x1")
-        }
-        try await expect("GET", "/v1/bridge/b1", fixture: "bridge-status") { _ = try await $0.bridgeStatus(id: "b1") }
     }
 
     /// A contract's refusal is reported by its stable code; any other refusal by the API's. Each carries its facts.

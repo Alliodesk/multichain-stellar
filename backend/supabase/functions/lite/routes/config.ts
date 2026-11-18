@@ -37,7 +37,8 @@ export function register(router: Router): void {
       assets: net.assets,
       contracts: net.contracts,
       allowlist: contractAllowlist(net),
-      bridge: { routes: net.bridge.routes, monad: net.bridge.monad ? { chainId: net.bridge.monad.chainId, usdc: net.bridge.monad.usdc } : null },
+      // The Stellar USDC bridge is removed: builds from before it decode this, and are told it has no routes.
+      bridge: { routes: [], monad: null },
       flags: cfg[0]?.value ?? { enabled: false },
       minBuild: env.minBuild,
       inviteRequired: env.inviteRequired,

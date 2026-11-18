@@ -181,7 +181,7 @@ final class StellarSetupTests: XCTestCase {
                 address: address, methodLabel: "Email & Password", network: "testnet",
                 seed: { seed },
                 ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in asked.prompts += 1; return true }))
-            let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+            let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
             XCTAssertEqual(Model.rows(for: session), Model.Rows(account: .pending, usdc: .pending, fees: .pending))
 
             await Model.drive(session)
@@ -207,7 +207,7 @@ final class StellarSetupTests: XCTestCase {
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
         let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
         await Model.drive(session)
         XCTAssertEqual(session.state, .ready)
         XCTAssertTrue(session.canClaimTestXLM)
@@ -232,7 +232,7 @@ final class StellarSetupTests: XCTestCase {
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
         let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
         await Model.drive(session)
         XCTAssertEqual(session.state, .ready)
         XCTAssertEqual(server.friendbotGrants, 0)
@@ -246,7 +246,7 @@ final class StellarSetupTests: XCTestCase {
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
         let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
 
         // The server builds the step at 0.002 XLM of the account's own, though the setup was priced as DyorHQ's to pay:
         // it is refused unsigned, and the checklist says where it stopped.
@@ -263,7 +263,7 @@ final class StellarSetupTests: XCTestCase {
         let ceremonies = Count()
         let signer = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) })
         defer { server.stop(); Self.forget(signer.address) }
-        let session = LiteSession(env: server.env, stellarAddress: nil, monad: nil, keys: nil, setupKey: { _ in
+        let session = LiteSession(env: server.env, stellarAddress: nil, keys: nil, setupKey: { _ in
             ceremonies.add()
             let keys = PhraseKeyProvider(address: signer.address, methodLabel: "Passkey") { _ in throw LiteSession.Failure.cancelled }
             return LiteSession.UnlockResult(keys: keys, signer: signer)
@@ -373,7 +373,7 @@ final class StellarSetupTests: XCTestCase {
             ceremonies.add()
             return words
         }
-        let session = LiteSession(env: server.env, stellarAddress: nil, monad: nil, keys: nil, setupKey: { _ in
+        let session = LiteSession(env: server.env, stellarAddress: nil, keys: nil, setupKey: { _ in
             ceremonies.add()
             return LiteSession.UnlockResult(keys: keys, signer: signer)
         })

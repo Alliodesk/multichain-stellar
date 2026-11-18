@@ -11,7 +11,6 @@ import "../_shared/node_globals.ts";
 import { sql, tableExists } from "../_shared/db.ts";
 import { env } from "../_shared/env.ts";
 import { json } from "../_shared/http.ts";
-import { bridges } from "./jobs/bridges.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
 import { ops } from "./jobs/ops.ts";
@@ -68,7 +67,6 @@ export const JOBS: Job[] = [
   { name: "refprices", run: refprices },
   { name: "settle", run: settlePending },
   { name: "graduate", run: keepBoth, keeper: true },
-  { name: "bridges", run: bridges, keeper: true },
   { name: "ttl", run: ttl, late: true, keeper: true },
   { name: "reconcile", run: reconcile, every: 10 * MINUTE, late: true },
   { name: "earn", run: earn, every: 10 * MINUTE, late: true },

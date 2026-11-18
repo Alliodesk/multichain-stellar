@@ -18,7 +18,6 @@ public final class LiteStore {
     public let env: LiteEnvironment
     /// The account's Stellar address (G…).
     public let address: String
-    public let monad: LiteMonadBridge?
     let backend: LiteBackend
     /// The session that made it: the signing runs, the sign-in an action may need, and where a paused service is said.
     @ObservationIgnored weak var session: LiteSession?
@@ -64,14 +63,11 @@ public final class LiteStore {
     /// The plans run now, and the plans settled: a plan settles once.
     @ObservationIgnored private var runs: [String: Task<[TxStatus], Error>] = [:]
     @ObservationIgnored private var settled: Set<String> = []
-    /// A Monad → Stellar transfer the review priced, which `bridgeIn` sends while it is fresh.
-    @ObservationIgnored private var pendingBridgeIn: (amount6: Int64, start: BridgeStart, at: Date)?
 
-    init(env: LiteEnvironment, backend: LiteBackend, address: String, monad: LiteMonadBridge?, config: LiteConfig?) {
+    init(env: LiteEnvironment, backend: LiteBackend, address: String, config: LiteConfig?) {
         self.env = env
         self.backend = backend
         self.address = address
-        self.monad = monad
         self.config = config
     }
 
@@ -733,74 +729,6 @@ public final class LiteStore {
                                        summary: .launchClaim(symbol: code(token))))
         }
         return actions
-    }
-
-    /// Stellar → Monad: the transfer the server opens and the plan that burns `amount` USDC (7 decimals) on Stellar.
-    public func bridgeOutPlan(amount: Int64, monadAddress: String) async throws -> (PreparedAction, BridgeTransfer) {
-        try await ensureSession()
-        let start = try await api.bridgeStart(toStellar: false, amount: String(amount), monadAddress: monadAddress)
-        guard let plan = start.plan else { throw LiteAPIError.decoding("the bridge plan") }
-        let send = LiteTitles.intent(kind: "bridge_out", display: ["amount": .string(String(amount))])
-        let cap = try limit(spendAsset(id: "USDC"), String(amount), step: tr("Send to Monad"))
-        guard let usdc = cap.limits.keys.first else { throw PlanRunner.Failure.refused(step: tr("Send to Monad"), reason: "the asset you send can't be checked") }
-        let calls = try Self.bridgeOutCalls(amount: amount, usdc: usdc, user: address, pinned: env.pinned)
-        let action = try prepare(plan, limits: cap.limits, spendNames: cap.names,
-                                 bindings: PlanBindings(destination: .confirmed(to: monadAddress, memo: nil), calls: calls),
-                                 classes: [.token, .bridge, .restore], ops: [], title: tr("Send to Monad"), titles: Self.unbuilt(plan, main: send, before: nil),
-                                 section: .bridge, reference: "stellar:bridge/\(start.transfer.id)", summary: .bridgeOut(amount: amount))
-        return (action, start.transfer)
-    }
-
-    /// What a transfer to Monad calls (`PlanBindings.calls`): the allowance for the pinned CCTP messenger on the USDC the
-    /// user sends, of exactly `amount`, then the messenger's burn of that amount from the user, of that USDC; both made,
-    /// in that order. The burn's other arguments (the domain, the Monad address, no caller, no fee, the standard
-    /// finality) are the verifiers' rule; the allowance's expiry is the run's (`PlanBindings.allowanceLedgers`).
-    nonisolated static func bridgeOutCalls(amount: Int64, usdc: String, user: String, pinned: PinnedContracts) throws -> [PlanBindings.Call] {
-        guard let messenger = pinned.contracts("cctpTokenMessenger").first else {
-            throw PlanRunner.Failure.refused(step: tr("Send to Monad"), reason: "this build pins no bridge")
-        }
-        return [
-            PlanBindings.Call(role: "token", fn: "approve", args: [0: user, 1: messenger], amounts: [2: amount], contract: usdc, required: true),
-            PlanBindings.Call(role: "cctpTokenMessenger", fn: "deposit_for_burn", args: [0: user, 4: usdc], amounts: [1: amount], required: true),
-        ]
-    }
-
-    /// Monad → Stellar, before the review: the transfer the server opens and the Monad steps that send it (approve,
-    /// burn). `bridgeIn` sends these same steps while they are fresh.
-    public func bridgeInStart(amount6: Int64) async throws -> BridgeStart {
-        if let pending = pendingBridgeIn, pending.amount6 == amount6, Date().timeIntervalSince(pending.at) < 5 * 60 { return pending.start }
-        guard let monad else { throw LiteAPIError.server(status: 400, code: "no_monad", message: tr("Move funds from Monad inside DyorHQ.")) }
-        try await ensureSession()
-        let start = try await api.bridgeStart(toStellar: true, amount: String(amount6), monadAddress: monad.monadAddress)
-        pendingBridgeIn = (amount6, start, Date())
-        return start
-    }
-
-    /// The Monad network fee of a Monad → Stellar transfer of `amount6` (6 decimals), for the review; nil when the
-    /// host can't price it.
-    public func bridgePreview(amount6: Int64) async throws -> LiteMonadFeePreview? {
-        let start = try await bridgeInStart(amount6: amount6)
-        return try await monad?.preview(start.evmSteps ?? [])
-    }
-
-    /// Monad → Stellar: the host's Monad wallet signs and sends the steps, then the server follows the transfer.
-    public func bridgeIn(amount6: Int64) async throws -> BridgeTransfer {
-        guard let monad else { throw LiteAPIError.server(status: 400, code: "no_monad", message: tr("Move funds from Monad inside DyorHQ.")) }
-        let start = try await bridgeInStart(amount6: amount6)
-        pendingBridgeIn = nil
-        let hash = try await monad.send(start.evmSteps ?? [])
-        _ = try await api.bridgeSource(id: start.transfer.id, txHash: hash)
-        return start.transfer
-    }
-
-    public func bridgeSourceReported(id: String, hash: String) async throws { _ = try await api.bridgeSource(id: id, txHash: hash) }
-    public func bridgeStatus(id: String) async throws -> BridgeStatus { try await api.bridgeStatus(id: id) }
-
-    /// Claims a Stellar → Monad transfer on Monad, with the host's Monad wallet, once Circle has attested it.
-    public func claimOnMonad(_ status: BridgeStatus) async throws {
-        guard let monad, let claim = status.claim else { return }
-        let hash = try await monad.send([claim])
-        _ = try await api.bridgeClaimed(id: status.id, txHash: hash)
     }
 
     /// Testnet's Friendbot: its test XLM for an account that already existed, once per address, ever (the server

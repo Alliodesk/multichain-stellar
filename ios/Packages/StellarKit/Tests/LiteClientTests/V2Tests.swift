@@ -676,8 +676,6 @@ actor ChainCode: LaunchTokenInspecting {
         read.formUnion(asked)
         return code.filter { asked.contains($0.key) }
     }
-
-    func latestLedger(pinned: PinnedContracts) async throws -> UInt32 { 0 }
 }
 
 /// One answer for every request, or a fake RPC's ledger entries, and every request taken with its body.
@@ -781,7 +779,6 @@ struct V2Vector: Decodable {
     /// The pinned contracts by role, which decide what each may be called with.
     let roles: [String: [String]]
     let launchTokenWasmHash: String
-    let monadDomain: UInt32
     let feePolicy: Fees
     let v2: V2?
     let runtime: [String: String]?
@@ -818,7 +815,7 @@ struct V2Vector: Decodable {
             )
         )
         return PinnedContracts(
-            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain,
+            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees,
             runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
         )
     }

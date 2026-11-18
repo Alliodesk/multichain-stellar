@@ -61,7 +61,6 @@ private struct VerifierVector: Decodable {
     let roles: [String: [String]]
     let launchTokens: [String]
     let launchTokenWasmHash: String
-    let monadDomain: UInt32
     let feePolicy: Fees
     let v2: V2?
     /// The pinned Disperse contract (PinnedContracts' `disperse` role); nil where there is none.
@@ -92,7 +91,7 @@ private struct VerifierVector: Decodable {
         roles["all"] = allowed
         if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain)
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees)
         }
         let c = v2.contracts
         roles["launchpadV2"] = [c.launchpadV2]
@@ -110,7 +109,7 @@ private struct VerifierVector: Decodable {
             )
         )
         return PinnedContracts(
-            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain,
+            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees,
             runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
         )
     }
@@ -327,7 +326,7 @@ final class VerifierVectorTests: XCTestCase {
             "sponsor creates an account in a trust", "trust sponsoring another account",
             "payment to another destination", "memo mismatch", "SAC transfer to another to", "soroswap to another account",
             "soroswap min below receive", "curve buy min_tokens_out below receive", "blend submit to another account",
-            "cctp burn to another mint recipient", "restore with a footprint outside the allowlist", "restore ok",
+            "restore with a footprint outside the allowlist", "restore ok",
             "user-paid payment ok", "user-paid contract call ok", "a payment with a fee of 0",
             "sponsored step that declares a fee", "sponsored step that declares one stroop", "starter swap with a fee of 0",
             "starter swap that declares a fee", "starter swap with a resource fee above the cap",

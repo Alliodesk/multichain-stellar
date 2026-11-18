@@ -1,7 +1,6 @@
 import Foundation
 
-// The account's XLM, the network fees and the checks before a send or a bridge (docs/API-lite.md: fees, account,
-// recipient, bridge). Stroops are base-unit strings, as everywhere.
+// The account's XLM, the network fees and the checks before a send (docs/API-lite.md: fees, account, recipient). Stroops are base-unit strings, as everywhere.
 
 /// `GET /v1/fees` (public): what a step of each kind may cost, so a review can price the steps not built yet.
 public struct StellarFees: Codable, Equatable, Sendable {
@@ -108,23 +107,3 @@ public struct StellarDisperseCheck: Codable, Equatable, Sendable {
     }
 }
 
-/// `POST /v1/bridge/quote`: what a bridge transfer delivers, its fee and how long transfers have been taking.
-public struct StellarBridgeQuote: Codable, Equatable, Sendable {
-    /// "cctp" (testnet) or "oneclick".
-    public let route: String
-    /// "monad_to_stellar" or "stellar_to_monad".
-    public let direction: String
-    /// In the sending side's base units (6 decimals on Monad, 7 on Stellar).
-    public let amountIn: String
-    /// In the receiving side's base units.
-    public let amountOut: String
-    /// The bridge's own fee, in the sending side's base units.
-    public let fee: String?
-    /// "circle-iris" when Circle's fee API priced it.
-    public let feeSource: String?
-    /// The median of recent transfers in this direction, or nil while there are too few to say.
-    public let etaSeconds: Int?
-    /// How many completed transfers the median is over.
-    public let etaBasis: Int?
-    public let note: String?
-}

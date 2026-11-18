@@ -127,9 +127,9 @@ answers. DyorKit's `RemoteFlags` is untouched. Turn it on for testers with
 
 ## 6. Bridge
 
-Stellar has no Bridge for now. `NetworkRoot` gives the account's `LiteSession` no Monad wallet (`monad: nil`), so nothing
-on Stellar signs on Monad, and no Stellar screen, link or notification opens a bridge. Past bridges still show in
-Portfolio's Activity, as plain history. The backend's bridge routes stay in place, unused by the app. Monad's Bridge is
+Stellar has no Bridge for now: the commit "Bridge: remove the Stellar USDC bridge" removed it, server and phone, to be
+restored from it for mainnet. `LiteSession` takes no Monad wallet, so nothing on Stellar signs on Monad, and no Stellar
+screen, link or notification opens a bridge. Past bridges still show in Portfolio's Activity, as plain history. Monad's Bridge is
 unchanged.
 
 ## 7. Running it locally

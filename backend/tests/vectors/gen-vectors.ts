@@ -48,7 +48,6 @@ const FEES: FeeCaps = {
 /** FEES' whole-fee cap and inclusion bid cap per operation, as numbers for the boundary vectors. */
 const FEE_CAP = Number(FEES.maxFee);
 const BID_CAP = Number(FEES.maxInclusionPerOp);
-const MONAD_DOMAIN = TESTNET.bridge.monad!.domain;
 const WASM = TESTNET.deployment!.launchTokenWasmHash;
 
 interface Step {
@@ -72,7 +71,6 @@ interface Vector {
   /** Launch tokens the phone verified on chain (their WASM is the pinned one). */
   launchTokens: string[];
   launchTokenWasmHash: string;
-  monadDomain: number;
   feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCeilings?: false; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
@@ -228,7 +226,6 @@ function judge(j: Judged): Vector {
     feePolicy: j.feePolicy ?? FEES,
     roles: j.pins.roles,
     launchTokenWasmHash: WASM,
-    monadDomain: MONAD_DOMAIN,
     v2: v2 ? v2Pins(v2, BigInt(v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: runtime,
     disperse: j.pins.disperse,
@@ -258,7 +255,6 @@ function judge(j: Judged): Vector {
     allowed: j.pins.allowed,
     launchTokens,
     launchTokenWasmHash: WASM,
-    monadDomain: MONAD_DOMAIN,
     feePolicy: policyJson(j.feePolicy ?? FEES),
     roles: j.pins.roles,
     v2,
@@ -309,7 +305,6 @@ const ROUTER = c.soroswapRouter;
 const AQUARIUS = c.aquariusRouter!;
 const LAUNCHPAD = c.launchpad!;
 const POOL = c.blendPools[0].id;
-const MESSENGER = c.cctp!.tokenMessengerMinter;
 const XLM = Asset.native().contractId(PASS);
 const USDC_ASSET = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 const USDC = USDC_ASSET.contractId(PASS);
@@ -319,7 +314,6 @@ const EVIL = new Contract("CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC
 const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 0x22));
 /** A Soroswap pair: a contract a swap's footprint names, and nobody pins. */
 const PAIR = StrKey.encodeContract(Buffer.alloc(32, 0x33));
-const MONAD_USER = "0x" + "12".repeat(20);
 const NOW = 1_800_000_000;
 
 function tx(ops: xdr.Operation[], o: { source?: string | MuxedAccount; maxTime?: number; fee?: string; memo?: Memo; soroban?: xdr.SorobanTransactionData } = {}) {
@@ -445,7 +439,6 @@ const CLASS_FEES: FeeCaps = {
     launchHarvest: { maxFee: 1_105_000n, maxResourceFee: 1_100_000n },
     launchClaim: { maxFee: 355_000n, maxResourceFee: 350_000n },
     disperse: { maxFee: 2_005_000n, maxResourceFee: 2_000_000n },
-    bridge: { maxFee: 905_000n, maxResourceFee: 900_000n },
     restore: { maxFee: 1_705_000n, maxResourceFee: 1_700_000n },
   },
 };
@@ -701,49 +694,14 @@ const syn: Synthetic[] = [
   ["launchpad graduate ok", tx([invoke(call(LAUNCHPAD, "graduate", [addr(TOKEN)]))]), callIntent("launch_graduate", LAUNCHPAD, "graduate")],
   [
     "approve on a launch token",
-    tx([invoke(call(TOKEN, "approve", [addr(user), addr(MESSENGER), i128(100n), u32(1000)]))]),
+    tx([invoke(call(TOKEN, "approve", [addr(user), addr(ROUTER), i128(100n), u32(1000)]))]),
     callIntent("approve", TOKEN, "approve", { [TOKEN]: "100" }),
     { launchTokens: [TOKEN] },
   ],
   ["a launch token's claim on a pinned token", tx([invoke(call(USDC, "claim", [addr(user)]))]), callIntent("launch_claim", USDC, "claim")],
   ["a launch token's claim on a v1 launch token", tx([invoke(call(TOKEN, "claim", [addr(user)]))]), callIntent("launch_claim", TOKEN, "claim"), { launchTokens: [TOKEN] }],
-  ...(() => {
-    // The messenger takes the USDC with the allowance (transfer_from), so the user's authorization holds the burn alone,
-    // as on chain (f1fad172…): its amount counts through the burn's own rule.
-    const burn = (o: { domain?: number; recipient?: string; token?: string; caller?: Buffer; fee?: bigint; finality?: number; amount?: bigint } = {}) =>
-      call(MESSENGER, "deposit_for_burn", [
-        addr(user),
-        i128(o.amount ?? 70n),
-        u32(o.domain ?? MONAD_DOMAIN),
-        xdr.ScVal.scvBytes(Buffer.concat([Buffer.alloc(12), Buffer.from((o.recipient ?? MONAD_USER).slice(2), "hex")])),
-        addr(o.token ?? USDC),
-        xdr.ScVal.scvBytes(o.caller ?? Buffer.alloc(32)),
-        i128(o.fee ?? 0n),
-        u32(o.finality ?? 2000),
-      ]);
-    const intent = callIntent("bridge_out", MESSENGER, "deposit_for_burn", { [USDC]: "70" }, { to: MONAD_USER });
-    const approve = (spender: string) => call(USDC, "approve", [addr(user), addr(spender), i128(70n), u32(100)]);
-    return [
-      ["cctp burn ok", tx([invoke(burn())]), intent],
-      ["cctp burn to another mint recipient", tx([invoke(burn({ recipient: "0x" + "34".repeat(20) }))]), intent],
-      ["cctp burn to another domain", tx([invoke(burn({ domain: MONAD_DOMAIN + 1 }))]), intent],
-      ["cctp burn of another token", tx([invoke(burn({ token: XLM }))]), { ...intent, spend: { [USDC]: "70", [XLM]: "70" } }],
-      ["cctp burn that names a caller on Monad", tx([invoke(burn({ caller: Buffer.alloc(32, 0x11) }))]), intent],
-      ["cctp burn that allows a fee", tx([invoke(burn({ fee: 1n }))]), intent],
-      ["cctp burn at another finality", tx([invoke(burn({ finality: 1000 }))]), intent],
-      ["cctp burn above what the action declares", tx([invoke(burn({ amount: 71n }))]), intent],
-      ["cctp burn of nothing", tx([invoke(burn({ amount: 0n }))]), intent],
-      ["cctp approve ok", tx([invoke(approve(MESSENGER))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
-      // The verifiers don't date an allowance: the phone holds its expiry to the latest ledger its pinned RPC reports
-      // (PlanBindings.allowanceLedgers), so this one is ok here and refused by the run.
-      [
-        "cctp approve for longer than the bridge needs",
-        tx([invoke(call(USDC, "approve", [addr(user), addr(MESSENGER), i128(70n), u32(1_000_000)]))]),
-        callIntent("approve", USDC, "approve", { [USDC]: "70" }),
-      ],
-      ["approve for an unpinned spender", tx([invoke(approve(EVIL))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
-    ] as Synthetic[];
-  })(),
+  // The app signs no allowance: a token's approve is refused outright, whatever its spender and its declared spend.
+  ["an approve is refused", tx([invoke(call(USDC, "approve", [addr(user), addr(ROUTER), i128(70n), u32(100)]))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
   ["function without a rule", tx([invoke(call(ROUTER, "add_liquidity", [addr(user)]))]), callIntent("swap", ROUTER, "add_liquidity")],
 
   // Where a decoder or a comparison could tell the verifiers apart: an authorization is of the call itself only byte for
@@ -889,14 +847,6 @@ const syn: Synthetic[] = [
   ["a starter swap at fee 0 isn't held to the swap ceiling", withFee(tx([swapOp(100n, 100n)], { soroban: resources(5_000_000) }), 0), swapIntent(100n), { ...STARTER, feePolicy: CLASS_FEES }],
   ["setup flag on a user's transaction with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
 ];
-{
-  const ic = call(USDC, "approve", [addr(user), addr(MESSENGER), i128(500n), u32(100)]);
-  syn.push(["approve counts in full", tx([invoke(ic)]), callIntent("approve", USDC, "approve", { [USDC]: "499" })]);
-  syn.push(["approve within cap", tx([invoke(ic)]), callIntent("approve", USDC, "approve", { [USDC]: "500" })]);
-  // The bridge's messenger is the only spender: another pinned contract (the router) is refused.
-  const router = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), u32(100)]);
-  syn.push(["approve for a pinned contract other than the bridge", tx([invoke(router)]), callIntent("approve", USDC, "approve", { [USDC]: "500" })]);
-}
 
 // The authorization tree holds only the call itself and the user's own token spends beneath it: a nested call that is
 // not a spend (a Blend withdrawal to a third party), a second root (any call, a token transfer to the confirmed
@@ -1203,11 +1153,10 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
 
 // Every fee class's ceiling, both sides, read from what each transaction calls (the role and the function): a launch's
 // trade apart from its creation and graduation, a Blend withdrawal apart from a deposit, a launch token's call as a
-// token's, and each of v1's launchpad, launchpad v2, the lp-locker, Aquarius, CCTP and a restore.
+// token's, and each of v1's launchpad, launchpad v2, the lp-locker, Aquarius and a restore.
 {
   const bases: [string, keyof NonNullable<FeeCaps["userCaps"]>][] = [
     ["launch token transfer ok", "token"],
-    ["cctp approve ok", "token"],
     ["aquarius swap ok", "aquarius"],
     ["blend submit ok", "earnDeposit"],
     ["blend withdrawal ok", "earnWithdraw"],
@@ -1223,7 +1172,6 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     ["v2 claim owed ok", "launchClaim"],
     ["v2 claim rewards ok", "launchClaim"],
     ["a v2 launch token's claim ok", "launchClaim"],
-    ["cctp burn ok", "bridge"],
     ["restore ok", "restore"],
   ];
   for (const [name, cls] of bases) {

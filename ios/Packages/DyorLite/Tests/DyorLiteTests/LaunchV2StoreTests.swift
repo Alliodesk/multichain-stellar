@@ -70,7 +70,7 @@ final class LaunchV2StoreTests: XCTestCase {
         defaults.set(true, forKey: LiteSession.activatedKey(keys.address))
         vault.save(server.issueSession(), account: keys.address, network: "testnet")
         let env = LiteEnvironment(apiURL: server.base, pinned: pinned, buildNumber: 23)
-        let session = LiteSession(env: env, stellarAddress: keys.address, monad: nil, keys: keys, setupKey: nil, backend: backend, vault: vault,
+        let session = LiteSession(env: env, stellarAddress: keys.address, keys: keys, setupKey: nil, backend: backend, vault: vault,
                                   defaults: defaults)
         sessions.append(session)
         await session.resumeAtLaunch()

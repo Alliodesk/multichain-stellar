@@ -664,7 +664,7 @@ final class StellarTokenTests: XCTestCase {
 
     /// A session with no account here (the public view), against `server`.
     private func publicSession(_ server: TokenServer) -> LiteSession {
-        let session = LiteSession(env: server.env, stellarAddress: nil, monad: nil, keys: nil)
+        let session = LiteSession(env: server.env, stellarAddress: nil, keys: nil)
         addTeardownBlock {
             server.stop()
             withExtendedLifetime(session) {}

@@ -442,7 +442,7 @@ export function venueKindArg(kind: "soroswap" | "aquarius"): Xdr.ScVal {
   return xdr.ScVal.scvU32(VENUE_KINDS.indexOf(kind === "soroswap" ? "Soroswap" : "Aquarius"));
 }
 
-/** How long a run may keep sending, from its start, so the jobs after it (bridges, ttl) keep their time. */
+/** How long a run may keep sending, from its start, so the jobs after it (ttl) keep their time. */
 const RUN_MS = 15_000;
 const LAUNCHES_PER_RUN = 20;
 const HARVESTS_PER_RUN = 10;

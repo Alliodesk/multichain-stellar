@@ -47,11 +47,10 @@ export type FeeClass =
   | "launchHarvest"
   | "launchClaim"
   | "disperse"
-  | "bridge"
   | "restore";
 export const FEE_CLASSES: readonly FeeClass[] = [
   "classic", "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate",
-  "launchHarvest", "launchClaim", "disperse", "bridge", "restore",
+  "launchHarvest", "launchClaim", "disperse", "restore",
 ];
 
 /** The functions each role's contracts may be called with, and each call's fee class (TxVerifier.callClasses is the
@@ -61,7 +60,7 @@ export const FEE_CLASSES: readonly FeeClass[] = [
  *  their pinned WASM hash (`launchTokenV2`). The executors (execSoroswap, execAquarius) are never called directly: they
  *  have no functions here. A Blend `submit` that only withdraws is `earnWithdraw` (feeClassOf reads its requests). */
 export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
-  token: { transfer: "token", approve: "token" },
+  token: { transfer: "token" },
   launchToken: { transfer: "token" },
   launchTokenV2: { transfer: "token", claim: "launchClaim" },
   soroswapRouter: { swap_exact_tokens_for_tokens: "swap" },
@@ -85,7 +84,6 @@ export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
   },
   lpLocker: { harvest: "launchHarvest" },
   disperse: { disperse: "disperse" },
-  cctpTokenMessenger: { deposit_for_burn: "bridge" },
 };
 
 /** The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target. */
@@ -100,7 +98,6 @@ export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
   activate: "classic",
   swap_sdex: "classic",
   payment_token: "token",
-  token_approve: "token",
   swap_soroswap: "swap",
   swap_aquarius: "aquarius",
   blend_submit_deposit: "earnDeposit",
@@ -126,7 +123,6 @@ export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
   launch_v2_recipient_cancel: "launchClaim",
   launch_v2_recipient_execute: "launchClaim",
   disperse: "disperse",
-  cctp_burn: "bridge",
   restore: "restore",
 };
 
@@ -184,8 +180,6 @@ const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling): the exception
   // the owner decides (smaller batches, or a higher ceiling).
   disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
-  // 2 × a CCTP burn that restored the messenger's entry inline: 157,582 (DyorHQ's, 2026-11).
-  bridge: { maxFee: 330_000n, maxResourceFee: 320_000n },
   // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
 };
@@ -305,18 +299,10 @@ export interface NetworkConfig {
     soroswapFactory: string;
     aquariusRouter: string | null;
     blendPools: { id: string; name: string }[];
-    cctp: { tokenMessengerMinter: string; messageTransmitter: string; forwarder: string; domain: number } | null;
   };
   apis: {
     aquarius: string | null;
     soroswap: string;
-    iris: string | null;
-    oneClick: string | null;
-  };
-  bridge: {
-    /** Monad side of the bridge for this network. */
-    monad: { chainId: number; rpcUrl: string; domain: number; usdc: string; tokenMessenger: string; messageTransmitter: string } | null;
-    routes: ("cctp" | "oneclick")[];
   };
 }
 
@@ -414,29 +400,10 @@ export const TESTNET: NetworkConfig = {
     soroswapFactory: "CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY",
     aquariusRouter: "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
     blendPools: [{ id: "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF", name: "Blend TestnetV2" }],
-    cctp: {
-      tokenMessengerMinter: "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
-      messageTransmitter: "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
-      forwarder: "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
-      domain: 27,
-    },
   },
   apis: {
     aquarius: "https://amm-api-testnet.aqua.network/api/external/v2",
     soroswap: "https://api.soroswap.finance",
-    iris: "https://iris-api-sandbox.circle.com",
-    oneClick: null, // NEAR Intents has no testnet
-  },
-  bridge: {
-    monad: {
-      chainId: 10143,
-      rpcUrl: "https://testnet-rpc.monad.xyz",
-      domain: 15,
-      usdc: "0x534b2f3A21130d7a60830c2Df862319e593943A3",
-      tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
-      messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
-    },
-    routes: ["cctp"],
   },
 };
 
@@ -497,10 +464,8 @@ export const MAINNET: NetworkConfig = {
     soroswapFactory: "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2",
     aquariusRouter: "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK",
     blendPools: [],
-    cctp: null,
   },
-  apis: { aquarius: "https://amm-api.aqua.network/api/external/v2", soroswap: "https://api.soroswap.finance", iris: "https://iris-api.circle.com", oneClick: "https://1click.chaindefuser.com" },
-  bridge: { monad: null, routes: ["oneclick"] },
+  apis: { aquarius: "https://amm-api.aqua.network/api/external/v2", soroswap: "https://api.soroswap.finance" },
 };
 
 /** LITE_NETWORK's network. Anything but "testnet" or "mainnet" throws: a typo must not quietly mean testnet. */
@@ -550,9 +515,6 @@ export function contractAllowlist(net: NetworkConfig): Record<string, string[]> 
     soroswapRouter: [c.soroswapRouter],
     aquariusRouter: c.aquariusRouter ? [c.aquariusRouter] : [],
     blendPool: c.blendPools.map((p) => p.id),
-    cctpTokenMessenger: c.cctp ? [c.cctp.tokenMessengerMinter] : [],
-    // The one token a CCTP burn may burn: the network's USDC (no call rule of its own; the burn's rule names it).
-    cctpBurnToken: c.cctp ? [assetById(net, "USDC")?.contract].filter((id): id is string => !!id) : [],
     token: tokens,
   };
 }

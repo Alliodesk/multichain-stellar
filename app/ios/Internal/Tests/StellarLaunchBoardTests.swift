@@ -889,7 +889,7 @@ final class StellarLaunchBoardTests: XCTestCase {
         let keys = seed.map { seed in
             GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         }
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
         // The store holds its session weakly: the test holds it until it ends.
         addTeardownBlock { withExtendedLifetime(session) {} }
         await session.resumeAtLaunch()

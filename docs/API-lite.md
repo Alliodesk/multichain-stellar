@@ -670,6 +670,8 @@ newest first. Every filter is *added* and optional; `market` is a market row id 
 
 ## 15. Bridge
 
+> **Removed from the Stellar app for now** (testnet): the commit "Bridge: remove the Stellar USDC bridge" removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
+
 **`POST /v1/bridge/quote`** `{direction: "monad_to_stellar" | "stellar_to_monad", amount}` (the sending side's base
 units) → `{route, direction, amountIn, amountOut, fee, etaSeconds, note}`, plus *added* `feeSource: "circle-iris"`
 (the fee from Circle's Iris fee API, cached 10 minutes) and `etaBasis`. `etaSeconds` is the median of the last 20

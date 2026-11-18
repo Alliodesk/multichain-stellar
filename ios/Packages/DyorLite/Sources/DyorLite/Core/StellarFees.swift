@@ -10,7 +10,7 @@ public enum StellarFeeDefaults {
         "blend_submit_deposit": 750_000, "blend_submit_withdraw": 500_000,
         "launch_create": 2_500_000, "launch_buy": 500_000, "launch_sell": 500_000, "launch_graduate": 2_750_000,
         "launch_claim": 500_000,
-        "token_approve": 300_000, "cctp_burn": 500_000, "disperse": 500_000,
+        "disperse": 500_000,
         "launch_v2_create": 2_500_000, "launch_v2_buy": 500_000, "launch_v2_sell": 500_000, "launch_v2_refund": 500_000,
         "launch_v2_graduate": 2_750_000, "launch_v2_graduate_fallback": 2_750_000, "launch_v2_mark_stuck": 500_000,
         "launch_v2_rescue": 500_000, "launch_v2_claim": 500_000, "launch_v2_claim_owed": 500_000, "launch_v2_claim_rewards": 500_000,

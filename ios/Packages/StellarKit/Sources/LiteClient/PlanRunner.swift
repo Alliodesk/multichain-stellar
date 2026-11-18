@@ -21,8 +21,6 @@ public protocol LaunchTokenInspecting: Sendable {
     /// The WASM hash (hex) the chain says each contract among `contracts` outside the pins runs. A contract that runs
     /// none (a Stellar Asset Contract, a missing one) is left out.
     func wasmHashes(among contracts: [String], pinned: PinnedContracts) async throws -> [String: String]
-    /// The latest ledger the pinned RPC reports: what an allowance's expiry is held to (`PlanBindings.allowanceLedgers`).
-    func latestLedger(pinned: PinnedContracts) async throws -> UInt32
 }
 
 extension LaunchTokenInspecting {
@@ -139,16 +137,8 @@ public struct PlanBindings: Equatable, Sendable {
     /// calls to `classes` and the call rules. A fee recipient change binds its own: the change of one launch, and at most
     /// one collection of that launch's pool fees, so a plan for one launch can't hand another's role away, or carry other
     /// claims or upkeep at their fees. A token send binds the token's own transfer, from the user to the address the user
-    /// typed (never an approval, which pays nobody and leaves an allowance standing). A transfer to Monad binds the
-    /// allowance for the bridge, of exactly the amount, then the burn of that amount: both made, in that order.
+    /// typed (never an approval, which pays nobody and leaves an allowance standing).
     public var calls: [Call]?
-
-    /// The most ledgers past the latest one (the pinned RPC's, read as the step is checked) an allowance a step grants
-    /// may last: the bridge's, built for 2,000 (about three hours), with room for the RPC behind the server's.
-    public static let allowanceLedgers: UInt32 = 2_100
-
-    /// Why an allowance is refused: it lasts longer than `allowanceLedgers`, or the latest ledger couldn't be read.
-    public static let allowanceTooLong = "the allowance lasts longer than this action needs"
 
     /// Why a plan is refused at its end: a call the action must make (`Call.required`) wasn't made.
     public static let callMissing = "the plan doesn't make the call you confirmed"
@@ -312,7 +302,7 @@ public struct PlanBindings: Equatable, Sendable {
                           let index = allowed.firstIndex(where: { matches($0, contract: contract, call: call) }), !called.contains(allowed[index]) else {
                         throw Refusal.step(reason: PlanBindings.notThisAction)
                     }
-                    // A required call only after the required ones listed before it (an allowance before the burn).
+                    // A required call only after the required ones listed before it.
                     let match = allowed[index]
                     if match.required, !allowed[..<index].filter(\.required).allSatisfy(called.contains) {
                         throw Refusal.step(reason: PlanBindings.notThisAction)
@@ -583,9 +573,6 @@ public struct PlanRunner: Sendable {
             throw Failure.refused(step: plan.steps[index].label, reason: reason)
         }
         var spent: [String: Int64] = [:]
-        // The allowances this plan's own steps granted, by token and spender: a later step's pull through one moves
-        // what the allowance already counted (`spent`), so it isn't counted twice.
-        var allowances: [String: Int64] = [:]
         var userFees: Int64 = 0
         var results: [TxStatus] = []
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
@@ -656,29 +643,11 @@ public struct PlanRunner: Sendable {
                 userFees = fees
             }
             guard !ceilings || userFees <= pinned.feePolicy.planMaxFee else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
-            // An allowance lasts no longer than the action needs, by the latest ledger the pinned RPC reports, never the
-            // server's word: an allowance whose expiry can't be read, or that the RPC can't date, isn't signed.
-            if let granted = Self.allowance(envelope.transaction) {
-                let latest = try? await inspector.latestLedger(pinned: pinned)
-                guard let until = granted.until, let latest, UInt64(until) <= UInt64(latest) + UInt64(PlanBindings.allowanceLedgers) else {
-                    throw Failure.refused(step: step.label, reason: PlanBindings.allowanceTooLong)
-                }
-            }
-            // The verified outflow, less what a pull through an allowance this plan granted moves (the allowance counted it).
-            var counted = outflow
-            if let pull = Self.pull(envelope.transaction) {
-                let key = pull.token + "|" + pull.spender
-                let covered = min(allowances[key] ?? 0, pull.amount, counted[pull.token] ?? 0)
-                counted[pull.token, default: 0] -= covered
-                allowances[key] = (allowances[key] ?? 0) - covered
-            }
-            for (asset, amount) in counted {
+            for (asset, amount) in outflow {
                 let (total, overflow) = spent[asset, default: 0].addingReportingOverflow(amount)
                 guard !overflow, let cap = limits[asset], total <= cap else { throw Failure.overLimit(asset: asset) }
                 spent[asset] = total
             }
-            // An approval sets the allowance (it doesn't add to one standing).
-            if let granted = Self.allowance(envelope.transaction) { allowances[granted.token + "|" + granted.spender] = granted.amount }
             // What it brings back and where it pays, against the user's own figures and address, not the server's. Only a
             // starter the review showed built is held to the starter's minimums: one built now was shown at the picked
             // route's, and a user-paid swap built with a fee of 0 is still the swap the user priced.
@@ -714,29 +683,6 @@ public struct PlanRunner: Sendable {
             throw Failure.destinationNotConfirmed(step: plan.steps.last?.label ?? plan.kind)
         }
         return results
-    }
-
-    /// The contract call `tx` makes, when it is one (a Soroban transaction holds one operation).
-    static func invocation(_ tx: Transaction) -> InvokeContractArgs? {
-        guard tx.operations.count == 1, case let .invokeHostFunction(fn, _) = tx.operations[0].body, case let .invokeContract(call) = fn else { return nil }
-        return call
-    }
-
-    /// The allowance `tx` grants: a token's approve(from, spender, amount, live_until_ledger), with the ledger it lasts
-    /// until (nil when that isn't a ledger number). Nil for any other transaction.
-    static func allowance(_ tx: Transaction) -> (token: String, spender: String, amount: Int64, until: UInt32?)? {
-        guard let call = invocation(tx), call.function == "approve", call.args.count == 4, let token = call.contract.string,
-              let spender = call.args[1].addressString, let amount = call.args[2].amount else { return nil }
-        if case let .u32(until) = call.args[3] { return (token, spender, amount, until) }
-        return (token, spender, amount, nil)
-    }
-
-    /// What `tx` pulls from the user through an allowance: the CCTP burn, deposit_for_burn(from, amount,
-    /// destination_domain, mint_recipient, burn_token, …), by the messenger it calls. Nil for any other transaction.
-    static func pull(_ tx: Transaction) -> (token: String, spender: String, amount: Int64)? {
-        guard let call = invocation(tx), call.function == "deposit_for_burn", call.args.count == 8, let messenger = call.contract.string,
-              let amount = call.args[1].amount, let token = call.args[4].addressString else { return nil }
-        return (token, messenger, amount)
     }
 
     /// Bytes as lowercase hex: a transaction's hash as the network names it.
@@ -845,13 +791,6 @@ public struct ContractInspector: Sendable {
     public func wasmHash(of contract: String, pinned: PinnedContracts) async throws -> String? {
         guard let bytes = try await entry(Self.instanceKey(contract)) else { return nil }
         return try RuntimeProvenance.wasmHash(ofInstance: bytes, contract: contract, pinned: pinned)
-    }
-
-    /// The latest ledger the RPC has closed (`getLatestLedger`).
-    public func latestLedger(pinned: PinnedContracts) async throws -> UInt32 {
-        guard let result = try await call("getLatestLedger", params: [:]), let sequence = result["sequence"] as? Int,
-              let ledger = UInt32(exactly: sequence) else { throw XDRError.invalid("latest ledger") }
-        return ledger
     }
 
     /// The XLM `account` holds and what Stellar keeps in it, from the account's own ledger entry on this RPC (never the

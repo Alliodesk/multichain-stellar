@@ -168,7 +168,6 @@ export const routeRows: Responder = (q) => {
   if (q.startsWith("select l.*, greatest(l.burned, coalesce(b.burned, 0)) as burned_total")) return q.includes("where l.token = ?") ? [] : [LAUNCH_ROW];
   // Nobody holds a launch token (holdings.ts).
   if (q.startsWith("select l.*, coalesce(tb.balance, 0) as indexed_balance")) return [];
-  if (q.startsWith("update lite.bridge_transfers set dest_tx")) return [];
   // GET /v1/activity (activity.ts): one swap logged before migration 05 (no section, fee or result), a transfer to
   // Monad and a cash deposit from before decision 7.
   if (q.startsWith("select hash, address, kind, intent, status, ledger, created_at, section, fee_charged, fee_payer, result from lite.tx_log t where t.address = ?")) {
@@ -246,11 +245,6 @@ export const ROUTE_REQUESTS: RouteRequest[] = [
   { name: "launch-quote-bad-side", method: "POST", path: `/v1/launches/${TOKEN}/quote`, body: { side: "hold", amount: "1" }, auth: true },
   { name: "launch-build-no-name", method: "POST", path: "/v1/launches/build", body: { action: "create", quote: "XLM", name: "", symbol: "ECAT" }, auth: true },
   { name: "media-upload-bad-type", method: "POST", path: "/v1/media/upload-url", body: { contentType: "text/plain", bytes: 10 }, auth: true },
-  { name: "bridge-quote", method: "POST", path: "/v1/bridge/quote", body: { direction: "stellar_to_monad", amount: "10000000" }, auth: true },
-  { name: "bridge-start-bad-direction", method: "POST", path: "/v1/bridge/start", body: { direction: "sideways", amount: "10000000", monadAddress: DEAD }, auth: true },
-  { name: "bridge-source-bad-hash", method: "POST", path: `/v1/bridge/${BRIDGE_ID}/source`, body: { txHash: "nope" }, auth: true },
-  { name: "bridge-claimed-unknown", method: "POST", path: `/v1/bridge/${BRIDGE_ID}/claimed`, body: { txHash: "0x" + "cd".repeat(32) }, auth: true },
-  { name: "bridge-status-unknown", method: "GET", path: "/v1/bridge/nope", auth: true },
   { name: "activity", method: "GET", path: "/v1/activity", auth: true, grown: "the fields of docs/DESIGN-stellar-parity.md §6.10: section, hash, fees, result, ref, names, words and usd" },
   { name: "prices", method: "GET", path: "/v1/prices", auth: false, volatile: ["at"] },
   { name: "no-route", method: "GET", path: "/v1/nope", auth: false },

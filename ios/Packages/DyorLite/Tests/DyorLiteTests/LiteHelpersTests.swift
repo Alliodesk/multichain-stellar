@@ -450,7 +450,7 @@ final class LiteHelpersTests: XCTestCase {
     /// built step is the token's approve, the friend named as its destination, is refused before the review.
     func testATokenSendBuiltAsAnApproveIsRefusedBeforeTheReview() throws {
         let (transfer, pinned) = try Self.vector("SAC transfer ok")
-        let (approve, _) = try Self.vector("cctp approve ok")
+        let (approve, _) = try Self.vector("an approve is refused")
         let transferJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(transfer.utf8)) as? [String: Any])
         let intent = try XCTUnwrap(transferJSON["intent"] as? [String: Any])
         let friend = try XCTUnwrap(intent["to"] as? String)
@@ -463,7 +463,7 @@ final class LiteHelpersTests: XCTestCase {
         let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops, calls: shape.calls)
         XCTAssertNoThrow(try LiteStore.checkBuilt(try plan(transfer), bindings: send, user: user, pinned: pinned))
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(approve), bindings: send, user: user, pinned: pinned)) { error in
-            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "cctp approve ok", reason: PlanBindings.notThisAction))
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "an approve is refused", reason: PlanBindings.notThisAction))
         }
     }
 
@@ -679,7 +679,6 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("trust.missing", status: 422), "Enable this token first.", "XLM needs no trustline: never \"Enable XLM first.\"")
         XCTAssertEqual(copy("trust.missing", ["asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"], status: 422), "Enable CDLZ…CYSC first.")
         XCTAssertEqual(copy("upload_budget", status: 429), "You've uploaded a lot today. Try again tomorrow.")
-        XCTAssertEqual(copy("bridge_relay_limit", status: 429), "You've bridged in many times today. Try again tomorrow.")
         XCTAssertEqual(copy("tx_rejected", ["code": "op_no_destination"], status: 422), "the server's words", "Stellar's other refusals: the server's words")
         XCTAssertEqual(copy("refresh_reused", status: 401), "Sign in on Stellar to continue.")
         XCTAssertEqual(copy("something_new"), "the server's words")

@@ -32,7 +32,7 @@
 // - Stellar Expert's public API (api.stellar.expert/explorer/<network>): the history of each DyorHQ contract in the
 //   roles (launchpad, launchpadV2, lpLocker, disperse).
 // - The network's phone RPC (networks.ts phoneRpcUrl, the keyless one the app pins): getEvents over its retention
-//   window for the Soroswap and Aquarius routers, the Blend pools, the CCTP token messenger and the pinned token SACs,
+//   window for the Soroswap and Aquarius routers, the Blend pools and the pinned token SACs,
 //   then getTransaction for a capped sample (third parties, and DyorHQ's users among them); getFeeStats.
 //
 // Testnet (about 6 minutes; the RPC sample stops at the --minutes budget):
@@ -81,7 +81,7 @@ const MAX_SPONSOR_TXS = 5_000;
 /** Classes whose call moves a token: an archived balance it touches is restored inline, in the same transaction. */
 const TOKEN_TOUCHING: ReadonlySet<FeeClass> = new Set([
   "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate", "launchHarvest", "launchClaim",
-  "disperse", "bridge",
+  "disperse",
 ]);
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 /** Blend's request types the verifiers take: Supply and Withdraw (verify.ts BLEND_SUPPLY, BLEND_WITHDRAW). */
@@ -875,8 +875,6 @@ async function collectThirdParties(fromLedger: number): Promise<{ stats: TargetS
   await one("RPC: Blend pools", "blendPool", c.blendPools.map((p) => p.id), ["earnDeposit", "earnWithdraw"], SAMPLE, () => (e) =>
     /^(supply|withdraw|supply_collateral|withdraw_collateral)$/.test(eventKind(e)) ? 0 : null);
 
-  await one("RPC: CCTP token messenger", "cctpTokenMessenger", c.cctp ? [c.cctp.tokenMessengerMinter] : [], ["bridge"], Math.ceil(SAMPLE * 0.75), () => (e) =>
-    /deposit_?for_?burn/i.test(eventKind(e)) ? 0 : null);
 
   // The token SACs: a classic payment emits the same transfer event as a contract call, and the XLM SAC's events are far
   // too many to scan, so each SAC is read in slices across the window, transfers and approvals only.

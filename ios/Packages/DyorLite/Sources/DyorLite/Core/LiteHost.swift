@@ -94,32 +94,6 @@ enum LiteKeyProviderDefault: Error, Equatable {
     case noSigningRun
 }
 
-/// Optional: the account's Monad wallet, for the bridge. The host signs and sends EVM steps and returns the last hash.
-public protocol LiteMonadBridge: Sendable {
-    var monadAddress: String { get }
-    func send(_ steps: [EvmStep]) async throws -> String
-    /// What the steps may cost on Monad, for the bridge review's "Up to … MON"; nil when the host can't price them, and
-    /// the review then shows no Monad fee.
-    func preview(_ steps: [EvmStep]) async throws -> LiteMonadFeePreview?
-}
-
-public extension LiteMonadBridge {
-    func preview(_ steps: [EvmStep]) async throws -> LiteMonadFeePreview? { nil }
-}
-
-/// The Monad network fee of the bridge's Monad steps, as the host's sender prices them (DyorKit's `FeePreview`).
-public struct LiteMonadFeePreview: Equatable, Sendable {
-    /// The most the steps it could price may cost together, in wei (MON has 18 decimals), as a decimal string.
-    public let maxFeeWei: String
-    /// Steps it can price only once an earlier one lands (a burn after its approval).
-    public let unestimated: Int
-
-    public init(maxFeeWei: String, unestimated: Int) {
-        self.maxFeeWei = maxFeeWei
-        self.unestimated = unestimated
-    }
-}
-
 public struct LiteEnvironment: Sendable {
     public let apiURL: URL
     public let pinned: PinnedContracts

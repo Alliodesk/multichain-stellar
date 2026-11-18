@@ -144,7 +144,6 @@ public final class LiteSession {
 
     // MARK: - Inside
 
-    let monad: LiteMonadBridge?
     /// The account's key provider: the host's, or the one a passkey account's first setup ceremony gave. Never a key:
     /// it names the method and signs on demand.
     private(set) var keys: LiteKeyProvider?
@@ -212,7 +211,6 @@ public final class LiteSession {
     /// - Parameters:
     ///   - stellarAddress: the account's Stellar address when the host knows it (stored at a sign-in, an import or a
     ///     past setup); nil for a passkey account before its first setup ceremony derives it.
-    ///   - monad: the account's Monad wallet, for the bridge.
     ///   - keys: the account's key provider, when the host can make one without a prompt.
     ///   - setupKey: a passkey account's setup ceremony: one passkey prompt, returning the provider and a signer for
     ///     this address, which signs the sign-in and the account's setup and is then dropped. `reason` is in the current
@@ -222,10 +220,10 @@ public final class LiteSession {
     ///     Stellar wallet found or made at Privy by the host itself, and checked to be only the user's, with no prompt.
     ///     Asked only where the server lets Privy accounts in (`LiteConfig.privyWallets`); the run then goes on as a
     ///     seed account's.
-    public convenience init(env: LiteEnvironment, stellarAddress: String?, monad: LiteMonadBridge?, keys: LiteKeyProvider?,
+    public convenience init(env: LiteEnvironment, stellarAddress: String?, keys: LiteKeyProvider?,
                             setupKey: (@Sendable (_ reason: String) async throws -> UnlockResult)? = nil,
                             resolveKeys: (@Sendable () async throws -> LiteKeyProvider)? = nil) {
-        self.init(env: env, stellarAddress: stellarAddress, monad: monad, keys: keys, setupKey: setupKey, resolveKeys: resolveKeys,
+        self.init(env: env, stellarAddress: stellarAddress, keys: keys, setupKey: setupKey, resolveKeys: resolveKeys,
                   backend: LiveBackend(api: LiteAPI(baseURL: env.apiURL, network: env.pinned.network.name), pinned: env.pinned),
                   vault: KeychainSessionVault(), defaults: .standard)
     }
@@ -233,16 +231,15 @@ public final class LiteSession {
     /// The session as hosts made it before decision 6: `unlock` was every account's one prompt per setup run. It is now
     /// the setup ceremony of an account whose provider can't sign by itself.
     @available(*, deprecated, message: "Pass a passkey account's setup ceremony as setupKey (decision 6).")
-    public convenience init(env: LiteEnvironment, stellarAddress: String?, monad: LiteMonadBridge?, keys: LiteKeyProvider? = nil,
+    public convenience init(env: LiteEnvironment, stellarAddress: String?, keys: LiteKeyProvider? = nil,
                             unlock: @escaping @Sendable (_ reason: String) async throws -> UnlockResult) {
-        self.init(env: env, stellarAddress: stellarAddress, monad: monad, keys: keys, setupKey: unlock)
+        self.init(env: env, stellarAddress: stellarAddress, keys: keys, setupKey: unlock)
     }
 
-    init(env: LiteEnvironment, stellarAddress: String?, monad: LiteMonadBridge?, keys: LiteKeyProvider?,
+    init(env: LiteEnvironment, stellarAddress: String?, keys: LiteKeyProvider?,
          setupKey: (@Sendable (String) async throws -> UnlockResult)?, resolveKeys: (@Sendable () async throws -> LiteKeyProvider)? = nil,
          backend: LiteBackend, vault: LiteSessionVault, defaults: UserDefaults) {
         self.env = env
-        self.monad = monad
         self.keys = keys
         self.setupKey = setupKey
         self.resolveKeys = resolveKeys
@@ -1226,7 +1223,7 @@ public final class LiteSession {
 
     private func makeStore() {
         guard store == nil, let address else { return }
-        let store = LiteStore(env: env, backend: backend, address: address, monad: monad, config: config)
+        let store = LiteStore(env: env, backend: backend, address: address, config: config)
         store.session = self
         if let fees { store.adopt(fees: fees) }
         self.store = store

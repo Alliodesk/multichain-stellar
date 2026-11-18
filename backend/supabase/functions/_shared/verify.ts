@@ -8,7 +8,7 @@
 // contracts and functions, each bound by its call rule; Soroban auth only through the source account, of the call itself
 // only, with nothing beneath it but spends of the user's own tokens; a positive minimum wherever a trade encodes one;
 // restores only as their own intent, of allowlisted data; and the user's total outflow per asset (classic payments +
-// every token transfer/burn/approve in the authorized invocation tree) never above what the intent declares.
+// every token transfer and burn in the authorized invocation tree) never above what the intent declares.
 //
 // Contracts v2 (docs/DESIGN-stellar-contracts-v2.md §20.4): the live generation's contracts are pinned by role, and
 // the launch tokens it creates at runtime are allowed only by their pinned WASM hash. A call to launchpad-v2 or the
@@ -47,8 +47,8 @@ export interface Intent {
   trust?: string[];
   /** Extra structured facts for display (amounts, tickers, venue). */
   display?: Record<string, string | number | boolean | null>;
-  /** The destination the user typed or confirmed: a G… or C… address, or for `bridge_out` the Monad address as
-   *  0x-hex. Payments, new accounts, token transfers and the CCTP mint recipient must go there. */
+  /** The destination the user typed or confirmed: a G… or C… address. Payments, new accounts and token transfers must
+   *  go there. */
   to?: string;
   /** The memo the user typed or confirmed; the transaction carries exactly this one, or none when it is absent. */
   memo?: { type: "text" | "id" | "hash"; value: string };
@@ -166,8 +166,6 @@ export interface VerifyContext {
   feePolicy?: FeeCaps;
   /** The launch-token WASM hash (hex) a restore may bring back; the deployment's when absent. */
   launchTokenWasmHash?: string;
-  /** Circle's CCTP domain the bridge burns to (Monad); the network's when absent. */
-  monadDomain?: number | null;
   /** v2's pins; the network's (v2PinsOf(env.network)) when absent. */
   v2?: V2Pins | null;
   /** Contracts v2 created at runtime, each with the WASM hash (hex) the chain says it runs. One counts as allowlisted
@@ -191,12 +189,11 @@ export interface VerifyContext {
 }
 
 /** The token-spend functions (SEP-41 and the SAC), with the position of the account the tokens leave, of the amount,
- *  and their arity: transfer(from, to, amount) · burn(from, amount) · approve(from, spender, amount, live_until) ·
- *  transfer_from(spender, from, to, amount) · burn_from(spender, from, amount). */
+ *  and their arity: transfer(from, to, amount) · burn(from, amount) · transfer_from(spender, from, to, amount) ·
+ *  burn_from(spender, from, amount). An approval is none of them: the app signs no allowance, at any depth. */
 const TOKEN_SPENDS: Record<string, { from: number; amount: number; arity: number }> = {
   transfer: { from: 0, amount: 2, arity: 3 },
   burn: { from: 0, amount: 1, arity: 2 },
-  approve: { from: 0, amount: 2, arity: 4 },
   transfer_from: { from: 1, amount: 3, arity: 4 },
   burn_from: { from: 1, amount: 2, arity: 3 },
 };
@@ -207,18 +204,6 @@ const MIN_I64 = -(2n ** 63n);
 const DESTINATION = "the destination is not the one you confirmed";
 const FOR_ANOTHER = "the call acts for another account";
 const ARGUMENTS = "the call's arguments are not as expected";
-/** An approval for any spender but the pinned CCTP messenger (TxVerifier.approveSpender). */
-const APPROVE_SPENDER = "the allowance is for another contract than the bridge's";
-/** A CCTP burn of any token but the pinned USDC (TxVerifier.burnToken). */
-const BURN_TOKEN = "the bridge burns another token than the pinned USDC";
-/** A CCTP burn that names a caller on the other network: only that address could mint it (TxVerifier.burnCaller). */
-const BURN_CALLER = "the bridge transfer names who may complete it on the other network";
-/** A CCTP burn that allows a fee out of the amount (TxVerifier.burnFee). */
-const BURN_FEE = "the bridge transfer allows a fee out of the amount";
-/** A CCTP burn at another finality than the standard one (TxVerifier.burnFinality). */
-const BURN_FINALITY = "the bridge transfer asks for another finality than the standard one";
-/** CCTP's standard finality threshold (bridge.ts STANDARD_FINALITY): a fast transfer would charge a fee. */
-const CCTP_STANDARD_FINALITY = 2000;
 /** A restore that brings back nothing, or names data it only reads (TxVerifier.restoreShape). */
 const RESTORE_SHAPE = "a restore must bring back archived data and nothing else";
 const MINIMUM = "the minimum received is lower than quoted";
@@ -385,12 +370,6 @@ function boolOf(v: xdr.ScVal | undefined): boolean | null {
   return v && v.switch() === xdr.ScValType.scvBool() ? v.b() : null;
 }
 
-/** A Monad address (0x + 40 hex) as the 32 bytes CCTP mints to; null for anything else. */
-function evmBytes32(address: string | undefined): Buffer | null {
-  if (!address || !/^0x[0-9a-fA-F]{40}$/.test(address)) return null;
-  return Buffer.concat([Buffer.alloc(12), Buffer.from(address.slice(2), "hex")]);
-}
-
 /** A contract struct (a map with symbol keys) that has exactly the fields `keys`, by name; null for anything else. */
 function structOf(v: xdr.ScVal | undefined, keys: readonly string[]): Map<string, xdr.ScVal> | null {
   if (!v || v.switch() !== xdr.ScValType.scvMap()) return null;
@@ -435,14 +414,9 @@ interface RuleContext {
   allowedContracts: Set<string>;
   /** Whether a contract is on the allowlist: pinned, a launch token, or a v2 runtime contract with a pinned WASM. */
   listed: (contract: string) => boolean;
-  monadDomain: number | null;
   /** The XLM Stellar Asset Contract: a v2 launch pays its fee in it. */
   xlm: string;
   v2: V2Pins | null;
-  /** The pinned CCTP token messengers: the only spender an approval may name. */
-  messengers: string[];
-  /** The pinned token a CCTP burn may burn: the network's USDC. */
-  burnTokens: string[];
   /** The call being judged, its contract and the operation's authorizations. */
   contract: string;
   call: xdr.InvokeContractArgs;
@@ -517,14 +491,6 @@ const CALL_RULES: Record<string, CallRule> = {
     actsFor(rc, args[0]);
     if (!isConfirmed(args[1], rc.intent)) fail(DESTINATION);
   },
-  // approve(from, spender, amount, live_until_ledger): an allowance for the pinned CCTP messenger, the only contract
-  // the app approves (a bridge burn's): any other spender, pinned or not, could take the allowance in its own way.
-  approve: (args, rc) => {
-    arity(args, 4);
-    actsFor(rc, args[0]);
-    const spender = addrOf(args[1]);
-    if (spender === null || !rc.messengers.includes(spender)) fail(APPROVE_SPENDER);
-  },
   // Soroswap router swap_exact_tokens_for_tokens(amount_in, amount_out_min, path, to, deadline).
   swap_exact_tokens_for_tokens: (args, rc) => {
     arity(args, 5);
@@ -597,27 +563,6 @@ const CALL_RULES: Record<string, CallRule> = {
     const types = blendRequestTypes(args[3]);
     if (!types || types.length === 0 || types.some((t) => t !== BLEND_SUPPLY && t !== BLEND_WITHDRAW)) fail(BLEND_REQUESTS);
   },
-  // CCTP TokenMessengerMinter deposit_for_burn(from, amount, destination_domain, mint_recipient, burn_token,
-  // destination_caller, max_fee, min_finality_threshold): the user's own USDC, to the Monad address the user confirmed,
-  // that anyone may complete there (no caller named), with no fee out of the amount, at the standard finality. The
-  // amount counts as the user's outflow (pulledThroughAllowance): the messenger takes it with the allowance, so the
-  // user's authorization shows no transfer.
-  deposit_for_burn: (args, rc) => {
-    arity(args, 8);
-    actsFor(rc, args[0]);
-    const amount = intOf(args[1]);
-    if (args[1].switch() !== xdr.ScValType.scvI128() || amount === null || amount <= 0n) fail(ARGUMENTS);
-    if (args[2].switch() !== xdr.ScValType.scvU32()) fail(ARGUMENTS);
-    if (rc.monadDomain === null || args[2].u32() !== rc.monadDomain) fail("the bridge sends to another network");
-    if (args[3].switch() !== xdr.ScValType.scvBytes() || args[3].bytes().length !== 32) fail(ARGUMENTS);
-    const recipient = evmBytes32(rc.intent.to);
-    if (recipient === null || !recipient.equals(args[3].bytes())) fail(DESTINATION);
-    const token = addrOf(args[4]);
-    if (token === null || !rc.burnTokens.includes(token)) fail(BURN_TOKEN);
-    if (args[5].switch() !== xdr.ScValType.scvBytes() || args[5].bytes().length !== 32 || args[5].bytes().some((b: number) => b !== 0)) fail(BURN_CALLER);
-    if (args[6].switch() !== xdr.ScValType.scvI128() || intOf(args[6]) !== 0n) fail(BURN_FEE);
-    if (args[7].switch() !== xdr.ScValType.scvU32() || args[7].u32() !== CCTP_STANDARD_FINALITY) fail(BURN_FINALITY);
-  },
   // Launch token v2 claim(holder): the holder's rewards in the quote and the token, paid to the holder.
   claim: (args, rc) => {
     arity(args, 1);
@@ -625,15 +570,6 @@ const CALL_RULES: Record<string, CallRule> = {
     spendsNothing(rc);
   },
 };
-
-/** What a call takes from the user through an allowance, which the user's authorization doesn't show: the CCTP burn's
- *  amount, of the token it burns (its rule has checked both). Counted as outflow like a transfer (TxVerifier.pulled). */
-function pulledThroughAllowance(role: string, name: string, args: xdr.ScVal[]): { token: string; amount: bigint } | null {
-  if (role !== "cctpTokenMessenger" || name !== "deposit_for_burn" || args.length !== 8) return null;
-  const token = addrOf(args[4]);
-  const amount = intOf(args[1]);
-  return token !== null && amount !== null ? { token, amount } : null;
-}
 
 /** A call anyone may make, of one address: a launch token or a pool. */
 const byAnyone: CallRule = (args, rc) => {
@@ -888,8 +824,8 @@ function ownSpend(c: xdr.InvokeContractArgs, user: string): xdr.ScVal | null {
  *  user's authorization moves their tokens, but it also lets a contract act for them in any other way (a Blend
  *  withdrawal to a third party, a creator-fee recipient change), which no outflow shows. So the entry's root must be
  *  the call being judged, byte for byte, which its own rule binds, and every node beneath it, at any depth, a spend
- *  of the user's own tokens (transfer, burn, approve, transfer_from or burn_from from the user), counted toward the
- *  outflow the intent declares. An approval counts in full: the spender may take it later. */
+ *  of the user's own tokens (transfer, burn, transfer_from or burn_from from the user), counted toward the
+ *  outflow the intent declares. */
 function walkAuth(entry: xdr.SorobanAuthorizationEntry, call: string, user: string, add: (id: string, n: bigint) => void) {
   const root = entry.rootInvocation();
   const f = root.function();
@@ -978,11 +914,8 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     user: ctx.user,
     intent,
     allowedContracts: ctx.allowedContracts,
-    monadDomain: ctx.monadDomain !== undefined ? ctx.monadDomain : env.network.bridge.monad?.domain ?? null,
     xlm: Asset.native().contractId(ctx.passphrase),
     v2,
-    messengers: roleMap.cctpTokenMessenger ?? [],
-    burnTokens: roleMap.cctpBurnToken ?? [],
   };
 
   for (const op of tx.operations as any[]) {
@@ -1065,8 +998,6 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
           // Only the call itself, bound by its rule, with the user's own token spends beneath it.
           walkAuth(entry, call, ctx.user, add);
         }
-        const pulled = pulledThroughAllowance(role!, name, ic.args());
-        if (pulled) add(pulled.token, pulled.amount);
         break;
       }
       case "restoreFootprint": {

@@ -31,7 +31,7 @@ const USDC = USDC_ASSET.contractId(PASS);
 const EVIL = "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526";
 const FEES: FeeCaps = { maxFee: 30_000_000n, maxInclusionPerOp: 200_000n };
 
-const ctx = { user, sponsor, passphrase: PASS, allowedContracts: new Set([ROUTER, XLM, USDC]), feePolicy: FEES, monadDomain: 15, launchTokenWasmHash: "" };
+const ctx = { user, sponsor, passphrase: PASS, allowedContracts: new Set([ROUTER, XLM, USDC]), feePolicy: FEES, launchTokenWasmHash: "" };
 
 // ------------------------------------------------------------------------------------------------ shared vectors
 
@@ -44,7 +44,6 @@ interface Vector {
   allowed: string[];
   launchTokens: string[];
   launchTokenWasmHash: string;
-  monadDomain: number;
   feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }>; userCeilings?: false };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
@@ -82,7 +81,6 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     },
     roles: v.roles,
     launchTokenWasmHash: v.launchTokenWasmHash,
-    monadDomain: v.monadDomain,
     v2: v.v2 ? v2Pins(v.v2, BigInt(v.v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: v.runtime,
     disperse: v.disperse,
@@ -128,7 +126,6 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
     ["soroswap min below receive", "the minimum received is lower than quoted"],
     ["curve buy min_tokens_out below receive", "the minimum received is lower than quoted"],
     ["blend submit to another account", "the call acts for another account"],
-    ["cctp burn to another mint recipient", "the destination is not the one you confirmed"],
     ["restore with a footprint outside the allowlist", "the restore touches data outside the allowlist"],
   ];
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
@@ -464,19 +461,12 @@ Deno.test("the sponsor appears only in an activation and a trustline: it begins 
   verifyTransaction(tx([Operation.changeTrust({ asset: USDC_ASSET })]), { ...intent, kind: "trust", ops: ["changeTrust"] }, ctx);
 });
 
-Deno.test("an approval counts as outflow in full, and only the bridge's messenger may be its spender", () => {
-  // The pinned CCTP messenger: the only spender an approval may name (TxVerifier's approve rule is the same).
-  const messenger = StrKey.encodeContract(Buffer.alloc(32, 7));
-  const pinned = { ...ctx, allowedContracts: new Set([...ctx.allowedContracts, messenger]), roles: { token: [USDC, XLM], soroswapRouter: [ROUTER], cctpTokenMessenger: [messenger] } };
-  const approve = (spender: string) => {
-    const c = call(USDC, "approve", [addr(user), addr(spender), i128(500n), nativeToScVal(100, { type: "u32" })]);
-    return Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(c), auth: [sourceAuth(inv(c))] });
-  };
-  const intent: Intent = { kind: "approve", summary: "", spend: { [USDC]: "499" }, calls: [{ contract: USDC, fn: "approve" }] };
-  assertThrows(() => verifyTransaction(tx([approve(messenger)]), intent, pinned), VerifyError, "spends more");
-  verifyTransaction(tx([approve(messenger)]), { ...intent, spend: { [USDC]: "500" } }, pinned);
-  // Another pinned contract (the router) could take the allowance in its own way.
-  assertThrows(() => verifyTransaction(tx([approve(ROUTER)]), { ...intent, spend: { [USDC]: "500" } }, pinned), VerifyError, "another contract than the bridge's");
+Deno.test("the app signs no allowance: a token's approve is refused, whatever its spender or declared spend", () => {
+  const pinned = { ...ctx, roles: { token: [USDC, XLM], soroswapRouter: [ROUTER] } };
+  const c = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), nativeToScVal(100, { type: "u32" })]);
+  const approve = Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(c), auth: [sourceAuth(inv(c))] });
+  const intent: Intent = { kind: "approve", summary: "", spend: { [USDC]: "500" }, calls: [{ contract: USDC, fn: "approve" }] };
+  assertThrows(() => verifyTransaction(tx([approve]), intent, pinned), VerifyError, "function approve is not on the allowlist");
 });
 
 Deno.test("fee caps: the network's policy applies when the context names none", () => {

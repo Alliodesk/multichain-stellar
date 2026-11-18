@@ -11,7 +11,6 @@ import postgres from "postgres";
 import { verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import activity from "./phases/activity.ts";
 import auth from "./phases/auth.ts";
-import bridge from "./phases/bridge.ts";
 import disperse from "./phases/disperse.ts";
 import earn from "./phases/earn.ts";
 import fees from "./phases/fees.ts";
@@ -54,7 +53,6 @@ export const PHASES: [string, Phase][] = [
   ["swap", swap],
   ["earn", earn],
   ["launch", launch],
-  ["bridge", bridge],
   ["markets", markets],
   ["prices", prices],
   ["holdings", holdings],

@@ -43,7 +43,7 @@ final class LiteStoreTests: XCTestCase {
                               saved: Bool = true) async throws -> (LiteSession, LiteStore) {
         defaults.set(true, forKey: LiteSession.activatedKey(keys.address))
         if saved { vault.save(server.issueSession(), account: keys.address, network: "testnet") }
-        let session = LiteSession(env: env, stellarAddress: keys.address, monad: nil, keys: keys, setupKey: setupKey, backend: backend, vault: vault,
+        let session = LiteSession(env: env, stellarAddress: keys.address, keys: keys, setupKey: setupKey, backend: backend, vault: vault,
                                   defaults: defaults)
         sessions.append(session)
         await session.resumeAtLaunch()
@@ -898,7 +898,7 @@ final class LiteStoreTests: XCTestCase {
         let env = LiteEnvironment(apiURL: URL(string: "https://lite.invalid/")!, pinned: mainnet, buildNumber: 1)
         let backend = TestBackend(api: LiteAPI(baseURL: env.apiURL))
         let address = "GCLJGH5ZEKQ4G5FLKD6Z5667CUAWQZCNZRMDZLSZKARC6GMOTN46BNYH"
-        let store = LiteStore(env: env, backend: backend, address: address, monad: nil, config: nil)
+        let store = LiteStore(env: env, backend: backend, address: address, config: nil)
         // The server's account view: 0.1 XLM, nothing spendable.
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: FakeLite.fixture("account")) as? [String: Any])
         json["xlm"] = ["balance": "11000000", "minBalance": "15000000", "sellingLiabilities": "0", "spendable": "0", "baseReserve": "5000000",
@@ -1222,9 +1222,9 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertFalse(store.canClaimFriendbot)
     }
 
-    /// Home's actions are Monad's: adding cash is removed until mainnet, and so is its tile.
-    func testHomeHasNoAddCash() {
-        XCTAssertEqual(LiteHomeAction.all.map(\.id), [.bridge, .deposit, .withdraw, .swap])
+    /// Home's actions are Monad's: adding cash and the bridge are removed from the Stellar app, and so are their tiles.
+    func testHomeHasNoAddCashOrBridge() {
+        XCTAssertEqual(LiteHomeAction.all.map(\.id), [.deposit, .withdraw, .swap])
     }
 
     func testAnAccountThatClaimedIsNeverOfferedFriendbot() async throws {

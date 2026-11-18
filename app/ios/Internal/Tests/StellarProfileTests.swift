@@ -120,7 +120,7 @@ final class StellarProfileTests: XCTestCase {
         let (seed, address) = try newSeed()
         do {
             let asked = Asked()
-            let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address, monad: nil,
+            let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address,
                                       keys: seedKeys(seed: seed, address: address, asked: asked))
             XCTAssertTrue(session.canExportSecret, "a seed account's key is on this iPhone")
             let shown = await StellarSecretKeySection.reveal(session: session, canAuthenticateOwner: true)
@@ -130,7 +130,7 @@ final class StellarProfileTests: XCTestCase {
 
         // A cancelled prompt shows nothing, and says so as Monad's key export does.
         let refused = Asked()
-        let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address, monad: nil,
+        let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address,
                                   keys: seedKeys(seed: seed, address: address, allow: false, asked: refused))
         let cancelled = await StellarSecretKeySection.reveal(session: session, canAuthenticateOwner: true)
         XCTAssertEqual(cancelled, .refused("\(BiometricGate.typeName) or your passcode is required to reveal your key."))
@@ -138,14 +138,14 @@ final class StellarProfileTests: XCTestCase {
 
         // No device passcode: nothing to ask, so nothing is shown, in Monad's words, and the key is never read.
         let none = Asked()
-        let noPasscode = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address, monad: nil,
+        let noPasscode = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address,
                                      keys: seedKeys(seed: seed, address: address, asked: none))
         let outcome = await StellarSecretKeySection.reveal(session: noPasscode, canAuthenticateOwner: false)
         XCTAssertEqual(outcome, .refused("Set a device passcode in iOS Settings to reveal your key — it protects the key if your phone is lost."))
         XCTAssertEqual(none.prompts, 0)
 
         // A passkey account has no secret key to show: the page has no such row.
-        let passkey = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address, monad: nil,
+        let passkey = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address,
                                   keys: PhraseKeyProvider(address: address, methodLabel: "Passkey") { _ in "" })
         XCTAssertFalse(passkey.canExportSecret)
     }
@@ -156,7 +156,7 @@ final class StellarProfileTests: XCTestCase {
         let (seed, address) = try newSeed()
         setUpOnThisIPhone(address)
         let asked = Asked()
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil,
+        let session = LiteSession(env: server.env, stellarAddress: address,
                                   keys: seedKeys(seed: seed, address: address, asked: asked))
         session.onSignOut = { asked.signedOut.append($0) }
 
@@ -197,7 +197,7 @@ final class StellarProfileTests: XCTestCase {
         let (seed, address) = try newSeed()
         setUpOnThisIPhone(address)
         let asked = Asked()
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil,
+        let session = LiteSession(env: server.env, stellarAddress: address,
                                   keys: seedKeys(seed: seed, address: address, asked: asked))
         await session.resumeAtLaunch()
         let store = try XCTUnwrap(session.store)
@@ -256,7 +256,7 @@ final class StellarProfileTests: XCTestCase {
             await MainActor.run { asked.ceremonies += 1 }
             throw LiteSession.Failure.cancelled
         }
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
         await session.resumeAtLaunch()
         XCTAssertEqual(session.home, .ready, "viewing Stellar needs no session (decision 6)")
         let store = try XCTUnwrap(session.store)
@@ -399,13 +399,13 @@ final class StellarProfileTests: XCTestCase {
 
         // A Privy account: its wallet is the one its session signs with, whose key stays with Privy (nothing to export).
         let privySigner = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) })
-        let privy = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: nil, monad: nil,
+        let privy = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: nil,
                                 keys: RemoteKeyProvider(signer: privySigner, methodLabel: "Google", owner: LiteOwnerCheck(canAuthenticate: { true }, authenticate: { _ in })))
         XCTAssertEqual(StellarAccountID.wallet(of: owner, session: privy)?.checksummed, privySigner.address, "the session's wallet first")
         XCTAssertFalse(privy.canExportSecret, "Export Wallet says Privy holds it")
 
         let asked = Asked()
-        let seedSession = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address, monad: nil,
+        let seedSession = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: address,
                                       keys: seedKeys(seed: seed, address: address, asked: asked))
         let shown = try XCTUnwrap(StellarAccountID.wallet(of: owner, session: seedSession))
         XCTAssertEqual(shown.kind, .account)
@@ -524,7 +524,7 @@ final class StellarProfileTests: XCTestCase {
     func testTheStellarSecretKeySectionHasMonadsHeaderAndWarnings() async throws {
         let (seed, _) = try newSeed()
         // Nothing is revealed: only the address the section names matters, so it is one Vision reads without doubt.
-        let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: Self.shownWallet, monad: nil,
+        let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: Self.shownWallet,
                                   keys: seedKeys(seed: seed, address: Self.shownWallet, asked: Asked()))
         let wallet = try XCTUnwrap(StellarAccountID(Self.shownWallet))
         let shown = try await screenText(List { StellarSecretKeySection(session: session) })
@@ -543,7 +543,7 @@ final class StellarProfileTests: XCTestCase {
     func testStellarsExportWalletWarnsOfAPrivyKeyAsMonadsDoes() async throws {
         let wallet = try XCTUnwrap(StellarAccountID(Self.shownWallet))
         let session = try sessionWithAnAddress()
-        let privy = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: nil, monad: nil,
+        let privy = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: nil,
                                 keys: RemoteKeyProvider(signer: try StellarSigner(seed: try newSeed().seed), methodLabel: "Google", owner: LiteOwnerCheck(canAuthenticate: { true }, authenticate: { _ in })))
         XCTAssertFalse(privy.canExportSecret)
         let shown = try await screenText(NavigationStack { StellarWalletExportView(wallet: wallet) }

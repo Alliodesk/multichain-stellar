@@ -119,7 +119,7 @@ export function verifyContext(user: string, extra: string[] = []) {
 const STEP_KINDS: ReadonlySet<string> = new Set<StepKind>([
   "payment", "payment_token", "trust", "activate", "restore", "swap_sdex", "swap_soroswap", "swap_aquarius",
   "blend_submit_deposit", "blend_submit_withdraw", "launch_create", "launch_buy", "launch_sell", "launch_graduate",
-  "launch_claim", "token_approve", "cctp_burn", "disperse",
+  "launch_claim", "disperse",
 ]);
 
 /** Contracts v2's step kinds (DESIGN-stellar-contracts-v2 §20.3): each builder's own kind (launchpad_v2.ts
@@ -848,7 +848,7 @@ function pathPaymentOut(resultXdr: string | undefined): string | null {
 
 /** The section a step counts in (§6.11): a swap is `launch` when either side is a launch token, otherwise `spot`; a
  *  send and a dispersal are spot; setup, trustlines, the faucet and restores are `account`; Earn and launches their own;
- *  allowances and bridging `bridge`. */
+ *  the Stellar USDC bridge's old steps `bridge` (it is removed; their rows stay). */
 export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, launchTokens: Set<string>): Section | null {
   const k = intent.kind;
   if (k === "swap") {

@@ -21,8 +21,7 @@ public struct Intent: Codable, Equatable, Sendable {
     public let ops: [String]?
     public let trust: [String]?
     public let display: [String: StellarJSON]?
-    /// The destination the user typed or confirmed: a G… or C… address, or for `bridge_out` the Monad address as 0x-hex.
-    /// Absent from older servers' intents.
+    /// The destination the user typed or confirmed: a G… or C… address. Absent from older servers' intents.
     public let to: String?
     /// The memo the user typed or confirmed. Absent when the transaction carries none, and from older servers' intents.
     public let memo: Memo?
@@ -175,28 +174,16 @@ public struct TxVerifier {
     public var now: () -> Date
 
     /// The token-spend functions (SEP-41 and the SAC), with the position of the account the tokens leave, of the
-    /// amount, and their arity: transfer(from, to, amount) · burn(from, amount) · approve(from, spender, amount,
-    /// live_until) · transfer_from(spender, from, to, amount) · burn_from(spender, from, amount).
+    /// amount, and their arity: transfer(from, to, amount) · burn(from, amount) · transfer_from(spender, from, to,
+    /// amount) · burn_from(spender, from, amount). An approval is none of them: the app signs no allowance, at any depth.
     static let tokenSpends: [String: (from: Int, amount: Int, arity: Int)] = [
-        "transfer": (0, 2, 3), "burn": (0, 1, 2), "approve": (0, 2, 4), "transfer_from": (1, 3, 4), "burn_from": (1, 2, 3),
+        "transfer": (0, 2, 3), "burn": (0, 1, 2), "transfer_from": (1, 3, 4), "burn_from": (1, 2, 3),
     ]
     static let maxValidity: TimeInterval = 30 * 60
 
     static let destination = "The destination is not the one you confirmed."
     static let forAnother = "The call acts for another account."
     static let arguments = "The call's arguments are not as expected."
-    /// An approval for any spender but the pinned CCTP messenger (verify.ts APPROVE_SPENDER).
-    static let approveSpender = "The allowance is for another contract than the bridge's."
-    /// A CCTP burn of any token but the pinned USDC (verify.ts BURN_TOKEN).
-    static let burnToken = "The bridge burns another token than the pinned USDC."
-    /// A CCTP burn that names a caller on the other network: only that address could mint it (verify.ts BURN_CALLER).
-    static let burnCaller = "The bridge transfer names who may complete it on the other network."
-    /// A CCTP burn that allows a fee out of the amount (verify.ts BURN_FEE).
-    static let burnFee = "The bridge transfer allows a fee out of the amount."
-    /// A CCTP burn at another finality than the standard one (verify.ts BURN_FINALITY).
-    static let burnFinality = "The bridge transfer asks for another finality than the standard one."
-    /// CCTP's standard finality threshold: a fast transfer would charge a fee.
-    static let standardFinality: UInt32 = 2000
     /// A restore that brings back nothing, or names data it only reads (verify.ts RESTORE_SHAPE).
     static let restoreShape = "A restore must bring back archived data and nothing else."
     static let belowMinimum = "The minimum received is lower than quoted."
@@ -343,8 +330,6 @@ public struct TxVerifier {
                     // Only the call itself, bound by its rule, with the user's own token spends beneath it.
                     try walk(entry, call: call, outflow: &outflow)
                 }
-                // What the call takes through an allowance, which the authorization doesn't show (a CCTP burn's amount).
-                if let pulled = pulled(by: call) { try outflow.add(pulled.token, pulled.amount) }
             case .restoreFootprint:
                 // Archived entries come back only as their own step, and only the app's own data (§4.9).
                 guard intent.kind == "restore" else { throw fail("Restoring archived data is only allowed as its own action.") }
@@ -542,9 +527,8 @@ public struct TxVerifier {
     /// user's authorization moves their tokens, but it also lets a contract act for them in any other way (a Blend
     /// withdrawal to a third party, a creator-fee recipient change), which no outflow shows. So the entry's root must be
     /// the call being judged, byte for byte (InvokeContractArgs ==, as verify.ts compares them), which its own rule
-    /// binds, and every node beneath it, at any depth, a spend of the user's own tokens (transfer, burn, approve,
-    /// transfer_from or burn_from from the user), counted toward the outflow the intent declares. An approval counts in
-    /// full: the spender may take it later.
+    /// binds, and every node beneath it, at any depth, a spend of the user's own tokens (transfer, burn,
+    /// transfer_from or burn_from from the user), counted toward the outflow the intent declares.
     private func walk(_ entry: AuthorizationEntry, call: InvokeContractArgs, outflow: inout Outflow) throws {
         guard case let .contractFn(c) = entry.rootInvocation.function else { throw fail(Self.creation) }
         guard c == call else { throw fail(Self.extraAuth) }
@@ -564,16 +548,6 @@ public struct TxVerifier {
         guard let n = c.args[l.amount].amount else { throw fail(Self.outOfRange) }
         try outflow.add(contract, n)
         for sub in inv.subInvocations { try walkSpends(sub, outflow: &outflow) }
-    }
-
-    /// What `call` takes from the user through an allowance, which the user's authorization doesn't show: the CCTP burn's
-    /// amount, of the token it burns (its rule has checked both). Counted as outflow like a transfer (verify.ts
-    /// pulledThroughAllowance).
-    func pulled(by call: InvokeContractArgs) -> (token: String, amount: Int64)? {
-        guard call.function == "deposit_for_burn", call.args.count == 8, let contract = call.contract.string,
-              pinned.contracts("cctpTokenMessenger").contains(contract),
-              let token = call.args[4].addressString, let amount = call.args[1].amount else { return nil }
-        return (token, amount)
     }
 
     /// The Stellar Asset Contract id of a classic asset on this network. An asset whose code Stellar doesn't allow
@@ -788,15 +762,6 @@ extension TxVerifier {
                 try arity(3)
                 try actsForUser(0)
                 guard TxVerifier.isConfirmed(args[1], intent) else { throw fail(TxVerifier.destination) }
-            case "approve":
-                // approve(from, spender, amount, live_until_ledger): an allowance for the pinned CCTP messenger, the only
-                // contract the app approves (a bridge burn's): any other spender, pinned or not, could take the allowance
-                // in its own way.
-                try arity(4)
-                try actsForUser(0)
-                guard let spender = args[1].addressString, verifier.pinned.contracts("cctpTokenMessenger").contains(spender) else {
-                    throw fail(TxVerifier.approveSpender)
-                }
             case "swap_exact_tokens_for_tokens":
                 // Soroswap router swap_exact_tokens_for_tokens(amount_in, amount_out_min, path, to, deadline).
                 try arity(5)
@@ -851,23 +816,6 @@ extension TxVerifier {
                       types.allSatisfy({ $0 == TxVerifier.blendSupply || $0 == TxVerifier.blendWithdraw }) else {
                     throw fail(TxVerifier.blendRequests)
                 }
-            case "deposit_for_burn":
-                // CCTP TokenMessengerMinter deposit_for_burn(from, amount, destination_domain, mint_recipient, burn_token,
-                // destination_caller, max_fee, min_finality_threshold): the user's own USDC, to the Monad address the
-                // user confirmed, that anyone may complete there (no caller named), with no fee out of the amount, at the
-                // standard finality. The amount counts as the user's outflow (`pulled(by:v2:)`): the messenger takes it
-                // with the allowance, so the user's authorization shows no transfer.
-                try arity(8)
-                try actsForUser(0)
-                guard case .i128 = args[1], let amount = args[1].amount, amount > 0 else { throw fail(TxVerifier.arguments) }
-                guard case let .u32(domain) = args[2] else { throw fail(TxVerifier.arguments) }
-                guard domain == verifier.pinned.monadDomain else { throw fail("The bridge sends to another network.") }
-                guard case let .bytes(recipient) = args[3], recipient.count == 32 else { throw fail(TxVerifier.arguments) }
-                guard let want = TxVerifier.evmBytes32(intent.to), want == recipient else { throw fail(TxVerifier.destination) }
-                guard let token = args[4].addressString, verifier.pinned.contracts("cctpBurnToken").contains(token) else { throw fail(TxVerifier.burnToken) }
-                guard case let .bytes(caller) = args[5], caller.count == 32, caller.allSatisfy({ $0 == 0 }) else { throw fail(TxVerifier.burnCaller) }
-                guard case .i128 = args[6], args[6].amount == 0 else { throw fail(TxVerifier.burnFee) }
-                guard case .u32(TxVerifier.standardFinality) = args[7] else { throw fail(TxVerifier.burnFinality) }
             case "claim":
                 // Launch token v2 claim(holder): the holder's rewards in the quote and the token, paid to the holder.
                 try arity(1)
@@ -1078,26 +1026,6 @@ extension TxVerifier {
         return (2...10).contains(bytes.count) && bytes.allSatisfy { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) }
     }
 
-    /// A Monad address (0x + 40 hex) as the 32 bytes CCTP mints to; nil for anything else.
-    static func evmBytes32(_ address: String?) -> [UInt8]? {
-        guard let address, address.utf8.count == 42, address.hasPrefix("0x") else { return nil }
-        var bytes = [UInt8](repeating: 0, count: 12)
-        var digits = Array(address.utf8.dropFirst(2)).makeIterator()
-        while let hi = digits.next(), let lo = digits.next() {
-            guard let h = hexValue(hi), let l = hexValue(lo) else { return nil }
-            bytes.append(h << 4 | l)
-        }
-        return bytes
-    }
-
-    private static func hexValue(_ c: UInt8) -> UInt8? {
-        switch c {
-        case 48...57: return c - 48
-        case 65...70: return c - 55
-        case 97...102: return c - 87
-        default: return nil
-        }
-    }
 }
 
 /// Lowercase hex.

@@ -885,7 +885,7 @@ Commit messages in IOS-app must not describe them as vulnerabilities (CLAUDE.md,
 | Aquarius swap (`swap_chained` or the router's function in use) | user == `user`; `out_min` ≥ `intent.receive` |
 | Launchpad buy / sell | trader == user; `min_tokens_out` / `min_quote_out` ≥ `intent.receive` |
 | Blend `submit(from, spender, to, requests)` | `from`, `spender`, `to` == user |
-| CCTP `deposit_for_burn` on Stellar | `from` == user; `destination_domain` == pinned Monad domain; `mint_recipient` == `intent.to` as bytes32; `burn_token` == the pinned USDC (`cctpBurnToken`); `destination_caller` == 32 zero bytes (anyone may complete it on Monad); `max_fee` == 0; `min_finality_threshold` == 2000 (standard); `amount` > 0 and counted as the user's outflow against `intent.spend` (the messenger takes it with the allowance, so no authorization shows it). On the phone the plan binds its calls: the USDC `approve` for the messenger of exactly the amount the user typed, expiring at most 2,100 ledgers past the pinned RPC's latest, then this burn of that amount, both made, in that order; the burn's amount is the allowance's, counted once |
+| CCTP `deposit_for_burn` on Stellar (removed with the bridge: no rule signs it) | `from` == user; `destination_domain` == pinned Monad domain; `mint_recipient` == `intent.to` as bytes32; `burn_token` == the pinned USDC (`cctpBurnToken`); `destination_caller` == 32 zero bytes (anyone may complete it on Monad); `max_fee` == 0; `min_finality_threshold` == 2000 (standard); `amount` > 0 and counted as the user's outflow against `intent.spend` (the messenger takes it with the allowance, so no authorization shows it). On the phone the plan binds its calls: the USDC `approve` for the messenger of exactly the amount the user typed, expiring at most 2,100 ledgers past the pinned RPC's latest, then this burn of that amount, both made, in that order; the burn's amount is the allowance's, counted once |
 | Moments `collect` | collector == user |
 
 A rule that can't be written for a function keeps that function out of the allowlist. Shared vectors cover each rule
@@ -913,6 +913,8 @@ The media base is pinned (§3.8). Server-built links that open in Safari, such a
 phone from the pinned network through `StellarExplorer`, so server `explorerUrl` fields are informational only.
 
 ### 5.7 The Monad side of the bridge
+
+> **Removed from the Stellar app for now** (testnet): the commit "Bridge: remove the Stellar USDC bridge" removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
 
 - **Chain.** `MonadBridgeAdapter` stays hard-pinned to Monad testnet 10143 and `https://testnet-rpc.monad.xyz` while
   Stellar is on testnet.

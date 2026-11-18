@@ -101,7 +101,6 @@ public enum LiteErrorText {
             guard let code = assetCode(detail) else { return tr("Enable this token first.") }
             return tr("Enable \(code) first.")
         case "upload_budget": return tr("You've uploaded a lot today. Try again tomorrow.")
-        case "bridge_relay_limit": return tr("You've bridged in many times today. Try again tomorrow.")
         case "access_revoked": return LiteSession.Failure.accessRevoked.errorDescription ?? message
         case "rate_limited": return LiteSession.Failure.rateLimited.errorDescription ?? message
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message

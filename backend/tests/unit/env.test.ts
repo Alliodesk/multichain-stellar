@@ -373,8 +373,8 @@ Deno.test("on testnet the indexer starts over after a reset (both generations) o
   assertEquals([truncates(same.queries), deletes(same.queries), same.result?.reset], [[], [], false]);
 });
 
-Deno.test("indexer jobs run in §6.1's order; the ones after bridges are late", () => {
-  assertEquals(JOBS.map((j) => j.name), ["main_events", "watch", "refprices", "settle", "graduate", "bridges", "ttl", "reconcile", "earn", "ops", "purge"]);
+Deno.test("indexer jobs run in §6.1's order; the ones after graduation are late", () => {
+  assertEquals(JOBS.map((j) => j.name), ["main_events", "watch", "refprices", "settle", "graduate", "ttl", "reconcile", "earn", "ops", "purge"]);
   assertEquals(JOBS.filter((j) => j.late).map((j) => j.name), ["ttl", "reconcile", "earn", "ops", "purge"]);
   assertEquals(JOBS.filter((j) => j.every).map((j) => [j.name, j.every! / 60_000]), [["reconcile", 10], ["earn", 10], ["ops", 10], ["purge", 1440]]);
 });
@@ -400,8 +400,8 @@ function jobRunsDb(recording: boolean, last: Record<string, Date> = {}): unknown
   return inserted;
 }
 
-Deno.test("the indexer's keeper jobs are graduation, the bridge relay and TTL upkeep", () => {
-  assertEquals(JOBS.filter((j) => j.keeper).map((j) => j.name), ["graduate", "bridges", "ttl"]);
+Deno.test("the indexer's keeper jobs are graduation and TTL upkeep", () => {
+  assertEquals(JOBS.filter((j) => j.keeper).map((j) => j.name), ["graduate", "ttl"]);
 });
 
 Deno.test("LITE_KEEPER=off: the indexer skips every keeper job and runs the rest", async () => {

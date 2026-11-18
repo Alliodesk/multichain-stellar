@@ -73,11 +73,6 @@ const ROUTES: [string, string, boolean][] = [
   // Contracts v2's own routes (lite/index.ts): a launch's preview and live state.
   ["POST /v1/launches/preview", "/v1/launches/preview", false],
   ["GET /v1/launches/:token/state", `/v1/launches/${TOKEN}/state`, false],
-  ["POST /v1/bridge/quote", "/v1/bridge/quote", false],
-  ["POST /v1/bridge/start", "/v1/bridge/start", false],
-  ["POST /v1/bridge/:id/source", `/v1/bridge/${ID}/source`, false],
-  ["POST /v1/bridge/:id/claimed", `/v1/bridge/${ID}/claimed`, false],
-  ["GET /v1/bridge/:id", `/v1/bridge/${ID}`, false],
   ["GET /v1/holdings", "/v1/holdings", false],
   ["GET /v1/portfolio", "/v1/portfolio", false],
   ["GET /v1/activity", "/v1/activity", false],
@@ -207,7 +202,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
   Deno.test("every route's class is the API contract's (_shared/contract.ts Routes)", async () => {
     const source = await Deno.readTextFile(new URL("../../supabase/functions/_shared/contract.ts", import.meta.url));
     const contract = new Map([...source.matchAll(/"([A-Z]+ \/v1\/[^"]+)":\s*\{\s*auth:\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
-    assert(contract.size >= 45, `${contract.size} routes in the contract`);
+    assert(contract.size >= 40, `${contract.size} routes in the contract`);
     const classOf = (spec: string) => (isPublic(spec) ? "public" : isViewer(spec) ? "viewer" : "session");
     for (const [spec, auth] of contract) {
       // The local media stand-in's upload carries its own signed token: public, as far as the session check goes.
@@ -314,7 +309,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     const other = await signJwt({ sub: OTHER.publicKey(), net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: 4_102_444_800, iat: 1_760_400_000 });
     const bodyless = ["POST /v1/account/activate", "POST /v1/account/faucet", "POST /v1/plans/:plan/steps/:step/build"];
     const reading = ROUTES.filter(([spec, , open]) => spec.startsWith("POST ") && !open && !bodyless.includes(spec) && !NOT_WRITTEN.includes(spec));
-    assert(reading.length >= 15, `${reading.length} routes`);
+    assert(reading.length >= 12, `${reading.length} routes`);
     for (const [spec, path] of reading) {
       for (const body of ["null", "[]", '"x"', "7"]) {
         const res = await quietly(() => handle(new Request(`http://127.0.0.1/functions/v1/lite${path}`, { method: "POST", headers: { authorization: `Bearer ${other}` }, body })));

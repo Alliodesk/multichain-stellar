@@ -136,7 +136,7 @@ export const env = {
   get sponsorSecret(): string {
     return required("SPONSOR_SECRET");
   },
-  /** Pays protocol upkeep: graduation, TTL and the CCTP relay (§4.7). Set, it is always the keeper's key: never the
+  /** Pays protocol upkeep: graduation and TTL (§4.7). Set, it is always the keeper's key: never the
    *  sponsor's in its place, and on testnet a KEEPER_SECRET equal to SPONSOR_SECRET is warned about (keeper sends and
    *  sponsored activations would share one sequence number). Unset, testnet falls back to the sponsor with one warning;
    *  mainnet needs its own key. */

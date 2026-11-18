@@ -314,8 +314,8 @@ Deno.test("estimates: history's p90 × 5/4, the defaults without it, never above
   const none = fees.estimatesFrom([], POLICY.maxFee);
   assertEquals([none.estimates.trust, none.estimates.launch_create, none.estimates.launch_buy, none.updatedAt], [10_000n, 2_500_000n, fees.DEFAULT_ESTIMATES.launch_buy, null]);
   assert(Object.values(none.basis).every((b) => b === "default"));
-  // v1's 16 kinds, a dispersal's batch and contracts v2's 15.
-  assertEquals(Object.keys(none.estimates).length, 32);
+  // v1's 14 kinds, a dispersal's batch and contracts v2's 15.
+  assertEquals(Object.keys(none.estimates).length, 30);
   assertEquals(none.estimates.disperse, 500_000n);
   const at = (s: string) => new Date(`2026-10-14T${s}.000Z`);
   const est = fees.estimatesFrom([
@@ -366,7 +366,6 @@ Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their es
   assertEquals(await fees.feeCeiling("swap_soroswap"), POLICY.userCaps.swap.maxFee);
   assertEquals(await fees.feeCeiling("swap_aquarius"), POLICY.userCaps.aquarius.maxFee);
   assertEquals(await fees.feeCeiling("payment_token"), POLICY.userCaps.token.maxResourceFee / 2n + 100n);
-  assertEquals(await fees.feeCeiling("cctp_burn"), POLICY.userCaps.bridge.maxFee, "its estimate's, capped by its class's");
   // A Disperse batch: at least its share of its class's ceiling by payout count; a full batch's is the whole ceiling.
   bids("100");
   const cap = POLICY.userCaps.disperse.maxFee;

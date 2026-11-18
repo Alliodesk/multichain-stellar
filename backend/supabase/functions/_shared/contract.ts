@@ -65,8 +65,6 @@ export type StepKind =
   | "launch_sell"
   | "launch_graduate"
   | "launch_claim"
-  | "token_approve"
-  | "cctp_burn"
   // added: Disperse (DESIGN-stellar-native §3.4), one batch of payouts
   | "disperse"
   // added: contracts v2 (DESIGN-stellar-contracts-v2 §20.3), each v2 step by its own kind (launchpad_v2.ts
@@ -151,13 +149,6 @@ export type ErrorCode =
   | "not_deployed"
   | "storage_unavailable"
   | "storage_error"
-  // bridge
-  | "bad_direction"
-  | "bad_hash"
-  | "bad_spender"
-  | "needs_usdc"
-  | "mainnet_route"
-  | "bridge_quote_failed"
   // added: hybrid fees, sponsorship, recipients, launches, budgets (DESIGN-stellar-parity §6.13)
   | "not_enough_xlm_for_fee"
   | "not_enough_xlm_for_reserve"
@@ -175,7 +166,6 @@ export type ErrorCode =
   | "too_many_payouts"
   | "not_enough_balance"
   | "upload_budget"
-  | "bridge_relay_limit"
   // added: the local media stand-in's second upload to one path
   | "already_uploaded"
   // added: sessions without gating (DESIGN-stellar-parity §6.13, §6.18)
@@ -340,12 +330,12 @@ export interface LiteConfig {
     soroswapFactory: ContractAddress;
     aquariusRouter: ContractAddress | null;
     blendPools: { id: ContractAddress; name: string }[];
-    cctp: { tokenMessengerMinter: ContractAddress; messageTransmitter: ContractAddress; forwarder: ContractAddress; domain: number } | null;
     /** Added: Disperse, or null where the deployment has none. */
     disperse?: ContractAddress | null;
   };
   /** Contract ids by role; the phone's pins win. */
   allowlist: Record<string, ContractAddress[]>;
+  /** Kept, empty, for builds from before the Stellar USDC bridge was removed: they decode it. Always no routes. */
   bridge: { routes: ("cctp" | "oneclick")[]; monad: { chainId: number; usdc: string } | null };
   flags: { enabled: boolean; maintenance?: boolean };
   minBuild: number;
@@ -511,7 +501,7 @@ export interface Intent {
   ops?: string[];
   trust?: string[];
   display?: Record<string, DisplayValue>;
-  /** Added: the destination the user confirmed (G…, C…, or for bridge_out the Monad address as 0x-hex). */
+  /** Added: the destination the user confirmed (G… or C…; a removed bridge's old rows: a Monad address as 0x-hex). */
   to?: string;
   /** Added: the memo the user confirmed. */
   memo?: { type: "text" | "id" | "hash"; value: string };
@@ -1176,81 +1166,6 @@ export interface Activity {
   onchain?: "read" | "failed";
 }
 
-// ------------------------------------------------------------------------------------------------ bridge
-
-export interface BridgeQuoteRequest {
-  direction: BridgeDirection;
-  /** The sending side's base units (6 decimals on Monad, 7 on Stellar). */
-  amount: Units;
-}
-
-export interface BridgeQuote {
-  route: "cctp" | "oneclick";
-  direction: BridgeDirection;
-  amountIn: Units;
-  amountOut: Units;
-  /** The bridge's own fee, in the sending side's base units. */
-  fee?: Units;
-  /** Added. */
-  feeSource?: "circle-iris";
-  /** The median of the last 20 completed transfers this way; null with fewer than 3. */
-  etaSeconds: number | null;
-  /** Added: how many transfers the median is over. */
-  etaBasis?: number;
-  note?: string;
-  /** 1Click (mainnet) only. */
-  depositAddress?: string | null;
-  depositMemo?: string | null;
-}
-
-export interface BridgeStartRequest {
-  direction: BridgeDirection;
-  amount: Units;
-  /** 0x… */
-  monadAddress: string;
-}
-
-export interface EvmStep {
-  kind: "evm";
-  chainId: number;
-  label: string;
-  to: string;
-  data: string;
-  value: string;
-}
-
-export interface BridgeTransfer {
-  id: string;
-  status: string;
-  direction: BridgeDirection;
-}
-
-export interface BridgeStart {
-  transfer: BridgeTransfer;
-  /** Stellar → Monad: approve, then burn. */
-  plan?: PlanView;
-  /** Monad → Stellar: the steps the Monad wallet signs. */
-  evmSteps?: EvmStep[];
-}
-
-export interface BridgeTxRequest {
-  txHash: string;
-}
-
-export interface BridgeStatus {
-  id: string;
-  direction: BridgeDirection;
-  route: "cctp" | "oneclick";
-  amount: Units;
-  recipient: string;
-  status: string;
-  sourceTx: string | null;
-  destTx: string | null;
-  error: string | null;
-  /** Stellar → Monad, once attested: the Monad step that claims it. */
-  claim?: EvmStep;
-}
-
 // ------------------------------------------------------------------------------------------------ routes
 
 /** Who may call a route (docs/API-lite.md §0; DESIGN-stellar-parity §6.0 and §6.18).
@@ -1333,11 +1248,6 @@ export interface Routes {
     query: { section?: Section; kind?: string; period?: Period; market?: string; limit?: number };
     response: Activity;
   };
-  "POST /v1/bridge/quote": { auth: "session"; body: BridgeQuoteRequest; response: BridgeQuote };
-  "POST /v1/bridge/start": { auth: "session"; body: BridgeStartRequest; response: BridgeStart };
-  "POST /v1/bridge/:id/source": { auth: "session"; body: BridgeTxRequest; response: { id: string; status: string } };
-  "POST /v1/bridge/:id/claimed": { auth: "session"; body: BridgeTxRequest; response: { id: string; status: "completed" } };
-  "GET /v1/bridge/:id": { auth: "session"; response: BridgeStatus };
 }
 
 export type RouteKey = keyof Routes;

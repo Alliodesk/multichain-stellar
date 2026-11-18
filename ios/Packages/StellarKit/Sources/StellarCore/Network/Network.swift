@@ -17,7 +17,7 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
 /// buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. verify.ts `FeeClass` is the same list.
 public enum FeeClass: String, CaseIterable, Hashable, Sendable {
     case classic, token, swap, aquarius, earnDeposit, earnWithdraw, launchCreate, launchTrade, launchGraduate, launchHarvest, launchClaim,
-         disperse, bridge, restore
+         disperse, restore
 
     /// The functions each role's contracts may be called with, and each call's class (verify.ts `CALL_CLASSES` is the same
     /// table): a rule applies only to the role it was written for. The roles are the pins', and two the app recognises
@@ -25,7 +25,7 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
     /// their pinned WASM hash (`launchTokenV2`). The executors are never called directly: they have no functions here. A
     /// Blend `submit` that only withdraws is `earnWithdraw` (`TxVerifier.feeClass` reads its requests).
     public static let callClasses: [String: [String: FeeClass]] = [
-        "token": ["transfer": .token, "approve": .token],
+        "token": ["transfer": .token],
         "launchToken": ["transfer": .token],
         "launchTokenV2": ["transfer": .token, "claim": .launchClaim],
         "soroswapRouter": ["swap_exact_tokens_for_tokens": .swap],
@@ -40,7 +40,6 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
         ],
         "lpLocker": ["harvest": .launchHarvest],
         "disperse": ["disperse": .disperse],
-        "cctpTokenMessenger": ["deposit_for_burn": .bridge],
     ]
 
     /// The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target.
@@ -50,7 +49,7 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
     /// table). Exact: a kind not listed has no class.
     public static let stepKinds: [String: FeeClass] = [
         "payment": .classic, "trust": .classic, "activate": .classic, "swap_sdex": .classic,
-        "payment_token": .token, "token_approve": .token,
+        "payment_token": .token,
         "swap_soroswap": .swap, "swap_aquarius": .aquarius,
         "blend_submit_deposit": .earnDeposit, "blend_submit_withdraw": .earnWithdraw,
         "launch_create": .launchCreate, "launch_v2_create": .launchCreate,
@@ -61,7 +60,7 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
         "launch_claim": .launchClaim, "launch_v2_mark_stuck": .launchClaim, "launch_v2_rescue": .launchClaim, "launch_v2_claim": .launchClaim,
         "launch_v2_claim_owed": .launchClaim, "launch_v2_claim_rewards": .launchClaim, "launch_v2_recipient_transfer": .launchClaim,
         "launch_v2_recipient_cancel": .launchClaim, "launch_v2_recipient_execute": .launchClaim,
-        "disperse": .disperse, "cctp_burn": .bridge, "restore": .restore,
+        "disperse": .disperse, "restore": .restore,
     ]
 
     /// The class a step kind's transaction calls (`stepKinds`): what an unbuilt step will be, by the server's word,
@@ -209,8 +208,6 @@ public struct PinnedContracts: Equatable, Sendable {
     /// The keyless Stellar RPC the phone reads contracts from (launch tokens' code, activation). A different RPC in the
     /// server's config is ignored (§5.5).
     public let rpcURL: URL
-    /// Circle's CCTP domain for Monad, the only chain a bridge burn may send to (15 on testnet and mainnet).
-    public let monadDomain: UInt32
     /// The WASM hashes of the contracts v2 creates at runtime, by role (`launchTokenV2`): they have no fixed address,
     /// so the phone recognises them by hash. Empty until v2 is pinned.
     public let runtimeWasmHashes: [String: String]
@@ -228,7 +225,6 @@ public struct PinnedContracts: Equatable, Sendable {
         setupAsset: String,
         feePolicy: FeePolicy = .standard,
         rpcURL: URL = PinnedContracts.testnetRPC,
-        monadDomain: UInt32 = 15,
         runtimeWasmHashes: [String: String] = [:],
         durations: PinnedDurations? = nil,
         maxLaunchFeeStroops: Int64 = PinnedContracts.standardMaxLaunchFeeStroops
@@ -240,7 +236,6 @@ public struct PinnedContracts: Equatable, Sendable {
         self.setupAsset = setupAsset
         self.feePolicy = feePolicy
         self.rpcURL = rpcURL
-        self.monadDomain = monadDomain
         self.runtimeWasmHashes = runtimeWasmHashes
         self.durations = durations
         self.maxLaunchFeeStroops = maxLaunchFeeStroops
