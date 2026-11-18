@@ -1018,6 +1018,35 @@
         }
       }
     },
+    "Earn yield on the assets you deposit. Rates change." : {
+      "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Earn (shown under the word Earn): what Earn does. Deposited assets are lent on Blend and earn interest (the yield), at rates that change: no promise of a return. 'Rates change' as in 'Lend on Blend to earn interest. Rates change.' Up to 2 lines",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gana rendimientos con los activos que depositas. Las tasas varían."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gagnez un rendement sur les actifs que vous déposez. Les taux varient."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자산을 예치하고 수익을 얻으세요. 이율은 변동돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用你存入的资产赚取收益。利率会变动。"
+          }
+        }
+      }
+    },
     "Email and password" : {
       "comment" : "Onboarding, More options: a row of the sheet that signs in to an account made with an email and a password in an earlier version of DyorHQ",
       "localizations" : {
@@ -1594,6 +1623,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Stellar 上发射代币。"
+          }
+        }
+      }
+    },
+    "Launch your own coin on Stellar." : {
+      "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Launch (shown under the word Launch): what Launch does, create a new coin. Coin and launch as in 'Launch a coin on Stellar.' Stellar is a network's name, never translated. Up to 2 lines",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lanza tu propia moneda en Stellar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez votre propre jeton sur Stellar."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar에서 나만의 코인을 런칭하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Stellar 上发射你自己的代币。"
           }
         }
       }
@@ -2493,6 +2551,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 后可发送新验证码"
+          }
+        }
+      }
+    },
+    "Send to many addresses in one go." : {
+      "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Disperse (shown under the word Disperse): what Disperse does, pay many addresses at once. 'In one go' means one confirmation: a long list goes out as several transactions, so never say one transaction. Up to 2 lines",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía a muchas direcciones de una sola vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyez à plusieurs adresses en une seule fois."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러 주소에 한 번에 보내세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一次发送到多个地址。"
           }
         }
       }
@@ -3508,6 +3595,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍在处理中。你可以继续等待，或退出登录，稍后再完成。"
+          }
+        }
+      }
+    },
+    "Swap assets easily, with prices compared across Stellar venues." : {
+      "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Swap (shown under the word Swap): what Swap does. DyorHQ compares the quotes of Stellar's trading venues (the Stellar DEX and Soroswap) for the swap; call them by the word used in 'Compares Stellar venues for your swap.' (es plataformas, fr plateformes, ko 거래소, zh-Hans 交易场所). The prices are those venues' quotes for the swap, not the price of Stellar or XLM; never promise the best price. Stellar is a network's name, never translated. Up to 2 lines",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intercambia activos fácilmente, comparando precios entre plataformas de Stellar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échangez des actifs facilement, en comparant les prix des plateformes Stellar."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 거래소별 가격을 비교해 자산을 쉽게 스왑하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比较 Stellar 各交易场所的价格，轻松兑换资产。"
           }
         }
       }

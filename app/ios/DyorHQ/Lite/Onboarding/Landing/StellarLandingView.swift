@@ -119,7 +119,9 @@ struct StellarLandingView: View {
             ScrollView {
                 LandingColumnLayout(viewport: geometry.size.height) {
                     wordmark
-                    StellarTrailHero(playsEntrance: playsEntrance, isEnabled: busy == nil, reportsFlight: path.isEmpty && !sheetOpen)
+                    StellarTrailHero(playsEntrance: playsEntrance, isEnabled: busy == nil, reportsFlight: path.isEmpty && !sheetOpen,
+                                     tours: path.isEmpty && !sheetOpen && !popover && busy == nil,
+                                     squeezed: issue != nil || (slow && busy != nil))
                     networkLine
                     headline
                     descriptor
@@ -134,7 +136,7 @@ struct StellarLandingView: View {
     }
 
     /// At accessibility text sizes: one scrolling column with no hero, the doors right after the tagline so the first
-    /// one is on the first screenful, and the descriptor last. Nothing is pinned here, so a build with no door keeps no
+    /// one is on the first screenful, then the descriptor and the hero's four stops, each with its line, still. Nothing is pinned here, so a build with no door keeps no
     /// empty slot for More options.
     private var accessibleColumn: some View {
         ScrollView {
@@ -148,6 +150,8 @@ struct StellarLandingView: View {
                     secondarySlot
                 }
                 descriptor
+                StellarTrailStopList()
+                    .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: LandingEntrance.descriptor)
             }
             .padding(.horizontal, Space.gutter)
             .padding(.top, OnboardingLayout.wordmarkTop)
