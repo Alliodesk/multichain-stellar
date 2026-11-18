@@ -152,7 +152,7 @@ final class StellarFoundationsTests: XCTestCase {
 
     // MARK: - The review's run
 
-    func testARunThatStopsAfterReachingTheNetworkSaysSoWhenItReturns() async {
+    func testARunThatStopsAfterReachingTheNetworkSaysSoWhenItReturns() async throws {
         // The runner reports from its own task: a step signed and sent, then a prompt dismissed. When the run returns, its
         // progress is already where it got, so the sheet records what may have been paid (`onEnded`), and says only the
         // steps above were sent.
@@ -179,6 +179,18 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertEqual(done, [])
         XCTAssertEqual(settled.phase, .done)
         XCTAssertTrue(settled.progress.reachedNetwork)
+
+        // By construction, not by scheduling: the runner's events go through one stream, drained before every end the run
+        // reads. A task per event, as before, lands in no order Swift promises against the run's own return, which a test
+        // can't force either way.
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarFoundationsTests.swift → Tests → Internal → ios
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        let start = try XCTUnwrap(sheet.range(of: "func start(titles: [String: String]")).lowerBound
+        let run = String(sheet[start...].prefix(2_400))
+        XCTAssertTrue(run.contains("let results = try await run { event in sink.yield(event) }"), "every event through the stream")
+        XCTAssertEqual(run.components(separatedBy: "await applied()").count - 1, 3, "drained before .done, and before each failure")
+        XCTAssertFalse(run.contains("Task { @MainActor in self.record"), "no task per event")
     }
 
     /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
