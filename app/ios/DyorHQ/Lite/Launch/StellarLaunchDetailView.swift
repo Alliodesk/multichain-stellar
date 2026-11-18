@@ -1075,7 +1075,7 @@ struct StellarLaunchDetailView: View {
                 }
             case .recipient(let change):
                 StellarRecipientReview(launches: launches, token: token, symbol: symbol, quoteCode: quoteCode, change: change,
-                                       proposed: state?.pendingTakeover?.new, pool: state?.pool) { reloads += 1 }
+                                       proposed: state?.pendingTakeover?.new, pool: state?.status.pool) { reloads += 1 }
             }
         }
     }
@@ -1463,7 +1463,7 @@ private struct StellarRecipientChangeSheet: View {
             .sheet(isPresented: $reviewing) {
                 if let address {
                     StellarRecipientReview(launches: launches, token: token, symbol: symbol, quoteCode: state.quote.code,
-                                           change: .transfer(to: address.checksummed), proposed: nil, pool: state.pool) {
+                                           change: .transfer(to: address.checksummed), proposed: nil, pool: state.status.pool) {
                         onDone()
                         dismiss()
                     }
