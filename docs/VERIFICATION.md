@@ -51,7 +51,7 @@ every run since.
 
 ## Bridge, beyond the journey
 
-> **Removed from the Stellar app for now** (testnet): the commit "Bridge: remove the Stellar USDC bridge" removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
+> **Removed from the Stellar app for now** (testnet): commit 4df139ef ("Bridge: remove the Stellar USDC bridge") removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
 
 - **Stellar → Monad.**
   - The burn above was attested by Circle Iris, and the indexer moved the transfer to "ready to claim".

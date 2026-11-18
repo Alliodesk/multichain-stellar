@@ -914,7 +914,7 @@ phone from the pinned network through `StellarExplorer`, so server `explorerUrl`
 
 ### 5.7 The Monad side of the bridge
 
-> **Removed from the Stellar app for now** (testnet): the commit "Bridge: remove the Stellar USDC bridge" removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
+> **Removed from the Stellar app for now** (testnet): commit 4df139ef ("Bridge: remove the Stellar USDC bridge") removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
 
 - **Chain.** `MonadBridgeAdapter` stays hard-pinned to Monad testnet 10143 and `https://testnet-rpc.monad.xyz` while
   Stellar is on testnet.

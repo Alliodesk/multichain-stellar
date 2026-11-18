@@ -127,7 +127,7 @@ answers. DyorKit's `RemoteFlags` is untouched. Turn it on for testers with
 
 ## 6. Bridge
 
-Stellar has no Bridge for now: the commit "Bridge: remove the Stellar USDC bridge" removed it, server and phone, to be
+Stellar has no Bridge for now: commit 4df139ef ("Bridge: remove the Stellar USDC bridge") removed it, server and phone, to be
 restored from it for mainnet. `LiteSession` takes no Monad wallet, so nothing on Stellar signs on Monad, and no Stellar
 screen, link or notification opens a bridge. Past bridges still show in Portfolio's Activity, as plain history. Monad's Bridge is
 unchanged.
