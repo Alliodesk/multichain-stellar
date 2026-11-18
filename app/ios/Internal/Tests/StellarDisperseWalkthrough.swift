@@ -11,7 +11,7 @@ import XCTest
 
 @MainActor
 final class StellarDisperseWalkthrough: XCTestCase {
-    /// Shows the Disperse tab, with Recent Activity beside it, for an account the test makes and funds from Friendbot,
+    /// Shows the Disperse tab, with Send and Recent Activity beside it, for an account the test makes and funds from Friendbot,
     /// against a Lite server on testnet-qa (TEST_RUNNER_LITE_API) from a build that pins testnet-qa. It stays up until
     /// the file TEST_RUNNER_LITE_WALKTHROUGH_STOP names exists, or 40 minutes. The simulator's pasteboard gets six
     /// lines to paste: four new accounts, one of them twice, and a line that can't be read. Skipped unless
@@ -45,14 +45,18 @@ final class StellarDisperseWalkthrough: XCTestCase {
                                supabaseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9")), supabaseKey: "", walletExportURL: nil,
                                auroraFeeRecipient: nil)
         let app = Session(config: config, backend: SocialSession(config: config))
+        // Send too, opened as the app opens it, a sheet: closed and opened again, it is a new view. Each action shows its
+        // review and sends nothing until Confirm.
         let root = TabView {
             Tab("Disperse", systemImage: "arrow.triangle.branch") { StellarDisperseView() }
+            Tab("Send", systemImage: "paperplane") { WalkthroughSendLauncher() }
             Tab("Activity", systemImage: "clock") { NavigationStack { StellarRecentActivityView() } }
         }
         .environment(\.stellarSession, session)
         .environment(app)
         .environment(Router())
         .tint(.brand)
+        .modifier(WalkthroughScenePhase())
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first, "no window scene")
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: root)
@@ -90,5 +94,36 @@ final class StellarDisperseWalkthrough: XCTestCase {
         async let fees: Void = store.refreshFees()
         _ = await (account, fees)
         return (session, store, address)
+    }
+}
+
+/// Opens Send as a sheet, as Home does, so closing it and opening it again makes a new Send view.
+private struct WalkthroughSendLauncher: View {
+    @State private var sending = false
+
+    var body: some View {
+        Button("Open Send") { sending = true } // not localized: the walkthrough's own control
+            .buttonStyle(.borderedProminent)
+            .sheet(isPresented: $sending) { StellarSendSheet(asset: "XLM").modifier(WalkthroughScenePhase()) }
+    }
+}
+
+/// The scene's phase for the screens, as the app's own scene gives it: in this test's own window, SwiftUI's `scenePhase`
+/// doesn't change. So a review re-reads the account on coming back to the app, as it does in the app.
+private struct WalkthroughScenePhase: ViewModifier {
+    @State private var phase: ScenePhase = .active
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.scenePhase, phase)
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { _ in set(.active) }
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification)) { _ in set(.inactive) }
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification)) { _ in set(.background) }
+    }
+
+    private func set(_ new: ScenePhase) {
+        guard new != phase else { return }
+        phase = new
+        print("DISPERSE-WALKTHROUGH scene \(new)")
     }
 }
