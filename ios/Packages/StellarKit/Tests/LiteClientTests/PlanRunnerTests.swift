@@ -810,6 +810,28 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertNoThrow(try PlanBindings.Check(optional, user: user).finish())
     }
 
+    /// The run holds a plan to its required calls at its end: one whose steps all go out without making one is never
+    /// reported as done.
+    func testARunThatNeverMakesARequiredCallIsNotDone() async throws {
+        let first = send(10_000_000, fee: 100)
+        let plan = TestPlan.view([TestPlan.step("s1", "Send", xdr: first.xdr, intent: first.intent)])
+        func bindings(required: Bool) -> PlanBindings {
+            PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic, .token], ops: [.payment],
+                         calls: [PlanBindings.Call(role: "token", fn: "transfer", args: [0: user.address, 1: friend], required: required)])
+        }
+        let signed = SignCount()
+        do {
+            try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [xlm: 10_000_000], bindings: bindings(required: true),
+                                                              fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(signed))
+            XCTFail("a plan that never made its required call was done")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .refused(step: "Send", reason: PlanBindings.callMissing))
+        }
+        let results = try await runner(FakePlanBackend(plan: plan)).run(plan, limits: [xlm: 10_000_000], bindings: bindings(required: false),
+                                                                        fees: try PlanFees(plan: plan, pinned: pinned), signer: signer(SignCount()))
+        XCTAssertEqual(results.map(\.status), ["success"], "a call not required")
+    }
+
     /// What the review shows for an asset to receive is the one minimum the phone enforces for it, so no step's figure
     /// may stand in front of another's: a step not built yet carries no intent (what it does is its transaction's, once
     /// built), and one asset is received by one step at most, refused before anything is signed when the steps are built
