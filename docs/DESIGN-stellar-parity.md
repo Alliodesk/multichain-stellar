@@ -692,13 +692,15 @@ must fit the number the user confirmed. That is what stops the server choosing f
 **Minimum balance.**
 
 ```
-minBalance = max(0, 2 + subentries + numSponsoring − numSponsored) × baseReserve     // baseReserve from the ledger header
+minBalance = max(0, 2 + subentries + numSponsoring − numSponsored) × baseReserve     // baseReserve: see below
 spendable  = max(0, balance − minBalance − sellingLiabilities)
 maxSend    = max(0, spendable − feeEstimate(kind) × 5/4 − newReserves × baseReserve)  // XLMReserve.maxSend
 ```
 
-Server and phone compute the same values. The phone recomputes `spendable` from the parts the server sends, and never
-hard-codes 0.5 XLM.
+Server and phone compute the same values. The phone recomputes `spendable` from the parts the server sends, at the
+account view's base reserve (from the ledger header). The one exception is the starter's read of the account's own
+ledger entry, which uses the base reserve pinned in the build (`FeePolicy.baseReserve`, 0.5 XLM, written by
+gen-pinned from networks.ts): a change to the network's base reserve needs the pins regenerated.
 
 **Worked examples** (base reserve 0.5 XLM):
 

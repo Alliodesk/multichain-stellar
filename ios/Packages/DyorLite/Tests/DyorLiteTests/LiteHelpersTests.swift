@@ -314,7 +314,8 @@ final class LiteHelpersTests: XCTestCase {
     // MARK: - StellarFeeSummary
 
     /// A verifier vector's transaction (StellarKit's shared vectors) as a built plan step.
-    private static func vector(_ name: String) throws -> (step: String, pinned: PinnedContracts) {
+    /// `roles`: the pins name each contract's role, as the vector's do (a router's swap is then of the swap class).
+    private static func vector(_ name: String, roles: Bool = false) throws -> (step: String, pinned: PinnedContracts) {
         var url = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { url.deleteLastPathComponent() }
         url.appendPathComponent("StellarKit/Tests/StellarCoreTests/Vectors/verifier.json")
@@ -327,7 +328,8 @@ final class LiteHelpersTests: XCTestCase {
         json["sponsorReason"] = step["sponsorReason"]
         let policy = v["feePolicy"] as! [String: String]
         let pinned = PinnedContracts(network: .testnet, sponsor: v["sponsor"] as! String, launchTokenWasmHash: v["launchTokenWasmHash"] as! String,
-                                     roles: ["all": v["allowed"] as! [String]], setupAsset: "",
+                                     roles: (roles ? v["roles"] as? [String: [String]] ?? [:] : [:]).merging(["all": v["allowed"] as! [String]]) { $1 },
+                                     setupAsset: "",
                                      feePolicy: FeePolicy(maxFee: Int64(policy["maxFee"]!)!, maxInclusionFeePerOp: Int64(policy["maxInclusionPerOp"]!)!))
         return (String(data: try JSONSerialization.data(withJSONObject: json), encoding: .utf8)!, pinned)
     }
@@ -468,6 +470,29 @@ final class LiteHelpersTests: XCTestCase {
         let second = path.replacingOccurrences(of: #""id":"path payment ok""#, with: #""id":"second""#)
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([path, second]), bindings: sdex, user: user, pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "path payment ok", reason: PlanBindings.receivedTwice))
+        }
+    }
+
+    /// The review's half of the starter binding: a fee-0 starter swap the review holds built is held to the starter's
+    /// minimum (the lesser figure), only in a plan bound as a starter; a user-paid swap built for the review is held to
+    /// the picked route's.
+    func testTheReviewHoldsABuiltStarterToTheStartersMinimumAndAUsersSwapToThePickedOne() throws {
+        let (starter, pinned) = try Self.vector("starter swap with a fee of 0", roles: true)
+        let (userPaid, _) = try Self.vector("swap within cap", roles: true)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let usdc = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" // both bring 1 base unit
+        func plan(_ step: String) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"swap","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(step)]}"#)
+        }
+        let bound = PlanBindings(minimums: [usdc: 2], classes: [.classic, .swap, .restore], ops: [.changeTrust], starterMinimums: [usdc: 1])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan(starter), bindings: bound, user: user, pinned: pinned), "the starter, at the starter's minimum")
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(userPaid), bindings: bound, user: user, pinned: pinned), "the user's swap below the picked") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .minimumNotConfirmed(step: "swap within cap"))
+        }
+        var unbound = bound
+        unbound.starterMinimums = nil
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(starter), bindings: unbound, user: user, pinned: pinned), "no starter bound") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .minimumNotConfirmed(step: "starter swap with a fee of 0"))
         }
     }
 

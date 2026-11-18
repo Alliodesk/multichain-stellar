@@ -899,7 +899,7 @@ final class LiteStoreTests: XCTestCase {
         let backend = TestBackend(api: LiteAPI(baseURL: env.apiURL))
         let address = "GCLJGH5ZEKQ4G5FLKD6Z5667CUAWQZCNZRMDZLSZKARC6GMOTN46BNYH"
         let store = LiteStore(env: env, backend: backend, address: address, config: nil)
-        // The server's account view: 0.1 XLM, nothing spendable.
+        // The server's account view: 1.1 XLM, nothing spendable.
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: FakeLite.fixture("account")) as? [String: Any])
         json["xlm"] = ["balance": "11000000", "minBalance": "15000000", "sellingLiabilities": "0", "spendable": "0", "baseReserve": "5000000",
                        "reserves": ["base": 2, "subentries": 1, "sponsoring": 0, "sponsored": 0]]
@@ -916,11 +916,17 @@ final class LiteStoreTests: XCTestCase {
         backend.reserves[address] = nil
         let missing = await store.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM)
         XCTAssertFalse(missing)
-        XCTAssertEqual(backend.accountReads, 3)
+        // A read that fails (the RPC down, or an entry the parser refuses), with the entry short of XLM: no starter.
+        backend.reserves[address] = XLMReserve(balance: 15_400_000, baseReserve: 5_000_000, subentries: 1)
+        backend.reserveFails = true
+        let failed = await store.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM)
+        XCTAssertFalse(failed, "a failed read means no starter")
+        backend.reserveFails = false
+        XCTAssertEqual(backend.accountReads, 4)
         // Another swap asks the RPC nothing.
         let other = await store.isStarterSwap(sold: mainnetXLM, bought: mainnetUSDC)
         XCTAssertFalse(other)
-        XCTAssertEqual(backend.accountReads, 3, "the pinned facts decide first")
+        XCTAssertEqual(backend.accountReads, 4, "the pinned facts decide first")
     }
 
     func testASwapBindsTheMinimumItsQuoteShowedAndTheRunIsHeldToIt() async throws {
@@ -931,6 +937,11 @@ final class LiteStoreTests: XCTestCase {
                        "the quote's 18.938032 USDC less its 0.5%, and the steps of a Soroswap swap only: no SDEX path payment")
         _ = try await store.run(action, reason: "Confirm Swap")
         XCTAssertEqual(backend.lastBindings, action.bindings)
+        // By venue: an SDEX swap calls no contract (no restore) and holds the path payment; a router's swap neither.
+        XCTAssertEqual(LiteStore.swapClasses(venue: "sdex"), [.classic])
+        XCTAssertEqual(LiteStore.swapOps(venue: "sdex"), [.changeTrust, .pathPaymentStrictSend])
+        XCTAssertEqual(LiteStore.swapClasses(venue: "aquarius"), [.classic, .aquarius, .restore])
+        XCTAssertEqual(LiteStore.swapOps(venue: "aquarius"), [.changeTrust])
     }
 
     func testTheAssetASwapBuysIsWorkedOutOnThePhone() async throws {
@@ -1011,6 +1022,25 @@ final class LiteStoreTests: XCTestCase {
         }
         // Nothing typed: a step may pay only the user.
         XCTAssertThrowsError(try LiteStore.checkBuilt(plan(to: friend, memo: nil), bindings: PlanBindings(classes: [.classic], ops: [.payment]), user: me, pinned: .testnet))
+    }
+
+    /// A plan built in full is held at the review to the calls the action must make (`PlanBindings.Check.finish`), as the
+    /// run's end would hold it: one whose steps never make a required call is refused before the review.
+    func testABuiltPlanThatNeverMakesARequiredCallIsRefusedBeforeTheReview() throws {
+        let me = TestAccount.seedSigner.address
+        let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
+        let xdr = TestEnvelope.payment(from: me, to: friend, stroops: 10_000_000)
+        let json = #"{"planId":"p","kind":"payment","expiresAt":"2026-10-15T14:47:36.511Z","steps":[{"id":"s1","label":"Send","status":"built","xdr":"\#(xdr)","#
+            + #""intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}]}"#
+        let plan = try JSONDecoder().decode(PlanView.self, from: Data(json.utf8))
+        func bindings(required: Bool) -> PlanBindings {
+            PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic, .token], ops: [.payment],
+                         calls: [PlanBindings.Call(role: "token", fn: "transfer", args: [0: me, 1: friend], required: required)])
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(plan, bindings: bindings(required: true), user: me, pinned: .testnet)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Send", reason: PlanBindings.callMissing))
+        }
+        XCTAssertNoThrow(try LiteStore.checkBuilt(plan, bindings: bindings(required: false), user: me, pinned: .testnet), "a call not required")
     }
 
     /// Testnet has no user fee ceilings: a step far above mainnet's swap ceiling is priced for the review, never refused

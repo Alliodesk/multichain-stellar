@@ -536,13 +536,16 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
     /// Each account's XLM position as the pinned RPC would read it from its ledger entry; an account not listed reads
     /// as missing.
     var reserves: [String: XLMReserve] = [:]
+    /// Whether the pinned RPC's read fails (down, or an entry the parser refuses).
+    var reserveFails = false
     /// How many times the pinned RPC was asked for an account.
     private var reserveReads = 0
     var accountReads: Int { lock.withLock { reserveReads } }
 
     func reserve(of account: String) async throws -> XLMReserve? {
-        lock.withLock {
+        try lock.withLock {
             reserveReads += 1
+            if reserveFails { throw XDRError.invalid("account entry extension") }
             return reserves[account]
         }
     }

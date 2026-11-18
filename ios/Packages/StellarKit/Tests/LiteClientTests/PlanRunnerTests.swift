@@ -583,8 +583,8 @@ final class PlanRunnerTests: XCTestCase {
     /// A starter swap reviewed as a Soroswap swap DyorHQ pays may go out through the quote's SDEX route (a classic
     /// transaction) only as the starter: built with a fee of 0, in a plan the phone bound as a starter
     /// (`PlanBindings.starterMinimums`), for a step the server said DyorHQ pays. Built during the run, it is held to the
-    /// picked route's minimum, the one the review showed for it; only a starter the review showed built (its own
-    /// minimum on the sheet) is held to the starter's.
+    /// picked route's minimum; only a starter the review held built is held to the starter's (the lesser figure, which
+    /// the review shows for the asset).
     func testOnlyTheStartersOwnStepMayGoOutThroughTheSDEXRouteAtTheMinimumTheReviewShowed() async throws {
         let vector = try SharedVectors.named("path payment ok")
         let usdc = try XCTUnwrap(vector.intent.receive?.keys.first)
@@ -624,7 +624,7 @@ final class PlanRunnerTests: XCTestCase {
         let ok = try await run(reviewed: reviewedStarter, built: starter, bindings: picked)
         XCTAssertNil(ok.error, "the starter's SDEX route, at the picked route's minimum")
         XCTAssertEqual(ok.signed, 1)
-        // Shown built, with its own minimum on the sheet: held to the starter's minimum.
+        // Held built by the review: held to the starter's minimum, the figure the review shows.
         let shown = try await run(reviewed: starter, built: starter, bindings: bound)
         XCTAssertNil(shown.error, "a starter the review showed built, at the starter's minimum")
         XCTAssertEqual(shown.signed, 1)
@@ -634,6 +634,13 @@ final class PlanRunnerTests: XCTestCase {
         let notBound = try await run(reviewed: reviewedStarter, built: starter, bindings: unbound)
         XCTAssertEqual(notBound.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
         XCTAssertEqual(notBound.signed, 0)
+        // The same, with the path payment's operation allowed: the fee-0 classic step gets past the operations and is
+        // still not the swap reviewed, since the phone bound no starter (`starterFallback`).
+        var unboundWithPath = unbound
+        unboundWithPath.ops.insert(.pathPaymentStrictSend)
+        let notBoundPath = try await run(reviewed: reviewedStarter, built: starter, bindings: unboundWithPath)
+        XCTAssertEqual(notBoundPath.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notTheReviewedStep))
+        XCTAssertEqual(notBoundPath.signed, 0)
         // A step reviewed as the user's own Soroswap swap: never a classic one.
         let reviewedOwn = TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "1000000")
         let own = try await run(reviewed: reviewedOwn, built: starter, bindings: picked)
@@ -646,7 +653,7 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(usersStarter.signed, 0)
         // A step reviewed as an SDEX swap in a swap the user routed through the SDEX, built as the user's: the picked
         // route's minimum holds.
-        let sdex = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic, .restore], ops: [.changeTrust, .pathPaymentStrictSend])
+        let sdex = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic], ops: [.changeTrust, .pathPaymentStrictSend])
         let reviewedSDEX = TestPlan.step("s1", "Swap", stepKind: "swap_sdex", maxFee: "20000")
         let sdexBelow = try await run(reviewed: reviewedSDEX, built: userPaid, bindings: sdex)
         XCTAssertEqual(sdexBelow.error as? PlanRunner.Failure, .minimumNotConfirmed(step: "Swap"))
@@ -889,6 +896,39 @@ final class PlanRunnerTests: XCTestCase {
             let builds = await backend.builds
             XCTAssertEqual(builds, [], "\(kind ?? "no kind"): nothing built")
         }
+    }
+
+    /// The starter's spendable XLM is the account's own ledger entry, as the pinned RPC returns it (written by
+    /// stellar-sdk here): the balance, the subentries, the reserves it sponsors and is sponsored for and its selling
+    /// liabilities, at the pinned base reserve. An entry of another account, one cut short, or one with an extension the
+    /// parser doesn't know is refused; one with extension v3 (sequence ledger and time) is read up to the counts it needs.
+    func testTheAccountsOwnEntryGivesItsSpendableXLM() throws {
+        let account = "GCLJGH5ZEKQ4G5FLKD6Z5667CUAWQZCNZRMDZLSZKARC6GMOTN46BNYH"
+        let plain = try XCTUnwrap(Data(base64Encoded: "AAAAAAAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54AAAAAAHW80VAAAAAAAAACoAAAADAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAA"))
+        let full = try XCTUnwrap(Data(base64Encoded: "AAAAAAAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54AAAAAABycOAAAAAAAAAAGMAAAAEAAAAAQAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAOZHlvcmhxLmV4YW1wbGUAAAECAwQAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAAQAAAAEAAAAAAAAABwAAAAAAJiWgAAAAAgAAAAIAAAABAAAAAQAAAAAAAAAA"))
+        func read(_ bytes: [UInt8], _ who: String = account) throws -> XLMReserve {
+            try ContractInspector.reserve(ofAccountEntry: bytes, account: who, baseReserve: 5_000_000)
+        }
+        XCTAssertEqual(try read([UInt8](plain)), XLMReserve(balance: 123_456_789, baseReserve: 5_000_000, subentries: 3))
+        // 3 XLM, four subentries, sponsoring one and sponsored for two, 0.25 XLM in offers: 0.25 XLM spendable.
+        let reserve = try read([UInt8](full))
+        XCTAssertEqual(reserve, XLMReserve(balance: 30_000_000, baseReserve: 5_000_000, subentries: 4, sponsoring: 1, sponsored: 2, sellingLiabilities: 2_500_000))
+        XCTAssertEqual(reserve.spendable, 2_500_000)
+        // `full` carries extension v1 (at byte 172), its v2 (at 192), and v2's own extension 0 as its last four bytes.
+        let bytes = [UInt8](full)
+        XCTAssertEqual(Array(bytes[172..<176]), [0, 0, 0, 1])
+        XCTAssertEqual(Array(bytes[192..<196]), [0, 0, 0, 2])
+        let v3 = Array(bytes.dropLast(4)) + [0, 0, 0, 3] + [0, 0, 0, 0] + [0, 0, 0, 9] + [0, 0, 0, 0, 0, 0, 0, 7]
+        XCTAssertEqual(try read(v3), reserve, "extension v3 after v2: the same counts")
+        var unknownV1 = bytes
+        unknownV1[175] = 5
+        var unknownV2 = bytes
+        unknownV2[195] = 4
+        for (name, entry) in [("another account", [UInt8](plain)), ("cut short", Array(bytes.prefix(60))), ("an unknown extension", unknownV1),
+                              ("an unknown v1 extension", unknownV2)] {
+            XCTAssertThrowsError(try read(entry, name == "another account" ? "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6" : account), name)
+        }
+        XCTAssertEqual(try ContractInspector.accountKey(account), "AAAAAAAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54A==")
     }
 
     /// A restore serves the step right after it: one at the plan's end, or right before another restore, is refused

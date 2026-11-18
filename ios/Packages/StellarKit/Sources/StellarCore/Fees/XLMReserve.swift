@@ -2,17 +2,21 @@ import Foundation
 
 /// Stellar's minimum balance, and what an account can spend and send (docs/DESIGN-stellar-parity.md §4.5). The server
 /// works out the same figures (`_shared/fees.ts`); the phone recomputes them from the parts it is sent, so it never
-/// trusts a total or hard-codes a reserve. Every amount is in stroops.
+/// trusts a total. The base reserve is the account view's (from the ledger header), except for the starter's read of
+/// the account's own entry, which uses the pinned one (`FeePolicy.baseReserve`, `ContractInspector.reserve(of:pinned:)`).
+/// Every amount is in stroops.
 ///
 ///     minBalance = max(0, 2 + subentries + sponsoring − sponsored) × baseReserve
 ///     spendable  = max(0, balance − minBalance − sellingLiabilities)
 ///     maxSend    = max(0, spendable − fees − newReserves × baseReserve)
 ///
-/// `fees` is what the server will count for the plan's steps before anyone signs (plans.ts `assertPlanAffordable`):
-/// each step at its kind's ceiling, as GET /v1/fees serves it (`LiteStore.maxAmount`).
+/// `fees` is what the phone keeps back for the plan's steps (`LiteStore.feeKeepBack`), at least what the server counts
+/// before anyone signs (plans.ts `assertPlanAffordable`): on testnet twice each transaction's estimate, with ceilings
+/// each step at its kind's ceiling (`LiteStore.maxAmount`).
 public struct XLMReserve: Equatable, Sendable {
     public let balance: Int64
-    /// The ledger's base reserve (0.5 XLM today), from the ledger header: never assumed.
+    /// The ledger's base reserve (0.5 XLM today): from the ledger header in the account view, or pinned
+    /// (`FeePolicy.baseReserve`) where the starter reads the account's own entry.
     public let baseReserve: Int64
     /// Trustlines, offers, data entries and signers.
     public let subentries: Int
