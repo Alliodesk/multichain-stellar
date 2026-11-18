@@ -7,6 +7,10 @@
       "payouts": [
         {
           "to": "GDWUSKGGFDI4FRXK5EBTRECZSVQSSWJHHJOGH6JWG3AUMFFMQ435DIAG",
+          "amount": "0"
+        },
+        {
+          "to": "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR",
           "amount": "10000000"
         }
       ]
@@ -14,15 +18,15 @@
     "auth": true
   },
   "response": {
-    "status": 503,
+    "status": 400,
     "headers": {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store"
     },
     "body": {
       "error": {
-        "code": "not_deployed",
-        "message": "Disperse isn't available on this network yet.",
+        "code": "bad_amount",
+        "message": "amount must be positive.",
         "detail": null
       }
     }
