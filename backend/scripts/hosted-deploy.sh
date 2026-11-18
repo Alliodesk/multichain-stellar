@@ -43,10 +43,11 @@ quiet_secret() {
 # The migrations in filename order, but the cron job's, which runs last (step cron).
 migrations() { find "$MIG" -name '*.sql' ! -name '*_lite_cron.sql' | LC_ALL=C sort; }
 cron_migration() { find "$MIG" -name '*_lite_cron.sql'; }
-# Whether schema lite exists; a query that doesn't answer stops the run (never read as "no schema").
+# Whether schema lite exists; a query that doesn't answer stops the run (never read as "no schema"). JSON is asked for
+# explicitly: the CLI's default output is a table in a terminal, which has no "lite": key to read.
 schema_exists() {
   local out
-  out=$(query "select exists (select 1 from pg_namespace where nspname = 'lite') as lite" 2>&1) || die "couldn't query $REF: $(printf '%s' "$out" | tail -2)"
+  out=$(query -o json "select exists (select 1 from pg_namespace where nspname = 'lite') as lite" 2>&1) || die "couldn't query $REF: $(printf '%s' "$out" | tail -2)"
   if printf '%s' "$out" | grep -qE '"lite": *true'; then return 0; fi
   printf '%s' "$out" | grep -qE '"lite": *false' || die "couldn't read whether schema lite exists on $REF"
   return 1
