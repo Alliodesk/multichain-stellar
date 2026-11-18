@@ -690,9 +690,18 @@ final class PlanRunnerTests: XCTestCase {
         let duringRun = try await run(reviewed: reviewedTrust, built: userPaid, bindings: soroswap)
         XCTAssertEqual(duringRun.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
         XCTAssertEqual(duringRun.signed, 0)
-        // An unbuilt SDEX swap step in a Soroswap swap, starter-bound or not: refused before anything is built.
+        // An unbuilt SDEX swap step in a Soroswap swap, starter-bound or not: refused by its kind, before anything is
+        // built (the run's later refusal of its path payment is another rule).
         var starterBound = soroswap
         starterBound.starterMinimums = [usdc: quoted]
+        for bindings in [soroswap, starterBound] {
+            XCTAssertThrowsError(try bindings.checkUnbuilt(kind: "swap_sdex")) { error in
+                XCTAssertEqual(error as? PlanBindings.Refusal, .step(reason: PlanBindings.notThisAction))
+            }
+            XCTAssertEqual(try bindings.checkUnbuilt(kind: "trust"), .classic, "an Enable step stays")
+        }
+        XCTAssertEqual(try PlanBindings(classes: [.classic], ops: [.changeTrust, .pathPaymentStrictSend]).checkUnbuilt(kind: "swap_sdex"), .classic,
+                       "through the SDEX, the SDEX step is the swap")
         for bindings in [soroswap, starterBound] {
             let unbuilt = try await run(reviewed: TestPlan.step("s1", "Swap", stepKind: "swap_sdex", maxFee: "20000"), built: userPaid, bindings: bindings)
             XCTAssertEqual(unbuilt.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
