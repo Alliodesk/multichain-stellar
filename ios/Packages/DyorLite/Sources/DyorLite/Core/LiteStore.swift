@@ -369,10 +369,12 @@ public final class LiteStore {
     }
 
     /// `maxAmount(asset:stepKind:newReserves:)` for an action that signs `transactions` transactions of that kind (a
-    /// dispersal's batches), each keeping its own fee. What it keeps back is what the server counts before anyone signs
-    /// (plans.ts `assertPlanAffordable`): each step at its kind's ceiling (`ceiling(_:)`), and an Enable step's for each
-    /// new reserve (a trustline the action adds first), with the reserves. A Disperse batch's ceiling is a full
-    /// batch's, which bounds any batch.
+    /// dispersal's batches), each keeping its own fee. What it keeps back is at least what the server counts before
+    /// anyone signs (plans.ts `assertPlanAffordable`), whenever it counts it: each step at its kind's pinned class
+    /// ceiling (`ceiling(_:)`), the most any step of that kind may declare, and an Enable step's for each new reserve (a
+    /// trustline the action adds first), with the reserves. The server's own figures can rise between the phone's read
+    /// and the plan (a fee estimate, today's bid); the class ceiling can't, so Max is never refused for a fee that rose
+    /// meanwhile. A Disperse batch's ceiling bounds any batch.
     public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0, transactions: Int) -> Int64 {
         guard isXLM(asset) else { return balance(asset) }
         guard let position = account?.xlm ?? holdings?.xlm, let reserve = XLMReserve(position) else { return 0 }
@@ -383,15 +385,13 @@ public final class LiteStore {
         return reserve.maxSend(keeping: fees, newReserves: newReserves)
     }
 
-    /// The most an unbuilt step of `stepKind` may cost now, in stroops: the server's (GET /v1/fees `ceilings`, what it
-    /// counts for a later step); from a server before it, the estimate and half again, as such a server counted it;
-    /// never above the pinned ceiling of the kind's fee class.
+    /// The most a step of `stepKind` may ever cost, in stroops: the pinned ceiling of the kind's fee class, which bounds
+    /// whatever the server counts for it (its advertised ceiling, a built step's own fee) at any fee rate. Max keeps it
+    /// back: a stated margin over the server's current figure (GET /v1/fees `ceilings`), at most the class ceiling less
+    /// that figure, so a rise between the read and the plan never refuses Max.
     func ceiling(_ stepKind: String) -> Int64 {
         let policy = env.pinned.feePolicy
-        let cap = FeeClass.of(stepKind: stepKind).map { policy.cap($0).maxFee } ?? policy.maxUserFee
-        let served = fees?.ceiling(stepKind)
-            ?? (fees?.estimate(stepKind) ?? StellarFeeDefaults.estimate(stepKind)).map { $0.multipliedReportingOverflow(by: 3).partialValue / 2 }
-        return min(served ?? cap, cap)
+        return FeeClass.of(stepKind: stepKind).map { policy.cap($0).maxFee } ?? policy.maxUserFee
     }
 
     /// Whether `id` (a registry id or a contract) is XLM.

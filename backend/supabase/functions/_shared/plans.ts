@@ -12,7 +12,7 @@ import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { assertAffordable, baseReserve, feeCeiling, inclusionFee, Need, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
 import { ApiError, bad, notFound, redactUrls } from "./http.ts";
-import { assetById, contractAllowlist, NetworkConfig } from "./networks.ts";
+import { assetById, contractAllowlist, feeClassOfKind, NetworkConfig } from "./networks.ts";
 import { launchTokensAmong } from "./assets.ts";
 import { assertSponsorAvailable, releaseSponsorship, reserveSponsorship, settleSponsorship, sponsorshipSent, starterUsed } from "./sponsor.ts";
 import {
@@ -178,6 +178,16 @@ function feeTooHigh(fee: bigint, max: bigint): ApiError {
   });
 }
 
+/** A later step whose own resource fee is above the ceiling the plan advertised for it, though within its class's: the
+ *  call costs more now than when the plan was made (its data, the network's prices), which can pass later, so trying
+ *  again shortly may help (unlike fee_above_ceiling). */
+function feeAboveAdvertised(fee: bigint, max: bigint): ApiError {
+  return new ApiError(422, "fee_above_advertised", "This step needs a larger network fee than the one you confirmed. Nothing was sent. Try again shortly.", {
+    fee: fee.toString(),
+    max: max.toString(),
+  });
+}
+
 /** A step whose own resource fee is above what the app allows for its kind of call: the network's going rate isn't
  *  the cause, so trying again in a minute won't help. */
 function feeAboveCeiling(fee: bigint, max: bigint): ApiError {
@@ -327,8 +337,10 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
     if (resourceFee > cap.maxResourceFee) throw feeAboveCeiling(fee, cap.maxFee);
     if (bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
     if (fee > cap.maxFee) throw feeTooHigh(fee, cap.maxFee);
+    // Above the ceiling the plan advertised, within the class's: the bid (fee_too_high), or the call's own cost now
+    // (fee_above_advertised); both may pass later.
     if (step.ceiling && fee > BigInt(step.ceiling)) {
-      throw resourceFee > BigInt(step.ceiling) ? feeAboveCeiling(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
+      throw resourceFee > BigInt(step.ceiling) ? feeAboveAdvertised(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
     }
   }
   // Nobody signs here: the step goes out unsigned, and the sponsor signs only in submitStep, after its sponsorship is
@@ -402,10 +414,12 @@ async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string 
       throw err;
     }
     // The step waits, unbuilt: whatever an earlier build left (an envelope, its fee) no longer stands, but the ceiling
-    // the plan advertised for it does; a first step, now after the restore, gets one as any later step has.
+    // the plan advertised for it does. A first step, now after the restore, was priced as built, at its own fee: it is
+    // held to its class's ceiling, as before, since a call that needed data restored may cost up to its worst case.
     const kind = stepKindOf(step.spec);
+    const cls = kind ? feeClassOfKind(kind) : null;
     const ceiling = step.ceiling ??
-      (kind && kind !== "activate" && !bumped(step.spec) ? (await feeCeiling(kind, payoutsOf(step.spec))).toString() : undefined);
+      (cls && kind !== "activate" && !bumped(step.spec) ? env.network.feePolicy.userCaps[cls].maxFee.toString() : undefined);
     const waiting: PlanStep = { id: step.id, label: step.label, spec: step.spec, status: "pending", ...(ceiling ? { ceiling } : {}) };
     return [...steps.slice(0, idx), restore, waiting, ...steps.slice(idx + 1)];
   }
@@ -555,7 +569,13 @@ export async function buildStep(user: string, planId: string, stepId: string, ip
   if (step.status === "submitted" || step.status === "done") throw new ApiError(409, "already_sent", "This step was already sent.");
   if (plan.steps.slice(0, idx).some((s) => s.status !== "done")) throw new ApiError(409, "not_ready", "Finish the previous step first.");
   plan.steps = await buildAt(user, plan.steps, idx, ip);
-  await assertPlanAffordable(user, plan.steps, idx);
+  try {
+    await assertPlanAffordable(user, plan.steps, idx);
+  } catch (err) {
+    // As at createPlan: a swap short of XLM for its own fee, whose copy can't send the user to a swap for it.
+    if (err instanceof ApiError && err.code === "not_enough_xlm_for_fee") throw new ApiError(err.status, err.code, err.message, { ...(err.detail as object), action: plan.kind });
+    throw err;
+  }
   await savePlan(planId, plan.steps);
   return await view(planId, plan.kind, plan.expiresAt, plan.steps);
 }

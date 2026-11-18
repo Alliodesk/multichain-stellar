@@ -345,6 +345,14 @@ Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their es
   assertEquals(await fees.feeCeiling("trust"), 16_500n);
   bids("5000");
   assertEquals(await fees.feeCeiling("trust"), POLICY.userCaps.classic.maxFee);
+  // A swap's route decides its size: a later Soroswap or Aquarius step is advertised at its class's ceiling. Any other
+  // later step is never below its class's measured worst case (half its resource ceiling) with today's bid: a token
+  // transfer restoring a balance inline isn't refused mid-plan.
+  bids("100");
+  assertEquals(await fees.feeCeiling("swap_soroswap"), POLICY.userCaps.swap.maxFee);
+  assertEquals(await fees.feeCeiling("swap_aquarius"), POLICY.userCaps.aquarius.maxFee);
+  assertEquals(await fees.feeCeiling("payment_token"), POLICY.userCaps.token.maxResourceFee / 2n + 100n);
+  assertEquals(await fees.feeCeiling("cctp_burn"), POLICY.userCaps.bridge.maxFee, "its estimate's, capped by its class's");
   // A Disperse batch: at least its share of its class's ceiling by payout count; a full batch's is the whole ceiling.
   bids("100");
   const cap = POLICY.userCaps.disperse.maxFee;
@@ -1035,6 +1043,8 @@ function preamble(contracts: string[]) {
 const STRANGER = "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526";
 let archived: string[] = [];
 registerBuilder("test_archived", () => Promise.reject(new NeedsRestore(preamble(archived))));
+// A step of a real kind (launch_claim; launchpad.ts, whose builder isn't loaded here) whose simulation finds archived data.
+registerBuilder("launch_claim", () => Promise.reject(new NeedsRestore(preamble(archived))));
 
 Deno.test("a simulation that finds archived data puts a user-paid restore step before the step, which waits to be built", async () => {
   const user = USER.publicKey();
@@ -1057,6 +1067,11 @@ Deno.test("a simulation that finds archived data puts a user-paid restore step b
   assertEquals([tx.source, tx.operations[0].type, tx.fee], [user, "restoreFootprint", (100n + withResourceMargin(5_000n)).toString()]);
   assertEquals([waiting.id, waiting.status, waiting.xdr], ["s1", "pending", undefined]);
   assertEquals(plan.fees!.userMax, (BigInt(restore.maxFee!) + BigInt(waiting.maxFee!)).toString());
+
+  // A first step pushed behind the restore was priced as built: it waits held to its class's ceiling, not an estimate.
+  archived = [ROUTER];
+  const claim = await createPlan(user, "test", [{ label: "Claim", spec: { kind: "launch_claim" } }]);
+  assertEquals([claim.steps[1].id, claim.steps[1].stepKind, claim.steps[1].maxFee], ["s1", "launch_claim", String(POLICY.userCaps.launchClaim.maxFee)]);
 
   // Data that isn't the app's own is never restored by a user's step: the step's 409 needs_restore stands.
   archived = [STRANGER];
@@ -1299,7 +1314,7 @@ Deno.test("a later step's advertised ceiling follows today's bid, so a surge doe
   fees.resetInclusionFees();
 });
 
-Deno.test("a later step built above the ceiling the plan advertised is 422 before anything is stored: fee_too_high for the bid, fee_above_ceiling for its own size", async () => {
+Deno.test("a later step built above the ceiling the plan advertised is 422 before anything is stored: fee_too_high for the bid, fee_above_advertised for its own size, both of which may pass later", async () => {
   const user = USER.publicKey();
   registerBuilder("test_later", (u, spec) => {
     const tx = new TransactionBuilder(new Account(u, "22096910953218048"), { fee: "100", networkPassphrase: PASS })
@@ -1312,7 +1327,9 @@ Deno.test("a later step built above the ceiling the plan advertised is 422 befor
   // Today's bid at the inclusion cap: 45,000 of resource fee fits the step's ceiling (50,000), the bid takes it over.
   bids("10000", user);
   horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000" }));
-  for (const [resourceFee, code] of [[45_000, "fee_too_high"], [60_000, "fee_above_ceiling"]] as const) {
+  // Within its class's ceiling, its own size above the advertised one is fee_above_advertised (try again shortly), not
+  // fee_above_ceiling (the class's ceiling, which trying again won't change).
+  for (const [resourceFee, code] of [[45_000, "fee_too_high"], [60_000, "fee_above_advertised"]] as const) {
     const done = { id: "s1", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "done" };
     const later = { id: "s2", label: "Send", spec: { kind: "test_later", resourceFee }, status: "pending", ceiling: "50000" };
     replaceSql(fakeSql((q) => {
@@ -1323,6 +1340,20 @@ Deno.test("a later step built above the ceiling the plan advertised is 422 befor
     const e = await assertRejects(() => buildStep(user, MAX_PLAN, "s2"), ApiError);
     assertEquals([e.status, e.code, e.detail], [422, code, { fee: String(resourceFee + 10_000), max: "50000" }], String(resourceFee));
   }
+  // A later step the account can't pay for is refused with the plan's kind, as at createPlan, so a swap's copy never
+  // sends the user to a swap for its fee.
+  fees.resetInclusionFees();
+  bids("100", user);
+  horizonAccounts.set(user, horizonAccount(user, { xlm: "1.0000000" }));
+  const done = { id: "s1", label: "Enable", spec: { kind: "trust", asset: USDC.classic! }, status: "done" };
+  const later = { id: "s2", label: "Swap", spec: { kind: "test_later", resourceFee: 30_000 }, status: "pending", ceiling: "50000" };
+  replaceSql(fakeSql((q) => {
+    if (q === "select kind, steps, expires_at from lite.plans where id = ? and address = ?") return [{ kind: "swap", steps: [done, later], expires_at: new Date(Date.now() + 600_000) }];
+    if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  const short = await assertRejects(() => buildStep(user, MAX_PLAN, "s2"), ApiError);
+  assertEquals([short.status, short.code, (short.detail as { action?: string }).action], [409, "not_enough_xlm_for_fee", "swap"]);
   fees.resetInclusionFees();
 });
 

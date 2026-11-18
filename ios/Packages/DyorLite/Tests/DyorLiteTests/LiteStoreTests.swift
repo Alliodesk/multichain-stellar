@@ -986,23 +986,33 @@ final class LiteStoreTests: XCTestCase {
 
     // MARK: - Max
 
-    /// Max keeps back what the server counts before anyone signs (plans.ts assertPlanAffordable): each step at its kind's
-    /// ceiling as GET /v1/fees serves it, an Enable step's for each new reserve, and the reserves.
+    /// Max keeps back at least what the server counts before anyone signs (plans.ts assertPlanAffordable), whenever it
+    /// counts it: each step at its kind's pinned class ceiling, the most any step of the kind may declare, an Enable
+    /// step's for each new reserve, and the reserves. The server's figures may rise between the phone's read and the plan;
+    /// the class ceiling can't, so a rise never refuses Max.
     func testMaxOfXLMKeepsTheMinimumBalanceAndWhatTheServerCountsForItsSteps() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         await store.refreshAccount()
         await store.refreshFees()
-        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable. A Soroswap swap: its ceiling as served (0.0750225 XLM).
+        // §4.5: 10,000 XLM, one subentry: 9,998.5 spendable. A Soroswap swap: its class's ceiling (0.124 XLM).
         let spendable: Int64 = 99_985_000_000
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), spendable - 750_225)
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), spendable - 750_225 - 15_150 - 5_000_000,
+        let caps = PinnedContracts.testnet.feePolicy
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap"), spendable - caps.cap(.swap).maxFee)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "swap_soroswap", newReserves: 1), spendable - caps.cap(.swap).maxFee - caps.cap(.classic).maxFee - 5_000_000,
                        "behind an Enable step: its ceiling and its reserve too")
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "swap_soroswap"), 52_300_000, "any other asset: its whole balance")
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), spendable - 750_000,
-                       "a kind with no ceiling served: its estimate, or the default, and half again, as a server before ceilings counted it")
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "launch_buy"), spendable - caps.cap(.launchTrade).maxFee)
         // A dispersal of three batches keeps three full batches' ceilings, which bound each batch, so a list longer than
         // one batch can still use Max.
-        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * 590_000)
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "disperse", transactions: 3), spendable - 3 * caps.cap(.disperse).maxFee)
+        // Fees that rose since the read (every served figure up to its class's ceiling) change nothing: what Max keeps is
+        // never below what the server can count for the step.
+        let before = store.maxAmount(asset: "XLM", stepKind: "payment", newReserves: 1)
+        var raised = try XCTUnwrap(try JSONSerialization.jsonObject(with: FakeLite.fixture("fees")) as? [String: Any])
+        raised["ceilings"] = Dictionary(uniqueKeysWithValues: FeeClass.stepKinds.keys.map { ($0, String(caps.cap(FeeClass.stepKinds[$0]!).maxFee)) })
+        store.adopt(fees: try JSONDecoder().decode(StellarFees.self, from: JSONSerialization.data(withJSONObject: raised)))
+        XCTAssertEqual(store.maxAmount(asset: "XLM", stepKind: "payment", newReserves: 1), before)
+        XCTAssertEqual(spendable - before, caps.cap(.classic).maxFee * 2 + 5_000_000, "a send's and an Enable's class ceilings, at any served fee")
         XCTAssertEqual(store.maxAmount(asset: "USDC", stepKind: "disperse", transactions: 3), 52_300_000, "any other asset: its whole balance")
         XCTAssertNotNil(StellarFeeDefaults.estimate("launch_v2_buy"), "the v2 kinds have defaults too")
     }

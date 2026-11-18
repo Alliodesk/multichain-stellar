@@ -247,16 +247,18 @@ media base, the RPC and explorer links).
   "inclusionFee": { "classic": "100", "soroban": "150" },        // the bid now, per operation
   "estimates": { "payment": "10000", "swap_soroswap": "500000", "launch_create": "2500000", … },
   "estimateBasis": { "swap_soroswap": "history", "launch_create": "default" },
-  "ceilings": { "trust": "15150", "swap_soroswap": "750225", "disperse": "1010000", … }, "updatedAt": "…" }
+  "ceilings": { "trust": "15150", "swap_soroswap": "1240000", "disperse": "590000", … }, "updatedAt": "…" }
 ```
 
 - **Estimates** are, per step kind, the p90 over 7 days of the declared `maxFee`, × 5/4. Without history, the defaults
   apply (`basis: default`, shipped in Swift too). An estimate is never above the policy's `maxFee`.
 - **Ceilings** (*added*) are, per step kind, the most an unbuilt step of that kind may cost now: its estimate and the
-  current inclusion bid, with half again, within its fee class's ceiling; a Disperse batch's is a full batch's, its
-  class's ceiling. A plan advertises a later step at this figure, the build holds it there, and `assertPlanAffordable`
-  counts it; Max keeps it back for each step (and an Enable step's for each trustline the action adds). Absent from
-  servers before it: the phone then takes the estimate and half again.
+  current inclusion bid, with half again, and never less than its class's measured worst case (half its resource
+  ceiling) with the bid; a Soroswap or Aquarius swap's, its class's whole ceiling (its route decides its size); a
+  Disperse batch's, a full batch's, its class's ceiling; never above its fee class's ceiling. A plan advertises a later
+  step at this figure, the build holds it there, and `assertPlanAffordable` counts it. Max keeps back each step's
+  pinned class ceiling instead (and an Enable step's for each trustline the action adds), which no figure here can pass,
+  so a rise between the phone's read and the plan never refuses it.
 - **Step kinds:** `payment`, `payment_token`, `trust`, `activate`, `restore`, `swap_sdex`, `swap_soroswap`,
   `swap_aquarius`, `blend_submit_deposit`, `blend_submit_withdraw`, `launch_create`, `launch_buy`, `launch_sell`,
   `launch_graduate`, `launch_claim`, `token_approve`, `cctp_burn`, `disperse` (one
@@ -383,7 +385,8 @@ display before a step is built.
 step (409 `stale_step`) and carry the user's signature (400 `unsigned`); the server verifies it again. A step flagged
 as DyorHQ's for anything but the setup or a starter swap (an earlier fee rule's `network_fee`) is 409 `stale_step`
 and built again. A user-paid fee above its fee class's ceiling: 422 `fee_too_high`, or 422 `fee_above_ceiling` when the
-step's own resource fee is above it.
+step's own resource fee is above it; a later step's own resource fee above the ceiling its plan advertised, within its
+class's: 422 `fee_above_advertised`.
 
 **`GET /v1/tx/:hash`** → `TxStatus` `{hash, status: "pending" | "success" | "failed", ledger?, error?, returnValue?}`,
 plus *added* `feeCharged` (stroops), `feePayer` (`user | sponsor | external`) and `result: {amountOut}`. `returnValue`
@@ -702,7 +705,8 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 409 `not_enough_xlm_for_reserve` | a new trustline's 0.5 XLM doesn't fit; `op_low_reserve`, `CHANGE_TRUST_LOW_RESERVE` | Not enough XLM for Stellar's minimum balance. |
 | 409 `not_enough_xlm` | amount + fee + reserve > spendable; `op_underfunded` (native) | Not enough XLM. %@ XLM stays in your account. |
 | 422 `fee_too_high` | a fee above its fee class's ceiling, or above the ceiling the plan advertised for the step, because of the bid; or a bid above `maxInclusionPerOp` (`detail: {fee, max}`), before anything is stored or signed | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
-| 422 `fee_above_ceiling` | the step's own resource fee above its fee class's ceiling, or above the ceiling the plan advertised for it (`detail: {fee, max}`): its size, not the network's rate, so trying again won't help | Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent. |
+| 422 `fee_above_ceiling` | the step's own resource fee above its fee class's ceiling (`detail: {fee, max}`): its size, not the network's rate, so trying again won't help | Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent. |
+| 422 `fee_above_advertised` | a later step's own resource fee above the ceiling its plan advertised, within its class's (`detail: {fee, max}`): the call costs more now than when the plan was made, which can pass | Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly. |
 | 429 `sponsor_limit` | a daily, IP or attempt cap on DyorHQ's setup | DyorHQ's free setup is busy today. Try again tomorrow. |
 | 409 `already_set_up` | the account's setup already used | Your account is already set up. |
 | 409 `starter_used` | the account's starter swap already reserved, sent or paid (when a send races its build; the build itself makes the swap the user's); `detail.canPay` whether the account could pay the swap's fee itself | DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
@@ -733,7 +737,7 @@ Every %@ is in the error's `detail`, so a refusal can be worded from the error a
 | `not_enough_xlm` | `minBalance`: what stays in the account (stroops); also `need`, `spendable` |
 | `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops); `action`: the plan's kind, when a plan was refused for its fee |
 | `starter_used`, `starter_unavailable` | `limit`, `kind`; `canPay`: whether the account's XLM covers the swap's fee itself |
-| `fee_too_high`, `fee_above_ceiling` | `fee`: the built fee (stroops); also `max` |
+| `fee_too_high`, `fee_above_ceiling`, `fee_above_advertised` | `fee`: the built fee (stroops); also `max` |
 | `recipient_missing`, `recipient_no_trust`, `trust.missing` | `assetCode`; also `asset` (its id) |
 
 The phone reads them from the error: `LiteAPIError.server(status:code:message:detail:)` carries `detail` as text

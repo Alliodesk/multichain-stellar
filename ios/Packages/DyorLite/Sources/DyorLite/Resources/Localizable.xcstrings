@@ -3826,6 +3826,35 @@
         }
       }
     },
+    "Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly." : {
+      "comment" : "An error: a later step's own network fee came out above the one shown when the action was confirmed, though within what the app allows; it can pass later.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: la comisión de red de este paso es mayor que la que confirmaste. No se envió nada. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : les frais de réseau de cette étape sont plus élevés que ceux que vous avez confirmés. Rien n'a été envoyé. Réessayez dans un instant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: 이 단계의 네트워크 수수료가 확인한 금액보다 높습니다. 아무것도 보내지 않았습니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：此步骤的网络费用高于你确认的金额。未发送任何内容。请稍后再试。"
+          }
+        }
+      }
+    },
     "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent." : {
       "comment" : "An error: the transaction's own resource fee is above what the app allows for its kind of call, so trying again won't help.",
       "localizations" : {

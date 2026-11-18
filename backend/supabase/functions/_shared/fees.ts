@@ -182,13 +182,19 @@ export async function feeEstimates(): Promise<FeeEstimates> {
   return value;
 }
 
+/** The classes whose call's cost swings far past its usual one with what it touches (a route's hops and pools, data it
+ *  must restore inline): a later step of one is advertised at its class's ceiling. */
+const HEAVY_CLASSES: ReadonlySet<string> = new Set(["swap", "aquarius"]);
+
 /** The most an unbuilt step of `kind` may cost, in stroops, as the plan advertises it and the build then holds to
  *  (plans.ts): its estimate and today's inclusion bid together, with half again for headroom, so a later step bid at
- *  today's rate isn't refused after the steps before it went out; a Disperse batch at least its share of its fee
- *  class's ceiling by its payout count (`payouts`; a full batch's share is the whole ceiling, which bounds any batch's
- *  fee); never above its fee class's ceiling. An activation's is the most the sponsor's setup may declare. GET /v1/fees
- *  serves the same figure for every kind (`ceilings`), and Max keeps it back, so what the phone keeps is what
- *  assertPlanAffordable counts. */
+ *  today's rate isn't refused after the steps before it went out, and never less than its class's measured worst case
+ *  (half its resource ceiling, which the rule sets at twice that case) with today's bid, so a call at its worst
+ *  legitimate size isn't refused mid-plan; a swap's (Soroswap, Aquarius) its class's whole ceiling, since its route
+ *  decides its size; a Disperse batch at least its share of its fee class's ceiling by its payout count (`payouts`; a
+ *  full batch's share is the whole ceiling, which bounds any batch's fee); never above its fee class's ceiling. An
+ *  activation's is the most the sponsor's setup may declare. GET /v1/fees serves the same figure for every kind
+ *  (`ceilings`). */
 export async function feeCeiling(kind: StepKind, payouts?: number): Promise<bigint> {
   const policy = env.network.feePolicy;
   if (kind === "activate") return policy.activationMaxFee;
@@ -196,8 +202,11 @@ export async function feeCeiling(kind: StepKind, payouts?: number): Promise<bigi
   // Every kind the server builds has a class (STEP_KIND_CLASSES is exact): one without is a bug, never classed.
   if (!cls) throw new Error(`no fee class for step kind ${kind}`);
   const cap = policy.userCaps[cls].maxFee;
+  if (HEAVY_CLASSES.has(cls)) return cap;
   const bid = await inclusionFee(cls === "classic" ? "classic" : "soroban");
   let ceiling = ((await feeEstimates()).estimates[kind] + bid) * 3n / 2n;
+  const worst = policy.userCaps[cls].maxResourceFee / 2n + bid;
+  if (worst > ceiling) ceiling = worst;
   if (kind === "disperse") {
     const batch = BigInt(env.network.limits.disperseBatch);
     const share = (cap * BigInt(payouts ?? env.network.limits.disperseBatch) + batch - 1n) / batch;

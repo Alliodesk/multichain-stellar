@@ -421,7 +421,8 @@ final class StellarSwapModel {
     }
 
     /// Max (`maxIn`). XLM's is rounded down to six significant digits: a sliver more stays back with the fee, and the
-    /// field reads "9998.43", not seven decimals. Any other asset's stays exact, so all of it can be swapped.
+    /// field reads "9998.37" (for 9,998.376 XLM), not seven decimals. Any other asset's stays exact, so all of it can be
+    /// swapped.
     func applyMax() {
         guard let max = maxIn else { return }
         let amount = isXLM(sell) ? Int64(Amount.roundedDown(BigUInt(max), decimals: tokenIn.decimals)) : max

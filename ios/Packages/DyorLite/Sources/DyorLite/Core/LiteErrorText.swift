@@ -30,8 +30,21 @@ public enum LiteErrorText {
            action.spends.count == 1, let spent = action.spends.first {
             return spent == "XLM" ? tr("Not enough XLM.") : tr("Not enough \(spent).")
         }
+        // A swap short of XLM for its own fee, however the refusal came (Stellar refusing it at the send, or failing it):
+        // the copy can't send the user to a swap for it.
+        if case .swap = action.summary, let code = feeShortage(error), resultCode(code) == notEnoughForFee { return swapFeeShortage }
         return describe(error)
     }
+
+    /// Stellar's result code for a send the network refused or failed, when the error carries one.
+    private static func feeShortage(_ error: Error) -> String? {
+        if case let .failedOnChain(_, _, code?)? = error as? PlanRunner.Failure { return code }
+        if case let .server(_, "tx_rejected", _, detail)? = error as? LiteAPIError { return detail?["code"] }
+        return nil
+    }
+
+    /// A swap short of XLM for its own network fee: never "swap for XLM".
+    private static var swapFeeShortage: String { tr("Not enough XLM for this swap's network fee. Add XLM to your account first.") }
 
     private static func describe(_ error: LiteAPIError) -> String {
         switch error {
@@ -48,12 +61,14 @@ public enum LiteErrorText {
     static func describe(code: String, message: String, detail: [String: String]) -> String {
         switch code {
         // A swap short of XLM for its own fee: the copy can't send the user to a swap for it.
-        case "not_enough_xlm_for_fee": return detail["action"] == "swap" ? tr("Not enough XLM for this swap's network fee. Add XLM to your account first.") : notEnoughForFee
+        case "not_enough_xlm_for_fee": return detail["action"] == "swap" ? swapFeeShortage : notEnoughForFee
         case "not_enough_xlm_for_reserve": return notEnoughForReserve
         case "not_enough_xlm": return notEnoughXLM(detail)
         case "fee_too_high": return feeTooHigh(detail["fee"])
-        // The transaction's own size, not the network's rate: trying again won't help.
+        // The transaction's own size, above its kind's ceiling, not the network's rate: trying again won't help.
         case "fee_above_ceiling": return tr("Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.")
+        // A later step's own cost above the ceiling its plan showed, within its kind's: it can pass later.
+        case "fee_above_advertised": return tr("Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly.")
         case "tx_rejected":
             // Stellar's own result code: the fee and reserve ones have words of their own; any other is the server's.
             return detail["code"].flatMap(resultCode) ?? message

@@ -621,6 +621,9 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("fee_above_ceiling", ["fee": "40000100", "max": "1010000"], status: 422),
                        "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.",
                        "its own size, not the network's rate: no try again")
+        XCTAssertEqual(copy("fee_above_advertised", ["fee": "60000", "max": "50000"], status: 422),
+                       "Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly.",
+                       "above the ceiling its plan showed, within its kind's: it can pass later")
         XCTAssertEqual(copy("sponsor_limit", status: 429), "DyorHQ's free setup is busy today. Try again tomorrow.")
         XCTAssertEqual(copy("already_set_up"), "Your account is already set up.")
         XCTAssertEqual(copy("unsupported_asset", status: 400), "DyorHQ doesn't support that token on Stellar.")
@@ -688,6 +691,17 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Send", hash: "h", error: "op_low_reserve"), for: action(spending: ["USDC"])),
                        "Not enough XLM for Stellar's minimum balance.", "the reserve is always XLM")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.transport("x"), for: action(spending: ["XLM"])), "No connection. Check your network and try again.")
+
+        // A swap short of XLM for its own fee, refused at the send or failed by the network: never sent to a swap for it.
+        let swap = PreparedAction(plan: plan, limits: [:], title: "Swap", titles: [:], section: .spot, reference: nil, fees: fees,
+                                  summary: .swap(amountIn: 1, sell: "USDC", buy: "XLM", quotedOut: 1), spends: ["USDC"])
+        let swapShort = "Not enough XLM for this swap's network fee. Add XLM to your account first."
+        for code in ["tx_insufficient_fee", "tx_insufficient_balance"] {
+            XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "tx_rejected", message: "x", detail: ["code": code]), for: swap), swapShort, code)
+            XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Swap", hash: "h", error: code), for: swap), swapShort, code)
+            XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Send", hash: "h", error: code), for: action(spending: ["XLM"])),
+                           "Not enough XLM for the network fee. Swap some of what you hold for XLM first.", "\(code): any other action")
+        }
     }
 
     /// StellarKit refuses a fee above the pinned caps with its own English and no fee; §4.6 words every such refusal as a
