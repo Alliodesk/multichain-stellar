@@ -14,7 +14,12 @@
 //   ceiling resource fee = max(2 × p90 of the history, 2 × the worst legitimate case), rounded up to the next 10,000,
 //   where the worst legitimate case is the largest simulated case or the largest counted transaction of the class
 //   that restored archived data inline (a call that touches an archived balance restores it in the same transaction);
-//   ceiling fee = that + 10,000 (one operation's inclusion cap); classic: resource 0, fee 20,000 (two operations).
+//   ceiling fee = that + one operation's inclusion cap; classic: resource 0, fee two operations' inclusion cap. The
+//   inclusion cap is the one being set: 50 × the largest getFeeStats p99 sampled when --feestats ran, else the
+//   network's maxInclusionPerOp in networks.ts (10,000 on testnet), and the run says which.
+// Only successful transactions count. A case in the simulations file may be a simulation or a recorded transaction
+// (with its hash): each class's deciding history case is printed with its hash, resource fee and date, to record there,
+// and a case dated before the protocol's activation is marked a dated exception.
 // It prints a table, a ready-to-paste caps object, every transaction of a token-touching class that restored an
 // archived entry inline (archived entries in its footprint, or restored entries in its meta), Disperse's batches by
 // payout count, and with --feestats N, getFeeStats sampled N times (the inclusion p90 and p99).
@@ -67,16 +72,15 @@ const ROOT = new URL("../../", import.meta.url).pathname;
 const USAGE =
   "usage: measure-fees.ts [--network testnet|mainnet] [--json out.json] [--feestats N] [--feestats-interval S] [--sponsor G…] [--sims file] [--sample N] [--minutes M] [--min-protocol P]";
 
-/** One operation's inclusion cap, and the rounding step, in stroops. */
+/** The rounding step of a resource ceiling, in stroops. */
 const STEP = 10_000n;
-/** classic's fixed ceiling: two operations at the inclusion cap. */
-const CLASSIC_CAP: FeeCap = { maxFee: 20_000n, maxResourceFee: 0n };
 /** The most user accounts whose Horizon history is read, and the most of the sponsor's transactions paged. */
 const MAX_USERS = 300;
 const MAX_SPONSOR_TXS = 5_000;
 /** Classes whose call moves a token: an archived balance it touches is restored inline, in the same transaction. */
 const TOKEN_TOUCHING: ReadonlySet<FeeClass> = new Set([
-  "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate", "launchClaim", "disperse", "bridge",
+  "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate", "launchHarvest", "launchClaim",
+  "disperse", "bridge",
 ]);
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 /** Blend's request types the verifiers take: Supply and Withdraw (verify.ts BLEND_SUPPLY, BLEND_WITHDRAW). */
@@ -889,6 +893,9 @@ interface SimCase {
   label: string;
   resourceFee: bigint;
   date: string;
+  /** A recorded transaction's hash: a history case kept here (one that decided a class, or fell out of the RPC's
+   *  window); absent for a simulation. */
+  hash?: string;
 }
 
 function readSims(path: string): { measured: string; source: string; cases: SimCase[] } {
@@ -904,7 +911,8 @@ function readSims(path: string): { measured: string; source: string; cases: SimC
     if (!FEE_CLASSES.includes(cls)) throw new Error(`${path}: case ${i} has no fee class`);
     if (c.class && c.class !== cls) throw new Error(`${path}: case ${i} (${c.label}) says ${c.class}, but its kind ${c.kind} is ${cls}`);
     if (!/^\d+$/.test(String(c.resourceFee))) throw new Error(`${path}: case ${i}'s resourceFee is not a whole number of stroops`);
-    return { class: cls, kind: c.kind, label: String(c.label), resourceFee: BigInt(c.resourceFee), date: String(c.date) };
+    if (c.hash !== undefined && !/^[0-9a-f]{64}$/.test(String(c.hash))) throw new Error(`${path}: case ${i}'s hash is not a transaction hash`);
+    return { class: cls, kind: c.kind, label: String(c.label), resourceFee: BigInt(c.resourceFee), date: String(c.date), ...(c.hash ? { hash: String(c.hash) } : {}) };
   });
   return { measured: String(raw.measured), source: String(raw.source), cases };
 }
@@ -941,7 +949,7 @@ interface ClassResult {
   current: FeeCap;
 }
 
-function resultsOf(counted: Row[], sims: SimCase[]): ClassResult[] {
+function resultsOf(counted: Row[], sims: SimCase[], inclusion: bigint): ClassResult[] {
   return FEE_CLASSES.map((cls) => {
     const mine = counted.filter((r) => r.cls === cls);
     const fees = mine.map((r) => BigInt(r.resourceFee ?? "0")).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -961,13 +969,13 @@ function resultsOf(counted: Row[], sims: SimCase[]): ClassResult[] {
     let cap: FeeCap | null = null;
     let decidedBy: ClassResult["decidedBy"] = "no data";
     if (cls === "classic") {
-      cap = CLASSIC_CAP;
+      cap = { maxFee: 2n * inclusion, maxResourceFee: 0n };
       decidedBy = "fixed rule";
     } else if (historyTerm !== null || simTerm !== null || restoreTerm !== null) {
       const terms = [historyTerm, simTerm, restoreTerm].filter((t): t is bigint => t !== null);
       const top = maxOf(terms);
       const resource = roundUp(top);
-      cap = { maxResourceFee: resource, maxFee: resource + STEP };
+      cap = { maxResourceFee: resource, maxFee: resource + inclusion };
       const deciding = [historyTerm === top ? "history" : null, simTerm === top ? "simulation" : null, restoreTerm === top ? "inline restore" : null]
         .filter((t) => t !== null);
       decidedBy = deciding.length > 1 ? "both" : deciding[0] as ClassResult["decidedBy"];
@@ -1007,8 +1015,16 @@ const [horizonStats, expertStats, thirdParty] = await Promise.all([
 const feeSamples = await feeStatsRun;
 
 const all = [...rows.values()].filter((r) => r.ledger >= activation.ledger);
-const counted = all.filter((r) => r.cls !== null);
-const results = resultsOf(counted, sims.cases);
+// Successful transactions only: a failed one's declared fee says nothing of what a legitimate call needs.
+const failed = all.filter((r) => r.cls !== null && r.successful !== true);
+const counted = all.filter((r) => r.cls !== null && r.successful === true);
+// The inclusion cap being set: 50 × the largest p99 sampled, or the network's own when getFeeStats wasn't sampled.
+const sampledP99 = feeSamples.flatMap((s) => [s.soroban?.p99, s.classic?.p99]).filter((v): v is string => /^\d+$/.test(String(v))).map(BigInt);
+const INCLUSION = sampledP99.length ? 50n * maxOf(sampledP99) : NETWORK.feePolicy.maxInclusionPerOp;
+const INCLUSION_FROM = sampledP99.length ? `50 × the largest getFeeStats p99 sampled (${fmt(maxOf(sampledP99))})` : `networks.ts maxInclusionPerOp (no --feestats)`;
+const results = resultsOf(counted, sims.cases, INCLUSION);
+/** Whether a case predates the protocol's activation: kept as a dated exception until it is re-measured. */
+const dated = (s: SimCase) => s.date < activation.closedAt.slice(0, 10);
 const byClass = new Map(results.map((r) => [r.cls, r]));
 
 // ---------------------------------------------------------------- report
@@ -1020,7 +1036,8 @@ say();
 say(`- Protocol ${MIN_PROTOCOL} active from ledger **${activation.ledger}** (closed ${activation.closedAt})${activation.exact ? "" : ", at or before Horizon's oldest ledger"}; Horizon's latest ledger ${latest}. Only transactions since then count.`);
 say(`- Roles: contractAllowlist of deployments ${DEPLOYMENTS_USED.join(", ") || "none"}, merged.${DEPLOYMENTS_SKIPPED.length ? ` Skipped: ${DEPLOYMENTS_SKIPPED.join("; ")}.` : ""}`);
 say(`- RPC window: ledgers ${thirdParty.window.from} → ${thirdParty.window.to}. Simulations: ${SIMS_FILE.replace(ROOT, "")} (${sims.cases.length} cases, measured ${sims.measured}).`);
-say(`- Transactions decoded: ${all.length} (${all.filter((r) => r.own).length} DyorHQ's own); counted in a class: ${counted.length}; not taken by the call table: ${all.length - counted.length}; decode failures: ${decodeFailures}.`);
+say(`- Transactions decoded: ${all.length} (${all.filter((r) => r.own).length} DyorHQ's own); counted in a class: ${counted.length} successful (${failed.length} failed, not counted); not taken by the call table: ${all.length - counted.length - failed.length}; decode failures: ${decodeFailures}.`);
+say(`- Inclusion cap: **${fmt(INCLUSION)}** per operation, from ${INCLUSION_FROM}: each ceiling's fee is its resource ceiling plus it, and classic's is two operations at it.`);
 say();
 say("| source | read | kept |  |");
 say("|---|---:|---:|---|");
@@ -1030,12 +1047,12 @@ for (const s of thirdParty.stats) {
   say(`| ${s.name} | ${s.fetched} | ${s.kept} | ${extra.join(" · ")} |`);
 }
 say();
-say("Resource fees in stroops (declared sorobanData.resourceFee). Rule: resource = max(2 × p90, 2 × the largest simulated case, 2 × the largest inline restore), rounded up to the next 10,000; fee = resource + 10,000.");
+say(`Resource fees in stroops (declared sorobanData.resourceFee). Rule: resource = max(2 × p90, 2 × the largest simulated or recorded case, 2 × the largest inline restore), rounded up to the next 10,000; fee = resource + ${fmt(INCLUSION)}.`);
 say();
 say("| class | n (own) | dates | p90 (own p90) | max | largest simulated | 2 × p90 | 2 × simulated | 2 × inline restore | ceiling resource / fee | decided by | networks.ts now |");
 say("|---|---:|---|---:|---:|---|---:|---:|---:|---:|---|---:|");
 for (const r of results) {
-  const sim = r.sim ? `${fmt(r.sim.resourceFee)} (${r.sim.label}, ${r.sim.date})` : "–";
+  const sim = r.sim ? `${fmt(r.sim.resourceFee)} (${r.sim.label}, ${r.sim.date}${r.sim.hash ? `, ${r.sim.hash}` : ""}${dated(r.sim) ? ", dated exception: before the protocol" : ""})` : "–";
   const cap = r.cap ? `${fmt(r.cap.maxResourceFee)} / ${fmt(r.cap.maxFee)}` : "no data";
   const p90 = r.cls === "classic" ? "–" : `${fmt(r.p90)}${r.nOwn && r.nOwn !== r.n ? ` (${fmt(r.ownP90)})` : ""}`;
   say(`| ${r.cls} | ${r.n} (${r.nOwn}) | ${day(r.from)} → ${day(r.to)} | ${p90} | ${r.cls === "classic" ? "–" : fmt(r.max)} | ${sim} | ${fmt(r.historyTerm)} | ${fmt(r.simTerm)} | ${fmt(r.restoreTerm)} | ${cap} | ${r.decidedBy} | ${fmt(r.current.maxResourceFee)} / ${fmt(r.current.maxFee)} |`);
@@ -1051,7 +1068,7 @@ for (const r of results) {
     : !r.cap
     ? "not measured (no history, no simulation): networks.ts's current value kept"
     : r.decidedBy === "simulation"
-    ? `2 × simulated ${fmt(r.sim!.resourceFee)} (${r.sim!.label})`
+    ? `2 × ${r.sim!.hash ? "recorded" : "simulated"} ${fmt(r.sim!.resourceFee)} (${r.sim!.label}${dated(r.sim!) ? `, ${r.sim!.date}: a dated exception` : ""})`
     : r.decidedBy === "inline restore"
     ? `2 × a transaction that restored archived data inline, ${fmt(r.restore!.fee)} (${r.restore!.hash})`
     : `2 × p90 ${fmt(r.p90)} (n ${r.n}, ${day(r.from)} → ${day(r.to)})`;
@@ -1059,6 +1076,20 @@ for (const r of results) {
 }
 say("};");
 say("```");
+
+// The history cases that decide a class: recorded in the simulations file, with their hash, so the next run keeps
+// them when they fall out of the RPC's window.
+const deciding = results.flatMap((r) => {
+  const row = r.decidedBy === "inline restore" || r.decidedBy === "both" && r.restoreTerm === r.historyTerm
+    ? counted.find((x) => x.hash === r.restore?.hash)
+    : r.decidedBy === "history" ? counted.find((x) => x.cls === r.cls && BigInt(x.resourceFee ?? "0") === r.p90) : undefined;
+  return row ? [{ class: r.cls, label: `${r.decidedBy === "history" ? "the p90 transaction" : "a transaction that restored archived data inline"} (${row.source}${row.own ? ", DyorHQ's" : ""})`, resourceFee: String(row.resourceFee), date: day(row.date), hash: row.hash }] : [];
+});
+say();
+say("## Deciding history cases (to record in the simulations file)");
+say();
+if (!deciding.length) say("None: every class is decided by a simulation or the fixed rule.");
+else for (const d of deciding) say(`    ${JSON.stringify(d)},`);
 
 // Inline restores.
 const restoring = counted.filter((r) => r.cls && TOKEN_TOUCHING.has(r.cls) && (r.archivedEntries > 0 || (r.restoredInMeta ?? 0) > 0))

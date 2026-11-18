@@ -143,11 +143,11 @@ export interface FeeCap {
 }
 
 /** Testnet's ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"):
- *  the resource fee at max(2 × the p90 of the declared resource fee since protocol 30, 2 × the worst legitimate case),
- *  rounded up to the next 10,000, where the worst legitimate case is the largest simulated case or the largest counted
- *  transaction of the class that restored archived data inline; the fee at that plus one operation's inclusion cap.
- *  Measured 2026-11-17 on testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed
- *  to the owner. */
+ *  the resource fee at max(2 × the p90 of the declared resource fee of successful transactions since protocol 30,
+ *  2 × the worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest
+ *  simulated or recorded case or the largest counted transaction of the class that restored archived data inline; the
+ *  fee at that plus one operation's inclusion cap (maxInclusionPerOp, 50 × the sampled p99). Measured 2026-11-18 on
+ *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed to the owner. */
 const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // Two operations at the inclusion cap.
   classic: { maxFee: 20_000n, maxResourceFee: 0n },
@@ -155,10 +155,10 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   token: { maxFee: 1_820_000n, maxResourceFee: 1_810_000n },
   // 2 × a swap that restored four archived entries inline: 612,410 (third party, 2026-11). The p90 is 222,893.
   swap: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
-  // 2 × p90 664,052 (n 30, third parties; Aquarius isn't routed on testnet, so nothing is simulated).
-  aquarius: { maxFee: 1_340_000n, maxResourceFee: 1_330_000n },
-  // 2 × a first deposit, 719,342 (simulated and the p90 alike).
-  earnDeposit: { maxFee: 1_450_000n, maxResourceFee: 1_440_000n },
+  // 2 × p90 1,772,702 (n 32, third parties, 2026-11-18; Aquarius isn't routed on testnet, so nothing is simulated).
+  aquarius: { maxFee: 3_560_000n, maxResourceFee: 3_550_000n },
+  // 2 × p90 724,580 (n 18; a first deposit simulated 719,342).
+  earnDeposit: { maxFee: 1_460_000n, maxResourceFee: 1_450_000n },
   // 2 × a withdrawal, 70,157 (simulated and the p90 alike).
   earnWithdraw: { maxFee: 160_000n, maxResourceFee: 150_000n },
   // 2 × a launch, 2,491,277 (simulated).
@@ -172,8 +172,9 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // 2 × p90 121,918 (n 12).
   launchClaim: { maxFee: 260_000n, maxResourceFee: 250_000n },
   // 2 × p90 288,202 (n 19): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
-  // (C…) that restores or creates its balance costs about 127,000 more (simulated), so a batch with three or more is
-  // refused before signing (fee_above_ceiling): the exception the owner decides (smaller batches, or a higher ceiling).
+  // (C…) that restores or creates its balance costs about 146,000 more (simulated): two such payouts sit within about
+  // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling): the exception
+  // the owner decides (smaller batches, or a higher ceiling).
   disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
   // 2 × a CCTP burn that restored the messenger's entry inline: 157,582 (DyorHQ's, 2026-11).
   bridge: { maxFee: 330_000n, maxResourceFee: 320_000n },

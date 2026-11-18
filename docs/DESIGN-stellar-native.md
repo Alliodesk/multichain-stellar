@@ -155,35 +155,37 @@ refuse above them, and the server refuses to build above any (422 `fee_too_high`
 the transaction's own size), before anyone signs.
 
 **One rule for every row** (`backend/scripts/measure-fees.ts`, which re-measures mainnet the same way before release):
-the resource fee is max(2 × the p90 of the declared resource fee since protocol 30, 2 × the worst legitimate case),
-rounded up to the next 10,000, where the worst legitimate case is the largest simulated case
-(`backend/scripts/fee-simulations.testnet.json`) or the largest counted transaction of the class that restored
-archived data inline (a call that touches an archived balance restores it in the same transaction). The fee is that
-plus one operation's inclusion cap (10,000). The history counts DyorHQ's own transactions and other users' of the same
-contracts, classed exactly as the verifiers class them; protocol 30 is active on testnet from ledger 5,540,313
-(2026-11-03).
+the resource fee is max(2 × the p90 of the declared resource fee of successful transactions since protocol 30, 2 × the
+worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest simulated or
+recorded case (`backend/scripts/fee-simulations.testnet.json`, which keeps each deciding history case with its hash) or
+the largest counted transaction of the class that restored archived data inline (a call that touches an archived
+balance restores it in the same transaction). The fee is that plus one operation's inclusion cap, the one being set
+(50 × the sampled p99: 10,000). The history counts DyorHQ's own transactions and other users' of the same contracts,
+classed exactly as the verifiers class them; protocol 30 is active on testnet from ledger 5,540,313 (2026-11-03).
+Measured 2026-11-18.
 
 | Class | What it calls | n (DyorHQ's) | p90 | Worst legitimate case | Ceiling: resource / fee | Set by |
 |---|---|---:|---:|---|---|---|
 | classic | no contract | 120 (120) | – | – | 0 / 20,000 | fixed: two operations at the inclusion cap |
-| token | a token's transfer or approve | 162 (4) | 10,821 | a transfer restoring an archived balance, 904,620 (recorded) | 1,810,000 / 1,820,000 | the restore |
-| swap | the Soroswap router's swap | 208 (11) | 222,893 | a swap restoring four archived entries inline, 612,410 | 1,230,000 / 1,240,000 | the inline restore |
-| aquarius | the Aquarius router's swap | 30 (0) | 664,052 | none simulated (not routed on testnet) | 1,330,000 / 1,340,000 | the p90 |
-| earnDeposit | Blend's submit with a deposit | 15 (9) | 719,342 | a first deposit, 719,342 | 1,440,000 / 1,450,000 | both |
-| earnWithdraw | Blend's submit of withdrawals | 14 (8) | 70,157 | a withdrawal, 70,157 | 150,000 / 160,000 | both |
-| launchCreate | a launch (v1, v2) | 14 (14) | 2,349,626 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
-| launchTrade | a buy, sale or refund | 34 (34) | 336,291 | a buy, 451,607 | 910,000 / 920,000 | the simulation |
-| launchGraduate | a graduation | 22 (22) | 2,586,198 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
-| launchHarvest | the lp-locker's harvest | 5 (5) | 542,903 | – | 1,090,000 / 1,100,000 | the p90 |
-| launchClaim | claims, rescues, a recipient change | 12 (12) | 121,918 | marking a graduation delayed, 60,161 | 250,000 / 260,000 | the p90 |
+| token | a token's transfer or approve | 155 (5) | 10,821 | a transfer restoring an archived balance, 904,620 (recorded 2026-10-15, before protocol 30: a dated exception); under protocol 30 an XLM transfer restoring a contract's archived balance simulates at 206,758 | 1,810,000 / 1,820,000 | the dated exception |
+| swap | the Soroswap router's swap | 221 (17) | 222,893 | a swap restoring four archived entries inline, 612,410 (recorded) | 1,230,000 / 1,240,000 | the inline restore |
+| aquarius | the Aquarius router's swap | 32 (0) | 1,772,702 | none simulated (not routed on testnet) | 3,550,000 / 3,560,000 | the p90 |
+| earnDeposit | Blend's submit with a deposit | 18 (11) | 724,580 | a first deposit, 719,342 | 1,450,000 / 1,460,000 | the p90 |
+| earnWithdraw | Blend's submit of withdrawals | 14 (10) | 70,157 | a withdrawal, 70,157 | 150,000 / 160,000 | both |
+| launchCreate | a launch (v1, v2) | 21 (21) | 2,222,117 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
+| launchTrade | a buy, sale or refund | 52 (52) | 336,291 | a buy, 451,607 | 910,000 / 920,000 | the simulation |
+| launchGraduate | a graduation | 26 (26) | 2,639,412 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
+| launchHarvest | the lp-locker's harvest | 7 (7) | 542,903 | a harvest restoring archived data inline, 542,903 | 1,090,000 / 1,100,000 | both |
+| launchClaim | claims, rescues, a recipient change | 21 (21) | 121,918 | marking a graduation delayed, 60,161 | 250,000 / 260,000 | the p90 |
 | disperse | Disperse | 19 (19) | 288,202 | – | 580,000 / 590,000 | the p90 (see the exception) |
-| bridge | CCTP's burn | 67 (4) | 34,133 | a burn restoring the messenger's entry inline, 157,582 | 320,000 / 330,000 | the inline restore |
+| bridge | CCTP's burn | 69 (5) | 35,487 | a burn restoring the messenger's entry inline, 157,582 (recorded) | 320,000 / 330,000 | the inline restore |
 | restore | restoreFootprint | 0 | – | – | 1,000,000 / 1,010,000 | not measured: the earlier value kept |
 
 - **The exception, Disperse to contracts:** DyorHQ's batches so far pay accounts (G…), whose balances can't be
-  archived. A payout to a contract (C…) that restores or creates its balance costs about 127,000 more (simulated
-  2026-11-17 against the testnet-qa Disperse: one archived recipient 419,982 declared, seven 1,298,164). A batch with
-  three or more such payouts is above the ceiling and refused before signing (`fee_above_ceiling`). The owner decides:
+  archived. A payout to a contract (C…) that restores or creates its balance costs about 146,000 more (simulated
+  2026-11-17 against the testnet-qa Disperse: one archived recipient 419,982 declared, seven 1,298,164). Two such
+  payouts sit within about 2.4% of the ceiling; a batch with three or more is above it and refused before signing
+  (`fee_above_ceiling`). The owner decides:
   smaller batches for contract recipients, or a higher ceiling (which also needs a higher `planMaxFee`).
 - **Inclusion:** getFeeStats sampled over time (60 samples every 60 s, then 10 every 30 s): Soroban and classic p90 100,
   p99 200. `maxInclusionPerOp` 10,000 (50 × p99). The server bids the network's p90, never capped below it, and
