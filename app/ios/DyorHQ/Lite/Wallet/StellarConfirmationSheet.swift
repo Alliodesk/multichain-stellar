@@ -270,9 +270,10 @@ struct StellarConfirmationSheet<Details: View>: View {
         }
     }
 
-    /// Each archived entry the plan brings back first, paid by the user like any other step (§4.9).
+    /// Each archived entry the plan brings back first, paid by the user like any other step (§4.9), whatever the step's
+    /// label says (`restores`).
     @ViewBuilder private func restoreSection(_ action: PreparedAction) -> some View {
-        let restores = action.plan.steps.filter { Self.kind(of: $0) == "restore" }
+        let restores = action.plan.steps.filter(Self.restores)
         if !restores.isEmpty {
             Section {
                 ForEach(restores) { step in
@@ -386,9 +387,6 @@ struct StellarConfirmationSheet<Details: View>: View {
         store?.fees.flatMap { Int64($0.baseReserve) } ?? store?.account?.xlm.flatMap { Int64($0.baseReserve) }
     }
 
-    /// What a step does: its fee kind, or its intent's kind.
-    static func kind(of step: PlanStep) -> String? { step.stepKind ?? step.intent?.kind }
-
     /// What a built step's transaction itself does that the review names: the trustlines its changeTrust operations add or
     /// keep (CODE:ISSUER, each once; a limit of 0 removes one and enables nothing), and whether it restores archived data.
     struct Built: Equatable {
@@ -447,6 +445,14 @@ struct StellarConfirmationSheet<Details: View>: View {
             }
         }
         return rows
+    }
+
+    /// Whether a step brings back archived data: its transaction restores, or its intent is a restore or lists the
+    /// operation, or, with no intent yet, its label says so.
+    static func restores(_ step: PlanStep) -> Bool {
+        if built(step)?.restores == true { return true }
+        guard let intent = step.intent else { return step.stepKind == "restore" }
+        return intent.kind == "restore" || (intent.ops ?? []).contains("restoreFootprint")
     }
 
     /// The code of the asset an Enable step with nothing to read enables, as its intent or its label names it.

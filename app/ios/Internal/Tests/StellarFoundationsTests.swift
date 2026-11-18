@@ -137,6 +137,19 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertEqual(codes([try reviewStep("s1", label: "swap_soroswap", intent: "swap"), try reviewStep("s2", label: nil)]), [])
     }
 
+    /// A transaction that restores archived data (the verifier vectors' "restore outside its own intent").
+    private static let restoreXDR = "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAw7QAAAAAAAAAKgAAAAEAAAAAAAAAAAAAAABrSdMsAAAAAAAAAAEAAAAAAAAAGgAAAAAAAAABAAAAAAAAAAAAAAABAAAABgAAAAHyPu5NZdnD/NQ5xCYIUt23WLZG9ttw8c+qvuIvGEGULgAAABQAAAABAAAAAAAAAAAAAAAAAAAAAAAAw1AAAAAA"
+
+    func testTheReviewSaysWhatARestoreStepDoesWhateverItsLabel() throws {
+        typealias Review = StellarConfirmationSheet<EmptyView>
+        XCTAssertTrue(Review.restores(try reviewStep("s1", label: "payment", intent: "restore")), "its intent")
+        XCTAssertTrue(Review.restores(try reviewStep("s1", label: "payment", intent: "payment", ops: ["restoreFootprint"])), "its intent's operations")
+        XCTAssertTrue(Review.restores(try reviewStep("s1", label: "payment", intent: "payment", xdr: Self.restoreXDR)), "its transaction")
+        XCTAssertTrue(Review.restores(try reviewStep("s1", label: "restore")), "a step with no intent yet, by its label")
+        XCTAssertFalse(Review.restores(try reviewStep("s1", label: "restore", intent: "payment")), "once there is an intent, not the label alone")
+        XCTAssertFalse(Review.restores(try reviewStep("s1", label: "trust", intent: "trust", xdr: Self.trustXDR)))
+    }
+
     /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
     private static var removeTrustXDR: String {
         var bytes = [UInt8](Data(base64Encoded: trustXDR) ?? Data())
