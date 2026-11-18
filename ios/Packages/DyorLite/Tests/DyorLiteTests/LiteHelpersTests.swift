@@ -515,6 +515,13 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(approve), bindings: send, user: user, pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "an approve is refused", reason: PlanBindings.notThisAction))
         }
+        // The transfer made twice, in two steps: each bound call is made once, so the second is refused.
+        let again = transfer.replacingOccurrences(of: #""id":"SAC transfer ok""#, with: #""id":"again""#)
+            .replacingOccurrences(of: #""label":"SAC transfer ok""#, with: #""label":"again""#)
+        XCTAssertNotEqual(again, transfer)
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan("\(transfer),\(again)"), bindings: send, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "again", reason: PlanBindings.notThisAction))
+        }
     }
 
     /// What a send's steps may be, from what is sent and where (plans.ts `stepKindOf`): a classic asset to an account is
