@@ -155,23 +155,29 @@ const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   token: { maxFee: 1_820_000n, maxResourceFee: 1_810_000n },
   // 2 × a swap that restored four archived entries inline: 612,410 (third party, 2026-11). The p90 is 222,893.
   swap: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
-  // 2 × p90 1,772,702 (n 32, third parties, 2026-11-18; Aquarius isn't routed on testnet, so nothing is simulated).
-  aquarius: { maxFee: 3_560_000n, maxResourceFee: 3_550_000n },
-  // 2 × p90 724,580 (n 18; a first deposit simulated 719,342).
-  earnDeposit: { maxFee: 1_460_000n, maxResourceFee: 1_450_000n },
-  // 2 × a withdrawal, 70,157 (simulated and the p90 alike).
-  earnWithdraw: { maxFee: 160_000n, maxResourceFee: 150_000n },
+  // 2 × p90 54,038 (n 2, 2026-11-17): only swaps along a route both verifiers take (routeListed) count; a third
+  // party's chain through unlisted tokens decides nothing. Too few to be sure (Aquarius isn't routed on testnet, and no
+  // swap that restored archived pool data inline is measured): an Aquarius swap that has to restore data is refused
+  // until one is.
+  aquarius: { maxFee: 120_000n, maxResourceFee: 110_000n },
+  // 2 × p90 729,815 (n 17; a first deposit simulated 719,342).
+  earnDeposit: { maxFee: 1_470_000n, maxResourceFee: 1_460_000n },
+  // 2 × a withdrawal from a position archived two weeks, 936,867 (simulated 2026-11-18): restored inline and bumped to
+  // 120 days by Blend. A fresh withdrawal is 70,157; Blend's smallest bump (about 23 days, at 97 days left) 224,067.
+  earnWithdraw: { maxFee: 1_890_000n, maxResourceFee: 1_880_000n },
   // 2 × a launch, 2,491,277 (simulated).
   launchCreate: { maxFee: 5_000_000n, maxResourceFee: 4_990_000n },
-  // 2 × a buy, 451,607 (simulated); refunds and sales are below it.
-  launchTrade: { maxFee: 920_000n, maxResourceFee: 910_000n },
+  // 2 × a sale on a launch whose data is all archived, 2,387,829 (simulated 2026-11-18): seven entries restored inline,
+  // one created; a buy there is the same. On fresh state a buy is 451,607.
+  launchTrade: { maxFee: 4_790_000n, maxResourceFee: 4_780_000n },
   // 2 × a graduation, 2,730,292 (simulated).
   launchGraduate: { maxFee: 5_480_000n, maxResourceFee: 5_470_000n },
   // 2 × p90 542,903 (n 5, lp-locker harvests): a pool fee collection, apart from the graduations it was classed with.
   launchHarvest: { maxFee: 1_100_000n, maxResourceFee: 1_090_000n },
-  // 2 × p90 121,918 (n 12).
-  launchClaim: { maxFee: 260_000n, maxResourceFee: 250_000n },
-  // 2 × p90 288,202 (n 19): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
+  // 2 × a fee recipient change on a launch with 0.37 days left on its entries, 1,640,277 (simulated 2026-11-18):
+  // bumped to 30 days, CreatorOwed created. Claiming its fees there is 1,520,953; on fresh state the p90 is 121,918.
+  launchClaim: { maxFee: 3_300_000n, maxResourceFee: 3_290_000n },
+  // 2 × p90 288,236 (n 25): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
   // (C…) that restores or creates its balance costs about 146,000 more (simulated): two such payouts sit within about
   // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling): the exception
   // the owner decides (smaller batches, or a higher ceiling).

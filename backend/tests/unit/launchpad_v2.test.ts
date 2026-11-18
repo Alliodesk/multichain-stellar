@@ -1414,15 +1414,20 @@ Deno.test("plans.ts builds every v2 step through the verifier: each one built, w
     assertEquals([s.status, s.stepKind, s.feePayer], ["built", spec.kind, "user"], name);
     assert(estimates[spec.kind] > 0n, `${name}: ${spec.kind} has a fee estimate`);
   }
-  // Unbuilt, a v2 step is priced at its own kind's ceiling (its estimate and today's bid, 100, and half again), under the
-  // kind it is built as.
+  // Unbuilt, a v2 step is priced at its own kind's ceiling (fees.ts feeCeiling: its estimate and today's bid, 100, with
+  // half again, never below its class's measured worst case with the bid, within its class's ceiling), under the kind
+  // it is built as.
   reset(GRADUATED(nowS() - 3_601, 99_000n));
   const plan = await v2.buildLaunchV2(ME, { action: "recipient_transfer", token: TOKEN, to: NEXT });
   assertEquals(plan.steps.map((s) => [s.status, s.stepKind]), [["built", v2.LAUNCH_V2_STEPS.harvest], ["pending", v2.LAUNCH_V2_STEPS.recipient_transfer]]);
-  // Its estimate and the bid with half again (750,150) is above its class's ceiling (a claim's), which bounds it.
-  const ceiling = (estimates[v2.LAUNCH_V2_STEPS.recipient_transfer] + 100n) * 3n / 2n;
-  const cap = TESTNET.feePolicy.userCaps.launchClaim.maxFee;
-  assertEquals(plan.steps[1].maxFee, (ceiling < cap ? ceiling : cap).toString());
+  // A claim's worst case (an aged launch's entries bumped, half its resource ceiling) with the bid is above the estimate
+  // with half again (750,150), and decides.
+  const advertised = (estimates[v2.LAUNCH_V2_STEPS.recipient_transfer] + 100n) * 3n / 2n;
+  const cap = TESTNET.feePolicy.userCaps.launchClaim;
+  const worst = cap.maxResourceFee / 2n + 100n;
+  const ceiling = advertised > worst ? advertised : worst;
+  assertEquals(plan.steps[1].maxFee, (ceiling < cap.maxFee ? ceiling : cap.maxFee).toString());
+  assertEquals(plan.steps[1].maxFee, "1645100");
 });
 
 Deno.test("plans.ts hands out no v2 step its verifier refuses: 500 self_check_failed", async () => {

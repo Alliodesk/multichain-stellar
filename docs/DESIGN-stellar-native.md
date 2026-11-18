@@ -144,7 +144,7 @@ step: an action is one tap, and a plan of one or two transactions is approved on
 | Approval | One Face ID per action, for every account whatever App Lock says (App Lock governs opening the app): `PlanApproval` signs each step of one plan once and lets the key go at the last signature, with nothing kept between actions (§2.1). A phone with no passcode signs on the user's Confirm, and `approvalAuthenticates` tells the screens to show the review |
 | Confirmation | Shown only when something is unusual: a high price impact, an unverified or look-alike token, an amount above a limit |
 
-#### Fee ceilings (testnet, measured 2026-11-17; proposed to the owner)
+#### Fee ceilings (testnet, measured 2026-11-18; the rule approved by the owner)
 
 A user-paid transaction declares at most its fee class's ceiling. The class is read from what the transaction calls, by
 the called contract's pinned role and the function (a launch's buy apart from its creation, a Blend withdrawal apart
@@ -166,20 +166,29 @@ Measured 2026-11-18.
 
 | Class | What it calls | n (DyorHQ's) | p90 | Worst legitimate case | Ceiling: resource / fee | Set by |
 |---|---|---:|---:|---|---|---|
-| classic | no contract | 120 (120) | – | – | 0 / 20,000 | fixed: two operations at the inclusion cap |
-| token | a token's transfer or approve | 155 (5) | 10,821 | a transfer restoring an archived balance, 904,620 (recorded 2026-10-15, before protocol 30: a dated exception); under protocol 30 an XLM transfer restoring a contract's archived balance simulates at 206,758 | 1,810,000 / 1,820,000 | the dated exception |
-| swap | the Soroswap router's swap | 221 (17) | 222,893 | a swap restoring four archived entries inline, 612,410 (recorded) | 1,230,000 / 1,240,000 | the inline restore |
-| aquarius | the Aquarius router's swap | 32 (0) | 1,772,702 | none simulated (not routed on testnet) | 3,550,000 / 3,560,000 | the p90 |
-| earnDeposit | Blend's submit with a deposit | 18 (11) | 724,580 | a first deposit, 719,342 | 1,450,000 / 1,460,000 | the p90 |
-| earnWithdraw | Blend's submit of withdrawals | 14 (10) | 70,157 | a withdrawal, 70,157 | 150,000 / 160,000 | both |
-| launchCreate | a launch (v1, v2) | 21 (21) | 2,222,117 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
-| launchTrade | a buy, sale or refund | 52 (52) | 336,291 | a buy, 451,607 | 910,000 / 920,000 | the simulation |
-| launchGraduate | a graduation | 26 (26) | 2,639,412 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
-| launchHarvest | the lp-locker's harvest | 7 (7) | 542,903 | a harvest restoring archived data inline, 542,903 | 1,090,000 / 1,100,000 | both |
-| launchClaim | claims, rescues, a recipient change | 21 (21) | 121,918 | marking a graduation delayed, 60,161 | 250,000 / 260,000 | the p90 |
-| disperse | Disperse | 19 (19) | 288,202 | – | 580,000 / 590,000 | the p90 (see the exception) |
-| bridge | CCTP's burn | 69 (5) | 35,487 | a burn restoring the messenger's entry inline, 157,582 (recorded) | 320,000 / 330,000 | the inline restore |
+| classic | no contract | 216 (216) | – | – | 0 / 20,000 | fixed: two operations at the inclusion cap |
+| token | a token's transfer or approve | 156 (6) | 10,822 | a transfer restoring an archived balance, 904,620 (recorded 2026-10-15, before protocol 30: a dated exception); under protocol 30 an XLM transfer restoring a contract's archived balance simulates at 206,758 | 1,810,000 / 1,820,000 | the dated exception |
+| swap | the Soroswap router's swap | 225 (23) | 222,893 | a swap restoring four archived entries inline, 612,410 (recorded) | 1,230,000 / 1,240,000 | the inline restore |
+| aquarius | the Aquarius router's swap | 2 (0) | 54,038 | none measured (not routed on testnet) | 110,000 / 120,000 | the p90, on too few: only swaps along a route both verifiers take count |
+| earnDeposit | Blend's submit with a deposit | 17 (13) | 729,815 | a first deposit, 719,342 | 1,460,000 / 1,470,000 | the p90 |
+| earnWithdraw | Blend's submit of withdrawals | 16 (12) | 70,157 | a withdrawal from a position archived two weeks, restored inline and bumped to 120 days by Blend, 936,867 (simulated) | 1,880,000 / 1,890,000 | aged state |
+| launchCreate | a launch (v1, v2) | 28 (28) | 2,231,416 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
+| launchTrade | a buy, sale or refund | 70 (70) | 336,291 | a sale on a launch whose data is all archived, 2,387,829 (simulated) | 4,780,000 / 4,790,000 | aged state |
+| launchGraduate | a graduation | 35 (35) | 2,660,436 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
+| launchHarvest | the lp-locker's harvest | 9 (9) | 542,903 | a harvest restoring archived data inline, 542,903 | 1,090,000 / 1,100,000 | both |
+| launchClaim | claims, rescues, a recipient change | 30 (30) | 121,918 | a recipient change with 0.37 days left on the launch's entries, bumped to 30 days, 1,640,277 (simulated) | 3,290,000 / 3,300,000 | aged state |
+| disperse | Disperse | 25 (25) | 288,236 | – | 580,000 / 590,000 | the p90 (see the exception) |
+| bridge | CCTP's burn | 70 (6) | 35,487 | a burn restoring the messenger's entry inline, 157,582 (recorded) | 320,000 / 330,000 | the inline restore |
 | restore | restoreFootprint | 0 | – | – | 1,000,000 / 1,010,000 | not measured: the earlier value kept |
+
+- **Aged state:** a contract bumps the entries it touches once they fall under its threshold (Blend a user's position
+  under 100 days, to 120; launchpad-v2 every launch entry under 7 days, to 30), and protocol 30 restores an archived
+  entry inline in the same call, so the first call after weeks away pays that rent. Simulated 2026-11-18 on the public
+  testnet RPC, as the real accounts, in recording mode: an Earn withdrawal at 97 days left (Blend's smallest bump,
+  about 23 days) 224,067, at 2.1 days left 852,201, archived 936,867; a fee claim with 0.37 days left 1,520,953 and on an
+  archived graduated launch 1,472,089; a sale of a coin held since October 852,768, and on an all-archived launch
+  2,387,829. Entries at their largest (a 1,460-byte launch) add 7 to 8%, within the ceilings. Rent moves with the
+  network's state size: mainnet is measured again before release.
 
 - **The exception, Disperse to contracts:** DyorHQ's batches so far pay accounts (G…), whose balances can't be
   archived. A payout to a contract (C…) that restores or creates its balance costs about 146,000 more (simulated
