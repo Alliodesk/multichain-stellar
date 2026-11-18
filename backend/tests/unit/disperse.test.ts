@@ -350,17 +350,17 @@ Deno.test("POST /v1/disperse/check is disperse-check.json: each address as the l
   assertEquals(xlm.body.asset, "XLM");
 });
 
-Deno.test("the check reads 500 addresses 200 entries a call", async () => {
+Deno.test("the check reads 100 addresses, an account and a trustline each, 200 entries a call", async () => {
   seed();
-  const recipients = Array.from({ length: 500 }, (_, i) => Keypair.fromRawEd25519Seed(Buffer.alloc(32, 0).fill(i % 251, 0, 1).fill(Math.floor(i / 251) + 1, 1, 2) as any).publicKey());
-  assertEquals(new Set(recipients).size, 500);
+  const recipients = Array.from({ length: 100 }, (_, i) => Keypair.fromRawEd25519Seed(Buffer.alloc(32, 0).fill(i % 251, 0, 1).fill(Math.floor(i / 251) + 1, 1, 2) as any).publicKey());
+  assertEquals(new Set(recipients).size, 100);
   const a = await post("/disperse/check", { asset: "USDC", recipients });
-  assertEquals([a.status, a.body.recipients.length], [200, 500]);
-  assertEquals(ledger.reads.sort(), [200, 200, 200, 200, 200]);
+  assertEquals([a.status, a.body.recipients.length], [200, 100]);
+  assertEquals(ledger.reads.sort(), [200]);
   assert(a.body.recipients.every((r: any) => r.kind === "account" && r.exists === false && r.trusts === false));
 });
 
-Deno.test("the check refuses what isn't a list of addresses, an M… address, and more than 500", async () => {
+Deno.test("the check refuses what isn't a list of addresses, an M… address, and more than 100", async () => {
   seed();
   const muxed = new MuxedAccount(new Account(TRUSTS, "0"), "7").accountId();
   assertEquals(refused(await post("/disperse/check", { asset: "XLM", recipients: [TRUSTS, muxed] })), [400, "muxed_unsupported"]);
@@ -369,7 +369,10 @@ Deno.test("the check refuses what isn't a list of addresses, an M… address, an
   assertEquals(refused(await post("/disperse/check", { asset: "XLM", recipients: [] })), [400, "bad_payouts"]);
   assertEquals(refused(await post("/disperse/check", { asset: "XLM", recipients: "GABC" })), [400, "bad_payouts"]);
   assertEquals(refused(await post("/disperse/check", { asset: "XLM" })), [400, "bad_payouts"]);
-  assertEquals(refused(await post("/disperse/check", { asset: "XLM", recipients: Array.from({ length: 501 }, () => TRUSTS) })), [400, "too_many_payouts"]);
+  assertEquals(refused(await post("/disperse/check", { asset: "XLM", recipients: Array.from({ length: 101 }, () => TRUSTS) })), [400, "too_many_payouts"]);
+  // One address is a check like any other: the least a dispersal pays is the plan's to enforce.
+  assertEquals((await post("/disperse/check", { asset: "XLM", recipients: [TRUSTS] })).status, 200);
+  ledger.reads = [];
   assertEquals(refused(await post("/disperse/check", { recipients: [TRUSTS] })), [400, "bad_arg"]);
   assertEquals(refused(await post("/disperse/check", { asset: "NOPE", recipients: [TRUSTS] })), [400, "unsupported_asset"]);
   assertEquals(ledger.reads, [], "nothing is read for a request that is refused");
@@ -411,35 +414,57 @@ Deno.test("POST /v1/disperse is plan-disperse.json: one step for 3 payouts, boun
   assertEquals(said(a.body.steps[0]).payouts, said(expected.steps[0]).payouts);
 });
 
-Deno.test("120 payouts of XLM are three steps of 50, 50 and 20: the first built, the others built as the run reaches them, each at the user's fee", async () => {
+Deno.test("100 payouts of XLM are two steps of 50: the first built, the second built as the run reaches it, each at the user's fee", async () => {
   seed();
   // Every recipient is a new account: each payout creates one, so each is at least 1 XLM.
-  const crowd = Array.from({ length: 120 }, (_, i) => ({ to: G(100 + i), amount: (ONE + BigInt(i)).toString() }));
+  const crowd = Array.from({ length: 100 }, (_, i) => ({ to: G(100 + i), amount: (ONE + BigInt(i)).toString() }));
   const a = await post("/disperse", { asset: "XLM", payouts: crowd });
   assertEquals(a.status, 200, a.text);
   assertEquals(a.body.steps.map((s: any) => [s.id, s.label, s.status, s.stepKind, s.feePayer]), [
-    ["s1", "Send to 50 recipients (1 of 3)", "built", "disperse", "user"],
-    ["s2", "Send to 50 recipients (2 of 3)", "pending", "disperse", "user"],
-    ["s3", "Send to 20 recipients (3 of 3)", "pending", "disperse", "user"],
+    ["s1", "Send to 50 recipients (1 of 2)", "built", "disperse", "user"],
+    ["s2", "Send to 50 recipients (2 of 2)", "pending", "disperse", "user"],
   ]);
   const first = a.body.steps[0];
   assertEquals(first.intent.payouts, crowd.slice(0, 50));
-  assertEquals(first.intent.display, { asset: "XLM", total: "50.0001225", count: 50, batch: 1, batches: 3 });
+  assertEquals(first.intent.display, { asset: "XLM", total: "50.0001225", count: 50, batch: 1, batches: 2 });
   assertEquals(first.intent.spend, { [XLM.contract]: "500001225" });
   assertEquals(said(first).payouts, crowd.slice(0, 50));
   assertEquals(said(first).authorized, [50]);
   assert(a.body.steps[1].xdr === undefined && a.body.steps[1].intent === undefined, "a later batch is built when the one before it confirmed");
-  // The built batch at its own fee, the later ones at their ceiling until they are built: a full batch at the Disperse
-  // class's ceiling (which bounds any batch), the last of 20 at its share of it, or its estimate and today's bid and half
-  // again, whichever is more.
+  // The built batch at its own fee, the later full one at the Disperse class's ceiling (which bounds any batch) until it
+  // is built.
   const cap = TESTNET.feePolicy.userCaps.disperse.maxFee;
-  const share = (cap * 20n + 49n) / 50n;
-  const estimated = (500_000n + 150n) * 3n / 2n; // the default estimate and the Soroban bid the fixture's network answers
-  const last = share > estimated ? share : estimated;
-  assertEquals([first.maxFee, a.body.steps[1].maxFee, a.body.steps[2].maxFee], [said(first).tx.fee, cap.toString(), (last < cap ? last : cap).toString()]);
-  const later = BigInt(a.body.steps[1].maxFee) + BigInt(a.body.steps[2].maxFee);
-  assertEquals([a.body.fees.userMax, a.body.fees.sponsored], [(BigInt(first.maxFee) + later).toString(), false]);
+  assertEquals([first.maxFee, a.body.steps[1].maxFee], [said(first).tx.fee, cap.toString()]);
+  assertEquals([a.body.fees.userMax, a.body.fees.sponsored], [(BigInt(first.maxFee) + cap).toString(), false]);
   assertEquals(ledger.simulations, 1, "only the first batch is simulated");
+});
+
+Deno.test("a plan of one payout, made before a dispersal paid at least 2, is refused when its batch is built", async () => {
+  seed();
+  const { createPlan } = await import("../../supabase/functions/_shared/plans.ts");
+  const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
+  const { assertRejects } = await import("jsr:@std/assert@1");
+  const one = { kind: "disperse", asset: "XLM", payouts: [{ to: TRUSTS, amount: ONE.toString() }], batch: 1, batches: 1 };
+  const e = await assertRejects(() => createPlan(ME, "disperse", [{ label: "Send to 1 recipient", spec: one }]), ApiError);
+  assertEquals([e.status, e.code, e.detail], [422, "too_few_payouts", { min: 2 }]);
+  // A plan's last batch of one, after a batch of 50, is built as any other.
+  const last = { ...one, batch: 2, batches: 2 };
+  const plan = await createPlan(ME, "disperse", [{ label: "Send to 1 recipient (2 of 2)", spec: last }]);
+  assertEquals(plan.steps[0].intent?.payouts?.length, 1);
+});
+
+Deno.test("a dispersal pays 2 to 100 recipients: one is too few, 101 too many", async () => {
+  seed(SECOND);
+  const pay = (n: number) => Array.from({ length: n }, (_, i) => ({ to: G(100 + i), amount: ONE.toString() }));
+  const one = await post("/disperse", { asset: "XLM", payouts: pay(1) }, SECOND);
+  assertEquals([...refused(one), one.body.error.detail], [422, "too_few_payouts", { min: 2 }]);
+  assertEquals(one.body.error.message, "A dispersal pays at least 2 recipients.");
+  assertEquals([ledger.reads, ledger.simulations], [[], 0], "refused before the ledger is read or anything is built");
+  assertEquals((await post("/disperse", { asset: "XLM", payouts: pay(2) }, SECOND)).body.steps.length, 1);
+  assertEquals((await post("/disperse", { asset: "XLM", payouts: pay(100) }, SECOND)).body.steps.length, 2);
+  const many = await post("/disperse", { asset: "XLM", payouts: pay(101) }, SECOND);
+  assertEquals([...refused(many), many.body.error.detail], [400, "too_many_payouts", { max: 100 }]);
+  assertEquals([TESTNET.limits.disperseMin, TESTNET.limits.disperseMax], [2, 100]);
 });
 
 Deno.test("a dispersal may pay the user's own address", async () => {
@@ -459,7 +484,7 @@ Deno.test("a dispersal never pays a contract that doesn't exist, the token's own
   const itself = await post("/disperse", { asset: "XLM", payouts: [pay(ME, "1"), pay(DISPERSE, "2")] });
   assertEquals(refused(itself), [400, "recipient_lost"]);
   assertEquals(itself.body.error.detail.recipients, [DISPERSE]);
-  const token = await post("/disperse", { asset: "XLM", payouts: [pay(XLM.contract, "2")] });
+  const token = await post("/disperse", { asset: "XLM", payouts: [pay(ME, "1"), pay(XLM.contract, "2")] });
   assertEquals(refused(token), [400, "recipient_lost"]);
   assertEquals(token.body.error.message, "XLM sent to the token's own contract or to Disperse itself can never come back. Remove that recipient.");
 });
@@ -485,28 +510,28 @@ Deno.test("refused before anything is built: what a recipient can't receive, nam
   assertEquals(noTrust.body.error.detail, { asset: "USDC", assetCode: "USDC", recipients: [NO_TRUST], count: 1 });
   assertEquals(noTrust.body.error.message, "A recipient hasn't enabled USDC, so it can't receive it.");
   // A contract that doesn't exist can't send anything back, whatever the asset.
-  assertEquals(refused(await post("/disperse", { asset: "USDC", payouts: [pay(NO_CONTRACT, 5n)] })), [409, "recipient_no_contract"]);
+  assertEquals(refused(await post("/disperse", { asset: "USDC", payouts: [pay(TRUSTS, 5n), pay(NO_CONTRACT, 5n)] })), [409, "recipient_no_contract"]);
   // An M… address, as in a send.
   const muxed = new MuxedAccount(new Account(TRUSTS, "0"), "7").accountId();
-  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [pay(muxed, ONE)] })), [400, "muxed_unsupported"]);
-  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [pay("nope", ONE)] })), [400, "bad_address"]);
+  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [pay(TRUSTS, ONE), pay(muxed, ONE)] })), [400, "muxed_unsupported"]);
+  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [pay(TRUSTS, ONE), pay("nope", ONE)] })), [400, "bad_address"]);
   assertEquals(ledger.simulations, 1, "only the plan that was answered was built");
 });
 
 Deno.test("refused before anything is built: amounts that aren't positive whole numbers, an empty or over-long list", async () => {
   seed(SECOND);
   for (const amount of ["0", "-1", "1.5", "", "1e3", 5, null, "9223372036854775808", "92233720368547758070"]) {
-    assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: TRUSTS, amount }] }, SECOND)), [400, "bad_amount"], String(amount));
+    assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: TRUSTS, amount: "1" }, { to: TRUSTS, amount }] }, SECOND)), [400, "bad_amount"], String(amount));
   }
   // Each amount fits, the total doesn't.
   const half = (2n ** 62n).toString();
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: TRUSTS, amount: half }, { to: TRUSTS, amount: half }] }, SECOND)), [400, "bad_amount"]);
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [] }, SECOND)), [400, "bad_payouts"]);
   assertEquals(refused(await post("/disperse", { asset: "XLM" }, SECOND)), [400, "bad_payouts"]);
-  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [null] }, SECOND)), [400, "bad_address"]);
-  const many = await post("/disperse", { asset: "XLM", payouts: Array.from({ length: 501 }, () => ({ to: TRUSTS, amount: "1" })) }, SECOND);
-  assertEquals([...refused(many), many.body.error.detail], [400, "too_many_payouts", { max: 500 }]);
-  assertEquals((await post("/disperse", { asset: "XLM", payouts: Array.from({ length: 500 }, () => ({ to: TRUSTS, amount: "1" })) }, SECOND)).body.steps.length, 10);
+  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: TRUSTS, amount: "1" }, null] }, SECOND)), [400, "bad_address"]);
+  const many = await post("/disperse", { asset: "XLM", payouts: Array.from({ length: 101 }, () => ({ to: TRUSTS, amount: "1" })) }, SECOND);
+  assertEquals([...refused(many), many.body.error.detail], [400, "too_many_payouts", { max: 100 }]);
+  assertEquals((await post("/disperse", { asset: "XLM", payouts: Array.from({ length: 100 }, () => ({ to: TRUSTS, amount: "1" })) }, SECOND)).body.steps.length, 2);
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: TRUSTS, amount: "1" }] }, null)), [401, "unauthorized"]);
 });
 
@@ -516,17 +541,17 @@ Deno.test("refused before anything is built: a total above the balance, in the a
   assertEquals(refused(short), [409, "not_enough_balance"]);
   assertEquals(short.body.error.detail, { asset: "USDC", assetCode: "USDC", need: "5000000001", balance: "5000000000" });
   assertEquals(short.body.error.message, "Not enough USDC. This sends 500.0000001 USDC in all.");
-  assertEquals((await post("/disperse", { asset: "USDC", payouts: [{ to: TRUSTS, amount: (500n * ONE).toString() }] }, THIRD)).status, 200);
+  assertEquals((await post("/disperse", { asset: "USDC", payouts: [{ to: TRUSTS, amount: (300n * ONE).toString() }, { to: CONTRACT, amount: (200n * ONE).toString() }] }, THIRD)).status, 200);
   // XLM counts every batch's payouts, its fees and the account's minimum balance: 10,000 XLM, 1.5 held back.
   const crowd = (each: bigint) => Array.from({ length: 100 }, () => ({ to: TRUSTS, amount: each.toString() }));
   assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: crowd(100n * ONE) }, THIRD)), [409, "not_enough_xlm"]);
   assertEquals((await post("/disperse", { asset: "XLM", payouts: crowd(99n * ONE) }, THIRD)).status, 200);
   // A recipient that can't receive is refused first, whatever the balance: a contract that doesn't exist, paid more than
   // the account holds, is "recipient_no_contract", not "not_enough_balance".
-  const lostAndShort = await post("/disperse", { asset: "USDC", payouts: [{ to: NO_CONTRACT, amount: (600n * ONE).toString() }] }, THIRD);
+  const lostAndShort = await post("/disperse", { asset: "USDC", payouts: [{ to: TRUSTS, amount: "1" }, { to: NO_CONTRACT, amount: (600n * ONE).toString() }] }, THIRD);
   assertEquals(refused(lostAndShort), [409, "recipient_no_contract"]);
   assertEquals(lostAndShort.body.error.detail.recipients, [NO_CONTRACT]);
-  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: NO_CONTRACT, amount: (20_000n * ONE).toString() }] }, THIRD)),
+  assertEquals(refused(await post("/disperse", { asset: "XLM", payouts: [{ to: TRUSTS, amount: "1" }, { to: NO_CONTRACT, amount: (20_000n * ONE).toString() }] }, THIRD)),
     [409, "recipient_no_contract"]);
   assertEquals(ledger.simulations, 3, "a dispersal the account can't pay for is built, checked and never stored");
 });

@@ -33,7 +33,7 @@ final class StellarDisperseTests: XCTestCase {
         XCTAssertEqual(model.add(address: account(3), amount: "0.00000001"), .amount(.tooManyDecimals(max: 7)))
         XCTAssertEqual(model.list.count, 2, "a refused row adds nothing")
         for problem in [DisperseList.AddProblem.address(.notAnAddress), .address(.secretKey), .address(.muxed), .amount(.notANumber), .amount(.zero),
-                        .amount(.tooManyDecimals(max: 7)), .amount(.tooLarge), .full(limit: 500)] {
+                        .amount(.tooManyDecimals(max: 7)), .amount(.tooLarge), .full(limit: 100)] {
             XCTAssertFalse(StellarDisperseText.describe(problem).isEmpty, "\(problem)")
         }
     }
@@ -100,6 +100,9 @@ final class StellarDisperseTests: XCTestCase {
         XCTAssertEqual(model.list.count, 2, "never cut short by a limit that came late")
         model.adopt(limit: nil)
         XCTAssertEqual(model.list.count, 2)
+        XCTAssertEqual(model.list.minimum, DisperseList.minRecipients)
+        model.adopt(limit: nil, minimum: 3)
+        XCTAssertEqual([model.list.minimum, model.list.limit, model.list.count], [3, 2, 2], "the server's least, with the limit and the list kept")
     }
 
     func testTheCheckIsForTheTokenAndEachAddressOnce() {

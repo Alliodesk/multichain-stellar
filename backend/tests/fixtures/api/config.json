@@ -128,7 +128,8 @@
     ],
     "uriMax": 256,
     "uploadBytes": 26214400,
-    "disperseMax": 500,
+    "disperseMin": 2,
+    "disperseMax": 100,
     "disperseBatch": 50
   },
   "pricing": {

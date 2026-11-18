@@ -229,7 +229,8 @@ export interface Limits {
   launchSymbol: [number, number];
   uriMax: number;
   uploadBytes: number;
-  /** The most payouts one dispersal takes. */
+  /** The fewest and the most payouts one dispersal takes. */
+  disperseMin: number;
   disperseMax: number;
   /** How many payouts go in one transaction: a transaction's events may total 16,384 bytes, and each transfer emits
    *  the token's own (docs/DESIGN-stellar-native.md §3.2). */
@@ -308,7 +309,8 @@ const LIMITS: Limits = {
   launchSymbol: [2, 10],
   uriMax: 256,
   uploadBytes: 25 * 1024 * 1024,
-  disperseMax: 500,
+  disperseMin: 2,
+  disperseMax: 100,
   disperseBatch: 50,
 };
 

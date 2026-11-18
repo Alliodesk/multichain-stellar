@@ -170,8 +170,9 @@ export type ErrorCode =
   | "muxed_unsupported"
   | "recipient_missing"
   | "recipient_no_trust"
-  // added: Disperse (DESIGN-stellar-native §3.3): an empty or over-long list, a balance short of the total
+  // added: Disperse (DESIGN-stellar-native §3.3): an empty, too short or over-long list, a balance short of the total
   | "bad_payouts"
+  | "too_few_payouts"
   | "too_many_payouts"
   | "not_enough_balance"
   | "upload_budget"
@@ -321,7 +322,8 @@ export interface Limits {
   launchSymbol: [number, number];
   uriMax: number;
   uploadBytes: number;
-  /** Added: the most payouts one dispersal takes, and how many go in one transaction. */
+  /** Added: the fewest and the most payouts one dispersal takes, and how many go in one transaction. */
+  disperseMin?: number;
   disperseMax?: number;
   disperseBatch?: number;
 }

@@ -367,7 +367,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(c.explorer, "https://stellar.expert/explorer/testnet");
     assertEquals(c.fees, { payer: "user", maxFee: "6000000", maxInclusionPerOp: "10000", starterInnerFeeMax: "1000000", starterSwap: false, fundingFloor: "1000000" });
     assertEquals(c.faucet, { amount: "10000" });
-    assertEquals(c.limits, { launchName: [1, 32], launchSymbol: [2, 10], uriMax: 256, uploadBytes: 26214400, disperseMax: 500, disperseBatch: 50 });
+    assertEquals(c.limits, { launchName: [1, 32], launchSymbol: [2, 10], uriMax: 256, uploadBytes: 26214400, disperseMin: 2, disperseMax: 100, disperseBatch: 50 });
     assertEquals(c.pricing, { kind: "reference", source: "Kraken", network: "mainnet", note: "Testnet assets have no market. XLM and USDC are valued at mainnet market prices." });
     assertEquals(Object.keys(c.assets[0]), ["id", "code", "name", "decimals", "contract", "classic", "note", "priceRef", "logo", "listed"]);
     assertEquals(c.assets.map((a: Record<string, unknown>) => [a.id, a.priceRef, a.logo, a.listed]), [["XLM", "XLM", "XLM", true], ["USDC", "USDC", "USDC", true], ["BUSDC", "USDC", null, false]]);

@@ -132,7 +132,10 @@ struct StellarDisperseView: View {
         // The account's holdings (the token list and its balances) and its XLM position, read fresh.
         .task { await read() }
         .onChange(of: store?.holdings, initial: true) { _, holdings in model.reconcile(holdings) }
-        .onChange(of: store?.config?.limits?.disperseMax, initial: true) { _, limit in model.adopt(limit: limit) }
+        .onChange(of: store?.config?.limits?.disperseMax, initial: true) { _, limit in
+            model.adopt(limit: limit ?? DisperseList.maxRecipients, minimum: store?.config?.limits?.disperseMin)
+        }
+        .onChange(of: store?.config?.limits?.disperseMin) { _, minimum in model.adopt(limit: nil, minimum: minimum) }
         .task(id: model.checkKey) { await model.check(store: store) }
         .sheet(item: $pasting) { paste in
             StellarDispersePasteSheet(list: model.list, code: choice?.code, text: paste.text) { reviewed in
@@ -513,6 +516,13 @@ struct StellarDisperseView: View {
                 } else {
                     PrimaryButton(title: "Review", isDisabled: !canReview) {
                         startReview()
+                    }
+                    // A dispersal pays at least `minimum` (the server's `disperseMin`): Review waits until the list does.
+                    if model.list.count < model.list.minimum, model.list.minimum > 1 {
+                        Text("Add at least \(model.list.minimum) recipients", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, under Review while the list has fewer recipients than a dispersal pays. The value is that least number (2)")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
                     }
                 }
             }

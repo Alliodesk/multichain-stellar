@@ -77,7 +77,9 @@ public struct LiteConfig: Codable, Equatable, Sendable {
         public let launchSymbol: [Int]
         public let uriMax: Int
         public let uploadBytes: Int
-        /// The most payouts one dispersal takes, and how many go in one transaction. Absent from older servers.
+        /// The fewest and the most payouts one dispersal takes, and how many go in one transaction. Absent from older
+        /// servers.
+        public let disperseMin: Int?
         public let disperseMax: Int?
         public let disperseBatch: Int?
     }
