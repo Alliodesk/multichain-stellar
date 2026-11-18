@@ -287,6 +287,17 @@ Deno.test("a deployment's Disperse is a contract the app may call, under its own
   assertEquals(contractAllowlist(TESTNET).disperse, []);
 });
 
+Deno.test("a network without Disperse answers 503 not_deployed, in the words the phone shows", async () => {
+  const { assertThrows } = await import("jsr:@std/assert@1");
+  const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
+  const { disperseContract } = await import("../../supabase/functions/_shared/disperse.ts");
+  const { MAINNET } = await import("../../supabase/functions/_shared/networks.ts");
+  for (const net of [TESTNET, MAINNET]) {
+    const e = assertThrows(() => disperseContract(net), ApiError);
+    assertEquals([e.status, e.code, e.message], [503, "not_deployed", "Disperse isn't available on this network yet."]);
+  }
+});
+
 Deno.test("a deployment that names a Disperse records its WASM hash, and only then", async () => {
   const raw = (BUNDLED_V2 as Record<string, Record<string, unknown>>)["testnet-v2"];
   const { assertThrows } = await import("jsr:@std/assert@1");
