@@ -101,8 +101,8 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/account/faucet` | session | `{}` | `{hash}` | `account-faucet` | WP-10 |
 | `GET /v1/recipient/:address?asset=` *added* | session | | `Recipient` | `recipient` | WP-10 |
 | `POST /v1/send` | session | `SendRequest` | `PlanView` | `plan-send` | WP-10 |
-| `POST /v1/disperse/check` *added* | session | `DisperseCheckRequest` | `DisperseCheck` | `disperse-check` | B2 |
-| `POST /v1/disperse` *added* | session | `DisperseRequest` | `PlanView` | `plan-disperse` | B2 |
+| `POST /v1/disperse/check` *added* | session | `DisperseCheckRequest` | `DisperseCheck` | `disperse-check` | — |
+| `POST /v1/disperse` *added* | session | `DisperseRequest` | `PlanView` | `plan-disperse` | — |
 | `POST /v1/plans/:plan/steps/:step/build` | session | `{}` | `PlanView` | `plan`, `plan.legacy` | WP-10 |
 | `POST /v1/tx/submit` | session | `{planId, stepId, signedXdr}` | `Submitted` | `tx-submit` | WP-10 |
 | `GET /v1/tx/:hash` | session | | `TxStatus` | `tx-status`, `tx-status.legacy` | WP-10 |

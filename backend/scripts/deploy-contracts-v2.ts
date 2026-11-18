@@ -16,7 +16,7 @@
 //   reviewed-hash gate for dyor_disperse.wasm, the upload, the contract at its planned id, the read-back (the planned
 //   WASM, no storage), 75 days of TTL, and contracts.disperse and wasmHashes.disperse in the deployment file. The
 //   contract has no constructor, admin or state, so there is no wiring and no admin call. testnet-qa then pays two new
-//   accounts through it (the smoke is testnet-qa only, O3). A re-run skips what is there.
+//   accounts through it (the smoke is testnet-qa only). A re-run skips what is there.
 //
 // --deployment testnet is the owner's (decision O5): roles from the roles file (lib/owner-files.ts), the deploy key is
 //   DEPLOYER_SECRET from the environment when it is set, else ADMIN_SECRET from the keys file, and it must be
@@ -851,14 +851,14 @@ async function disperseMain(ctx: DeployCtx, opts: DeployOptions, profile: V2Prof
   }
   say(`  ✓ the instance and the WASM live until ledger ${target} or later (${TTL_EXTEND_DAYS} days; fee ${fmtXlm(BigInt(ttl.fee))})`);
 
-  // testnet-qa pays two new accounts through it; the owner's keys never sign a product call (O3).
+  // testnet-qa pays two new accounts through it; the owner's keys never sign a product call.
   if (profile.smoke) await smokeDisperse(chain!, key!, plan.id, network().xlmSac, (l) => say(`  ${l}`), ctx.newKey ?? (() => Keypair.random()));
 
   if (after !== before) await Deno.writeTextFile(file, after!);
   say();
   say(`Done: ${fmtXlm(fees)} in fees (at most). ${after === before ? "Already recorded in" : "Wrote"} ${file}`);
   say("Next steps:");
-  say("  1. Send that file to the lead to commit.");
+  say("  1. Commit that file.");
   say(`  2. The app's pins: gen-pinned.ts --deployment ${profile.name} adds Disperse to the contracts the app may sign for; the app shows`);
   say("     \"Disperse isn't on this network yet\" until a build carries them.");
   say("  3. The hosted functions serve Disperse after their next deploy with that file.");

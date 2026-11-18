@@ -36,7 +36,7 @@ app (`DYLD_INSERT_LIBRARIES=…/libXCTestBundleInject.dylib`, `XCInjectBundleInt
 `simctl launch … -XCTest All`).
 
 The hosted tests compare text with English, so run them on a simulator whose language is English. A new install takes
-the device's language (owner decision O16), so on a simulator in another language the app's text is translated.
+the device's language, so on a simulator in another language the app's text is translated.
 `simctl spawn … defaults write fun.dyorhq.app AppleLanguages` doesn't force English: it writes outside the app's
 container, so the app never reads it.
 

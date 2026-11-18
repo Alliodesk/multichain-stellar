@@ -12,7 +12,7 @@
 // - testnet-qa only. It refuses any LITE_DEPLOYMENT but testnet-qa, an API or a database (LITE_DB_URL, where it writes
 //   invites and keeper_skip rows) that isn't a local stack's on this machine, and a stack that serves another deployment
 //   than deployments/testnet-qa-v2.json.
-// - No contract id or venue id is written here (finding F8): the v2 contracts, the failing venue, the QA asset and the
+// - No contract id or venue id is written here: the v2 contracts, the failing venue, the QA asset and the
 //   roles come from deployments/testnet-qa-v2.json; the quote assets, the venue table and the treasury from
 //   /v1/economics, checked against the file; Soroswap's router, a registry contract, from /v1/config.
 // - Sponsored fees (docs/DESIGN-stellar-native.md §2.3, §2.4): every phone step is DyorHQ's to pay (feePayer sponsor: a
@@ -27,7 +27,7 @@
 // - Funding (finding F10): one fresh Friendbot account per actor; the stuck, fallback, rescue and refund journeys are
 //   quoted in XLM, the venue-locked ones in the QA asset its issuer mints. USDC (Circle's, the asset the USDC quote
 //   uses) comes once from the app's own route, /v1/swap/quote and /v1/swap/build XLM → USDC, for what the included
-//   journeys need, times 1.13 (finding V6: 52 USDC for the full list), after a depth check. When the check fails, the
+//   journeys need, times 1.13 (52 USDC for the full list), after a depth check. When the check fails, the
 //   USDC journey stops with "testnet XLM→USDC liquidity too thin" and the XLM ones run.
 // - The Aquarius journey runs only when the deployment file says aquarius.enabled (finding V8; off under O7).
 // - For each state only testnet-qa reaches, the API's answer is held to the shape the phone decodes (finding F4;
@@ -1574,7 +1574,7 @@ function assertTest(ok: boolean, what: string): void {
   if (!ok) throw new Error(what);
 }
 
-Deno.test("USDC: the full journey list needs 52 USDC (the USDC launch's ≈ 45.6 times 1.13), and none without it (V6)", () => {
+Deno.test("USDC: the full journey list needs 52 USDC (the USDC launch's ≈ 45.6 times 1.13), and none without it", () => {
   const needs = usdcNeeds(JOURNEYS, SPEC_TERMS);
   const sum = Object.values(needs).reduce((a, b) => a + (b ?? 0n), 0n);
   // 43.2455532 / 0.98 to complete the curve with both fees, and the pool's harvest swaps.

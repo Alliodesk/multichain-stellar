@@ -85,7 +85,7 @@ Deno.test("each block of the reviewed file names the commit its WASMs were built
   const later = "cd".repeat(32);
   const aba = "aba398da082973ff2898a0f49c697a4a4f22149c";
   const df = "df361e46059a6268f6b2797dcd150f8f3e5df410";
-  // CT-19's list and its commit line, then Disperse's own block, as the owner's approval appends it.
+  // The v2 list and its commit line, then Disperse's own block, as a later approval appends it.
   const text = `${v2}  dist/dyor_launchpad_v2.wasm\ncommit ${aba}\n# dyor_disperse.wasm: contracts/disperse\n${disperse}  dist/dyor_disperse.wasm\ncommit ${df}\n`;
   const r = parseReviewed(text);
   assertEquals(r.commits.get("dyor_launchpad_v2.wasm"), aba);
@@ -122,7 +122,7 @@ Deno.test("a commit line always closes its block: anything else is refused, nami
   // An empty block: two commit lines in a row, or a header-style commit line at the top.
   assertThrows(() => parseReviewed(`${text}commit ${df}\n`), Error, "line 5: a commit line with no WASM listed since the previous one");
   assertThrows(() => parseReviewed(`# commit: 0123abc\n${v2}  dist/dyor_launchpad_v2.wasm\n`), Error, "line 1: a commit line with no WASM");
-  assertThrows(() => parseReviewed(`# reviewed by CT-19\ncommit ${aba}\n${v2}  dist/dyor_launchpad_v2.wasm\ncommit ${aba}\n`), Error, "line 2:");
+  assertThrows(() => parseReviewed(`# reviewed v2 list\ncommit ${aba}\n${v2}  dist/dyor_launchpad_v2.wasm\ncommit ${aba}\n`), Error, "line 2:");
   // A name listed twice, even with the same hash: in one block, or in two.
   assertThrows(() => parseReviewed(`${v2}  dist/dyor_launchpad_v2.wasm\n${v2}  dist/dyor_launchpad_v2.wasm\ncommit ${aba}\n`), Error,
     "line 2: dyor_launchpad_v2.wasm is listed twice");

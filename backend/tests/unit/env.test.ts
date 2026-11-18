@@ -133,7 +133,7 @@ Deno.test("sponsorship limits: §6.14 defaults per network, and a number when se
   const read = () => [env.sponsorActivationsPerDay, env.sponsorPerIpPerDay, env.sponsorDailyFeeCap, env.sponsorMaxAttempts, env.sponsorMinXlm, env.keeperMinXlm];
   withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [1000, 5, 1_000_000_000n, 3, 100, 100]));
   withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [200, 3, 200_000_000n, 3, 100, 100]));
-  // What DyorHQ pays of every account's network fees (DESIGN-stellar-native §2.4, §5): 50 transactions or 5 XLM a day
+  // What DyorHQ pays of every account's network fees (DESIGN-stellar-native §2.4): 50 transactions or 5 XLM a day
   // per address, a cap per IP, and the sponsor account's own daily ceiling.
   const fees = () => [env.sponsorFeeTxPerDay, env.sponsorFeeStroopsPerDay, env.sponsorFeePerIpPerDay, env.sponsorDailyCeiling];
   withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(fees(), [50, 50_000_000n, 500, 50_000_000_000n]));

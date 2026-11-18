@@ -7,7 +7,7 @@
 #   scripts/agent/verify-app.sh <S> <WP-xx> [--clean]
 #
 # S is the package's worktree of this repository (scripts/agent/worktree.sh) and A=S/app its app copy. Every build
-# uses one derived data folder, A/ios/DerivedData-<WP-xx>, and runs under the `xcode` lock (scripts/agent/lock.sh), taken once before the first build and given back after the
+# uses one derived data folder, A/ios/DerivedData-<the second argument>, and runs under the `xcode` lock (scripts/agent/lock.sh), taken once before the first build and given back after the
 # last one (DyorKit's swift test): it waits for the lock for up to LOCK_WAIT seconds (default 7200). --clean deletes
 # the derived data folder and DyorKit's .build when the run ends, if this run made them; otherwise delete them yourself
 # when the package is done (README). Each command writes to its own log in a temporary directory; a failure prints the
@@ -138,7 +138,7 @@ take_xcode
 
 # V-APP
 step V-APP "xcodegen (DyorHQ.xcodeproj)" "$IOS" xcodegen generate --spec project.local.yml
-# QUICK=1 (work packages): the Debug build only. The lead's integration builds Release too and runs DyorKit's tests.
+# QUICK=1: the Debug build only. Without it, Release is built too and DyorKit's tests run.
 CONFIGS=(Debug Release)
 [ -n "${QUICK:-}" ] && CONFIGS=(Debug)
 for c in "${CONFIGS[@]}"; do

@@ -251,8 +251,8 @@ export interface DeploymentV2 {
      *  it is deployed on its own, after the rest. Null until then, and the Disperse routes answer not_deployed. */
     disperse: string | null;
   };
-  /** testnet-qa only (decision O3): the failing venue, which the indexer watches and the e2e calls directly. Never in
-   *  contractAllowlist and never pinned in the app (finding F4). Null elsewhere. */
+  /** testnet-qa only: the failing venue, which the indexer watches and the e2e calls directly. Never in
+   *  contractAllowlist and never pinned in the app. Null elsewhere. */
   qa: { qaExecFail: string } | null;
   /** testnet-qa's own classic quote asset (the venue-locked one); null elsewhere. */
   qaAsset: { code: string; issuer: string; sac: string } | null;
@@ -265,7 +265,7 @@ export interface DeploymentV2 {
   /** launchpad-v2's quote_economics() per quote ("XLM", "USDC", "QA"), as read at deploy time. Live reads win. */
   quotes: Record<string, unknown>;
   aquarius: { enabled: boolean; reason: string | null };
-  /** The launch durations: the "production" set everywhere but testnet-qa (§14.3, decision O3). */
+  /** The launch durations: the "production" set everywhere but testnet-qa (§14.3). */
   durations: { set: "production" | "testnet-qa"; launch: LaunchDurationsV2 };
   ttl: { threshold: number; extend_to: number };
   deployLedger: number;
@@ -280,12 +280,12 @@ const isQaOnly = (key: string) => /QaFail$|^qaExecFail$/.test(key);
 const VENUE_KINDS: readonly VenueKindV2[] = ["Soroswap", "Aquarius", "HoldOnly", "QaFail"];
 
 /** deployments/<id>.json of v2, checked: throws on anything deploy-contracts-v2.ts wouldn't have written, and on any
- *  test-only piece (qa-exec-fail and the other contracts made to fail, the QA durations) outside testnet-qa (decision
- *  O3). The launch durations must be the deployment's own set exactly, value by value, not only by its label (§14.3).
- *  The file also records the deployer and the roles (admin, guardians, treasury), for the runbook, and whatever else
+ *  test-only piece (qa-exec-fail and the other contracts made to fail, the QA durations) outside testnet-qa. The
+ *  launch durations must be the deployment's own set exactly, value by value, not only by its label (§14.3).
+ *  The file also records the deployer and the roles (admin, guardians, treasury), for the record, and whatever else
  *  its deploy put on chain that this API doesn't serve: a contract id or a WASM hash under another name is checked to
  *  be one and left unread. Nothing here reads the roles: the API never depends on who they are, and the treasury is
- *  settable (decision O6, finding A15e). */
+ *  settable. */
 export function parseDeploymentV2(id: string, raw: Record<string, unknown>): DeploymentV2 {
   const fail = (what: string): never => {
     throw new Error(`deployments/${id}.json: ${what}`);
@@ -383,7 +383,7 @@ export function parseDeploymentV2(id: string, raw: Record<string, unknown>): Dep
   };
   const launch = durationSet(durations.launch, "durations.launch", LAUNCH_DURATION_KEYS);
   // A set labelled production but holding other values would be pinned in the app: compare every value,
-  // harvest_interval (equal in both, finding F6) and fallback_delay included.
+  // harvest_interval (equal in both sets) and fallback_delay included.
   const own = DURATION_SETS_V2[set as "production" | "testnet-qa"];
   for (const [k, v] of Object.entries(own.launch)) {
     const value = (launch as unknown as Record<string, number>)[k];
