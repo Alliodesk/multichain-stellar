@@ -4,8 +4,7 @@
 //   reads launch tokens' code only through the RPC listed there (docs/DESIGN-stellar-parity.md §4.2, §5.5, §6.16).
 //   Once the deployment's v2 file exists it also pins v2's roles, the WASM hash of the launch tokens v2 creates at
 //   runtime, the launch durations and the launch-fee bound (docs/DESIGN-stellar-contracts-v2.md §20.1), and Disperse
-//   where the deployment has one. testnet-qa's test contracts are never pinned, in Release or Debug builds (finding
-//   F4).
+//   where the deployment has one. testnet-qa's test contracts are never pinned, in Release or Debug builds.
 // - backend/supabase/functions/_shared/v2_errors.ts: the name of every namespaced v2 error code, read from the error
 //   enums in the contract specs of contracts/dist's v2 WASMs, with the known codes of origin 0 (OpenZeppelin, the
 //   Stellar Asset Contract, Soroswap's fixtures) and of the host (§4, finding V10).

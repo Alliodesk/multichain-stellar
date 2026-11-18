@@ -3,7 +3,7 @@ import XCTest
 @testable import DyorKit
 
 /// The app's wiring of its language (build 18, L1), read from the app's sources and project: the store writes only
-/// `LanguageResolution`'s keys (R4), the locale reaches every screen without rebuilding RootView, Delete Account decides
+/// `LanguageResolution`'s keys, the locale reaches every screen without rebuilding RootView, Delete Account decides
 /// the language as on a new install, the screens read the store, and the catalogs agree with the project.
 final class LanguageWiringTests: XCTestCase {
     private static func ios() throws -> URL {

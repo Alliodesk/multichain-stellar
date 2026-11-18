@@ -8,7 +8,7 @@ import XCTest
 
 // Contracts v2 on the phone (docs/DESIGN-stellar-contracts-v2.md §20.1–20.3, §18.4): the models of the v2 API decode
 // what the API's launchpad_v2.ts answers (V2Fixtures, captured from it), including every state only testnet-qa
-// reaches (finding F4); the LiteAPI methods ask for their routes; and PlanRunner signs calls to the contracts v2
+// reaches; the LiteAPI methods ask for their routes; and PlanRunner signs calls to the contracts v2
 // creates at runtime only when they run a pinned WASM.
 
 /// Every v2 fixture decodes, keeps every field it carries, and reads as its state.
@@ -210,7 +210,7 @@ final class V2ModelTests: XCTestCase {
     }
 
     /// A takeover keeps its window's state on screen as time passes: past the window's end it reads as lapsed, whatever
-    /// the API said when it answered (lead note after CT-09).
+    /// the API said when it answered.
     func testWindowsReadAtTheTimeTheyAreShown() throws {
         let takeover = try XCTUnwrap(decode(StellarLaunchStateV2.self, V2Fixtures.launchStateGraduated).pendingTakeover)
         let opens = try XCTUnwrap(ISO8601DateFormatter.lite.date(from: takeover.effectiveAt))
@@ -850,7 +850,7 @@ enum V2JSON {
     }
 }
 
-/// The v2 API's answers, captured from backend/supabase/functions/_shared/launchpad_v2.ts (CT-13) against its unit
+/// The v2 API's answers, captured from backend/supabase/functions/_shared/launchpad_v2.ts against its unit
 /// tests' fake chain (backend/tests/unit/launchpad_v2.test.ts): each function's return value as the API's json()
 /// writes it. Addresses and WASM hashes are the fake's own.
 enum V2Fixtures {

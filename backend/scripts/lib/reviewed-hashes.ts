@@ -21,7 +21,7 @@ export interface Reviewed {
  *  error naming the line.
  *
  *  One rule: a commit line closes its block. It names the commit the WASMs listed since the previous commit line were
- *  built from, so WASMs reviewed at different commits each keep their own (CT-19's v2 list, then Disperse's). A file
+ *  built from, so WASMs reviewed at different commits each keep their own (the v2 list, then Disperse's). A file
  *  with any commit line must be blocks only, so every WASM names its commit; refused, naming the line: a commit line
  *  with no WASM since the previous one (a commit line at the top among them), a WASM after the last commit line, and a
  *  name listed twice, even with the same hash. A file with no commit line names no commit for any WASM. */

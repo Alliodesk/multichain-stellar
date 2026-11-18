@@ -1,8 +1,9 @@
 // Swap aggregation (docs/DESIGN-stellar-parity.md §6.8): the Stellar DEX (Horizon path finding), Soroswap (router) and
 // Aquarius (find-path API) quote in parallel (SWAP_VENUES); every venue's route that both verifiers would sign is kept
-// with the quote, the one that brings the most first, and /swap/build redeems the one the phone shows: the best. The swap pays its user (`to` and the minimum out
-// are bound, as WP-11's call rules check). Where activation is sponsored, a swap of a registry asset into XLM by an
-// account with no XLM to spend is the account's one starter swap, which DyorHQ pays for (§4.3).
+// with the quote, the one that brings the most first, and /swap/build redeems the one the phone shows: the best. The
+// swap pays its user (`to` and the minimum out are bound, as the verifiers' call rules check). Where activation is
+// sponsored, a swap of a registry asset into XLM by an account with no XLM to spend is the account's one starter swap,
+// which DyorHQ pays for (§4.3).
 import { Address, Asset, Operation, xdr } from "@stellar/stellar-sdk";
 import type { QuoteRoute, StarterSwapReason, SwapQuote, SwapRoute, SwapVenue } from "./contract.ts";
 import { resolveAsset, ResolvedAsset } from "./assets.ts";

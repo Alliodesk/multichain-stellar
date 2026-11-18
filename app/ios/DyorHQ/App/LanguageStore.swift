@@ -4,7 +4,7 @@ import Observation
 
 /// The app's language, wired to iOS's own per-app language (`LanguageResolution` decides; this reads and saves). Made
 /// once by `AppEnvironment`, before any screen: the first launch of an install takes the language iOS started it in
-/// (owner decision O16).
+/// (System, or a language already saved in iOS Settings).
 ///
 /// A choice applies at once: `locale` is the SwiftUI environment's locale (`RootView`) and `L10n.locale`, so `Text` and
 /// `tr()` redraw in the new language and every screen keeps its place. What iOS draws itself (Face ID, permission

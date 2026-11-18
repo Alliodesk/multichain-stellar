@@ -1,4 +1,4 @@
-// Accounts (docs/DESIGN-stellar-parity.md §1.1 decision 7, §4.5, §6.4; docs/DESIGN-stellar-native.md §2.3, §2.4):
+// Accounts (docs/DESIGN-stellar-parity.md §1.1, §4.5, §6.4; docs/DESIGN-stellar-native.md §2.3, §2.4):
 // setup (DyorHQ's sponsored account with 0 XLM and USDC: one signature, once; Friendbot's only where a testnet stack
 // asks for it), trustlines the user pays for after that, testnet's one claim of Friendbot's test XLM, sends,
 // recipients, and the account view: every balance, the account's XLM position and the add-funds card (with the
@@ -275,7 +275,7 @@ export function usdcAsset(): AssetInfo {
 /** POST /v1/account/activate (DESIGN-stellar-native §2.3): a missing account gets DyorHQ's sponsored setup plan (the
  *  account with 0 XLM and USDC, one signature), offered only while DyorHQ could send it. An account that exists
  *  without USDC gets a sponsored trust plan. On a testnet stack that asks for it (LITE_ACTIVATION=friendbot),
- *  Friendbot funds a missing account instead, which is the address's one claim of test XLM (decision 7). A missing
+ *  Friendbot funds a missing account instead, which is the address's one claim of test XLM. A missing
  *  account is always created: Stellar can't be used without one, and a testnet reset removes every account. */
 export async function activate(user: string, ip: string): Promise<ActivationResult> {
   const net = env.network;
