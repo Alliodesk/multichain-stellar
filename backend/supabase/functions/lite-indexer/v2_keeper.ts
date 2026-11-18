@@ -1,13 +1,13 @@
 // The v2 keeper (docs/DESIGN-stellar-contracts-v2.md §20.6): permissionless upkeep that DyorHQ pays for, sent from the
 // keeper's account one transaction at a time. It never signs for anyone else: a call whose simulation asks for any
 // authorization is refused before it is signed.
-// - Graduation (L3, F14, F15). Every completed v2 launch is simulated each run. A graduation that would succeed is
+// - Graduation. Every completed v2 launch is simulated each run. A graduation that would succeed is
 //   sent. A recoverable failure (the call returns Failed) is sent once, while no failure is recorded yet, so the
 //   failure is recorded; afterwards only attempts that would succeed are sent, and one that aborts never is. During
 //   fallback_delay that is the per-minute retry on the creator's venue; from fallback_at, graduate_fallback is sent
 //   only when the simulated graduate fails and the fallback's own simulation succeeds. mark_stuck once the grace has
 //   passed with nothing recorded (an aborting graduate records nothing). rescue from rescue_public_at, so holders
-//   never depend on the admin (O2).
+//   never depend on the admin.
 // - Fees and rewards. Each locker position is harvested once per harvest_interval when its harvestable growth is above
 //   the floor (0 on testnet, A8e); booked protocol and launch fees are swept with claim_protocol_fees, at most 20 launches
 //   a call and one quote per call; launch tokens' protocol shares with sweep_protocol; after a treasury change, every
@@ -16,7 +16,7 @@
 // - Alerts (F11, V10, V11), each fired once (lite.keeper_alerts) and logged: the Aquarius executor's AQUA float below
 //   5 × the pool payment; a grad_fail of exec-aquarius' PaymentUnavailable or PaymentTooHigh, matched on the namespaced
 //   (origin, code) pair; a launch stuck past fallback_delay.
-// - lite.keeper_skip (F5, V5): on testnet-qa every job above that acts on a launch checks it (graduate, fallback,
+// - lite.keeper_skip: on testnet-qa every job above that acts on a launch checks it (graduate, fallback,
 //   mark_stuck, rescue, harvest); anywhere else its rows are ignored, with a warning.
 // - Queues. Each job takes, within its per-run limit, the rows it looked at longest ago (or never) first, records each
 //   look (launches' keeper_checked_at and fees_checked_at, positions' and pools' next_check_at),

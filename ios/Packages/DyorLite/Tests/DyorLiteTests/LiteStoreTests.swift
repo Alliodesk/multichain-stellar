@@ -160,7 +160,7 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(action.spends, ["XLM"], "what a shortfall on the network names")
     }
 
-    /// Reviewer: the phone filed a swap of any contract outside the registry under Launch while the server files it as
+    /// The phone used to file a swap of any contract outside the registry under Launch while the server files it as
     /// a swap. A swap is a launch's only when one side is a coin the store
     /// read as a launch's, as the server's launches list decides.
     func testASwapIsALaunchsOnlyWhenASideIsACoinTheStoreReadAsALaunchs() async throws {
@@ -193,7 +193,7 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertEqual(action.bindings, PlanBindings(minimums: ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": 1]), "its quote asset, XLM, from the page")
     }
 
-    // MARK: - What a plan may spend (finding 1)
+    // MARK: - What a plan may spend
 
     /// A config whose EURC entry names the contract of another asset the account holds (USDC's), the server's own plans
     /// moving that asset: the cap is keyed by the contract the phone derives from the asset on screen, so neither a

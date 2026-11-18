@@ -11,7 +11,7 @@
 //   logged with one (their summary and display name the token);
 // - GET /v1/assets: each of assets.json's results is what a search for it finds (no one query finds all four).
 // One of the fixtures' figures isn't what §6.5 gives for its own rows, and the comparisons put §6.5's in its place
-// (WP-03's fixtures to be corrected): AQUA's contract (the SAC of AQUA:GAX2… on testnet is CBWKQU57…, not CALSEG…).
+// (until the fixtures are corrected): AQUA's contract (the SAC of AQUA:GAX2… on testnet is CBWKQU57…, not CALSEG…).
 import { Address, Asset, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { fakeSql, setTestEnv } from "../fixtures/routes/harness.ts";

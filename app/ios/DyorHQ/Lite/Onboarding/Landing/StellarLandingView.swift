@@ -434,7 +434,7 @@ struct StellarLandingView: View {
 
     /// What "Continue with a passkey" does: it always makes a new passkey account, and a passkey made before is used
     /// from More options ("I already have a passkey", `choose(.existingPasskey)`). This is the single place to change
-    /// if the owner decides the door should offer a passkey made before first: the door's tap reaches the session only
+    /// if the door should offer a passkey made before first: the door's tap reaches the session only
     /// through here. Its VoiceOver hint ("Makes a new passkey for DyorHQ.", `DoorButton`) describes this behaviour and
     /// changes with it.
     private func continueWithPasskey() {

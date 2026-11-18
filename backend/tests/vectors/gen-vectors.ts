@@ -671,7 +671,7 @@ const syn: Synthetic[] = [
 
 // ------------------------------------------------------------------------------------------------ v2 (§20.4)
 // Judged against V2_FIXTURE's pins: launchpad-v2, the lp-locker and exec-soroswap, and the runtime WASM hash of
-// launch-token-v2. Aquarius is off (decision O7), and qa-exec-fail
+// launch-token-v2. Aquarius is off, and qa-exec-fail
 // exists only on testnet-qa, so the testnet pins name neither.
 const fixed = (n: number) => StrKey.encodeContract(Buffer.alloc(32, n));
 const V2_FIXTURE = parseDeploymentV2("testnet-v2", {

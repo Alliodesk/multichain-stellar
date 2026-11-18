@@ -7,9 +7,9 @@
 // - generations: a v2 deployment, or another one, never clears v1's rows; a different v1 deployment clears v1's only;
 //   a cursor kept under an earlier indexer's longer key reads on;
 // - the keeper: graduate_fallback only from fallback_at and only when the simulated graduate fails (F14); one
-//   recoverable failure recorded, then only successes; exclude_pool only when its simulation passes (F2);
-//   exclude_treasury on every graduated sharing launch after a treasury change (V2); keeper_skip honoured on testnet-qa
-//   by every job, rescue included, and ignored with a warning elsewhere (V5); a call that needs anyone's authorization
+//   recoverable failure recorded, then only successes; exclude_pool only when its simulation passes;
+//   exclude_treasury on every graduated sharing launch after a treasury change; keeper_skip honoured on testnet-qa
+//   by every job, rescue included, and ignored with a warning elsewhere; a call that needs anyone's authorization
 //   is never sent; VenueKind goes as its u32, as contracts/common declares it; rows the keeper can't move (stuck
 //   launches, positions with nothing to harvest, failing fee batches, a view that throws) never hold up the ones
 //   behind them;
@@ -802,7 +802,7 @@ Deno.test("keeper run: with nothing held off, each due job is sent once (graduat
   assertEquals(looks(writes, 1), [[new Date(NOW + DURATION_SETS_V2["testnet-qa"].launch.harvest_interval * 1000), L_POOL]]);
 });
 
-Deno.test("keeper run: on testnet-qa, keeper_skip holds off every job, rescue included, by launch token (V5)", async () => {
+Deno.test("keeper run: on testnet-qa, keeper_skip holds off every job, rescue included, by launch token", async () => {
   const { chain, state } = everyJob();
   keeperDb({ ...state, skip: SKIP_ALL });
   const r = await withDeployment("testnet-qa", () => k.keeperV2(QA_NET, chain));

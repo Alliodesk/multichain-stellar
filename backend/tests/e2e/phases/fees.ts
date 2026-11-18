@@ -1,4 +1,4 @@
-// fees (docs/DESIGN-stellar-parity.md §1.1 decision 7, §6.3, §6.4, §12.6; docs/DESIGN-stellar-native.md §2.4): GET
+// fees (docs/DESIGN-stellar-parity.md §1.1, §6.3, §6.4, §12.6; docs/DESIGN-stellar-native.md §2.4): GET
 // /v1/fees is public. Max sends every stroop the account can spend to an address that doesn't exist yet: nothing is
 // kept back for a fee, the sponsor's fee-bump pays it, and the account is left with exactly 0 XLM. With 0 XLM it still
 // acts: it enables another asset (the reserve sponsored too), and only a plan that sends XLM it doesn't have is refused

@@ -83,7 +83,7 @@ final class AppEnvironment {
     let bridgeTracker: BridgeTracker
     let settings = AppSettings()
     /// The app's language, decided before any screen: on an install's first launch the language iOS started it in
-    /// (System, or a language already saved in iOS Settings; owner decision O16), then what the user chose
+    /// (System, or a language already saved in iOS Settings), then what the user chose
     /// (`LanguageStore`).
     let language = LanguageStore()
     /// The minimum supported build: below it, "Update required" replaces the app (GP-2).

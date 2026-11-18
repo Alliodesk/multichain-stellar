@@ -3,7 +3,7 @@ import Observation
 import XCTest
 @testable import DyorKit
 
-/// The app's language (build 18, L1; the first launch per O16): the language iOS started a new install in, then the
+/// The app's language: the language iOS started a new install in, then the
 /// user's choice, stored as iOS's per-app language (`LanguageResolution`), and applied at once through `L10n.locale`.
 /// The app's wiring is `LanguageWiringTests`.
 final class LanguageResolutionTests: XCTestCase {
@@ -40,7 +40,7 @@ final class LanguageResolutionTests: XCTestCase {
 
     // MARK: - The first launch
 
-    /// The table behind owner decision O16 (2026-11-17): the first launch takes the language iOS started the app in.
+    /// The first launch takes the language iOS started the app in.
     func testTheFirstLaunchTakesTheLanguageIOSStartedIn() {
         let device = ["fr-FR", "en"]
         let markOnly = LanguageResolution.Write(appleLanguages: nil, markInitialized: true)

@@ -178,7 +178,7 @@ export const env = {
   get sponsorDailyFeeCap(): bigint {
     return BigInt(count("LITE_SPONSOR_DAILY_FEE_CAP", 1_000_000_000, 200_000_000));
   },
-  /** Transactions whose network fee DyorHQ pays, per address per UTC day (DESIGN-stellar-native §2.4, §5). */
+  /** Transactions whose network fee DyorHQ pays, per address per UTC day (DESIGN-stellar-native §2.4). */
   get sponsorFeeTxPerDay(): number {
     return count("LITE_SPONSOR_FEE_TX_PER_DAY", 50, 50);
   },

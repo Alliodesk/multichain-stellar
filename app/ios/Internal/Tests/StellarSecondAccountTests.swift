@@ -1,6 +1,6 @@
 // Another account's view (docs/DESIGN-stellar-parity.md §8.10; owner reports 2026-10-17): a coin one account makes,
 // with its picture, is on every other account's Launch board, opens on its page there, and can be bought from there. It
-// creates, so it runs only on the testnet-qa deployment (§12.6, Q3, RK7): what it makes never reaches the live
+// creates, so it runs only on the testnet-qa deployment (§12.6): what it makes never reaches the live
 // deployment's board.
 @testable import DyorHQ
 import DyorKit

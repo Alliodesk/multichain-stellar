@@ -79,7 +79,7 @@ public struct PinnedDurations: Equatable, Hashable, Sendable {
 /// a server can't add to it. Launch tokens are created at runtime, so they are recognised by their WASM hash. Once the
 /// deployment's v2 file exists it also pins v2's roles (launchpadV2, lpLocker, execSoroswap, execAquarius where the
 /// deployment has it, and disperse once it is deployed), the runtime contract's WASM hash and the durations.
-/// testnet-qa's test contract (qa-exec-fail) is never pinned, in any build (F4).
+/// testnet-qa's test contract (qa-exec-fail) is never pinned, in any build.
 public struct PinnedContracts: Equatable, Sendable {
     public let network: StellarNetwork
     /// The DyorHQ sponsor account: the only other account allowed to appear in a transaction, and only in an account's

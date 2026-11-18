@@ -682,7 +682,7 @@ final class StellarOnboardingImportTests: XCTestCase {
         }
     }
 
-    /// The lead's round-4 cases for the account-only exception: a key typed by hand without its S whose second
+    /// The cases of the account-only exception: a key typed by hand without its S whose second
     /// character is C (it starts like a contract), "M" and a key, and "Main " and a key are wiped; an account address
     /// typed by hand is kept until it is complete, and then follows.
     func testWatchSparesOnlyAnAccountAddressBeingTyped() throws {
