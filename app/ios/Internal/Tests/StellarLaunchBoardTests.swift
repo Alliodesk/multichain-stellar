@@ -865,6 +865,46 @@ final class StellarLaunchBoardTests: XCTestCase {
         XCTAssertEqual(estimated.settled.count, 3)
     }
 
+    /// Claim All builds every claim for its review and sends nothing until its own Claim All button: the sheet's tasks
+    /// only build and read, and the button's action is the only way to the sends.
+    func testClaimAllSendsNoClaimBeforeItsConfirm() async throws {
+        let script = ClaimScript()
+        let model = claimAll(script)
+        await model.prepare()
+        XCTAssertEqual(script.log, ["build AAA", "build BBB", "build CCC"], "built for the review, none sent")
+        XCTAssertTrue(model.settled.isEmpty)
+        XCTAssertFalse(model.running)
+
+        let text = try source("StellarLaunchpadProfileView.swift")
+        let sheet = try XCTUnwrap(text.range(of: "private struct StellarClaimAllSheet: View {")).lowerBound
+        let body = String(text[sheet...])
+        XCTAssertTrue(body.contains(".task { await model.prepare() }"), "on open: the plans, built")
+        XCTAssertTrue(body.contains(".task { await readAccount() }"), "and the account, read")
+        XCTAssertEqual(body.components(separatedBy: "await model.confirm").count - 1, 1, "one way to the sends")
+        XCTAssertEqual(body.components(separatedBy: "await confirm()").count - 1, 1, "and only from one button")
+        let button = try XCTUnwrap(body.range(of: "PrimaryButton(title: Text(\"Claim All\")"))
+        let next = try XCTUnwrap(body.range(of: "await confirm()"))
+        XCTAssertLessThan(body.distance(from: button.lowerBound, to: next.lowerBound), 260, "Claim All's button is the one that confirms")
+        XCTAssertTrue(body.contains("Claim All sends every claim listed here, each as its own transaction, one after another."),
+                      "the review says what confirming sends")
+    }
+
+    /// A claim built again before it is sent is held to the review: one that now pays someone else, or costs more than the
+    /// fee the review showed, is set aside, and never sent.
+    func testARebuiltClaimThatPaysSomeoneElseOrCostsMoreIsNeverSent() async {
+        let script = ClaimScript()
+        script.fees["creator-CA3"] = [10_000, 10_001]
+        let model = claimAll(script)
+        await model.prepare()
+        script.log = []
+        script.payees["creator-CA2"] = Self.someoneElse
+        await model.confirm(send: { await script.send($0, $1) })
+        XCTAssertEqual(script.log, ["send AAA#1", "build BBB", "build CCC"], "only the first went out")
+        XCTAssertNotNil(model.problems["creator-CA2"], "a rebuilt plan that pays someone else")
+        XCTAssertNotNil(model.problems["creator-CA3"], "a rebuilt plan above the fee the review showed")
+        XCTAssertEqual(model.settled, ["creator-CA1"])
+    }
+
     func testClaimAllsShortageCountsEachClaimsMostAndTheReserves() {
         let position = XLMReserve(balance: 10_900_000, baseReserve: 5_000_000)
         let short = StellarXLMShortage.of(claims: [500_000, 500_000], reserves: 0, position: position)

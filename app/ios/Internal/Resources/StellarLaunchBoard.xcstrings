@@ -94,6 +94,35 @@
         }
       }
     },
+    "Claim All sends every claim listed here, each as its own transaction, one after another. Your phone checks each one against this review before it signs, and refuses anything else." : {
+      "comment" : "The Claim All review on My Launchpad on Stellar: confirming sends every claim listed, each a separate transaction, and the phone signs only what the review shows. Claim All is the button's name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reclamar todo envía cada reclamo de esta lista, cada uno como su propia transacción, uno tras otro. Tu teléfono comprueba cada una con esta revisión antes de firmarla y rechaza cualquier otra cosa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout réclamer envoie chaque réclamation listée ici, chacune comme une transaction à part, l'une après l'autre. Votre téléphone vérifie chacune par rapport à ce récapitulatif avant de la signer, et refuse tout le reste."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모두 수령은 여기 나열된 수령을 모두 보내요. 수령마다 별도의 거래로 차례로 보내져요. 휴대폰은 서명하기 전에 각 거래를 이 검토 내용과 대조하고, 그 밖의 것은 모두 거부해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部领取会发送此处列出的每笔领取，每笔都是单独的一笔交易，依次发送。你的手机会在签名前将每笔交易与此确认页核对，并拒绝任何不符的内容。"
+          }
+        }
+      }
+    },
     "Dollar values use mainnet market prices. Testnet assets have no value." : {
       "comment" : "Under My Launchpad's dollar figures on Stellar testnet: they come from real mainnet prices, while testnet assets themselves are worth nothing",
       "localizations" : {
@@ -119,35 +148,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "美元价值采用主网市场价格。测试网资产没有价值。"
-          }
-        }
-      }
-    },
-    "Each claim is its own transaction, sent one after another. Your phone checks each one against this review before it signs, and refuses anything else." : {
-      "comment" : "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada reclamo es su propia transacción y se envían uno tras otro. Tu teléfono comprueba cada una con esta revisión antes de firmarla y rechaza cualquier otra cosa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chaque réclamation est une transaction à part, envoyées l'une après l'autre. Votre téléphone vérifie chacune par rapport à ce récapitulatif avant de la signer, et refuse tout le reste."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수령마다 별도의 거래이며 차례로 보내져요. 휴대폰은 서명하기 전에 각 거래를 이 검토 내용과 대조하고, 그 밖의 것은 모두 거부해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每笔领取都是单独的一笔交易，依次发送。你的手机会在签名前将每笔交易与此确认页核对，并拒绝任何不符的内容。"
           }
         }
       }

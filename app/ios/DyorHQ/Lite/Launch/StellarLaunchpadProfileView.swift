@@ -1398,7 +1398,7 @@ private struct StellarClaimAllSheet: View {
                     if StellarChain.isTestnet { StellarNetworkLine() }
                 } footer: {
                     if ready, !model.isDone {
-                        Paragraph(LocalizedStringResource("Each claim is its own transaction, sent one after another. Your phone checks each one against this review before it signs, and refuses anything else.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows"))
+                        Paragraph(LocalizedStringResource("Claim All sends every claim listed here, each as its own transaction, one after another. Your phone checks each one against this review before it signs, and refuses anything else.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar: confirming sends every claim listed, each a separate transaction, and the phone signs only what the review shows. Claim All is the button's name"))
                     }
                 }
                 if !model.isDone, !model.pending.isEmpty {
