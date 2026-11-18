@@ -1535,6 +1535,64 @@
         }
       }
     },
+    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: the account's one free swap into XLM was already used, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ a déjà payé votre premier échange vers XLM. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ가 이미 XLM으로의 첫 스왑 비용을 지불했습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 已为你首次兑换成 XLM 付费。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
+    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself." : {
+      "comment" : "An error: the account's one free swap into XLM (paid by DyorHQ) was already used. Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ a déjà payé votre premier échange en XLM. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ가 XLM으로의 첫 스왑 수수료를 이미 냈습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 已为你首次兑换为 XLM 支付过费用。未发送任何内容。再试一次即可自行支付网络费用。"
+          }
+        }
+      }
+    },
     "DyorHQ doesn't support that token on Stellar." : {
       "comment" : "An error: the token chosen isn't one DyorHQ supports on Stellar.",
       "localizations" : {
@@ -1560,35 +1618,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DyorHQ 不支持 Stellar 上的该代币。"
-          }
-        }
-      }
-    },
-    "DyorHQ has paused free transactions for today. Nothing was sent. Try again tomorrow." : {
-      "comment" : "An error: DyorHQ reached today's limit of network fees it pays for everyone. Nothing was sent.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ha pausado las transacciones gratuitas por hoy. No se envió nada. Vuelve a intentarlo mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ a suspendu les transactions gratuites pour aujourd'hui. Rien n'a été envoyé. Réessayez demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 오늘의 무료 거래를 일시 중지했습니다. 아무것도 전송되지 않았습니다. 내일 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 今天已暂停免费交易。没有发送任何内容。明天再试。"
           }
         }
       }
@@ -1647,6 +1676,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stellar 上的 DyorHQ 返回了此版本无法读取的应答。重试，或更新 DyorHQ。"
+          }
+        }
+      }
+    },
+    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: DyorHQ can't pay for the account's free first swap into XLM right now, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratis a XLM de DyorHQ no está disponible ahora mismo. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit vers XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ의 XLM 무료 첫 스왑을 지금은 이용할 수 없습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 的首次免费兑换成 XLM 暂时不可用。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
+    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself." : {
+      "comment" : "An error: DyorHQ can't pay for the account's first swap into XLM right now (a limit was reached). Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratuito a XLM de DyorHQ no está disponible ahora. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit en XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 DyorHQ의 XLM 무료 첫 스왑을 이용할 수 없습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 的首次免费兑换 XLM 暂不可用。未发送任何内容。再试一次即可自行支付网络费用。"
           }
         }
       }
@@ -3362,31 +3449,60 @@
         }
       }
     },
-    "Not enough XLM for the network fee." : {
-      "comment" : "An error: the account can't pay the network fee. XLM is Stellar's coin.",
+    "Not enough XLM for the network fee. Swap some of what you hold for XLM first." : {
+      "comment" : "An error: the account can't pay the network fee from its XLM. It points at a swap into XLM (on mainnet, the account's first such swap is free). XLM is Stellar's coin.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay suficiente XLM para la comisión de red."
+            "value" : "No hay suficiente XLM para la comisión de red. Primero intercambia algo de lo que tienes por XLM."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas assez de XLM pour les frais de réseau."
+            "value" : "Pas assez de XLM pour les frais de réseau. Échangez d'abord une partie de vos actifs contre des XLM."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "네트워크 수수료를 낼 XLM이 부족합니다."
+            "value" : "네트워크 수수료를 낼 XLM이 부족합니다. 먼저 보유한 자산 일부를 XLM으로 스왑하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "XLM 不足以支付网络费用。"
+            "value" : "XLM 不足以支付网络费用。请先将部分持有资产兑换为 XLM。"
+          }
+        }
+      }
+    },
+    "Not enough XLM for this swap's network fee. Add XLM to your account first." : {
+      "comment" : "An error: a swap was refused before signing because the account's XLM can't pay its network fee.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suficiente XLM para la comisión de red de este intercambio. Añade XLM a tu cuenta primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de XLM pour les frais de réseau de cet échange. Ajoutez d'abord des XLM à votre compte."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 스왑의 네트워크 수수료에 필요한 XLM이 부족합니다. 먼저 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XLM 不足以支付此兑换的网络费用。请先向你的账户添加 XLM。"
           }
         }
       }
@@ -3706,6 +3822,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未签名：当前网络费用异常偏高。未发送任何内容。一分钟后重试。"
+          }
+        }
+      }
+    },
+    "Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly." : {
+      "comment" : "An error: a later step's own network fee came out above the one shown when the action was confirmed, though within what the app allows; it can pass later.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: la comisión de red de este paso es mayor que la que confirmaste. No se envió nada. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : les frais de réseau de cette étape sont plus élevés que ceux que vous avez confirmés. Rien n'a été envoyé. Réessayez dans un instant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: 이 단계의 네트워크 수수료가 확인한 금액보다 높습니다. 아무것도 보내지 않았습니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：此步骤的网络费用高于你确认的金额。未发送任何内容。请稍后再试。"
+          }
+        }
+      }
+    },
+    "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent." : {
+      "comment" : "An error: the transaction's own resource fee is above what the app allows for its kind of call, so trying again won't help.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: esta transacción necesita una comisión de red mayor de la que la app permite. No se envió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : cette transaction demande des frais de réseau plus élevés que ce que l'app autorise. Rien n'a été envoyé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: 이 거래에는 앱이 허용하는 것보다 큰 네트워크 수수료가 필요합니다. 아무것도 보내지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：此交易需要的网络费用超出应用允许的范围。未发送任何内容。"
           }
         }
       }
@@ -7101,35 +7275,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你今天上传了很多内容。明天再试。"
-          }
-        }
-      }
-    },
-    "You've used today's free transactions. DyorHQ pays your network fees again tomorrow." : {
-      "comment" : "An error: this account reached today's limit of transactions whose network fee DyorHQ pays. Nothing was sent.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Has usado las transacciones gratuitas de hoy. DyorHQ volverá a pagar tus comisiones de red mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez utilisé les transactions gratuites d'aujourd'hui. DyorHQ paiera de nouveau vos frais de réseau demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘의 무료 거래를 모두 사용했습니다. 내일부터 DyorHQ가 다시 네트워크 수수료를 냅니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已用完今天的免费交易。明天起 DyorHQ 会继续支付你的网络费用。"
           }
         }
       }

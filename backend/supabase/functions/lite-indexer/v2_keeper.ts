@@ -32,7 +32,7 @@ import { rpc, type xdr as Xdr } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "../_shared/db.ts";
 import type { VenueKindV2 } from "../_shared/deployments/index.ts";
 import { env } from "../_shared/env.ts";
-import { inclusionFee } from "../_shared/fees.ts";
+import { keeperBid } from "../_shared/fees.ts";
 import type { NetworkConfig } from "../_shared/networks.ts";
 import {
   Account,
@@ -153,7 +153,7 @@ export function rpcChain(net: NetworkConfig = env.network): Chain {
     async send(job, contract, fn, args, target) {
       if (await inFlight(job, target)) return false;
       const acct = await requireAccount(keeper().publicKey());
-      const prepared = withInclusionBid(await invoke(acct, contract, fn, args, 120), await inclusionFee("soroban"));
+      const prepared = withInclusionBid(await invoke(acct, contract, fn, args, 120), await keeperBid());
       if (authEntries(prepared) > 0) {
         console.warn(`keeper: ${fn} on ${target} needs someone's authorization; not sent`);
         return false;
@@ -176,7 +176,7 @@ export function rpcChain(net: NetworkConfig = env.network): Chain {
     },
     async restore(preamble, target) {
       const acct = await requireAccount(keeper().publicKey());
-      const tx = withInclusionBid(restoreTx(acct, preamble, 120), await inclusionFee("soroban"));
+      const tx = withInclusionBid(restoreTx(acct, preamble, 120), await keeperBid());
       const hash = await keeperSend("ttl", tx, { target, restore: true });
       source = null;
       const s = await waitForTx(hash, 20_000);

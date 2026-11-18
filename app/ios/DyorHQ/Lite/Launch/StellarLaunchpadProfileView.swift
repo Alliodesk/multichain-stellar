@@ -1156,8 +1156,6 @@ protocol StellarClaimPlan {
     var claimFee: Int64 { get }
     /// Its claim step's fee kind ("launch_v2_claim"): that kind's estimate prices the plan built again.
     var claimStepKind: String? { get }
-    /// The transactions it signs.
-    var claimSteps: Int { get }
     /// The base reserves it holds back.
     var claimReserves: Int { get }
 }
@@ -1166,7 +1164,6 @@ extension PreparedAction: StellarClaimPlan {
     var claimDisplay: [String: StellarJSON]? { plan.steps.compactMap(\.intent).last?.display }
     var claimFee: Int64 { fees.userMax }
     var claimStepKind: String? { plan.steps.last?.stepKind }
-    var claimSteps: Int { plan.steps.count }
     var claimReserves: Int { fees.newReserves }
 }
 
@@ -1236,8 +1233,6 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
 
     /// Each claim's most, of the claims still to send.
     var caps: [Int64] { pending.compactMap { cap($0.id) } }
-    /// The transactions the claims still to send sign.
-    var steps: Int { pending.reduce(0) { $0 + (prepared[$1.id]?.claimSteps ?? 0) } }
     /// The base reserves the claims still to send hold back.
     var reserves: Int { pending.reduce(0) { $0 + (prepared[$1.id]?.claimReserves ?? 0) } }
 
@@ -1341,7 +1336,7 @@ extension StellarXLMShortage {
 /// all, then each claim's progress as it is sent (`StellarClaimAllModel`). It keeps the review's rules
 /// (`StellarConfirmationSheet`): Claim All waits for the sheet's own read of the account, and a claim that reached the
 /// network is never sent again. Each claim is its own transaction and its own run, so the key provider asks once per
-/// claim (App Lock where it applies, the passkey per step), and the sheet says so above Claim All.
+/// claim (Face ID or the passcode, or the passkey), and the sheet says so above Claim All.
 @MainActor
 private struct StellarClaimAllSheet: View {
     let account: String
@@ -1376,8 +1371,9 @@ private struct StellarClaimAllSheet: View {
 
     private var store: LiteStore? { stellar?.store }
     private var isPasskey: Bool { session.isPasskeyAccount }
-    /// A seed account while App Lock applies: each claim's run asks for Face ID or the passcode.
-    private var asksAppLock: Bool { !isPasskey && settings.appLockApplies(to: session.account) }
+    /// A seed or Privy account whose actions ask the device owner (every one, on a phone with a passcode): each claim's
+    /// run asks for Face ID or the passcode.
+    private var asksOwner: Bool { !isPasskey && store?.approvalAuthenticates == true }
     /// The plans are built, and some claim waits to be sent.
     private var ready: Bool { !model.preparing && !model.pending.isEmpty }
 
@@ -1510,12 +1506,13 @@ private struct StellarClaimAllSheet: View {
         }
     }
 
-    /// What signing asks for, said before Claim All: the passkey once per transaction, or App Lock once per claim.
+    /// What signing asks for, said before Claim All: each claim is approved on its own, once, however many transactions
+    /// it signs: with the passkey on a passkey account, with Face ID or the passcode on any other account whose actions ask.
     @ViewBuilder private var promptLine: some View {
-        if isPasskey, model.steps > 1 {
-            Text("\(model.steps) steps · each asks for your passkey", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on a passkey account: how many transactions the claims sign, each with its own passkey prompt")
-        } else if asksAppLock, model.pending.count > 1 {
-            Text("\(model.pending.count) claims · each asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, when App Lock is on: each claim is its own transaction and asks for Face ID or the passcode on its own. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
+        if isPasskey, model.pending.count > 1 {
+            Text("\(model.pending.count) claims · each asks for your passkey", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on a passkey account: how many claims it sends. Each claim is approved on its own with one passkey prompt, however many transactions it signs")
+        } else if asksOwner, model.pending.count > 1 {
+            Text("\(model.pending.count) claims · each asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
         }
     }
 
@@ -1578,7 +1575,8 @@ private struct StellarClaimAllSheet: View {
         await store.refreshAccount()
         _ = await fees
         guard read == accountReads else { return }
-        accountCheck = store.updatedAt.map { $0 >= started } == true ? .read : .failed
+        // The account read's own time: a holdings read landing meanwhile doesn't count as this one going through.
+        accountCheck = store.accountReadAt.map { $0 >= started } == true ? .read : .failed
     }
 
     /// Sends the claims, each through the store's own task (`StellarReviewRun`), with its own prompt.

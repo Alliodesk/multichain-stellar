@@ -7,7 +7,7 @@ stands.
 **Owner direction (2026-11-15).** From the next build DyorHQ is a Stellar app: no Monad build, no network switch.
 The work has two parts, built on separate branches and merged when both are done:
 
-- **Part A:** the Stellar account and wallet layer, onboarding and gas sponsorship.
+- **Part A:** the Stellar account and wallet layer, onboarding and the fee model (§2.4).
 - **Part B:** every Moments feature goes; Disperse (pay many addresses in one transaction through a contract)
   takes its place.
 
@@ -42,7 +42,7 @@ new phone.
 |---|---|---|---|
 | Address | G… | C… | G… now; a C… the user can add later |
 | Key | ed25519 on the phone: from a passkey (PRF), from Privy (Apple, Google), or imported | The passkey itself signs (P-256, checked by the wallet contract); ed25519 keys as extra signers | As 1; later the G key becomes one signer of the smart account |
-| Who pays fees | DyorHQ's sponsor wraps each signed transaction in a fee-bump | A relayer account is the source of every transaction | As 1 |
+| Who pays fees | The user, from their own XLM (DyorHQ pays the setup, §2.4) | A relayer account is the source of every transaction | As 1 |
 | Account creation | Sponsored reserves, 0 XLM, one signature | Deploy a wallet contract per user (about 0.16 XLM on mainnet), then rent | As 1 |
 | Works with today's plans and verifier | Yes: the user is the source, as now | No: every builder, both verifiers and the 39 shared vectors move to signed authorization entries | Yes |
 | Classic features (SDEX routes, memos, exchange deposits and withdrawals, anchors) | All | None directly; exchanges must call the asset contract to pay a C-address | All |
@@ -54,10 +54,10 @@ new phone.
 **Recommendation: option 3.** Ship the sponsored classic account in the next build, and keep the door open for the
 smart account as a later feature:
 
-- It delivers what the direction asks for now: one-tap onboarding, an account that costs the user nothing, and no
-  fees. All three are protocol features of classic accounts.
+- It delivers what the direction asks for now: one-tap onboarding and an account set up at no cost to the user. Both
+  are protocol features of classic accounts.
 - It keeps the security model that has been reviewed: the server builds, the phone decodes and checks every
-  transaction against what the user confirmed, the phone signs, the sponsor pays.
+  transaction against what the user confirmed, and the phone signs.
 - The smart-account stack is real (OpenZeppelin's account is audited at v0.8.0 and Soneso ships a native Swift
   client), but it is still moving: the signing digest changed between 0.7 and 0.8, protocol 27 changed credentials,
   and protocol 31 drafts change them again. Adopting it now means rebuilding the signing path twice.
@@ -119,26 +119,92 @@ The user signs once; the sponsor signs at submit, after its sponsorship is reser
 holds 0 XLM and one sponsored trustline. On testnet the setup screen's first task is the one claim of 10,000 test
 XLM (Friendbot through `/v1/account/faucet`), so there is something to use.
 
-Later trustlines are sponsored the same way (a sandwich around `ChangeTrust`), so a 0-XLM account can add an asset.
+An account that already exists gets its setup trustline the same way (a sandwich around `ChangeTrust`, reason
+`setup`). A trustline the user adds later is theirs: its fee and its 0.5 XLM reserve (§2.4).
 
-### 2.4 Gas: every step is fee-bumped
+### 2.4 Fees: the user pays the normal fee, under a ceiling
 
-| Piece | Today | Part A |
-|---|---|---|
-| `plans.ts` `payerOf` | Sponsor for setup and the mainnet starter swap; the user otherwise | Sponsor for every step kind, reason `network_fee`; setup stays `setup` |
-| The step the phone signs | Its own fee, paid by the user | **Fee 0.** A transaction with fee 0 is valid only inside a fee-bump, so an unbumped copy can never charge the user. If the network refuses a 0-fee Soroban inner transaction, the fallback is the minimum fee with the pinned cap |
-| `submitStep` | Sends as signed | Reserves the sponsorship, wraps in the sponsor's fee-bump (`resource fee + inclusion bid`), sends; the log keys on the outer hash |
-| Limits (`lite.reserve_sponsorship`) | Once per address and kind; daily count, fee and per-IP caps | Kind `fee`: per address per day (count and stroops), per IP per day, and one daily ceiling for the sponsor account, all in Postgres. A refusal is `429 sponsor_limit`, and the phone says fees are paused for today rather than failing silently |
-| `PlanFees`, `TxVerifier` | The sponsor may appear only in an activation | A sponsored step is accepted only when its decoded fee is 0 (or within the fallback cap). "Network fee: paid by DyorHQ" is shown from what the phone decoded, never from the server's word |
-| `assertPlanAffordable`, Max, the add-funds card | Count the user's fees and reserves | Count only what the user sends; an account with 0 XLM is normal |
-| The starter swap | A mainnet special case | Removed: every swap is sponsored |
+**Owner direction (2026-11-17).** No per-transaction sponsorship and no daily fee allowance. Each step's network fee
+is paid by the user from their own XLM, at the network's normal level and never above a pinned ceiling. DyorHQ pays
+an account's setup once and, on mainnet, one starter conversion of USDC into XLM. The user never handles fees as a
+step: an action is one tap, and a plan of one or two transactions is approved once.
 
-- **What the sponsor pays** is bounded three ways: only steps of plans this server built for a signed-in account
-  (the hash must match), within that account's daily allowance, under the sponsor's own daily ceiling.
+| Piece | Rule |
+|---|---|
+| `plans.ts` `payerOf` | The sponsor for the setup (`activate`, and the setup trustline of an account that already exists: reason `setup`) and the mainnet starter swap (`starter_swap`); the user for every other step |
+| A user step's fee | The simulation's resource fee plus an inclusion bid: the network's p90 of recent ledgers' bids, at least 100, refused above `maxInclusionPerOp` (`fees.ts`). A later step is held to the ceiling the plan advertised for it (its estimate and today's bid with half again, never less than its class's measured worst case with the bid; a Soroswap or Aquarius swap at its class's ceiling; a Disperse batch at least its share of its class's ceiling by payout count; a first step pushed behind a restore at its class's ceiling). A resource fee above its class's ceiling is 422 `fee_above_ceiling` (no try again), above the advertised one 422 `fee_above_advertised` (try again shortly); a bid above it, 422 `fee_too_high` |
+| The ceiling | Per fee class, read from what the transaction calls, and per plan (the fee ceilings below), pinned in the app. The server refuses to build above them (422 `fee_too_high`), and both verifiers refuse to sign above them |
+| A sponsored step | Declares fee 0, and `submitStep` wraps it in the sponsor's fee-bump after reserving the sponsorship. A transaction with fee 0 is valid only inside a fee-bump, so an unwrapped copy can never charge the user |
+| `TxVerifier`, `verify.ts` | Fee 0 only for a setup trustline (the sponsor's sandwich) or the starter swap; a step marked as DyorHQ's with a fee, or fee 0 anywhere else, is refused. "Paid by DyorHQ" is shown from what the phone decoded, never from the server's word |
+| Limits (`lite.reserve_sponsorship`) | Kinds `activate` and `starter`: once per address, per-IP and daily counts, and the sponsor's daily ceiling. The `fee` kind and its per-address daily limits are gone (migration 16) |
+| `assertPlanAffordable`, Max | Count the fees and new reserves with the amount: a built step at its fee, a later one at its advertised ceiling. Max on XLM keeps back at least as much: each step at its kind's pinned class ceiling, which no advertised ceiling or built fee can pass, an Enable step's for each trustline the action adds, and the reserves (`LiteStore.maxAmount`, `XLMReserve.maxSend(keeping:)`), so a fee that rose between the phone's read and the plan never refuses Max. Short of XLM for the fee: `409 not_enough_xlm_for_fee` before anything is signed |
+| No XLM yet | Testnet: the setup's Friendbot claim. Mainnet: the one starter swap, offered by the first-funding card (selling USDC, the registry asset the server makes a starter from; its state asked with a Soroswap swap's fee and the request's IP, as the build asks). The build checks every sponsor limit the send will, the IP's included, so a starter the IP's count refuses is the user's own swap at once. When its route's fee-bump doesn't fit the starter's cap it takes the quote's SDEX route, and the phone binds a starter to the lesser of the two minimums the quote showed. A refusal at the send is the starter's own (`starter_unavailable`, `starter_used`), saying whether the account could pay the fee itself. `LITE_STARTER_SWAP=1` rehearses it on testnet; `local-stack.sh --starter-fallback` lowers its cap so the SDEX fallback is taken |
+| Trustlines | A trustline holds the user's reserve and costs a fee, so a step may enable only an asset the phone's own form implies: the token a swap buys, an Earn withdrawal's asset, the token chosen in Add token; a send enables nothing (`PlanBindings.enabling`, `TxVerifier.enables`, `verify.ts` `enables`, shared vectors). The setup's trustline is DyorHQ's, of the one asset the build pins for it (`PinnedContracts.setupAsset`, the network's USDC, written by gen-pinned.ts). Every trustline a plan adds or changes is at the maximum limit; a lower one, or a removal, is refused. Built steps are checked before anything of the plan signs (`LiteStore.checkBuilt`). Enable binds the asset whose issuer its review shows |
+| What a plan may call | Each call rule applies only to the role it was written for (`CALL_CLASSES`, `FeeClass.callClasses`): a token's `transfer` and `approve` on tokens, `graduate` and `claim_creator_fees` on a launchpad, Blend's `submit` on the pool and only to deposit or withdraw; the executors are never called directly. Each action names the fee classes its steps may be (`PlanBindings.classes`): a classic send's payment or a token send's transfer, a swap's trustline and its venue's call, Earn's trustline (a withdrawal's) and Blend call, a dispersal's batches, a launch's own call, and a restore where it calls a contract; and the classic operations they may hold (`PlanBindings.ops`), since "classic" is one class: a classic send's payment or new account, a swap's trustline and SDEX path payment, a trustline for an Enable, a withdrawal or a trade, the setup's sponsored activation and trustline, none for a deposit. An action whose form receives nothing signs no step that receives. A fee recipient change binds its calls by function and launch (`PlanBindings.calls`): its own change and at most one harvest of the launch's pool. A step of any other class, operation or call is refused before anything signs (`LiteStore.checkBuilt`, `PlanRunner`), and so is a plan that names a step twice (the phone and `plans.ts`). A step held unbuilt needs a kind the phone knows (an exact table, `FeeClass.stepKinds`, as `STEP_KIND_CLASSES`) and never a restore; a step built during the run must be the kind the user reviewed (its class): only DyorHQ's fee-0 starter swap, in a plan the phone bound as a starter, may go out through its SDEX route. A restore, built with the plan, serves the step right after it (never last, never two in a row), which must use every entry it brings back |
+| Approval | One Face ID per action, for every account whatever App Lock says (App Lock governs opening the app): `PlanApproval` signs each step of one plan once and lets the key go at the last signature, with nothing kept between actions (§2.1). A phone with no passcode signs on the user's Confirm, and `approvalAuthenticates` tells the screens to show the review |
+| Confirmation | Shown only when something is unusual: a high price impact, an unverified or look-alike token, an amount above a limit |
+
+#### Fee ceilings (testnet, measured 2026-11-17; proposed to the owner)
+
+A user-paid transaction declares at most its fee class's ceiling. The class is read from what the transaction calls, by
+the called contract's pinned role and the function (a launch's buy apart from its creation, a Blend withdrawal apart
+from a deposit), never from the server's step kind (`TxVerifier.feeClass`, `verify.ts feeClassOf`). An unbuilt step is
+held to its kind's class ceiling, and once built to its transaction's. One plan's user-paid steps may declare at most
+`planMaxFee` together, so one approval can't sign many transactions at the largest ceiling. `PlanFees` and `PlanRunner`
+refuse above them, and the server refuses to build above any (422 `fee_too_high` for the bid, `fee_above_ceiling` for
+the transaction's own size), before anyone signs.
+
+**One rule for every row** (`backend/scripts/measure-fees.ts`, which re-measures mainnet the same way before release):
+the resource fee is max(2 × the p90 of the declared resource fee of successful transactions since protocol 30, 2 × the
+worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest simulated or
+recorded case (`backend/scripts/fee-simulations.testnet.json`, which keeps each deciding history case with its hash) or
+the largest counted transaction of the class that restored archived data inline (a call that touches an archived
+balance restores it in the same transaction). The fee is that plus one operation's inclusion cap, the one being set
+(50 × the sampled p99: 10,000). The history counts DyorHQ's own transactions and other users' of the same contracts,
+classed exactly as the verifiers class them; protocol 30 is active on testnet from ledger 5,540,313 (2026-11-03).
+Measured 2026-11-18.
+
+| Class | What it calls | n (DyorHQ's) | p90 | Worst legitimate case | Ceiling: resource / fee | Set by |
+|---|---|---:|---:|---|---|---|
+| classic | no contract | 120 (120) | – | – | 0 / 20,000 | fixed: two operations at the inclusion cap |
+| token | a token's transfer or approve | 155 (5) | 10,821 | a transfer restoring an archived balance, 904,620 (recorded 2026-10-15, before protocol 30: a dated exception); under protocol 30 an XLM transfer restoring a contract's archived balance simulates at 206,758 | 1,810,000 / 1,820,000 | the dated exception |
+| swap | the Soroswap router's swap | 221 (17) | 222,893 | a swap restoring four archived entries inline, 612,410 (recorded) | 1,230,000 / 1,240,000 | the inline restore |
+| aquarius | the Aquarius router's swap | 32 (0) | 1,772,702 | none simulated (not routed on testnet) | 3,550,000 / 3,560,000 | the p90 |
+| earnDeposit | Blend's submit with a deposit | 18 (11) | 724,580 | a first deposit, 719,342 | 1,450,000 / 1,460,000 | the p90 |
+| earnWithdraw | Blend's submit of withdrawals | 14 (10) | 70,157 | a withdrawal, 70,157 | 150,000 / 160,000 | both |
+| launchCreate | a launch (v1, v2) | 21 (21) | 2,222,117 | a launch, 2,491,277 | 4,990,000 / 5,000,000 | the simulation |
+| launchTrade | a buy, sale or refund | 52 (52) | 336,291 | a buy, 451,607 | 910,000 / 920,000 | the simulation |
+| launchGraduate | a graduation | 26 (26) | 2,639,412 | a graduation, 2,730,292 | 5,470,000 / 5,480,000 | the simulation |
+| launchHarvest | the lp-locker's harvest | 7 (7) | 542,903 | a harvest restoring archived data inline, 542,903 | 1,090,000 / 1,100,000 | both |
+| launchClaim | claims, rescues, a recipient change | 21 (21) | 121,918 | marking a graduation delayed, 60,161 | 250,000 / 260,000 | the p90 |
+| disperse | Disperse | 19 (19) | 288,202 | – | 580,000 / 590,000 | the p90 (see the exception) |
+| bridge | CCTP's burn | 69 (5) | 35,487 | a burn restoring the messenger's entry inline, 157,582 (recorded) | 320,000 / 330,000 | the inline restore |
+| restore | restoreFootprint | 0 | – | – | 1,000,000 / 1,010,000 | not measured: the earlier value kept |
+
+- **The exception, Disperse to contracts:** DyorHQ's batches so far pay accounts (G…), whose balances can't be
+  archived. A payout to a contract (C…) that restores or creates its balance costs about 146,000 more (simulated
+  2026-11-17 against the testnet-qa Disperse: one archived recipient 419,982 declared, seven 1,298,164). Two such
+  payouts sit within about 2.4% of the ceiling; a batch with three or more is above it and refused before signing
+  (`fee_above_ceiling`). The owner decides:
+  smaller batches for contract recipients, or a higher ceiling (which also needs a higher `planMaxFee`).
+- **Inclusion:** getFeeStats sampled over time (60 samples every 60 s, then 10 every 30 s): Soroban and classic p90 100,
+  p99 200. `maxInclusionPerOp` 10,000 (50 × p99). The server bids the network's p90, never capped below it, and
+  refuses above the cap; a failed fee read keeps the last bid read, and with none it builds nothing (502
+  `rpc_unavailable`). Keepers bid the p90 within the cap.
+- **Totals:** `maxFee` 6,000,000 (above the largest ceiling, a graduation's); `planMaxFee` 12,000,000 (a 500-payout
+  dispersal's ten batches at the Disperse ceiling, with room).
+- **Mainnet:** to be measured on mainnet before release with the same script (its header has the steps). Its values are
+  testnet's, copied; mainnet is on protocol 29 until its protocol-30 vote (2026-11-23), and its surge pricing differs.
+
+- **What the sponsor pays** is bounded: only setup and starter steps of plans this server built for a signed-in
+  account (the hash must match), once per address, under the sponsor's own daily ceiling.
+- **Release order.** The functions deploy before migration 16: from then on nothing reserves a `fee` sponsorship, and
+  a step built under the earlier rule (reason `network_fee`) is answered `409 stale_step` and built again. The
+  migration releases reserved `fee` rows and lets sent ones settle.
 - **Sponsor key.** A function secret on testnet, as now. Mainnet reopens it (a signing service with its own
   limits); out of scope here.
-- **Abuse on mainnet** needs a device-level limit before the allowance is worth farming. App Attest fits (no
-  identity, no KYC); it is designed in §6, not built now.
+- **Abuse on mainnet.** The setup and the starter are once per address, so farming them means many addresses. A
+  device-level limit (App Attest: no identity, no KYC) is designed in §6, not built now.
 
 ### 2.5 Onboarding
 
@@ -195,8 +261,8 @@ Rules for every new screen:
 | Id | Package | Done when |
 |---|---|---|
 | P0 | `@stellar/stellar-sdk` 16.4.1 in the backend (base branch) | Unit tests pass; `getLatestLedger` reads testnet |
-| A1 | Backend: sponsor every step (`payerOf`, `submitStep`, kind `fee` limits and migration, `fees.ts`, `/v1/fees`, `/v1/account` without user fees); sponsored activation and trustlines on testnet | Unit and SQL tests; a local-stack journey with a 0-XLM account: set up, claim, swap, send |
-| A2 | StellarKit and DyorLite: `PlanFees` and `TxVerifier` payer rules for fee 0, vectors regenerated on both sides, `XLMReserve` without fees | `swift test` (StellarKit), DyorLite tests, shared vectors equal |
+| A1 | Backend fee model (§2.4): `payerOf`, `submitStep`, migration 16 without the `fee` kind, the starter swap, sponsored activation on testnet | Unit and SQL tests; a local-stack journey: set up, claim, swap, send |
+| A2 | StellarKit and DyorLite: `PlanFees` and `TxVerifier` payer rules, vectors regenerated on both sides, Max with a fee buffer, one approval per plan | `swift test` (StellarKit), DyorLite tests, shared vectors equal |
 | A3 | Account root: `Session.Account.stellar`, key providers per method without the network gate, passkey provider signs a plan from one ceremony | Internal tests; sign-in, relaunch and sign-out on the simulator for passkey, phrase and Privy |
 | A4 | Stellar-only shell (§2.6) | One project builds; no Monad screen reachable; no request to a Monad endpoint in a session's log |
 | A5 | Onboarding (§2.5) with `Motion.swift` and the spacing scale | Simulator walkthrough in light and dark, Reduce Motion, the five languages |
@@ -261,7 +327,7 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
 - The pin: `contracts.disperse` in the deployment file and in `PinnedContracts`, generated by `gen-pinned.ts`.
 - Section `spot`; Activity shows one row per batch ("Sent 405 USDC to 4 recipients"), with the recipients from the
   step's intent.
-- Fees: sponsored like every step once Part A merges; until then the user pays, as today.
+- Fees: the user's, like every step after the setup (§2.4).
 
 ### 3.5 The app
 
@@ -314,7 +380,7 @@ Order matters because other features lean on Moments' files:
 ## 4. Merge and verification
 
 1. `integrate/native` takes P0, then Part B (B2 to B5), then Part A (A1 to A6); the fee change (A1, A2) rebases
-   over Disperse's step kind, which then becomes sponsored like the rest.
+   over Disperse's step kind, which the user pays like the rest.
 2. Checks on the merge: backend unit, fixture and SQL suites; contracts; StellarKit on Linux and macOS; DyorLite;
    the app's test target; the shared vectors equal on both sides.
 3. One journey on a fresh local stack and the simulator: Continue with a passkey → set up → claim → swap →
@@ -327,7 +393,7 @@ Order matters because other features lean on Moments' files:
 | 1 | Account model | Option 3 (§1) |
 | 2 | Monad users after the update | One "Monad wallet" row to export the key (§2.6) |
 | 3 | Sign-in doors | Apple, Google, passkey; phrase and secret key under More options; email and password for existing accounts only |
-| 4 | Daily fee allowance per account | 50 sponsored transactions or 5 XLM of fees, whichever comes first |
+| 4 | Who pays network fees | The user, at the normal fee under a ceiling; DyorHQ pays the setup and one mainnet starter swap (owner, 2026-11-17) |
 | 5 | Disperse fee | None |
 | 6 | Moments contract sources | Kept in the repository as the record of what is deployed |
 
@@ -338,4 +404,4 @@ managed Channels service to start, a self-hosted one for mainnet); builders that
 authorization entries instead of an envelope; both verifiers judging an entry's invocation tree and the digest the
 passkey signs; balances and history for a C-address from the asset contracts' entries and events; a keeper for each
 wallet's instance TTL; and a second signer at creation, so one lost passkey never loses a wallet. App Attest for
-sponsorship limits belongs to the same step toward mainnet.
+the setup and starter limits belongs to the same step toward mainnet.

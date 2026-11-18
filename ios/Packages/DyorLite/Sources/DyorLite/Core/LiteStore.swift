@@ -38,8 +38,13 @@ public final class LiteStore {
     public private(set) var parts: [LitePart: LiteReadStatus] = [:]
     /// The last read's failure, in the current language; nil once a whole round goes through.
     public internal(set) var lastError: String?
-    /// When the balances were last read.
+    /// When the balances were last read: by an account read or a holdings read.
     public private(set) var updatedAt: Date?
+    /// When the account read adopted last was asked, and only then: a failed account read leaves it as it was, whatever
+    /// else landed meanwhile (a holdings read moves `updatedAt` too), and a read asked earlier that lands later counts as
+    /// its own earlier time. A screen that needs its own account read to have gone through (a review's preflight, an
+    /// action run on its tap) compares this with when it asked.
+    public private(set) var accountReadAt: Date?
 
     // MARK: - Today's screens' reads (LiteLegacyScreens; they go with those screens, WP-50)
 
@@ -118,9 +123,10 @@ public final class LiteStore {
 
     /// The account and its XLM position (a viewer read).
     public func refreshAccount() async {
+        // The read's time is when it was asked, so a read another caller asked earlier never counts as a later one's.
+        let asked = Date()
         do {
-            adopt(account: try await api.account())
-            updatedAt = Date()
+            adopt(account: try await api.account(), askedAt: asked)
         } catch {
             failed.insert(.account)
             report(error)
@@ -270,6 +276,15 @@ public final class LiteStore {
         return try await api.recipient(address, asset: asset)
     }
 
+    /// An account read asked at `asked`. One asked before the account adopted last, and landing after it, is older than
+    /// what is shown: it isn't adopted, and the read time stays the later read's.
+    func adopt(account: AccountView, askedAt asked: Date) {
+        guard accountReadAt.map({ asked >= $0 }) ?? true else { return }
+        adopt(account: account)
+        updatedAt = Date()
+        accountReadAt = asked
+    }
+
     func adopt(account: AccountView) {
         self.account = account
         for row in account.balances where row.kind == "launch" { launchSymbols[row.contract] = row.code }
@@ -343,14 +358,40 @@ public final class LiteStore {
 
     // MARK: - Max
 
-    /// The most of `asset` an action can spend (base units): for XLM everything the account can spend, from its own
-    /// figures (`XLMReserve.maxSend`, §4.5); for any other asset, the whole balance. Nothing is kept back for the
-    /// action's fee or for the reserves of the trustlines it adds: DyorHQ pays both (docs/DESIGN-stellar-native.md
-    /// §2.4), so `stepKind` and `newReserves` no longer change the answer; they stay for the screens that pass them.
-    public func maxAmount(asset: String, stepKind _: String = "", newReserves _: Int = 0) -> Int64 {
+    /// The most of `asset` an action of `stepKind` can spend (base units), so a spend never strands the account: for
+    /// XLM what it can send and still pay the action's own network fee (the step kind's estimate, kept with a quarter
+    /// more) and hold the `newReserves` it adds, from the account's own figures (`XLMReserve.maxSend`, §4.5); for any
+    /// other asset, the whole balance (its fee is the user's XLM, checked before it is signed). The user pays their own
+    /// network fees (docs/DESIGN-stellar-native.md §2.4): Max on an XLM amount is the one place that keeps XLM back for
+    /// them, and the screens' Max buttons call it.
+    public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0) -> Int64 {
+        maxAmount(asset: asset, stepKind: stepKind, newReserves: newReserves, transactions: 1)
+    }
+
+    /// `maxAmount(asset:stepKind:newReserves:)` for an action that signs `transactions` transactions of that kind (a
+    /// dispersal's batches), each keeping its own fee. What it keeps back is at least what the server counts before
+    /// anyone signs (plans.ts `assertPlanAffordable`), whenever it counts it: each step at its kind's pinned class
+    /// ceiling (`ceiling(_:)`), the most any step of that kind may declare, and an Enable step's for each new reserve (a
+    /// trustline the action adds first), with the reserves. The server's own figures can rise between the phone's read
+    /// and the plan (a fee estimate, today's bid); the class ceiling can't, so Max is never refused for a fee that rose
+    /// meanwhile. A Disperse batch's ceiling bounds any batch.
+    public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0, transactions: Int) -> Int64 {
         guard isXLM(asset) else { return balance(asset) }
         guard let position = account?.xlm ?? holdings?.xlm, let reserve = XLMReserve(position) else { return 0 }
-        return reserve.maxSend
+        let steps = ceiling(stepKind).multipliedReportingOverflow(by: Int64(max(1, transactions)))
+        let enables = ceiling("trust").multipliedReportingOverflow(by: Int64(max(0, newReserves)))
+        let (fees, overflow) = steps.partialValue.addingReportingOverflow(enables.partialValue)
+        guard !steps.overflow, !enables.overflow, !overflow else { return 0 }
+        return reserve.maxSend(keeping: fees, newReserves: newReserves)
+    }
+
+    /// The most a step of `stepKind` may ever cost, in stroops: the pinned ceiling of the kind's fee class, which bounds
+    /// whatever the server counts for it (its advertised ceiling, a built step's own fee) at any fee rate. Max keeps it
+    /// back: a stated margin over the server's current figure (GET /v1/fees `ceilings`), at most the class ceiling less
+    /// that figure, so a rise between the read and the plan never refuses Max.
+    func ceiling(_ stepKind: String) -> Int64 {
+        let policy = env.pinned.feePolicy
+        return FeeClass.of(stepKind: stepKind).map { policy.cap($0).maxFee } ?? policy.maxUserFee
     }
 
     /// Whether `id` (a registry id or a contract) is XLM.
@@ -391,24 +432,62 @@ public final class LiteStore {
         // allowlist because the intent names it, so the run must hold the intent to this one.
         let bought = (buying ?? spendAsset(id: quote.buy))?.key(network: env.pinned.network)?.contract ?? PlanBindings.anyAsset
         guard bought != PlanBindings.anyAsset else { throw PlanRunner.Failure.refused(step: tr("Swap"), reason: "the asset you buy can't be checked") }
+        var bindings = PlanBindings(minimums: [bought: least])
+        // A starter swap DyorHQ pays for may go out through the quote's SDEX route instead, when the picked route's
+        // fee-bump doesn't fit DyorHQ's cap (plans.ts): that step alone, built with a fee of 0, is bound to the lesser of
+        // the two minimums the quote showed. Only where the phone's own facts make the swap a starter, never on the
+        // quote's word; every other step keeps the picked route's minimum.
+        if let sold = cap.limits.keys.first, isStarterSwap(sold: sold, bought: bought), (venue ?? quote.best.venue) != "sdex",
+           let sdex = quote.routes?.first(where: { $0.venue == "sdex" }),
+           let fallback = try? Self.swapMinimum(quoted: sdex.amountOut, minOut: sdex.minOut, slippageBps: quote.slippageBps) {
+            bindings.starterMinimums = [bought: min(least, fallback)]
+        }
         let main = LiteTitles.intent(kind: "swap", display: ["amountIn": .string(quote.amountIn), "sell": .string(sell), "buy": .string(buy)])
-        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(minimums: [bought: least]), title: tr("Swap"),
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: bindings,
+                           classes: Self.swapClasses(venue: route?.venue ?? quote.best.venue), ops: [.changeTrust, .pathPaymentStrictSend], title: tr("Swap"),
                            titles: Self.unbuilt(plan, main: main, before: LiteTitles.intent(kind: "trust", display: ["asset": .string(buy)])),
                            section: isLaunchToken(quote.sell) || isLaunchToken(quote.buy) ? .launch : .spot, reference: "stellar:swap",
                            summary: .swap(amountIn: Int64(quote.amountIn) ?? 0, sell: sell, buy: buy, quotedOut: Int64(out) ?? 0))
+    }
+
+    /// Whether a swap of `sold` for `bought` (asset contracts) is the starter swap DyorHQ may pay, by the phone's own
+    /// facts (docs/DESIGN-stellar-native.md §2.4): on mainnet, selling the network's USDC as the build pins it
+    /// (`PinnedContracts.setupAsset`) for XLM, from an account whose spendable XLM is below the pinned starter threshold.
+    func isStarterSwap(sold: String, bought: String) -> Bool {
+        let spendable = (account?.xlm ?? holdings?.xlm).flatMap(XLMReserve.init)?.spendable
+        return Self.isStarterSwap(sold: sold, bought: bought, spendable: spendable, pinned: env.pinned)
+    }
+
+    /// `isStarterSwap(sold:bought:)` from the account's spendable XLM (nil while unread: no starter).
+    nonisolated static func isStarterSwap(sold: String, bought: String, spendable: Int64?, pinned: PinnedContracts) -> Bool {
+        guard pinned.network == .mainnet, !pinned.setupAsset.isEmpty, sold == pinned.setupAsset,
+              bought == AssetContract.id(.native, network: pinned.network), let spendable else { return false }
+        return spendable < pinned.feePolicy.starterThreshold
     }
 
     /// A send to `to` (G… or C…), with the memo the recipient gave (`memoType` "text", "id" or "hash"). `spending`: the
     /// asset as the review shows it, which the cap is keyed by (`LiteSpendAsset`); without it, `asset` by the same rule.
     public func sendPlan(asset: String, to: String, amount: Int64, memo: String?, memoType: String? = nil,
                          spending: LiteSpendAsset? = nil) async throws -> PreparedAction {
-        let cap = try limit(spending ?? spendAsset(id: asset), String(amount), step: tr("Send"))
+        let sent = spending ?? spendAsset(id: asset)
+        let cap = try limit(sent, String(amount), step: tr("Send"))
         try await ensureSession()
         let plan = try await api.send(asset: asset, to: to, amount: amount, memo: memo, memoType: memoType)
         try Self.spendsOnly(cap.limits, plan: plan)
         let typed = PlanBindings(destination: .confirmed(to: to, memo: Self.boundMemo(memo, type: memoType)))
-        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: typed, title: tr("Send"), section: .spot, reference: "stellar:home",
+        let shape = Self.sendShape(sent, to: to)
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: typed, classes: shape.classes, ops: shape.ops, title: tr("Send"),
+                           section: .spot, reference: "stellar:home",
                            summary: .send(amount: amount, code: cap.names.values.first?.code ?? code(asset), to: to))
+    }
+
+    /// What a send's steps may be, from what the user sends and where (the server's rule, plans.ts `stepKindOf`): a
+    /// classic asset to an account (G…) is a classic payment, or a new account for XLM, and calls no contract, so it has
+    /// no restore; anything else (a token, or any asset to a contract, C…) is the token's own transfer, with a restore
+    /// of its data if it is archived, and no classic operation.
+    nonisolated static func sendShape(_ asset: LiteSpendAsset?, to: String) -> (classes: Set<FeeClass>, ops: Set<PlanBindings.Op>) {
+        if case .classic? = asset, to.hasPrefix("G") { return ([.classic], [.payment, .createAccount]) }
+        return ([.token, .restore], [])
     }
 
     /// What each of `recipients` (G… or C…) needs to receive `asset`, by address: whether it exists and, for a classic
@@ -451,17 +530,30 @@ public final class LiteStore {
                                                       count: batches[index].count, batch: index + 1, batches: batches.count)
             }
         }
-        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmedList(payouts)), title: tr("Send"),
+        return try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmedList(payouts)),
+                           classes: [.disperse, .restore], ops: [], title: tr("Send"),
                            titles: titles, section: .spot, reference: "stellar:disperse",
                            summary: .disperse(total: total, code: code, count: payouts.count, decimals: list.decimals))
     }
 
-    /// Enables `asset` (a trustline): it holds one base reserve of the user's own XLM while enabled.
-    public func enablePlan(asset: String) async throws -> PreparedAction {
+    /// Enables `asset` (a trustline: the registry's id or `CODE:ISSUER`): it holds one base reserve of the user's own XLM
+    /// while enabled. The plan may enable that asset and no other (`PlanBindings.enabling`). `shown`: the asset as the
+    /// review names it (`CODE:ISSUER`, from the account's balances), when it shows an issuer: the id is read in
+    /// `/v1/config` and the review's issuer in `/v1/account`, and testnet pins two USDC-coded assets, so when the two
+    /// differ nothing is enabled.
+    public func enablePlan(asset: String, shown: String? = nil) async throws -> PreparedAction {
+        let code = code(asset)
+        guard case .classic? = spendAsset(id: asset), let contract = spendAsset(id: asset)?.key(network: env.pinned.network)?.contract else {
+            throw PlanRunner.Failure.refused(step: tr("Enable \(code)"), reason: "the asset can't be checked")
+        }
+        if let shown, Self.assetContract(shown, network: env.pinned.network) != contract {
+            throw PlanRunner.Failure.refused(step: tr("Enable \(code)"), reason: "the asset shown isn't the one this enables")
+        }
         try await ensureSession()
         let plan = try await api.enable(asset: asset)
-        let code = code(asset)
-        return try prepare(plan, limits: [:], title: tr("Enable \(code)"), section: .account, reference: "stellar:home", summary: .enable(code: code))
+        return try prepare(plan, limits: [:], bindings: PlanBindings(enabling: [contract]), classes: [.classic], ops: [.changeTrust],
+                           title: tr("Enable \(code)"), section: .account,
+                           reference: "stellar:home", summary: .enable(code: code))
     }
 
     /// A deposit to an Earn market, or a withdrawal from it; with `all`, a withdrawal of the whole position, with what it
@@ -484,7 +576,11 @@ public final class LiteStore {
         // A withdrawal receives what the user asked for, at least.
         if deposit { try Self.spendsOnly(cap.limits, plan: plan) }
         return try prepare(plan, limits: deposit ? cap.limits : [:], spendNames: cap.names,
-                           bindings: deposit ? .none : PlanBindings(minimums: [capped: amount]), title: deposit ? tr("Deposit") : tr("Withdraw"),
+                           bindings: deposit ? .none : PlanBindings(minimums: [capped: amount]),
+                           // A deposit spends what the account holds: no classic step at all. A withdrawal may first
+                           // enable the asset it brings back.
+                           classes: deposit ? [.earnDeposit, .restore] : [.classic, .earnWithdraw, .restore], ops: deposit ? [] : [.changeTrust],
+                           title: deposit ? tr("Deposit") : tr("Withdraw"),
                            titles: Self.unbuilt(plan, main: main, before: LiteTitles.intent(kind: "trust", display: ["asset": .string(code)])),
                            section: .earn, reference: "stellar:earn/\(market.id)", summary: .earn(deposit: deposit, amount: amount, code: code), names: names)
     }
@@ -513,7 +609,7 @@ public final class LiteStore {
         let plan = try await api.buildLaunch(request)
         try Self.spendsOnly(cap.limits, plan: plan)
         return try prepare(plan, limits: cap.limits, spendNames: quoted.names.merging(coin.names) { $1 },
-                           bindings: PlanBindings(minimums: [buy ? token : quote: minOut]),
+                           bindings: PlanBindings(minimums: [buy ? token : quote: minOut]), classes: [.classic, .launchTrade, .restore], ops: [.changeTrust],
                            title: step, section: .launch,
                            reference: "stellar:launch/\(token)",
                            summary: .launchTrade(buy: buy, symbol: code(token), amount: amount, quoteCode: quoteName.code))
@@ -539,7 +635,8 @@ public final class LiteStore {
         request.minOut = String(form.minOut)
         let plan = try await api.buildLaunch(request)
         return try prepare(plan, limits: cap.limits, spendNames: cap.names,
-                           bindings: form.developerBuy > 0 ? PlanBindings(minimums: [PlanBindings.anyAsset: form.minOut]) : .none, title: tr("Launch a coin"),
+                           bindings: form.developerBuy > 0 ? PlanBindings(minimums: [PlanBindings.anyAsset: form.minOut]) : .none,
+                           classes: [.launchCreate, .restore], ops: [], title: tr("Launch a coin"),
                            section: .launch, reference: nil, summary: .launchCreate(symbol: symbol, name: form.name))
     }
 
@@ -561,7 +658,8 @@ public final class LiteStore {
     public func graduatePlan(token: String) async throws -> PreparedAction {
         try await ensureSession()
         let plan = try await api.buildLaunch(LiteAPI.LaunchRequest(action: "graduate", token: token))
-        return try prepare(plan, limits: [:], title: tr("Graduate"), section: .launch, reference: "stellar:launch/\(token)",
+        return try prepare(plan, limits: [:], classes: [.launchGraduate, .restore], ops: [], title: tr("Graduate"), section: .launch,
+                           reference: "stellar:launch/\(token)",
                            summary: .launchGraduate(symbol: code(token)))
     }
 
@@ -571,7 +669,8 @@ public final class LiteStore {
         var actions: [PreparedAction] = []
         for token in tokens {
             let plan = try await api.buildLaunch(LiteAPI.LaunchRequest(action: "claim", token: token))
-            actions.append(try prepare(plan, limits: [:], title: tr("Claim"), section: .launch, reference: "stellar:launch/\(token)",
+            actions.append(try prepare(plan, limits: [:], classes: [.launchClaim, .restore], ops: [], title: tr("Claim"), section: .launch,
+                                       reference: "stellar:launch/\(token)",
                                        summary: .launchClaim(symbol: code(token))))
         }
         return actions
@@ -585,7 +684,7 @@ public final class LiteStore {
         let send = LiteTitles.intent(kind: "bridge_out", display: ["amount": .string(String(amount))])
         let cap = try limit(spendAsset(id: "USDC"), String(amount), step: tr("Send to Monad"))
         let action = try prepare(plan, limits: cap.limits, spendNames: cap.names, bindings: PlanBindings(destination: .confirmed(to: monadAddress, memo: nil)),
-                                 title: tr("Send to Monad"), titles: Self.unbuilt(plan, main: send, before: nil),
+                                 classes: [.token, .bridge, .restore], ops: [], title: tr("Send to Monad"), titles: Self.unbuilt(plan, main: send, before: nil),
                                  section: .bridge, reference: "stellar:bridge/\(start.transfer.id)", summary: .bridgeOut(amount: amount))
         return (action, start.transfer)
     }
@@ -665,10 +764,15 @@ public final class LiteStore {
     /// The plan, priced on the phone: a step above the pinned caps throws here, so the review never shows a fee the
     /// run would refuse. `bindings`: what the user's form computed and typed besides the spends (the minimums, the
     /// destination and memo); a step already built that names other ones throws here too, and the run holds every step
-    /// to them (`PlanRunner.run`). `names`: an asset the screen named (`PreparedAction.names`), by its code.
-    func prepare(_ plan: PlanView, limits: [String: Int64], spendNames: [String: LiteSpendName] = [:], bindings: PlanBindings = .none, title: String,
-                 titles: [String: String] = [:], section: LiteSection, reference: String?, summary: LiteActionSummary,
-                 names: [String: String] = [:]) throws -> PreparedAction {
+    /// to them (`PlanRunner.run`). `classes` and `ops`: the fee classes the action's steps may be and the classic
+    /// operations they may hold (`PlanBindings.classes`, `.ops`), from the action itself, never the plan. `names`: an
+    /// asset the screen named (`PreparedAction.names`), by its code.
+    func prepare(_ plan: PlanView, limits: [String: Int64], spendNames: [String: LiteSpendName] = [:], bindings: PlanBindings = .none,
+                 classes: Set<FeeClass>, ops: Set<PlanBindings.Op>, title: String, titles: [String: String] = [:], section: LiteSection,
+                 reference: String?, summary: LiteActionSummary, names: [String: String] = [:]) throws -> PreparedAction {
+        var bindings = bindings
+        bindings.classes = classes
+        bindings.ops = ops
         try Self.checkBuilt(plan, bindings: bindings, user: address, pinned: env.pinned)
         let fees = try PlanFees(plan: plan, pinned: env.pinned, estimates: fees)
         let spends = limits.keys.sorted().map { spendNames[$0]?.code ?? (isXLM($0) ? "XLM" : code($0)) }.map { names[$0] ?? $0 }
@@ -677,15 +781,49 @@ public final class LiteStore {
     }
 
     /// The steps the server built already, against `bindings`, in plan order: the review never shows a minimum, a
-    /// destination or a memo the run would refuse. A step not built yet is checked when the run builds it.
+    /// destination, a memo or a trustline the run would refuse, and a plan whose later step enables what the action
+    /// doesn't need is refused before its first step signs. A step not built yet is checked when the run builds it.
     nonisolated static func checkBuilt(_ plan: PlanView, bindings: PlanBindings, user: String, pinned: PinnedContracts) throws {
         // A plan with nothing to sign is never shown for review: the run would refuse it, and nothing would be sent.
         guard !plan.steps.isEmpty else { throw PlanRunner.Failure.refused(step: plan.kind, reason: "the plan has no transaction") }
+        guard !PlanBindings.repeatsAStep(plan) else { throw PlanRunner.Failure.refused(step: plan.kind, reason: PlanBindings.repeatedStep) }
+        // Every unbuilt step of a kind the action may have, and every restore built and serving the step after it.
+        do {
+            try bindings.checkPlan(plan) { step in PlanRunner.feeClass(of: step, pinned: pinned) }
+        } catch let PlanBindings.Refusal.planStep(index, reason) {
+            throw PlanRunner.Failure.refused(step: plan.steps[index].label, reason: reason)
+        }
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
+        let trust = TxVerifier(user: user, pinned: pinned, enables: bindings.enables)
+        // Who pays each built step, from its transaction: a starter swap DyorHQ pays is held to its own minimums.
+        var starters: Set<String> = []
+        for step in plan.steps {
+            // A step of the action the user confirms: a built one by what its transaction holds and calls, one not built
+            // yet by the kind the server names (`checkPlan`; the run reads its transaction once it is built).
+            guard let xdr = step.xdr, let intent = step.intent else {
+                check.unbuilt()
+                continue
+            }
+            do {
+                let envelope = try TransactionEnvelope(base64: xdr)
+                try check.transaction(envelope.transaction, feeClass: trust.feeClass(envelope.transaction))
+                try trust.checkTrustlines(envelope, intent: intent)
+                if (try? trust.feePayer(envelope, intent: intent, flaggedPayer: step.feePayer)) == .dyorHQ(.starterSwap) { starters.insert(step.id) }
+            } catch let PlanBindings.Refusal.step(reason) {
+                throw PlanRunner.Failure.refused(step: step.label, reason: reason)
+            } catch let f as VerificationFailure {
+                throw PlanRunner.Failure.refused(step: step.label, reason: f.reason)
+            } catch let f as PlanRunner.Failure {
+                throw f
+            } catch {
+                throw PlanRunner.Failure.refused(step: step.label, reason: "\(error)")
+            }
+        }
         for (index, step) in plan.steps.enumerated() {
             guard let intent = step.intent else { continue }
             do {
-                try check.step(intent, spends: intent.spend.values.contains { (Int64($0) ?? 1) != 0 }, last: index == plan.steps.count - 1)
+                try check.step(intent, spends: intent.spend.values.contains { (Int64($0) ?? 1) != 0 }, last: index == plan.steps.count - 1,
+                               starter: starters.contains(step.id))
             } catch PlanBindings.Refusal.minimum {
                 throw PlanRunner.Failure.minimumNotConfirmed(step: step.label)
             } catch PlanBindings.Refusal.destination {
@@ -693,6 +831,17 @@ public final class LiteStore {
             } catch PlanBindings.Refusal.settings {
                 throw PlanRunner.Failure.settingsNotConfirmed(step: step.label)
             }
+        }
+    }
+
+    /// What a swap's steps may be (`PlanBindings.classes`): a trustline for the asset bought, a restore, and the call of
+    /// the venue the user picked (the quote's best when the screen named none). An SDEX swap is classic; a venue the app
+    /// doesn't know adds nothing, so its call is refused.
+    nonisolated static func swapClasses(venue: String) -> Set<FeeClass> {
+        switch venue {
+        case "soroswap": return [.classic, .swap, .restore]
+        case "aquarius": return [.classic, .aquarius, .restore]
+        default: return [.classic, .restore]
         }
     }
 
@@ -745,10 +894,15 @@ public final class LiteStore {
 
     // MARK: - Running
 
-    /// Verifies, signs and sends every step of `action`, within the limits and fees the user confirmed. One signing run
-    /// for the whole action (`reason` is its prompt, in the current language): App Lock once when it applies, or the
-    /// passkey once per step, named by the step's title. It runs in the store's own task, so it goes on, and the plan
-    /// settles once (`LiteSession.onSettled`), even if the sheet that started it closes; a second call for the same
+    /// Whether running an action asks the user first (Face ID, Touch ID or the passcode; a passkey): a screen may run an
+    /// action on its tap only when it does, and otherwise shows the review and waits for Confirm (`LiteSession`).
+    public var approvalAuthenticates: Bool { session?.approvalAuthenticates ?? false }
+
+    /// Verifies, signs and sends every step of `action`, within the limits and fees the user confirmed. One approval for
+    /// the whole plan (`LiteSession.approve`; `reason` is its prompt, in the current language): Face ID or the passcode
+    /// once, whatever App Lock says, or the passkey once, named by the first step's title. It signs each step once, lets the key go at the
+    /// last signature, and keeps nothing for the next action. It runs in the store's own task, so it goes on, and the
+    /// plan settles once (`LiteSession.onSettled`), even if the sheet that started it closes; a second call for the same
     /// plan waits for the first.
     @discardableResult
     public func run(_ action: PreparedAction, reason: String, onEvent: @escaping @Sendable (PlanRunner.Event) -> Void = { _ in }) async throws -> [TxStatus] {
@@ -763,11 +917,11 @@ public final class LiteStore {
         guard let session else { throw LiteAPIError.notSignedIn }
         // A step not built yet is built during the run, which needs a session.
         try await ensureSession()
-        let signing = try await session.beginSigning(reason: reason)
-        defer { signing.end() }
+        let approval = try await session.approve(action.plan, reason: reason)
+        defer { approval.end() }
         let step = StepTitle()
         let results = try await backend.run(action.plan, user: address, limits: action.limits, bindings: action.bindings, fees: action.fees,
-                                            signer: { try await signing.signer(reason: step.title ?? action.title) },
+                                            signer: { try await approval.signer(reason: step.title ?? action.title) },
                                             onEvent: { event in
                                                 if case let .signing(id, label) = event {
                                                     step.title = action.plan.steps.first { $0.id == id }.map(action.title(of:)) ?? label

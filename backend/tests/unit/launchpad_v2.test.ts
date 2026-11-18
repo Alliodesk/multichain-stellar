@@ -154,7 +154,9 @@ interface World {
 /** How long RPC holds a getHealth call when `World.health` says it holds. */
 const HEALTH_HOLD_MS = 3_000;
 
-const SIM_FEE = 4_000_000;
+// What a v2 step's simulation asks for: within the smallest v2 fee class's ceiling (a claim's, 250,000) once prepare()
+// adds its margin.
+const SIM_FEE = 150_000;
 /** What prepare() makes of SIM_FEE: the margin (stellar.ts withResourceMargin) plus the 100-stroop inclusion bid. */
 const TX_FEE = (fee: number) => (BigInt(fee) * 115n + 99n) / 100n + 50_000n + 100n;
 
@@ -543,6 +545,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       ? accountEntry(ME)
       : body.method === "getHealth"
       ? { status: "healthy", latestLedger: (world.latest += world.ledgersPerRead) - world.ledgersPerRead, oldestLedger: 5_000_000, ledgerRetentionWindow: 120_960 }
+      : body.method === "getFeeStats"
+      ? { sorobanInclusionFee: { p90: "100" }, inclusionFee: { p90: "100" }, latestLedger: world.latest }
       : null;
     return Response.json({ jsonrpc: "2.0", id: body.id, result });
   }
@@ -744,17 +748,18 @@ Deno.test("insufficient_xlm: short before any fee (the fee's estimate added), or
   reset((w) => (w.account = { xlm: "11.0000000" }));
   const spec = { kind: v2.LAUNCH_V2_STEPS.create, quote: USDC, venue: 0, name: "E2E Cat", symbol: "ECAT", uri: "", creatorFeeBps: 0, holderSharing: true, recipient: null, exempt: [], initialBuy: "0", minOut: "0", nonce: "7" };
   const early = await rejects(() => v2.launchCreateStepV2(ME, spec));
-  // 0.5 XLM short of the buffer, plus launch_create's default estimate (fees.ts DEFAULT_ESTIMATES): 1 XLM.
-  assertEquals([early.code, (early.detail as any).shortfall], ["insufficient_xlm", "15000000"]);
+  // 0.5 XLM short of the buffer, plus launch_create's ceiling: its default estimate (fees.ts DEFAULT_ESTIMATES, 0.25
+  // XLM) and today's bid (100), with half again for headroom (feeCeiling), 0.375015 XLM.
+  assertEquals([early.code, (early.detail as any).shortfall], ["insufficient_xlm", "8750150"]);
   assert(!calls.includes("launch"), "refused before simulating");
-  // 11.6 XLM: the launch fits before the network fee, which it then can't pay with the buffer kept.
-  reset((w) => (w.account = { xlm: "11.6000000" }));
+  // 11.51 XLM: the launch fits before the network fee, which it then can't pay with the buffer kept (0.01 XLM left).
+  reset((w) => (w.account = { xlm: "11.5100000" }));
   const late = await rejects(() => v2.launchCreateStepV2(ME, spec));
-  assertEquals([late.code, (late.detail as any).shortfall], ["insufficient_xlm", (TX_FEE(SIM_FEE) - 1_000_000n).toString()]);
+  assertEquals([late.code, (late.detail as any).shortfall], ["insufficient_xlm", (TX_FEE(SIM_FEE) - 100_000n).toString()]);
   assertEquals([(late.detail as any).minBalance, (late.detail as any).launchFee, (late.detail as any).buffer], ["10000000", "100000000", "5000000"]);
   // The preview says so too: nothing to buy with, and what is missing.
   const p = await v2.launchPreviewV2(ME, { quote: "XLM" });
-  assertEquals([p.maxInitialBuy, p.shortfall], ["0", (TX_FEE(SIM_FEE) - 1_000_000n).toString()]);
+  assertEquals([p.maxInitialBuy, p.shortfall], ["0", (TX_FEE(SIM_FEE) - 100_000n).toString()]);
 });
 
 Deno.test("Max for another quote is its balance; the XLM check still holds back the fee", async () => {
@@ -1406,14 +1411,18 @@ Deno.test("plans.ts builds every v2 step through the verifier: each one built, w
     // createPlan builds the step at once (plans.ts build()): the builder, the fee caps, then verifyTransaction.
     const plan = await createPlan(ME, `launch_${name}`, [{ label: name, spec }]);
     const [s] = plan.steps;
-    assertEquals([s.status, s.stepKind, s.feePayer, s.sponsorReason, s.maxFee], ["built", spec.kind, "sponsor", "network_fee", "0"], name);
+    assertEquals([s.status, s.stepKind, s.feePayer], ["built", spec.kind, "user"], name);
     assert(estimates[spec.kind] > 0n, `${name}: ${spec.kind} has a fee estimate`);
   }
-  // Unbuilt, a v2 step is named by the kind it is built as, and costs its signer nothing either: DyorHQ pays.
+  // Unbuilt, a v2 step is priced at its own kind's ceiling (its estimate and today's bid, 100, and half again), under the
+  // kind it is built as.
   reset(GRADUATED(nowS() - 3_601, 99_000n));
   const plan = await v2.buildLaunchV2(ME, { action: "recipient_transfer", token: TOKEN, to: NEXT });
   assertEquals(plan.steps.map((s) => [s.status, s.stepKind]), [["built", v2.LAUNCH_V2_STEPS.harvest], ["pending", v2.LAUNCH_V2_STEPS.recipient_transfer]]);
-  assertEquals([plan.steps[1].maxFee, plan.steps[1].feePayer, plan.fees!.userMax], ["0", "sponsor", "0"]);
+  // Its estimate and the bid with half again (750,150) is above its class's ceiling (a claim's), which bounds it.
+  const ceiling = (estimates[v2.LAUNCH_V2_STEPS.recipient_transfer] + 100n) * 3n / 2n;
+  const cap = TESTNET.feePolicy.userCaps.launchClaim.maxFee;
+  assertEquals(plan.steps[1].maxFee, (ceiling < cap ? ceiling : cap).toString());
 });
 
 Deno.test("plans.ts hands out no v2 step its verifier refuses: 500 self_check_failed", async () => {

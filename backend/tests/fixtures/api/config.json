@@ -107,9 +107,11 @@
   },
   "explorer": "https://stellar.expert/explorer/testnet",
   "fees": {
-    "payer": "sponsor",
-    "maxFee": "30000000",
-    "maxInclusionPerOp": "200000",
+    "payer": "user",
+    "maxFee": "6000000",
+    "maxInclusionPerOp": "10000",
+    "starterInnerFeeMax": "1000000",
+    "starterSwap": false,
     "fundingFloor": "1000000"
   },
   "faucet": {

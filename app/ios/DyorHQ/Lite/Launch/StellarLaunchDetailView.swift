@@ -540,12 +540,22 @@ struct StellarLaunchDetailView: View {
     /// retired launch's sale needs only its quote).
     private var tradeReady: Bool { isRetired ? retiredQuote != nil : quote != nil && state != nil }
 
+    /// The step kind a curve buy is built as (launchpad v2's): Max and the shortfall both keep back its fee, so the two
+    /// never disagree on what the account can spend.
+    static let buyStepKind = "launch_v2_buy"
+
     /// Max: a buy with XLM keeps back the network fee and the minimum balance (§4.5); a buy with any other asset its
     /// balance; a sale the coins held.
     private var maxUnits: Int64 {
         guard let store else { return 0 }
-        if side == .buy, buysOpen { return store.maxAmount(asset: quoteIsXLM ? "XLM" : quoteID, stepKind: "launch_buy") }
+        if side == .buy, buysOpen { return Self.buyLimit(quoteIsXLM: quoteIsXLM, quoteID: quoteID) { store.maxAmount(asset: $0, stepKind: $1) } }
         return tokenBalance
+    }
+
+    /// What a curve buy may spend: one figure, which Max fills in and the shortfall measures against, from the kind the
+    /// buy is built as (`buyStepKind`), so the two never disagree. `maxAmount`: the store's, by asset and step kind.
+    static func buyLimit(quoteIsXLM: Bool, quoteID: String, maxAmount: (String, String) -> Int64) -> Int64 {
+        maxAmount(quoteIsXLM ? "XLM" : quoteID, buyStepKind)
     }
 
     /// The fees of the quote, apart (from the curve's own breakdown).
@@ -587,7 +597,7 @@ struct StellarLaunchDetailView: View {
         guard let store, store.account != nil, amountUnits > 0 else { return nil }
         if side == .buy, buysOpen {
             if quoteIsXLM {
-                let spendable = store.maxAmount(asset: "XLM", stepKind: "launch_buy")
+                let spendable = Self.buyLimit(quoteIsXLM: true, quoteID: quoteID) { store.maxAmount(asset: $0, stepKind: $1) }
                 guard amountUnits > spendable else { return nil }
                 return liteTr(LocalizedStringResource("Not enough XLM: you can spend \(StellarFormat.units(spendable)). The rest keeps your account open and pays the network fee.", table: "StellarLaunch", comment: "Under a Stellar curve buy with XLM, when the amount is more than the account can spend. The value is an amount of XLM. XLM is never translated"))
             }
@@ -1065,7 +1075,7 @@ struct StellarLaunchDetailView: View {
                 }
             case .recipient(let change):
                 StellarRecipientReview(launches: launches, token: token, symbol: symbol, quoteCode: quoteCode, change: change,
-                                       proposed: state?.pendingTakeover?.new) { reloads += 1 }
+                                       proposed: state?.pendingTakeover?.new, pool: state?.status.pool) { reloads += 1 }
             }
         }
     }
@@ -1453,7 +1463,7 @@ private struct StellarRecipientChangeSheet: View {
             .sheet(isPresented: $reviewing) {
                 if let address {
                     StellarRecipientReview(launches: launches, token: token, symbol: symbol, quoteCode: state.quote.code,
-                                           change: .transfer(to: address.checksummed), proposed: nil) {
+                                           change: .transfer(to: address.checksummed), proposed: nil, pool: state.status.pool) {
                         onDone()
                         dismiss()
                     }
@@ -1474,6 +1484,8 @@ private struct StellarRecipientReview: View {
     let change: LaunchV2RecipientChange
     /// The takeover's proposed recipient, for a veto or an apply.
     let proposed: String?
+    /// The coin's pool as its read names it: the one whose fees a transfer or an apply may collect first.
+    let pool: String?
     let onDone: () -> Void
     @State private var backlog: StellarHarvestBacklogV2?
 
@@ -1488,7 +1500,7 @@ private struct StellarRecipientReview: View {
     var body: some View {
         StellarConfirmationSheet(title: title, confirmTitle: title,
                                  build: {
-                                     let plan = try await launches.recipientPlan(token: token, symbol: symbol, change: change)
+                                     let plan = try await launches.recipientPlan(token: token, symbol: symbol, change: change, pool: pool)
                                      backlog = plan.backlog
                                      return plan.action
                                  },

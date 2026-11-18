@@ -32,9 +32,9 @@ export type NetworkName = "testnet" | "mainnet";
 /** `cash`: only transfers from before decision 7 removed cash until mainnet (DESIGN-stellar-parity §1.1). */
 export type Section = "spot" | "earn" | "launch" | "bridge" | "cash" | "account";
 export type FeePayer = "user" | "sponsor" | "external";
-/** Why DyorHQ pays a step: an account's setup (the sponsor's own transaction), or the network fee of any other step
- *  (the sponsor's fee-bump of a transaction whose own fee is 0). */
-export type SponsorReason = "setup" | "network_fee";
+/** Why DyorHQ pays a step: an account's setup (its reserves, and the fee of the setup's own transactions), or a mainnet
+ *  account's one starter swap into XLM, so it has XLM for its own fees. Every other step's fee is the user's. */
+export type SponsorReason = "setup" | "starter_swap";
 /** `rescued`: a v2 launch in refund mode (DESIGN-stellar-contracts-v2 §5.1, O2). */
 export type LaunchPhase = "curve" | "completed" | "graduated" | "rescued";
 export type PartStatus = "ok" | "failed";
@@ -43,6 +43,10 @@ export type BridgeDirection = "monad_to_stellar" | "stellar_to_monad";
 /** A row's badges: a DyorHQ launch, a trustline outside the registry, a ticker that imitates another (never listed),
  *  a test-only asset (Blend's test USDC). */
 export type Badge = "launch" | "unverified" | "lookAlike" | "testAsset";
+/** Why a quote isn't the sponsored starter swap: the network doesn't sponsor one (testnet), the swap doesn't buy XLM
+ *  or doesn't sell a registry asset, the account already has XLM to spend, the output is too small, or the account's
+ *  one starter swap is used. */
+export type StarterSwapReason = "activation" | "buy_not_xlm" | "sell_not_registry" | "has_xlm" | "too_small" | "used";
 
 /** Step kinds, as fees are estimated and transactions logged. */
 export type StepKind =
@@ -300,10 +304,13 @@ export interface Pricing {
 }
 
 export interface FeePolicy {
-  /** DyorHQ's sponsor pays every network fee (was "user"). */
-  payer: "sponsor";
+  /** The user pays every network fee from their own XLM, at the network's going rate and never above `maxFee`; DyorHQ
+   *  pays only an account's setup and, where `starterSwap`, its one starter swap. */
+  payer: "user";
   maxFee: Stroops;
   maxInclusionPerOp: Stroops;
+  starterInnerFeeMax: Stroops;
+  starterSwap: boolean;
   fundingFloor: Stroops;
 }
 
@@ -371,6 +378,10 @@ export interface Fees {
   /** p90 of the last 7 days' declared fee per step kind, × 5/4; never above the policy's maxFee. */
   estimates: Partial<Record<StepKind, Stroops>>;
   estimateBasis: Partial<Record<StepKind, "history" | "default">>;
+  /** The most an unbuilt step of each kind may cost now (fees.ts feeCeiling): what a plan advertises for a later step,
+   *  and what assertPlanAffordable counts for it. Max keeps it back for every step. A Disperse batch's is a full
+   *  batch's, its fee class's ceiling. */
+  ceilings: Partial<Record<StepKind, Stroops>>;
   updatedAt: IsoTime | null;
 }
 
@@ -410,6 +421,8 @@ export interface XlmPosition {
 export interface FirstFunding {
   needsXlm: boolean;
   suggestXlm: Stroops;
+  /** Null in the public view (DyorHQ's records, not the ledger's). */
+  starterSwap: "available" | "used" | "unavailable" | null;
   /** Testnet only: Friendbot's grant, one claim per address, ever (decision 7). `claimed` (the address's Friendbot
    *  activation or a faucet row) is null in the public view. */
   faucet: { amount: string; claimed: boolean | null } | null;
@@ -520,14 +533,14 @@ export interface PlanStep {
   error?: string;
   /** Added. */
   stepKind?: StepKind;
-  /** Added: the most the step can cost its signer: a built step's tx.fee. "0" for every step the sponsor's fee-bump
-   *  pays, built or not; an account's setup states the sponsor's own fee. */
+  /** Added: the most the step can cost its signer: a built step's tx.fee, an unbuilt step's ceiling for its kind. "0"
+   *  for a step DyorHQ's fee-bump pays (sponsorReason): its own fee is 0. */
   maxFee?: Stroops;
-  /** Added. Always "sponsor": DyorHQ pays every step ("user" stays in the type for plans made before). */
+  /** Added: "user", except an account's setup and a starter swap ("sponsor", with sponsorReason). */
   feePayer?: "user" | "sponsor";
   /** Added: only when feePayer is "sponsor". */
   sponsorReason?: SponsorReason | null;
-  /** Added: new base reserves the step holds back on the user's own balance. 0: DyorHQ sponsors them. */
+  /** Added: new base reserves the step holds back on the user's own balance; 0 where DyorHQ sponsors them (a setup). */
   reserveDelta?: number;
 }
 
@@ -604,6 +617,8 @@ export interface SwapQuote {
   routes?: QuoteRoute[];
   /** Added: asset ids the user must enable first. */
   needsEnable?: AssetId[];
+  /** Added. */
+  starterSwap?: { eligible: boolean; reason: StarterSwapReason | null };
 }
 
 export interface SwapBuildRequest {

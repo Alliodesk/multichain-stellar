@@ -7,7 +7,7 @@ import { setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 const { env } = await import("../../supabase/functions/_shared/env.ts");
-const { MAINNET, networkByName, TESTNET, withDeployment } = await import("../../supabase/functions/_shared/networks.ts");
+const { FEE_CLASSES, MAINNET, networkByName, TESTNET, withDeployment } = await import("../../supabase/functions/_shared/networks.ts");
 const { DEPLOYMENTS } = await import("../../supabase/functions/_shared/deployments/index.ts");
 
 const KEEPER = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(4) as any);
@@ -93,9 +93,8 @@ Deno.test("an unknown LITE_NETWORK throws instead of meaning testnet", () => {
   withEnv({ LITE_NETWORK: "mainnet" }, () => assertEquals(env.network.name, "mainnet"));
 });
 
-Deno.test("LITE_ACTIVATION: sponsored by default on every network; a testnet stack may ask for friendbot; mainnet is always sponsored", () => {
+Deno.test("LITE_ACTIVATION: sponsored by default on every network, friendbot on a testnet stack that asks; mainnet is always sponsored", () => {
   withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: undefined }, () => assertEquals(env.network.activation, "sponsored"));
-  withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: "sponsored" }, () => assertEquals(env.network.activation, "sponsored"));
   withEnv({ LITE_NETWORK: "testnet", LITE_ACTIVATION: "friendbot" }, () => assertEquals(env.network.activation, "friendbot"));
   withEnv({ LITE_NETWORK: "mainnet", LITE_ACTIVATION: undefined }, () => assertEquals(env.network.activation, "sponsored"));
   withEnv({ LITE_NETWORK: "mainnet", LITE_ACTIVATION: "friendbot" }, () => assertThrows(() => env.network, Error, "always sponsored"));
@@ -120,28 +119,24 @@ Deno.test("LITE_DEPLOYMENT picks the contracts: the network's own by default, ne
 Deno.test("sponsorship limits: §6.14 defaults per network, and a number when set", () => {
   const unset = {
     LITE_SPONSOR_ACTIVATIONS_PER_DAY: undefined,
+    LITE_SPONSOR_STARTERS_PER_DAY: undefined,
     LITE_SPONSOR_PER_IP_PER_DAY: undefined,
     LITE_SPONSOR_DAILY_FEE_CAP: undefined,
     LITE_SPONSOR_MAX_ATTEMPTS: undefined,
     LITE_SPONSOR_MIN_XLM: undefined,
     LITE_KEEPER_MIN_XLM: undefined,
-    LITE_SPONSOR_FEE_TX_PER_DAY: undefined,
-    LITE_SPONSOR_FEE_STROOPS_PER_DAY: undefined,
-    LITE_SPONSOR_FEE_PER_IP_PER_DAY: undefined,
     LITE_SPONSOR_DAILY_CEILING: undefined,
   };
-  const read = () => [env.sponsorActivationsPerDay, env.sponsorPerIpPerDay, env.sponsorDailyFeeCap, env.sponsorMaxAttempts, env.sponsorMinXlm, env.keeperMinXlm];
-  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [1000, 5, 1_000_000_000n, 3, 100, 100]));
-  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [200, 3, 200_000_000n, 3, 100, 100]));
-  // What DyorHQ pays of every account's network fees (DESIGN-stellar-native §2.4, §5): 50 transactions or 5 XLM a day
-  // per address, a cap per IP, and the sponsor account's own daily ceiling.
-  const fees = () => [env.sponsorFeeTxPerDay, env.sponsorFeeStroopsPerDay, env.sponsorFeePerIpPerDay, env.sponsorDailyCeiling];
-  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(fees(), [50, 50_000_000n, 500, 50_000_000_000n]));
-  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(fees(), [50, 50_000_000n, 200, 5_000_000_000n]));
-  withEnv({ ...unset, LITE_SPONSOR_FEE_TX_PER_DAY: "20", LITE_SPONSOR_FEE_STROOPS_PER_DAY: "10000000", LITE_SPONSOR_DAILY_CEILING: "70000000000" }, () => {
-    assertEquals(fees(), [20, 10_000_000n, 500, 70_000_000_000n]);
-  });
+  const read = () => [env.sponsorActivationsPerDay, env.sponsorStartersPerDay, env.sponsorPerIpPerDay, env.sponsorDailyFeeCap, env.sponsorMaxAttempts, env.sponsorMinXlm, env.keeperMinXlm];
+  // The sponsor account's own daily ceiling over everything it pays (setups and starter swaps): a default per network,
+  // a whole number of stroops when set, refused otherwise.
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(env.sponsorDailyCeiling, 50_000_000_000n));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(env.sponsorDailyCeiling, 5_000_000_000n));
+  withEnv({ ...unset, LITE_SPONSOR_DAILY_CEILING: "70000000000" }, () => assertEquals(env.sponsorDailyCeiling, 70_000_000_000n));
   withEnv({ ...unset, LITE_SPONSOR_DAILY_CEILING: "-1" }, () => assertThrows(() => env.sponsorDailyCeiling, Error, "whole number"));
+  withEnv({ ...unset, LITE_SPONSOR_DAILY_CEILING: "lots" }, () => assertThrows(() => env.sponsorDailyCeiling, Error, "whole number"));
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [1000, 1000, 5, 1_000_000_000n, 3, 100, 100]));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [200, 200, 3, 200_000_000n, 3, 100, 100]));
   withEnv({ ...unset, LITE_SPONSOR_PER_IP_PER_DAY: "7" }, () => assertEquals(env.sponsorPerIpPerDay, 7));
   withEnv({ ...unset, LITE_SPONSOR_PER_IP_PER_DAY: "lots" }, () => assertThrows(() => env.sponsorPerIpPerDay, Error, "whole number"));
 });
@@ -207,21 +202,37 @@ Deno.test("LITE_KEEPER: on unless set off", () => {
   withEnv({ LITE_KEEPER: "0" }, () => assertThrows(() => env.keeperEnabled, Error, "LITE_KEEPER is on or off"));
 });
 
-Deno.test("the sponsor's old fee knobs are gone: the cap is the network's maxFee, the allowance LITE_SPONSOR_FEE_*", () => {
-  for (const gone of ["maxFeePerTx", "dailyFeeBudget", "sponsorStartersPerDay"]) assert(!(gone in env), gone);
+Deno.test("the old fee knobs are gone: the cap is the network's maxFee, and nothing reads a per-user budget", () => {
+  withEnv({ LITE_NETWORK: "testnet", LITE_MAX_FEE_PER_TX: "1", LITE_DAILY_FEE_BUDGET: "1" }, () => {
+    assertEquals(env.network.feePolicy.maxFee, 6_000_000n);
+    assert(!("maxFeePerTx" in env) && !("dailyFeeBudget" in env));
+  });
   assert(!("soroswapApiKey" in env) && !("monadRelayerKey" in env));
 });
 
 Deno.test("fee policy (§4.2): testnet's values, mainnet's copies", () => {
-  const stroops = (p: typeof TESTNET.feePolicy) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.toString()]));
-  const expected = {
-    maxFee: "30000000",
-    maxInclusionPerOp: "200000",
+  const { userCaps, ...scalars } = TESTNET.feePolicy;
+  const stroops = (p: Record<string, bigint>) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.toString()]));
+  assertEquals(stroops(scalars), {
+    maxFee: "6000000",
+    maxInclusionPerOp: "10000",
+    starterInnerFeeMax: "1000000",
     activationMaxFee: "100000",
+    starterThreshold: "500000",
+    starterMinXlmOut: "10000000",
     fundingFloor: "1000000",
-  };
-  assertEquals(stroops(TESTNET.feePolicy), expected);
-  assertEquals(stroops(MAINNET.feePolicy), expected);
+    planMaxFee: "12000000",
+  });
+  // A user-paid transaction's ceiling by what it calls (DESIGN-stellar-native §2.4): every class, its resource fee
+  // under its fee, each within maxFee, and the plan total under ten of the largest.
+  assertEquals(Object.keys(userCaps).sort(), [...FEE_CLASSES].sort());
+  for (const [cls, cap] of Object.entries(userCaps)) {
+    assert(cap.maxResourceFee <= cap.maxFee && cap.maxFee <= scalars.maxFee, cls);
+  }
+  assert(scalars.planMaxFee < 10n * scalars.maxFee);
+  assertEquals(userCaps.classic, { maxFee: 20_000n, maxResourceFee: 0n });
+  // Mainnet's are testnet's, copied, to be measured on mainnet before release.
+  assertEquals(MAINNET.feePolicy, TESTNET.feePolicy);
   assertEquals(TESTNET.ttlPolicy, { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 });
   assertEquals(MAINNET.ttlPolicy, { thresholdDays: 30, extendToDays: 150, perRun: 400, idleDays: 90 });
   assertEquals([TESTNET.phoneRpcUrl, TESTNET.explorer, TESTNET.faucet], ["https://soroban-testnet.stellar.org", "https://stellar.expert/explorer/testnet", { amount: "10000" }]);

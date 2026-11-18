@@ -46,7 +46,7 @@ final class StellarFoundationsTests: XCTestCase {
     /// The pins of a network whose sponsor is the fixture's source, so its setup (`activate`) is one DyorHQ pays.
     private func sponsorPins() throws -> PinnedContracts {
         let source = try TransactionEnvelope(base64: Self.trustXDR).transaction.source
-        return PinnedContracts(network: .testnet, sponsor: source, launchTokenWasmHash: "", roles: [:])
+        return PinnedContracts(network: .testnet, sponsor: source, launchTokenWasmHash: "", roles: [:], setupAsset: "")
     }
 
     func testOneBuiltStepReadsUpToItsFee() throws {
@@ -129,9 +129,13 @@ final class StellarFoundationsTests: XCTestCase {
 
         // Before `/v1/fees` is read, the shipped defaults price the step not built yet (0.05 XLM for a Soroswap swap).
         XCTAssertEqual(shortage(plan, limits: limits, spendable: 0)?.need, 10_000 + 500_000 + 20_000_000 + 5_000_000)
-        // A kind with no estimate anywhere counts its ceiling.
-        let unknown = try fees([step("s1", kind: "launch_mystery", built: false, maxFee: "900000")])
-        XCTAssertEqual(shortage(unknown, spendable: 0)?.need, 900_000)
+        // A kind with no estimate anywhere counts its ceiling, within its class's (an activation's kind is classic: 20,000).
+        let unestimated = try fees([step("s1", kind: "activate", built: false, maxFee: "15000")])
+        XCTAssertEqual(shortage(unestimated, spendable: 0)?.need, 15_000)
+        // A kind the phone doesn't know is never priced at all: the plan is refused.
+        XCTAssertThrowsError(try fees([step("s1", kind: "launch_mystery", built: false, maxFee: "200000")])) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Step s1", reason: PlanBindings.unknownKind))
+        }
     }
 
     func testThePreflightLeavesOutWhatDyorHQPays() throws {
@@ -328,7 +332,7 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertNotNil(name.split(separator: "-").last.flatMap { $0.count == 8 ? UInt32($0, radix: 16) : nil }, name)
         // A redeploy's contracts: another folder, so the old deployment's figures never show.
         let redeployed = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
-                                         roles: ["launchpad": [contract]])
+                                         roles: ["launchpad": [contract]], setupAsset: "")
         XCTAssertNotEqual(StellarSaved.folderName(pinned: redeployed), name)
         XCTAssertEqual(StellarSaved.folderName(pinned: .testnet), name, "the same pins, the same folder")
     }

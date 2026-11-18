@@ -24,7 +24,7 @@ public enum Asset: Equatable, Hashable {
     }
 }
 
-public enum SCAddress: Equatable, Hashable {
+public enum SCAddress: Equatable, Hashable, Sendable {
     case account(String)
     case contract(String)
     /// A muxed account, a claimable balance or a liquidity pool: never a party the app signs for. Kept whole, so two
@@ -40,7 +40,7 @@ public enum SCAddress: Equatable, Hashable {
     }
 }
 
-public indirect enum SCVal: Equatable {
+public indirect enum SCVal: Equatable, Sendable {
     case bool(Bool)
     case void
     /// An SCError: its type (0 for a contract's own error), and the contract's code or the host's error code.
@@ -195,7 +195,7 @@ public enum StellarMemo: Equatable {
 }
 
 /// A ledger entry's key, as a Soroban footprint lists it. Only the kinds a restore may name are decoded in full.
-public enum StellarLedgerKey: Equatable {
+public enum StellarLedgerKey: Equatable, Sendable {
     case account(String)
     case contractData(contract: SCAddress, key: SCVal, durability: Int32)
     case contractCode(hash: [UInt8])

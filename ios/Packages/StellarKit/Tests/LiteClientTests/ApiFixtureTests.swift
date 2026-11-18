@@ -145,7 +145,7 @@ final class ApiFixtureTests: XCTestCase {
     func testNewFieldsDecodeAndOldPayloadsLeaveThemNil() throws {
         let config = try ApiFixtures.decode("config", as: LiteConfig.self)
         XCTAssertEqual(config.inviteRequired, false)
-        XCTAssertEqual(config.fees?.maxFee, "30000000")
+        XCTAssertEqual(config.fees?.maxFee, "6000000")
         XCTAssertEqual(config.limits?.launchSymbol, [2, 10])
         XCTAssertEqual(config.limits?.disperseMax, 500)
         XCTAssertEqual(config.pricing?.source, "Kraken")
@@ -175,10 +175,16 @@ final class ApiFixtureTests: XCTestCase {
         XCTAssertEqual(send.steps[0].intent?.to, send.steps[0].intent?.display?["to"]?.text)
         XCTAssertEqual(send.steps[0].intent?.memo, Intent.Memo(type: "text", value: "invoice 42"))
         let plan = try ApiFixtures.decode("plan", as: PlanView.self)
-        XCTAssertEqual(plan.fees?.newReserves, 0)
-        XCTAssertEqual(plan.steps.map(\.sponsorReason), ["network_fee", "network_fee"])
+        // The user pays: a trustline's fee and reserve, and a swap's fee (DESIGN-stellar-native §2.4).
+        XCTAssertEqual(plan.fees?.newReserves, 1)
+        XCTAssertEqual(plan.fees?.sponsored, false)
+        XCTAssertEqual(plan.steps.map(\.feePayer), ["user", "user"])
+        XCTAssertEqual(plan.steps.map(\.sponsorReason), [nil, nil])
         XCTAssertEqual(plan.steps.map(\.stepKind), ["trust", "swap_soroswap"])
-        XCTAssertEqual(plan.steps.map(\.reserveDelta), [0, 0])
+        XCTAssertEqual(plan.steps.map(\.reserveDelta), [1, 0])
+        XCTAssertEqual(config.fees?.payer, "user")
+        XCTAssertEqual(config.fees?.starterSwap, false, "testnet sponsors no starter swap")
+        XCTAssertEqual(account.firstFunding?.starterSwap, "unavailable")
         let oldPlan = try ApiFixtures.decode("plan.legacy", as: PlanView.self)
         XCTAssertNil(oldPlan.fees)
         XCTAssertNil(oldPlan.steps[0].maxFee)
@@ -189,6 +195,7 @@ final class ApiFixtureTests: XCTestCase {
 
         let quote = try ApiFixtures.decode("swap-quote", as: SwapQuote.self)
         XCTAssertEqual(quote.routes?.filter(\.best).map(\.venue), ["soroswap"])
+        XCTAssertEqual(quote.starterSwap, SwapQuote.StarterSwap(eligible: false, reason: "activation"))
         XCTAssertNil(try ApiFixtures.decode("swap-quote.legacy", as: SwapQuote.self).routes)
 
         let board = try ApiFixtures.decode("launches", as: StellarLaunchBoard.self)

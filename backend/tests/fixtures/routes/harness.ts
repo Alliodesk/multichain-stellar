@@ -33,6 +33,7 @@ export function setTestEnv(): void {
     const name of [
       "KEEPER_SECRET",
       "LITE_ACTIVATION",
+      "LITE_STARTER_SWAP",
       "LITE_DEPLOYMENT",
       "LITE_DB_URL",
       "SUPABASE_DB_URL",

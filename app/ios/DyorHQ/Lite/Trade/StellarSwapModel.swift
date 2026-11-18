@@ -382,10 +382,10 @@ final class StellarSwapModel {
         (source?.fees?.baseReserve ?? source?.account?.xlm?.baseReserve).flatMap { Int64($0) }
     }
 
-    /// Max (§4.5). XLM: everything the account can spend above its minimum balance, from its own figures
-    /// (`LiteStore.maxAmount`). Nothing is held back for the swap's network fee, or for the fee and the reserve of a
-    /// trustline the bought asset needs: DyorHQ pays them (docs/DESIGN-stellar-native.md §2.4). Any other asset: the
-    /// whole balance. Nil until the figures are read.
+    /// Max (§4.5). XLM: everything the account can spend above its minimum balance, less what the server counts for
+    /// the swap's steps (`LiteStore.maxAmount`): the swap's fee at its kind's ceiling, and an Enable step's fee and its
+    /// reserve when the bought asset needs a trustline, all the user's (docs/DESIGN-stellar-native.md §2.4); the least
+    /// over the venues. Any other asset: the whole balance. Nil until the figures are read.
     var maxIn: Int64? {
         guard let source else { return nil }
         guard isXLM(sell) else { return balance(sell) }
@@ -421,7 +421,8 @@ final class StellarSwapModel {
     }
 
     /// Max (`maxIn`). XLM's is rounded down to six significant digits: a sliver more stays back with the fee, and the
-    /// field reads "9998.43", not seven decimals. Any other asset's stays exact, so all of it can be swapped.
+    /// field reads "9998.37" (for 9,998.376 XLM), not seven decimals. Any other asset's stays exact, so all of it can be
+    /// swapped.
     func applyMax() {
         guard let max = maxIn else { return }
         let amount = isXLM(sell) ? Int64(Amount.roundedDown(BigUInt(max), decimals: tokenIn.decimals)) : max

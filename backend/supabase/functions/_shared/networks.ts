@@ -2,6 +2,7 @@
 // reads it through GET /v1/config and pins the contract allowlist, the fee caps and its RPC at build time
 // (ios/Packages/StellarKit/.../PinnedContracts+*.swift is generated from this file and deployments/*.json by
 // backend/scripts/gen-pinned.ts). docs/DESIGN-stellar-parity.md §4.2 and §6.2.
+import type { StepKind } from "./contract.ts";
 import { Deployment, DEPLOYMENTS, DeploymentV2, deploymentsByName } from "./deployments/index.ts";
 
 export type NetworkName = "testnet" | "mainnet";
@@ -29,19 +30,184 @@ export interface AssetInfo {
   listed?: boolean;
 }
 
-/** Network fees, in stroops (§4.2; DESIGN-stellar-native §2.4). DyorHQ's sponsor pays every one. The app pins maxFee
- *  and maxInclusionPerOp too: a cap the server served couldn't bound the server. */
+/** What a user-paid transaction calls, which decides its fee ceiling (docs/DESIGN-stellar-native.md §2.4): read from
+ *  the transaction itself, never from the server's step kind, per call (the contract's role and the function), so a
+ *  launch's buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. TxVerifier's FeeClass is the
+ *  same list. */
+export type FeeClass =
+  | "classic"
+  | "token"
+  | "swap"
+  | "aquarius"
+  | "earnDeposit"
+  | "earnWithdraw"
+  | "launchCreate"
+  | "launchTrade"
+  | "launchGraduate"
+  | "launchHarvest"
+  | "launchClaim"
+  | "disperse"
+  | "bridge"
+  | "restore";
+export const FEE_CLASSES: readonly FeeClass[] = [
+  "classic", "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate",
+  "launchHarvest", "launchClaim", "disperse", "bridge", "restore",
+];
+
+/** The functions each role's contracts may be called with, and each call's fee class (TxVerifier.callClasses is the
+ *  same table): a rule applies only to the role it was written for, so a launchpad's `graduate` can't be called on a
+ *  router, nor a token's `transfer` on the launchpad. The roles are contractAllowlist's, and three the app recognises
+ *  rather than pins: `launchToken` (a v1 launch token, verified by its WASM), and v2's runtime contracts by the key of
+ *  their pinned WASM hash (`launchTokenV2`). The executors (execSoroswap, execAquarius) are never called directly: they
+ *  have no functions here. A Blend `submit` that only withdraws is `earnWithdraw` (feeClassOf reads its requests). */
+export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
+  token: { transfer: "token", approve: "token" },
+  launchToken: { transfer: "token" },
+  launchTokenV2: { transfer: "token", claim: "launchClaim" },
+  soroswapRouter: { swap_exact_tokens_for_tokens: "swap" },
+  aquariusRouter: { swap_chained: "aquarius" },
+  blendPool: { submit: "earnDeposit" },
+  launchpad: { launch: "launchCreate", buy: "launchTrade", sell: "launchTrade", graduate: "launchGraduate", claim_creator_fees: "launchClaim" },
+  launchpadV2: {
+    launch: "launchCreate",
+    buy: "launchTrade",
+    sell: "launchTrade",
+    refund: "launchTrade",
+    graduate: "launchGraduate",
+    graduate_fallback: "launchGraduate",
+    mark_stuck: "launchClaim",
+    rescue: "launchClaim",
+    claim_creator_fees: "launchClaim",
+    claim_owed: "launchClaim",
+    execute_recipient_change: "launchClaim",
+    transfer_creator_fee_recipient: "launchClaim",
+    cancel_recipient_change: "launchClaim",
+  },
+  lpLocker: { harvest: "launchHarvest" },
+  disperse: { disperse: "disperse" },
+  cctpTokenMessenger: { deposit_for_burn: "bridge" },
+};
+
+/** The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target. */
+export const V2_ONLY_ROLES: ReadonlySet<string> = new Set(["launchpadV2", "lpLocker", "execSoroswap", "execAquarius", "launchTokenV2"]);
+
+/** Every step kind the server builds, with the class its transaction calls (TxVerifier's FeeClass.stepKinds is the
+ *  same table): an unbuilt step's class, for its advertised ceiling, before its transaction exists. Once built, the
+ *  transaction itself decides (feeClassOf). Exact: a kind not listed has no class. */
+export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
+  payment: "classic",
+  trust: "classic",
+  activate: "classic",
+  swap_sdex: "classic",
+  payment_token: "token",
+  token_approve: "token",
+  swap_soroswap: "swap",
+  swap_aquarius: "aquarius",
+  blend_submit_deposit: "earnDeposit",
+  blend_submit_withdraw: "earnWithdraw",
+  launch_create: "launchCreate",
+  launch_v2_create: "launchCreate",
+  launch_buy: "launchTrade",
+  launch_sell: "launchTrade",
+  launch_v2_buy: "launchTrade",
+  launch_v2_sell: "launchTrade",
+  launch_v2_refund: "launchTrade",
+  launch_graduate: "launchGraduate",
+  launch_v2_graduate: "launchGraduate",
+  launch_v2_graduate_fallback: "launchGraduate",
+  launch_v2_harvest: "launchHarvest",
+  launch_claim: "launchClaim",
+  launch_v2_mark_stuck: "launchClaim",
+  launch_v2_rescue: "launchClaim",
+  launch_v2_claim: "launchClaim",
+  launch_v2_claim_owed: "launchClaim",
+  launch_v2_claim_rewards: "launchClaim",
+  launch_v2_recipient_transfer: "launchClaim",
+  launch_v2_recipient_cancel: "launchClaim",
+  launch_v2_recipient_execute: "launchClaim",
+  disperse: "disperse",
+  cctp_burn: "bridge",
+  restore: "restore",
+};
+
+/** The class a step kind's transaction calls (STEP_KIND_CLASSES); null for a kind the table doesn't list, which no
+ *  ceiling is advertised for and the phone refuses. */
+export function feeClassOfKind(kind: string): FeeClass | null {
+  return Object.hasOwn(STEP_KIND_CLASSES, kind) ? STEP_KIND_CLASSES[kind as StepKind] : null;
+}
+
+/** A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares. */
+export interface FeeCap {
+  maxFee: bigint;
+  maxResourceFee: bigint;
+}
+
+/** Testnet's ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"):
+ *  the resource fee at max(2 × the p90 of the declared resource fee of successful transactions since protocol 30,
+ *  2 × the worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest
+ *  simulated or recorded case or the largest counted transaction of the class that restored archived data inline; the
+ *  fee at that plus one operation's inclusion cap (maxInclusionPerOp, 50 × the sampled p99). Measured 2026-11-18 on
+ *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed to the owner. */
+const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
+  // Two operations at the inclusion cap.
+  classic: { maxFee: 20_000n, maxResourceFee: 0n },
+  // 2 × a token transfer that restored an archived balance inline: 904,620 (recorded simulation, 2026-10-15).
+  token: { maxFee: 1_820_000n, maxResourceFee: 1_810_000n },
+  // 2 × a swap that restored four archived entries inline: 612,410 (third party, 2026-11). The p90 is 222,893.
+  swap: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
+  // 2 × p90 1,772,702 (n 32, third parties, 2026-11-18; Aquarius isn't routed on testnet, so nothing is simulated).
+  aquarius: { maxFee: 3_560_000n, maxResourceFee: 3_550_000n },
+  // 2 × p90 724,580 (n 18; a first deposit simulated 719,342).
+  earnDeposit: { maxFee: 1_460_000n, maxResourceFee: 1_450_000n },
+  // 2 × a withdrawal, 70,157 (simulated and the p90 alike).
+  earnWithdraw: { maxFee: 160_000n, maxResourceFee: 150_000n },
+  // 2 × a launch, 2,491,277 (simulated).
+  launchCreate: { maxFee: 5_000_000n, maxResourceFee: 4_990_000n },
+  // 2 × a buy, 451,607 (simulated); refunds and sales are below it.
+  launchTrade: { maxFee: 920_000n, maxResourceFee: 910_000n },
+  // 2 × a graduation, 2,730,292 (simulated).
+  launchGraduate: { maxFee: 5_480_000n, maxResourceFee: 5_470_000n },
+  // 2 × p90 542,903 (n 5, lp-locker harvests): a pool fee collection, apart from the graduations it was classed with.
+  launchHarvest: { maxFee: 1_100_000n, maxResourceFee: 1_090_000n },
+  // 2 × p90 121,918 (n 12).
+  launchClaim: { maxFee: 260_000n, maxResourceFee: 250_000n },
+  // 2 × p90 288,202 (n 19): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
+  // (C…) that restores or creates its balance costs about 146,000 more (simulated): two such payouts sit within about
+  // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling): the exception
+  // the owner decides (smaller batches, or a higher ceiling).
+  disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
+  // 2 × a CCTP burn that restored the messenger's entry inline: 157,582 (DyorHQ's, 2026-11).
+  bridge: { maxFee: 330_000n, maxResourceFee: 320_000n },
+  // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
+  restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
+};
+/** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but
+ *  never ten steps at the largest class ceiling. */
+const TESTNET_PLAN_MAX_FEE = 12_000_000n;
+
+/** Network fees, in stroops (§4.2; DESIGN-stellar-native §2.4). The app pins maxFee, maxInclusionPerOp, the class
+ *  ceilings (userCaps) and planMaxFee too (gen-pinned.ts): a cap the server served couldn't bound the server. The user
+ *  pays every step's fee within them; DyorHQ pays only a setup and a mainnet starter swap. */
 export interface FeePolicy {
-  /** The most one transaction may cost its payer: the sponsor's fee-bump of a user's step (resource fee and inclusion
-   *  bid together), and the resource fee such a step may declare. */
+  /** The most one transaction may declare (tx.fee). */
   maxFee: bigint;
   /** The most a transaction may bid for inclusion, per operation. */
   maxInclusionPerOp: bigint;
+  /** The most a sponsored starter swap's inner transaction may declare. */
+  starterInnerFeeMax: bigint;
   /** The most the sponsor's account-activation transaction may declare. */
   activationMaxFee: bigint;
-  /** Spendable XLM below which the app offers to add some (testnet: Friendbot's grant). Nothing needs it: an account
-   *  with 0 XLM is a normal one. */
+  /** Spendable XLM below which the starter swap is offered, where activation is sponsored. */
+  starterThreshold: bigint;
+  /** The least XLM a starter swap must deliver. */
+  starterMinXlmOut: bigint;
+  /** Spendable XLM below which the app shows the add-funds card. */
   fundingFloor: bigint;
+  /** A user-paid transaction's ceilings by what it calls (DESIGN-stellar-native §2.4): its whole fee and its resource
+   *  fee, near the legitimate worst case of that kind of call. Pinned in the app. */
+  userCaps: Record<FeeClass, FeeCap>;
+  /** The most one plan's user-paid steps may declare together: one approval signs them all. Pinned in the app. */
+  planMaxFee: bigint;
 }
 
 /** Rent upkeep by the keeper (§4.8b). */
@@ -79,9 +245,9 @@ export interface NetworkConfig {
   horizonUrl: string;
   friendbotUrl: string | null;
   explorer: string;
-  /** Account activation: `sponsored` creates an account with 0 XLM, its reserves and USDC's paid by DyorHQ, on every
-   *  network (DESIGN-stellar-native §2.3). `friendbot` (testnet only, LITE_ACTIVATION) funds it with Friendbot's
-   *  grant instead, as testnet did before. */
+  /** Account activation: `sponsored` creates an account with 0 XLM, its reserves and USDC's paid by DyorHQ once, on
+   *  every network (DESIGN-stellar-native §2.3). `friendbot` (testnet only, LITE_ACTIVATION) funds it with Friendbot's
+   *  grant instead. */
   activation: "friendbot" | "sponsored";
   /** Friendbot's grant, in XLM: one claim per address, ever (decision 7); null where there is no faucet. */
   faucet: { amount: string } | null;
@@ -171,12 +337,20 @@ export const TESTNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/testnet",
   activation: "sponsored",
   faucet: { amount: "10000" },
-  // Measured on testnet (§4.2): a launch 0.42 XLM, a keeper graduation 0.80, a first Blend deposit 0.30.
+  // Measured on testnet 2026-11-17 (DESIGN-stellar-native §2.4, "Fee ceilings"). The starter values apply only where a
+  // starter swap is sponsored (mainnet).
   feePolicy: {
-    maxFee: 30_000_000n,
-    maxInclusionPerOp: 200_000n,
+    // The most any transaction may declare: the largest class ceiling, with room for the sponsor's own setup.
+    maxFee: 6_000_000n,
+    // getFeeStats sampled 2026-11-17 (Soroban and classic inclusion p90 100, p99 200): 50 × p99.
+    maxInclusionPerOp: 10_000n,
+    starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
+    starterThreshold: 500_000n,
+    starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
+    userCaps: TESTNET_USER_CAPS,
+    planMaxFee: TESTNET_PLAN_MAX_FEE,
   },
   ttlPolicy: { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 },
   limits: LIMITS,
@@ -260,12 +434,18 @@ export const MAINNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/public",
   activation: "sponsored",
   faucet: null,
-  // Testnet's values, copied: re-measure every one on mainnet before use (§4.2).
   feePolicy: {
-    maxFee: 30_000_000n,
-    maxInclusionPerOp: 200_000n,
+    // MEASURE ON MAINNET BEFORE RELEASE: testnet's ceilings, copied. Mainnet is on protocol 29 until its protocol-30
+    // vote (2026-11-23), and its surge pricing differs.
+    maxFee: 6_000_000n,
+    maxInclusionPerOp: 10_000n,
+    starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
+    starterThreshold: 500_000n,
+    starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
+    userCaps: TESTNET_USER_CAPS,
+    planMaxFee: TESTNET_PLAN_MAX_FEE,
   },
   // Re-measure: mainnet rent is about 44 XLM a month for today's contracts.
   ttlPolicy: { thresholdDays: 30, extendToDays: 150, perRun: 400, idleDays: 90 },

@@ -887,7 +887,7 @@ final class StellarLaunchBoardTests: XCTestCase {
             UserDefaults.standard.removeObject(forKey: LiteSession.activatedKey(address))
         }
         let keys = seed.map { seed in
-            GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false }, seed: { seed })
+            GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         }
         let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
         // The store holds its session weakly: the test holds it until it ends.
@@ -1143,7 +1143,6 @@ private struct FakePlan: StellarClaimPlan, Equatable {
     let claimDisplay: [String: StellarJSON]?
     let claimFee: Int64
     var claimStepKind: String? = "launch_v2_claim"
-    var claimSteps = 1
     var claimReserves = 0
 }
 

@@ -327,7 +327,7 @@ final class LiteHelpersTests: XCTestCase {
         json["sponsorReason"] = step["sponsorReason"]
         let policy = v["feePolicy"] as! [String: String]
         let pinned = PinnedContracts(network: .testnet, sponsor: v["sponsor"] as! String, launchTokenWasmHash: v["launchTokenWasmHash"] as! String,
-                                     roles: ["all": v["allowed"] as! [String]],
+                                     roles: ["all": v["allowed"] as! [String]], setupAsset: "",
                                      feePolicy: FeePolicy(maxFee: Int64(policy["maxFee"]!)!, maxInclusionFeePerOp: Int64(policy["maxInclusionPerOp"]!)!))
         return (String(data: try JSONSerialization.data(withJSONObject: json), encoding: .utf8)!, pinned)
     }
@@ -338,6 +338,121 @@ final class LiteHelpersTests: XCTestCase {
     }
 
     private let unbuiltSwap = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"500000"}"#
+
+    // MARK: - The fee defaults
+
+    /// The phone's fee estimates without history are the server's (fees.ts DEFAULT_ESTIMATES, written to classes.json by
+    /// gen-vectors.ts): every kind, the same figure.
+    func testTheFeeDefaultsAreTheServers() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        url.appendPathComponent("StellarKit/Tests/StellarCoreTests/Vectors/classes.json")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let server = try XCTUnwrap(json["defaultEstimates"] as? [String: String])
+        XCTAssertEqual(Set(server.keys), Set(StellarFeeDefaults.estimates.keys))
+        for (kind, stroops) in server { XCTAssertEqual(StellarFeeDefaults.estimate(kind), Int64(stroops), kind) }
+    }
+
+    // MARK: - What a built plan may enable, before anything signs
+
+    /// A plan whose built steps enable what the action doesn't need is refused before the review, whatever the order
+    /// of its steps: a send whose last step enables a token never sends its payment first and then stops. Every built
+    /// step's trustline is held to the bindings, at the maximum limit.
+    func testABuiltPlanIsHeldToWhatItMayEnableBeforeAnythingSigns() throws {
+        let (trust, pinned) = try Self.vector("user-paid trust ok")
+        let trustJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(trust.utf8)) as? [String: Any])
+        let intent = try XCTUnwrap(trustJSON["intent"] as? [String: Any])
+        let spec = try XCTUnwrap((intent["trust"] as? [String])?.first)
+        let usdc = try XCTUnwrap(LiteStore.assetContract(spec, network: .testnet))
+        let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
+        let send = #"{"id":"s1","label":"Send","status":"built","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}"#
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"payment","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        // Every classic operation allowed, so the trustline is judged by what the action may enable alone.
+        let toFriend = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.classic, .token, .restore], ops: Set(PlanBindings.Op.allCases))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([send, trust]), bindings: toFriend, user: user, pinned: pinned), "the Enable last") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "user-paid trust ok", reason: "The transaction enables a token this action doesn't need."))
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([trust, send]), bindings: toFriend, user: user, pinned: pinned), "the Enable first") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "user-paid trust ok", reason: "The transaction enables a token this action doesn't need."))
+        }
+
+        // The token the user chose to enable: its trustline at the maximum passes, one at a lower limit doesn't.
+        let chosen = PlanBindings(enabling: [usdc], classes: [.classic], ops: [.changeTrust])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([trust]), bindings: chosen, user: user, pinned: pinned))
+        let (capped, _) = try Self.vector("trust of the bound asset below the maximum")
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([capped]), bindings: chosen, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "trust of the bound asset below the maximum", reason: "A trustline's limit must be the maximum."))
+        }
+    }
+
+    /// The review is held to the step binding the run is held to (`PlanBindings.checkPlan`, `Check.transaction`), so
+    /// it never shows a plan the run would stop in: a path payment in a send or a deposit (classic, but not a classic
+    /// operation either action holds), a step it holds unbuilt of no kind it knows, or a restore that serves no step
+    /// right after it, or whose next step doesn't use what it brings back.
+    func testTheReviewRefusesWhatTheStepBindingRefuses() throws {
+        let (path, pinned) = try Self.vector("path payment ok")
+        let (pay, _) = try Self.vector("payment ok")
+        let payJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(pay.utf8)) as? [String: Any])
+        let friend = try XCTUnwrap((payJSON["intent"] as? [String: Any])?["to"] as? String)
+        let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"k","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let shape = LiteStore.sendShape(.classic("native"), to: friend)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops)
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([pay]), bindings: send, user: user, pinned: pinned))
+        let deposit = PlanBindings(classes: [.earnDeposit, .restore], ops: [])
+        for (action, bindings) in [("send", send), ("deposit", deposit)] {
+            XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([path, pay]), bindings: bindings, user: user, pinned: pinned), action) { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "path payment ok", reason: PlanBindings.notThisAction), action)
+            }
+        }
+
+        // A step held unbuilt: of a kind the phone knows and the action has, never a restore.
+        for (kind, reason) in [(nil, PlanBindings.unknownKind), ("launch_mystery", PlanBindings.unknownKind), ("restore", PlanBindings.restoreServesNothing),
+                               ("payment_token", PlanBindings.notThisAction)] as [(String?, String)] {
+            let next = #"{"id":"s2","label":"Next","status":"pending","maxFee":"100","feePayer":"user"\#(kind.map { #","stepKind":"\#($0)""# } ?? "")}"#
+            let after = #"{"id":"s3","label":"After","status":"pending","maxFee":"100","feePayer":"user","stepKind":"payment"}"#
+            XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([pay, next, after]), bindings: send, user: user, pinned: pinned), kind ?? "no kind") { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Next", reason: reason), kind ?? "no kind")
+            }
+        }
+
+        // A restore serves the step right after it, which must use what it brings back.
+        let (restore, _) = try Self.vector("restore ok")
+        let (served, _) = try Self.vector("launch token transfer that uses the restored data ok")
+        let (other, _) = try Self.vector("launch token transfer ok")
+        let token = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.token, .restore], ops: [])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([restore, served]), bindings: token, user: user, pinned: pinned))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([restore, other]), bindings: token, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "launch token transfer ok", reason: PlanBindings.restoreServesNothing))
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([served, restore]), bindings: token, user: user, pinned: pinned), "a restore last") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "restore ok", reason: PlanBindings.restoreServesNothing))
+        }
+        // A classic send calls no contract: it has no restore at all.
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([restore, pay]), bindings: send, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "restore ok", reason: PlanBindings.notThisAction))
+        }
+    }
+
+    /// What a send's steps may be, from what is sent and where (plans.ts `stepKindOf`): a classic asset to an account is
+    /// a classic payment with no restore; a token, or anything to a contract, is the token's transfer, with a restore.
+    func testASendsStepsFollowWhatItSendsAndWhere() {
+        let account = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
+        let contract = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+        let classic = LiteStore.sendShape(.classic("native"), to: account)
+        XCTAssertEqual(classic.classes, [.classic])
+        XCTAssertEqual(classic.ops, [.payment, .createAccount])
+        for (asset, to) in [(LiteSpendAsset.classic("native"), contract), (.token(contract: contract, code: "ECAT", decimals: 7), account)] {
+            let token = LiteStore.sendShape(asset, to: to)
+            XCTAssertEqual(token.classes, [.token, .restore])
+            XCTAssertEqual(token.ops, [])
+        }
+    }
 
     func testTheNetworkFeeRowSaysWhatThePhoneWorkedOut() throws {
         let (trust, pinned) = try Self.vector("user-paid trust ok")
@@ -355,17 +470,26 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(both.value, .upTo(stroops: 100), "the user's own step is what the row prices")
         XCTAssertEqual(both.sponsorReason, .setup)
 
-        // A step whose own fee is 0 is DyorHQ's (DESIGN-stellar-native §2.4), and so is one not built yet that the server
-        // says it pays: the row says DyorHQ pays. One step of the user's own, and the row prices that step.
-        let (free, freePinned) = try Self.vector("sponsored payment with a fee of 0")
-        let sponsored = StellarFeeSummary(try fees([free], pinned: freePinned))
-        XCTAssertEqual(sponsored.value, .paidByDyorHQ)
-        XCTAssertEqual(sponsored.sponsorReason, .networkFee)
-        let promised = #"{"id":"p","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"0","feePayer":"sponsor","sponsorReason":"network_fee"}"#
-        XCTAssertEqual(StellarFeeSummary(try fees([free, promised], pinned: freePinned)).value, .paidByDyorHQ)
-        XCTAssertTrue(try fees([free, promised], pinned: freePinned).paidByDyorHQ)
-        XCTAssertEqual(StellarFeeSummary(try fees([free, unbuiltSwap], pinned: freePinned)).value, .pricedAsSigned)
-        XCTAssertFalse(try fees([free, unbuiltSwap], pinned: freePinned).paidByDyorHQ)
+        // A mainnet starter swap, its own fee 0 for DyorHQ's fee-bump: the row says DyorHQ pays, and why.
+        let (starter, starterPinned) = try Self.vector("starter swap with a fee of 0")
+        let starterRow = StellarFeeSummary(try fees([starter], pinned: starterPinned))
+        XCTAssertEqual(starterRow.value, .paidByDyorHQ)
+        XCTAssertEqual(starterRow.sponsorReason, .starterSwap)
+        // An unbuilt step the server says DyorHQ pays, at a ceiling of 0, is DyorHQ's too; one of the user's own and the
+        // row prices that step.
+        let promised = #"{"id":"p","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"0","feePayer":"sponsor","sponsorReason":"starter_swap"}"#
+        XCTAssertEqual(StellarFeeSummary(try fees([starter, promised], pinned: starterPinned)).value, .paidByDyorHQ)
+        XCTAssertTrue(try fees([starter, promised], pinned: starterPinned).paidByDyorHQ)
+        XCTAssertEqual(StellarFeeSummary(try fees([starter, unbuiltSwap], pinned: starterPinned)).value, .pricedAsSigned)
+        XCTAssertFalse(try fees([starter, unbuiltSwap], pinned: starterPinned).paidByDyorHQ)
+        // Any other check keeps its own words, and says nothing was sent: a resource fee out of range, a step DyorHQ is
+        // said to pay that declares a fee of the user's own, a fee of 0 outside the setup and the starter swap.
+        for name in ["resource fee above fee", "sponsored step that declares a fee", "a payment with a fee of 0"] {
+            let (other, otherPinned) = try Self.vector(name)
+            XCTAssertThrowsError(try fees([other], pinned: otherPinned), name) { error in
+                XCTAssertTrue(LiteErrorText.describe(error).contains("Nothing was sent."), name)
+            }
+        }
         XCTAssertEqual(StellarFeeSummary.xlm(154_000), 0.0154)
     }
 
@@ -469,9 +593,23 @@ final class LiteHelpersTests: XCTestCase {
         func copy(_ code: String, _ detail: [String: String] = [:], status: Int = 409) -> String {
             LiteErrorText.describe(LiteAPIError.server(status: status, code: code, message: "the server's words", detail: detail))
         }
-        XCTAssertEqual(copy("not_enough_xlm_for_fee"), "Not enough XLM for the network fee.")
-        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_fee"]), "Not enough XLM for the network fee.")
-        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_balance"]), "Not enough XLM for the network fee.")
+        XCTAssertEqual(copy("not_enough_xlm_for_fee"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
+        // The starter swap's own refusals: trying again is the user's own swap.
+        XCTAssertEqual(copy("starter_used"), "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("starter_unavailable"), "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        // Worded for their case: a swap short of XLM for its own fee isn't sent to a swap, and an account that can't pay
+        // the starter's fee itself is told to add XLM.
+        XCTAssertEqual(copy("not_enough_xlm_for_fee", ["action": "swap", "need": "100", "spendable": "0"]),
+                       "Not enough XLM for this swap's network fee. Add XLM to your account first.")
+        XCTAssertEqual(copy("starter_used", ["canPay": "false"], status: 409),
+                       "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.")
+        XCTAssertEqual(copy("starter_unavailable", ["canPay": "false"], status: 429),
+                       "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.")
+        XCTAssertEqual(copy("starter_unavailable", ["canPay": "true"], status: 429),
+                       "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("sponsor_limit"), "DyorHQ's free setup is busy today. Try again tomorrow.", "a setup's limit stays its own")
+        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_fee"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
+        XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_balance"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(copy("not_enough_xlm_for_reserve"), "Not enough XLM for Stellar's minimum balance.")
         XCTAssertEqual(copy("tx_rejected", ["code": "op_low_reserve"]), "Not enough XLM for Stellar's minimum balance.")
         XCTAssertEqual(copy("tx_rejected", ["code": "CHANGE_TRUST_LOW_RESERVE"]), "Not enough XLM for Stellar's minimum balance.")
@@ -480,6 +618,12 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("not_enough_xlm"), "Not enough XLM.")
         XCTAssertEqual(copy("fee_too_high", ["fee": "31000000", "max": "30000000"], status: 422),
                        "Not signed: the network fee is unusually high right now (3.1 XLM). Nothing was sent. Try again in a minute.")
+        XCTAssertEqual(copy("fee_above_ceiling", ["fee": "40000100", "max": "1010000"], status: 422),
+                       "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.",
+                       "its own size, not the network's rate: no try again")
+        XCTAssertEqual(copy("fee_above_advertised", ["fee": "60000", "max": "50000"], status: 422),
+                       "Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly.",
+                       "above the ceiling its plan showed, within its kind's: it can pass later")
         XCTAssertEqual(copy("sponsor_limit", status: 429), "DyorHQ's free setup is busy today. Try again tomorrow.")
         XCTAssertEqual(copy("already_set_up"), "Your account is already set up.")
         XCTAssertEqual(copy("unsupported_asset", status: 400), "DyorHQ doesn't support that token on Stellar.")
@@ -517,8 +661,8 @@ final class LiteHelpersTests: XCTestCase {
         func onChain(_ code: String?) -> String { LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Swap", hash: "h", error: code)) }
         XCTAssertEqual(onChain("op_low_reserve"), "Not enough XLM for Stellar's minimum balance.")
         XCTAssertEqual(onChain("CHANGE_TRUST_LOW_RESERVE"), "Not enough XLM for Stellar's minimum balance.")
-        XCTAssertEqual(onChain("tx_insufficient_balance"), "Not enough XLM for the network fee.")
-        XCTAssertEqual(onChain("tx_insufficient_fee"), "Not enough XLM for the network fee.")
+        XCTAssertEqual(onChain("tx_insufficient_balance"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
+        XCTAssertEqual(onChain("tx_insufficient_fee"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(onChain("op_underfunded"), "Not enough funds for this.")
         XCTAssertEqual(onChain("op_no_trust"), "Swap failed on the network (op_no_trust).", "a code with no words of its own")
         XCTAssertEqual(onChain(nil), "Swap failed on the network.")
@@ -547,6 +691,17 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Send", hash: "h", error: "op_low_reserve"), for: action(spending: ["USDC"])),
                        "Not enough XLM for Stellar's minimum balance.", "the reserve is always XLM")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.transport("x"), for: action(spending: ["XLM"])), "No connection. Check your network and try again.")
+
+        // A swap short of XLM for its own fee, refused at the send or failed by the network: never sent to a swap for it.
+        let swap = PreparedAction(plan: plan, limits: [:], title: "Swap", titles: [:], section: .spot, reference: nil, fees: fees,
+                                  summary: .swap(amountIn: 1, sell: "USDC", buy: "XLM", quotedOut: 1), spends: ["USDC"])
+        let swapShort = "Not enough XLM for this swap's network fee. Add XLM to your account first."
+        for code in ["tx_insufficient_fee", "tx_insufficient_balance"] {
+            XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "tx_rejected", message: "x", detail: ["code": code]), for: swap), swapShort, code)
+            XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Swap", hash: "h", error: code), for: swap), swapShort, code)
+            XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Send", hash: "h", error: code), for: action(spending: ["XLM"])),
+                           "Not enough XLM for the network fee. Swap some of what you hold for XLM first.", "\(code): any other action")
+        }
     }
 
     /// StellarKit refuses a fee above the pinned caps with its own English and no fee; §4.6 words every such refusal as a
@@ -566,7 +721,7 @@ final class LiteHelpersTests: XCTestCase {
         }
         // Any other check keeps its own words: a resource fee out of range, and a step DyorHQ is said to pay that
         // declares a fee of the user's own (the server's word against the transaction's).
-        for name in ["resource fee above fee", "sponsored step that declares a fee"] {
+        for name in ["resource fee above fee", "setup flag on a user's transaction"] {
             let (other, otherPinned) = try Self.vector(name)
             XCTAssertThrowsError(try fees([other], pinned: otherPinned), name) { error in
                 XCTAssertNotEqual(LiteErrorText.describe(error), unusual, name)

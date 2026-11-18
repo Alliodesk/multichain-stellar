@@ -201,7 +201,7 @@ stay; DyorHQ's own history is `null`:
 
 | Route | `null` in the public view | Notes |
 |---|---|---|
-| `GET /v1/account?address=` | `firstFunding.faucet.claimed` | `needsXlm` and `suggestXlm` stay: they follow from the ledger. Launch balances are the indexed ones. |
+| `GET /v1/account?address=` | `firstFunding.starterSwap`, `firstFunding.faucet.claimed` | `needsXlm` and `suggestXlm` stay: they follow from the ledger. Launch balances are the indexed ones. |
 | `GET /v1/holdings?address=` | `earn[].deposited`, `withdrawn` and `earned` (with `earnedComplete: false`); `launch[].costBasisUsd` and `pnlUsd` | Balances, Earn `supplied`, prices, totals and `change24h` stay. Launch balances are the indexed ones, with no live `balance()` read (`stale: false`). Cached 15 s per address. |
 | `GET /v1/earn/positions?address=` | `deposited`, `withdrawn` and `earned` (with `earnedComplete: false`) | |
 | `GET /v1/launches/:token[?address=]` | `you.costBasisQuote`, `you.pnlQuote` | `you` is `{balance, costBasisQuote, pnlQuote, isCreator}` for `?address=` (the indexed balance), `null` without it. |
@@ -221,7 +221,7 @@ media base, the RPC and explorer links).
 |---|---|---|
 | `network` | `testnet \| mainnet` | |
 | `passphrase`, `rpcUrl`, `horizonUrl` | string | The phone never uses `rpcUrl` for checks (its RPC is pinned). |
-| `activation` | `friendbot \| sponsored` | `sponsored` on every network: DyorHQ sets an account up with 0 XLM (`docs/DESIGN-stellar-native.md` §2.3). `friendbot` only on a testnet stack that asks for it (`LITE_ACTIVATION`). |
+| `activation` | `friendbot \| sponsored` | `sponsored` on every network: DyorHQ sets an account up with 0 XLM, once. A testnet stack may still ask for `friendbot` (`LITE_ACTIVATION`). |
 | `sponsor` | G… | Checked against the pinned sponsor. |
 | `assets[]` | `AssetInfo` | `{id, code, name, decimals, contract, classic, note?}`, plus *added* `priceRef` (`XLM`/`USDC`; BUSDC is valued as USDC), `logo` (a bundled logo key or null) and `listed` (false for BUSDC). |
 | `contracts` | object | `launchpad` (null when not deployed), `soroswapRouter`, `soroswapFactory`, `aquariusRouter`, `blendPools[] {id, name}`, `cctp {tokenMessengerMinter, messageTransmitter, forwarder, domain}` or null. |
@@ -231,7 +231,7 @@ media base, the RPC and explorer links).
 | `minBuild` | number | Older builds are asked to update. |
 | `deployment` *added* | `{id, launchpad}` | `id` is the deployment's name (`testnet`, `testnet-qa`). |
 | `explorer` *added* | string | StellarExpert's base. Informational: the phone builds links from its pinned network. |
-| `fees` *added* | `{payer, maxFee, maxInclusionPerOp, fundingFloor}` | Stroops. `payer` is `sponsor`: DyorHQ pays every network fee. `maxFee` is the most its fee-bump of one step may cost. Informational: the phone enforces its pinned `feePolicy`. |
+| `fees` *added* | `{payer, maxFee, maxInclusionPerOp, starterInnerFeeMax, starterSwap, fundingFloor}` | Stroops. `payer` is `user`: users pay their own network fees, at the network's going rate and never above the ceiling of what the transaction calls (its fee class, pinned in the app: docs/DESIGN-stellar-native.md §2.4, "Fee ceilings"); `maxFee` is the most any transaction may declare. DyorHQ pays only an account's setup and, where `starterSwap` (mainnet; a testnet stack rehearsing it with `LITE_STARTER_SWAP=1`), its one starter swap. Informational: the phone enforces its pinned `feePolicy`. |
 | `faucet` *added* | `{amount}` or null | Friendbot's grant on testnet, in XLM ("10000"): one claim per address, ever. Null off testnet. |
 | `limits` *added* | `{launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMax` (500) is the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
 | `pricing` *added* | `Pricing` | §8. |
@@ -245,12 +245,20 @@ media base, the RPC and explorer links).
 ```jsonc
 { "network": "testnet", "baseReserve": "5000000", "baseFee": "100",
   "inclusionFee": { "classic": "100", "soroban": "150" },        // the bid now, per operation
-  "estimates": { "payment": "10000", "swap_soroswap": "500000", "launch_create": "10000000", … },
-  "estimateBasis": { "swap_soroswap": "history", "launch_create": "default" }, "updatedAt": "…" }
+  "estimates": { "payment": "10000", "swap_soroswap": "500000", "launch_create": "2500000", … },
+  "estimateBasis": { "swap_soroswap": "history", "launch_create": "default" },
+  "ceilings": { "trust": "15150", "swap_soroswap": "1240000", "disperse": "590000", … }, "updatedAt": "…" }
 ```
 
 - **Estimates** are, per step kind, the p90 over 7 days of the declared `maxFee`, × 5/4. Without history, the defaults
   apply (`basis: default`, shipped in Swift too). An estimate is never above the policy's `maxFee`.
+- **Ceilings** (*added*) are, per step kind, the most an unbuilt step of that kind may cost now: its estimate and the
+  current inclusion bid, with half again, and never less than its class's measured worst case (half its resource
+  ceiling) with the bid; a Soroswap or Aquarius swap's, its class's whole ceiling (its route decides its size); a
+  Disperse batch's, a full batch's, its class's ceiling; never above its fee class's ceiling. A plan advertises a later
+  step at this figure, the build holds it there, and `assertPlanAffordable` counts it. Max keeps back each step's
+  pinned class ceiling instead (and an Enable step's for each trustline the action adds), which no figure here can pass,
+  so a rise between the phone's read and the plan never refuses it.
 - **Step kinds:** `payment`, `payment_token`, `trust`, `activate`, `restore`, `swap_sdex`, `swap_soroswap`,
   `swap_aquarius`, `blend_submit_deposit`, `blend_submit_withdraw`, `launch_create`, `launch_buy`, `launch_sell`,
   `launch_graduate`, `launch_claim`, `token_approve`, `cctp_burn`, `disperse` (one
@@ -268,7 +276,7 @@ media base, the RPC and explorer links).
 | `balances[]` | `BalanceRow`: `{asset, code, name, contract, classic, decimals, balance, enabled, note?}`. Every registry asset, every other Horizon trustline (no pool shares) and held launch tokens: those the token index holds (`lite.token_balances`, every move of the coin: curve trades, pool swaps, coins sent to the account or away) and, for the owner, those it traded, as `GET /v1/holdings` counts them, the owner's read live (the indexed balance when the read fails). *Added:* `kind` (`native \| classic \| sac \| launch`), `verified` (false for an asset DyorHQ doesn't list, and for a launch whose ticker reads as a reserved one), `logo`, and on such a look-alike only `imitates`, the reserved ticker it reads as (as a market row's). Real codes only: a launch token carries its own symbol. |
 | `reserves` | `{subentries, sponsoredByDyorHQ}`, or null without an account. |
 | `xlm` *added* | `{balance, minBalance, sellingLiabilities, spendable, baseReserve, reserves: {base, subentries, sponsoring, sponsored}}`, stroops; null without an account. |
-| `firstFunding` *added* | `{needsXlm, suggestXlm, faucet}`: the add-funds card. |
+| `firstFunding` *added* | `{needsXlm, suggestXlm, starterSwap, faucet}`: the add-funds card. |
 
 ```
 minBalance = max(0, 2 + subentries + sponsoring − sponsored) × baseReserve     (baseReserve from the ledger header)
@@ -276,24 +284,22 @@ spendable  = max(0, balance − minBalance − sellingLiabilities)
 ```
 
 The phone recomputes `spendable` from these parts. `firstFunding`: `needsXlm` when spendable < `fees.fundingFloor`
-(0.1 XLM), which nothing requires: DyorHQ pays the fees and the reserves, so an account with 0 XLM is a normal one;
-`suggestXlm` is 1 XLM plus any reserve of its own the account lacks; `faucet` is `{amount, claimed}` on testnet, null
-elsewhere: `claimed` once the address has had Friendbot's test XLM, by the faucet or a Friendbot activation (a faucet
-row in `lite.tx_log`). The public view (§2) leaves `claimed` null.
+(0.1 XLM); `suggestXlm` is 2 XLM for a missing account, otherwise 1 XLM plus any reserve the account lacks;
+`starterSwap` is `available | used | unavailable`; `faucet` is `{amount, claimed}` on testnet, null elsewhere:
+`claimed` once the address has had Friendbot's test XLM, by its activation or the faucet (a faucet row in
+`lite.tx_log`). The public view (§2) leaves `starterSwap` and `claimed` null.
 
 **`POST /v1/account/activate`** `{}` → a `PlanView` to run, or `{status: "active", account}` when there is nothing to
 do.
 
 | Account | Answer |
 |---|---|
-| Missing, `friendbot` (a testnet stack with `LITE_ACTIVATION=friendbot`) | Friendbot funds it (10,000 test XLM): the address's one claim, logged as its faucet row with Friendbot's transaction. Then a sponsored `trust` plan for USDC. 502 `friendbot_failed` when Friendbot doesn't answer; 504 `friendbot_slow` when the account, or the transaction that funded it, doesn't show in time. |
-| Missing, `sponsored` (the default) | An `activate` plan of one step and one signature: DyorHQ creates the account with 0 XLM and sponsors its reserves and USDC's (`feePayer: sponsor`, `sponsorReason: setup`). 429 `sponsor_limit` while DyorHQ can't send it. |
-| Exists, USDC not enabled | A `trust` plan whose reserve DyorHQ sponsors. |
+| Missing, `friendbot` (a testnet stack with `LITE_ACTIVATION=friendbot`) | Friendbot funds it (10,000 test XLM): the address's one claim, logged as its faucet row with Friendbot's transaction. Then the setup's `trust` plan for USDC (below). 502 `friendbot_failed` when Friendbot doesn't answer; 504 `friendbot_slow` when the account, or the transaction that funded it, doesn't show in time. |
+| Missing, `sponsored` (the default on every network) | An `activate` plan: DyorHQ creates the account with 0 XLM and sponsors the USDC trustline (`feePayer: sponsor`, `sponsorReason: setup`). |
+| Exists, USDC not enabled | The rest of the setup, DyorHQ's once: a `trust` plan whose step is the user's `changeTrust` inside the sponsor's sandwich, its own fee 0 for the sponsor's fee-bump (`feePayer: sponsor`, `sponsorReason: setup`, `reserveDelta: 0`). |
 | Exists, USDC enabled | `{status: "active", account}`. |
 
-**`POST /v1/account/trust`** `{asset}` → a `trust` plan: the user's `changeTrust` inside the sponsor's
-`beginSponsoringFutureReserves` … `endSponsoringFutureReserves`, so the 0.5 XLM reserve is DyorHQ's (`reserveDelta: 0`)
-and an account with 0 XLM can enable an asset. The reserve counts toward the address's daily allowance (below).
+**`POST /v1/account/trust`** `{asset}` → a user-paid `trust` plan (`reserveDelta: 1`).
 
 **`POST /v1/account/faucet`** `{}` → `{hash}`. Testnet only (400 `testnet_only`): Friendbot's 10,000 test XLM for an
 account that already existed (an imported wallet), merged in from a Friendbot-funded temporary account that pays the
@@ -349,24 +355,14 @@ against its intent and the amounts the user confirmed, signs it and submits it.
 | `xdr`, `hash` | When built: the unsigned envelope (base64) and its hash (hex). |
 | `txHash`, `error`, `builtAt` | |
 | `stepKind` *added* | §4's step kinds. |
-| `maxFee` *added* | Stroops: the most the step can cost its signer. `0` for every step but an account's setup, which states the sponsor's own fee. |
-| `feePayer` *added* | `sponsor`, always (`user` only in plans made before DyorHQ paid every fee). |
-| `sponsorReason` *added* | `setup` (the sponsor's own transaction) or `network_fee` (the user's transaction with a fee of 0, sent inside the sponsor's fee-bump). |
-| `reserveDelta` *added* | New base reserves the step holds back on the user's own balance: 0, since DyorHQ sponsors a trustline's. |
+| `maxFee` *added* | Stroops: a built step's `tx.fee`; an unbuilt step's advertised ceiling, fixed when the plan is made (its kind's ceiling as `GET /v1/fees` serves it: its estimate and the current bid with half again, a Disperse batch at least its share of its class's ceiling by payout count, within its fee class's ceiling), which the build then holds it to. A step that a restore puts second keeps its ceiling, or gets one. |
+| `feePayer` *added* | `user` or `sponsor`. |
+| `sponsorReason` *added* | `setup` or `starter_swap`, only when `feePayer` is `sponsor`; otherwise null. |
+| `reserveDelta` *added* | New base reserves the step holds back (a trustline is 1). |
 
-`fees` *added*: `{userMax, sponsored, newReserves}` across the plan: `{"0", true, 0}`. **The phone reads** the payer from
-the transaction itself and believes "DyorHQ pays" only where it can check it: the transaction's own fee is 0 (the
-network takes such a transaction only inside a fee-bump, whose source pays), or it is the pinned sponsor's own setup. A
-step marked `sponsor` that declares a fee is refused.
-
-**Sponsored fees** (`docs/DESIGN-stellar-native.md` §2.4). `POST /v1/tx/submit` reserves the sponsorship, then wraps the
-signed step in the sponsor's fee-bump (the step's resource fee plus the network's going inclusion bid for each operation
-and the fee-bump itself, at most `fees.maxFee`) and sends that; the answer's `hash` is the fee-bump's. The limits live in
-Postgres (`lite.reserve_sponsorship`), per UTC day: 50 steps and 5 XLM of fees and trustline reserves per address
-(`LITE_SPONSOR_FEE_TX_PER_DAY`, `LITE_SPONSOR_FEE_STROOPS_PER_DAY`), a count per IP (`LITE_SPONSOR_FEE_PER_IP_PER_DAY`)
-and one ceiling for everything the sponsor account pays (`LITE_SPONSOR_DAILY_CEILING`). A step that would pass none of
-them is refused when it is built, before anyone signs, and again when it is sent: 429 `sponsor_limit`, with the message
-to show and `detail: {limit, kind}`.
+`fees` *added*: `{userMax, sponsored, newReserves}` across the plan. **The phone recomputes** `maxFee` and the payer from
+the transaction itself and believes "DyorHQ pays" only where it can check it; the server's values are for
+display before a step is built.
 
 **`Intent`** (the server's self-check and the phone's verifier read the same object):
 
@@ -386,8 +382,11 @@ to show and `detail: {limit, kind}`.
 `already_sent` after submit; 410 `plan_expired`.
 
 **`POST /v1/tx/submit`** `{planId, stepId, signedXdr}` → `{hash, status: "pending"}`. The hash must match the built
-step (409 `stale_step`) and carry the user's signature (400 `unsigned`); the server verifies it again. A built fee
-above the policy's `maxFee`: 422 `fee_too_high`.
+step (409 `stale_step`) and carry the user's signature (400 `unsigned`); the server verifies it again. A step flagged
+as DyorHQ's for anything but the setup or a starter swap (an earlier fee rule's `network_fee`) is 409 `stale_step`
+and built again. A user-paid fee above its fee class's ceiling: 422 `fee_too_high`, or 422 `fee_above_ceiling` when the
+step's own resource fee is above it; a later step's own resource fee above the ceiling its plan advertised, within its
+class's: 422 `fee_above_advertised`.
 
 **`GET /v1/tx/:hash`** → `TxStatus` `{hash, status: "pending" | "success" | "failed", ledger?, error?, returnValue?}`,
 plus *added* `feeCharged` (stroops), `feePayer` (`user | sponsor | external`) and `result: {amountOut}`. `returnValue`
@@ -407,7 +406,8 @@ last amount, Soroswap's last `Vec<i128>` element, Aquarius's `u128`, a curve buy
 | `best` | `{venue, amountOut, path, minOut}`, kept for older clients. |
 | `alternatives[]` | `{venue, amountOut, path}`, kept for older clients. |
 | `routes[]` *added* | Every venue that answered: `{venue, amountOut, minOut, priceImpactBps, path, best}`. `venue` is `sdex` or `soroswap`; `aquarius` is off for now (decision O7). `priceImpactBps` compares the rate with the same path's rate for a thousandth of the amount, and is null where unknown, or where the venue answers that size along another path. |
-| `needsEnable` *added* | Asset ids to enable before receiving (the build adds a `trust` step, its reserve sponsored). |
+| `needsEnable` *added* | Asset ids to enable before receiving (the build adds a user-paid `trust` step). |
+| `starterSwap` *added* | `{eligible, reason}`. `reason` when not eligible: `activation` (the network doesn't sponsor), `buy_not_xlm`, `sell_not_registry`, `has_xlm` (spendable ≥ 0.05 XLM), `too_small` (min out < 1 XLM), `used`. |
 
 No route: 404 `no_route`. Same asset twice: 400 `same_asset`.
 
@@ -701,12 +701,16 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 
 | Status, code | When | App copy |
 |---|---|---|
-| 409 `not_enough_xlm_for_fee` | no longer answered: DyorHQ pays the fees (kept for older plans' errors) | Not enough XLM for the network fee. |
-| 409 `not_enough_xlm_for_reserve` | a settled `op_low_reserve` (an account's own entry that its XLM couldn't hold) | Not enough XLM for Stellar's minimum balance. |
-| 409 `not_enough_xlm` | the XLM a plan sends is above spendable; `op_underfunded` (native) | Not enough XLM. %@ XLM stays in your account. |
-| 422 `fee_too_high` | what the sponsor's fee-bump would declare is above the policy's `maxFee` (`detail: {fee, max}`) | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
-| 429 `sponsor_limit` | a cap on DyorHQ's sponsorship (`detail.limit`: `address_count`, `address_fee`, `ip`, `ceiling`, `daily_count`, `daily_fee`, `attempts`; `detail.kind`: `fee` or `activate`) | The server's message, as it is: "You've used today's free transactions. DyorHQ pays your network fees again tomorrow." (the address's own allowance), "DyorHQ has paused free transactions for today. Nothing was sent. Try again tomorrow." (the IP's or the sponsor's), "DyorHQ's free setup is busy today. Try again tomorrow." (a setup). |
-| 409 `already_set_up` | an account's setup already used | Your account is already set up. |
+| 409 `not_enough_xlm_for_fee` | the fees are above spendable XLM (`detail: {need, spendable}`, and `action`, the plan's kind); also `tx_insufficient_balance` / `tx_insufficient_fee` at submit | Not enough XLM for the network fee. Swap some of what you hold for XLM first. (For a swap, `action` "swap": Not enough XLM for this swap's network fee. Add XLM to your account first.) |
+| 409 `not_enough_xlm_for_reserve` | a new trustline's 0.5 XLM doesn't fit; `op_low_reserve`, `CHANGE_TRUST_LOW_RESERVE` | Not enough XLM for Stellar's minimum balance. |
+| 409 `not_enough_xlm` | amount + fee + reserve > spendable; `op_underfunded` (native) | Not enough XLM. %@ XLM stays in your account. |
+| 422 `fee_too_high` | a fee above its fee class's ceiling, or above the ceiling the plan advertised for the step, because of the bid; or a bid above `maxInclusionPerOp` (`detail: {fee, max}`), before anything is stored or signed | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
+| 422 `fee_above_ceiling` | the step's own resource fee above its fee class's ceiling (`detail: {fee, max}`): its size, not the network's rate, so trying again won't help | Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent. |
+| 422 `fee_above_advertised` | a later step's own resource fee above the ceiling its plan advertised, within its class's (`detail: {fee, max}`): the call costs more now than when the plan was made, which can pass | Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly. |
+| 429 `sponsor_limit` | a daily, IP or attempt cap on DyorHQ's setup | DyorHQ's free setup is busy today. Try again tomorrow. |
+| 409 `already_set_up` | the account's setup already used | Your account is already set up. |
+| 409 `starter_used` | the account's starter swap already reserved, sent or paid (when a send races its build; the build itself makes the swap the user's); `detail.canPay` whether the account could pay the swap's fee itself | DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
+| 429 `starter_unavailable` | a limit refuses the starter swap between its build and its send, or the sponsor can't fund its fee-bump; `detail.canPay` as above. The build asks every limit the send will, the request's IP's included | DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
 | 400 `unsupported_asset` | not a registry id, a launch, a valid `CODE:ISSUER` or a C… token | DyorHQ doesn't support that token on Stellar. |
 | 422 `bad_symbol` | create with a ticker that isn't 2 to 10 ASCII letters or digits | Use 2 to 10 letters or digits for the symbol. |
 | 400 `look_alike_symbol` | create with a reserved-looking ticker | That ticker looks like another token's. Choose another. |
@@ -731,8 +735,9 @@ Every %@ is in the error's `detail`, so a refusal can be worded from the error a
 | Code | `detail` |
 |---|---|
 | `not_enough_xlm` | `minBalance`: what stays in the account (stroops); also `need`, `spendable` |
-| `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops) |
-| `fee_too_high` | `fee`: the built fee (stroops); also `max` |
+| `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops); `action`: the plan's kind, when a plan was refused for its fee |
+| `starter_used`, `starter_unavailable` | `limit`, `kind`; `canPay`: whether the account's XLM covers the swap's fee itself |
+| `fee_too_high`, `fee_above_ceiling`, `fee_above_advertised` | `fee`: the built fee (stroops); also `max` |
 | `recipient_missing`, `recipient_no_trust`, `trust.missing` | `assetCode`; also `asset` (its id) |
 
 The phone reads them from the error: `LiteAPIError.server(status:code:message:detail:)` carries `detail` as text
@@ -747,9 +752,9 @@ Other codes, shown as the server's message: 400 `bad_json`, `too_large`, `bad_ar
 `access_revoked`; 404 `not_found`, `no_route`; 409 `account_inactive`, `needs_usdc`, `needs_restore`, `not_ready`,
 `not_built`, `already_sent`, `stale_step`, `recipient_inactive`, `recipient_cannot_receive`, `already_uploaded`; 410
 `plan_expired`, `quote_expired`; 429 `rate_limited`; 500 `self_check_failed`,
-`internal`; 501 `mainnet_route`; 502 `friendbot_failed`, `rpc_unavailable`, `storage_error`, `bridge_quote_failed`;
-503 `not_deployed`, `network_busy`, `storage_unavailable`; 504 `friendbot_slow`. Today's 429 `budget_exhausted` goes
-with the daily sponsored-fee budget when users start paying their own fees.
+`internal`; 501 `mainnet_route`; 502 `friendbot_failed`, `rpc_unavailable` (also: no fee bid ever read), `storage_error`, `bridge_quote_failed`;
+503 `not_deployed`, `network_busy`, `storage_unavailable`; 504 `friendbot_slow`. There is no daily fee budget: users
+pay their own network fees (docs/DESIGN-stellar-native.md §2.4).
 
 ---
 

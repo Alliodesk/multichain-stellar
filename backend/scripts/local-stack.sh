@@ -31,6 +31,9 @@
 #     --activation <mode>          sponsored (the default: DyorHQ sets an account up with 0 XLM) or friendbot
 #     --short-sessions             access tokens last 120 s and refresh tokens 600 s, so renewal QA runs in minutes
 #     --invite-required            a first sign-in needs an invite, as on mainnet (LITE_INVITE_REQUIRED=1)
+#     --starter-swap               rehearses mainnet's one starter swap into XLM on testnet (LITE_STARTER_SWAP=1)
+#     --starter-fallback           --starter-swap with the starter's cap at 50,000 stroops (LITE_STARTER_INNER_FEE_MAX), so
+#                                  a Soroswap starter's fee-bump doesn't fit and the build takes its SDEX route
 #   local-stack.sh stop              the loop, both functions, then Postgres
 #   local-stack.sh status            what runs, the fee mode, the sponsor's and keeper's XLM, reference prices, watch groups
 #   local-stack.sh migrate           the migrations this database hasn't had, and nothing else (starts Postgres if needed)
@@ -52,9 +55,9 @@ DENO_CONFIG="$ROOT/backend/supabase/functions/deno.json"
 DENO="$(command -v deno || echo /opt/homebrew/bin/deno)"
 MIGRATIONS_TABLE="public.local_stack_migrations"
 # What make-local-env.ts may read from its environment: the stack's settings, none of them a secret.
-SETTING_NAMES="LITE_DB_URL,LITE_DEPLOYMENT,LITE_ACTIVATION,LITE_KEEPER,LITE_JWT_TTL_S,LITE_REFRESH_TTL_S,LITE_INVITE_REQUIRED,LITE_LOCAL_STORAGE_DIR,LITE_PUBLIC_BASE,LITE_SPONSOR_PER_IP_PER_DAY,LITE_SPONSOR_FEE_PER_IP_PER_DAY"
-# Every request to a local stack comes from 127.0.0.1, so the sponsor's daily caps per IP (5 setups, 500 fees) would
-# refuse the simulator's and the e2e's repeated runs: a local stack sets them out of the way. The hosted defaults stay.
+SETTING_NAMES="LITE_DB_URL,LITE_DEPLOYMENT,LITE_ACTIVATION,LITE_KEEPER,LITE_JWT_TTL_S,LITE_REFRESH_TTL_S,LITE_INVITE_REQUIRED,LITE_LOCAL_STORAGE_DIR,LITE_PUBLIC_BASE,LITE_SPONSOR_PER_IP_PER_DAY,LITE_STARTER_SWAP,LITE_STARTER_INNER_FEE_MAX"
+# Every request to a local stack comes from 127.0.0.1, so the sponsor's daily cap per IP (5 setups) would refuse the
+# simulator's and the e2e's repeated runs: a local stack sets it out of the way. The hosted default stays.
 LOCAL_PER_IP=100000
 
 say() { printf '%s\n' "$*"; }
@@ -249,10 +252,12 @@ DEPLOYMENT=testnet
 ACTIVATION=
 SHORT_SESSIONS=
 INVITE_REQUIRED=
+STARTER_SWAP=
+STARTER_FALLBACK=
 
 usage() {
   say "usage: [PORT_BASE=<port>] $0 start [--no-loop] [--deployment testnet|testnet-qa] [--activation friendbot|sponsored]"
-  say "         [--short-sessions] [--invite-required]"
+  say "         [--short-sessions] [--invite-required] [--starter-swap] [--starter-fallback]"
   say "       | stop | status | migrate | e2e [phases...] | logs [lite|indexer|loop|postgres|all] [lines] | invite <label>"
   exit 2
 }
@@ -273,6 +278,11 @@ start_options() {
         ;;
       --short-sessions) SHORT_SESSIONS=1 ;;
       --invite-required) INVITE_REQUIRED=1 ;;
+      --starter-swap) STARTER_SWAP=1 ;;
+      --starter-fallback)
+        STARTER_SWAP=1
+        STARTER_FALLBACK=1
+        ;;
       *) usage ;;
     esac
     shift
@@ -295,9 +305,9 @@ start_options() {
 # This stack's settings, none of them a secret: what status reports, and what make_env compares.
 write_settings() {
   printf '# backend/scripts/local-stack.sh: the settings this stack was started with (no secret)\n'
-  printf 'loop=%s\nkeeper=%s\ndeployment=%s\nactivation=%s\nsessions=%s\ninvites=%s\n' "$LOOP" "$KEEPER" "$DEPLOYMENT" \
+  printf 'loop=%s\nkeeper=%s\ndeployment=%s\nactivation=%s\nsessions=%s\ninvites=%s\nstarter=%s\n' "$LOOP" "$KEEPER" "$DEPLOYMENT" \
     "${ACTIVATION:-default}" "$([ -n "$SHORT_SESSIONS" ] && echo short || echo default)" \
-    "$([ -n "$INVITE_REQUIRED" ] && echo required || echo default)"
+    "$([ -n "$INVITE_REQUIRED" ] && echo required || echo default)" "$([ -n "$STARTER_SWAP" ] && echo rehearsed || echo off)"
 }
 
 # The stack's env file, from .secrets/testnet-functions.env and this start's settings. A running stack keeps the env
@@ -318,10 +328,12 @@ make_env() {
       "(the maintainers keep it). Don't run new-testnet-secrets.ts for it: its new sponsor isn't the one the app pins"
   fi
   vars=(LITE_DB_URL="$LOCAL_DB_URL" LITE_DEPLOYMENT="$DEPLOYMENT" LITE_KEEPER="$KEEPER" LITE_LOCAL_STORAGE_DIR="$MEDIA"
-    LITE_PUBLIC_BASE="$API_URL" LITE_SPONSOR_PER_IP_PER_DAY="$LOCAL_PER_IP" LITE_SPONSOR_FEE_PER_IP_PER_DAY="$LOCAL_PER_IP")
+    LITE_PUBLIC_BASE="$API_URL" LITE_SPONSOR_PER_IP_PER_DAY="$LOCAL_PER_IP")
   if [ -n "$ACTIVATION" ]; then vars+=(LITE_ACTIVATION="$ACTIVATION"); fi
   if [ -n "$SHORT_SESSIONS" ]; then vars+=(LITE_JWT_TTL_S=120 LITE_REFRESH_TTL_S=600); fi
   if [ -n "$INVITE_REQUIRED" ]; then vars+=(LITE_INVITE_REQUIRED=1); fi
+  if [ -n "$STARTER_SWAP" ]; then vars+=(LITE_STARTER_SWAP=1); fi
+  if [ -n "$STARTER_FALLBACK" ]; then vars+=(LITE_STARTER_INNER_FEE_MAX=50000); fi
   if ! clean "${vars[@]}" "$DENO" run --no-config --allow-read="$SOURCE_ENV" --allow-write="$next" \
     --allow-env="$SETTING_NAMES" "$ROOT/backend/scripts/local/make-local-env.ts" --from "$SOURCE_ENV" --to "$next" >/dev/null; then
     rm -f "$next" "$SETTINGS.next"
@@ -436,7 +448,7 @@ config_lines() {
     console.log(`config    network ${c.network}, deployment ${c.deployment?.id ?? "?"}, ${pinned} pinned contracts, sponsor ${sponsor}, ${invites}`);
     const f = c.fees ?? {};
     const cap = f.maxFee ? `, at most ${Number(f.maxFee) / 1e7} XLM a transaction` : "";
-    console.log(`fees      payer ${f.payer ?? "?"}${cap}; activation ${c.activation}`);' ||
+    console.log(`fees      payer ${f.payer ?? "?"}${cap}; activation ${c.activation}; starter swap ${f.starterSwap ? "offered" : "off"}`);' ||
     say "config    GET $API_URL/v1/config answered something else than the config"
 }
 

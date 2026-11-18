@@ -12,24 +12,124 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
     public var networkID: [UInt8] { Array(SHA256.hash(data: Data(passphrase.utf8))) }
 }
 
-/// The most a transaction may declare, in stroops (docs/DESIGN-stellar-parity.md §4.2). Pinned, because a cap the server
-/// served couldn't bound the server. Generated with the contracts from networks.ts's `feePolicy`. DyorHQ pays every
-/// network fee (docs/DESIGN-stellar-native.md §2.4): a step it pays declares a fee of 0, which needs no cap; these bound
-/// a transaction that declares a fee of its own, and the resource fee a sponsored one may ask its payer for.
+/// What a user-paid transaction calls, which decides its fee ceiling (docs/DESIGN-stellar-native.md §2.4): read from the
+/// transaction itself, never from the server's step kind, per call (the contract's role and the function), so a launch's
+/// buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. verify.ts `FeeClass` is the same list.
+public enum FeeClass: String, CaseIterable, Hashable, Sendable {
+    case classic, token, swap, aquarius, earnDeposit, earnWithdraw, launchCreate, launchTrade, launchGraduate, launchHarvest, launchClaim,
+         disperse, bridge, restore
+
+    /// The functions each role's contracts may be called with, and each call's class (verify.ts `CALL_CLASSES` is the same
+    /// table): a rule applies only to the role it was written for. The roles are the pins', and two the app recognises
+    /// rather than pins: `launchToken` (a v1 launch token, verified by its WASM) and v2's runtime contracts by the name of
+    /// their pinned WASM hash (`launchTokenV2`). The executors are never called directly: they have no functions here. A
+    /// Blend `submit` that only withdraws is `earnWithdraw` (`TxVerifier.feeClass` reads its requests).
+    public static let callClasses: [String: [String: FeeClass]] = [
+        "token": ["transfer": .token, "approve": .token],
+        "launchToken": ["transfer": .token],
+        "launchTokenV2": ["transfer": .token, "claim": .launchClaim],
+        "soroswapRouter": ["swap_exact_tokens_for_tokens": .swap],
+        "aquariusRouter": ["swap_chained": .aquarius],
+        "blendPool": ["submit": .earnDeposit],
+        "launchpad": ["launch": .launchCreate, "buy": .launchTrade, "sell": .launchTrade, "graduate": .launchGraduate, "claim_creator_fees": .launchClaim],
+        "launchpadV2": [
+            "launch": .launchCreate, "buy": .launchTrade, "sell": .launchTrade, "refund": .launchTrade,
+            "graduate": .launchGraduate, "graduate_fallback": .launchGraduate,
+            "mark_stuck": .launchClaim, "rescue": .launchClaim, "claim_creator_fees": .launchClaim, "claim_owed": .launchClaim,
+            "execute_recipient_change": .launchClaim, "transfer_creator_fee_recipient": .launchClaim, "cancel_recipient_change": .launchClaim,
+        ],
+        "lpLocker": ["harvest": .launchHarvest],
+        "disperse": ["disperse": .disperse],
+        "cctpTokenMessenger": ["deposit_for_burn": .bridge],
+    ]
+
+    /// The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target.
+    public static let v2OnlyRoles: Set<String> = ["launchpadV2", "lpLocker", "execSoroswap", "execAquarius", "launchTokenV2"]
+
+    /// Every step kind the server builds, with the class its transaction calls (verify.ts `STEP_KIND_CLASSES` is the same
+    /// table). Exact: a kind not listed has no class.
+    public static let stepKinds: [String: FeeClass] = [
+        "payment": .classic, "trust": .classic, "activate": .classic, "swap_sdex": .classic,
+        "payment_token": .token, "token_approve": .token,
+        "swap_soroswap": .swap, "swap_aquarius": .aquarius,
+        "blend_submit_deposit": .earnDeposit, "blend_submit_withdraw": .earnWithdraw,
+        "launch_create": .launchCreate, "launch_v2_create": .launchCreate,
+        "launch_buy": .launchTrade, "launch_sell": .launchTrade, "launch_v2_buy": .launchTrade, "launch_v2_sell": .launchTrade,
+        "launch_v2_refund": .launchTrade,
+        "launch_graduate": .launchGraduate, "launch_v2_graduate": .launchGraduate, "launch_v2_graduate_fallback": .launchGraduate,
+        "launch_v2_harvest": .launchHarvest,
+        "launch_claim": .launchClaim, "launch_v2_mark_stuck": .launchClaim, "launch_v2_rescue": .launchClaim, "launch_v2_claim": .launchClaim,
+        "launch_v2_claim_owed": .launchClaim, "launch_v2_claim_rewards": .launchClaim, "launch_v2_recipient_transfer": .launchClaim,
+        "launch_v2_recipient_cancel": .launchClaim, "launch_v2_recipient_execute": .launchClaim,
+        "disperse": .disperse, "cctp_burn": .bridge, "restore": .restore,
+    ]
+
+    /// The class a step kind's transaction calls (`stepKinds`): what an unbuilt step will be, by the server's word,
+    /// before its transaction exists. Once built, the transaction itself decides. Nil for a kind the table doesn't list:
+    /// such a step is refused, never classed.
+    public static func of(stepKind kind: String) -> FeeClass? { stepKinds[kind] }
+}
+
+/// A fee class's ceiling for a user-paid transaction, in stroops: its whole fee, and the resource fee it declares.
+public struct FeeCap: Equatable, Hashable, Sendable {
+    public let maxFee: Int64
+    public let maxResourceFee: Int64
+
+    public init(maxFee: Int64, maxResourceFee: Int64) {
+        self.maxFee = maxFee
+        self.maxResourceFee = maxResourceFee
+    }
+}
+
+/// The most a transaction may declare, in stroops (docs/DESIGN-stellar-parity.md §4.2; docs/DESIGN-stellar-native.md
+/// §2.4). Pinned, because a cap the server served couldn't bound the server. Generated with the contracts from
+/// networks.ts's `feePolicy`. The user pays their own network fees: a user-paid transaction declares at most its fee
+/// class's ceiling (`caps`), near the legitimate worst case of that kind of call, and one plan's user-paid steps at most
+/// `planMaxFee` together, so one approval can't sign many transactions at the most each may declare. A step DyorHQ's
+/// fee-bump pays (a setup trustline, a starter swap) declares 0, and `maxFee` bounds the resource fee it may ask its
+/// payer for.
 public struct FeePolicy: Equatable, Hashable, Sendable {
-    /// The most one transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
+    /// The most any transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
     public let maxFee: Int64
     /// The most a transaction may bid for inclusion, per operation: a classic transaction's whole fee, a Soroban
     /// transaction's fee above its resource fee.
     public let maxInclusionFeePerOp: Int64
+    /// A user-paid transaction's ceiling by what it calls; a class without one is bounded by `maxFee` alone.
+    public let caps: [FeeClass: FeeCap]
+    /// The most one plan's user-paid steps may declare together.
+    public let planMaxFee: Int64
+    /// The most the sponsor's own account activation may declare (four operations of DyorHQ's): held to this alone, not
+    /// to a user's classic ceiling nor to the inclusion cap per operation.
+    public let activationMaxFee: Int64
+    /// Spendable XLM, in stroops, below which a mainnet account's swap of USDC into XLM may be DyorHQ's starter swap
+    /// (networks.ts `starterThreshold`): the phone's own fact, never the quote's word, before it binds a starter swap's
+    /// step to the quote's SDEX minimum (`LiteStore.isStarterSwap`). 0 binds none.
+    public let starterThreshold: Int64
 
-    public init(maxFee: Int64, maxInclusionFeePerOp: Int64) {
+    public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil, activationMaxFee: Int64? = nil,
+                starterThreshold: Int64 = 0) {
         self.maxFee = maxFee
         self.maxInclusionFeePerOp = maxInclusionFeePerOp
+        self.caps = caps
+        self.planMaxFee = planMaxFee ?? .max
+        self.activationMaxFee = min(activationMaxFee ?? maxFee, maxFee)
+        self.starterThreshold = starterThreshold
     }
 
-    /// Testnet's measured caps (3 XLM, 0.02 XLM per operation), also mainnet's until it is re-measured.
-    public static let standard = FeePolicy(maxFee: 30_000_000, maxInclusionFeePerOp: 200_000)
+    /// `class`'s ceiling for a user-paid transaction: its own, within `maxFee`.
+    public func cap(_ feeClass: FeeClass) -> FeeCap {
+        let own = caps[feeClass]
+        return FeeCap(maxFee: min(own?.maxFee ?? maxFee, maxFee), maxResourceFee: min(own?.maxResourceFee ?? maxFee, maxFee))
+    }
+
+    /// The most any one user-paid step may declare: the highest class ceiling (an unbuilt step's class isn't known yet).
+    public var maxUserFee: Int64 {
+        FeeClass.allCases.map { cap($0).maxFee }.max() ?? maxFee
+    }
+
+    /// Testnet's measured caps, as gen-pinned.ts writes them into PinnedContracts.testnet; mainnet's too until they are
+    /// measured there (networks.ts: "measure on mainnet before release").
+    public static var standard: FeePolicy { PinnedContracts.testnet.feePolicy }
 }
 
 /// A v2 deployment's durations, in seconds (dyor_common::LaunchDurations; docs/DESIGN-stellar-contracts-v2.md §4,
@@ -88,6 +188,10 @@ public struct PinnedContracts: Equatable, Sendable {
     /// v1's launch token.
     public let launchTokenWasmHash: String
     public let roles: [String: [String]]
+    /// The asset contract (its SAC) of the one trustline DyorHQ's setup adds: the network's USDC, from the deployment's
+    /// network config at build time, never from the server's answer. The setup may enable it and nothing else. It has
+    /// no default, so pins made without it don't build; empty (tests' pins) lets a setup enable nothing.
+    public let setupAsset: String
     /// The fee caps every transaction is checked against before it is signed.
     public let feePolicy: FeePolicy
     /// The keyless Stellar RPC the phone reads contracts from (launch tokens' code, activation). A different RPC in the
@@ -109,6 +213,7 @@ public struct PinnedContracts: Equatable, Sendable {
         sponsor: String,
         launchTokenWasmHash: String,
         roles: [String: [String]],
+        setupAsset: String,
         feePolicy: FeePolicy = .standard,
         rpcURL: URL = PinnedContracts.testnetRPC,
         monadDomain: UInt32 = 15,
@@ -120,6 +225,7 @@ public struct PinnedContracts: Equatable, Sendable {
         self.sponsor = sponsor
         self.launchTokenWasmHash = launchTokenWasmHash
         self.roles = roles
+        self.setupAsset = setupAsset
         self.feePolicy = feePolicy
         self.rpcURL = rpcURL
         self.monadDomain = monadDomain
@@ -137,4 +243,15 @@ public struct PinnedContracts: Equatable, Sendable {
     public var allContracts: Set<String> { Set(roles.values.flatMap { $0 }) }
 
     public func contracts(_ role: String) -> [String] { roles[role] ?? [] }
+
+    /// The fee class of a call of `function` to `contract` (`FeeClass.callClasses`), by the contract's pinned roles in name
+    /// order. A contract no role pins (a launch token, a contract v2 made at runtime) is classed as a launch token's call:
+    /// `claim` a claim, `transfer` a token call. Nil for a call no role takes, which the call rules refuse.
+    public func feeClass(ofCall contract: String, function: String) -> FeeClass? {
+        let own = roles.compactMap { role, ids in ids.contains(contract) ? role : nil }.sorted()
+        for role in own.isEmpty ? ["launchTokenV2"] : own {
+            if let feeClass = FeeClass.callClasses[role]?[function] { return feeClass }
+        }
+        return nil
+    }
 }

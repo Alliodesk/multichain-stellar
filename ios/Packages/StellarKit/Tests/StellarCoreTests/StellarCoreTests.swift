@@ -25,7 +25,15 @@ private struct VerifierVector: Decodable {
         let memo: Memo?
         let to: String?
     }
-    struct Fees: Decodable { let maxFee: String; let maxInclusionPerOp: String }
+    struct Fees: Decodable {
+        struct Cap: Decodable { let maxFee: String; let maxResourceFee: String }
+        let maxFee: String
+        let maxInclusionPerOp: String
+        /// The most the sponsor's activation may declare; absent: maxFee.
+        let activationMaxFee: String?
+        /// A fee class's ceiling, by class name; absent: maxFee alone.
+        let userCaps: [String: Cap]?
+    }
     struct Step: Decodable { let feePayer: String?; let sponsorReason: String? }
     /// v2's pins as the vector carries them (gen-vectors.ts VectorV2).
     struct V2: Decodable {
@@ -47,6 +55,8 @@ private struct VerifierVector: Decodable {
     let user: String
     let sponsor: String
     let allowed: [String]
+    /// The pinned contracts by role, which decide a transaction's fee class.
+    let roles: [String: [String]]
     let launchTokens: [String]
     let launchTokenWasmHash: String
     let monadDomain: UInt32
@@ -57,17 +67,30 @@ private struct VerifierVector: Decodable {
     let runtime: [String: String]?
     let now: Double
     let step: Step?
+    /// The assets a changeTrust may enable (`TxVerifier.enables`); nil binds nothing.
+    let enables: [String]?
     let expect: Expect
     let decoded: Decoded
 
     /// The pins the vector was judged with: its contracts, and v2's roles, runtime WASM hashes, durations and launch-fee
     /// bound as gen-pinned.ts writes them into PinnedContracts. `withV2: false` leaves v2 unpinned.
     func pinned(withV2: Bool = true) throws -> PinnedContracts {
-        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!)
-        var roles = ["all": allowed]
+        var caps: [FeeClass: FeeCap] = [:]
+        for (name, cap) in feePolicy.userCaps ?? [:] {
+            let feeClass = try XCTUnwrap(FeeClass(rawValue: name), "\(self.name): fee class \(name)")
+            caps[feeClass] = FeeCap(maxFee: try XCTUnwrap(Int64(cap.maxFee)), maxResourceFee: try XCTUnwrap(Int64(cap.maxResourceFee)))
+        }
+        let fees = FeePolicy(maxFee: Int64(feePolicy.maxFee)!, maxInclusionFeePerOp: Int64(feePolicy.maxInclusionPerOp)!, caps: caps,
+                             activationMaxFee: feePolicy.activationMaxFee.flatMap { Int64($0) })
+        // The roles name each pinned contract's fee class; the contracts pinned are the vector's own (`allowed`, its
+        // Disperse), as the server judged it.
+        let pinnedHere = Set(allowed)
+        var roles = self.roles.mapValues { $0.filter(pinnedHere.contains) }
+        roles["disperse"] = nil
+        roles["all"] = allowed
         if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain)
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain)
         }
         let c = v2.contracts
         roles["launchpadV2"] = [c.launchpadV2]
@@ -85,13 +108,14 @@ private struct VerifierVector: Decodable {
             )
         )
         return PinnedContracts(
-            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, feePolicy: fees, monadDomain: monadDomain,
+            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain,
             runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
         )
     }
 
     func verifier(withV2: Bool = true) throws -> TxVerifier {
-        TxVerifier(user: user, pinned: try pinned(withV2: withV2), verifiedLaunchTokens: Set(launchTokens), runtimeContracts: runtime ?? [:], now: { Date(timeIntervalSince1970: now) })
+        TxVerifier(user: user, pinned: try pinned(withV2: withV2), verifiedLaunchTokens: Set(launchTokens), runtimeContracts: runtime ?? [:],
+                   enables: enables.map(Set.init), now: { Date(timeIntervalSince1970: now) })
     }
 }
 
@@ -297,17 +321,56 @@ final class VerifierVectorTests: XCTestCase {
         let names = Set(vectors.map(\.name))
         for name in [
             "classic fee at the cap ok", "inclusion over the cap", "soroban fee over the cap", "resource fee above fee",
-            "activate ok", "activate funds XLM", "user-paid trust ok", "sponsored trust ok", "sponsor outside a setup or a trustline",
+            "activate ok", "activate funds XLM", "user-paid trust ok", "setup trust ok", "setup trust that declares a fee", "sponsor outside a setup or a trustline",
             "sponsor creates an account in a trust", "trust sponsoring another account",
             "payment to another destination", "memo mismatch", "SAC transfer to another to", "soroswap to another account",
             "soroswap min below receive", "curve buy min_tokens_out below receive", "blend submit to another account",
             "cctp burn to another mint recipient", "restore with a footprint outside the allowlist", "restore ok",
-            "sponsored payment with a fee of 0", "sponsored step that declares a fee", "sponsored step that declares one stroop",
-            "sponsored contract call with a fee of 0", "sponsored contract call with a resource fee above the cap",
-            "a fee of 0 the server calls the user's", "setup flag on a user's transaction",
+            "user-paid payment ok", "user-paid contract call ok", "a payment with a fee of 0",
+            "sponsored step that declares a fee", "sponsored step that declares one stroop", "starter swap with a fee of 0",
+            "starter swap that declares a fee", "starter swap with a resource fee above the cap",
+            "a fee of 0 the server calls the user's", "a swap with a fee of 0 the server calls the user's",
+            "a trustline with a fee of 0 and no sponsor", "setup flag on a user's transaction",
+            "setup trust in the wrong order", "setup trust with two trustlines", "setup trust with no trustline",
+            "setup trust with an extra operation", "setup trust of another asset than the intent names",
+            "trust of the asset the action needs", "trust of another asset than the action needs", "trust in an action that needs none",
         ] {
             XCTAssertTrue(names.contains(name), name)
         }
+    }
+
+    /// Which asset a trustline may enable, and at what limit: the vectors for each, by name, with the verdict each gives
+    /// (the shared runner holds the Swift verifier to it).
+    func testCoversTrustBindingsAndLimits() throws {
+        let vectors: [VerifierVector] = try loadVectors("verifier")
+        let byName = Dictionary(vectors.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let notNeeded = "the transaction enables a token this action doesn't need"
+        let notMax = "a trustline's limit must be the maximum"
+        let removes = "the transaction removes a trustline"
+        for name in ["trust of the asset the action needs", "setup trust of the asset the setup needs", "activation under the setup's binding ok"] {
+            XCTAssertEqual(byName[name]?.expect.ok, true, name)
+        }
+        let fails: [(String, String)] = [
+            ("trust of another asset than the action needs", notNeeded),
+            ("trust in an action that needs none", notNeeded),
+            ("trust the intent declares but the action doesn't need", notNeeded),
+            ("setup trust of an asset the setup doesn't need", notNeeded),
+            ("trust of a bound and an unbound asset in one transaction", notNeeded),
+            ("activation of an asset the setup doesn't need", notNeeded),
+            ("activation of another asset than the setup's binding", notNeeded),
+            ("trust with a limit below the maximum", notMax),
+            ("trust one stroop below the maximum", notMax),
+            ("trust of the bound asset below the maximum", notMax),
+            ("setup trust with a limit below the maximum", notMax),
+            ("trust removed", removes),
+            ("trust with a negative limit", removes),
+            ("removal of the bound asset's trustline", removes),
+        ]
+        for (name, reason) in fails {
+            XCTAssertEqual(byName[name]?.expect.ok, false, name)
+            XCTAssertEqual(byName[name]?.expect.reason, reason, name)
+        }
+        XCTAssertEqual(byName["setup trust with its changeTrust outside the sandwich"]?.expect.step?.ok, false)
     }
 
     /// A payment whose asset carries a code Stellar doesn't allow is refused, never a crash: 12 bytes that aren't UTF-8
@@ -405,13 +468,32 @@ final class VerifierVectorTests: XCTestCase {
         XCTAssertTrue(PinnedContracts.testnet.contracts("execAquarius").isEmpty)
     }
 
-    /// Without v2's pins, a call is judged by v1's rules and a runtime contract's hash allows nothing (verify.test.ts
+    /// The fee classes are the server's (networks.ts, written to classes.json by gen-vectors.ts): the same classes, the
+    /// same functions per role with the same class, the same v2-only roles, and the same step kinds, each with the same
+    /// class: both tables are exact, so a kind one side doesn't list is refused on both.
+    func testTheFeeClassesAreTheServers() throws {
+        struct Classes: Decodable {
+            let classes: [String]
+            let callClasses: [String: [String: String]]
+            let v2OnlyRoles: [String]
+            let stepKinds: [String: String]
+        }
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Vectors/classes.json")
+        let server = try JSONDecoder().decode(Classes.self, from: Data(contentsOf: url))
+        XCTAssertEqual(server.classes, FeeClass.allCases.map(\.rawValue))
+        XCTAssertEqual(server.callClasses, FeeClass.callClasses.mapValues { $0.mapValues(\.rawValue) })
+        XCTAssertEqual(Set(server.v2OnlyRoles), FeeClass.v2OnlyRoles)
+        XCTAssertGreaterThan(server.stepKinds.count, 30)
+        XCTAssertEqual(server.stepKinds, FeeClass.stepKinds.mapValues(\.rawValue))
+    }
+
+    /// Without v2's pins, v2's contracts are no call target and a runtime contract's hash allows nothing (verify.test.ts
     /// checks the same two).
-    func testWithoutV2PinsTheV1RulesApply() throws {
+    func testWithoutV2PinsV2sContractsAreNoCallTarget() throws {
         let vectors: [VerifierVector] = try loadVectors("verifier")
         let launch = try XCTUnwrap(vectors.first { $0.name == "v2 launch create ok" })
         XCTAssertThrowsError(try launch.verifier(withV2: false).verify(try TransactionEnvelope(base64: launch.envelope), intent: launch.intent)) {
-            XCTAssertEqual(($0 as? VerificationFailure)?.reason, "The call's arguments are not as expected.")
+            XCTAssertEqual(($0 as? VerificationFailure)?.reason, "Function launch is not on the allowlist.")
         }
         let rewards = try XCTUnwrap(vectors.first { $0.name == "v2 claim rewards ok" })
         let token = try XCTUnwrap(rewards.runtime?.keys.first)
