@@ -129,9 +129,13 @@ final class StellarFoundationsTests: XCTestCase {
 
         // Before `/v1/fees` is read, the shipped defaults price the step not built yet (0.05 XLM for a Soroswap swap).
         XCTAssertEqual(shortage(plan, limits: limits, spendable: 0)?.need, 10_000 + 500_000 + 20_000_000 + 5_000_000)
-        // A kind with no estimate anywhere counts its ceiling, within its class's (a launch claim's, 260,000).
-        let unknown = try fees([step("s1", kind: "launch_mystery", built: false, maxFee: "200000")])
-        XCTAssertEqual(shortage(unknown, spendable: 0)?.need, 200_000)
+        // A kind with no estimate anywhere counts its ceiling, within its class's (an activation's kind is classic: 20,000).
+        let unestimated = try fees([step("s1", kind: "activate", built: false, maxFee: "15000")])
+        XCTAssertEqual(shortage(unestimated, spendable: 0)?.need, 15_000)
+        // A kind the phone doesn't know is never priced at all: the plan is refused.
+        XCTAssertThrowsError(try fees([step("s1", kind: "launch_mystery", built: false, maxFee: "200000")])) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Step s1", reason: PlanBindings.unknownKind))
+        }
     }
 
     func testThePreflightLeavesOutWhatDyorHQPays() throws {
