@@ -172,9 +172,14 @@ final class PlanFeesTests: XCTestCase {
         XCTAssertThrowsError(try PlanFees(plan: over, pinned: .mainnetCeilings)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Batch 1", reason: PlanFees.planAboveCap))
         }
-        // Testnet has no user fee ceilings: the same plan is priced, whatever its total.
+        // Testnet has no user fee ceilings: the same plan is priced, whatever its total, even under a policy that states
+        // one.
         XCTAssertFalse(PinnedContracts.testnet.feePolicy.userCeilings)
         XCTAssertEqual(try PlanFees(plan: over, pinned: .testnet).userMax, total + 1)
+        let t = PinnedContracts.testnet
+        let stated = PinnedContracts(network: t.network, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles, setupAsset: t.setupAsset,
+                                     feePolicy: FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, planMaxFee: 1_000_000, userCeilings: false))
+        XCTAssertEqual(try PlanFees(plan: over, pinned: stated).userMax, total + 1)
     }
 
     func testAnUnbuiltUserStepIsBoundByTheHighestClassCeiling() throws {
@@ -196,6 +201,8 @@ final class PlanFeesTests: XCTestCase {
         // Testnet has no user fee ceilings: both are priced at their own figures, and a kind it doesn't know is still
         // refused (what a step calls is checked everywhere).
         XCTAssertEqual(try PlanFees(plan: over, pinned: .testnet).maxFee("s1"), 5_000_001)
+        let far = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "40000000")])
+        XCTAssertEqual(try PlanFees(plan: far, pinned: .testnet).maxFee("s1"), 40_000_000, "above maxFee too: nothing bounds a user step's fee")
         XCTAssertEqual(try PlanFees(plan: classic, pinned: .testnet).maxFee("s1"), 20_001)
         XCTAssertThrowsError(try PlanFees(plan: TestPlan.view([TestPlan.step("s1", "Mystery", stepKind: "launch_mystery", maxFee: "100")]), pinned: .testnet))
     }
