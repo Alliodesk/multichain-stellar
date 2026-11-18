@@ -885,12 +885,50 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertFalse(LiteStore.isStarterSwap(sold: testnetUSDC, bought: xlm, spendable: 0, pinned: pins(network: .testnet, setupAsset: testnetUSDC)), "testnet")
     }
 
+    /// Whether a mainnet swap is a starter is read from the account's own ledger entry through the pinned RPC
+    /// (`LiteBackend.reserve(of:)`), never from the server's account view: a server that says the account is short of
+    /// XLM makes no swap a starter, and the RPC is asked only when the pinned facts already hold.
+    func testTheStarterReadsTheAccountsOwnEntryNeverTheServersView() async throws {
+        let mainnetUSDC = AssetContract.id(.credit(code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN"), network: .mainnet)
+        let mainnetXLM = AssetContract.id(.native, network: .mainnet)
+        let t = PinnedContracts.testnet
+        let mainnet = PinnedContracts(network: .mainnet, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles,
+                                      setupAsset: mainnetUSDC, feePolicy: t.feePolicy)
+        XCTAssertEqual(mainnet.feePolicy.baseReserve, 5_000_000, "pinned from networks.ts")
+        let env = LiteEnvironment(apiURL: URL(string: "https://lite.invalid/")!, pinned: mainnet, buildNumber: 1)
+        let backend = TestBackend(api: LiteAPI(baseURL: env.apiURL))
+        let address = "GCLJGH5ZEKQ4G5FLKD6Z5667CUAWQZCNZRMDZLSZKARC6GMOTN46BNYH"
+        let store = LiteStore(env: env, backend: backend, address: address, monad: nil, config: nil)
+        // The server's account view: 0.1 XLM, nothing spendable.
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: FakeLite.fixture("account")) as? [String: Any])
+        json["xlm"] = ["balance": "11000000", "minBalance": "15000000", "sellingLiabilities": "0", "spendable": "0", "baseReserve": "5000000",
+                       "reserves": ["base": 2, "subentries": 1, "sponsoring": 0, "sponsored": 0]]
+        store.adopt(account: try JSONDecoder().decode(AccountView.self, from: JSONSerialization.data(withJSONObject: json)))
+        // The account's own entry, as the pinned RPC reads it: 300 XLM.
+        backend.reserves[address] = XLMReserve(balance: 3_000_000_000, baseReserve: 5_000_000, subentries: 1)
+        let lied = await store.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM)
+        XCTAssertFalse(lied, "the server's understated balance makes no starter")
+        // The entry itself short of XLM: a starter.
+        backend.reserves[address] = XLMReserve(balance: 15_400_000, baseReserve: 5_000_000, subentries: 1)
+        let short = await store.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM)
+        XCTAssertTrue(short)
+        // No entry read (the RPC knows no such account): no starter.
+        backend.reserves[address] = nil
+        let missing = await store.isStarterSwap(sold: mainnetUSDC, bought: mainnetXLM)
+        XCTAssertFalse(missing)
+        XCTAssertEqual(backend.accountReads, 3)
+        // Another swap asks the RPC nothing.
+        let other = await store.isStarterSwap(sold: mainnetXLM, bought: mainnetUSDC)
+        XCTAssertFalse(other)
+        XCTAssertEqual(backend.accountReads, 3, "the pinned facts decide first")
+    }
+
     func testASwapBindsTheMinimumItsQuoteShowedAndTheRunIsHeldToIt() async throws {
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let action = try await swapAction(store)
         let usdc = try XCTUnwrap(store.asset("USDC")?.contract)
-        XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341], classes: [.classic, .swap, .restore], ops: [.changeTrust, .pathPaymentStrictSend]),
-                       "the quote's 18.938032 USDC less its 0.5%, and the steps of a Soroswap swap only")
+        XCTAssertEqual(action.bindings, PlanBindings(minimums: [usdc: 18_843_341], classes: [.classic, .swap, .restore], ops: [.changeTrust]),
+                       "the quote's 18.938032 USDC less its 0.5%, and the steps of a Soroswap swap only: no SDEX path payment")
         _ = try await store.run(action, reason: "Confirm Swap")
         XCTAssertEqual(backend.lastBindings, action.bindings)
     }

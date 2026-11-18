@@ -498,6 +498,20 @@ final class TestBackend: LiteBackend, @unchecked Sendable {
         self.api = api
     }
 
+    /// Each account's XLM position as the pinned RPC would read it from its ledger entry; an account not listed reads
+    /// as missing.
+    var reserves: [String: XLMReserve] = [:]
+    /// How many times the pinned RPC was asked for an account.
+    private var reserveReads = 0
+    var accountReads: Int { lock.withLock { reserveReads } }
+
+    func reserve(of account: String) async throws -> XLMReserve? {
+        lock.withLock {
+            reserveReads += 1
+            return reserves[account]
+        }
+    }
+
     private var confirmedSteps: [String] = []
     /// The steps that confirmed, in order.
     var confirmed: [String] { lock.withLock { confirmedSteps } }

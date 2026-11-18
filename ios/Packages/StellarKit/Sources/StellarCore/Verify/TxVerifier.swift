@@ -187,6 +187,18 @@ public struct TxVerifier {
     static let arguments = "The call's arguments are not as expected."
     /// An approval for any spender but the pinned CCTP messenger (verify.ts APPROVE_SPENDER).
     static let approveSpender = "The allowance is for another contract than the bridge's."
+    /// A CCTP burn of any token but the pinned USDC (verify.ts BURN_TOKEN).
+    static let burnToken = "The bridge burns another token than the pinned USDC."
+    /// A CCTP burn that names a caller on the other network: only that address could mint it (verify.ts BURN_CALLER).
+    static let burnCaller = "The bridge transfer names who may complete it on the other network."
+    /// A CCTP burn that allows a fee out of the amount (verify.ts BURN_FEE).
+    static let burnFee = "The bridge transfer allows a fee out of the amount."
+    /// A CCTP burn at another finality than the standard one (verify.ts BURN_FINALITY).
+    static let burnFinality = "The bridge transfer asks for another finality than the standard one."
+    /// CCTP's standard finality threshold: a fast transfer would charge a fee.
+    static let standardFinality: UInt32 = 2000
+    /// A restore that brings back nothing, or names data it only reads (verify.ts RESTORE_SHAPE).
+    static let restoreShape = "A restore must bring back archived data and nothing else."
     static let belowMinimum = "The minimum received is lower than quoted."
     static let outOfRange = "Amount out of range."
     static let assetCode = "The transaction names an asset code Stellar doesn't allow."
@@ -331,10 +343,15 @@ public struct TxVerifier {
                     // Only the call itself, bound by its rule, with the user's own token spends beneath it.
                     try walk(entry, call: call, outflow: &outflow)
                 }
+                // What the call takes through an allowance, which the authorization doesn't show (a CCTP burn's amount).
+                if let pulled = pulled(by: call) { try outflow.add(pulled.token, pulled.amount) }
             case .restoreFootprint:
                 // Archived entries come back only as their own step, and only the app's own data (§4.9).
                 guard intent.kind == "restore" else { throw fail("Restoring archived data is only allowed as its own action.") }
-                let keys = (tx.footprint?.readOnly ?? []) + (tx.footprint?.readWrite ?? [])
+                // Only data to bring back, all of it written: none at all restores nothing, and data read only can't be
+                // restored (stellar-core's own rule), so neither serves a step.
+                guard let footprint = tx.footprint, !footprint.readWrite.isEmpty, footprint.readOnly.isEmpty else { throw fail(Self.restoreShape) }
+                let keys = footprint.readOnly + footprint.readWrite
                 for key in keys where !restorable(key, allowed: allowedContracts, runtimeHashes: runtimeHashes) {
                     throw fail("The restore touches data outside the allowlist.")
                 }
@@ -542,6 +559,16 @@ public struct TxVerifier {
         guard let n = c.args[l.amount].amount else { throw fail(Self.outOfRange) }
         try outflow.add(contract, n)
         for sub in inv.subInvocations { try walkSpends(sub, outflow: &outflow) }
+    }
+
+    /// What `call` takes from the user through an allowance, which the user's authorization doesn't show: the CCTP burn's
+    /// amount, of the token it burns (its rule has checked both). Counted as outflow like a transfer (verify.ts
+    /// pulledThroughAllowance).
+    func pulled(by call: InvokeContractArgs) -> (token: String, amount: Int64)? {
+        guard call.function == "deposit_for_burn", call.args.count == 8, let contract = call.contract.string,
+              pinned.contracts("cctpTokenMessenger").contains(contract),
+              let token = call.args[4].addressString, let amount = call.args[1].amount else { return nil }
+        return (token, amount)
     }
 
     /// The Stellar Asset Contract id of a classic asset on this network. An asset whose code Stellar doesn't allow
@@ -821,13 +848,21 @@ extension TxVerifier {
                 }
             case "deposit_for_burn":
                 // CCTP TokenMessengerMinter deposit_for_burn(from, amount, destination_domain, mint_recipient, burn_token,
-                // destination_caller, max_fee, min_finality_threshold).
+                // destination_caller, max_fee, min_finality_threshold): the user's own USDC, to the Monad address the
+                // user confirmed, that anyone may complete there (no caller named), with no fee out of the amount, at the
+                // standard finality. The amount counts as the user's outflow (`pulled(by:v2:)`): the messenger takes it
+                // with the allowance, so the user's authorization shows no transfer.
                 try arity(8)
                 try actsForUser(0)
+                guard case .i128 = args[1], let amount = args[1].amount, amount > 0 else { throw fail(TxVerifier.arguments) }
                 guard case let .u32(domain) = args[2] else { throw fail(TxVerifier.arguments) }
                 guard domain == verifier.pinned.monadDomain else { throw fail("The bridge sends to another network.") }
                 guard case let .bytes(recipient) = args[3], recipient.count == 32 else { throw fail(TxVerifier.arguments) }
                 guard let want = TxVerifier.evmBytes32(intent.to), want == recipient else { throw fail(TxVerifier.destination) }
+                guard let token = args[4].addressString, verifier.pinned.contracts("cctpBurnToken").contains(token) else { throw fail(TxVerifier.burnToken) }
+                guard case let .bytes(caller) = args[5], caller.count == 32, caller.allSatisfy({ $0 == 0 }) else { throw fail(TxVerifier.burnCaller) }
+                guard case .i128 = args[6], args[6].amount == 0 else { throw fail(TxVerifier.burnFee) }
+                guard case .u32(TxVerifier.standardFinality) = args[7] else { throw fail(TxVerifier.burnFinality) }
             case "claim":
                 // Launch token v2 claim(holder): the holder's rewards in the quote and the token, paid to the holder.
                 try arity(1)

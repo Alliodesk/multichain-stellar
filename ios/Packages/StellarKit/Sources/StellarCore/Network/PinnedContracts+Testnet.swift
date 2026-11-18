@@ -17,6 +17,7 @@ public extension PinnedContracts {
             "aquariusRouter": ["CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD"],
             "blendPool": ["CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF"],
             "cctpTokenMessenger": ["CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP"],
+            "cctpBurnToken": ["CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"],
             "token": ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"],
         ],
         setupAsset: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
@@ -40,7 +41,8 @@ public extension PinnedContracts {
             ],
             planMaxFee: 12_000_000,
             activationMaxFee: 100_000,
-            starterThreshold: 500_000
+            starterThreshold: 500_000,
+            baseReserve: 5_000_000
         ),
         rpcURL: URL(string: "https://soroban-testnet.stellar.org")!,
         runtimeWasmHashes: [

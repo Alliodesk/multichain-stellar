@@ -107,7 +107,8 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     "            ],",
     `            planMaxFee: ${grouped(fees.planMaxFee)},`,
     `            activationMaxFee: ${grouped(fees.activationMaxFee)},`,
-    `            starterThreshold: ${grouped(fees.starterThreshold)}`,
+    `            starterThreshold: ${grouped(fees.starterThreshold)},`,
+    `            baseReserve: ${grouped(fees.baseReserve)}`,
     "        ),",
     `        rpcURL: URL(string: "${net.phoneRpcUrl}")!${v2 ? "," : ""}`,
   ];

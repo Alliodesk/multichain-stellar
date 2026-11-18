@@ -199,6 +199,10 @@ export interface FeePolicy {
   activationMaxFee: bigint;
   /** Spendable XLM below which the starter swap is offered, where activation is sponsored. */
   starterThreshold: bigint;
+  /** The network's base reserve (stroops), pinned in the app: what the phone counts an account's reserves at when it
+   *  reads the account's own entry through its pinned RPC to tell a starter swap (LiteStore.isStarterSwap). The server
+   *  reads the ledger's own. */
+  baseReserve: bigint;
   /** The least XLM a starter swap must deliver. */
   starterMinXlmOut: bigint;
   /** Spendable XLM below which the app shows the add-funds card. */
@@ -347,6 +351,7 @@ export const TESTNET: NetworkConfig = {
     starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
     starterThreshold: 500_000n,
+    baseReserve: 5_000_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
     userCaps: TESTNET_USER_CAPS,
@@ -442,6 +447,7 @@ export const MAINNET: NetworkConfig = {
     starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
     starterThreshold: 500_000n,
+    baseReserve: 5_000_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
     userCaps: TESTNET_USER_CAPS,
@@ -531,6 +537,8 @@ export function contractAllowlist(net: NetworkConfig): Record<string, string[]> 
     aquariusRouter: c.aquariusRouter ? [c.aquariusRouter] : [],
     blendPool: c.blendPools.map((p) => p.id),
     cctpTokenMessenger: c.cctp ? [c.cctp.tokenMessengerMinter] : [],
+    // The one token a CCTP burn may burn: the network's USDC (no call rule of its own; the burn's rule names it).
+    cctpBurnToken: c.cctp ? [assetById(net, "USDC")?.contract].filter((id): id is string => !!id) : [],
     token: tokens,
   };
 }

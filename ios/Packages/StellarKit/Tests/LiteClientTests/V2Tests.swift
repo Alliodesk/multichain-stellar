@@ -676,6 +676,8 @@ actor ChainCode: LaunchTokenInspecting {
         read.formUnion(asked)
         return code.filter { asked.contains($0.key) }
     }
+
+    func latestLedger(pinned: PinnedContracts) async throws -> UInt32 { 0 }
 }
 
 /// One answer for every request, or a fake RPC's ledger entries, and every request taken with its body.

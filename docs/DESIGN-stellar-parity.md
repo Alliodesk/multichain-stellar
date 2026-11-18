@@ -885,7 +885,7 @@ Commit messages in IOS-app must not describe them as vulnerabilities (CLAUDE.md,
 | Aquarius swap (`swap_chained` or the router's function in use) | user == `user`; `out_min` ≥ `intent.receive` |
 | Launchpad buy / sell | trader == user; `min_tokens_out` / `min_quote_out` ≥ `intent.receive` |
 | Blend `submit(from, spender, to, requests)` | `from`, `spender`, `to` == user |
-| CCTP `deposit_for_burn` on Stellar | `destination_domain` == pinned Monad domain; `mint_recipient` == `intent.to` as bytes32 |
+| CCTP `deposit_for_burn` on Stellar | `from` == user; `destination_domain` == pinned Monad domain; `mint_recipient` == `intent.to` as bytes32; `burn_token` == the pinned USDC (`cctpBurnToken`); `destination_caller` == 32 zero bytes (anyone may complete it on Monad); `max_fee` == 0; `min_finality_threshold` == 2000 (standard); `amount` > 0 and counted as the user's outflow against `intent.spend` (the messenger takes it with the allowance, so no authorization shows it). On the phone the plan binds its calls: the USDC `approve` for the messenger of exactly the amount the user typed, expiring at most 2,100 ledgers past the pinned RPC's latest, then this burn of that amount, both made, in that order; the burn's amount is the allowance's, counted once |
 | Moments `collect` | collector == user |
 
 A rule that can't be written for a function keeps that function out of the allowlist. Shared vectors cover each rule

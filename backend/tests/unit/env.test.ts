@@ -219,6 +219,7 @@ Deno.test("fee policy (§4.2): testnet's values, mainnet's copies", () => {
     starterInnerFeeMax: "1000000",
     activationMaxFee: "100000",
     starterThreshold: "500000",
+    baseReserve: "5000000",
     starterMinXlmOut: "10000000",
     fundingFloor: "1000000",
     planMaxFee: "12000000",

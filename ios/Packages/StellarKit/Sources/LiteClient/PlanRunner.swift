@@ -21,6 +21,8 @@ public protocol LaunchTokenInspecting: Sendable {
     /// The WASM hash (hex) the chain says each contract among `contracts` outside the pins runs. A contract that runs
     /// none (a Stellar Asset Contract, a missing one) is left out.
     func wasmHashes(among contracts: [String], pinned: PinnedContracts) async throws -> [String: String]
+    /// The latest ledger the pinned RPC reports: what an allowance's expiry is held to (`PlanBindings.allowanceLedgers`).
+    func latestLedger(pinned: PinnedContracts) async throws -> UInt32
 }
 
 extension LaunchTokenInspecting {
@@ -102,39 +104,62 @@ public struct PlanBindings: Equatable, Sendable {
     }
 
     /// The classic operations the action's steps may hold, from the action itself: a classic send's payment (or a new
-    /// account), a swap's trustline and SDEX path payment, an Enable's, a withdrawal's or a trade's trustline, the
-    /// setup's sponsored activation and trustline; none for a deposit, a token send, a dispersal, a bridge or a launch's
-    /// own calls. "classic" is one fee class for all of them, so a path payment to the user, which converts the user's
-    /// own asset at whatever minimum its intent names, would pass as a send's or a deposit's classic step: a step that
-    /// holds an operation not listed here is refused before anything is signed, whatever its class. Empty refuses every
-    /// classic operation.
+    /// account), a swap's trustline and, through the SDEX only, its path payment, an Enable's, a withdrawal's or a
+    /// trade's trustline, the setup's sponsored activation and trustline; none for a deposit, a token send, a dispersal,
+    /// a bridge or a launch's own calls. "classic" is one fee class for all of them, so a path payment to the user, which
+    /// converts the user's own asset at whatever minimum its intent names, would pass as a send's or a deposit's classic
+    /// step: a step that holds an operation not listed here is refused before anything is signed, whatever its class.
+    /// A swap the user routed through Soroswap or Aquarius lists no path payment: only the starter's own step may take
+    /// the quote's SDEX route (`starterMinimums`). Empty refuses every classic operation.
     public var ops: Set<Op>
 
-    /// A contract call a step may make: the contract by its pinned role, the function, and the address each listed
-    /// argument (by position) must be.
+    /// A contract call a step may make: the contract (by its pinned role, or exactly `contract` when set: a token the
+    /// user chose, which may be a launch token no pin names), the function, the address each listed argument (by
+    /// position) must be, and the amount each listed in `amounts` must be. A `required` call must be made in the plan,
+    /// after every required call listed before it.
     public struct Call: Equatable, Hashable, Sendable {
         public let role: String
         public let fn: String
         public let args: [Int: String]
+        public let amounts: [Int: Int64]
+        public let contract: String?
+        public let required: Bool
 
-        public init(role: String, fn: String, args: [Int: String] = [:]) {
+        public init(role: String, fn: String, args: [Int: String] = [:], amounts: [Int: Int64] = [:], contract: String? = nil, required: Bool = false) {
             self.role = role
             self.fn = fn
             self.args = args
+            self.amounts = amounts
+            self.contract = contract
+            self.required = required
         }
     }
 
     /// The calls the action's steps may make, by function and arguments, each at most once in the plan; nil leaves the
     /// calls to `classes` and the call rules. A fee recipient change binds its own: the change of one launch, and at most
     /// one collection of that launch's pool fees, so a plan for one launch can't hand another's role away, or carry other
-    /// claims or upkeep at their fees.
+    /// claims or upkeep at their fees. A token send binds the token's own transfer, from the user to the address the user
+    /// typed (never an approval, which pays nobody and leaves an allowance standing). A transfer to Monad binds the
+    /// allowance for the bridge, of exactly the amount, then the burn of that amount: both made, in that order.
     public var calls: [Call]?
 
+    /// The most ledgers past the latest one (the pinned RPC's, read as the step is checked) an allowance a step grants
+    /// may last: the bridge's, built for 2,000 (about three hours), with room for the RPC behind the server's.
+    public static let allowanceLedgers: UInt32 = 2_100
+
+    /// Why an allowance is refused: it lasts longer than `allowanceLedgers`, or the latest ledger couldn't be read.
+    public static let allowanceTooLong = "the allowance lasts longer than this action needs"
+
+    /// Why a plan is refused at its end: a call the action must make (`Call.required`) wasn't made.
+    public static let callMissing = "the plan doesn't make the call you confirmed"
+
     /// The minimums a starter swap DyorHQ pays (its transaction's fee 0: `StellarFeePayer.dyorHQ(.starterSwap)`) is held
-    /// to instead of `minimums`: the lesser of the picked route's and the quote's SDEX route's, which the review shows.
-    /// Set only when the phone's own facts make the swap a starter (mainnet, the pinned USDC sold for XLM, the account
-    /// short of XLM: `LiteStore.swapPlan`), never on the server's word. Nil for every other plan; every other step,
-    /// a starter rebuilt as the user's included, keeps `minimums`.
+    /// to instead of `minimums`, when the review showed it built: the lesser of the picked route's and the quote's SDEX
+    /// route's, at or above the minimum the review showed for it (its intent's `receive`). A starter step the review held
+    /// unbuilt was shown at `minimums` and is held to them, whatever it is built as; so is every other step, a starter
+    /// rebuilt as the user's included. Set only when the swap is a starter by what the phone reads itself
+    /// (`LiteStore.swapPlan`); nil for every other plan. In a plan where it is set, the starter's own step (and only it)
+    /// may hold the SDEX route's path payment, however `ops` lists none.
     public var starterMinimums: [String: Int64]?
 
     /// The pinned contract (by role) a step matching a `shown` entry must call, by the entry's key.
@@ -171,23 +196,29 @@ public struct PlanBindings: Equatable, Sendable {
     public static let restoreServesNothing = "the restore doesn't serve the step after it"
 
     /// Whether every classic operation of `tx` is one `ops` lists (a contract call, a restore and an extension are
-    /// Soroban operations, which `classes` and `calls` judge).
-    public func allowsOps(of tx: Transaction) -> Bool {
-        tx.operations.allSatisfy { op in
+    /// Soroban operations, which `classes` and `calls` judge). `starter`: whether `tx` is a starter swap DyorHQ pays
+    /// (`StellarFeePayer.dyorHQ(.starterSwap)`), which may also hold the SDEX route's path payment in a plan bound as a
+    /// starter (`starterMinimums`).
+    public func allowsOps(of tx: Transaction, starter: Bool = false) -> Bool {
+        let allowed = starter && starterMinimums != nil ? ops.union([.pathPaymentStrictSend]) : ops
+        return tx.operations.allSatisfy { op in
             switch op.body {
             case .invokeHostFunction, .restoreFootprint, .extendFootprintTTL: return true
-            default: return Op(rawValue: op.body.typeName).map(ops.contains) ?? false
+            default: return Op(rawValue: op.body.typeName).map(allowed.contains) ?? false
             }
         }
     }
 
     /// Whether an unbuilt step may stand in the plan, by its kind: one the phone knows (`FeeClass.stepKinds`), of a
     /// class the action has, and never a restore (the server builds a restore when it makes the plan, so one left
-    /// unbuilt would be built during the run, where nothing ties it to the step it serves). Throws the reason.
+    /// unbuilt would be built during the run, where nothing ties it to the step it serves). An SDEX swap only where the
+    /// user routed the swap through the SDEX (`ops` lists its path payment): never in a swap through Soroswap or
+    /// Aquarius, whose starter keeps its own venue's kind. Throws the reason.
     public func checkUnbuilt(kind: String?) throws -> FeeClass {
         guard let kind, let feeClass = FeeClass.of(stepKind: kind) else { throw Refusal.step(reason: Self.unknownKind) }
         guard feeClass != .restore else { throw Refusal.step(reason: Self.restoreServesNothing) }
         guard classes.contains(feeClass) else { throw Refusal.step(reason: Self.notThisAction) }
+        if kind == "swap_sdex", !ops.contains(.pathPaymentStrictSend) { throw Refusal.step(reason: Self.notThisAction) }
         return feeClass
     }
 
@@ -259,8 +290,8 @@ public struct PlanBindings: Equatable, Sendable {
 
         /// Checks one step's intent. `spends`: whether the step moves any of the user's assets (its verified outflow, or for
         /// the review its intent's `spend`); `last`: whether it is the plan's last step; `starter`: whether its
-        /// transaction is a starter swap DyorHQ pays (`StellarFeePayer.dyorHQ(.starterSwap)`), which `starterMinimums`
-        /// hold instead of `minimums` where the action sets them.
+        /// transaction is a starter swap DyorHQ pays (`StellarFeePayer.dyorHQ(.starterSwap)`) that the review showed
+        /// built, with its own minimum, which `starterMinimums` hold instead of `minimums` where the action sets them.
         public mutating func step(_ intent: Intent, spends: Bool, last: Bool, starter: Bool = false) throws {
             try receive(intent, spends: spends, last: last, starter: starter)
             try destination(intent, last: last)
@@ -270,14 +301,20 @@ public struct PlanBindings: Equatable, Sendable {
         /// Checks one built step's transaction against the action, from what it holds, never from its intent: its class
         /// (`classes`, read from what it calls: `TxVerifier.feeClass`), its classic operations (`ops`), its calls
         /// (`calls`, each at most once in the plan), and, right after a restore, that it uses every entry the restore
-        /// brought back (a restore serves only the step after it). Throws `Refusal.step`.
-        public mutating func transaction(_ tx: Transaction, feeClass: FeeClass) throws {
-            guard bindings.classes.contains(feeClass), bindings.allowsOps(of: tx) else { throw Refusal.step(reason: PlanBindings.notThisAction) }
+        /// brought back (a restore serves only the step after it). `starter`: whether `tx` is a starter swap DyorHQ pays
+        /// (`allowsOps`). Throws `Refusal.step`.
+        public mutating func transaction(_ tx: Transaction, feeClass: FeeClass, starter: Bool = false) throws {
+            guard bindings.classes.contains(feeClass), bindings.allowsOps(of: tx, starter: starter) else { throw Refusal.step(reason: PlanBindings.notThisAction) }
             if let allowed = bindings.calls {
                 for op in tx.operations {
                     guard case let .invokeHostFunction(fn, _) = op.body else { continue }
                     guard case let .invokeContract(call) = fn, let contract = call.contract.string,
-                          let match = allowed.first(where: { matches($0, contract: contract, call: call) }), !called.contains(match) else {
+                          let index = allowed.firstIndex(where: { matches($0, contract: contract, call: call) }), !called.contains(allowed[index]) else {
+                        throw Refusal.step(reason: PlanBindings.notThisAction)
+                    }
+                    // A required call only after the required ones listed before it (an allowance before the burn).
+                    let match = allowed[index]
+                    if match.required, !allowed[..<index].filter(\.required).allSatisfy(called.contains) {
                         throw Refusal.step(reason: PlanBindings.notThisAction)
                     }
                     called.insert(match)
@@ -286,6 +323,13 @@ public struct PlanBindings: Equatable, Sendable {
             if let restored {
                 let used = (tx.footprint?.readOnly ?? []) + (tx.footprint?.readWrite ?? [])
                 guard restored.allSatisfy(used.contains) else { throw Refusal.step(reason: PlanBindings.restoreServesNothing) }
+            }
+            // A restore brings back data, all of it written: one with none would serve nothing (every step uses all of
+            // nothing), and data read only can't be restored.
+            if feeClass == .restore {
+                guard let footprint = tx.footprint, !footprint.readWrite.isEmpty, footprint.readOnly.isEmpty else {
+                    throw Refusal.step(reason: PlanBindings.restoreServesNothing)
+                }
             }
             restored = feeClass == .restore ? (tx.footprint?.readOnly ?? []) + (tx.footprint?.readWrite ?? []) : nil
         }
@@ -296,13 +340,20 @@ public struct PlanBindings: Equatable, Sendable {
             restored = nil
         }
 
-        /// Whether `call` to `contract` is `allowed`: the pinned contract of its role, its function, and each bound
-        /// argument the address it names.
+        /// Whether `call` to `contract` is `allowed`: the contract it names (else the pinned contract of its role), its
+        /// function, each bound argument the address it names and each bound amount that amount.
         private func matches(_ allowed: Call, contract: String, call: InvokeContractArgs) -> Bool {
-            guard let pinned, pinned.contracts(allowed.role).contains(contract), call.function == allowed.fn else { return false }
-            return allowed.args.allSatisfy { index, address in
+            if let exact = allowed.contract {
+                guard contract.utf8.elementsEqual(exact.utf8) else { return false }
+            } else {
+                guard let pinned, pinned.contracts(allowed.role).contains(contract) else { return false }
+            }
+            guard call.function == allowed.fn else { return false }
+            let addresses = allowed.args.allSatisfy { index, address in
                 call.args.indices.contains(index) && call.args[index].addressString.map { $0.utf8.elementsEqual(address.utf8) } == true
             }
+            let amounts = allowed.amounts.allSatisfy { index, amount in call.args.indices.contains(index) && call.args[index].amount == amount }
+            return addresses && amounts
         }
 
         private func settings(_ intent: Intent, last: Bool) throws {
@@ -415,11 +466,14 @@ public struct PlanBindings: Equatable, Sendable {
             }
         }
 
-        /// After a plan's last step: a confirmed list was paid to its last recipient. A plan whose steps paid fewer (or
-        /// that had none) is never reported as sent.
+        /// After a plan's last step: a confirmed list was paid to its last recipient, and every call the action must make
+        /// was made. A plan whose steps paid fewer (or that had none) is never reported as sent.
         public func finish() throws {
             if case let .confirmedList(list) = bindings.destination, paid != list.count {
                 throw Refusal.destination(reason: "the transaction doesn't pay every recipient you confirmed")
+            }
+            if let calls = bindings.calls, !calls.filter(\.required).allSatisfy(called.contains) {
+                throw Refusal.step(reason: PlanBindings.callMissing)
             }
         }
 
@@ -529,11 +583,16 @@ public struct PlanRunner: Sendable {
             throw Failure.refused(step: plan.steps[index].label, reason: reason)
         }
         var spent: [String: Int64] = [:]
+        // The allowances this plan's own steps granted, by token and spender: a later step's pull through one moves
+        // what the allowance already counted (`spent`), so it isn't counted twice.
+        var allowances: [String: Int64] = [:]
         var userFees: Int64 = 0
         var results: [TxStatus] = []
         var check = PlanBindings.Check(bindings, user: user, pinned: pinned)
         for (index, reviewed) in plan.steps.enumerated() {
             var step = reviewed
+            // A step the review showed built, with its own intent (its minimum on the sheet): signed exactly as reviewed.
+            let reviewedBuilt = reviewed.xdr != nil && reviewed.intent != nil
             // A step the server builds now must be the kind the user reviewed (its class), whatever the server names
             // it then: a restore or an Enable built in place of a send, a swap or a deposit is refused.
             let reviewedClass = step.xdr == nil ? FeeClass.of(stepKind: reviewed.stepKind ?? "") : nil
@@ -570,8 +629,9 @@ public struct PlanRunner: Sendable {
             // A step of the action the user confirmed, read from what its transaction holds and calls, never from the
             // server's word.
             let feeClass = verifier.feeClass(envelope.transaction)
+            let starterTx = (try? verifier.feePayer(envelope, intent: intent, flaggedPayer: step.feePayer)) == .dyorHQ(.starterSwap)
             do {
-                try check.transaction(envelope.transaction, feeClass: feeClass)
+                try check.transaction(envelope.transaction, feeClass: feeClass, starter: starterTx)
             } catch let PlanBindings.Refusal.step(reason) {
                 throw Failure.refused(step: step.label, reason: reason)
             }
@@ -593,16 +653,36 @@ public struct PlanRunner: Sendable {
                 userFees = fees
             }
             guard userFees <= pinned.feePolicy.planMaxFee else { throw Failure.refused(step: step.label, reason: PlanFees.planAboveCap) }
-            for (asset, amount) in outflow {
+            // An allowance lasts no longer than the action needs, by the latest ledger the pinned RPC reports, never the
+            // server's word: an allowance whose expiry can't be read, or that the RPC can't date, isn't signed.
+            if let granted = Self.allowance(envelope.transaction) {
+                let latest = try? await inspector.latestLedger(pinned: pinned)
+                guard let until = granted.until, let latest, UInt64(until) <= UInt64(latest) + UInt64(PlanBindings.allowanceLedgers) else {
+                    throw Failure.refused(step: step.label, reason: PlanBindings.allowanceTooLong)
+                }
+            }
+            // The verified outflow, less what a pull through an allowance this plan granted moves (the allowance counted it).
+            var counted = outflow
+            if let pull = Self.pull(envelope.transaction) {
+                let key = pull.token + "|" + pull.spender
+                let covered = min(allowances[key] ?? 0, pull.amount, counted[pull.token] ?? 0)
+                counted[pull.token, default: 0] -= covered
+                allowances[key] = (allowances[key] ?? 0) - covered
+            }
+            for (asset, amount) in counted {
                 let (total, overflow) = spent[asset, default: 0].addingReportingOverflow(amount)
                 guard !overflow, let cap = limits[asset], total <= cap else { throw Failure.overLimit(asset: asset) }
                 spent[asset] = total
             }
-            // What it brings back and where it pays, against the user's own figures and address, not the server's.
+            // An approval sets the allowance (it doesn't add to one standing).
+            if let granted = Self.allowance(envelope.transaction) { allowances[granted.token + "|" + granted.spender] = granted.amount }
+            // What it brings back and where it pays, against the user's own figures and address, not the server's. Only a
+            // starter the review showed built is held to the starter's minimums: one built now was shown at the picked
+            // route's, and a user-paid swap built with a fee of 0 is still the swap the user priced.
             let paidBefore = check.paid
             do {
                 try check.step(intent, spends: outflow.values.contains { $0 > 0 }, last: index == plan.steps.count - 1,
-                               starter: checked.payer == .dyorHQ(.starterSwap))
+                               starter: reviewedBuilt && checked.payer == .dyorHQ(.starterSwap))
             } catch PlanBindings.Refusal.minimum {
                 throw Failure.minimumNotConfirmed(step: step.label)
             } catch PlanBindings.Refusal.destination {
@@ -625,10 +705,35 @@ public struct PlanRunner: Sendable {
         }
         do {
             try check.finish()
+        } catch let PlanBindings.Refusal.step(reason) {
+            throw Failure.refused(step: plan.steps.last?.label ?? plan.kind, reason: reason)
         } catch {
             throw Failure.destinationNotConfirmed(step: plan.steps.last?.label ?? plan.kind)
         }
         return results
+    }
+
+    /// The contract call `tx` makes, when it is one (a Soroban transaction holds one operation).
+    static func invocation(_ tx: Transaction) -> InvokeContractArgs? {
+        guard tx.operations.count == 1, case let .invokeHostFunction(fn, _) = tx.operations[0].body, case let .invokeContract(call) = fn else { return nil }
+        return call
+    }
+
+    /// The allowance `tx` grants: a token's approve(from, spender, amount, live_until_ledger), with the ledger it lasts
+    /// until (nil when that isn't a ledger number). Nil for any other transaction.
+    static func allowance(_ tx: Transaction) -> (token: String, spender: String, amount: Int64, until: UInt32?)? {
+        guard let call = invocation(tx), call.function == "approve", call.args.count == 4, let token = call.contract.string,
+              let spender = call.args[1].addressString, let amount = call.args[2].amount else { return nil }
+        if case let .u32(until) = call.args[3] { return (token, spender, amount, until) }
+        return (token, spender, amount, nil)
+    }
+
+    /// What `tx` pulls from the user through an allowance: the CCTP burn, deposit_for_burn(from, amount,
+    /// destination_domain, mint_recipient, burn_token, …), by the messenger it calls. Nil for any other transaction.
+    static func pull(_ tx: Transaction) -> (token: String, spender: String, amount: Int64)? {
+        guard let call = invocation(tx), call.function == "deposit_for_burn", call.args.count == 8, let messenger = call.contract.string,
+              let amount = call.args[1].amount, let token = call.args[4].addressString else { return nil }
+        return (token, messenger, amount)
     }
 
     /// Bytes as lowercase hex: a transaction's hash as the network names it.
@@ -643,7 +748,8 @@ public struct PlanRunner: Sendable {
 
     /// Whether a step reviewed as a Soroswap or Aquarius swap may go out as a classic one: only as the starter swap
     /// DyorHQ pays (its transaction's fee 0), which may take the quote's SDEX route, in a plan the phone bound as a
-    /// starter (`PlanBindings.starterMinimums`) for a step the server said DyorHQ pays as one.
+    /// starter (`PlanBindings.starterMinimums`) for a step the server said DyorHQ pays as one. It is then held to the
+    /// picked route's minimum, the one the review showed for it.
     static func starterFallback(reviewed: PlanStep, built: FeeClass, payer: StellarFeePayer, bindings: PlanBindings) -> Bool {
         guard built == .classic, payer == .dyorHQ(.starterSwap), bindings.starterMinimums != nil else { return false }
         guard reviewed.feePayer == "sponsor", reviewed.sponsorReason == StellarSponsorReason.starterSwap.rawValue else { return false }
@@ -734,8 +840,37 @@ public struct ContractInspector: Sendable {
     /// The hex WASM hash `contract` counts by, or nil for a Stellar Asset Contract, a missing contract, an entry of
     /// another contract, or an instance of a pinned v2 WASM that the pinned singleton didn't create (RuntimeProvenance).
     public func wasmHash(of contract: String, pinned: PinnedContracts) async throws -> String? {
-        let key = try Self.instanceKey(contract)
-        let body: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "getLedgerEntries", "params": ["keys": [key]]]
+        guard let bytes = try await entry(Self.instanceKey(contract)) else { return nil }
+        return try RuntimeProvenance.wasmHash(ofInstance: bytes, contract: contract, pinned: pinned)
+    }
+
+    /// The latest ledger the RPC has closed (`getLatestLedger`).
+    public func latestLedger(pinned: PinnedContracts) async throws -> UInt32 {
+        guard let result = try await call("getLatestLedger", params: [:]), let sequence = result["sequence"] as? Int,
+              let ledger = UInt32(exactly: sequence) else { throw XDRError.invalid("latest ledger") }
+        return ledger
+    }
+
+    /// The XLM `account` holds and what Stellar keeps in it, from the account's own ledger entry on this RPC (never the
+    /// server's account view), at the build's pinned base reserve (`FeePolicy.baseReserve`); nil when the account
+    /// doesn't exist.
+    public func reserve(of account: String, pinned: PinnedContracts) async throws -> XLMReserve? {
+        guard let bytes = try await entry(Self.accountKey(account)) else { return nil }
+        return try Self.reserve(ofAccountEntry: bytes, account: account, baseReserve: pinned.feePolicy.baseReserve)
+    }
+
+    /// A ledger entry's data (`LedgerEntryData`, as getLedgerEntries returns it) by its key (base64); nil when none.
+    func entry(_ key: String) async throws -> [UInt8]? {
+        guard let result = try await call("getLedgerEntries", params: ["keys": [key]]),
+              let entries = result["entries"] as? [[String: Any]],
+              let xdr = entries.first?["xdr"] as? String,
+              let bytes = Data(base64Encoded: xdr) else { return nil }
+        return [UInt8](bytes)
+    }
+
+    /// One JSON-RPC call to this RPC: its `result`.
+    private func call(_ method: String, params: [String: Any]) async throws -> [String: Any]? {
+        let body: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": method, "params": params]
         var req = URLRequest(url: rpcURL)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -745,12 +880,64 @@ public struct ContractInspector: Sendable {
                 if let e { cont.resume(throwing: e) } else { cont.resume(returning: d ?? Data()) }
             }.resume()
         }
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let result = json["result"] as? [String: Any],
-              let entries = result["entries"] as? [[String: Any]],
-              let xdr = entries.first?["xdr"] as? String,
-              let bytes = Data(base64Encoded: xdr) else { return nil }
-        return try RuntimeProvenance.wasmHash(ofInstance: [UInt8](bytes), contract: contract, pinned: pinned)
+        return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["result"] as? [String: Any]
+    }
+
+    /// LedgerKey::Account { accountID }, base64.
+    static func accountKey(_ account: String) throws -> String {
+        var w = XDRWriter()
+        w.uint32(0) // ACCOUNT
+        w.uint32(0) // PUBLIC_KEY_TYPE_ED25519
+        w.raw(try StrKey.decode(.accountID, account))
+        return Data(w.bytes).base64EncodedString()
+    }
+
+    /// An account's XLM position from its `LedgerEntryData` (ACCOUNT): the balance, the subentries, the reserves it
+    /// sponsors and is sponsored for, and its selling liabilities, at `baseReserve`. Refuses an entry of another type
+    /// or another account, and anything it can't read in full.
+    public static func reserve(ofAccountEntry bytes: [UInt8], account: String, baseReserve: Int64) throws -> XLMReserve {
+        var r = XDRReader(bytes)
+        let id = try StrKey.decode(.accountID, account)
+        guard try r.uint32() == 0, try r.uint32() == 0, try r.fixed(32) == id else { throw XDRError.invalid("account entry") }
+        let balance = try r.int64()
+        _ = try r.int64() // seqNum
+        let subentries = try r.uint32()
+        _ = try r.optional { (r: inout XDRReader) -> [UInt8] in
+            guard try r.uint32() == 0 else { throw XDRError.invalid("inflation destination") }
+            return try r.fixed(32)
+        }
+        _ = try r.uint32() // flags
+        _ = try r.string(max: 32, "home domain")
+        _ = try r.fixed(4) // thresholds
+        _ = try r.array(max: 20, "signers") { (r: inout XDRReader) -> Void in
+            switch try r.uint32() {
+            case 0, 1, 2: _ = try r.fixed(32)
+            case 3:
+                _ = try r.fixed(32)
+                _ = try r.variable(max: 64, "signed payload")
+            default: throw XDRError.invalid("signer key")
+            }
+            _ = try r.uint32() // weight
+        }
+        var selling: Int64 = 0
+        var sponsored: UInt32 = 0
+        var sponsoring: UInt32 = 0
+        switch try r.uint32() {
+        case 0: break
+        case 1:
+            _ = try r.int64() // buying liabilities
+            selling = try r.int64()
+            switch try r.uint32() {
+            case 0: break
+            case 2:
+                sponsored = try r.uint32()
+                sponsoring = try r.uint32()
+            default: throw XDRError.invalid("account entry extension")
+            }
+        default: throw XDRError.invalid("account entry extension")
+        }
+        return XLMReserve(balance: balance, baseReserve: baseReserve, subentries: Int(subentries), sponsoring: Int(sponsoring),
+                          sponsored: Int(sponsored), sellingLiabilities: selling)
     }
 
     /// LedgerKey::ContractData { contract, ScVal::LedgerKeyContractInstance, persistent }, base64.

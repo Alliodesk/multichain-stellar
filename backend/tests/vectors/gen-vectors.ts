@@ -703,24 +703,39 @@ const syn: Synthetic[] = [
   ["a launch token's claim on a pinned token", tx([invoke(call(USDC, "claim", [addr(user)]))]), callIntent("launch_claim", USDC, "claim")],
   ["a launch token's claim on a v1 launch token", tx([invoke(call(TOKEN, "claim", [addr(user)]))]), callIntent("launch_claim", TOKEN, "claim"), { launchTokens: [TOKEN] }],
   ...(() => {
-    const burn = (domain: number, recipient: string) =>
+    // The messenger takes the USDC with the allowance (transfer_from), so the user's authorization holds the burn alone,
+    // as on chain (f1fad172…): its amount counts through the burn's own rule.
+    const burn = (o: { domain?: number; recipient?: string; token?: string; caller?: Buffer; fee?: bigint; finality?: number; amount?: bigint } = {}) =>
       call(MESSENGER, "deposit_for_burn", [
         addr(user),
-        i128(70n),
-        u32(domain),
-        xdr.ScVal.scvBytes(Buffer.concat([Buffer.alloc(12), Buffer.from(recipient.slice(2), "hex")])),
-        addr(USDC),
-        xdr.ScVal.scvBytes(Buffer.alloc(32)),
-        i128(0n),
-        u32(2000),
+        i128(o.amount ?? 70n),
+        u32(o.domain ?? MONAD_DOMAIN),
+        xdr.ScVal.scvBytes(Buffer.concat([Buffer.alloc(12), Buffer.from((o.recipient ?? MONAD_USER).slice(2), "hex")])),
+        addr(o.token ?? USDC),
+        xdr.ScVal.scvBytes(o.caller ?? Buffer.alloc(32)),
+        i128(o.fee ?? 0n),
+        u32(o.finality ?? 2000),
       ]);
     const intent = callIntent("bridge_out", MESSENGER, "deposit_for_burn", { [USDC]: "70" }, { to: MONAD_USER });
     const approve = (spender: string) => call(USDC, "approve", [addr(user), addr(spender), i128(70n), u32(100)]);
     return [
-      ["cctp burn ok", tx([invoke(burn(MONAD_DOMAIN, MONAD_USER), [pull(USDC, MESSENGER, 70n)])]), intent],
-      ["cctp burn to another mint recipient", tx([invoke(burn(MONAD_DOMAIN, "0x" + "34".repeat(20)), [pull(USDC, MESSENGER, 70n)])]), intent],
-      ["cctp burn to another domain", tx([invoke(burn(MONAD_DOMAIN + 1, MONAD_USER), [pull(USDC, MESSENGER, 70n)])]), intent],
+      ["cctp burn ok", tx([invoke(burn())]), intent],
+      ["cctp burn to another mint recipient", tx([invoke(burn({ recipient: "0x" + "34".repeat(20) }))]), intent],
+      ["cctp burn to another domain", tx([invoke(burn({ domain: MONAD_DOMAIN + 1 }))]), intent],
+      ["cctp burn of another token", tx([invoke(burn({ token: XLM }))]), { ...intent, spend: { [USDC]: "70", [XLM]: "70" } }],
+      ["cctp burn that names a caller on Monad", tx([invoke(burn({ caller: Buffer.alloc(32, 0x11) }))]), intent],
+      ["cctp burn that allows a fee", tx([invoke(burn({ fee: 1n }))]), intent],
+      ["cctp burn at another finality", tx([invoke(burn({ finality: 1000 }))]), intent],
+      ["cctp burn above what the action declares", tx([invoke(burn({ amount: 71n }))]), intent],
+      ["cctp burn of nothing", tx([invoke(burn({ amount: 0n }))]), intent],
       ["cctp approve ok", tx([invoke(approve(MESSENGER))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
+      // The verifiers don't date an allowance: the phone holds its expiry to the latest ledger its pinned RPC reports
+      // (PlanBindings.allowanceLedgers), so this one is ok here and refused by the run.
+      [
+        "cctp approve for longer than the bridge needs",
+        tx([invoke(call(USDC, "approve", [addr(user), addr(MESSENGER), i128(70n), u32(1_000_000)]))]),
+        callIntent("approve", USDC, "approve", { [USDC]: "70" }),
+      ],
       ["approve for an unpinned spender", tx([invoke(approve(EVIL))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
     ] as Synthetic[];
   })(),
@@ -760,6 +775,17 @@ const syn: Synthetic[] = [
   ],
   ["restore with a footprint outside the allowlist", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD), balanceKey(EVIL)]) }), restoreIntent()],
   ["restore of another WASM", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [codeKey("cd".repeat(32))]) }), restoreIntent()],
+  // A restore brings back data, all of it written: one with no data restores nothing, and data read only can't be
+  // restored, so neither serves a step (PlanBindings.Check.transaction refuses both too).
+  ["restore with an empty footprint", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, []) }), restoreIntent()],
+  [
+    "restore of data it only reads",
+    tx([Operation.restoreFootprint({})], {
+      soroban: new SorobanDataBuilder().setResourceFee(50_000).setReadOnly([instanceKey(LAUNCHPAD)]).setReadWrite([balanceKey(TOKEN)]).build(),
+    }),
+    restoreIntent(),
+    { launchTokens: [TOKEN] },
+  ],
   ["restore outside its own intent", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD)]) }), restoreIntent("swap")],
   // A restore step is the restore alone: a server that answers one with a trustline of its choosing (which would hold
   // the user's own reserve) is refused, whatever its intent lists.

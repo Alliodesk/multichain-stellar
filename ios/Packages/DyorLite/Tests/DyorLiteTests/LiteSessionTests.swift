@@ -100,6 +100,48 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertFalse(s.holdsSigner, "no key is held")
     }
 
+    /// The setup's signing runs off the main actor, like an action's: a setup whose run reaches its signature before the
+    /// main actor hears the app came back reads the background clock itself, so past the grace nothing is signed, though
+    /// neither the grace's timer nor the return ran. A seed account, and a passkey account with a saved session.
+    func testASeedSetupThatResumesBeforeTheReturnIsHeardSignsNothingPastTheGrace() async throws {
+        try await setupResumesPastTheGrace(passkey: false)
+    }
+
+    func testAPasskeySetupThatResumesBeforeTheReturnIsHeardSignsNothingPastTheGrace() async throws {
+        try await setupResumesPastTheGrace(passkey: true)
+    }
+
+    private func setupResumesPastTheGrace(passkey: Bool) async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let s: LiteSession
+        if passkey {
+            activate(TestAccount.passkeyAddress)
+            defaults.removeObject(forKey: LiteSession.activatedKey(TestAccount.passkeyAddress))
+            vault.save(server.issueSession(), account: TestAccount.passkeyAddress, network: "testnet")
+            s = passkeySession(known: true)
+        } else {
+            s = seedSession()
+        }
+        await s.run()
+        XCTAssertEqual(s.state, .waiting(.setUp), "\(s.steps)")
+        s.backgroundGrace = .seconds(30)
+        let start = Date()
+        s.now = { start }
+        backend.stepPause = 0.6
+        let setUp = Task { await s.setUp() }
+        await waitUntil { self.backend.plans.count == 1 }
+        s.appDidEnterBackground()
+        // Ten minutes away, by the clock; neither the 30 s timer nor appDidBecomeActive has run.
+        s.now = { start.addingTimeInterval(600) }
+        await setUp.value
+        XCTAssertEqual(s.state, .failed(.setUp, .cancelled), "\(s.steps)")
+        XCTAssertEqual(backend.signatures, 0, "nothing was signed after ten minutes away")
+        XCTAssertFalse(s.holdsSigner)
+    }
+
     /// The setup's run, and a passkey account's key with it, ends right after its last signature: no signer is handed
     /// out after it, while the run is still reading the transaction's outcome and before the account read.
     func testASetupsRunEndsRightAfterItsLastSignature() async throws {

@@ -301,6 +301,7 @@ const V1_ROLES = [
   "aquariusRouter",
   "blendPool",
   "cctpTokenMessenger",
+  "cctpBurnToken",
   "token",
 ];
 const ownerFile = exists("backend/supabase/functions/_shared/deployments/testnet-v2.json");

@@ -207,6 +207,18 @@ const FOR_ANOTHER = "the call acts for another account";
 const ARGUMENTS = "the call's arguments are not as expected";
 /** An approval for any spender but the pinned CCTP messenger (TxVerifier.approveSpender). */
 const APPROVE_SPENDER = "the allowance is for another contract than the bridge's";
+/** A CCTP burn of any token but the pinned USDC (TxVerifier.burnToken). */
+const BURN_TOKEN = "the bridge burns another token than the pinned USDC";
+/** A CCTP burn that names a caller on the other network: only that address could mint it (TxVerifier.burnCaller). */
+const BURN_CALLER = "the bridge transfer names who may complete it on the other network";
+/** A CCTP burn that allows a fee out of the amount (TxVerifier.burnFee). */
+const BURN_FEE = "the bridge transfer allows a fee out of the amount";
+/** A CCTP burn at another finality than the standard one (TxVerifier.burnFinality). */
+const BURN_FINALITY = "the bridge transfer asks for another finality than the standard one";
+/** CCTP's standard finality threshold (bridge.ts STANDARD_FINALITY): a fast transfer would charge a fee. */
+const CCTP_STANDARD_FINALITY = 2000;
+/** A restore that brings back nothing, or names data it only reads (TxVerifier.restoreShape). */
+const RESTORE_SHAPE = "a restore must bring back archived data and nothing else";
 const MINIMUM = "the minimum received is lower than quoted";
 const AMOUNT = "amount out of range";
 const ANYONE = "a call anyone may make carries your authorization";
@@ -427,6 +439,8 @@ interface RuleContext {
   v2: V2Pins | null;
   /** The pinned CCTP token messengers: the only spender an approval may name. */
   messengers: string[];
+  /** The pinned token a CCTP burn may burn: the network's USDC. */
+  burnTokens: string[];
   /** The call being judged, its contract and the operation's authorizations. */
   contract: string;
   call: xdr.InvokeContractArgs;
@@ -582,15 +596,25 @@ const CALL_RULES: Record<string, CallRule> = {
     if (!types || types.length === 0 || types.some((t) => t !== BLEND_SUPPLY && t !== BLEND_WITHDRAW)) fail(BLEND_REQUESTS);
   },
   // CCTP TokenMessengerMinter deposit_for_burn(from, amount, destination_domain, mint_recipient, burn_token,
-  // destination_caller, max_fee, min_finality_threshold).
+  // destination_caller, max_fee, min_finality_threshold): the user's own USDC, to the Monad address the user confirmed,
+  // that anyone may complete there (no caller named), with no fee out of the amount, at the standard finality. The
+  // amount counts as the user's outflow (pulledThroughAllowance): the messenger takes it with the allowance, so the
+  // user's authorization shows no transfer.
   deposit_for_burn: (args, rc) => {
     arity(args, 8);
     actsFor(rc, args[0]);
+    const amount = intOf(args[1]);
+    if (args[1].switch() !== xdr.ScValType.scvI128() || amount === null || amount <= 0n) fail(ARGUMENTS);
     if (args[2].switch() !== xdr.ScValType.scvU32()) fail(ARGUMENTS);
     if (rc.monadDomain === null || args[2].u32() !== rc.monadDomain) fail("the bridge sends to another network");
     if (args[3].switch() !== xdr.ScValType.scvBytes() || args[3].bytes().length !== 32) fail(ARGUMENTS);
     const recipient = evmBytes32(rc.intent.to);
     if (recipient === null || !recipient.equals(args[3].bytes())) fail(DESTINATION);
+    const token = addrOf(args[4]);
+    if (token === null || !rc.burnTokens.includes(token)) fail(BURN_TOKEN);
+    if (args[5].switch() !== xdr.ScValType.scvBytes() || args[5].bytes().length !== 32 || args[5].bytes().some((b: number) => b !== 0)) fail(BURN_CALLER);
+    if (args[6].switch() !== xdr.ScValType.scvI128() || intOf(args[6]) !== 0n) fail(BURN_FEE);
+    if (args[7].switch() !== xdr.ScValType.scvU32() || args[7].u32() !== CCTP_STANDARD_FINALITY) fail(BURN_FINALITY);
   },
   // Launch token v2 claim(holder): the holder's rewards in the quote and the token, paid to the holder.
   claim: (args, rc) => {
@@ -599,6 +623,15 @@ const CALL_RULES: Record<string, CallRule> = {
     spendsNothing(rc);
   },
 };
+
+/** What a call takes from the user through an allowance, which the user's authorization doesn't show: the CCTP burn's
+ *  amount, of the token it burns (its rule has checked both). Counted as outflow like a transfer (TxVerifier.pulled). */
+function pulledThroughAllowance(role: string, name: string, args: xdr.ScVal[]): { token: string; amount: bigint } | null {
+  if (role !== "cctpTokenMessenger" || name !== "deposit_for_burn" || args.length !== 8) return null;
+  const token = addrOf(args[4]);
+  const amount = intOf(args[1]);
+  return token !== null && amount !== null ? { token, amount } : null;
+}
 
 /** A call anyone may make, of one address: a launch token or a pool. */
 const byAnyone: CallRule = (args, rc) => {
@@ -939,6 +972,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     xlm: Asset.native().contractId(ctx.passphrase),
     v2,
     messengers: roleMap.cctpTokenMessenger ?? [],
+    burnTokens: roleMap.cctpBurnToken ?? [],
   };
 
   for (const op of tx.operations as any[]) {
@@ -1021,13 +1055,18 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
           // Only the call itself, bound by its rule, with the user's own token spends beneath it.
           walkAuth(entry, call, ctx.user, add);
         }
+        const pulled = pulledThroughAllowance(role!, name, ic.args());
+        if (pulled) add(pulled.token, pulled.amount);
         break;
       }
       case "restoreFootprint": {
         // Archived entries come back only as their own step, and only the app's own data (§4.9).
         if (intent.kind !== "restore") fail("restoring archived data is only allowed as its own action");
         const footprint = soroban?.resources().footprint();
-        const keys = footprint ? [...footprint.readOnly(), ...footprint.readWrite()] : [];
+        // Only data to bring back, all of it written: none at all would restore nothing, and data read only can't be
+        // restored (stellar-core's own rule), so neither serves a step.
+        if (!footprint || footprint.readWrite().length === 0 || footprint.readOnly().length > 0) fail(RESTORE_SHAPE);
+        const keys = [...footprint.readOnly(), ...footprint.readWrite()];
         const wasm = ctx.launchTokenWasmHash ?? env.network.deployment?.launchTokenWasmHash ?? "";
         const code = new Set([...(wasm ? [wasm] : []), ...runtimeHashes]);
         for (const key of keys) {

@@ -401,8 +401,8 @@ final class LiteHelpersTests: XCTestCase {
         func plan(_ steps: [String]) throws -> PlanView {
             try decode(PlanView.self, #"{"planId":"p","kind":"k","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
         }
-        let shape = LiteStore.sendShape(.classic("native"), to: friend)
-        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops)
+        let shape = LiteStore.sendShape(.classic("native"), to: friend, from: user, network: .testnet)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops, calls: shape.calls)
         XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([pay]), bindings: send, user: user, pinned: pinned))
         let deposit = PlanBindings(classes: [.earnDeposit, .restore], ops: [])
         for (action, bindings) in [("send", send), ("deposit", deposit)] {
@@ -437,21 +437,55 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([restore, pay]), bindings: send, user: user, pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "restore ok", reason: PlanBindings.notThisAction))
         }
+        // A restore that brings back nothing, or names data it only reads, serves no step.
+        for name in ["restore with an empty footprint", "restore of data it only reads"] {
+            let (bad, _) = try Self.vector(name)
+            XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([bad, served]), bindings: token, user: user, pinned: pinned), name) { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: name, reason: PlanBindings.restoreServesNothing), name)
+            }
+        }
+    }
+
+    /// A token send is the token's own transfer, from the user to the address typed (`PlanBindings.calls`): a plan whose
+    /// built step is the token's approve, the friend named as its destination, is refused before the review.
+    func testATokenSendBuiltAsAnApproveIsRefusedBeforeTheReview() throws {
+        let (transfer, pinned) = try Self.vector("SAC transfer ok")
+        let (approve, _) = try Self.vector("cctp approve ok")
+        let transferJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(transfer.utf8)) as? [String: Any])
+        let intent = try XCTUnwrap(transferJSON["intent"] as? [String: Any])
+        let friend = try XCTUnwrap(intent["to"] as? String)
+        let usdc = try XCTUnwrap((intent["spend"] as? [String: Any])?.keys.first)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        func plan(_ step: String) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"send","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(step)]}"#)
+        }
+        let shape = LiteStore.sendShape(.token(contract: usdc, code: "USDC", decimals: 7), to: friend, from: user, network: .testnet)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops, calls: shape.calls)
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan(transfer), bindings: send, user: user, pinned: pinned))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(approve), bindings: send, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "cctp approve ok", reason: PlanBindings.notThisAction))
+        }
     }
 
     /// What a send's steps may be, from what is sent and where (plans.ts `stepKindOf`): a classic asset to an account is
     /// a classic payment with no restore; a token, or anything to a contract, is the token's transfer, with a restore.
-    func testASendsStepsFollowWhatItSendsAndWhere() {
+    func testASendsStepsFollowWhatItSendsAndWhere() throws {
         let account = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
         let contract = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
-        let classic = LiteStore.sendShape(.classic("native"), to: account)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let classic = LiteStore.sendShape(.classic("native"), to: account, from: user, network: .testnet)
         XCTAssertEqual(classic.classes, [.classic])
         XCTAssertEqual(classic.ops, [.payment, .createAccount])
-        for (asset, to) in [(LiteSpendAsset.classic("native"), contract), (.token(contract: contract, code: "ECAT", decimals: 7), account)] {
-            let token = LiteStore.sendShape(asset, to: to)
-            XCTAssertEqual(token.classes, [.token, .restore])
-            XCTAssertEqual(token.ops, [])
+        XCTAssertNil(classic.calls, "a classic payment calls no contract")
+        let xlm = try XCTUnwrap(LiteStore.assetContract("native", network: .testnet))
+        for (asset, to, token) in [(LiteSpendAsset.classic("native"), contract, xlm), (.token(contract: contract, code: "ECAT", decimals: 7), account, contract)] {
+            let shape = LiteStore.sendShape(asset, to: to, from: user, network: .testnet)
+            XCTAssertEqual(shape.classes, [.token, .restore])
+            XCTAssertEqual(shape.ops, [])
+            XCTAssertEqual(shape.calls, [PlanBindings.Call(role: "token", fn: "transfer", args: [0: user, 1: to], contract: token, required: true)],
+                           "the token's own transfer, from the user to the address typed, and only it")
         }
+        XCTAssertEqual(LiteStore.sendShape(nil, to: account, from: user, network: .testnet).calls, [], "a token the phone can't name binds no call")
     }
 
     func testTheNetworkFeeRowSaysWhatThePhoneWorkedOut() throws {

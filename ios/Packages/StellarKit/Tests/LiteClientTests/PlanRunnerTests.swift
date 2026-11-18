@@ -555,16 +555,17 @@ final class PlanRunnerTests: XCTestCase {
 
     /// A starter swap reviewed as a Soroswap swap DyorHQ pays may go out through the quote's SDEX route (a classic
     /// transaction) only as the starter: built with a fee of 0, in a plan the phone bound as a starter
-    /// (`PlanBindings.starterMinimums`), for a step the server said DyorHQ pays. It is then held to the starter's
-    /// minimum; every other step keeps the picked route's.
-    func testOnlyTheStartersOwnStepMayGoOutThroughTheSDEXRouteAtItsMinimum() async throws {
+    /// (`PlanBindings.starterMinimums`), for a step the server said DyorHQ pays. Built during the run, it is held to the
+    /// picked route's minimum, the one the review showed for it; only a starter the review showed built (its own
+    /// minimum on the sheet) is held to the starter's.
+    func testOnlyTheStartersOwnStepMayGoOutThroughTheSDEXRouteAtTheMinimumTheReviewShowed() async throws {
         let vector = try SharedVectors.named("path payment ok")
         let usdc = try XCTUnwrap(vector.intent.receive?.keys.first)
         let quoted = try XCTUnwrap(vector.intent.receive?[usdc].flatMap(TxVerifier.units))
         let starter = TestPlan.step("s1", "Swap", xdr: try withoutFee(vector.envelope), intent: vector.intent, feePayer: "sponsor", sponsorReason: "starter_swap")
         let userPaid = TestPlan.step("s1", "Swap", xdr: vector.envelope, intent: vector.intent)
         // The picked route's minimum is above what the SDEX route brings; the starter's is the SDEX route's.
-        let bound = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic, .swap, .restore], ops: [.changeTrust, .pathPaymentStrictSend],
+        let bound = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic, .swap, .restore], ops: [.changeTrust],
                                  starterMinimums: [usdc: quoted])
         func run(reviewed: PlanStep, built: PlanStep, bindings: PlanBindings) async throws -> (signed: Int, error: Error?) {
             let plan = TestPlan.view([reviewed])
@@ -585,25 +586,277 @@ final class PlanRunnerTests: XCTestCase {
             }
         }
         let reviewedStarter = TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "0", feePayer: "sponsor", sponsorReason: "starter_swap")
-        let ok = try await run(reviewed: reviewedStarter, built: starter, bindings: bound)
-        XCTAssertNil(ok.error, "the starter's SDEX route, at the starter's minimum")
+        // Built during the run at the SDEX route's minimum, below the picked one the review showed: refused.
+        let below = try await run(reviewed: reviewedStarter, built: starter, bindings: bound)
+        XCTAssertEqual(below.error as? PlanRunner.Failure, .minimumNotConfirmed(step: "Swap"), "the review showed the picked route's minimum")
+        XCTAssertEqual(below.signed, 0)
+        // At the picked route's minimum the SDEX route may take it.
+        var picked = bound
+        picked.minimums = [usdc: quoted]
+        picked.starterMinimums = [usdc: quoted - 1]
+        let ok = try await run(reviewed: reviewedStarter, built: starter, bindings: picked)
+        XCTAssertNil(ok.error, "the starter's SDEX route, at the picked route's minimum")
         XCTAssertEqual(ok.signed, 1)
+        // Shown built, with its own minimum on the sheet: held to the starter's minimum.
+        let shown = try await run(reviewed: starter, built: starter, bindings: bound)
+        XCTAssertNil(shown.error, "a starter the review showed built, at the starter's minimum")
+        XCTAssertEqual(shown.signed, 1)
         // Not bound as a starter by the phone: the classic step isn't the swap reviewed, whatever the server says.
-        var unbound = bound
+        var unbound = picked
         unbound.starterMinimums = nil
         let notBound = try await run(reviewed: reviewedStarter, built: starter, bindings: unbound)
-        XCTAssertEqual(notBound.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notTheReviewedStep))
+        XCTAssertEqual(notBound.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
         XCTAssertEqual(notBound.signed, 0)
         // A step reviewed as the user's own Soroswap swap: never a classic one.
         let reviewedOwn = TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "1000000")
-        let own = try await run(reviewed: reviewedOwn, built: starter, bindings: bound)
-        XCTAssertNotNil(own.error)
+        let own = try await run(reviewed: reviewedOwn, built: starter, bindings: picked)
+        XCTAssertEqual(own.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notTheReviewedStep))
         XCTAssertEqual(own.signed, 0)
-        // A step reviewed as an SDEX swap and built as the user's: the picked route's minimum holds, not the starter's.
+        // Reviewed as the user's, though the server names the starter's reason: the fee payer the review showed decides.
+        let reviewedUsersStarter = TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "1000000", feePayer: "user", sponsorReason: "starter_swap")
+        let usersStarter = try await run(reviewed: reviewedUsersStarter, built: starter, bindings: picked)
+        XCTAssertEqual(usersStarter.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notTheReviewedStep))
+        XCTAssertEqual(usersStarter.signed, 0)
+        // A step reviewed as an SDEX swap in a swap the user routed through the SDEX, built as the user's: the picked
+        // route's minimum holds.
+        let sdex = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic, .restore], ops: [.changeTrust, .pathPaymentStrictSend])
         let reviewedSDEX = TestPlan.step("s1", "Swap", stepKind: "swap_sdex", maxFee: "20000")
-        let below = try await run(reviewed: reviewedSDEX, built: userPaid, bindings: bound)
-        XCTAssertEqual(below.error as? PlanRunner.Failure, .minimumNotConfirmed(step: "Swap"))
-        XCTAssertEqual(below.signed, 0)
+        let sdexBelow = try await run(reviewed: reviewedSDEX, built: userPaid, bindings: sdex)
+        XCTAssertEqual(sdexBelow.error as? PlanRunner.Failure, .minimumNotConfirmed(step: "Swap"))
+        XCTAssertEqual(sdexBelow.signed, 0)
+    }
+
+    /// A user-paid swap the review held unbuilt, built through its own venue with a fee of 0 (so DyorHQ's starter by its
+    /// transaction), is still the swap the user priced: held to the picked route's minimum, never the starter's.
+    func testAUserPaidSwapBuiltWithAFeeOfZeroKeepsThePickedMinimum() async throws {
+        let vector = try SharedVectors.named("starter swap with a fee of 0")
+        let usdc = try XCTUnwrap(vector.intent.receive?.keys.first)
+        let quoted = try XCTUnwrap(vector.intent.receive?[usdc].flatMap(TxVerifier.units))
+        let built = TestPlan.step("s1", "Swap", xdr: vector.envelope, intent: vector.intent, feePayer: "sponsor", sponsorReason: "starter_swap")
+        let reviewed = TestPlan.step("s1", "Swap", stepKind: "swap_soroswap", maxFee: "1000000")
+        let plan = TestPlan.view([reviewed])
+        let bindings = PlanBindings(minimums: [usdc: quoted + 1], classes: [.classic, .swap, .restore], ops: [.changeTrust], starterMinimums: [usdc: quoted])
+        var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: ["s1": built]), user: vector.user, pinned: vector.pinned, inspector: NoLaunchTokens())
+        let now = vector.now
+        runner.now = { Date(timeIntervalSince1970: now) }
+        let key = try SharedVectors.user()
+        let signed = SignCount()
+        do {
+            try await runner.run(plan, limits: vector.intent.spend.compactMapValues(TxVerifier.units), bindings: bindings,
+                                 fees: try PlanFees(plan: plan, pinned: vector.pinned), signer: {
+                                     signed.add()
+                                     return key
+                                 })
+            XCTFail("signed below the minimum the review showed")
+        } catch let f as PlanRunner.Failure {
+            XCTAssertEqual(f, .minimumNotConfirmed(step: "Swap"))
+        }
+        XCTAssertEqual(signed.value, 0)
+    }
+
+    /// A swap the user routed through Soroswap or Aquarius goes out through that venue: a classic path payment, built
+    /// for the review or during the run, and an unbuilt SDEX swap step, are refused before anything is signed. Only the
+    /// starter's own step may take the SDEX route, in a plan the phone bound as a starter.
+    func testASwapThroughARouterRefusesAnSDEXPathPayment() async throws {
+        let vector = try SharedVectors.named("path payment ok")
+        let usdc = try XCTUnwrap(vector.intent.receive?.keys.first)
+        let quoted = try XCTUnwrap(vector.intent.receive?[usdc].flatMap(TxVerifier.units))
+        let userPaid = TestPlan.step("s1", "Swap", xdr: vector.envelope, intent: vector.intent)
+        let soroswap = PlanBindings(minimums: [usdc: quoted], classes: [.classic, .swap, .restore], ops: [.changeTrust])
+        func run(reviewed: PlanStep, built: PlanStep, bindings: PlanBindings) async throws -> (signed: Int, error: Error?) {
+            let plan = TestPlan.view([reviewed])
+            var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: ["s1": built]), user: vector.user, pinned: vector.pinned, inspector: NoLaunchTokens())
+            let now = vector.now
+            runner.now = { Date(timeIntervalSince1970: now) }
+            let key = try SharedVectors.user()
+            let signed = SignCount()
+            do {
+                try await runner.run(plan, limits: vector.intent.spend.compactMapValues(TxVerifier.units), bindings: bindings,
+                                     fees: try PlanFees(plan: plan, pinned: vector.pinned), signer: {
+                                         signed.add()
+                                         return key
+                                     })
+                return (signed.value, nil)
+            } catch {
+                return (signed.value, error)
+            }
+        }
+        // Built for the review, at exactly the picked minimum: refused.
+        let atCreation = try await run(reviewed: userPaid, built: userPaid, bindings: soroswap)
+        XCTAssertEqual(atCreation.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(atCreation.signed, 0)
+        // Built during the run for a step reviewed as a classic one (an Enable): refused.
+        let reviewedTrust = TestPlan.step("s1", "Swap", stepKind: "trust", maxFee: "20000")
+        let duringRun = try await run(reviewed: reviewedTrust, built: userPaid, bindings: soroswap)
+        XCTAssertEqual(duringRun.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(duringRun.signed, 0)
+        // An unbuilt SDEX swap step in a Soroswap swap, starter-bound or not: refused before anything is built.
+        var starterBound = soroswap
+        starterBound.starterMinimums = [usdc: quoted]
+        for bindings in [soroswap, starterBound] {
+            let unbuilt = try await run(reviewed: TestPlan.step("s1", "Swap", stepKind: "swap_sdex", maxFee: "20000"), built: userPaid, bindings: bindings)
+            XCTAssertEqual(unbuilt.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
+            XCTAssertEqual(unbuilt.signed, 0)
+        }
+        // In a starter-bound plan, the user's own path payment is still refused: only the starter's step may take it.
+        let notStarter = try await run(reviewed: userPaid, built: userPaid, bindings: starterBound)
+        XCTAssertEqual(notStarter.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
+        // Through the SDEX, the path payment is the swap.
+        var sdex = soroswap
+        sdex.classes = [.classic, .restore]
+        sdex.ops = [.changeTrust, .pathPaymentStrictSend]
+        let through = try await run(reviewed: TestPlan.step("s1", "Swap", stepKind: "swap_sdex", maxFee: "20000"), built: userPaid, bindings: sdex)
+        XCTAssertNil(through.error)
+        XCTAssertEqual(through.signed, 1)
+    }
+
+    /// A token send is the token's own transfer, from the user to the address typed: an approve the server builds in its
+    /// place (same fee class, no destination of its own) is refused, built for the review or during the run, and the
+    /// friend is never left unpaid behind a standing allowance.
+    func testATokenSendIsItsTransferNeverAnApprove() async throws {
+        let transfer = try SharedVectors.named("SAC transfer ok")
+        let approve = try SharedVectors.named("cctp approve ok")
+        let usdc = try XCTUnwrap(transfer.intent.spend.keys.first)
+        let friend = try XCTUnwrap(transfer.intent.to)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: [.token, .restore], ops: [],
+                                calls: [PlanBindings.Call(role: "token", fn: "transfer", args: [0: transfer.user, 1: friend], contract: usdc, required: true)])
+        func run(reviewed: PlanStep, built: PlanStep) async throws -> (signed: Int, error: Error?) {
+            let plan = TestPlan.view([reviewed])
+            var runner = PlanRunner(api: FakePlanBackend(plan: plan, builds: ["s1": built]), user: transfer.user, pinned: transfer.pinned, inspector: NoLaunchTokens())
+            let now = transfer.now
+            runner.now = { Date(timeIntervalSince1970: now) }
+            let key = try SharedVectors.user()
+            let signed = SignCount()
+            do {
+                try await runner.run(plan, limits: [usdc: 100], bindings: send, fees: try PlanFees(plan: plan, pinned: transfer.pinned), signer: {
+                    signed.add()
+                    return key
+                })
+                return (signed.value, nil)
+            } catch {
+                return (signed.value, error)
+            }
+        }
+        // The approve, with the friend named as its intent's destination: the binding refuses it either way.
+        let disguised = Intent(kind: "payment", summary: "", spend: [usdc: "70"], calls: approve.intent.calls, to: friend)
+        let approveStep = TestPlan.step("s1", "Send", xdr: approve.envelope, intent: disguised)
+        let unbuilt = TestPlan.step("s1", "Send", stepKind: "payment_token", maxFee: "1000000")
+        let atCreation = try await run(reviewed: approveStep, built: approveStep)
+        XCTAssertEqual(atCreation.error as? PlanRunner.Failure, .refused(step: "Send", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(atCreation.signed, 0)
+        let duringRun = try await run(reviewed: unbuilt, built: approveStep)
+        XCTAssertEqual(duringRun.error as? PlanRunner.Failure, .refused(step: "Send", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(duringRun.signed, 0)
+        // The transfer itself is the send.
+        let transferStep = TestPlan.step("s1", "Send", xdr: transfer.envelope, intent: transfer.intent)
+        let ok = try await run(reviewed: unbuilt, built: transferStep)
+        XCTAssertNil(ok.error)
+        XCTAssertEqual(ok.signed, 1)
+    }
+
+    /// A transfer to Monad is the allowance for the bridge, of exactly the amount and for no longer than the action
+    /// needs by the pinned RPC's latest ledger, then the burn of that amount: both, in that order. The burn's amount is
+    /// the allowance's, counted once against what the user confirmed.
+    func testATransferToMonadIsTheAllowanceThenTheBurnOfTheAmountConfirmed() async throws {
+        let approve = try SharedVectors.named("cctp approve ok")
+        let burn = try SharedVectors.named("cctp burn ok")
+        let long = try SharedVectors.named("cctp approve for longer than the bridge needs")
+        let tooMuch = try SharedVectors.named("approve within cap")
+        let usdc = try XCTUnwrap(burn.intent.spend.keys.first)
+        let monad = try XCTUnwrap(burn.intent.to)
+        let messenger = try XCTUnwrap(burn.pinned.contracts("cctpTokenMessenger").first)
+        let bridge = PlanBindings(destination: .confirmed(to: monad, memo: nil), classes: [.token, .bridge, .restore], ops: [], calls: [
+            PlanBindings.Call(role: "token", fn: "approve", args: [0: burn.user, 1: messenger], amounts: [2: 70], contract: usdc, required: true),
+            PlanBindings.Call(role: "cctpTokenMessenger", fn: "deposit_for_burn", args: [0: burn.user, 4: usdc], amounts: [1: 70], required: true),
+        ])
+        func step(_ id: String, _ vector: SharedVectors.Vector) -> PlanStep { TestPlan.step(id, id, xdr: vector.envelope, intent: vector.intent) }
+        func run(_ steps: [PlanStep], inspector: NoLaunchTokens = NoLaunchTokens(), limit: Int64 = 70) async throws -> (signed: Int, error: Error?) {
+            let plan = TestPlan.view(steps)
+            var runner = PlanRunner(api: FakePlanBackend(plan: plan), user: burn.user, pinned: burn.pinned, inspector: inspector)
+            let now = burn.now
+            runner.now = { Date(timeIntervalSince1970: now) }
+            let key = try SharedVectors.user()
+            let signed = SignCount()
+            do {
+                try await runner.run(plan, limits: [usdc: limit], bindings: bridge, fees: try PlanFees(plan: plan, pinned: burn.pinned), signer: {
+                    signed.add()
+                    return key
+                })
+                return (signed.value, nil)
+            } catch {
+                return (signed.value, error)
+            }
+        }
+        // The allowance, then the burn of it: 70 confirmed, 70 spent, though both count it.
+        let ok = try await run([step("approve", approve), step("burn", burn)])
+        XCTAssertNil(ok.error, "the burn moves what the allowance counted")
+        XCTAssertEqual(ok.signed, 2)
+        // The burn first, through an allowance left standing: refused before it signs.
+        let reversed = try await run([step("burn", burn), step("approve", approve)])
+        XCTAssertEqual(reversed.error as? PlanRunner.Failure, .refused(step: "burn", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(reversed.signed, 0)
+        // The burn alone: refused the same way.
+        let alone = try await run([step("burn", burn)])
+        XCTAssertEqual(alone.error as? PlanRunner.Failure, .refused(step: "burn", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(alone.signed, 0)
+        // The allowance alone: it names no Monad address, so as the plan's last step it isn't signed.
+        let noBurn = try await run([step("approve", approve)])
+        XCTAssertEqual(noBurn.error as? PlanRunner.Failure, .destinationNotConfirmed(step: "approve"))
+        XCTAssertEqual(noBurn.signed, 0)
+        // An allowance of another amount: refused.
+        let other = try await run([step("approve", tooMuch), step("burn", burn)], limit: 500)
+        XCTAssertEqual(other.error as? PlanRunner.Failure, .refused(step: "approve", reason: PlanBindings.notThisAction))
+        XCTAssertEqual(other.signed, 0)
+        // An allowance that outlasts what the action needs by the pinned RPC's latest ledger, or one it can't date: refused.
+        let tooLong = try await run([step("approve", long), step("burn", burn)])
+        XCTAssertEqual(tooLong.error as? PlanRunner.Failure, .refused(step: "approve", reason: PlanBindings.allowanceTooLong))
+        XCTAssertEqual(tooLong.signed, 0)
+        let undated = try await run([step("approve", approve), step("burn", burn)], inspector: NoLaunchTokens(latest: nil))
+        XCTAssertEqual(undated.error as? PlanRunner.Failure, .refused(step: "approve", reason: PlanBindings.allowanceTooLong))
+        XCTAssertEqual(undated.signed, 0)
+        // Within the RPC's latest ledger plus the bound, the same allowance is signed.
+        let recent = try await run([step("approve", long), step("burn", burn)], inspector: NoLaunchTokens(latest: 1_000_000 - PlanBindings.allowanceLedgers))
+        XCTAssertNil(recent.error)
+        XCTAssertEqual(recent.signed, 2)
+    }
+
+    /// The starter's spendable XLM is the account's own ledger entry, as the pinned RPC returns it (written by
+    /// stellar-sdk here): the balance, the subentries, the reserves it sponsors and is sponsored for and its selling
+    /// liabilities, at the pinned base reserve; an entry of another account, or one cut short, is refused.
+    func testTheAccountsOwnEntryGivesItsSpendableXLM() throws {
+        let account = "GCLJGH5ZEKQ4G5FLKD6Z5667CUAWQZCNZRMDZLSZKARC6GMOTN46BNYH"
+        let plain = try XCTUnwrap(Data(base64Encoded: "AAAAAAAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54AAAAAAHW80VAAAAAAAAACoAAAADAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAA"))
+        let full = try XCTUnwrap(Data(base64Encoded: "AAAAAAAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54AAAAAABycOAAAAAAAAAAGMAAAAEAAAAAQAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJyTnHlRAAAAAEAAAAOZHlvcmhxLmV4YW1wbGUAAAECAwQAAAABAAAAAONyaDCgtgy19SyETP/NTu1l66XBVeibJkEVYnJOceVEAAAAAQAAAAEAAAAAAAAABwAAAAAAJiWgAAAAAgAAAAIAAAABAAAAAQAAAAAAAAAA"))
+        XCTAssertEqual(try ContractInspector.reserve(ofAccountEntry: [UInt8](plain), account: account, baseReserve: 5_000_000),
+                       XLMReserve(balance: 123_456_789, baseReserve: 5_000_000, subentries: 3))
+        // 3 XLM, four subentries, sponsoring one and sponsored for two, 0.25 XLM in offers: 0.5 XLM spendable.
+        let reserve = try ContractInspector.reserve(ofAccountEntry: [UInt8](full), account: account, baseReserve: 5_000_000)
+        XCTAssertEqual(reserve, XLMReserve(balance: 30_000_000, baseReserve: 5_000_000, subentries: 4, sponsoring: 1, sponsored: 2, sellingLiabilities: 2_500_000))
+        XCTAssertEqual(reserve.spendable, 2_500_000)
+        XCTAssertThrowsError(try ContractInspector.reserve(ofAccountEntry: [UInt8](plain), account: "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6", baseReserve: 5_000_000))
+        XCTAssertThrowsError(try ContractInspector.reserve(ofAccountEntry: Array([UInt8](full).prefix(60)), account: account, baseReserve: 5_000_000))
+        XCTAssertEqual(try ContractInspector.accountKey(account), "AAAAAAAAAACWkx+5IqHDdKtQ/Z773xUBaGRNzFg8rllQIi8Zjpt54A==")
+    }
+
+    /// A plan whose steps never make a call the action must (`PlanBindings.Call.required`) is never reported as done.
+    func testAPlanThatNeverMakesARequiredCallIsRefusedAtItsEnd() throws {
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let required = PlanBindings(calls: [PlanBindings.Call(role: "token", fn: "transfer", args: [0: user], required: true)])
+        XCTAssertThrowsError(try PlanBindings.Check(required, user: user).finish()) { error in
+            XCTAssertEqual(error as? PlanBindings.Refusal, .step(reason: PlanBindings.callMissing))
+        }
+        let optional = PlanBindings(calls: [PlanBindings.Call(role: "token", fn: "transfer", args: [0: user])])
+        XCTAssertNoThrow(try PlanBindings.Check(optional, user: user).finish())
+    }
+
+    /// The burn's amount counts as the user's outflow, though its authorization shows no transfer (the messenger takes
+    /// it with the allowance): a burn above what its intent declares is refused by the verifier itself.
+    func testABurnCountsItsAmount() throws {
+        let burn = try SharedVectors.named("cctp burn ok")
+        var verifier = TxVerifier(user: burn.user, pinned: burn.pinned)
+        let now = burn.now
+        verifier.now = { Date(timeIntervalSince1970: now) }
+        XCTAssertEqual(try verifier.verify(TransactionEnvelope(base64: burn.envelope), intent: burn.intent), [try XCTUnwrap(burn.intent.spend.keys.first): 70])
     }
 
     /// A step the review holds unbuilt is checked by its kind: one with no kind, or a kind the phone doesn't know (the
@@ -951,9 +1204,14 @@ final class SignCount: @unchecked Sendable {
     }
 }
 
-/// No contract is a launch token.
+/// No contract is a launch token; the RPC's latest ledger is `latest` (nil: the RPC can't say).
 struct NoLaunchTokens: LaunchTokenInspecting {
+    var latest: UInt32? = 0
     func launchTokens(among contracts: [String], pinned: PinnedContracts) async throws -> Set<String> { [] }
+    func latestLedger(pinned: PinnedContracts) async throws -> UInt32 {
+        guard let latest else { throw URLError(.notConnectedToInternet) }
+        return latest
+    }
 }
 
 /// Launch tokens as a fake RPC knows them. Each contract outside the pins it's asked about is one RPC lookup, kept in
@@ -973,6 +1231,11 @@ actor FakeInspector: LaunchTokenInspecting {
         lookedUp.formUnion(lookups)
         if down, !lookups.isEmpty { throw URLError(.notConnectedToInternet) }
         return lookups.intersection(tokens)
+    }
+
+    func latestLedger(pinned: PinnedContracts) async throws -> UInt32 {
+        if down { throw URLError(.notConnectedToInternet) }
+        return 0
     }
 }
 

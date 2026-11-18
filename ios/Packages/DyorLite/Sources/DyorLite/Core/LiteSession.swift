@@ -1493,6 +1493,9 @@ protocol LiteBackend: Sendable {
     /// memo) and the `fees` the user confirmed.
     func run(_ plan: PlanView, user: String, limits: [String: Int64], bindings: PlanBindings, fees: PlanFees,
              signer: @Sendable () async throws -> any StellarHashSigner, onEvent: @Sendable (PlanRunner.Event) -> Void) async throws -> [TxStatus]
+    /// `account`'s XLM position from its own ledger entry, read through the build's pinned RPC (never the server's account
+    /// view), at the pinned base reserve; nil when the account doesn't exist.
+    func reserve(of account: String) async throws -> XLMReserve?
 }
 
 struct LiveBackend: LiteBackend {
@@ -1504,6 +1507,10 @@ struct LiveBackend: LiteBackend {
              signer: @Sendable () async throws -> any StellarHashSigner, onEvent: @Sendable (PlanRunner.Event) -> Void) async throws -> [TxStatus] {
         let runner = PlanRunner(api: api, user: user, pinned: pinned, inspector: ContractInspector(pinned: pinned))
         return try await runner.run(plan, limits: limits, bindings: bindings, fees: fees, signer: signer, onEvent: onEvent)
+    }
+
+    func reserve(of account: String) async throws -> XLMReserve? {
+        try await ContractInspector(pinned: pinned).reserve(of: account, pinned: pinned)
     }
 }
 

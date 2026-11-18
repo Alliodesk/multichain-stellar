@@ -102,18 +102,24 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
     /// to a user's classic ceiling nor to the inclusion cap per operation.
     public let activationMaxFee: Int64
     /// Spendable XLM, in stroops, below which a mainnet account's swap of USDC into XLM may be DyorHQ's starter swap
-    /// (networks.ts `starterThreshold`): the phone's own fact, never the quote's word, before it binds a starter swap's
-    /// step to the quote's SDEX minimum (`LiteStore.isStarterSwap`). 0 binds none.
+    /// (networks.ts `starterThreshold`), before the phone binds a starter swap's built step to the quote's SDEX minimum
+    /// (`LiteStore.isStarterSwap`). The spendable XLM is the phone's own read of the account's ledger entry through the
+    /// pinned RPC, at `baseReserve` (`ContractInspector.reserve(of:pinned:)`), never the server's account view. 0 binds
+    /// none.
     public let starterThreshold: Int64
+    /// The network's base reserve, in stroops (networks.ts `baseReserve`): what the phone's own read of an account's
+    /// entry counts its reserves at. 0 when not pinned: no account read is then trusted for a starter.
+    public let baseReserve: Int64
 
     public init(maxFee: Int64, maxInclusionFeePerOp: Int64, caps: [FeeClass: FeeCap] = [:], planMaxFee: Int64? = nil, activationMaxFee: Int64? = nil,
-                starterThreshold: Int64 = 0) {
+                starterThreshold: Int64 = 0, baseReserve: Int64 = 0) {
         self.maxFee = maxFee
         self.maxInclusionFeePerOp = maxInclusionFeePerOp
         self.caps = caps
         self.planMaxFee = planMaxFee ?? .max
         self.activationMaxFee = min(activationMaxFee ?? maxFee, maxFee)
         self.starterThreshold = starterThreshold
+        self.baseReserve = baseReserve
     }
 
     /// `class`'s ceiling for a user-paid transaction: its own, within `maxFee`.

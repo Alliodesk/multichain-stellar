@@ -298,8 +298,9 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
   if (spec.starter && !(await starterVerdict(user, spec)).eligible) spec = { ...spec, starter: false, fallback: null };
   let made = await make(user, spec);
   if (spec.starter && !(await starterFits(made.tx))) {
-    // Its SDEX route, as the quote listed it: the phone binds a starter swap to the lesser of the two routes' minimums,
-    // which its review shows (LiteStore.swapPlan).
+    // Its SDEX route, as the quote listed it: the phone holds a starter step its review showed built to the lesser of
+    // the two routes' minimums (the sheet shows its own), and one built after the review to the picked route's
+    // (LiteStore.swapPlan, PlanBindings.starterMinimums).
     const fallback = spec.fallback ? { label: spec.fallback.label, spec: { ...spec.fallback.spec, starter: true } } : null;
     const alt = fallback && (await starterVerdict(user, fallback.spec)).eligible ? await make(user, fallback.spec) : null;
     if (fallback && alt && (await starterFits(alt.tx))) {
