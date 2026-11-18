@@ -11,7 +11,7 @@ import XCTest
 
 @MainActor
 final class StellarDisperseWalkthrough: XCTestCase {
-    /// Shows the Disperse tab, with Send and Recent Activity beside it, for an account the test makes and funds from Friendbot,
+    /// Shows the Disperse tab, with Send, Swap and Recent Activity beside it, for an account the test makes and funds from Friendbot,
     /// against a Lite server on testnet-qa (TEST_RUNNER_LITE_API) from a build that pins testnet-qa. It stays up until
     /// the file TEST_RUNNER_LITE_WALKTHROUGH_STOP names exists, or 40 minutes. The simulator's pasteboard gets six
     /// lines to paste: four new accounts, one of them twice, and a line that can't be read. Skipped unless
@@ -45,11 +45,12 @@ final class StellarDisperseWalkthrough: XCTestCase {
                                supabaseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9")), supabaseKey: "", walletExportURL: nil,
                                auroraFeeRecipient: nil)
         let app = Session(config: config, backend: SocialSession(config: config))
-        // Send too, opened as the app opens it, a sheet: closed and opened again, it is a new view. Each action shows its
-        // review and sends nothing until Confirm.
+        // Send too, opened as the app opens it, a sheet: closed and opened again, it is a new view; and Swap, at the best
+        // price across its venues. Each action shows its review and sends nothing until Confirm.
         let root = TabView {
             Tab("Disperse", systemImage: "arrow.triangle.branch") { StellarDisperseView() }
             Tab("Send", systemImage: "paperplane") { WalkthroughSendLauncher() }
+            Tab("Swap", systemImage: "arrow.left.arrow.right") { NavigationStack { StellarSwapView() } }
             Tab("Activity", systemImage: "clock") { NavigationStack { StellarRecentActivityView() } }
         }
         .environment(\.stellarSession, session)
