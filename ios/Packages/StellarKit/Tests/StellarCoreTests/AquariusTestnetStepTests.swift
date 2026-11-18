@@ -3,7 +3,7 @@ import Foundation
 import XCTest
 
 /// An Aquarius swap the server built on testnet passes the phone's verifier as it is (docs/DESIGN-stellar-native.md
-/// §3.8): Vectors/aquarius-testnet-step.json is the step lite_e2e's swap phase recorded (LITE_E2E_RECORD_AQUARIUS), 1 USDC
+/// §3.7): Vectors/aquarius-testnet-step.json is the step lite_e2e's swap phase recorded (LITE_E2E_RECORD_AQUARIUS), 1 USDC
 /// → XLM forced through Aquarius's direct pool, which verify.ts passed before it was signed and the network settled. The
 /// same transaction, its intent and its user, held to the build's testnet pins: its call (the pinned router's
 /// `swap_chained`, a chain on listed tokens), its authorizations, what it pays and to whom, and its fees.
