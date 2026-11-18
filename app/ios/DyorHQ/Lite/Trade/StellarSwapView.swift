@@ -294,7 +294,8 @@ struct StellarSwapView: View {
                                     .font(.body.weight(.medium))
                                     .monospacedDigit()
                                 if let impact = route.priceImpactBps {
-                                    Text("Impact \(NumberStyle.basisPoints(abs(impact)))").font(.footnote).foregroundStyle(abs(impact) > 100 ? Color.attention : .secondary)
+                                    // Already its size, at most 100% (`StellarSwapModel.impactMagnitude`).
+                                    Text("Impact \(NumberStyle.basisPoints(impact))").font(.footnote).foregroundStyle(impact > 100 ? Color.attention : .secondary)
                                 }
                             }
                             Image(systemName: model.shownRoute?.venue == route.venue ? "checkmark.circle.fill" : "circle")

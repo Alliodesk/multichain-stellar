@@ -280,6 +280,20 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(StellarSwapModel.minimum(quoted: .max, minOut: nil, slippageBps: 100), Int64.max / 10_000 * 9_900 + (Int64.max % 10_000) * 9_900 / 10_000)
     }
 
+    /// A quoted impact is shown as its size, at most 100%: the smallest Int has no positive counterpart, and the quote rows
+    /// would trap taking its magnitude.
+    func testAQuotedImpactIsItsSizeAtMostAHundredPercent() throws {
+        func impact(_ bps: Int) throws -> Int? {
+            StellarSwapModel.routes(try quote([("soroswap", 2, 1)], impacts: ["soroswap": bps]), listed: PinnedContracts.testnet.allContracts).first?.priceImpactBps
+        }
+        XCTAssertEqual(try impact(.min), 10_000)
+        XCTAssertEqual(try impact(-450), 450)
+        XCTAssertEqual(try impact(42), 42)
+        XCTAssertEqual(try impact(2_000_000), 10_000)
+        let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }).text
+        XCTAssertFalse(view.contains("abs(impact)"), "the rows show the route's own size, never negate the server's")
+    }
+
     func testAnOlderServersQuoteOffersOnlyItsBestRoute() throws {
         let legacy = try decode(SwapQuote.self, """
             {"quoteId": "q", "sell": "XLM", "buy": "USDC", "amountIn": "100000000", "slippageBps": 100,

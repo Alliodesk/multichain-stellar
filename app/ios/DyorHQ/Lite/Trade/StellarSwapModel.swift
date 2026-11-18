@@ -643,7 +643,13 @@ final class StellarSwapModel {
                               slippageBps: Int) -> StellarSwapRoute {
         let out = Int64(amountOut) ?? 0
         return StellarSwapRoute(venue: venue, amountOut: out, minimum: minimum(quoted: out, minOut: minOut.flatMap { Int64($0) }, slippageBps: slippageBps),
-                                priceImpactBps: impact, path: path, best: best)
+                                priceImpactBps: impact.map(impactMagnitude), path: path, best: best)
+    }
+
+    /// A quoted price impact as Swap shows it: its size, in basis points, at most 100% (10,000), whatever the server sent
+    /// (the smallest Int has no positive counterpart, so it can't be negated).
+    static func impactMagnitude(_ bps: Int) -> Int {
+        bps == .min ? 10_000 : min(abs(bps), 10_000)
     }
 
     /// A swap's minimum as the store binds it (`LiteStore.swapPlan`): the route's own minimum, never less than the quoted
