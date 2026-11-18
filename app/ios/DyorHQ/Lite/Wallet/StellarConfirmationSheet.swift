@@ -288,7 +288,7 @@ struct StellarConfirmationSheet<Details: View>: View {
             if ceilings {
                 DetailRow(Text("Max network fee"), Text(verbatim: StellarFormat.feeSummary(summary)))
             } else {
-                DetailRow(Text("Network fee"),
+                DetailRow(Text("Network fee", tableName: "StellarReview", comment: "The Stellar review, on testnet: the row with about what the network fees will cost"),
                           Text(verbatim: StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))))
             }
         } footer: {

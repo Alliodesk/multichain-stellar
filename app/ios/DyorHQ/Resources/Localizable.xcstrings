@@ -5203,35 +5203,6 @@
         }
       }
     },
-    "About %@" : {
-      "comment" : "The Stellar review, on testnet: the network fee's value, about what it will cost (the value is an amount of XLM)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aprox. %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Environ %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "약 %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "约 %@"
-          }
-        }
-      }
-    },
     "About this Moment" : {
       "localizations" : {
         "es" : {
@@ -25849,35 +25820,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "网络"
-          }
-        }
-      }
-    },
-    "Network fee" : {
-      "comment" : "The Stellar review, on testnet: the row with about what the network fees will cost",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comisión de red"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frais de réseau"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "네트워크 수수료"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "网络费"
           }
         }
       }

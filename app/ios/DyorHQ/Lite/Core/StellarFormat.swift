@@ -62,7 +62,8 @@ enum StellarFormat {
     static func feeEstimate(_ summary: StellarFeeSummary, stroops: Int64) -> String {
         guard summary.value != .paidByDyorHQ else { return sponsoredFee }
         let fee = xlm(stroops: stroops)
-        return tr("About \(fee)")
+        return tr(LocalizedStringResource("About \(fee)", table: "StellarReview",
+                                          comment: "The Stellar review, on testnet: the network fee's value, about what it will cost. The value is an amount of XLM"))
     }
 
     /// A server time (ISO 8601, with or without fractions of a second) as a date.
