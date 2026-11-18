@@ -127,7 +127,10 @@ An account that already exists gets its setup trustline the same way (a sandwich
 **Owner direction (2026-11-17).** No per-transaction sponsorship and no daily fee allowance. Each step's network fee
 is paid by the user from their own XLM, at the network's normal level and never above a pinned ceiling. DyorHQ pays
 an account's setup once and, on mainnet, one starter conversion of USDC into XLM. The user never handles fees as a
-step: an action is one tap, and a plan of one or two transactions is approved once.
+step. Every action shows its review (`StellarConfirmationSheet`, or Claim All's own) with the most its network fees can
+come to, and signs and sends nothing until Confirm; Face ID, the passcode or the passkey is asked then, once per action,
+and a plan of several transactions is approved once. Behind the review, the phone's bindings and verifier hold every
+transaction signed to what the review showed.
 
 | Piece | Rule |
 |---|---|
@@ -191,8 +194,8 @@ Measured 2026-11-18.
   p99 200. `maxInclusionPerOp` 10,000 (50 × p99). The server bids the network's p90, never capped below it, and
   refuses above the cap; a failed fee read keeps the last bid read, and with none it builds nothing (502
   `rpc_unavailable`). Keepers bid the p90 within the cap.
-- **Totals:** `maxFee` 6,000,000 (above the largest ceiling, a graduation's); `planMaxFee` 12,000,000 (a 500-payout
-  dispersal's ten batches at the Disperse ceiling, with room).
+- **Totals:** `maxFee` 6,000,000 (above the largest ceiling, a graduation's); `planMaxFee` 12,000,000 (a 100-payout
+  dispersal's two batches at the Disperse ceiling, with room).
 - **Mainnet:** to be measured on mainnet before release with the same script (its header has the steps). Its values are
   testnet's, copied; mainnet is on protocol 29 until its protocol-30 vote (2026-11-23), and its surge pricing differs.
 
@@ -315,9 +318,11 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
 ### 3.4 Backend
 
 - `POST /v1/disperse/check {asset, recipients: [address]}` → per address `{kind, exists, trusts}` (one
-  `getLedgerEntries` per 200 keys).
-- `POST /v1/disperse {asset, payouts: [{to, amount}]}` → a plan of ⌈n/50⌉ steps of kind `disperse`. Each step is
-  built when the one before it confirmed (fresh sequence, fresh simulation). At most 500 payouts a plan.
+  `getLedgerEntries` per 200 keys), for up to 100 addresses.
+- `POST /v1/disperse {asset, payouts: [{to, amount}]}` → a plan of ⌈n/50⌉ steps of kind `disperse`, each built when
+  the one before it confirmed (fresh sequence, fresh simulation). A dispersal pays **2 to 100** recipients, so it is
+  one or two batches: fewer is 422 `too_few_payouts`, more is 400 `too_many_payouts`. `/v1/config` serves the limits
+  (`disperseMin`, `disperseMax`, `disperseBatch`).
 - Builder: `invoke(account, disperse, "disperse", [from, token, payouts])`. Intent: `kind: "disperse"`,
   `spend {token: batch total}`, `calls [{contract: disperse, fn: "disperse"}]`, **`payouts: [{to, amount}]`**, and
   display fields (asset code, total, count, batch i of n).
@@ -343,7 +348,11 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
   with Max.
 - **Review:** the existing confirmation sheet with a recipients list bound to the plan
   (`PlanBindings.Destination.confirmedList`); one confirmation covers every batch; progress shows batch i of n; a
-  failed batch stops the run and says which recipients were and weren't paid.
+  failed batch stops the run and says which recipients were and weren't paid. Review waits for at least 2 recipients
+  ("Add at least 2 recipients"), and a list holds at most 100.
+- **A run whose outcome is unknown** (a batch signed, its answer lost): the tab's result says which batches may have
+  been paid, and keeps them out of the list, while the app runs. After a relaunch the review knows nothing of it:
+  Activity shows what went out.
 - **Logic lives in DyorLite** (`DisperseList`: parsing, validation, merge, split, totals, batches), tested without
   UI.
 - Gestures follow §2.5's motion rules: rows swipe to remove with velocity; the review sheet is draggable.
