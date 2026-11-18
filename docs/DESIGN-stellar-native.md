@@ -386,6 +386,21 @@ Order matters because other features lean on Moments' files:
 
 ---
 
+### 3.8 Swap: the best price across three venues
+
+- **Venues.** A quote (`POST /v1/swap/quote`) asks the Stellar DEX (Horizon's path finding), Soroswap (its router) and
+  Aquarius (its find-path API) at once (`swap.ts` `SWAP_VENUES`). A venue that doesn't answer in time (find-path waits
+  8 s at most) or answers along another path is left out, and so is a route through a token off the allowlist, which
+  both verifiers would refuse: testnet's Aquarius routes XLM → USDC through AQUA and its issuer's USDC and USDT, so for
+  that pair only the Stellar DEX and Soroswap are offered, while USDC → XLM goes through its direct pool.
+- **The best, automatically.** The route that brings the most is first and marked best (`pickBest`), whichever venue it
+  is. The phone shows only it: what it brings, "via Aquarius" (or Soroswap, or the Stellar DEX) with its path and price
+  impact, and the minimum received. There is no venue list and no picker; a requote that finds another venue better
+  moves the screen with it.
+- **Review.** The review builds the route the screen shows (`/v1/swap/build` with its venue) and binds its minimum, and
+  the phone's verifier holds the transaction to it. The phone reads every value a venue's transaction carries, the
+  executable tag (SCV_EXECUTABLE_TAG) that Aquarius's pools key storage with included.
+
 ## 4. Merge and verification
 
 1. `integrate/native` takes P0, then Part B (B2 to B5), then Part A (A1 to A6); the fee change (A1, A2) rebases

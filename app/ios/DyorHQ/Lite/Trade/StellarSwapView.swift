@@ -273,47 +273,28 @@ struct StellarSwapView: View {
         }
     }
 
+    /// The best price (§8.6.1): every venue is asked at once, and the route that brings the most is the one shown above
+    /// and the one Review builds. Here, where it goes ("via Aquarius"), its path and price impact, and the least it may
+    /// bring. A requote that finds another venue better moves the line with it; there is no venue to pick.
     @ViewBuilder private var quotesSection: some View {
-        if model.curveToken == nil, model.amountIn > 0, !model.routes.isEmpty {
+        if model.curveToken == nil, model.amountIn > 0, let route = model.shownRoute {
             Section {
-                ForEach(model.routes) { route in
-                    Button { Haptics.selection(); model.pick(route.venue) } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(verbatim: StellarSwapRoute.name(route.venue)).font(.headline)
-                                    if route.best {
-                                        Text("Best").font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2).background(Color.positive.opacity(0.15), in: Capsule()).foregroundStyle(Color.positive)
-                                    }
-                                }
-                                Text(verbatim: model.pathText(route)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(verbatim: StellarFormat.amount(route.amountOut, code: model.tokenOut.code, decimals: model.tokenOut.decimals))
-                                    .font(.body.weight(.medium))
-                                    .monospacedDigit()
-                                if let impact = route.priceImpactBps {
-                                    // Already its size, at most 100% (`StellarSwapModel.impactMagnitude`).
-                                    Text("Impact \(NumberStyle.basisPoints(impact))").font(.footnote).foregroundStyle(impact > 100 ? Color.attention : .secondary)
-                                }
-                            }
-                            Image(systemName: model.shownRoute?.venue == route.venue ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(model.shownRoute?.venue == route.venue ? Color.accentColor : Color(.tertiaryLabel))
-                        }
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("via \(StellarSwapRoute.name(route.venue))", tableName: "StellarSwap", comment: "Swap on Stellar, under what the swap brings: the venue the best price was found on, which the swap goes through. The value is its name (Aquarius, Soroswap, Stellar DEX), never translated")
+                            .font(.headline)
+                        Text(verbatim: model.pathText(route)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     }
-                    .foregroundStyle(.primary)
-                }
-            } header: {
-                HStack {
-                    Text("Quotes")
                     Spacer()
+                    if let impact = route.priceImpactBps {
+                        // Already its size, at most 100% (`StellarSwapModel.impactMagnitude`).
+                        Text("Impact \(NumberStyle.basisPoints(impact))").font(.footnote).foregroundStyle(impact > 100 ? Color.attention : .secondary)
+                    }
                     if model.quoting { ProgressView().controlSize(.mini) }
                 }
+                .accessibilityElement(children: .combine)
             } footer: {
-                if let route = model.shownRoute {
-                    Paragraph("Minimum received \(StellarFormat.units(route.minimum, decimals: model.tokenOut.decimals)) \(model.tokenOut.code) at \(NumberStyle.basisPoints(model.currentResult?.slippageBps ?? model.slippageBps)) slippage. Quotes refresh every 15 seconds.")
-                }
+                Paragraph("Minimum received \(StellarFormat.units(route.minimum, decimals: model.tokenOut.decimals)) \(model.tokenOut.code) at \(NumberStyle.basisPoints(model.currentResult?.slippageBps ?? model.slippageBps)) slippage. Quotes refresh every 15 seconds.")
             }
         } else if model.curveToken == nil, let error = model.currentError {
             Section { InlineError(message: error) }.listRowBackground(Color.clear)
@@ -325,8 +306,6 @@ struct StellarSwapView: View {
                     Text("Checking…").font(.footnote).foregroundStyle(.tertiary)
                     Spacer()
                 }
-            } header: {
-                Text("Quotes")
             }
         }
     }

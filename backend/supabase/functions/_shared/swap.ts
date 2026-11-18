@@ -1,6 +1,6 @@
-// Swap aggregation (docs/DESIGN-stellar-parity.md §6.8): SDEX (Horizon path finding) and Soroswap (router) quote in
-// parallel, and Aquarius (find-path API) where it is on (SWAP_VENUES); every venue's route that both verifiers would
-// sign is kept with the quote, and /swap/build redeems the one the user picked, the best by default. The swap pays its user (`to` and the minimum out
+// Swap aggregation (docs/DESIGN-stellar-parity.md §6.8): the Stellar DEX (Horizon path finding), Soroswap (router) and
+// Aquarius (find-path API) quote in parallel (SWAP_VENUES); every venue's route that both verifiers would sign is kept
+// with the quote, the one that brings the most first, and /swap/build redeems the one the phone shows: the best. The swap pays its user (`to` and the minimum out
 // are bound, as WP-11's call rules check). Where activation is sponsored, a swap of a registry asset into XLM by an
 // account with no XLM to spend is the account's one starter swap, which DyorHQ pays for (§4.3).
 import { Address, Asset, Operation, xdr } from "@stellar/stellar-sdk";
@@ -35,10 +35,10 @@ interface PricedRoute extends Route {
 
 const VENUE_NAMES: Record<Venue, string> = { sdex: "SDEX", soroswap: "Soroswap", aquarius: "Aquarius" };
 
-/** The venues a quote asks. Aquarius is off for now (decision O7, 2026-10-15: Soroswap only, so Aquarius isn't tested):
- *  no quote asks find-path, so no Aquarius route or price impact is ever offered. Its quote, impact and builder stay
- *  here for later. */
-export const SWAP_VENUES: readonly Venue[] = ["sdex", "soroswap"];
+/** The venues a quote asks, all at once: the Stellar DEX, Soroswap and Aquarius. The best is the route that brings the
+ *  most (`pickBest`), whichever venue it is. A venue that doesn't answer in time (Aquarius's find-path waits 8 s at
+ *  most), answers along another path, or offers a route both verifiers would refuse, is left out of the quote. */
+export const SWAP_VENUES: readonly Venue[] = ["sdex", "soroswap", "aquarius"];
 
 /** Every path Horizon finds on the Stellar DEX from `sell` to `buy` for `amountIn`, with what it brings, the best first. */
 async function sdexRoutes(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint): Promise<Route[]> {

@@ -145,6 +145,41 @@
           }
         }
       }
+    },
+    "via %@" : {
+      "comment" : "Swap on Stellar, under what the swap brings: the venue the best price was found on, which the swap goes through. The value is its name (Aquarius, Soroswap, Stellar DEX), never translated",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "via %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vía %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "via %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 경유"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

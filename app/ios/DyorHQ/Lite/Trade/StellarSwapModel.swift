@@ -9,8 +9,8 @@ import DyorLite
 import Foundation
 import StellarKit
 
-/// What Swap reads from the account's store and asks of it: the account's figures, Max, the quote, the plan for the venue
-/// picked, and Swap History (a read of its own, never the shared `LiteStore.activity`). `LiteStore` in the app; a
+/// What Swap reads from the account's store and asks of it: the account's figures, Max, the quote, the plan for the best
+/// route, and Swap History (a read of its own, never the shared `LiteStore.activity`). `LiteStore` in the app; a
 /// stand-in in tests.
 @MainActor
 protocol StellarSwapSource: AnyObject {
@@ -109,20 +109,7 @@ struct StellarSwapRoute: Equatable, Identifiable {
     }
 }
 
-/// The venue selected, and whether the person picked it, as Monad's `VenueSelection`: until a venue row is tapped it
-/// follows the best route; a pick is kept through each refresh that still quotes it, and given back to the best only by
-/// an answer that doesn't.
-struct StellarVenueSelection: Equatable {
-    var venue: String?
-    var picked = false
-
-    func following(_ routes: [StellarSwapRoute]) -> StellarVenueSelection {
-        if picked, let venue, routes.contains(where: { $0.venue == venue }) { return self }
-        return StellarVenueSelection(venue: (routes.first(where: \.best) ?? routes.first)?.venue)
-    }
-}
-
-/// What the review sheet shows and builds, frozen when Review is tapped: the quote, the venue picked and its route, and
+/// What the review sheet shows and builds, frozen when Review is tapped: the quote, the best route and its venue, and
 /// the request it answers (the amount typed, the two sides and the slippage, which the quote was checked to echo).
 /// Quotes refresh every 15 s and a Max can land late, but the sheet builds its plan once, so everything it shows and
 /// binds comes from here, never from the live form.
@@ -136,8 +123,9 @@ struct StellarSwapReview: Identifiable {
     let slippageBps: Int
 }
 
-/// Stellar's spot swaps, as Monad's `SwapModel`: every venue quotes at once, the best preselected; the person can pick
-/// another, and the review builds the one picked. A quote is asked for what is on screen (400 ms after the last edit),
+/// Stellar's spot swaps: the Stellar DEX, Soroswap and Aquarius quote at once, and the route that brings the most is the
+/// one shown and the one the review builds, whichever venue it is; a requote that finds another venue better moves the
+/// screen with it. There is no venue to pick. A quote is asked for what is on screen (400 ms after the last edit),
 /// then again every 15 seconds, or when it expires if that is sooner. The whole state reads the account's store
 /// (`StellarSwapSource`) and Top Tokens, so it shows the figures the rest of the section shows.
 @Observable
@@ -152,11 +140,11 @@ final class StellarSwapModel {
     static let slippageRange = 1...1_000
     /// How often a quote is asked for again while it is on screen.
     static let refreshInterval: Duration = .seconds(15)
-    /// The venues Swap offers: the Stellar DEX and Soroswap. Aquarius is off for now (decision O7: Soroswap only, so
-    /// Aquarius isn't tested), so no Aquarius route, or its price impact, shows whatever a server quotes.
-    static let venues: Set<String> = ["sdex", "soroswap"]
-    /// The step kinds a swap is priced at, by venue. Max keeps back the costliest: the quote may route through any of
-    /// them, and the venue picked can change once Max has filled the field.
+    /// The venues Swap asks, all at once: the Stellar DEX, Soroswap and Aquarius. The one that brings the most is the one
+    /// shown and built; there is no venue to pick.
+    static let venues: Set<String> = ["sdex", "soroswap", "aquarius"]
+    /// The step kinds Max prices a swap at: it keeps back the costliest, as the best venue can change once Max has filled
+    /// the field. Aquarius's isn't among them yet: Max moves to each transaction's estimated fee, which covers every venue.
     static let swapStepKinds = ["swap_sdex", "swap_soroswap"]
 
     var sell = "XLM"
@@ -180,7 +168,6 @@ final class StellarSwapModel {
     private(set) var account: String?
     /// Rows looked up for sides Top Tokens doesn't list.
     private(set) var found: [String: StellarMarketRow] = [:]
-    private(set) var selection = StellarVenueSelection()
     private(set) var result: SwapQuote?
     /// The `quoteKey` that `result` and `error` answer: until a re-quote for an edit lands, the old answer stays out of
     /// sight and can't be reviewed.
@@ -210,7 +197,6 @@ final class StellarSwapModel {
         result = nil
         resultKey = nil
         error = nil
-        selection = StellarVenueSelection()
         history = []
         historyRange = nil
         historyStatus = .unread
@@ -450,7 +436,6 @@ final class StellarSwapModel {
         // Picking the same asset again changes nothing: its quote stays.
         guard (sell, buy) != before else { return }
         result = nil
-        selection.picked = false
     }
 
     func flip() {
@@ -462,12 +447,6 @@ final class StellarSwapModel {
             amountText = StellarFormat.plain(units: Int64(amount), decimals: tokenIn.decimals)
         }
         result = nil
-        selection.picked = false
-    }
-
-    /// The person picked `venue` (a venue row tapped): it stays selected until an answer doesn't quote it.
-    func pick(_ venue: String) {
-        selection = StellarVenueSelection(venue: venue, picked: true)
     }
 
     // MARK: Quotes
@@ -488,10 +467,10 @@ final class StellarSwapModel {
         return Self.routes(quote, listed: listed)
     }
 
-    /// The route the screen shows and Review takes: the selected venue's, else the best.
+    /// The route the screen shows and Review takes: the best, the one that brings the most, whichever venue it is.
     var shownRoute: StellarSwapRoute? {
         let routes = self.routes
-        return routes.first { $0.venue == selection.venue } ?? routes.first(where: \.best) ?? routes.first
+        return routes.first(where: \.best) ?? routes.first
     }
 
     /// What the review sheet shows and builds, frozen when Review is tapped (nil without a quote for what is on screen,
@@ -555,7 +534,6 @@ final class StellarSwapModel {
                 result = offered.isEmpty ? nil : answer
                 resultKey = key
                 error = !matches ? Self.unanswered : offered.isEmpty ? Self.noRoute : nil
-                selection = selection.following(offered)
                 if !offered.isEmpty { wait = Self.refreshDelay(expiresAt: answer.expiresAt, now: now()) }
             } catch {
                 if Task.isCancelled { return }

@@ -182,28 +182,34 @@ final class StellarSwapTests: XCTestCase {
 
     // MARK: - Venues
 
-    func testTheChosenVenueIsTheOneBuilt() async throws {
+    /// The best route is the one shown and the one built, whichever venue it is, and a requote that finds another venue
+    /// better moves the screen and the review with it: there is no venue to pick.
+    func testTheBestVenueIsShownAndBuiltAndARequoteMovesIt() async throws {
         let source = FakeSwapSource()
-        source.quotes = [try quote([("sdex", 18_938_032, 18_748_651), ("soroswap", 18_900_000, 18_711_000)])]
+        source.quotes = [try quote([("sdex", 18_938_032, 18_748_651), ("soroswap", 18_900_000, 18_711_000)]),
+                         try quote([("soroswap", 18_990_000, 18_800_100), ("sdex", 18_938_032, 18_748_651)])]
         let model = try model(source)
         model.amountText = "10"
         await quoteOnce(model)
         XCTAssertEqual(source.quoted.map(\.amount), [100_000_000])
-        XCTAssertEqual(model.routes.map(\.venue), ["sdex", "soroswap"], "one row per venue, the best first")
-        XCTAssertEqual(model.shownRoute?.venue, "sdex", "the best is preselected")
+        XCTAssertEqual(model.routes.map(\.venue), ["sdex", "soroswap"], "every venue's route, the best first")
+        XCTAssertEqual(model.shownRoute?.venue, "sdex", "the best is the one shown")
 
-        // Review without a pick builds the best, named: never the server's choice at build time.
+        // Review builds the best, named: never the server's choice at build time.
         let best = try XCTUnwrap(model.review)
+        XCTAssertEqual(best.route.venue, "sdex")
         _ = try? await model.plan(for: best)
         XCTAssertEqual(source.built, ["sdex"])
 
-        model.pick("soroswap")
-        let picked = try XCTUnwrap(model.review)
-        XCTAssertEqual(picked.route.venue, "soroswap")
-        XCTAssertEqual(picked.route.minimum, 18_711_000, "the minimum the footer shows, which the store binds")
-        XCTAssertEqual(picked.amountIn, 100_000_000)
-        _ = try? await model.plan(for: picked)
-        XCTAssertEqual(source.built, ["sdex", "soroswap"], "the venue picked is the one built")
+        // The next quote finds Soroswap better: the screen follows it, and so does the review it opens.
+        await quoteOnce(model)
+        XCTAssertEqual(model.shownRoute?.venue, "soroswap")
+        let next = try XCTUnwrap(model.review)
+        XCTAssertEqual(next.route.venue, "soroswap")
+        XCTAssertEqual(next.route.minimum, 18_800_100, "the minimum the footer shows, which the store binds")
+        XCTAssertEqual(next.amountIn, 100_000_000)
+        _ = try? await model.plan(for: next)
+        XCTAssertEqual(source.built, ["sdex", "soroswap"], "the venue shown is the one built")
     }
 
     /// Owner bug 1a: testnet's Aquarius quoted XLM → USDC best through AQUA and USDT, tokens off the allowlist, so Review
@@ -235,42 +241,46 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(StellarSwapModel.signable(venue: "sdex", path: ["native", eurcClassic, usdcClassic], listed: pinned))
     }
 
-    /// Owner bug 8: an Aquarius route showed an impact read along another chain (64% for a direct pool's 0.85%). Aquarius
-    /// is off for swaps (decision O7): whatever a server quotes, no Aquarius route, impact or review shows, and the best
-    /// left is the one preselected and built.
-    func testAquariusIsNeverOfferedWhileItIsOff() async throws {
+    /// Aquarius is one of Swap's venues: when its route brings the most, it is the one shown, with its own price impact,
+    /// and the one built; Max keeps back what its step may cost.
+    func testAquariusIsShownAndBuiltWhenItBringsTheMost() async throws {
         let source = FakeSwapSource()
         source.quotes = [try quote([("aquarius", 32_244_608_678, 31_922_162_591), ("sdex", 31_000_000_000, 30_690_000_000),
-                                    ("soroswap", 3_000_000_000, 2_970_000_000)], impacts: ["aquarius": 6_417, "soroswap": 42],
+                                    ("soroswap", 3_000_000_000, 2_970_000_000)], impacts: ["aquarius": 85, "soroswap": 42],
                                    amountIn: 50_000_000_000)]
         let model = try model(source)
         model.amountText = "5000"
         await quoteOnce(model)
-        XCTAssertEqual(model.routes.map(\.venue), ["sdex", "soroswap"])
-        XCTAssertEqual(model.routes.map(\.best), [true, false], "the Stellar DEX is the best Swap offers")
-        XCTAssertEqual(model.routes.compactMap(\.priceImpactBps), [42], "Soroswap's own impact only, never Aquarius's 64.17%")
+        XCTAssertEqual(model.routes.map(\.venue), ["aquarius", "sdex", "soroswap"])
+        XCTAssertEqual(model.shownRoute?.venue, "aquarius")
+        XCTAssertEqual(model.shownRoute?.priceImpactBps, 85, "its own impact")
         let review = try XCTUnwrap(model.review)
+        XCTAssertEqual(review.route.minimum, 31_922_162_591)
         _ = try? await model.plan(for: review)
-        XCTAssertEqual(source.built, ["sdex"])
-        XCTAssertFalse(StellarSwapModel.venues.contains("aquarius"))
-        XCTAssertFalse(StellarSwapModel.swapStepKinds.contains("swap_aquarius"), "Max keeps back what an offered venue costs")
+        XCTAssertEqual(source.built, ["aquarius"])
+        XCTAssertEqual(StellarSwapModel.venues, ["sdex", "soroswap", "aquarius"])
+        XCTAssertEqual(StellarSwapModel.swapStepKinds, ["swap_sdex", "swap_soroswap"], "Max as it was, until it moves to estimated fees")
 
-        // An older server's answer whose only route is Aquarius's offers nothing.
+        // An older server's answer whose only route is Aquarius's offers it.
         let legacy = try decode(SwapQuote.self, """
             {"quoteId": "q", "sell": "XLM", "buy": "USDC", "amountIn": "100000000", "slippageBps": 100,
              "best": {"venue": "aquarius", "amountOut": "19000000", "path": ["\(xlmContract)", "\(usdcContract)"], "minOut": "18810000"},
              "alternatives": [], "expiresAt": "\(iso(now))"}
             """)
-        XCTAssertTrue(StellarSwapModel.routes(legacy, listed: PinnedContracts.testnet.allContracts).isEmpty)
+        XCTAssertEqual(StellarSwapModel.routes(legacy, listed: PinnedContracts.testnet.allContracts).map(\.venue), ["aquarius"])
     }
 
-    func testAPickIsKeptUntilAnAnswerDoesntQuoteIt() throws {
-        let both = StellarSwapModel.routes(try quote([("sdex", 2, 1), ("soroswap", 2, 1)]), listed: PinnedContracts.testnet.allContracts)
-        let sdexOnly = StellarSwapModel.routes(try quote([("sdex", 2, 1)]), listed: PinnedContracts.testnet.allContracts)
-        let picked = StellarVenueSelection(venue: "soroswap", picked: true)
-        XCTAssertEqual(picked.following(both), picked, "a refresh that still quotes it keeps it")
-        XCTAssertEqual(picked.following(sdexOnly), StellarVenueSelection(venue: "sdex"), "given back to the best")
-        XCTAssertEqual(StellarVenueSelection(venue: "soroswap").following(both).venue, "sdex", "not picked: it follows the best")
+    /// The screen shows the best route only, "via" its venue, with its minimum: no list of venues, no venue to pick.
+    func testThereIsNoVenueToPick() throws {
+        let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }).text
+        XCTAssertFalse(view.contains("model.pick("), "no picker")
+        XCTAssertFalse(view.contains("ForEach(model.routes)"), "no list of venues")
+        XCTAssertFalse(view.contains("Text(\"Best\")"), "no Best badge")
+        XCTAssertTrue(view.contains("Text(\"via \\(StellarSwapRoute.name(route.venue))\", tableName: \"StellarSwap\""), "where the best goes")
+        XCTAssertTrue(view.contains("if model.curveToken == nil, model.amountIn > 0, let route = model.shownRoute {"))
+        let model = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapModel.swift" }).text
+        XCTAssertFalse(model.contains("func pick("))
+        XCTAssertFalse(model.contains("StellarVenueSelection"))
     }
 
     func testTheMinimumIsTheRoutesNeverBelowTheQuoteLessSlippage() {

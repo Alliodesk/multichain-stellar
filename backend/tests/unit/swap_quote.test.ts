@@ -2,8 +2,9 @@
 // Aquarius chain runs the code of every token it goes through, so verify.ts (routeListed) and the phone's TxVerifier
 // refuse a route through a token off the allowlist, apart from the one sold and the one bought. quote() drops such a
 // route, so the best it offers is one /swap/build can build, and a route that stays on listed tokens stays offered.
-// Swap asks the Stellar DEX and Soroswap only while Aquarius is off (decision O7); the tests of Aquarius's routes turn
-// it on. Each route's price impact is read along that route's own path or chain, never another one.
+// Swap asks the Stellar DEX, Soroswap and Aquarius at once, and the best is the route that brings the most, whichever
+// venue it is; a venue that doesn't answer is left out. Each route's price impact is read along that route's own path
+// or chain, never another one.
 import { Address, Asset, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
@@ -17,7 +18,7 @@ const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts")
 
 const PASS = TESTNET.passphrase;
 const ONE = 10_000_000n;
-/** Every venue, Aquarius included, as a deployment that turns it back on asks them. */
+/** Every venue: what Swap asks. */
 const ALL: Venue[] = ["sdex", "soroswap", "aquarius"];
 const USDC = TESTNET.assets.find((a) => a.id === "USDC")!;
 /** Tokens off the allowlist that testnet's Aquarius routes XLM → USDC through (AQUA, and its issuer's own USDC and USDT). */
@@ -51,6 +52,8 @@ let aquariusChainXdr: string | null = null;
 let aquariusSmall: { below: bigint; chain: { tokens: string[]; out: string }[]; rate: bigint } | null = null;
 /** The amounts find-path was asked for. */
 const findPathAsked: bigint[] = [];
+/** Set to make find-path fail, as an API that is down does. */
+let aquariusDown = false;
 
 const addr = (c: string) => Address.fromString(c).toScVal();
 
@@ -122,6 +125,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   if (url.host === "amm-api-testnet.aqua.network" && url.pathname.endsWith("/find-path/")) {
     const body = await req.json();
     findPathAsked.push(BigInt(body.amount));
+    if (aquariusDown) return new Response("unavailable", { status: 503 });
     const small = aquariusSmall && BigInt(body.amount) < aquariusSmall.below ? aquariusSmall : null;
     const chain = small?.chain ?? aquariusChain;
     const amount = (BigInt(body.amount) * (small?.rate ?? rates.aquarius)) / ONE;
@@ -241,16 +245,47 @@ Deno.test("an amount whose thousandth rounds to nothing has no price impact", as
   assertEquals(q.routes!.map((r) => r.priceImpactBps), q.routes!.map(() => null));
 });
 
-Deno.test("Swap asks the Stellar DEX and Soroswap only: Aquarius is off (decision O7)", async () => {
-  // Aquarius would bring the most, on a chain both verifiers sign.
+Deno.test("Swap asks the Stellar DEX, Soroswap and Aquarius at once, and the best wins whichever venue it is", async () => {
   aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
-  findPathAsked.length = 0;
-  assertEquals([...SWAP_VENUES], ["sdex", "soroswap"]);
-  const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
-  assertEquals(q.routes!.map((r) => r.venue), ["soroswap", "sdex"]);
-  assertEquals([q.best.venue, ...q.alternatives.map((r) => r.venue)], ["soroswap", "sdex"]);
-  assertEquals(stored.at(-1)!.alternatives.map((r) => r.venue), ["sdex"], "the quote /swap/build redeems has no Aquarius route");
-  assertEquals(findPathAsked, [], "find-path is never asked: neither for the route nor for a price impact");
+  assertEquals([...SWAP_VENUES], ["sdex", "soroswap", "aquarius"]);
+  const before = { ...rates };
+  try {
+    for (const [winner, set] of [["aquarius", { sdex: 1_700_000n, soroswap: 1_800_000n, aquarius: 3_000_000n }],
+      ["soroswap", { sdex: 1_700_000n, soroswap: 3_100_000n, aquarius: 3_000_000n }],
+      ["sdex", { sdex: 3_200_000n, soroswap: 3_100_000n, aquarius: 3_000_000n }]] as const) {
+      Object.assign(rates, set);
+      findPathAsked.length = 0;
+      const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+      assertEquals(q.best.venue, winner, `${winner} brings the most`);
+      assertEquals(q.routes![0].venue, winner, "sent first");
+      assertEquals(q.routes!.map((r) => r.best), [true, false, false]);
+      assertEquals(new Set(q.routes!.map((r) => r.venue)), new Set(ALL), "every venue's route is kept");
+      assertEquals(stored.at(-1)!.best.venue, winner, "the quote /swap/build redeems puts it first too");
+      assertEquals(findPathAsked.length > 0, true, "find-path was asked");
+    }
+  } finally {
+    Object.assign(rates, before);
+  }
+});
+
+Deno.test("a venue that doesn't answer is left out, and the others still quote", async () => {
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  aquariusDown = true;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals(q.routes!.map((r) => r.venue), ["soroswap", "sdex"], "Aquarius's API is down");
+    assertEquals(q.best.venue, "soroswap");
+  } finally {
+    aquariusDown = false;
+  }
+  const before = { ...rates };
+  rates.soroswap = 0n;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals(q.routes!.map((r) => r.venue), ["aquarius", "sdex"], "Soroswap brings nothing");
+  } finally {
+    Object.assign(rates, before);
+  }
 });
 
 Deno.test("Aquarius's impact is read along its own chain: another chain for the small trade gives none", async () => {
