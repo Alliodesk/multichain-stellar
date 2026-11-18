@@ -491,7 +491,7 @@ final class StellarWalletTests: XCTestCase {
         XCTAssertTrue(transfer.contains("all: review.all, name: shown.code)"), "its steps' titles, the passkey prompt and the notification")
 
         let review = try String(contentsOf: walletFolder().appendingPathComponent("StellarConfirmationSheet.swift"), encoding: .utf8)
-        XCTAssertEqual(review.components(separatedBy: "Self.code(of: step, in: action)").count - 1, 2, "the Enable row and its footer")
+        XCTAssertTrue(review.contains("let rows = Self.enableRows(action.plan.steps, names: action.names)"), "the Enable rows and their footers")
     }
 
     /// The route check believes only an answer: a quote whose best route brings something is a route, `no_route` or a

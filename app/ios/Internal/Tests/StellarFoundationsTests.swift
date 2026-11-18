@@ -82,14 +82,69 @@ final class StellarFoundationsTests: XCTestCase {
         let steps = try plan([step("s1", kind: "activate", built: true, intentKind: "activate"), step("s2", kind: "trust", built: true),
                               step("s3", kind: "swap_soroswap", built: false), step("s4", kind: "activate", built: false)]).steps
         typealias Review = StellarConfirmationSheet<EmptyView>
-        // The setup enables USDC with the account; a setup not built yet says nothing it enables, and a swap enables nothing.
-        XCTAssertEqual(steps.filter(Review.enables).map(\.id), ["s1", "s2"])
-        XCTAssertEqual(steps.prefix(2).map(Review.code(of:)), ["USDC", "USDC"])
+        // The setup enables USDC with the account, as its transaction's changeTrust says; a setup not built yet says nothing
+        // it enables, and a swap enables nothing. One row per trustline: the trust step changes the same one, so USDC is
+        // said once, with one reserve line, the setup's.
+        let rows = Review.enableRows(steps, names: [:]) { $0.id == "s1" }
+        XCTAssertEqual(rows.map(\.code), ["USDC"])
+        XCTAssertEqual(rows.map(\.sponsored), [true], "the setup's")
+        XCTAssertEqual(Review.enableRows(Array(steps.dropFirst()), names: [:]) { _ in false }.map(\.code), ["USDC"], "the trust step's own")
         // Only the setup the phone checked is DyorHQ's: "DyorHQ pays this reserve." under it, the user's reserve otherwise.
         let sponsored = try fees([step("s1", kind: "activate", built: true, intentKind: "activate"), step("s2", kind: "trust", built: true)],
                                  pinned: sponsorPins())
         XCTAssertEqual(sponsored.step("s1")?.payer, .dyorHQ(.setup))
         XCTAssertEqual(sponsored.step("s2")?.payer, .user)
+    }
+
+    /// A plan step as the review reads it: the server's label (`stepKind`), and its intent and transaction when it has
+    /// them.
+    private func reviewStep(_ id: String, label: String?, intent: String? = nil, trust: [String]? = nil, ops: [String]? = nil,
+                            xdr: String? = nil) throws -> PlanStep {
+        var json: [String: Any] = ["id": id, "label": "Step \(id)", "status": xdr == nil ? "pending" : "built", "maxFee": "10000",
+                                   "feePayer": "user", "reserveDelta": 0]
+        if let label { json["stepKind"] = label }
+        if let intent {
+            var body: [String: Any] = ["kind": intent, "summary": "x", "spend": [String: String]()]
+            if let trust { body["trust"] = trust }
+            if let ops { body["ops"] = ops }
+            json["intent"] = body
+        }
+        if let xdr { json["xdr"] = xdr }
+        return try JSONDecoder().decode(PlanStep.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    func testTheReviewSaysWhatTheTransactionEnablesWhateverItsLabel() throws {
+        typealias Review = StellarConfirmationSheet<EmptyView>
+        let usdc = "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+        func codes(_ steps: [PlanStep], names: [String: String] = [:]) -> [String] {
+            Review.enableRows(steps, names: names) { _ in false }.map(\.code)
+        }
+        // A changeTrust in a step labelled as something else is still an Enable row.
+        XCTAssertEqual(codes([try reviewStep("s1", label: "payment", intent: "payment", xdr: Self.trustXDR)]), ["USDC"])
+        // A step labelled trust whose transaction changes no trustline enables nothing.
+        guard case .changeTrust(_, let limit)? = try TransactionEnvelope(base64: Self.removeTrustXDR).transaction.operations.first?.body else {
+            return XCTFail("the fixture is a changeTrust")
+        }
+        XCTAssertEqual(limit, 0)
+        let noTrust = try reviewStep("s1", label: "trust", intent: "trust", trust: [usdc], xdr: Self.removeTrustXDR)
+        XCTAssertEqual(codes([noTrust]), [], "a limit of 0 removes a trustline: nothing is enabled")
+        // Not built yet: what its intent lists, by the name the screen gave it.
+        XCTAssertEqual(codes([try reviewStep("s1", label: "swap_soroswap", intent: "swap", trust: [usdc])], names: ["USDC": "Blend USDC"]),
+                       ["Blend USDC"])
+        // An Enable step with no intent yet: one row by its label, until it is built.
+        XCTAssertEqual(Review.enableRows([try reviewStep("s9", label: "trust")], names: [:]) { _ in false }.map(\.id), ["s9"])
+        // Nothing else enables anything.
+        XCTAssertEqual(codes([try reviewStep("s1", label: "swap_soroswap", intent: "swap"), try reviewStep("s2", label: nil)]), [])
+    }
+
+    /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
+    private static var removeTrustXDR: String {
+        var bytes = [UInt8](Data(base64Encoded: trustXDR) ?? Data())
+        let most: [UInt8] = [0x7F, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]
+        if let at = (0...(bytes.count - 8)).first(where: { Array(bytes[$0..<$0 + 8]) == most }) {
+            bytes.replaceSubrange(at..<at + 8, with: [UInt8](repeating: 0, count: 8))
+        }
+        return Data(bytes).base64EncodedString()
     }
 
     // MARK: - Not enough XLM (§4.6)

@@ -238,28 +238,31 @@ struct StellarConfirmationSheet<Details: View>: View {
     // MARK: Sections
 
     /// Each asset the plan enables (a trustline), before the action, with what it holds of the account's XLM, or, for the
-    /// account's setup as the phone checked it (§4.3), that DyorHQ pays it.
+    /// account's setup as the phone checked it (§4.3), that DyorHQ pays it: one row and one reserve per trustline, read
+    /// from the transactions themselves (`enableRows`).
     @ViewBuilder private func enableSection(_ action: PreparedAction) -> some View {
-        let enables = action.plan.steps.filter(Self.enables)
-        if !enables.isEmpty {
+        let rows = Self.enableRows(action.plan.steps, names: action.names) { step in
+            if case .dyorHQ(.setup)? = action.fees.step(step.id)?.payer { return true }
+            return false
+        }
+        if !rows.isEmpty {
             let reserve = baseReserve.map { StellarFormat.units($0) }
             Section {
-                ForEach(enables) { step in
-                    let code = Self.code(of: step, in: action)
+                ForEach(rows) { row in
                     DetailRow(Text("Enable", tableName: "StellarReview", comment: "The Stellar review: a row for an asset this transaction enables (a Stellar trustline), so the account can hold it. The value is the asset's code (USDC)"),
-                              Text(verbatim: code))
+                              Text(verbatim: row.code))
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(reserve.map { Text("Enable \(code). Holds \($0) XLM while enabled.", tableName: "StellarReview", comment: "VoiceOver: the review's row for an asset this transaction enables. The first value is its code (USDC), the second an amount of XLM (0.5)") }
-                            ?? Text(verbatim: code))
+                        .accessibilityLabel(reserve.map { Text("Enable \(row.code). Holds \($0) XLM while enabled.", tableName: "StellarReview", comment: "VoiceOver: the review's row for an asset this transaction enables. The first value is its code (USDC), the second an amount of XLM (0.5)") }
+                            ?? Text(verbatim: row.code))
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(enables) { step in
+                    ForEach(rows) { row in
                         // The setup's reserve is the sponsor's, never the account's balance.
-                        if case .dyorHQ(.setup)? = action.fees.step(step.id)?.payer {
+                        if row.sponsored {
                             Paragraph(LocalizedStringResource("DyorHQ pays this reserve.", table: "StellarReview", comment: "The Stellar review on mainnet, under the asset the account's setup enables: DyorHQ pays the XLM Stellar holds for it. DyorHQ is never translated"))
                         } else if let reserve {
-                            Paragraph(LocalizedStringResource("Stellar holds \(reserve) XLM of your balance while \(Self.code(of: step, in: action)) is enabled. It's returned if you remove it.", table: "StellarReview", comment: "The Stellar review, under an asset this transaction enables: the minimum balance Stellar keeps for it. The first value is an amount of XLM (0.5), the second the asset's code (USDC)"))
+                            Paragraph(LocalizedStringResource("Stellar holds \(reserve) XLM of your balance while \(row.code) is enabled. It's returned if you remove it.", table: "StellarReview", comment: "The Stellar review, under an asset this transaction enables: the minimum balance Stellar keeps for it. The first value is an amount of XLM (0.5), the second the asset's code (USDC)"))
                         }
                     }
                 }
@@ -386,24 +389,67 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// What a step does: its fee kind, or its intent's kind.
     static func kind(of step: PlanStep) -> String? { step.stepKind ?? step.intent?.kind }
 
-    /// Whether a step enables an asset: a trust step, or the account's setup, which enables USDC with the account
-    /// (`activate`, mainnet).
-    static func enables(_ step: PlanStep) -> Bool {
-        switch kind(of: step) {
-        case "trust": true
-        case "activate": !(step.intent?.trust ?? []).isEmpty
-        default: false
+    /// What a built step's transaction itself does that the review names: the trustlines its changeTrust operations add or
+    /// keep (CODE:ISSUER, each once; a limit of 0 removes one and enables nothing), and whether it restores archived data.
+    struct Built: Equatable {
+        var trustlines: [String] = []
+        var restores = false
+    }
+
+    /// The step's transaction as the review reads it; nil for a step not built yet, and for a transaction that doesn't
+    /// read (the run never signs that one).
+    static func built(_ step: PlanStep) -> Built? {
+        guard let xdr = step.xdr, let envelope = try? TransactionEnvelope(base64: xdr) else { return nil }
+        var built = Built()
+        var seen = Set<String>()
+        for op in envelope.transaction.operations {
+            switch op.body {
+            case .changeTrust(let asset, let limit) where limit != 0:
+                if seen.insert(asset.spec).inserted { built.trustlines.append(asset.spec) }
+            case .restoreFootprint:
+                built.restores = true
+            default:
+                break
+            }
         }
+        return built
     }
 
-    /// The asset a trust step enables, as `action` names it: the name its screen gave an asset the registry doesn't list
-    /// (`PreparedAction.names`: Blend's test USDC), else its code.
-    static func code(of step: PlanStep, in action: PreparedAction) -> String {
-        let code = code(of: step)
-        return action.names[code] ?? code
+    /// One asset the review says the plan enables.
+    struct EnableRow: Identifiable, Equatable {
+        /// The trustline (CODE:ISSUER); for an Enable step with nothing to read yet, that step's id.
+        let id: String
+        let code: String
+        /// The account's setup enables it, and DyorHQ pays its reserve.
+        let sponsored: Bool
     }
 
-    /// The code of the asset a trust step enables.
+    /// What the plan enables, one row per trustline, whatever a step's label says: each a built step's transaction changes
+    /// (its changeTrust operations), else what a step's intent lists (the run holds the transaction to it), else, for an
+    /// Enable step with no intent yet, one row by its label. Named as the screen named an asset the registry doesn't list
+    /// (`names`, `PreparedAction.names`: Blend's test USDC), else by its code.
+    static func enableRows(_ steps: [PlanStep], names: [String: String], sponsored: (PlanStep) -> Bool) -> [EnableRow] {
+        var rows: [EnableRow] = []
+        var seen = Set<String>()
+        func add(_ classic: String, _ step: PlanStep) {
+            guard classic != "native", seen.insert(classic).inserted else { return }
+            let code = LiteSpendAsset.code(ofClassic: classic)
+            rows.append(EnableRow(id: classic, code: names[code] ?? code, sponsored: sponsored(step)))
+        }
+        for step in steps {
+            if let built = built(step) {
+                for classic in built.trustlines { add(classic, step) }
+            } else if let trust = step.intent?.trust, !trust.isEmpty {
+                for classic in trust { add(classic, step) }
+            } else if (step.stepKind ?? step.intent?.kind) == "trust" {
+                let code = code(of: step)
+                rows.append(EnableRow(id: step.id, code: names[code] ?? code, sponsored: sponsored(step)))
+            }
+        }
+        return rows
+    }
+
+    /// The code of the asset an Enable step with nothing to read enables, as its intent or its label names it.
     static func code(of step: PlanStep) -> String {
         if case .string(let asset)? = step.intent?.display?["asset"], !asset.isEmpty { return asset }
         if let trust = step.intent?.trust?.first {
