@@ -592,11 +592,19 @@ sell `{side, quoteOut, fees}`; *added* `baseFee`, `creatorFee` and `refund` (the
 `{uri}`. `imageUrl` must start with `<media base>uploads/<user>/`, and what was uploaded there must fit its ticket (§12;
 else 400 `bad_media`); `website` is https; `x` is `https://x.com/…` or
 `https://twitter.com/…`; `telegram` is `https://t.me/…`; each link at most 200 characters, the description at most 500.
+The name and description hold no control or invisible formatting character: controls (tab included), bidirectional
+embeddings, overrides and isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark,
+tag characters, lone surrogates, line and paragraph separators (else 400 `bad_name` for the name, 400 `bad_arg` for the
+description). A zero-width joiner inside an emoji sequence (a black cat, a technologist with a skin tone, the rainbow
+flag) is part of the emoji and kept. The description keeps its line breaks, stored as `\n` whether sent as `\n`,
+`\r\n` or `\r`. The name is composed (Unicode NFC: an `e` and a combining accent become one `é`) before its 32 UTF-8
+bytes are counted, and is stored and compared composed.
 
 **`POST /v1/launches/build`** `{action: create | buy | sell | graduate | claim, token?, quote?, name?, symbol?, uri?,
 creatorFeeBps?, amount?, minOut?}` → `PlanView`. Create: `uri` empty or one this user's metadata call returned, ticker
 of 2 to 10 ASCII letters or digits as sent (else 422 `bad_symbol`, before any other check: Soroswap reads a token's
-symbol as UTF-8), upper-cased; name at most 32 UTF-8 bytes, a reserved-looking ticker 400 `look_alike_symbol`, creator
+symbol as UTF-8), upper-cased; name at most 32 UTF-8 bytes once composed, with no control or invisible formatting
+character (400 `bad_name`, the metadata call's rule), a reserved-looking ticker 400 `look_alike_symbol`, creator
 fee 0–1000 bps. Buy and sell take `minOut` (the app's fixed 1%).
 
 **`GET /v1/economics`** *added* → `{launchpad}`, read live from the contract (cached 5 minutes); null when not

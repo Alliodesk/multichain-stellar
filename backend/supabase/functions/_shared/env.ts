@@ -316,14 +316,23 @@ export const env = {
   get mediaBucket(): string {
     return read("LITE_MEDIA_BUCKET") ?? "lite-media";
   },
+  /** The oldest app build /v1/config lets in (`minBuild`; older builds are asked to update): LITE_MIN_BUILD, a build
+   *  number written as plain digits (1 to 999999999, no sign, decimal point, exponent, leading zero or other text),
+   *  or 1 when unset. Anything else throws, naming the variable, so a typo refuses to start (checkEnv) instead of
+   *  reading as no minimum: the general count() would take "1e3" or "0x22", and Number() reads "abc" as NaN. */
   get minBuild(): number {
-    return Number(read("LITE_MIN_BUILD") ?? "1");
+    const v = read("LITE_MIN_BUILD");
+    if (v === undefined) return 1;
+    if (!/^[1-9][0-9]{0,8}$/.test(v)) throw new Error("LITE_MIN_BUILD must be a whole number (a build number, at least 1)");
+    return Number(v);
   },
 };
 
 /** The settings the functions check before serving (lite and lite-indexer, when run): a missing or unsafe one throws
- *  here, so the function refuses to start instead of failing request by request. For now the database URL: the
- *  lite_api role's, a postgres URL, over TLS off this machine (env.dbUrl). */
+ *  here, so the function refuses to start instead of failing request by request. The database URL: the lite_api
+ *  role's, a postgres URL, over TLS off this machine (env.dbUrl); and the minimum app build, a whole number
+ *  (env.minBuild). */
 export function checkEnv(): void {
   env.dbUrl;
+  env.minBuild;
 }

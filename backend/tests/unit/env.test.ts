@@ -155,9 +155,29 @@ Deno.test("isLoopbackHost: 127.0.0.1, localhost and [::1] in any case are this m
   }
 });
 
-Deno.test("the functions refuse to start on a missing LITE_DB_URL, or one that turns TLS off for a database off this machine", async () => {
+Deno.test("LITE_MIN_BUILD: a whole build number, 1 when unset; anything else refuses, naming the variable", () => {
+  withEnv({ LITE_MIN_BUILD: undefined }, () => assertEquals(env.minBuild, 1));
+  withEnv({ LITE_MIN_BUILD: "" }, () => assertEquals(env.minBuild, 1));
+  for (const [value, build] of [["34", 34], [" 34 ", 34], ["1", 1], ["999999999", 999_999_999]] as const) {
+    withEnv({ LITE_MIN_BUILD: value }, () => assertEquals(env.minBuild, build, JSON.stringify(value)));
+  }
+  // What Number() would read as NaN, a fraction, a negative, 0 or another number: each refuses instead of letting in
+  // every build, or the wrong ones.
+  const refused = ["abc", "34.5", "34.0", "-1", "+34", "0", "034", "1e3", "0x22", "Infinity", "34 build", "3 4", "1000000000", "١٢"];
+  for (const value of refused) {
+    withEnv({ LITE_MIN_BUILD: value }, () => {
+      assertThrows(() => env.minBuild, Error, "LITE_MIN_BUILD must be a whole number", JSON.stringify(value));
+    });
+  }
+});
+
+Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turns TLS off for a database off this machine, or a LITE_MIN_BUILD that isn't a whole build number", async () => {
   withEnv({ LITE_DB_URL: "postgresql://lite_api@127.0.0.1:55096/lite" }, () => checkEnv());
   withEnv({ LITE_DB_URL: HOSTED_DB }, () => checkEnv());
+  withEnv({ LITE_DB_URL: HOSTED_DB, LITE_MIN_BUILD: "34" }, () => checkEnv());
+  for (const value of ["abc", "0", "1e3", "34.5"]) {
+    withEnv({ LITE_DB_URL: HOSTED_DB, LITE_MIN_BUILD: value }, () => assertThrows(() => checkEnv(), Error, "LITE_MIN_BUILD", value));
+  }
   withEnv({ LITE_DB_URL: undefined }, () => assertThrows(() => checkEnv(), Error, "LITE_DB_URL is not set"));
   withEnv({ LITE_DB_URL: `${HOSTED_DB}?sslmode=disable` }, () => {
     const e = assertThrows(() => checkEnv(), Error, "LITE_DB_URL");

@@ -9,7 +9,9 @@
 // never shows someone else's file or one from outside our storage, and what was stored there must fit its upload
 // ticket (media.ts checkUpload: the type and size the ticket allowed, and an image's first bytes). An upload that
 // doesn't is deleted and refused, and a launch whose URI is such a picture, or one never stored before its upload URL
-// expired, isn't its creator's own. Links are https, and only to the sites they name.
+// expired, isn't its creator's own. Links are https, and only to the sites they name. Names and descriptions hold no
+// control or invisible formatting character (a description's line breaks and an emoji's joiners aside), and names are
+// composed (NFC) before their bytes are counted.
 import type { LaunchMetadataRequest, MetadataUri } from "./contract.ts";
 import { sql } from "./db.ts";
 import { bad } from "./http.ts";
@@ -33,10 +35,36 @@ const IMAGE_FILE = /^[A-Za-z0-9-]{1,64}\.(jpe?g|png|webp|gif)$/i;
 
 const enc = new TextEncoder();
 
-/** A launch's name, trimmed: 400 bad_name when it is empty or longer than 32 bytes. */
+/** Characters a name or description may not hold, since they draw nothing or change how the text around them reads:
+ *  controls (C0 and C1, tab and line breaks included), format characters (bidirectional embeddings, overrides and
+ *  isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark, tag characters), lone
+ *  surrogates, and the line and paragraph separators. A description's line breaks are taken out before the test
+ *  (hasHidden), and so is a zero-width joiner inside an emoji sequence (EMOJI_JOINER). */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
+
+/** A zero-width joiner that joins two emoji into one, as in the black cat, a technologist with a skin tone or the
+ *  rainbow flag: after a pictograph or a skin tone (with an optional emoji-style selector, U+FE0F), and before another
+ *  pictograph. A joiner anywhere else, between letters included, is refused like every other format character. */
+const EMOJI_JOINER = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\ufe0f?)\u200d(?=\p{Extended_Pictographic})/gu;
+
+/** Whether `text` holds a character HIDDEN refuses, besides an emoji sequence's joiners and, when `lineBreaks`, "\n".
+ *  The joiners are found in the text as written, before its line breaks are taken out: a joiner beside a line break
+ *  joins nothing, so it is refused even when emoji stand on both sides of the break. */
+function hasHidden(text: string, lineBreaks: boolean): boolean {
+  const t = text.replace(EMOJI_JOINER, "");
+  return HIDDEN.test(lineBreaks ? t.replace(/\n/g, "") : t);
+}
+
+/** A launch's name, trimmed and composed (Unicode NFC, so "e" and a combining accent become "é"): 400 bad_name when it
+ *  is empty, holds a control or invisible formatting character (HIDDEN; a joiner inside an emoji is fine), or is longer
+ *  than 32 bytes once composed. Create (v1 and v2) and metadata both take their name through here, so when create's
+ *  URI check (checkLaunchUri) compares the name metadata recorded with create's, the two match however the app
+ *  spelled it. */
 export function launchName(raw: unknown): string {
-  const name = typeof raw === "string" ? raw.trim() : "";
-  if (!name) throw bad("bad_name", "Name: 1–32 characters.");
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
+  if (!trimmed) throw bad("bad_name", "Name: 1–32 characters.");
+  if (hasHidden(trimmed, false)) throw bad("bad_name", "Name: no control or invisible formatting characters.");
+  const name = trimmed.normalize("NFC");
   if (enc.encode(name).length > NAME_MAX_BYTES) {
     throw bad("bad_name", "Name: at most 32 bytes. Accented letters and emoji count as more than one.");
   }
@@ -108,7 +136,12 @@ export function linksOf(raw: unknown): Links {
 export async function writeLaunchMetadata(user: string, input: Partial<LaunchMetadataRequest>): Promise<MetadataUri> {
   const name = launchName(input.name);
   const symbol = launchSymbol(input.symbol);
-  const description = optional(input.description, "description");
+  // The description keeps its line breaks, each one stored as "\n" however the app wrote it ("\r\n" or "\r"); any other
+  // control or invisible formatting character is refused (HIDDEN), before its length is counted.
+  const description = optional(input.description, "description")?.replace(/\r\n?/g, "\n") ?? null;
+  if (description !== null && hasHidden(description, true)) {
+    throw bad("bad_arg", "Description: no control or invisible formatting characters. Line breaks are fine.");
+  }
   if (description !== null && [...description].length > DESCRIPTION_MAX) throw bad("bad_arg", `Description: at most ${DESCRIPTION_MAX} characters.`);
   const image = optional(input.imageUrl, "imageUrl");
   if (image !== null && !isOwnImage(image, user)) throw bad("bad_media", "Upload the image through DyorHQ first.");

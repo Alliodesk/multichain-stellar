@@ -653,6 +653,16 @@ Deno.test("create's rules: a URI this creator's metadata wrote for this name and
   assertEquals(await refused({ symbol: "U5DC" }), [400, "look_alike_symbol"]);
   assertEquals(await refused({ symbol: "E" }), [422, "bad_symbol"]);
   assertEquals(await refused({ name: "🐱".repeat(9) }), [400, "bad_name"]);
+  assertEquals(await refused({ name: "E2E\u202eCat" }), [400, "bad_name"]);
+  // Create composes the name as metadata did (launchName): "Cafe" and a combining accent is the "Café" recorded.
+  const cafe = `${STORAGE}/storage/v1/object/public/lite-media/launches/${ME}/cafe.json`;
+  respond = (q, p) =>
+    q === "select address, name, symbol from lite.launch_metadata where uri = ?"
+      ? p[0] === uri ? [{ address: ME, name: "E2E Cat", symbol: "ECAT" }] : p[0] === cafe ? [{ address: ME, name: "Café", symbol: "ECAT" }] : []
+      : [];
+  // Past the URI check, so on to the simulation, which this test's RPC refuses; another name is refused there.
+  assertEquals(await refused({ uri: cafe, name: "Cafe\u0301" }), [422, "simulation_failed"]);
+  assertEquals(await refused({ uri: cafe, name: "Cafe" }), [400, "bad_uri"]);
   assertEquals(await refused({ creatorFeeBps: 1001 }), [400, "bad_fee"]);
   assertEquals(await refused({ quote: "BUSDC" }), [400, "bad_quote"]);
   assertEquals(await refused({ amount: "1.5" }), [400, "bad_amount"]);
@@ -795,7 +805,7 @@ Deno.test("metadata refuses a picture that isn't what its ticket said, and delet
   respond = () => [];
 });
 
-Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description", async () => {
+Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description; no control or invisible formatting characters in the name or description", async () => {
   const refused = async (input: Record<string, unknown>) => {
     const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", ...input }).catch((e) => e);
     assert(err instanceof ApiError, `${JSON.stringify(input)}: ${err}`);
@@ -811,8 +821,22 @@ Deno.test("metadata's rules: links https and to their own sites, at most 200 cha
       { x: "https://x.com" },
       { telegram: "https://telegram.me/ecat" },
       { description: "a".repeat(501) },
+      // Characters that draw nothing or change how the text around them reads: a right-to-left override, a zero-width
+      // space, a joiner between letters, a NUL, a tab, a C1 control, the line separator, a byte-order mark.
+      { description: "Buy\u202enow" },
+      { description: "a\u200bb" },
+      { description: "a\u200db" },
+      { description: "a\u0000b" },
+      { description: "a\tb" },
+      { description: "a\u0085b" },
+      { description: "a\u2028b" },
+      { description: "a\ufeffb" },
+      // A joiner beside a line break joins nothing, even with emoji on both sides of the break.
+      { description: "\ud83d\udc08\n\u200d\u2b1b" },
+      { description: "\ud83d\udc08\u200d\n\u2b1b" },
     ]
   ) assertEquals(await refused(input), [400, "bad_arg"], JSON.stringify(input));
+  for (const name of ["E2E\u202eCat", "E2E\u200bCat", "E2E\nCat"]) assertEquals(await refused({ name }), [400, "bad_name"], JSON.stringify(name));
   for (
     const imageUrl of [
       `${STORAGE}/storage/v1/object/public/lite-media/uploads/${CREATOR}/b4.png`,
@@ -832,6 +856,17 @@ Deno.test("metadata's rules: links https and to their own sites, at most 200 cha
   await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", x: "https://twitter.com/ecat", telegram: "https://t.me/ecat", website: " ", description: "" });
   assertEquals(JSON.parse(stored[0].body).links, { website: null, x: "https://twitter.com/ecat", telegram: "https://t.me/ecat" });
   assertEquals(JSON.parse(stored[0].body).description, null);
+  // A description keeps its line breaks, each stored as "\n" however the app wrote it, and an emoji's joiners.
+  stored.length = 0;
+  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", description: "Line one\r\nLine two\rLine three\n\n🐈\u200d⬛ inside" });
+  assertEquals(JSON.parse(stored[0].body).description, "Line one\nLine two\nLine three\n\n🐈\u200d⬛ inside");
+  // The name is composed (NFC) in the JSON and in the recorded row alike, the form create compares (checkLaunchUri).
+  stored.length = 0;
+  writes.length = 0;
+  await meta.writeLaunchMetadata(ME, { name: "Cafe\u0301", symbol: "ECAT" });
+  assertEquals(JSON.parse(stored[0].body).name, "Café");
+  assert(writes[0][0].startsWith("insert into lite.launch_metadata"), writes[0][0]);
+  assertEquals(writes[0][1][2], "Café");
 });
 
 Deno.test("the asset search's launches carry their image as the board's rows do (image_url, as the indexer recorded it), null without one", async () => {

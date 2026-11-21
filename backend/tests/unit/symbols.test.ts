@@ -1,7 +1,8 @@
 // Tickers that imitate another (docs/DESIGN-stellar-parity.md §6.9, §6.11, §12.5): the look-alike fold (0→O, 1/L→I,
 // 5→S, 8→B, after accents and Cyrillic and Greek capitals drawn like Latin ones are taken as those); the reserved list
 // is the network's own plus every registry code; create and metadata refuse a reserved-looking ticker with 400
-// look_alike_symbol, an invalid one with 400 bad_symbol, and a name over 32 UTF-8 bytes with 400 bad_name.
+// look_alike_symbol, an invalid one with 400 bad_symbol, and with 400 bad_name a name over 32 UTF-8 bytes (counted once
+// it is composed, NFC) or one holding a control or invisible formatting character (an emoji's joiners aside).
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv } from "../fixtures/routes/harness.ts";
 
@@ -10,6 +11,17 @@ const { foldSymbol, imitatedSymbol, imitates, reservedSymbols, symbolLooksReserv
 const { launchName, launchSymbol } = await import("../../supabase/functions/_shared/launch_metadata.ts");
 const { MAINNET, TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
+
+/** The status and code `fn` is refused with; throws when it isn't refused. */
+const code = (fn: () => unknown) => {
+  try {
+    fn();
+  } catch (err) {
+    assert(err instanceof ApiError);
+    return [err.status, err.code];
+  }
+  throw new Error("not refused");
+};
 
 Deno.test("the fold: 0→O, 1→I, L→I, 5→S, 8→B, in upper case", () => {
   assertEquals(foldSymbol("usdc"), "USDC");
@@ -64,15 +76,6 @@ Deno.test("create and metadata: tickers of 2–10 of A–Z and 0–9, refused wh
   assertEquals(launchSymbol(" ecat "), "ECAT");
   assertEquals(launchSymbol("AB"), "AB");
   assertEquals(launchSymbol("ABCDEFGHIJ"), "ABCDEFGHIJ");
-  const code = (fn: () => unknown) => {
-    try {
-      fn();
-    } catch (err) {
-      assert(err instanceof ApiError);
-      return [err.status, err.code];
-    }
-    throw new Error("not refused");
-  };
   for (const s of ["A", "ABCDEFGHIJK", "EC-AT", "ÉCAT", "", undefined, 7]) assertEquals(code(() => launchSymbol(s)), [400, "bad_symbol"], String(s));
   for (const s of ["XLM", "U5DC", "x1m", "USDC"]) assertEquals(code(() => launchSymbol(s)), [400, "look_alike_symbol"], s);
   assertEquals(launchName("  E2E Cat "), "E2E Cat");
@@ -83,4 +86,37 @@ Deno.test("create and metadata: tickers of 2–10 of A–Z and 0–9, refused wh
   assertThrows(() => launchName("🐱".repeat(9)), ApiError, "at most 32 bytes");
   assertThrows(() => launchName("   "), ApiError, "Name: 1–32 characters.");
   assertThrows(() => launchName(undefined), ApiError, "Name: 1–32 characters.");
+});
+
+Deno.test("names refuse control and invisible formatting characters, keep an emoji's joiners, and are composed (NFC) before their 32 bytes are counted", () => {
+  const hidden = [
+    "E2E\u202eCat", // a right-to-left override
+    "\u2066Cat\u2069", // a left-to-right isolate and its end
+    "Cat\u200bx", // a zero-width space
+    "Ca\u200dt", // a zero-width joiner between letters
+    "Ca\u200ct", // a zero-width non-joiner
+    "Cat\u0007", // a control (bell)
+    "Cat\tx",
+    "Cat\nx", // a name is one line
+    "Cat\u0085x", // a C1 control (next line)
+    "Cat\u2028x", // the line separator
+    "Cat\u2029x", // the paragraph separator
+    "C\ufeffat", // a byte-order mark inside the name
+    "Cat\u00adx", // a soft hyphen
+    "C\ud800at", // a lone surrogate
+    "a\u200d🐈", // a joiner before an emoji, but after a letter
+    "🐈\u200da", // a joiner after an emoji, but before a letter
+    "🐈\u200d\u200d⬛", // two joiners in a row
+  ];
+  for (const s of hidden) assertEquals(code(() => launchName(s)), [400, "bad_name"], JSON.stringify(s));
+  assertThrows(() => launchName("E2E\u202eCat"), ApiError, "Name: no control or invisible formatting characters.");
+  // A joiner inside an emoji sequence is part of the emoji: a black cat, a technologist with a skin tone, a rainbow flag.
+  for (const s of ["🐈\u200d⬛ Cat", "👩🏽\u200d💻", "🏳\ufe0f\u200d🌈 Pride"]) assert(launchName(s) === s, JSON.stringify(s));
+  // Composed: an "e" and a combining accent are stored as one "é", so 16 of them are 32 bytes (48 as typed).
+  assert(launchName("Cafe\u0301") === "Café");
+  assert(launchName("e\u0301".repeat(16)) === "é".repeat(16));
+  // Composing can lengthen text too (U+0958 composes to two characters): the 32 bytes are counted after it. Five fit
+  // (30 bytes composed), six don't (36 composed, 18 as typed).
+  assert(launchName("\u0958".repeat(5)) === "\u0915\u093c".repeat(5));
+  assertThrows(() => launchName("\u0958".repeat(6)), ApiError, "at most 32 bytes");
 });

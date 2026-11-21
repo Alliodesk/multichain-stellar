@@ -1445,12 +1445,16 @@ and a send to an account without the asset's trustline (`recipient_missing`, `re
 - `imageUrl` must start with `<base>uploads/<user>/`.
 - `website` must be https; `x` must be `https://x.com/…` or `https://twitter.com/…`; `telegram` must be `https://t.me/…`.
 - Each link is at most 200 characters, and the description at most 500.
+- The name and description hold no control or invisible formatting character (400 `bad_name` for the name, 400
+  `bad_arg` for the description), except a zero-width joiner inside an emoji sequence. The description keeps its line
+  breaks, stored as `\n`. The name is composed (NFC) before its 32 UTF-8 bytes are counted, and stored composed.
 - It writes `lite.launch_metadata` and the JSON `{name, symbol, description, image, links}`.
 
 **`POST /v1/launches/build`** (create):
 - `uri` must be empty, or a `launch_metadata.uri` created by the same user;
 - the ticker must match `^[A-Z0-9]{2,10}$`;
-- the name is at most 32 UTF-8 bytes;
+- the name is at most 32 UTF-8 bytes once composed (NFC), with no control or invisible formatting character (400
+  `bad_name`, the metadata call's rule);
 - 400 `look_alike_symbol` when `symbolLooksReserved` matches. It folds 0→O, 1/L→I, 5→S and 8→B, then compares
   against `reservedSymbols` and the registry codes.
 
@@ -1703,6 +1707,7 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_INDEXER_ALLOW_RESET` | — |
 | `LITE_MOMENT_LINK_BASE` | — |
 | `LITE_LOCAL_STORAGE_DIR`, `LITE_PUBLIC_BASE` | Local stack only; refused on mainnet. |
+| `LITE_MIN_BUILD` | The oldest app build `/v1/config` lets in (`minBuild`): a whole build number from 1 to 999999999, written as plain digits; 1 when unset. Anything else (a sign, a decimal point, an exponent, 0, other text) refuses to start. |
 | `LITE_JWT_TTL_S`, `LITE_REFRESH_TTL_S` (WP-02b) | QA overrides of the access-token (default 3600) and refresh-token (default 2592000) lifetimes, so the "no prompt after expiry" checks run in minutes. Testnet only, at least 60 and 120 s; ignored with a warning on mainnet. `local-stack.sh --short-sessions` writes 120 / 600. |
 
 Numeric pairs are testnet / mainnet. `networkByName` throws on any name other than `testnet` or `mainnet`.

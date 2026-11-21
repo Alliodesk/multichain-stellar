@@ -205,7 +205,8 @@ export async function handle(
 
 if (import.meta.main) {
   // Refuses to start on a missing or unsafe setting (env.ts checkEnv): without the lite_api role's connection, rather
-  // than reaching the database another way, or with one that turns TLS off for a database off this machine.
+  // than reaching the database another way, or with one that turns TLS off for a database off this machine; or with a
+  // LITE_MIN_BUILD that isn't a whole build number.
   checkEnv();
   // Wrapped, so the server's second argument (its connection info) never reaches `run`.
   Deno.serve((req) => handle(req));
