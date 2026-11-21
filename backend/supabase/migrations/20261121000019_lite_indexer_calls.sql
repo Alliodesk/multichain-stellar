@@ -28,13 +28,9 @@ do $$ begin
 end $$;
 grant select, insert, update, delete on lite.indexer_calls to lite_api;
 
--- The RLS-and-policy loop of 20261013000004: RLS on every lite table, and lite_api's one policy on each.
-do $$
-declare t record;
-begin
-  for t in select tablename from pg_tables where schemaname = 'lite' loop
-    execute format('alter table lite.%I enable row level security', t.tablename);
-    execute format('drop policy if exists lite_api_all on lite.%I', t.tablename);
-    execute format('create policy lite_api_all on lite.%I for all to lite_api using (true) with check (true)', t.tablename);
-  end loop;
-end $$;
+-- RLS and lite_api's one policy, as 20261013000004's loop gives every lite table, on this file's new table only. Every
+-- other lite table has them from the migration that made it, and altering it here would take its strongest lock until
+-- this file commits, holding up the running API's statements on all of them.
+alter table lite.indexer_calls enable row level security;
+drop policy if exists lite_api_all on lite.indexer_calls;
+create policy lite_api_all on lite.indexer_calls for all to lite_api using (true) with check (true);
