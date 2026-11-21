@@ -319,6 +319,8 @@ export interface Limits {
 export interface LiteConfig {
   network: NetworkName;
   passphrase: string;
+  /** The network's keyless public RPC, the one the app pins; never the API's own (STELLAR_RPC_URL). Empty where the
+   *  network has none yet. */
   rpcUrl: string;
   horizonUrl: string;
   activation: "friendbot" | "sponsored";

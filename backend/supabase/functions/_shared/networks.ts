@@ -250,8 +250,11 @@ export interface Limits {
 export interface NetworkConfig {
   name: NetworkName;
   passphrase: string;
+  /** The API's own RPC: this one, or STELLAR_RPC_URL when that is set (env.network), which can be a provider's URL
+   *  carrying its key. Never published. */
   rpcUrl: string;
-  /** The keyless RPC the app is pinned to (gen-pinned.ts); config's rpcUrl never replaces it on the phone (§5.5). */
+  /** The keyless public RPC the app is pinned to (gen-pinned.ts), and what /v1/config answers as rpcUrl (empty while
+   *  it is null); config's rpcUrl never replaces it on the phone (§5.5). */
   phoneRpcUrl: string | null;
   horizonUrl: string;
   friendbotUrl: string | null;
@@ -413,8 +416,8 @@ const MAINNET_USDC = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75";
 export const MAINNET: NetworkConfig = {
   name: "mainnet",
   passphrase: "Public Global Stellar Network ; September 2015",
-  rpcUrl: "", // a provider URL, set with STELLAR_RPC_URL
-  phoneRpcUrl: null, // a keyless public endpoint, chosen with the mainnet program
+  rpcUrl: "", // a provider URL, set with STELLAR_RPC_URL: https, with no user name or password
+  phoneRpcUrl: null, // a keyless public endpoint, chosen with the mainnet program; until then /v1/config answers ""
   horizonUrl: "https://horizon.stellar.org",
   friendbotUrl: null,
   explorer: "https://stellar.expert/explorer/public",

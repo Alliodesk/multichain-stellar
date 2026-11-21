@@ -1,5 +1,6 @@
 // GET /v1/config: the network, its contracts and policy, and what the app pins against them (public; §6.2). Where the
-// app's own pins overlap (fee caps, RPC, media base, explorer), the pins win.
+// app's own pins overlap (fee caps, RPC, media base, explorer), the pins win. Its rpcUrl is the network's keyless
+// public RPC, the one the app pins, never the API's own STELLAR_RPC_URL, which can carry a provider's key.
 import { sql } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
 import { json, PUBLIC_CACHE, Router } from "../../_shared/http.ts";
@@ -15,7 +16,10 @@ export function register(router: Router): void {
     return json({
       network: net.name,
       passphrase: net.passphrase,
-      rpcUrl: net.rpcUrl,
+      // The network's keyless public RPC (networks.ts phoneRpcUrl), the one the app pins: never net.rpcUrl, which is
+      // STELLAR_RPC_URL when that is set. Empty where the network has none yet (mainnet), so the app, which decodes a
+      // string, still reads it.
+      rpcUrl: net.phoneRpcUrl ?? "",
       horizonUrl: net.horizonUrl,
       activation: net.activation,
       sponsor: sponsor().publicKey(),

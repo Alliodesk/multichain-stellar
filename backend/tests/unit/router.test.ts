@@ -4,7 +4,8 @@
 //   config, fees, market data, economics, Earn's markets and history, the local media stand-in) skip the session
 //   check; viewer routes pass it without an Authorization header (the public view, rate-limited per IP) and are checked
 //   as a session when one is sent, so a bad or expired token gets 401; every other route needs the JWT;
-// - GET /v1/config serves every field of docs/DESIGN-stellar-parity.md §6.2;
+// - GET /v1/config serves every field of docs/DESIGN-stellar-parity.md §6.2, its rpcUrl the network's keyless public RPC
+//   and never the API's own STELLAR_RPC_URL;
 // - routes answer as they did before they moved from lite/index.ts into lite/routes/: the answers recorded then are
 //   in backend/tests/fixtures/routes/<name>.json, and every request must get the same status, headers and body bytes
 //   (config, which grew on purpose, keeps every recorded field).
@@ -503,6 +504,27 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(c.inviteRequired, false);
     // On unless the owner's LITE_PRIVY_WALLETS says off.
     assertEquals(c.privyWallets, true);
+  });
+
+  Deno.test("GET /v1/config answers the network's keyless RPC, never STELLAR_RPC_URL", async () => {
+    // The API's own RPC, a provider's URL with its key in the path: valid on both networks, and never published.
+    const key = "KEY0123456789abcdef";
+    Deno.env.set("STELLAR_RPC_URL", `https://rpc.provider.example/v1/${key}`);
+    try {
+      const testnet = await handle(request("GET /v1/config", "/v1/config", null));
+      const testnetText = await testnet.text();
+      assertEquals([testnet.status, JSON.parse(testnetText).rpcUrl], [200, "https://soroban-testnet.stellar.org"]);
+      assert(!testnetText.includes(key) && !testnetText.includes("rpc.provider"), "testnet's config never carries the API's RPC");
+      // Mainnet has no keyless public RPC yet: an empty string, which the app still decodes as one.
+      Deno.env.set("LITE_NETWORK", "mainnet");
+      const mainnet = await handle(request("GET /v1/config", "/v1/config", null));
+      const mainnetText = await mainnet.text();
+      assertEquals([mainnet.status, JSON.parse(mainnetText).network, JSON.parse(mainnetText).rpcUrl], [200, "mainnet", ""]);
+      assert(!mainnetText.includes(key) && !mainnetText.includes("rpc.provider"), "mainnet's config never carries the API's RPC");
+    } finally {
+      Deno.env.delete("STELLAR_RPC_URL");
+      Deno.env.set("LITE_NETWORK", "testnet");
+    }
   });
 
   Deno.test("GET /v1/config: privyWallets follows LITE_PRIVY_WALLETS, the owner's switch", async () => {

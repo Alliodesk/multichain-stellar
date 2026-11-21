@@ -15,8 +15,8 @@ function required(name: string): string {
 /** This machine's names: 127.0.0.1, localhost and [::1], in any case. */
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-/** True when `hostname` (a URL's, as `new URL` gives it) is this machine: a local stack's Postgres, a test's stand-in.
- *  Any other name, an empty one included, is off this machine. */
+/** True when `hostname` (a URL's, as `new URL` gives it) is this machine: a local stack's Postgres or RPC, a test's
+ *  stand-in. Any other name, an empty one included, is off this machine. */
 export function isLoopbackHost(hostname: string): boolean {
   return LOOPBACK.has(hostname.toLowerCase());
 }
@@ -65,6 +65,28 @@ function databaseUrl(): string {
 
 function networkName(): string {
   return read("LITE_NETWORK") ?? "testnet";
+}
+
+/** STELLAR_RPC_URL checked, or undefined when it is unset: the API's own RPC in place of the network's, often a
+ *  provider's, whose key can sit in its path or as a user name and password. It must parse as a URL and be https, since
+ *  every request to it (and any key in it) would otherwise cross the network in the clear: plain http only for a
+ *  testnet RPC on this machine (isLoopbackHost: a local stack's, a test's stand-in). Off testnet it carries no user
+ *  name or password. No message includes the value, which can hold the provider's key. It is the API's alone:
+ *  /v1/config answers the network's keyless public RPC (phoneRpcUrl), never this one. */
+function rpcOverride(): string | undefined {
+  const value = read("STELLAR_RPC_URL");
+  if (value === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("STELLAR_RPC_URL is not a URL");
+  }
+  const testnet = networkName() === "testnet";
+  const localHttp = url.protocol === "http:" && testnet && isLoopbackHost(url.hostname);
+  if (url.protocol !== "https:" && !localHttp) throw new Error("STELLAR_RPC_URL must be https (http only for a testnet RPC on this machine)");
+  if (!testnet && (url.username !== "" || url.password !== "")) throw new Error("STELLAR_RPC_URL must carry no user name or password off testnet");
+  return value;
 }
 
 /** A whole number from `name`, or the network's default. */
@@ -118,7 +140,9 @@ function lifetime(name: string, fallback: number, min: number): number {
 /** Lazy, so importing a module never needs secrets that its code path doesn't use (tests, scripts). */
 export const env = {
   /** LITE_NETWORK (default testnet; any other name throws), with LITE_DEPLOYMENT's contracts, LITE_ACTIVATION and
-   *  STELLAR_RPC_URL applied. */
+   *  STELLAR_RPC_URL applied. A STELLAR_RPC_URL that isn't a URL, isn't https (plain http is taken only for a testnet
+   *  RPC on this machine) or, off testnet, carries a user name or password throws, naming the variable but never its
+   *  value (rpcOverride), so the functions refuse to start (checkEnv). */
   get network(): NetworkConfig {
     const base = networkByName(networkName());
     const net = { ...withDeployment(base, this.deployment), activation: activation() };
@@ -137,7 +161,7 @@ export const env = {
       const mainnet = networkByName("mainnet").feePolicy;
       net.feePolicy = { ...net.feePolicy, userCaps: mainnet.userCaps, planMaxFee: mainnet.planMaxFee };
     }
-    const rpc = read("STELLAR_RPC_URL");
+    const rpc = rpcOverride();
     return rpc ? { ...net, rpcUrl: rpc } : net;
   },
   /** The contracts' deployment (deployments/index.ts): the network's own, or testnet-qa. */
@@ -330,9 +354,11 @@ export const env = {
 
 /** The settings the functions check before serving (lite and lite-indexer, when run): a missing or unsafe one throws
  *  here, so the function refuses to start instead of failing request by request. The database URL: the lite_api
- *  role's, a postgres URL, over TLS off this machine (env.dbUrl); and the minimum app build, a whole number
- *  (env.minBuild). */
+ *  role's, a postgres URL, over TLS off this machine (env.dbUrl); the network and its RPC: a known LITE_NETWORK and
+ *  deployment, and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this machine, with no user
+ *  name or password off testnet (env.network); and the minimum app build, a whole number (env.minBuild). */
 export function checkEnv(): void {
   env.dbUrl;
+  env.network;
   env.minBuild;
 }

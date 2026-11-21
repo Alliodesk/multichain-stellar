@@ -251,7 +251,8 @@ media base, the RPC and explorer links).
 | Field | Type | Notes |
 |---|---|---|
 | `network` | `testnet \| mainnet` | |
-| `passphrase`, `rpcUrl`, `horizonUrl` | string | The phone never uses `rpcUrl` for checks (its RPC is pinned). |
+| `passphrase`, `horizonUrl` | string | |
+| `rpcUrl` | string | The network's keyless public RPC, the one the app pins; never the API's own `STELLAR_RPC_URL`, which can carry a provider's key. Empty where the network has none yet (mainnet). The phone never uses it for checks (its RPC is pinned). |
 | `activation` | `friendbot \| sponsored` | `sponsored` on every network: DyorHQ sets an account up with 0 XLM, once. A testnet stack may still ask for `friendbot` (`LITE_ACTIVATION`). |
 | `sponsor` | G… | Checked against the pinned sponsor. |
 | `assets[]` | `AssetInfo` | `{id, code, name, decimals, contract, classic, note?}`, plus *added* `priceRef` (`XLM`/`USDC`; BUSDC is valued as USDC), `logo` (a bundled logo key or null) and `listed` (false for BUSDC). |

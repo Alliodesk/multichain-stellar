@@ -155,6 +155,52 @@ Deno.test("isLoopbackHost: 127.0.0.1, localhost and [::1] in any case are this m
   }
 });
 
+/** A made-up provider key in an RPC URL, which a refusal must never print. */
+const RPC_KEY = "KEY0123456789";
+
+Deno.test("STELLAR_RPC_URL: https; http only for a testnet RPC on this machine; no user name or password off testnet; never echoed", () => {
+  const taken = (network: string, url: string) =>
+    withEnv({ LITE_NETWORK: network, STELLAR_RPC_URL: url }, () => assert(env.network.rpcUrl === url, `${network} takes it`));
+  const refused = (network: string, url: string, why: string) =>
+    withEnv({ LITE_NETWORK: network, STELLAR_RPC_URL: url }, () => {
+      const e = assertThrows(() => env.network, Error, why);
+      assert(e.message.startsWith("STELLAR_RPC_URL "), "the refusal names the variable");
+      assert(!e.message.includes(RPC_KEY) && !e.message.includes("rpc.provider"), "the refusal names no part of the URL");
+    });
+  // Unset, the network's own.
+  withEnv({ LITE_NETWORK: "testnet", STELLAR_RPC_URL: undefined }, () => assertEquals(env.network.rpcUrl, TESTNET.rpcUrl));
+  // Testnet: any https URL, a key in its path or as a user name and password included; plain http to this machine.
+  const testnetTaken = [
+    `https://rpc.provider.example/v1/${RPC_KEY}`,
+    `https://user:${RPC_KEY}@rpc.provider.example/`,
+    "http://127.0.0.1:8000/rpc",
+    "http://localhost:8000/soroban/rpc",
+    "http://LocalHost:8000/rpc",
+    "http://[::1]:8000/rpc",
+  ];
+  for (const url of testnetTaken) taken("testnet", url);
+  // Plain http anywhere else, a name that only starts like this machine's included, and any other scheme, to this
+  // machine as well: only http is let through for a local RPC, since the SDK would refuse anything else on every call.
+  const notHttps = [
+    `http://rpc.provider.example/${RPC_KEY}`,
+    "http://localhost.rpc.provider.example:8000/rpc",
+    "http://127.0.0.2:8000/rpc",
+    "ftp://rpc.provider.example/",
+    `ws://rpc.provider.example/${RPC_KEY}`,
+    "ws://127.0.0.1:8000/rpc",
+    "ftp://localhost/",
+  ];
+  for (const url of notHttps) refused("testnet", url, "STELLAR_RPC_URL must be https (http only for a testnet RPC on this machine)");
+  // No scheme, and a host that doesn't parse.
+  for (const url of [`rpc.provider.example/${RPC_KEY}`, `https://user:${RPC_KEY}@[zz/v2`]) refused("testnet", url, "STELLAR_RPC_URL is not a URL");
+  // Mainnet: https, a key in its path included; plain http refused even to this machine; no user name or password.
+  taken("mainnet", `https://rpc.provider.example/v1/${RPC_KEY}`);
+  for (const url of ["http://127.0.0.1:8000/rpc", `http://rpc.provider.example/${RPC_KEY}`]) refused("mainnet", url, "STELLAR_RPC_URL must be https");
+  for (const url of [`https://user:${RPC_KEY}@rpc.provider.example/`, `https://:${RPC_KEY}@rpc.provider.example/`, `https://${RPC_KEY}@rpc.provider.example/`]) {
+    refused("mainnet", url, "STELLAR_RPC_URL must carry no user name or password off testnet");
+  }
+});
+
 Deno.test("LITE_MIN_BUILD: a whole build number, 1 when unset; anything else refuses, naming the variable", () => {
   withEnv({ LITE_MIN_BUILD: undefined }, () => assertEquals(env.minBuild, 1));
   withEnv({ LITE_MIN_BUILD: "" }, () => assertEquals(env.minBuild, 1));
@@ -171,10 +217,29 @@ Deno.test("LITE_MIN_BUILD: a whole build number, 1 when unset; anything else ref
   }
 });
 
-Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turns TLS off for a database off this machine, or a LITE_MIN_BUILD that isn't a whole build number", async () => {
+Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turns TLS off for a database off this machine, an unknown network, an unsafe STELLAR_RPC_URL, or a LITE_MIN_BUILD that isn't a whole build number", async () => {
   withEnv({ LITE_DB_URL: "postgresql://lite_api@127.0.0.1:55096/lite" }, () => checkEnv());
   withEnv({ LITE_DB_URL: HOSTED_DB }, () => checkEnv());
   withEnv({ LITE_DB_URL: HOSTED_DB, LITE_MIN_BUILD: "34" }, () => checkEnv());
+  withEnv({ LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: `https://rpc.provider.example/v1/${RPC_KEY}` }, () => checkEnv());
+  withEnv({ LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: "http://127.0.0.1:8000/rpc" }, () => checkEnv());
+  withEnv({ LITE_NETWORK: "mainnet", LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: `https://rpc.provider.example/v1/${RPC_KEY}` }, () => checkEnv());
+  // The network and its RPC: an unknown name, an RPC reached in the clear, and off testnet one with a user name and
+  // password, each refused, the URL never quoted.
+  withEnv({ LITE_NETWORK: "devnet", LITE_DB_URL: HOSTED_DB }, () => assertThrows(() => checkEnv(), Error, 'Unknown network "devnet"'));
+  const unsafeRpc = [
+    { LITE_NETWORK: "testnet", STELLAR_RPC_URL: `http://rpc.provider.example/${RPC_KEY}` },
+    { LITE_NETWORK: "testnet", STELLAR_RPC_URL: "ws://127.0.0.1:8000/rpc" },
+    { LITE_NETWORK: "testnet", STELLAR_RPC_URL: `https://user:${RPC_KEY}@[zz/v2` },
+    { LITE_NETWORK: "mainnet", STELLAR_RPC_URL: "http://127.0.0.1:8000/rpc" },
+    { LITE_NETWORK: "mainnet", STELLAR_RPC_URL: `https://user:${RPC_KEY}@rpc.provider.example/` },
+  ];
+  for (const vars of unsafeRpc) {
+    withEnv({ ...vars, LITE_DB_URL: HOSTED_DB }, () => {
+      const e = assertThrows(() => checkEnv(), Error, "STELLAR_RPC_URL", `${vars.LITE_NETWORK}: refused`);
+      assert(!e.message.includes(RPC_KEY) && !e.message.includes("rpc.provider"), "the refusal names no part of the URL");
+    });
+  }
   for (const value of ["abc", "0", "1e3", "34.5"]) {
     withEnv({ LITE_DB_URL: HOSTED_DB, LITE_MIN_BUILD: value }, () => assertThrows(() => checkEnv(), Error, "LITE_MIN_BUILD", value));
   }
@@ -410,7 +475,7 @@ Deno.test("fee policy (§4.2): testnet has no user fee ceilings; mainnet's are t
 
 const { fakeSql } = await import("../fixtures/routes/harness.ts");
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { rpcServer } = await import("../../supabase/functions/_shared/stellar.ts");
+const { rpcAllowsHttp, rpcServer } = await import("../../supabase/functions/_shared/stellar.ts");
 const { deploymentKey } = await import("../../supabase/functions/lite-indexer/jobs/main_events.ts");
 const { indexGenerations, V1_CURSOR, V2_CURSOR, v2Key } = await import("../../supabase/functions/lite-indexer/v2_events.ts");
 const { resetAllowed } = await import("../../supabase/functions/lite-indexer/jobs/reset.ts");
@@ -437,6 +502,29 @@ function rpcAt(latest: number): void {
   server.getLatestLedger = () => Promise.resolve({ id: "l", protocolVersion: 23, sequence: latest });
   server.getEvents = () => Promise.resolve({ events: [], latestLedger: latest, cursor: "" });
 }
+
+Deno.test("rpcAllowsHttp: plain http only to an RPC on this machine; never to another host, never for a URL that doesn't parse", async () => {
+  for (const url of ["http://127.0.0.1:8000/rpc", "http://localhost:8000/rpc", "http://LocalHost:8000/rpc", "http://[::1]:8000/rpc"]) {
+    assert(rpcAllowsHttp(url), url);
+  }
+  const elsewhere = [
+    "http://rpc.provider.example/",
+    "http://localhost.rpc.provider.example/",
+    "http://127.0.0.2:8000/rpc",
+    // https needs no allowance; neither does anything that isn't http.
+    "https://rpc.provider.example/",
+    "https://127.0.0.1:8000/rpc",
+    "not a url",
+    "",
+  ];
+  for (const url of elsewhere) assert(!rpcAllowsHttp(url), url);
+  // The API's RPC client and Blend's (Earn) both take their allowance from it.
+  for (const file of ["stellar.ts", "earn.ts"]) {
+    const text = await Deno.readTextFile(new URL(`../../supabase/functions/_shared/${file}`, import.meta.url));
+    assert(text.includes("allowHttp: rpcAllowsHttp(net.rpcUrl)"), `${file} asks rpcAllowsHttp`);
+    assert(!text.includes('startsWith("http://")'), `${file} never allows http by the scheme alone`);
+  }
+});
 
 /** The main_events job (indexGenerations) with these rows in lite.indexer_cursors, on a database with contracts v2's
  *  tables, and RPC at `latest`; the queries it sent. */

@@ -20,7 +20,7 @@ import { ApiError, bad, errorText } from "./http.ts";
 import { AssetInfo, assetById, NetworkConfig } from "./networks.ts";
 import { createPlan, PlanView, registerBuilder } from "./plans.ts";
 import { referencePrices, usdOf } from "./refprices.ts";
-import { fromStroops, invoke, requireAccount, sv } from "./stellar.ts";
+import { fromStroops, invoke, requireAccount, rpcAllowsHttp, sv } from "./stellar.ts";
 import { Intent } from "./verify.ts";
 
 /** Blend RequestType (pool v2). */
@@ -98,7 +98,7 @@ async function loadPool(id: string, maxAgeMs: number): Promise<PoolV2> {
   const hit = loaded.get(id);
   if (hit && Date.now() - hit.at < maxAgeMs) return hit.pool;
   const net = env.network;
-  const network = { rpc: net.rpcUrl, passphrase: net.passphrase, opts: { allowHttp: net.rpcUrl.startsWith("http://") } };
+  const network = { rpc: net.rpcUrl, passphrase: net.passphrase, opts: { allowHttp: rpcAllowsHttp(net.rpcUrl) } };
   let meta = metadata.get(id);
   if (!meta || Date.now() - meta.at >= METADATA_MAX_AGE_MS) {
     meta = { at: Date.now(), meta: await fromRpc(() => PoolMetadata.load(network, id)) };

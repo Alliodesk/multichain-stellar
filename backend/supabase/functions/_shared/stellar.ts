@@ -24,15 +24,28 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "./db.ts";
-import { env } from "./env.ts";
+import { env, isLoopbackHost } from "./env.ts";
 import { ApiError, errorText } from "./http.ts";
 import { NetworkConfig } from "./networks.ts";
 
 let rpcClient: rpc.Server | null = null;
 let horizonClient: Horizon.Server | null = null;
 
+/** Whether the RPC client may speak plain http to `url`: only to an RPC on this machine (isLoopbackHost: a local
+ *  stack's, a test's stand-in), never to one elsewhere, whose requests and any key in its URL would cross the network
+ *  in the clear. A URL that doesn't parse is never allowed http. The SDK's client then refuses any http URL itself, so
+ *  an RPC off this machine is reached over https or not at all. Used by the API's RPC client and Blend's (earn.ts). */
+export function rpcAllowsHttp(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" && isLoopbackHost(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function rpcServer(net: NetworkConfig = env.network): rpc.Server {
-  if (!rpcClient) rpcClient = new rpc.Server(net.rpcUrl, { allowHttp: net.rpcUrl.startsWith("http://") });
+  if (!rpcClient) rpcClient = new rpc.Server(net.rpcUrl, { allowHttp: rpcAllowsHttp(net.rpcUrl) });
   return rpcClient;
 }
 

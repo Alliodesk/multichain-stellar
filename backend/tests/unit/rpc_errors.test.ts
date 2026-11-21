@@ -9,9 +9,8 @@ import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
-// A malformed keyed URL: the RPC client's error then quotes it (a closed port would say only "fetch failed").
-Deno.env.set("STELLAR_RPC_URL", "http://user:FAKEKEY0123456789@[zz/v2");
-const { prepare, newTx } = await import("../../supabase/functions/_shared/stellar.ts");
+const { prepare, newTx, rpcServer } = await import("../../supabase/functions/_shared/stellar.ts");
+const { env } = await import("../../supabase/functions/_shared/env.ts");
 const { ApiError, errorResponse, errorText, redactDeep, redactUrls } = await import("../../supabase/functions/_shared/http.ts");
 
 /** Runs `fn` with console.warn captured. */
@@ -45,6 +44,11 @@ const KEYED = "https://user:FAKEKEY0123456789@rpc.example/v1/FAKEKEY0123456789";
 const DB_DOWN = "connect ECONNREFUSED (postgres://lite_api:not-a-password@db.example.test:5432/postgres)";
 /** Text that must never be in a log line or a stored result. */
 const SECRETS = ["FAKEKEY", "rpc.example", "not-a-password", "db.example.test", "GFAKEPARAM", "lite.testers"];
+
+// The API's RPC client, made here at a keyed provider's URL: the first client made is the one every later call uses.
+// STELLAR_RPC_URL stays unset: the environment checks it before any client is made (env.network), so a value it
+// refuses never reaches the client.
+rpcServer({ ...env.network, rpcUrl: KEYED });
 
 /** errorResponse's answer to `err`, and what it logged; every logged argument must be text. */
 async function unhandled(err: unknown): Promise<{ status: number; code: string; logged: string[] }> {
@@ -250,13 +254,22 @@ function balanced(text: string, open: number): string {
 Deno.test("rpc_unavailable: the client never sees the RPC client's text; the log has it with the URL stripped", async () => {
   const source = new Account(Keypair.random().publicKey(), "0");
   const tx = newTx(source, 30).addOperation(new Contract("CA3D5KRYM6CB7OWQ6TWYRR3Z4T7GNZLKERYNZGGA5SOAOPIFY6YQGAXE").call("x")).build();
+  // The RPC's request fails as a failed fetch can, quoting the URL it was sent to: the provider's, key and all. (A
+  // closed port would say only "fetch failed".)
+  const fetchWas = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request) =>
+    Promise.reject(new TypeError(`error sending request for url (${input instanceof Request ? input.url : String(input)})`))) as typeof fetch;
   let caught: unknown;
   try {
     await prepare(tx);
   } catch (err) {
     caught = err;
+  } finally {
+    globalThis.fetch = fetchWas;
   }
   assert(caught instanceof ApiError, `expected ApiError, got ${caught}`);
+  // The RPC client's own text quotes the keyed URL, so what follows checks something: it stays on the server.
+  assert(String((caught.detail as { raw?: unknown } | undefined)?.raw).includes("FAKEKEY"), "the RPC client's text quotes the keyed URL");
   let text = "";
   const logged = await warnings(async () => {
     text = await errorResponse(caught).text();
@@ -281,6 +294,16 @@ Deno.test("simulation_failed keeps its raw contract error, which the phone reads
   const err = new ApiError(422, "simulation_failed", "The contract refused this (code 8).", { raw: "HostError: Error(Contract, #8)" });
   const body = await errorResponse(err).json();
   assertEquals(body.error.detail, { raw: "HostError: Error(Contract, #8)" });
+});
+
+Deno.test("a STELLAR_RPC_URL that doesn't parse is refused before any RPC client is made, and the refusal never quotes it", () => {
+  Deno.env.set("STELLAR_RPC_URL", "http://user:FAKEKEY0123456789@[zz/v2");
+  try {
+    const e = assertThrows(() => env.network, Error, "STELLAR_RPC_URL is not a URL");
+    assertNoSecret(e.message);
+  } finally {
+    Deno.env.delete("STELLAR_RPC_URL");
+  }
 });
 
 Deno.test("redactUrls strips every URL, credentials and all", () => {
