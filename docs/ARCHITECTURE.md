@@ -279,6 +279,12 @@ is reached as its URL says; a URL listing several hosts counts as off this machi
 runs that open a pool of their own do the same, and `new-testnet-secrets.ts --db-role` writes the URL with
 `sslmode=require`.
 
+Errors are logged without URLs, and never with a database error's statement or parameters. An unhandled error is
+logged as one line, its stack with every URL but its frames' own replaced by `<url>`, never as the error object;
+warnings name only the error's message, URLs replaced; and the indexer's job results have every URL replaced before
+they are stored in `lite.job_runs` or answered to the cron call, whose answers pg_net keeps
+(docs/DESIGN-stellar-parity.md §6.1).
+
 ### 5.1 Database schema (`lite` schema)
 
 | Table | Purpose | Key columns |

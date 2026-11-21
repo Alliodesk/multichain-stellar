@@ -8,7 +8,7 @@ import type postgres from "postgres";
 import type { AuthResult } from "./contract.ts";
 import { sql, tableExists } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError, bad, forbidden, unauthorized } from "./http.ts";
+import { ApiError, bad, errorText, forbidden, unauthorized } from "./http.ts";
 
 const enc = new TextEncoder();
 const NONCE_TTL_MS = 5 * 60_000;
@@ -227,7 +227,7 @@ async function dropExpired(): Promise<void> {
       delete from lite.auth_refresh
        where id in (select id from lite.auth_refresh where expires_at < now() - interval '7 days' limit 500)`;
   } catch (err) {
-    console.warn("auth_refresh: cleanup failed", String((err as Error).message ?? err).slice(0, 120));
+    console.warn("auth_refresh: cleanup failed", errorText(err, 120));
   }
 }
 

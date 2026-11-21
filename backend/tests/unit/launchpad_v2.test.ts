@@ -1430,8 +1430,52 @@ Deno.test("plans.ts hands out no v2 step its verifier refuses: 500 self_check_fa
     return { ...built, intent: { ...built.intent, spend: { [XLM]: "1" } } };
   });
   reset((w) => (w.pending = [1n, 1n]));
-  const err = await rejects(() => createPlan(ME, "launch_claim_rewards", [{ label: "claim", spec: { kind: "launch_v2_test_spends", token: TOKEN } }]));
+  // Logged as one line of text (errorText): the step's kind and the verifier's error, never the error object.
+  const errors: unknown[][] = [];
+  const error = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args);
+  let err!: InstanceType<typeof ApiError>;
+  try {
+    err = await rejects(() => createPlan(ME, "launch_claim_rewards", [{ label: "claim", spec: { kind: "launch_v2_test_spends", token: TOKEN } }]));
+  } finally {
+    console.error = error;
+  }
   assertEquals([err.status, err.code, (err.detail as { reason: string }).reason], [500, "self_check_failed", "a claim must not spend anything"]);
+  assertEquals(errors.length, 1);
+  assert(errors[0].every((a) => typeof a === "string"), `only text is logged: ${Deno.inspect(errors[0])}`);
+  assertEquals(errors[0].slice(0, 2), ["self-check failed", "launch_v2_test_spends"]);
+  assert((errors[0][2] as string).startsWith("Error: a claim must not spend anything"), String(errors[0][2]));
+});
+
+Deno.test("a step whose check throws something other than the verifier's refusal is 500 self_check_failed, its reason the message with URLs stripped", async () => {
+  // An intent whose memo can't be read: only the verifier reads it, and what it throws is a plain Error that quotes a
+  // keyed URL. The phone is answered its message alone (no kind, no URL); the log has one line of text.
+  registerBuilder("launch_v2_test_unreadable", async (user, spec) => {
+    const built = await v2.launchClaimRewardsStepV2(user, { ...spec, kind: v2.LAUNCH_V2_STEPS.claim_rewards });
+    const intent = { ...built.intent };
+    Object.defineProperty(intent, "memo", {
+      get() {
+        throw new Error("lookup https://user:FAKEKEY0123456789@rpc.example/v1 failed");
+      },
+    });
+    return { ...built, intent };
+  });
+  reset((w) => (w.pending = [1n, 1n]));
+  const errors: unknown[][] = [];
+  const error = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args);
+  let err!: InstanceType<typeof ApiError>;
+  try {
+    err = await rejects(() => createPlan(ME, "launch_claim_rewards", [{ label: "claim", spec: { kind: "launch_v2_test_unreadable", token: TOKEN } }]));
+  } finally {
+    console.error = error;
+  }
+  assertEquals([err.status, err.code, (err.detail as { reason: string }).reason], [500, "self_check_failed", "lookup <url> failed"]);
+  assertEquals(errors.length, 1);
+  assert(errors[0].every((a) => typeof a === "string"), `only text is logged: ${Deno.inspect(errors[0])}`);
+  assertEquals(errors[0].slice(0, 2), ["self-check failed", "launch_v2_test_unreadable"]);
+  assert((errors[0][2] as string).startsWith("Error: lookup <url> failed"), String(errors[0][2]));
+  assert(!Deno.inspect([err.detail, errors]).includes("FAKEKEY"), "the key is neither answered nor logged");
 });
 
 Deno.test("every step kind has its builder, and plans name v2's kinds apart from v1's", () => {

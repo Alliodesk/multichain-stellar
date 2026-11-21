@@ -34,7 +34,7 @@ import type {
 import { num, sql } from "./db.ts";
 import { QUOTES } from "./economics.ts";
 import { env } from "./env.ts";
-import { ApiError, bad, notFound } from "./http.ts";
+import { ApiError, bad, errorText, notFound } from "./http.ts";
 import { checkLaunchUri, launchName, launchSymbol, linksOf } from "./launch_metadata.ts";
 import { assetById, AssetInfo, NetworkConfig, PriceRef } from "./networks.ts";
 import { Builder, createPlan, PlanView, registerBuilder } from "./plans.ts";
@@ -1081,7 +1081,7 @@ export async function launchMarketRows(now: number = Date.now()): Promise<Record
     marketCache = { at: now, rows: out };
     return out;
   } catch (err) {
-    console.warn("launchMarketRows: launches left out of the markets", String((err as Error).message ?? err).slice(0, 200));
+    console.warn("launchMarketRows: launches left out of the markets", errorText(err, 200));
     return [];
   }
 }
@@ -1115,7 +1115,7 @@ export async function launchHistory(token: string, range: "day" | "week" | "mont
        order by b.bucket`;
     return points.flatMap((p) => (known(p.price) && known(p.quote_usd) ? [{ t: iso(p.bucket)!, usd: usdPrice(Number(num(p.price)) * Number(num(p.quote_usd))) }] : []));
   } catch (err) {
-    console.warn("launchHistory: no points", String((err as Error).message ?? err).slice(0, 200));
+    console.warn("launchHistory: no points", errorText(err, 200));
     return [];
   }
 }
@@ -1139,7 +1139,7 @@ export async function launchSearch(q: string): Promise<Record<string, unknown>[]
       ...imitates(String(r.symbol), r.look_alike === true), phase: phaseOf(r), creator: String(r.creator), generation: generationOf(r),
     }));
   } catch (err) {
-    console.warn("launchSearch: none found", String((err as Error).message ?? err).slice(0, 200));
+    console.warn("launchSearch: none found", errorText(err, 200));
     return [];
   }
 }

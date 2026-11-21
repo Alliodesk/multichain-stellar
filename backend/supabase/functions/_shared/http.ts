@@ -27,11 +27,14 @@ export function json(body: unknown, status = 200, headers: Record<string, string
   });
 }
 
+/** The answer to a request that failed. An error that isn't an ApiError is logged as one line, its stack with the URLs
+ *  stripped (errorText), never as the error object: a database driver's error carries the statement and its
+ *  parameters, an HTTP client's its request (URL, headers), and logging the object would print them. */
 export function errorResponse(err: unknown): Response {
   if (err instanceof ApiError) {
     return json({ error: { code: err.code, message: err.message, detail: clientDetail(err) } }, err.status);
   }
-  console.error("unhandled", err);
+  console.error("unhandled", errorText(err, 500, true));
   return json({ error: { code: "internal", message: "Something went wrong on our side. Try again." } }, 500);
 }
 
@@ -48,9 +51,63 @@ function clientDetail(err: ApiError): unknown {
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
-/** `text` with every URL in it replaced by "<url>", so a keyed RPC or provider URL never reaches a log line. */
-export function redactUrls(text: string): string {
-  return text.replace(/[a-z][a-z0-9+.-]*:\/\/[^\s'"`<>]*/gi, "<url>");
+/** A URL as redactUrls finds it: a scheme of at most 32 characters, "://", and everything up to a space, a quote or an
+ *  angle bracket. The scheme's bound keeps the cost of a long text in proportion to its length: an unbounded scheme
+ *  would, from each of its letters, run to the end of a long run of letters with no "://" after it and back, so a
+ *  100,000-letter message would take seconds. When more than 32 letters run straight into "://", the ones before the
+ *  last 32 stay; the URL itself, and the key or password in it, is still replaced. */
+const URL_TEXT = /[a-z][a-z0-9+.-]{0,31}:\/\/[^\s'"`<>]*/gi;
+
+/** `text` with every URL in it replaced by "<url>", so a keyed RPC or provider URL, or a database URL with its
+ *  password, never reaches a log line. With `keepFileUrls`, a `file:` URL (a stack frame's module) stays as it is, so a
+ *  stack keeps saying where it was thrown; any other URL written inside it, a second `file:` one included, is still
+ *  replaced, in one pass over the file URL's text, so the cost stays in proportion to the text's length. */
+export function redactUrls(text: string, opts: { keepFileUrls?: boolean } = {}): string {
+  return text.replace(URL_TEXT, (url) => {
+    if (opts.keepFileUrls && /^file:/i.test(url)) return url.slice(0, 5) + url.slice(5).replace(URL_TEXT, "<url>");
+    return "<url>";
+  });
+}
+
+/** How much of an error's text errorText reads at most, so describing a very long message (a database error quoting
+ *  the value it refused, a URL parser quoting its input) costs no more than describing one of this length. */
+const ERROR_TEXT_READ = 4_000;
+
+/** What a log line or a job's result says about `err`: its message (or, with `stack`, its stack, which starts with the
+ *  error's kind and message), or the text of anything thrown that isn't an error; URLs replaced (redactUrls, stack
+ *  frames' file URLs kept), at most `max` characters, and never more than the first ERROR_TEXT_READ characters of the
+ *  text. Nothing else of the error is read: a database driver's error carries the statement, its parameters and the
+ *  row it names, an HTTP client's its request's URL and headers, and none of that is ever written; a database error's
+ *  message can still quote the one value the database refused. A value that can't even be turned into text gives a
+ *  fixed phrase, so describing an error never throws. Text without a URL in it comes out as it went in. */
+export function errorText(err: unknown, max = 200, stack = false): string {
+  let text: string;
+  try {
+    const e = err as { stack?: unknown; message?: unknown } | null | undefined;
+    if (stack && typeof e?.stack === "string") text = e.stack;
+    else if (typeof e?.message === "string") text = e.message;
+    else text = String(err);
+  } catch {
+    text = "an error that can't be described";
+  }
+  // Cut before the URLs are replaced, and again after. A URL the first cut runs through keeps its start, so it is still
+  // found and replaced, key and all (cut before its "://", only part of its scheme is left); the second cut counts what
+  // is left once each URL is "<url>".
+  return redactUrls(text.slice(0, ERROR_TEXT_READ), { keepFileUrls: stack }).slice(0, max);
+}
+
+/** `value` with every string in it, at any depth of arrays and plain objects, passed through redactUrls; everything
+ *  else stays as it is. For results that are stored or answered as JSON (the indexer's job results): redacting the
+ *  JSON text instead could cut a URL's closing escaped quote and leave text that no longer parses. */
+export function redactDeep(value: unknown): unknown {
+  if (typeof value === "string") return redactUrls(value);
+  if (Array.isArray(value)) return value.map(redactDeep);
+  if (value !== null && typeof value === "object") {
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactDeep(v)]));
+  }
+  return value;
 }
 
 /** Sign-in's routes (lite/routes/auth.ts) read a body that isn't a JSON object as one with no fields, so their 400 names

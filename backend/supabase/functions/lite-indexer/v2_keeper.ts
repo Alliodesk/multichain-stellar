@@ -33,6 +33,7 @@ import { sql, tableExists } from "../_shared/db.ts";
 import type { VenueKindV2 } from "../_shared/deployments/index.ts";
 import { env } from "../_shared/env.ts";
 import { keeperBid } from "../_shared/fees.ts";
+import { errorText } from "../_shared/http.ts";
 import type { NetworkConfig } from "../_shared/networks.ts";
 import {
   Account,
@@ -140,7 +141,7 @@ export function rpcChain(net: NetworkConfig = env.network): Chain {
       try {
         r = await rpcServer().simulateTransaction(tx);
       } catch (err) {
-        return { ok: false, error: String((err as Error).message ?? err).slice(0, 300), code: null };
+        return { ok: false, error: errorText(err, 300), code: null };
       }
       if (rpc.Api.isSimulationError(r)) return { ok: false, error: r.error.slice(0, 600), code: contractCode(r.error) };
       if (rpc.Api.isSimulationRestore(r)) {
@@ -208,7 +209,7 @@ async function logSent(hash: string, job: KeeperJobV2, keeperId: string, maxFee:
     await sql()`insert into lite.keeper_log (hash, job, keeper, max_fee, detail)
                 values (${hash}, ${job}, ${keeperId}, ${maxFee}, ${sql().json(detail as any)}) on conflict (hash) do nothing`;
   } catch (err) {
-    console.warn("keeper_log: not recorded", job, hash, String((err as Error).message ?? err).slice(0, 120));
+    console.warn("keeper_log: not recorded", job, hash, errorText(err, 120));
   }
 }
 
@@ -461,7 +462,7 @@ async function eachRow<T>(rows: T[], timeLeft: () => boolean, label: (row: T) =>
     try {
       await job(row);
     } catch (err) {
-      console.warn(`keeper: ${label(row)}:`, String((err as Error).message ?? err).slice(0, 200));
+      console.warn(`keeper: ${label(row)}:`, errorText(err, 200));
     }
   }
 }

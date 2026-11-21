@@ -12,7 +12,7 @@ import "../_shared/launchpad.ts";
 import "../_shared/disperse.ts";
 import { sql } from "../_shared/db.ts";
 import { checkEnv, env } from "../_shared/env.ts";
-import { amountArg, ApiError, bad, clientIp, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, readJson, Router } from "../_shared/http.ts";
+import { amountArg, ApiError, bad, clientIp, errorText, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, readJson, Router } from "../_shared/http.ts";
 import {
   buildLaunchV2,
   LAUNCH_V2_BUILDERS,
@@ -162,7 +162,7 @@ async function recordedFailure(read: () => Promise<Record<string, unknown>[]>): 
     const [row] = await read();
     return row && row.fail_origin !== null && row.fail_code !== null ? { origin: Number(row.fail_origin), code: Number(row.fail_code) } : null;
   } catch (err) {
-    console.warn("recorded graduation failure unavailable:", String((err as Error).message ?? err).slice(0, 200));
+    console.warn("recorded graduation failure unavailable:", errorText(err, 200));
     return null;
   }
 }
@@ -246,12 +246,15 @@ for (const spec of Object.keys(SHARED_ROUTES)) {
   if (!router.specs.includes(spec)) throw new Error(`${spec}: a shared route no module registers`);
 }
 
-/** The API's request handler. Running this file serves it; tests import it. */
+/** The API's request handler. Running this file serves it; tests import it. The router answers every request itself,
+ *  a refusal included; anything that still escapes it is answered 500 here and logged as one line, its stack with the
+ *  URLs stripped (errorText), never as the error object, whose own fields can hold a statement's parameters or a
+ *  request's URL. */
 export function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return Promise.resolve(new Response(null, { status: 204 }));
   return router.handle(req).catch((err) => {
     if (err instanceof ApiError) return json({ error: { code: err.code, message: err.message } }, err.status);
-    console.error(err);
+    console.error("unhandled", errorText(err, 500, true));
     return json({ error: { code: "internal", message: "Something went wrong on our side." } }, 500);
   });
 }

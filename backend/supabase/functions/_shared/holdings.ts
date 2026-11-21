@@ -25,7 +25,7 @@ import { directory } from "./directory.ts";
 import { positions } from "./earn.ts";
 import { env } from "./env.ts";
 import { baseReserve, positionOf as xlmPositionOf } from "./fees.ts";
-import { ApiError } from "./http.ts";
+import { ApiError, errorText } from "./http.ts";
 import { Fill, launchRowOf, positionOf, PriceContext, scaled, unitsText } from "./launchpad.ts";
 import { AssetInfo, assetById, NetworkConfig, PriceRef } from "./networks.ts";
 import { pricingOf, referencePrices, RefPrice, REFS, usdOf } from "./refprices.ts";
@@ -229,7 +229,7 @@ async function part<T>(name: string, read: () => Promise<T>, empty: T): Promise<
   try {
     return { ok: true, value: await read() };
   } catch (err) {
-    console.warn(`holdings: the ${name} part couldn't be read`, String((err as Error)?.message ?? err).slice(0, 200));
+    console.warn(`holdings: the ${name} part couldn't be read`, errorText(err, 200));
     return { ok: false, value: empty };
   }
 }

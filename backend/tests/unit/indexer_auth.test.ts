@@ -11,7 +11,7 @@ import { fakeSql, setTestEnv } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { firstCall, handle } = await import("../../supabase/functions/lite-indexer/index.ts");
+const { firstCall, handle, runJobs } = await import("../../supabase/functions/lite-indexer/index.ts");
 const { CRON_AT_HEADER, CRON_MAX_AGE_S, CRON_MAX_AHEAD_S, CRON_SIGNATURE_HEADER, cronHeaders, cronSignature, verifyCronCall } = await import(
   "../../supabase/functions/_shared/cron.ts"
 );
@@ -199,6 +199,50 @@ Deno.test("before migration 19 the window alone applies; a database that can't r
   }
   assertEquals(warnings.length, 2);
   assert(warnings.every((w) => !w.includes("not-a-password") && w.includes("<url>")), "the log line keeps no connection URL");
+});
+
+Deno.test("the jobs' results are answered with every URL stripped; a run that throws is 500, logged as one line of text", async () => {
+  // pg_net keeps every answer in net._http_response, so the answer never quotes an RPC's, a provider's or the
+  // database's URL, a key or password in it, whichever job wrote it.
+  callsDb();
+  const keyed = "https://user:FAKEKEY0123456789@rpc.example/v1";
+  const keyedError = () => Object.assign(new Error(`error sending request for url (${keyed})`), { config: { url: keyed } });
+  const call = async (at: number, run: () => Promise<Record<string, unknown>>) => {
+    const req = new Request("http://indexer.test/lite-indexer", { method: "POST", headers: await cronHeaders(SECRET, at), body: "{}" });
+    return await withEnvAsync({ LITE_CRON_SECRET: SECRET }, () => handle(req, run, () => at));
+  };
+  const jobs = () =>
+    runJobs([
+      { name: "watch", run: () => Promise.reject(keyedError()) },
+      { name: "refprices", run: () => Promise.resolve({ errors: [`quotes: ${keyed}`], n: 2n }) },
+      { name: "graduate", run: () => Promise.resolve({ v2: { error: `${keyed} failed` } }) },
+    ], () => NOW);
+  const warn = console.warn;
+  const error = console.error;
+  const errors: unknown[][] = [];
+  console.warn = () => {};
+  console.error = (...args: unknown[]) => void errors.push(args);
+  let answered: Response;
+  let failed: Response;
+  try {
+    answered = await call(NOW, jobs);
+    failed = await call(NOW + 60_000, () => Promise.reject(keyedError()));
+  } finally {
+    console.warn = warn;
+    console.error = error;
+  }
+  const text = await answered.text();
+  assertEquals([answered.status, JSON.parse(text)], [200, {
+    watch: { error: "error sending request for url (<url>" },
+    refprices: { errors: ["quotes: <url>"], n: "2" },
+    graduate: { v2: { error: "<url> failed" } },
+    ms: 0,
+  }]);
+  assertEquals([failed.status, await failed.json()], [500, { error: "internal" }]);
+  assertEquals(errors.length, 1);
+  assert(errors[0].every((a) => typeof a === "string"), `only text is logged: ${Deno.inspect(errors[0])}`);
+  assert((errors[0][1] as string).startsWith("Error: error sending request for url (<url>"), String(errors[0][1]));
+  for (const leak of ["FAKEKEY", "rpc.example"]) assert(!text.includes(leak) && !Deno.inspect(errors).includes(leak), leak);
 });
 
 Deno.test("the signature is HMAC-SHA256 of 'lite-indexer:' and the moment in lowercase hex, as the cron job's SQL makes it", async () => {

@@ -875,6 +875,27 @@ Deno.test("an account's setup reserves its sponsorship first, and releases it wh
   assertEquals(saved[0].status, "failed");
 });
 
+Deno.test("a step that fails before it is sent is stored as failed with its error's message, URLs stripped", async () => {
+  // The plan, its steps' errors included, is answered to the phone: a database or RPC error's URL never is.
+  const user = Keypair.random();
+  const tx = setupTx(user.publicKey());
+  const planId = crypto.randomUUID();
+  const seen = planDb(planId, builtStep(tx, SETUP_INTENT, { stepKind: "activate", feePayer: "sponsor", sponsorReason: "setup" }), (q) => {
+    if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) {
+      throw new Error("connect ECONNREFUSED (postgres://lite_api:not-a-password@db.example.test:5432/postgres)");
+    }
+    return null;
+  });
+  rpc = (method) => {
+    throw new Error(`unexpected RPC ${method}`);
+  };
+  tx.sign(user);
+  await assertRejects(() => submitStep(user.publicKey(), planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.2"), Error, "ECONNREFUSED");
+  const saved = seen.filter((s) => s.q.startsWith("update lite.plans set steps")).at(-1)!.ps[0] as { status: string; error?: string }[];
+  assertEquals([saved[0].status, saved[0].error], ["failed", "connect ECONNREFUSED (<url>"]);
+  assertEquals(seen.some((s) => s.q.startsWith("insert into lite.tx_log")), false);
+});
+
 Deno.test("a sponsorship DyorHQ can't give is refused before anything is sent: 429 sponsor_limit", async () => {
   const user = Keypair.random();
   const tx = setupTx(user.publicKey());

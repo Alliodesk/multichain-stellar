@@ -6,7 +6,7 @@
 import type { Fees, FirstFunding, StarterSwapReason, StepKind, XlmPosition } from "./contract.ts";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError } from "./http.ts";
+import { ApiError, errorText } from "./http.ts";
 import { FeePolicy, feeClassOfKind } from "./networks.ts";
 import { ClassicAccount, fromStroops, horizon, rpcServer } from "./stellar.ts";
 
@@ -87,7 +87,7 @@ export async function inclusionFee(kind: "classic" | "soroban"): Promise<bigint>
       if (classic === null || soroban === null) throw new Error("getFeeStats gave no p90");
       stats = { at: now, classic, soroban };
     } catch (err) {
-      console.warn("fees: getFeeStats failed, keeping the last bids", String((err as Error)?.message ?? err).slice(0, 120));
+      console.warn("fees: getFeeStats failed, keeping the last bids", errorText(err, 120));
       if (!stats) throw new ApiError(502, "rpc_unavailable", "Stellar's network isn't answering right now. Nothing was sent. Try again in a minute.");
     }
   }
@@ -120,7 +120,7 @@ export async function ledgerFees(): Promise<{ baseReserve: bigint; baseFee: bigi
       const l = page.records[0];
       ledger = { at: now, baseReserve: BigInt(l.base_reserve_in_stroops), baseFee: BigInt(l.base_fee_in_stroops) };
     } catch (err) {
-      console.warn("fees: the latest ledger couldn't be read", String((err as Error)?.message ?? err).slice(0, 120));
+      console.warn("fees: the latest ledger couldn't be read", errorText(err, 120));
       if (!ledger) return { ...PROTOCOL_FEES };
     }
   }
@@ -173,7 +173,7 @@ export async function feeEstimates(): Promise<FeeEstimates> {
        group by step_kind`;
     value = estimatesFrom(rows.map((r) => ({ stepKind: String(r.step_kind), p90: BigInt(String(r.p90)), latest: new Date(r.latest as Date) })), maxFee);
   } catch (err) {
-    console.warn("fees: no fee history, estimating with the defaults", String((err as Error)?.message ?? err).slice(0, 120));
+    console.warn("fees: no fee history, estimating with the defaults", errorText(err, 120));
     return estimatesFrom([], maxFee);
   }
   estimated = { at: now, value };

@@ -16,7 +16,7 @@ import { accountView, needsTrustline } from "./account.ts";
 import type { EarnHistory, EarnMarket, EarnMarkets, EarnPosition, View } from "./contract.ts";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError, bad } from "./http.ts";
+import { ApiError, bad, errorText } from "./http.ts";
 import { AssetInfo, assetById, NetworkConfig } from "./networks.ts";
 import { createPlan, PlanView, registerBuilder } from "./plans.ts";
 import { referencePrices, usdOf } from "./refprices.ts";
@@ -394,7 +394,7 @@ export interface SnapshotResult {
   errors?: string[];
 }
 
-const message = (err: unknown) => String((err as Error)?.message ?? err).slice(0, 160);
+const message = (err: unknown) => errorText(err, 160);
 
 /** The earn job (lite-indexer, every 10 minutes): every market's rates, read now, into lite.earn_snapshots; snapshots
  *  older than SNAPSHOT_KEEP_MS go. A pool that can't be read, or a reserve whose figures aren't numbers, is named in the

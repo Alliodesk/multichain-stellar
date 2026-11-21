@@ -138,7 +138,8 @@ export async function housekeeping(now: () => number = Date.now): Promise<Housek
     }
   }
   // Every sweep failed (the database out of reach, most likely): the run fails with the first sweep's error as reported
-  // above, its URLs redacted, since runJobs records the message in lite.job_runs and answers it to the cron as it is.
+  // above, its URLs redacted; runJobs records the message in lite.job_runs and answers it to the cron, stripping URLs
+  // again (errorText).
   if (failed === names.length) throw new Error((out[names[0]] as { error: string }).error);
   return { ...(out as { [name in SweepName]: SweepResult }), ...(more.length ? { more } : {}) };
 }

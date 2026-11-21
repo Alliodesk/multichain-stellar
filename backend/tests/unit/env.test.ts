@@ -585,6 +585,35 @@ Deno.test("indexer with lite.job_runs: each run is recorded; a periodic job wait
   assertEquals(inserted.map(([job, , , ok, result]) => [job, ok, result]), [["ok", true, { n: "2" }], ["fails", false, { error: "RPC down" }], ["q", true, "q"]]);
 });
 
+Deno.test("the indexer records and answers each job's error, and every text a job returns, with its URLs stripped", async () => {
+  // A job's error, or text it returns (the keeper's simulations, the reference prices' providers), can quote an RPC's,
+  // a provider's or the database's URL, key or password included; lite.job_runs and the cron call's answer never keep one.
+  const keyed = "https://user:FAKEKEY0123456789@rpc.example/v1";
+  const inserted = jobRunsDb(true);
+  const out = await quiet(() =>
+    runJobs([
+      { name: "rpc", run: () => Promise.reject(Object.assign(new Error(`error sending request for url (${keyed})`), { config: { url: keyed } })) },
+      { name: "db", run: () => Promise.reject(new Error("connect ECONNREFUSED (postgres://lite_api:not-a-password@db.example.test:5432/postgres)")) },
+      { name: "parts", run: () => Promise.resolve({ v2: { error: `${keyed} failed` }, errors: [`quotes: ${keyed}`], n: 2n }) },
+      { name: "plain", run: () => Promise.reject(new Error("RPC down")) },
+    ], clock().now)
+  );
+  // The errors runJobs answers: each one's message, URLs stripped; one without a URL as it was.
+  assertEquals([out.rpc, out.db, out.plain], [
+    { error: "error sending request for url (<url>" },
+    { error: "connect ECONNREFUSED (<url>" },
+    { error: "RPC down" },
+  ]);
+  assertEquals(inserted.map(([job, , , ok, result]) => [job, ok, result]), [
+    ["rpc", false, { error: "error sending request for url (<url>" }],
+    ["db", false, { error: "connect ECONNREFUSED (<url>" }],
+    ["parts", true, { v2: { error: "<url> failed" }, errors: ["quotes: <url>"], n: "2" }],
+    ["plain", false, { error: "RPC down" }],
+  ]);
+  const stored = Deno.inspect(inserted, { depth: 10 });
+  for (const leak of ["FAKEKEY", "rpc.example", "not-a-password", "db.example.test"]) assert(!stored.includes(leak), `${leak} is not recorded`);
+});
+
 Deno.test("LITE_PRIVY_WALLETS: on by default on testnet, off on mainnet; anything but on or off reads as off, with one warning", () => {
   const warn = console.warn;
   const warnings: string[] = [];

@@ -22,6 +22,7 @@
 import type { rpc } from "@stellar/stellar-sdk";
 import { sql } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
+import { errorText } from "../../_shared/http.ts";
 import { ratio, SOROSWAP_POOL_FEE_BPS } from "../../_shared/launchpad.ts";
 import { mediaBase } from "../../_shared/media.ts";
 import { NetworkConfig } from "../../_shared/networks.ts";
@@ -476,7 +477,7 @@ export async function watchContracts(): Promise<WatchReport | { skipped: string 
     } catch (err) {
       failed++;
       lastError = err;
-      console.warn(`watch: group ${g.id} not read this run`, String((err as Error).message ?? err).slice(0, 200));
+      console.warn(`watch: group ${g.id} not read this run`, errorText(err, 200));
     }
   }
   if (failed > 0 && failed === tried) throw lastError;

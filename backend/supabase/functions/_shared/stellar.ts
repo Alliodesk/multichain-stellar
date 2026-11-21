@@ -25,7 +25,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError } from "./http.ts";
+import { ApiError, errorText } from "./http.ts";
 import { NetworkConfig } from "./networks.ts";
 
 let rpcClient: rpc.Server | null = null;
@@ -629,7 +629,7 @@ export async function keeperSend(job: KeeperJob, tx: Transaction, detail: Record
                   values (${hash}, ${job}, ${k.publicKey()}, ${tx.fee}, ${sql().json(detail as any)}) on conflict (hash) do nothing`;
     }
   } catch (err) {
-    console.warn("keeper_log: not recorded", job, hash, String((err as Error).message ?? err).slice(0, 120));
+    console.warn("keeper_log: not recorded", job, hash, errorText(err, 120));
   }
   return hash;
 }

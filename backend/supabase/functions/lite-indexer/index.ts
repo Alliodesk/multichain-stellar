@@ -15,7 +15,7 @@ import "../_shared/node_globals.ts";
 import { verifyCronCall } from "../_shared/cron.ts";
 import { sql, tableExists } from "../_shared/db.ts";
 import { checkEnv, env } from "../_shared/env.ts";
-import { json, redactUrls } from "../_shared/http.ts";
+import { errorText, json, redactDeep, redactUrls } from "../_shared/http.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
 import { housekeeping } from "./jobs/housekeeping.ts";
@@ -32,8 +32,8 @@ import { keeperV2, keeperV2Fees } from "./v2_keeper.ts";
 
 const MINUTE = 60_000;
 
-/** Runs `parts` in order, each whatever the others do, and answers each one's result or error by name. Throws only
- *  when every part failed, so the run is recorded as failed then. */
+/** Runs `parts` in order, each whatever the others do, and answers each one's result or error by name (its message, URLs
+ *  stripped: errorText). Throws only when every part failed, so the run is recorded as failed then. */
 export async function inTurn(parts: Record<string, () => Promise<unknown>>): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const errors: unknown[] = [];
@@ -42,7 +42,7 @@ export async function inTurn(parts: Record<string, () => Promise<unknown>>): Pro
       out[name] = await run();
     } catch (err) {
       errors.push(err);
-      out[name] = { error: String((err as Error).message ?? err).slice(0, 200) };
+      out[name] = { error: errorText(err, 200) };
     }
   }
   if (errors.length === Object.keys(parts).length && errors.length > 0) throw errors[0];
@@ -88,7 +88,7 @@ export const BUDGET_MS = 45_000;
 export const LATE_MS = 40_000;
 
 /** Runs every job that is due, in order, but the keeper's while LITE_KEEPER=off. Answers each job's result (or its
- *  error, or why it was skipped) by name. */
+ *  error's message, URLs stripped: errorText; or why it was skipped) by name. */
 export async function runJobs(jobs: Job[] = JOBS, now: () => number = Date.now): Promise<Record<string, unknown>> {
   const started = now();
   const out: Record<string, unknown> = {};
@@ -113,7 +113,7 @@ export async function runJobs(jobs: Job[] = JOBS, now: () => number = Date.now):
       result = await job.run();
     } catch (err) {
       ok = false;
-      result = { error: String((err as Error).message ?? err).slice(0, 200) };
+      result = { error: errorText(err, 200) };
     }
     out[job.name] = result;
     if (recording) await recordRun(job.name, at, now() - at, ok, result);
@@ -138,14 +138,24 @@ async function due(job: Job, every: number, recording: boolean, now: number): Pr
   return now % every < MINUTE;
 }
 
-/** One row per run, into lite.job_runs (job text, started_at timestamptz, ms integer, ok boolean, result jsonb). A
- *  run that can't be recorded is logged; the next job still runs. */
+/** A job's result as it is stored in lite.job_runs and answered to the cron call: its JSON (bigints as decimal
+ *  strings), every URL in its strings replaced by "<url>" (redactDeep). A job's own text can quote a URL, an RPC's key or
+ *  the database's password in it, and both places are readable beyond this function: pg_net keeps the answers in
+ *  net._http_response, and the project's logs and tables are shared. */
+export function publicResult(result: unknown): unknown {
+  const text = JSON.stringify(result ?? null, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+  return redactDeep(JSON.parse(text ?? "null"));
+}
+
+/** One row per run, into lite.job_runs (job text, started_at timestamptz, ms integer, ok boolean, result jsonb), its
+ *  result as publicResult gives it. A run that can't be recorded (its result included, should it not be JSON) is
+ *  logged; the next job still runs. */
 async function recordRun(job: string, startedAt: number, ms: number, ok: boolean, result: unknown): Promise<void> {
-  const value = JSON.parse(JSON.stringify(result ?? null, (_k, v) => (typeof v === "bigint" ? v.toString() : v)));
   try {
-    await sql()`insert into lite.job_runs (job, started_at, ms, ok, result) values (${job}, ${new Date(startedAt)}, ${ms}, ${ok}, ${sql().json(value)})`;
+    const value = publicResult(result);
+    await sql()`insert into lite.job_runs (job, started_at, ms, ok, result) values (${job}, ${new Date(startedAt)}, ${ms}, ${ok}, ${sql().json(value as any)})`;
   } catch (err) {
-    console.warn("job_runs: run not recorded", job, String((err as Error).message ?? err).slice(0, 120));
+    console.warn("job_runs: run not recorded", job, errorText(err, 120));
   }
 }
 
@@ -163,7 +173,8 @@ export async function firstCall(at: number): Promise<boolean> {
 }
 
 /** One request to the indexer. A call signed under LITE_CRON_SECRET (_shared/cron.ts verifyCronCall) for a moment
- *  inside its window, and the first for that moment, runs the jobs (`run`) and answers their results. Anything else is
+ *  inside its window, and the first for that moment, runs the jobs (`run`) and answers their results (publicResult:
+ *  URLs stripped); a run that throws is answered 500 and logged as one line, URLs stripped too. Anything else is
  *  403, without a job run: a call with no signature, a bad one or one out of time is refused before any query, and so is
  *  every call while LITE_CRON_SECRET is unset; a moment answered already is refused after its lookup. When the database
  *  can't say whether the call is the first, 503, still without a job run. The method isn't checked: a bare GET gets
@@ -184,7 +195,12 @@ export async function handle(
     return json({ error: "unavailable" }, 503);
   }
   if (!first) return json({ error: "forbidden" }, 403);
-  return json(await run());
+  try {
+    return json(publicResult(await run()));
+  } catch (err) {
+    console.error("unhandled", errorText(err, 500, true));
+    return json({ error: "internal" }, 500);
+  }
 }
 
 if (import.meta.main) {

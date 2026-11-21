@@ -24,7 +24,7 @@ import type { AssetResult, AssetSearch } from "../../_shared/contract.ts";
 import { sql } from "../../_shared/db.ts";
 import { directory, publishedBy } from "../../_shared/directory.ts";
 import { env } from "../../_shared/env.ts";
-import { bad, json, PUBLIC_VIEW_CACHE, Router } from "../../_shared/http.ts";
+import { bad, errorText, json, PUBLIC_VIEW_CACHE, Router } from "../../_shared/http.ts";
 import { launchSearch } from "../../_shared/launchpad.ts";
 import { AssetInfo } from "../../_shared/networks.ts";
 import { ClassicAccount, classicBalances, horizon, isAccountId, isContractId, sv, toStroops, view } from "../../_shared/stellar.ts";
@@ -69,7 +69,7 @@ async function balancesOf(account: string): Promise<ClassicAccount | null> {
   try {
     return await classicBalances(account);
   } catch (err) {
-    console.warn("assets: the account couldn't be read", String((err as Error)?.message ?? err).slice(0, 200));
+    console.warn("assets: the account couldn't be read", errorText(err, 200));
     return null;
   }
 }
@@ -131,7 +131,7 @@ async function listedBy(issuer: string): Promise<{ records: Horizon.ServerApi.As
     }
     return { records, complete: page.records.length < ISSUED_PAGE };
   } catch (err) {
-    console.warn("assets: the issuer's assets couldn't be read", String((err as Error)?.message ?? err).slice(0, 200));
+    console.warn("assets: the issuer's assets couldn't be read", errorText(err, 200));
     return { records, complete: false };
   }
 }
@@ -155,7 +155,7 @@ async function namedBy(issuer: string): Promise<string[]> {
       const page = await horizon().operations().forAccount(issuer).order(order).limit(ISSUED_PAGE).call();
       return page.records.flatMap((record) => ownAssets(record as unknown as Record<string, unknown>, issuer));
     } catch (err) {
-      console.warn("assets: the issuer's operations couldn't be read", String((err as Error)?.message ?? err).slice(0, 200));
+      console.warn("assets: the issuer's operations couldn't be read", errorText(err, 200));
       return [];
     }
   };
@@ -192,7 +192,7 @@ async function supplyOf(asset: string): Promise<bigint> {
     const record = page.records.find((r) => r.asset_code === spec.code && r.asset_issuer === spec.issuer);
     return record ? issuedSupply(record) : 0n;
   } catch (err) {
-    console.warn("assets: the asset's supply couldn't be read", String((err as Error)?.message ?? err).slice(0, 200));
+    console.warn("assets: the asset's supply couldn't be read", errorText(err, 200));
     return 0n;
   }
 }

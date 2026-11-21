@@ -11,7 +11,7 @@ import type { PlanStep as StepView, PlanView, Section, SponsorReason, StepKind, 
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { assertAffordable, baseReserve, feeCeiling, inclusionFee, Need, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
-import { ApiError, bad, notFound, redactUrls } from "./http.ts";
+import { ApiError, bad, errorText, notFound, redactUrls } from "./http.ts";
 import { assetById, contractAllowlist, feeClassOfKind, NetworkConfig } from "./networks.ts";
 import { launchTokensAmong } from "./assets.ts";
 import { assertSponsorAvailable, releaseSponsorship, reserveSponsorship, settleSponsorship, sponsorshipSent, starterUsed } from "./sponsor.ts";
@@ -366,10 +366,11 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
     const checked = verifyFeePayer(tx, intent, payer, ctx);
     if ((payer.sponsorReason ?? "user") !== checked) throw new VerifyError(`the step's payer is ${checked}, not ${payer.sponsorReason ?? "user"}`);
   } catch (err) {
-    // A builder produced something the phone would refuse: never hand it out.
-    console.error("self-check failed", spec.kind, err);
+    // A builder produced something the phone would refuse: never hand it out. Logged as one line (errorText, URLs
+    // stripped); the reason answered is the verifier's own text, or the message of anything else that was thrown.
+    console.error("self-check failed", spec.kind, errorText(err, 500, true));
     throw new ApiError(500, "self_check_failed", "We built a transaction that didn't pass our own checks. Nothing was sent.", {
-      reason: err instanceof VerifyError ? err.message : String(err),
+      reason: err instanceof VerifyError ? err.message : errorText(err, 200),
     });
   }
   return {
@@ -423,7 +424,7 @@ async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string 
     try {
       restore = await build(user, pending);
     } catch (refused) {
-      console.warn("restore step refused", step.spec.kind, String((refused as Error).message ?? refused).slice(0, 200));
+      console.warn("restore step refused", step.spec.kind, errorText(refused, 200));
       throw err;
     }
     // The step waits, unbuilt: whatever an earlier build left (an envelope, its fee) no longer stands, but the ceiling
@@ -668,7 +669,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   } catch (err) {
     if (!(err instanceof SendUnconfirmed)) {
       if (sponsorship) await releaseSponsorship(sponsorship);
-      plan.steps[idx] = { ...step, status: "failed", error: (err as Error).message };
+      plan.steps[idx] = { ...step, status: "failed", error: errorText(err, 300) };
       await savePlan(planId, plan.steps);
       throw step.sponsorReason === "starter_swap" ? await starterRefusal(user, step, err) : err;
     }
@@ -690,7 +691,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
     plan.steps[idx] = { ...step, status: "submitted", txHash: hash };
     await savePlan(planId, plan.steps);
   } catch (err) {
-    console.error("submit: sent, bookkeeping failed", hash, redactUrls((err as Error).message ?? String(err)).slice(0, 300));
+    console.error("submit: sent, bookkeeping failed", hash, errorText(err, 300));
   }
   return { hash, status: "pending" };
 }

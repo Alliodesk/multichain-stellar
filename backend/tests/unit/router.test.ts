@@ -315,6 +315,34 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(errors, []);
   });
 
+  Deno.test("an error that escapes the router is answered 500 and logged as one line of text, its URLs and fields left out", async () => {
+    // The router answers every request itself; this stands in for anything that still escapes it.
+    const escaped = Object.assign(new TypeError("error sending request for url (https://user:FAKEKEY0123456789@rpc.example/v1)"), {
+      query: "select 1 from lite.testers where address = $1",
+      parameters: ["GFAKEPARAM0123456789"],
+    });
+    const errors: unknown[][] = [];
+    const error = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    (router as unknown as { handle: () => Promise<Response> }).handle = () => Promise.reject(escaped);
+    try {
+      const res = await handle(request("GET /v1/config", "/v1/config", null));
+      assertEquals([res.status, (await res.json()).error.code], [500, "internal"]);
+    } finally {
+      delete (router as unknown as { handle?: unknown }).handle;
+      console.error = error;
+    }
+    assertEquals(errors.length, 1);
+    assert(errors[0].every((a) => typeof a === "string"), `only text is logged, never the error object: ${Deno.inspect(errors[0])}`);
+    const [label, text] = errors[0] as string[];
+    assertEquals(label, "unhandled");
+    assert(text.startsWith("TypeError: error sending request for url (<url>") && text.includes("router.test.ts"), text);
+    const logged = Deno.inspect(errors[0]);
+    for (const leak of ["FAKEKEY", "rpc.example", "GFAKEPARAM", "lite.testers"]) assert(!logged.includes(leak), `${leak} in ${logged}`);
+    // The router's own prototype answers again.
+    assertEquals((await handle(request("GET /v1/config", "/v1/config", null))).status, 200);
+  });
+
   Deno.test("header-less viewer reads are limited to 120 a minute per IP", async () => {
     const r = new Router().before(guard).on("GET /v1/account", () => Promise.resolve(json({ reached: true })));
     const ask = () => r.handle(new Request("http://127.0.0.1/lite/v1/account", { headers: { "x-forwarded-for": "198.51.100.120" } }));
