@@ -157,6 +157,19 @@ Deno.test("rate ceilings over every caller: §6.14 defaults per network, a numbe
   }
 });
 
+Deno.test("lite-media's daily limits over every address: 1000 tickets and 2 GiB on both networks, a number when set", () => {
+  const unset = { LITE_MEDIA_UPLOADS_PER_DAY: undefined, LITE_MEDIA_BYTES_PER_DAY: undefined };
+  const read = () => [env.mediaUploadsPerDay, env.mediaBytesPerDay];
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [1000, 2_147_483_648n]));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [1000, 2_147_483_648n]));
+  withEnv({ ...unset, LITE_MEDIA_UPLOADS_PER_DAY: "300", LITE_MEDIA_BYTES_PER_DAY: "5368709120" }, () => assertEquals(read(), [300, 5_368_709_120n]));
+  for (const name of Object.keys(unset)) {
+    for (const value of ["lots", "-1", "2.5"]) {
+      withEnv({ ...unset, [name]: value }, () => assertThrows(() => read(), Error, `${name} must be a whole number`));
+    }
+  }
+});
+
 Deno.test("the local stack's settings are refused off testnet", () => {
   withEnv({ LITE_NETWORK: "testnet", LITE_LOCAL_STORAGE_DIR: "/tmp/lite-media", LITE_PUBLIC_BASE: "http://127.0.0.1:20200/lite" }, () => {
     assertEquals([env.localStorageDir, env.publicBase], ["/tmp/lite-media", "http://127.0.0.1:20200/lite"]);
@@ -390,9 +403,9 @@ Deno.test("on testnet the indexer starts over after a reset (both generations) o
 });
 
 Deno.test("indexer jobs run in §6.1's order; the ones after graduation are late", () => {
-  assertEquals(JOBS.map((j) => j.name), ["main_events", "watch", "refprices", "settle", "graduate", "ttl", "reconcile", "earn", "ops", "purge"]);
-  assertEquals(JOBS.filter((j) => j.late).map((j) => j.name), ["ttl", "reconcile", "earn", "ops", "purge"]);
-  assertEquals(JOBS.filter((j) => j.every).map((j) => [j.name, j.every! / 60_000]), [["reconcile", 10], ["earn", 10], ["ops", 10], ["purge", 1440]]);
+  assertEquals(JOBS.map((j) => j.name), ["main_events", "watch", "refprices", "settle", "graduate", "ttl", "reconcile", "earn", "ops", "media", "purge"]);
+  assertEquals(JOBS.filter((j) => j.late).map((j) => j.name), ["ttl", "reconcile", "earn", "ops", "media", "purge"]);
+  assertEquals(JOBS.filter((j) => j.every).map((j) => [j.name, j.every! / 60_000]), [["reconcile", 10], ["earn", 10], ["ops", 10], ["media", 10], ["purge", 1440]]);
 });
 
 /** A clock the jobs move, from midnight UTC (the start of every period). */

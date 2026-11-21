@@ -235,6 +235,16 @@ export const env = {
   get rateUploadGlobal(): number {
     return count("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
   },
+  /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 (media.ts).
+   *  Past it, POST /v1/media/upload-url answers 429 upload_budget until the next UTC day. */
+  get mediaUploadsPerDay(): number {
+    return count("LITE_MEDIA_UPLOADS_PER_DAY", 1000, 1000);
+  },
+  /** The bytes those tickets may hold per UTC day over every address together: 2 GiB. A ticket counts what it declared,
+   *  or what was stored when that is more. A BigInt, since 2 GiB is past a Postgres int. */
+  get mediaBytesPerDay(): bigint {
+    return BigInt(count("LITE_MEDIA_BYTES_PER_DAY", 2_147_483_648, 2_147_483_648));
+  },
   /** Lets the indexer clear its tables off testnet when the contracts change (lite-indexer/jobs/reset.ts). */
   get indexerAllowReset(): boolean {
     return read("LITE_INDEXER_ALLOW_RESET") === "1";

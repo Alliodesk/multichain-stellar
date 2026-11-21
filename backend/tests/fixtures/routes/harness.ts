@@ -49,6 +49,8 @@ export function setTestEnv(): void {
       "LITE_RATE_QUOTE_GLOBAL",
       "LITE_RATE_BUILD_GLOBAL",
       "LITE_RATE_UPLOAD_GLOBAL",
+      "LITE_MEDIA_UPLOADS_PER_DAY",
+      "LITE_MEDIA_BYTES_PER_DAY",
     ]
   ) Deno.env.delete(name);
 }

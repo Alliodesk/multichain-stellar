@@ -6,11 +6,14 @@
 //   creator wrote for its name and ticker (a launch made on the contract directly may carry anyone's URI). A launch
 //   whose URI is an image its creator uploaded (as an older app created them) has that image and nothing else.
 // The image must be one this address uploaded through DyorHQ (media.ts): exactly uploads/<address>/<file>, so a launch
-// never shows someone else's file or one from outside our storage; links are https, and only to the sites they name.
+// never shows someone else's file or one from outside our storage, and what was stored there must fit its upload
+// ticket (media.ts checkUpload: the type and size the ticket allowed, and an image's first bytes). An upload that
+// doesn't is deleted and refused, and a launch whose URI is such a picture, or one never stored before its upload URL
+// expired, isn't its creator's own. Links are https, and only to the sites they name.
 import type { LaunchMetadataRequest, MetadataUri } from "./contract.ts";
 import { sql } from "./db.ts";
 import { bad } from "./http.ts";
-import { publicUrl, putPublicObject } from "./media.ts";
+import { checkUpload, publicUrl, putPublicObject, type UploadState } from "./media.ts";
 import { symbolLooksReserved } from "./symbols.ts";
 
 /** A launch's name: at most 32 UTF-8 bytes (the contract counts bytes). */
@@ -98,7 +101,9 @@ export function linksOf(raw: unknown): Links {
   return { website: pick("website"), x: pick("x"), telegram: pick("telegram") };
 }
 
-/** POST /v1/launches/metadata: checks the request, writes the JSON and records it. Answers its URI. */
+/** POST /v1/launches/metadata: checks the request, writes the JSON and records it. Answers its URI. The image is
+ *  checked against its upload ticket before anything is written: one that doesn't fit is deleted and refused (400
+ *  bad_media), as is one with no ticket or nothing stored; Storage that can't answer is 502 storage_error. */
 export async function writeLaunchMetadata(user: string, input: Partial<LaunchMetadataRequest>): Promise<MetadataUri> {
   const name = launchName(input.name);
   const symbol = launchSymbol(input.symbol);
@@ -107,6 +112,11 @@ export async function writeLaunchMetadata(user: string, input: Partial<LaunchMet
   const image = optional(input.imageUrl, "imageUrl");
   if (image !== null && !isOwnImage(image, user)) throw bad("bad_media", "Upload the image through DyorHQ first.");
   const links: Links = { website: launchLink("website", input.website), x: launchLink("x", input.x), telegram: launchLink("telegram", input.telegram) };
+  if (image !== null) {
+    const state = await checkUpload(image.slice(mediaBase().length));
+    if (state === "rejected") throw bad("bad_media", "That picture didn't upload as a picture. Choose it again.");
+    if (state !== "ok") throw bad("bad_media", "Upload the image through DyorHQ first.");
+  }
   const uri = await putPublicObject(
     `launches/${user}/${crypto.randomUUID()}.json`,
     JSON.stringify({ name, symbol, description, image, links }),
@@ -129,7 +139,11 @@ export async function checkLaunchUri(user: string, uri: string, name: string, sy
 /** What a launch shows from its URI, under create's rule (checkLaunchUri) whoever made it: the metadata recorded for it
  *  when the launch's creator wrote it for the launch's name and ticker; for an image the creator uploaded, that image
  *  alone; nothing for any other URI (someone else's metadata or image included). `own` says which: true for the
- *  creator's own metadata or image, the only launches the board lists (lite-indexer handlers/launchpad.ts). */
+ *  creator's own metadata or image, the only launches the board lists (lite-indexer handlers/launchpad.ts).
+ *  An image URI is checked against its upload ticket (checkUpload): one rejected, or with nothing stored by the time its
+ *  upload URL expired, is nothing. One with no ticket (uploaded before tickets were recorded) stays the creator's own,
+ *  and so does one still waiting for its upload or that Storage can't check right now: an unlisting is for good, so only
+ *  a final answer may cause one, and the indexer's take-up asks again every minute while the launch is listed. */
 export async function metadataFor(
   uri: string,
   launch: { creator: string; name: string; symbol: string },
@@ -142,5 +156,8 @@ export async function metadataFor(
     if (m.address !== launch.creator || m.name !== launch.name || m.symbol !== launch.symbol) return none;
     return { own: true, image: m.image as string | null, description: m.description as string | null, links: linksOf(m.links) };
   }
-  return isOwnImage(uri, launch.creator) ? { ...none, own: true, image: uri } : none;
+  if (!isOwnImage(uri, launch.creator)) return none;
+  const state: UploadState | "unknown" = await checkUpload(uri.slice(mediaBase().length)).catch(() => "unknown" as const);
+  const own = state === "ok" || state === "legacy" || state === "pending" || state === "unknown";
+  return own ? { ...none, own: true, image: uri } : none;
 }

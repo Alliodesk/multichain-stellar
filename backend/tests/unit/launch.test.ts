@@ -3,7 +3,7 @@
 //   its graduation and its creator's claim): launch, trade, graduate and claim_creator;
 // - what the indexer adds to a launch: listed (only on DyorHQ's own metadata, never a smoke launch, and never listed
 //   again once unlisted), look_alike, metadata joined by URI (only what its creator wrote for its name and ticker, or
-//   an image its creator uploaded);
+//   an image its creator uploaded, unless that image was rejected against its upload ticket or never stored);
 // - the launchpad's own refusals get their stable codes, from simulation errors recorded on testnet: a failure further
 //   down (a missing account) and another contract's get none;
 // - economics are read live from the contracts (a fake RPC), kept 5 minutes, served from the last read when RPC fails,
@@ -11,11 +11,13 @@
 // - quotes give every fee apart and what a full curve leaves of a buy;
 // - curve buys and sells act for the user and bind the client's minimum, as the verifier's call rules read them; the
 //   graduation is the user's to call; only a creator claims;
-// - create and metadata rules: the URI, links, the image's place;
+// - create and metadata rules: the URI, links, the image's place, and the image checked against its upload ticket (a
+//   file of another type or size, or not an image, is deleted and refused before any metadata is written);
 // - positions: average cost basis and P&L over curve trades and pool swaps.
 import { Address, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, type Row, setTestEnv, USER } from "../fixtures/routes/harness.ts";
+import { PNG, storageObject, type StoredObject, TICKET } from "../fixtures/storage.ts";
 
 setTestEnv();
 const STORAGE = "https://example.supabase.co";
@@ -128,6 +130,12 @@ let calls: string[] = [];
 let rpcDown = false;
 /** What the fake storage was given. */
 const stored: { path: string; type: string | null; body: string }[] = [];
+/** What the fake storage holds for reads, by path (uploads), and the paths it was asked to delete. */
+const objects = new Map<string, StoredObject>();
+const deleted: string[] = [];
+let storageDown = false;
+/** Storage reads, but refuses every delete. */
+let deleteDown = false;
 
 function simulate(transaction: string) {
   const tx = TransactionBuilder.fromXDR(transaction, TESTNET.passphrase) as Transaction;
@@ -178,7 +186,16 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     return Response.json({ jsonrpc: "2.0", id: body.id, result });
   }
   if (url.origin === STORAGE && url.pathname.startsWith("/storage/v1/object/lite-media/")) {
-    stored.push({ path: url.pathname.slice("/storage/v1/object/lite-media/".length), type: req.headers.get("content-type"), body: await req.text() });
+    const path = url.pathname.slice("/storage/v1/object/lite-media/".length);
+    if (storageDown) return new Response("unavailable", { status: 500 });
+    if (req.method === "GET") return storageObject(objects.get(path), req.headers.get("range"));
+    if (req.method === "DELETE") {
+      if (deleteDown) return new Response("unavailable", { status: 500 });
+      deleted.push(path);
+      objects.delete(path);
+      return Response.json({ message: "Successfully deleted" });
+    }
+    stored.push({ path, type: req.headers.get("content-type"), body: await req.text() });
     return Response.json({ Key: url.pathname });
   }
   return new Response("offline", { status: 503 });
@@ -281,6 +298,42 @@ Deno.test("recording a launch: listed on its own metadata unless the deployment 
   assertEquals(await meta.metadataFor(image, { ...ecat, creator: ME }), notOwn);
   assertEquals(await meta.metadataFor(`${STORAGE}/storage/v1/object/public/lite-media/uploads/${ME}/../${CREATOR}/c1.jpg`, { ...ecat, creator: ME }), notOwn);
   assertEquals(await meta.metadataFor("https://elsewhere.example/cat.png", ecat), notOwn);
+  // The picture is checked against its upload ticket: no ticket (an upload from before tickets) is the creator's own,
+  // as above, and so is one that fits; one rejected, or with nothing stored before its upload URL expired, isn't.
+  const picturePath = `uploads/${CREATOR}/c1.jpg`;
+  const ticketed = (status: string, expired = false) => (q: string, p: unknown[]) =>
+    q === TICKET && p[1] === picturePath ? [{ content_type: "image/jpeg", bytes: 1000, status, expired }] : [];
+  for (const status of ["rejected", "missing"]) {
+    respond = ticketed(status);
+    assertEquals(await meta.metadataFor(image, ecat), notOwn, status);
+  }
+  respond = ticketed("verified");
+  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null });
+  // An issued ticket with nothing stored yet: its upload URL may still store the picture, so the launch stays its
+  // creator's own (an unlisting is for good; the take-up asks again). Once that URL has expired, it isn't.
+  objects.delete(picturePath);
+  respond = ticketed("issued");
+  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null });
+  respond = ticketed("issued", true);
+  assertEquals(await meta.metadataFor(image, ecat), notOwn);
+  // An issued ticket whose stored file isn't a JPEG: deleted, and not the creator's own.
+  const notJpeg = { type: "image/jpeg", bytes: new TextEncoder().encode("<!DOCTYPE html><p>Not a picture.</p>") };
+  respond = ticketed("issued");
+  objects.set(picturePath, notJpeg);
+  deleted.length = 0;
+  assertEquals(await meta.metadataFor(image, ecat), notOwn);
+  assertEquals(deleted, [picturePath]);
+  // The same when Storage refuses the delete: rejected all the same (the media job deletes it later), never "can't
+  // tell", which would keep the launch listed on the file just rejected.
+  objects.set(picturePath, notJpeg);
+  deleteDown = true;
+  try {
+    assertEquals(await meta.metadataFor(image, ecat), notOwn);
+  } finally {
+    deleteDown = false;
+  }
+  objects.delete(picturePath);
+  respond = () => [];
 
   // The handler: the row (terms from get_launch), then the token watched from the launch's ledger.
   answer = (contract, fn) => (contract === PAD && fn === "get_launch" ? struct({ fee_bps: u32(100), protocol_share_bps: u32(5000) }) : { error: "HostError: Error(Contract, #1)" });
@@ -646,11 +699,14 @@ Deno.test("a v1 ticker is 2-10 ASCII letters or digits, refused first (422 bad_s
   assertEquals(lp.v1LaunchSymbol("ABCDEFGHIJ"), "ABCDEFGHIJ");
 });
 
-Deno.test("metadata: written as {name, symbol, description, image, links} under launches/<address>/, recorded by its URI", async () => {
+Deno.test("metadata: written as {name, symbol, description, image, links} under launches/<address>/, recorded by its URI, its picture checked against its ticket first", async () => {
   const image = `${STORAGE}/storage/v1/object/public/lite-media/uploads/${ME}/b4e32bb4.png`;
-  respond = () => [];
+  const path = `uploads/${ME}/b4e32bb4.png`;
+  respond = (q, p) => (q === TICKET && p[1] === path ? [{ content_type: "image/png", bytes: PNG.length, status: "issued", expired: false }] : []);
+  objects.set(path, { type: "image/png", bytes: PNG });
   writes.length = 0;
   stored.length = 0;
+  deleted.length = 0;
   const { uri } = await meta.writeLaunchMetadata(ME, {
     name: "E2E Cat",
     symbol: "ecat",
@@ -668,7 +724,75 @@ Deno.test("metadata: written as {name, symbol, description, image, links} under 
     image,
     links: { website: "https://ecat.dyorhq.fun/", x: "https://x.com/ecat", telegram: null },
   }]);
-  assertEquals(writes[0][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", "A cat that runs end-to-end tests.", image]);
+  // The picture fit its ticket: verified, with its stored size, before the metadata was recorded; nothing deleted.
+  assertEquals(writes[0], [
+    "update lite.media_uploads set status = 'verified', actual_bytes = ?, checked_at = now() where path = ? and status = 'issued'",
+    [PNG.length, path],
+  ]);
+  assert(writes[1][0].startsWith("insert into lite.launch_metadata"), writes[1][0]);
+  assertEquals(writes[1][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", "A cat that runs end-to-end tests.", image]);
+  assertEquals(deleted, []);
+});
+
+Deno.test("metadata refuses a picture that isn't what its ticket said, and deletes it before anything uses it", async () => {
+  const path = `uploads/${ME}/c0ffee00-0296-4ba8-a4c8-9ebd74f07d5e.png`;
+  const image = `${STORAGE}/storage/v1/object/public/lite-media/${path}`;
+  let ticket: Row | null = null;
+  respond = (q, p) => (q === TICKET && p[1] === path && ticket ? [ticket] : []);
+  const attempt = async (object: StoredObject | null, row: Row | null) => {
+    ticket = row;
+    objects.delete(path);
+    if (object) objects.set(path, object);
+    writes.length = 0;
+    stored.length = 0;
+    deleted.length = 0;
+    const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image }).catch((e) => e);
+    assert(err instanceof ApiError, String(err));
+    return [err.status, err.code];
+  };
+  const issued = { content_type: "image/png", bytes: PNG.length, status: "issued", expired: false };
+  const text = (t: string) => new TextEncoder().encode(t);
+  const wrong: [string, StoredObject][] = [
+    ["more bytes than the ticket's", { type: "image/png", bytes: PNG, size: 30_000_000 }],
+    ["an HTML page sent as a PNG", { type: "image/png", bytes: text("<html><body><p>Not a picture.</p></body></html>") }],
+    ["an SVG sent as a PNG", { type: "image/png", bytes: text('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>') }],
+    ["a PNG stored as JSON", { type: "application/json", bytes: PNG }],
+  ];
+  for (const [what, object] of wrong) {
+    assertEquals(await attempt(object, issued), [400, "bad_media"], what);
+    assertEquals(stored.length, 0, `${what}: no metadata written`);
+    assertEquals(deleted, [path], `${what}: deleted`);
+    const rejected = writes.find(([q]) => q.startsWith("update lite.media_uploads set status = 'rejected'"));
+    assertEquals(rejected?.[1], [object.size ?? object.bytes.length, path], what);
+    assert(!writes.some(([q]) => q.startsWith("insert into lite.launch_metadata")), `${what}: nothing recorded`);
+  }
+  // Refused by the same answer when Storage refuses the delete: the picture is rejected all the same.
+  deleteDown = true;
+  try {
+    assertEquals(await attempt({ type: "image/png", bytes: PNG, size: 30_000_000 }, issued), [400, "bad_media"], "delete refused");
+    assertEquals(stored.length, 0, "delete refused: no metadata written");
+  } finally {
+    deleteDown = false;
+  }
+  // Without a ticket, or with one already rejected or never stored: refused, without asking Storage to delete anything.
+  for (const row of [null, { ...issued, status: "rejected" }, { ...issued, status: "missing" }]) {
+    assertEquals(await attempt({ type: "image/png", bytes: PNG }, row), [400, "bad_media"], JSON.stringify(row));
+    assertEquals([stored.length, deleted.length], [0, 0]);
+  }
+  // Nothing uploaded yet under a ticket still open: refused, nothing deleted, and the ticket stays open.
+  assertEquals(await attempt(null, issued), [400, "bad_media"], "nothing uploaded yet");
+  assertEquals([stored.length, deleted.length], [0, 0]);
+  assert(!writes.some(([q]) => q.includes("set status")), "the ticket stays open");
+  // Storage can't answer: 502, nothing deleted, nothing marked.
+  storageDown = true;
+  try {
+    assertEquals(await attempt({ type: "image/png", bytes: PNG }, issued), [502, "storage_error"]);
+    assertEquals([stored.length, deleted.length, writes.length], [0, 0, 0]);
+  } finally {
+    storageDown = false;
+  }
+  objects.delete(path);
+  respond = () => [];
 });
 
 Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description", async () => {

@@ -13,6 +13,7 @@ import { env } from "../_shared/env.ts";
 import { json } from "../_shared/http.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
+import { media } from "./jobs/media.ts";
 import { ops } from "./jobs/ops.ts";
 import { purge } from "./jobs/purge.ts";
 import { reconcile } from "./jobs/reconcile.ts";
@@ -71,6 +72,7 @@ export const JOBS: Job[] = [
   { name: "reconcile", run: reconcile, every: 10 * MINUTE, late: true },
   { name: "earn", run: earn, every: 10 * MINUTE, late: true },
   { name: "ops", run: ops, every: 10 * MINUTE, late: true },
+  { name: "media", run: media, every: 10 * MINUTE, late: true },
   { name: "purge", run: purge, every: 24 * 60 * MINUTE, late: true },
 ];
 

@@ -27,7 +27,10 @@ export function register(router: Router): void {
 
   router.on("GET /v1/local-media/lite-media/*path", async ({ params }) => {
     const file = await readLocal(params.path);
-    // Write-once: a path never changes.
-    return new Response(file.bytes, { headers: { "content-type": file.contentType, "cache-control": "public, max-age=31536000, immutable" } });
+    // Write-once: a path never changes. nosniff: a browser takes the file as its stored type only, never as HTML or
+    // script it might read the bytes as.
+    return new Response(file.bytes, {
+      headers: { "content-type": file.contentType, "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" },
+    });
   });
 }

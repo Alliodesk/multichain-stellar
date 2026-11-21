@@ -569,7 +569,8 @@ sell `{side, quoteOut, fees}`; *added* `baseFee`, `creatorFee` and `refund` (the
 `fees` is every fee together.
 
 **`POST /v1/launches/metadata`** *added* `{name, symbol, description?, imageUrl?, website?, x?, telegram?}` →
-`{uri}`. `imageUrl` must start with `<media base>uploads/<user>/`; `website` is https; `x` is `https://x.com/…` or
+`{uri}`. `imageUrl` must start with `<media base>uploads/<user>/`, and what was uploaded there must fit its ticket (§12;
+else 400 `bad_media`); `website` is https; `x` is `https://x.com/…` or
 `https://twitter.com/…`; `telegram` is `https://t.me/…`; each link at most 200 characters, the description at most 500.
 
 **`POST /v1/launches/build`** `{action: create | buy | sell | graduate | claim, token?, quote?, name?, symbol?, uri?,
@@ -604,8 +605,22 @@ claimed on the launches created and the fees launchpad-v2 owed the user from bef
 ## 12. Media
 
 **`POST /v1/media/upload-url`** `{contentType, bytes}` → `{uploadUrl, publicUrl, path}`: a one-time signed URL; PUT the
-file there. `uploads/<user>/<uuid>.<ext>`, write-once. Images are jpeg, png, webp or gif; videos mp4 or quicktime; at
-most `limits.uploadBytes` (25 MB). A daily budget of 50 uploads and 200 MB per user: 429 `upload_budget`.
+file there, with `content-type` the ticket's type. `uploads/<user>/<uuid>.<ext>`, write-once. Images are jpeg, png, webp
+or gif, at most `limits.uploadBytes` (25 MB); another type is 400 `bad_type`. While Moments are off, tickets are issued
+for images only: mp4 and quicktime are 400 `bad_media`. Two daily budgets per UTC day, checked before the URL is
+issued, both 429 `upload_budget`: 50 uploads and 200 MB per user, and 1000 uploads and 2 GiB over every user together
+(`LITE_MEDIA_UPLOADS_PER_DAY`, `LITE_MEDIA_BYTES_PER_DAY`). An upload counts the bytes it declared, or, once checked,
+the bytes stored when those are more.
+
+**Each upload is checked against its ticket** after it lands: when it is first used (`imageUrl` in
+`POST /v1/launches/metadata`), and by the indexer every 10 minutes once the ticket is 10 minutes old. The stored file
+must have the ticket's content type, more than 0 and at most the ticket's `bytes`, and first bytes of that kind of
+image (a JPEG, PNG, GIF or WebP signature: never SVG, HTML, XML or JSON). A file that doesn't is deleted and never
+used: metadata naming it is 400 `bad_media` ("That picture didn't upload as a picture. Choose it again."), and a
+launch already showing it loses its image. An older app's launch whose URI is such a picture, or an upload with
+nothing stored by the time its URL expired, is no longer listed. Metadata naming an upload with no ticket, or with
+nothing stored yet, is 400 `bad_media` too. When Storage can't answer the check: 502 `storage_error`, and nothing is
+written. A deleted file can stay in the CDN's cache for a few minutes.
 
 **Local media stand-in** *added* (WP-16). The local stack has no Supabase Storage, so the API stores media itself. It
 answers only on testnet with `LITE_LOCAL_STORAGE_DIR` set (it and `LITE_PUBLIC_BASE` are refused on mainnet);
@@ -620,7 +635,10 @@ JSON the same way.
   `unauthorized`; a content type that isn't the path's: 400 `bad_type`; more bytes than the type allows: 400
   `too_large`.
 - **`GET /v1/local-media/lite-media/<path>`**, public. `<path>` is `<folder>/<owner>/<file>`: `uploads/G…/<uuid>.<ext>`,
-  or `launches/G…/<uuid>.json` for metadata → the stored bytes, with the content type they were stored with. Nothing stored there, or a path that would leave the storage directory: 404 `not_found`.
+  or `launches/G…/<uuid>.json` for metadata → the stored bytes, with the content type they were stored with and
+  `x-content-type-options: nosniff`. Nothing stored there, or a path that would leave the storage directory: 404 `not_found`.
+- The stand-in's uploads are checked against their tickets as Storage's are, first bytes included, and a mismatch is
+  deleted.
 
 ---
 
@@ -736,7 +754,7 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 400 `recipient_lost` | a dispersal to the token's own contract or to Disperse itself (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
 | 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / Enable %@ first. |
-| 429 `upload_budget` | the daily upload budget | You've uploaded a lot today. Try again tomorrow. |
+| 429 `upload_budget` | the user's daily upload budget, or the one over every user (§12) | You've uploaded a lot today. Try again tomorrow. |
 | 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` | any other send error (`detail.code` is Stellar's result code) | the server's message, verbatim |
 | 401 `unauthorized` | a Bearer token that is invalid or expired | none: the phone renews and retries once (§2) |

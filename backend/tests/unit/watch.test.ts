@@ -14,12 +14,14 @@
 //   in one run; a refused request is retried once, a group still refused is left for the next run while the others
 //   are read, and a run where every group fails fails;
 // - the take-up of launches indexed before migration 07, the smoke launches unlisted, and every launch whose metadata
-//   isn't on the deployment's own media base unlisted, none listed again;
+//   isn't on the deployment's own media base unlisted, none listed again; an older app's launch on its creator's
+//   picture unlisted once that picture is rejected against its upload ticket, never while Storage can't check it;
 // - reconcile: each balance read live is handed to lite.reconcile_balance with the ledger it was read at, and counted
 //   by what that answers.
 import { Address, Keypair, nativeToScVal, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, type Row, setTestEnv } from "../fixtures/routes/harness.ts";
+import { TICKET } from "../fixtures/storage.ts";
 
 setTestEnv();
 const STORAGE = "https://example.supabase.co";
@@ -540,7 +542,11 @@ Deno.test("take-up: launches indexed before migration 07 get their terms, facts 
   assert(!writes.some(([, p]) => p.includes(UNREADABLE) && !Array.isArray(p[0])), "the launch whose terms can't be read waits");
 });
 
-Deno.test("take-up: a launch listed on its media base with no metadata of its creator's for its name and ticker is unlisted; its creator's own stays listed", async () => {
+/** The take-up of three listed launches whose URI is no metadata their creator wrote for their name and ticker: a
+ *  stranger's launch on VHV's URI, one on the creator's picture, and an older app's launch whose URI is its creator's
+ *  own picture, whose upload ticket is `ticket` (null: none). Answers the writes, the launches and the statement that
+ *  found them. */
+async function takeUpOfPicture(ticket: Row | null) {
   const creator = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(5) as any).publicKey();
   const stranger = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(6) as any).publicKey();
   const base = `${STORAGE}/storage/v1/object/public/lite-media/`;
@@ -564,6 +570,8 @@ Deno.test("take-up: a launch listed on its media base with no metadata of its cr
     if (q.startsWith("select address, name, symbol, image, description, links from lite.launch_metadata where uri = ?")) {
       return p[0] === vhv ? [{ address: creator, name: "Gig", symbol: "VHV", image: picture, description: null, links: {} }] : [];
     }
+    // The picture's upload ticket (media.ts checkUpload).
+    if (q === TICKET) return p[1] === picture.slice(base.length) && ticket ? [ticket] : [];
     if (q.startsWith("select l.token, l.creator")) return [];
     if (/^(update|insert)/.test(q)) {
       writes.push([q, p]);
@@ -573,15 +581,32 @@ Deno.test("take-up: a launch listed on its media base with no metadata of its cr
   }));
   const noSmoke = { ...TESTNET, deployment: { ...TESTNET.deployment!, smoke: { launches: [] } } };
   assertEquals(await w.takeUp(noSmoke), 0);
+  return { writes, base, checked, launches: { COPY, PICTURE_COPY, OLDER_APP } };
+}
+
+Deno.test("take-up: a launch listed on its media base with no metadata of its creator's for its name and ticker is unlisted; its creator's own stays listed", async () => {
+  const { writes, base, checked, launches: { COPY, PICTURE_COPY } } = await takeUpOfPicture({ content_type: "image/png", bytes: 1000, status: "verified", expired: false });
   assertEquals(
     checked,
     "select token, creator, name, symbol, uri from lite.launches l where listed and not exists (select 1 from lite.launch_metadata m where m.uri = l.uri and m.address = l.creator and m.name = l.name and m.symbol = l.symbol)",
   );
-  // Off the media base first, as before; then the two launches that carry what isn't theirs, never the older app's.
+  // Off the media base first, as before; then the two launches that carry what isn't theirs, never the older app's,
+  // whose picture fit its upload ticket.
   assertEquals(writes.map(([q, p]) => [q, p]), [
     ["update lite.launches set listed = false where listed and not starts_with(coalesce(uri, ''), ?)", [base]],
     ["update lite.launches set listed = false where listed and token = any(?::text[])", [[COPY, PICTURE_COPY]]],
   ]);
+});
+
+Deno.test("take-up: an older app's launch whose picture was rejected against its ticket is unlisted; one Storage can't check right now stays listed", async () => {
+  const rejected = await takeUpOfPicture({ content_type: "image/png", bytes: 1000, status: "rejected", expired: false });
+  const { COPY, PICTURE_COPY, OLDER_APP } = rejected.launches;
+  assertEquals(rejected.writes.at(-1), ["update lite.launches set listed = false where listed and token = any(?::text[])", [[COPY, PICTURE_COPY, OLDER_APP]]]);
+  // A ticket still to check, and no way to reach Storage (no service key here): an unlisting is for good, so the launch
+  // stays listed until a check gives a clear answer.
+  const unchecked = await takeUpOfPicture({ content_type: "image/png", bytes: 1000, status: "issued", expired: false });
+  assertEquals(unchecked.writes.at(-1), ["update lite.launches set listed = false where listed and token = any(?::text[])", [[COPY, PICTURE_COPY]]]);
+  assert(!unchecked.writes.some(([q]) => q.startsWith("update lite.media_uploads")), "nothing marked without an answer");
 });
 
 // ------------------------------------------------------------------------------------------------ reconcile

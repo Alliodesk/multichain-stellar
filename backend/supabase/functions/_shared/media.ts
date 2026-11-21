@@ -1,16 +1,28 @@
 // Media for launches (docs/DESIGN-stellar-parity.md §6.9): the phone uploads each file straight to storage
 // with a one-time signed URL, and the API writes the metadata JSON itself. The bucket `lite-media` is public-read and
 // write-once (migration 09's trigger), and is written only these two ways:
-//   uploads/<address>/<uuid>.<ext>          a photo, a video or a video's poster, uploaded by the phone;
-//   launches/<address>/<uuid>.json  metadata, written by the API.
-// Storage is Supabase Storage, or on a local testnet stack the API's own stand-in (localmedia.ts). An upload ticket is
-// counted against the user's daily budget before its URL is issued: 50 uploads and 200 MB (lite.media_uploads).
+//   uploads/<address>/<uuid>.<ext>   a launch's picture, uploaded by the phone;
+//   launches/<address>/<uuid>.json   metadata, written by the API.
+// Storage is Supabase Storage, or on a local testnet stack the API's own stand-in (localmedia.ts).
+//
+// - A ticket (lite.media_uploads) names an upload's path, content type and most bytes. While Moments are off, tickets
+//   are issued for images only. Before its URL is issued, a ticket is counted against the user's daily budget (50
+//   tickets and 200 MB) and the bucket's, every user together (env.ts mediaUploadsPerDay and mediaBytesPerDay): 429
+//   upload_budget past either.
+// - Every upload is checked against its ticket after it lands, when it is first used (a launch's metadata,
+//   launch_metadata.ts) and by the indexer's media job every 10 minutes (sweepUploads): the stored type must be the
+//   ticket's, the size above 0 and at most the ticket's, and the first bytes that kind of file (sniffType: never SVG,
+//   HTML, XML or JSON). A match is verified for good. A mismatch is marked rejected, taken off any launch that shows it,
+//   deleted through the Storage API, and never used. Once checked, both budgets count what was stored when that is more
+//   than the ticket declared.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, bad } from "./http.ts";
-import { localMediaBase, localMediaEnabled, localUploadUrl, signUploadToken, writeLocal } from "./localmedia.ts";
+import { inspectLocal, localMediaBase, localMediaEnabled, localUploadUrl, removeLocal, signUploadToken, writeLocal } from "./localmedia.ts";
 
-/** What an upload may be, by its real content type: the file's extension and whether it is a photo or a video. */
+/** What an upload may be, by its real content type: the file's extension and whether it is a photo or a video. The
+ *  bucket's allowed types are these and application/json, for the API's own metadata (migrations 03 and 18,
+ *  config.toml; media_verify.test.ts keeps them the same). */
 export const UPLOAD_TYPES: Record<string, { ext: string; kind: "image" | "video" }> = {
   "image/jpeg": { ext: "jpg", kind: "image" },
   "image/png": { ext: "png", kind: "image" },
@@ -20,9 +32,27 @@ export const UPLOAD_TYPES: Record<string, { ext: string; kind: "image" | "video"
   "video/quicktime": { ext: "mov", kind: "video" },
 };
 
-/** A user's upload tickets per UTC day, and the bytes they may declare in all. */
+/** The kinds a ticket is issued for. While Moments are off, a launch's picture is the only upload, so videos are refused
+ *  (400 bad_media); the database still takes video tickets, for when Moments come back. */
+const TICKET_KINDS: ReadonlySet<"image" | "video"> = new Set(["image"]);
+
+/** A user's upload tickets per UTC day, and the bytes they may use in all (declared, or stored when that is more). */
 export const UPLOADS_PER_DAY = 50;
 export const UPLOAD_BYTES_PER_DAY = 200 * 1024 * 1024;
+
+/** How many of a stored file's first bytes are read to tell what it is. */
+const HEAD_BYTES = 64;
+/** How long an upload URL stays valid: Supabase's signed upload URLs last 2 hours (the local stand-in's tokens 10
+ *  minutes), so a ticket can be uploaded to until then. */
+export const SIGNED_UPLOAD_TTL_S = 7200;
+/** The media job checks a ticket once it is this old, and again this long after a check that found nothing stored or
+ *  that Storage couldn't answer (a delete too). */
+export const CHECK_AFTER_S = 600;
+/** Tickets the media job takes per query; it takes batch after batch until its deadline. */
+export const SWEEP_BATCH = 25;
+/** How long one request to Storage may take, its body included: the check runs inside the indexer's launch recording,
+ *  which must not wait on a connection that hangs. */
+const STORAGE_TIMEOUT_MS = 5_000;
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const EXTENSIONS: Record<"image" | "video", string[]> = {
@@ -38,6 +68,11 @@ function storage(): { url: string; key: string } {
   const s = supabase();
   if (!s) throw new ApiError(503, "storage_unavailable", "Uploads aren't available right now.");
   return s;
+}
+
+/** The headers of a call to Storage with the service key. */
+function serviceHeaders(s: { key: string }): Record<string, string> {
+  return { authorization: `Bearer ${s.key}`, apikey: s.key };
 }
 
 /** Where lite-media's files are read, as `<base><path>`: the local stand-in's base on a local stack, else Supabase
@@ -68,23 +103,25 @@ export function anyUpload(url: unknown, kind: "image" | "video"): string | null 
   return new RegExp(`^uploads/G[A-Z2-7]{55}/${UUID}\\.(${EXTENSIONS[kind].join("|")})$`).test(path) ? url : null;
 }
 
-/** POST /v1/media/upload-url: a one-time URL for one upload to `uploads/<user>/<uuid>.<ext>`, after the type, the size
- *  (at most limits.uploadBytes) and the user's daily budget are checked (429 upload_budget). */
+/** POST /v1/media/upload-url: a one-time URL for one upload to `uploads/<user>/<uuid>.<ext>`, after the type (an image),
+ *  the size (at most limits.uploadBytes), the user's daily budget and the bucket's are checked (429 upload_budget). */
 export async function signedUpload(user: string, contentType: string, bytes: number): Promise<{ uploadUrl: string; publicUrl: string; path: string }> {
   const t = UPLOAD_TYPES[contentType];
-  if (!t) throw bad("bad_type", "Use a JPEG, PNG, WebP or GIF image, or an MP4/MOV video.");
+  if (!t) throw bad("bad_type", "Use a JPEG, PNG, WebP or GIF image.");
+  if (!TICKET_KINDS.has(t.kind)) throw bad("bad_media", "Videos can't be uploaded for now. Use a JPEG, PNG, WebP or GIF image.");
   const max = env.network.limits.uploadBytes;
   if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > max) throw bad("too_large", `That file is too large (max ${max / 1024 / 1024} MB).`);
   const local = localMediaEnabled();
   const s = local ? null : storage();
   const path = `uploads/${user}/${crypto.randomUUID()}.${t.ext}`;
   const [{ ok }] = await sql()`
-    select lite.reserve_media_upload(${user}, ${path}, ${contentType}, ${bytes}, ${UPLOADS_PER_DAY}, ${UPLOAD_BYTES_PER_DAY}) as ok`;
+    select lite.reserve_media_upload(${user}, ${path}, ${contentType}, ${bytes}::bigint, ${UPLOADS_PER_DAY}::int, ${UPLOAD_BYTES_PER_DAY}::bigint,
+                                     ${env.mediaUploadsPerDay}::int, ${env.mediaBytesPerDay.toString()}::bigint) as ok`;
   if (!ok) throw new ApiError(429, "upload_budget", "You've uploaded a lot today. Try again tomorrow.");
   if (local) return { uploadUrl: localUploadUrl(await signUploadToken(path, bytes)), publicUrl: publicUrl(path), path };
   const res = await fetch(`${s!.url}/storage/v1/object/upload/sign/${env.mediaBucket}/${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${s!.key}`, apikey: s!.key, "content-type": "application/json" },
+    headers: { ...serviceHeaders(s!), "content-type": "application/json" },
     body: JSON.stringify({}),
   }).catch(() => null);
   if (!res?.ok) {
@@ -106,7 +143,7 @@ export async function putPublicObject(path: string, content: string, contentType
   const s = storage();
   const res = await fetch(`${s.url}/storage/v1/object/${env.mediaBucket}/${path}`, {
     method: "POST",
-    headers: { authorization: `Bearer ${s.key}`, apikey: s.key, "content-type": contentType, "x-upsert": "false" },
+    headers: { ...serviceHeaders(s), "content-type": contentType, "x-upsert": "false" },
     body: content,
   }).catch(() => null);
   if (!res?.ok) {
@@ -115,4 +152,294 @@ export async function putPublicObject(path: string, content: string, contentType
   }
   await res.body?.cancel();
   return publicUrl(path);
+}
+
+// ------------------------------------------------------------------------------------------------ checking uploads
+
+/** What a file's first bytes say it is: an image's content type, "video" for an MP4 or QuickTime box, or null for
+ *  anything else (SVG, HTML, XML, JSON, text after a byte-order mark or a space, an empty file). */
+export function sniffType(head: Uint8Array): string | "video" | null {
+  const bytesAt = (off: number, bytes: number[]) => bytes.every((b, i) => head[off + i] === b);
+  const textAt = (off: number, text: string) => bytesAt(off, [...text].map((c) => c.charCodeAt(0)));
+  if (bytesAt(0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (bytesAt(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
+  if (textAt(0, "GIF87a") || textAt(0, "GIF89a")) return "image/gif";
+  if (textAt(0, "RIFF") && textAt(8, "WEBP")) return "image/webp";
+  if (["ftyp", "moov", "mdat", "wide", "free", "skip"].some((box) => textAt(4, box))) return "video";
+  return null;
+}
+
+/** A stored object as checked: its size, its content type (lower case, without parameters) and its first bytes. */
+interface Stored {
+  size: number;
+  contentType: string;
+  head: Uint8Array;
+}
+
+function checkFailed(): ApiError {
+  return new ApiError(502, "storage_error", "Couldn't check the upload. Try again.");
+}
+
+function removeFailed(): ApiError {
+  return new ApiError(502, "storage_error", "Couldn't remove the upload. Try again.");
+}
+
+async function drain(res: Response): Promise<void> {
+  await res.body?.cancel().catch(() => {});
+}
+
+/** What an error answer from Storage says, for the two that are answers rather than failures:
+ *  - "not_found": nothing is stored there (404, or as older Storage versions word it, 400 with a JSON statusCode "404");
+ *  - "empty": no byte of the range exists (416, or 400 with a JSON statusCode "416" or error "InvalidRange"). The check
+ *    asks from byte 0, which only an empty object can't give, whatever the answer's content-range says.
+ *  Anything else is null. Reads the body only for a 400. */
+async function storageAnswer(res: Response): Promise<"not_found" | "empty" | null> {
+  if (res.status === 404) return "not_found";
+  if (res.status === 416) return "empty";
+  if (res.status !== 400) return null;
+  const body = (await res.json().catch(() => null)) as { statusCode?: unknown; error?: unknown; code?: unknown } | null;
+  const status = String(body?.statusCode);
+  if (status === "404") return "not_found";
+  if (status === "416" || body?.error === "InvalidRange" || body?.code === "InvalidRange") return "empty";
+  return null;
+}
+
+/** The first HEAD_BYTES of a body; the rest is never downloaded. */
+async function headOf(res: Response): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array();
+  const reader = res.body.getReader();
+  const head = new Uint8Array(HEAD_BYTES);
+  let n = 0;
+  try {
+    while (n < HEAD_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = value.subarray(0, HEAD_BYTES - n);
+      head.set(take, n);
+      n += take.length;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return head.subarray(0, n);
+}
+
+/** A whole number of bytes from a header's text, or null. */
+function byteCount(text: string | null | undefined): number | null {
+  if (typeof text !== "string" || !/^[0-9]+$/.test(text.trim())) return null;
+  const n = Number(text.trim());
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/** The object stored at `path`, read through Storage's authenticated download (never the CDN's public copy) with a
+ *  range for its first bytes, or null when nothing is stored there. Any answer that isn't clear (another status, no
+ *  size, no connection, a body cut off or slower than STORAGE_TIMEOUT_MS) is 502 storage_error: only a clear answer
+ *  may mark or delete an upload. */
+async function inspectStored(path: string): Promise<Stored | null> {
+  if (localMediaEnabled()) return await inspectLocal(path, HEAD_BYTES);
+  const s = storage();
+  const res = await fetch(`${s.url}/storage/v1/object/${env.mediaBucket}/${path}`, {
+    headers: { ...serviceHeaders(s), range: `bytes=0-${HEAD_BYTES - 1}` },
+    signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+  }).catch(() => null);
+  if (!res) throw checkFailed();
+  try {
+    const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (res.status === 206 || res.status === 200) {
+      // 206: content-range "bytes 0-63/<size>". 200: a server that ignored the range sends the whole object, so its
+      // size is its content-length, and only its first read is kept.
+      const size = res.status === 206
+        ? byteCount(/\/([0-9]+)$/.exec((res.headers.get("content-range") ?? "").trim())?.[1])
+        : byteCount(res.headers.get("content-length"));
+      if (size === null) throw checkFailed();
+      return { size, contentType, head: await headOf(res) };
+    }
+    const answer = await storageAnswer(res);
+    if (answer === "empty") return { size: 0, contentType, head: new Uint8Array() };
+    if (answer === "not_found") return null;
+    throw checkFailed();
+  } catch (err) {
+    // A body that breaks off or times out mid-read is no answer either.
+    throw err instanceof ApiError ? err : checkFailed();
+  } finally {
+    await drain(res);
+  }
+}
+
+/** Deletes the object at `path` through the Storage API (never by SQL on storage.objects); nothing stored there is
+ *  already done. Anything else, or no answer within STORAGE_TIMEOUT_MS, is 502 storage_error. */
+async function deleteStored(path: string): Promise<void> {
+  if (localMediaEnabled()) return await removeLocal(path);
+  const s = storage();
+  const res = await fetch(`${s.url}/storage/v1/object/${env.mediaBucket}/${path}`, {
+    method: "DELETE",
+    headers: serviceHeaders(s),
+    signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+  }).catch(() => null);
+  if (!res) throw removeFailed();
+  const done = res.ok || (await storageAnswer(res).catch(() => null)) === "not_found";
+  await drain(res);
+  if (!done) throw removeFailed();
+}
+
+/** Whether a stored object is what its ticket allowed: the ticket's content type, more than 0 and at most the ticket's
+ *  bytes, and first bytes of that kind of file. */
+function fitsTicket(stored: Stored, ticket: Record<string, unknown>): boolean {
+  const type = String(ticket.content_type);
+  const kind = UPLOAD_TYPES[type]?.kind;
+  if (kind === undefined || stored.contentType !== type) return false;
+  if (stored.size <= 0 || stored.size > Number(ticket.bytes)) return false;
+  return sniffType(stored.head) === (kind === "video" ? "video" : type);
+}
+
+/** An upload that doesn't fit its ticket: marked rejected first (so it can't be used whatever follows), taken off any
+ *  launch that shows it, then deleted. Answers whether the delete was done: one Storage refuses leaves deleted_at
+ *  empty, and the media job deletes again once CHECK_AFTER_S has passed; the upload is rejected either way. */
+async function rejectUpload(path: string, size: number): Promise<boolean> {
+  await sql()`update lite.media_uploads set status = 'rejected', actual_bytes = ${size}, checked_at = now() where path = ${path} and status = 'issued'`;
+  const url = publicUrl(path);
+  await sql()`update lite.launch_metadata set image = null where image = ${url}`;
+  await sql()`update lite.launches set image_url = null where image_url = ${url}`;
+  try {
+    await deleteStored(path);
+  } catch (err) {
+    if (!(err instanceof ApiError)) throw err;
+    return false;
+  }
+  await sql()`update lite.media_uploads set deleted_at = now() where path = ${path}`;
+  return true;
+}
+
+/** An upload, by its ticket:
+ *  - ok: it fits its ticket (checked once; a verified upload is never read again);
+ *  - legacy: it has no ticket, as uploads from before tickets were recorded;
+ *  - pending: nothing is stored there yet, and its upload URL may still store a file;
+ *  - missing: nothing was stored there before its upload URL expired (for good);
+ *  - rejected: it didn't fit its ticket, and was deleted (or will be, by the media job).
+ *  A settled ticket (ok, missing, rejected) answers without a network call. Storage that can't answer is 502
+ *  storage_error. */
+export type UploadState = "ok" | "legacy" | "pending" | "missing" | "rejected";
+
+async function settle(path: string): Promise<{ state: UploadState; deleted: boolean }> {
+  const [ticket] = await sql()`
+    select content_type, bytes, status, created_at < now() - make_interval(secs => ${SIGNED_UPLOAD_TTL_S + 300}) as expired
+      from lite.media_uploads where path = ${path}`;
+  if (!ticket) return { state: "legacy", deleted: false };
+  if (ticket.status === "verified") return { state: "ok", deleted: false };
+  if (ticket.status === "rejected" || ticket.status === "missing") return { state: ticket.status, deleted: false };
+  const stored = await inspectStored(path);
+  if (stored === null) {
+    if (ticket.expired === true) {
+      await sql()`update lite.media_uploads set status = 'missing', checked_at = now() where path = ${path} and status = 'issued'`;
+      return { state: "missing", deleted: false };
+    }
+    await sql()`update lite.media_uploads set checked_at = now() where path = ${path} and status = 'issued'`;
+    return { state: "pending", deleted: false };
+  }
+  if (!fitsTicket(stored, ticket)) return { state: "rejected", deleted: await rejectUpload(path, stored.size) };
+  await sql()`update lite.media_uploads set status = 'verified', actual_bytes = ${stored.size}, checked_at = now() where path = ${path} and status = 'issued'`;
+  return { state: "ok", deleted: false };
+}
+
+/** The upload at `path` (`uploads/<address>/<file>`) checked against its ticket: see UploadState. */
+export async function checkUpload(path: string): Promise<UploadState> {
+  return (await settle(path)).state;
+}
+
+/** Whether uploads can be checked here: on the local stand-in, or on Supabase Storage with the service key. */
+export function uploadsCheckable(): boolean {
+  return localMediaEnabled() || supabase() !== null;
+}
+
+/** What one run of the media job did. `missing` counts every check that found nothing stored, whether for good or
+ *  while its upload URL is still valid; `deleted` every file deleted, in either pass. */
+export interface SweepResult {
+  checked: number;
+  verified: number;
+  rejected: number;
+  missing: number;
+  deleted: number;
+  errors: number;
+}
+
+/** Runs `each` on the paths `next` answers, batch after batch, until a batch brings no path not yet taken in this run,
+ *  or one comes back short, or `deadline` has passed (no new path starts after it). Storage that can't answer for one
+ *  path is counted in `errors` and puts that path at the back of its queue (checked_at now: not due again for
+ *  CHECK_AFTER_S, and then after every path waiting longer), so a path that keeps failing never holds a place. */
+async function eachDue(
+  next: () => Promise<readonly { path?: unknown }[]>,
+  each: (path: string) => Promise<void>,
+  out: SweepResult,
+  deadline: number,
+  now: () => number,
+): Promise<void> {
+  const taken = new Set<string>();
+  while (now() < deadline) {
+    const rows = await next();
+    const paths = rows.map((r) => String(r.path)).filter((p) => !taken.has(p));
+    for (const path of paths) {
+      if (now() >= deadline) return;
+      taken.add(path);
+      try {
+        await each(path);
+      } catch (err) {
+        if (!(err instanceof ApiError)) throw err;
+        out.errors++;
+        await sql()`update lite.media_uploads set checked_at = now() where path = ${path} and status in ('issued', 'rejected')`;
+      }
+    }
+    if (paths.length === 0 || rows.length < SWEEP_BATCH) return;
+  }
+}
+
+/** The indexer's media job (lite-indexer/jobs/media.ts), in two passes, each in batches of SWEEP_BATCH until
+ *  `deadline`. Each queue takes the paths never checked first, the newest of them first (an upload served now matters
+ *  more than an old backlog), then those checked longest ago:
+ *  1. deletes still owed for rejected uploads: one whose delete failed and, once its upload URL has expired, one deleted
+ *     while that URL could still store a file there (a rejected ticket stays rejected whatever is uploaded later). Few,
+ *     so they go first;
+ *  2. tickets still issued, at least CHECK_AFTER_S old and not checked in that long, each checked (checkUpload).
+ *  Storage that can't answer for one upload is counted in `errors`, and that upload waits CHECK_AFTER_S at the back of
+ *  its queue while the others go on. */
+export async function sweepUploads(deadline: number = Date.now() + 10_000, now: () => number = Date.now): Promise<SweepResult> {
+  const out: SweepResult = { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 0, errors: 0 };
+  await eachDue(
+    () =>
+      sql()`
+        select path from lite.media_uploads
+         where status = 'rejected'
+           and (deleted_at is null
+                or (deleted_at < created_at + make_interval(secs => ${SIGNED_UPLOAD_TTL_S})
+                    and created_at < now() - make_interval(secs => ${SIGNED_UPLOAD_TTL_S})))
+           and (checked_at is null or checked_at < now() - make_interval(secs => ${CHECK_AFTER_S}))
+         order by checked_at nulls first, created_at desc limit ${SWEEP_BATCH}`,
+    async (path) => {
+      await deleteStored(path);
+      await sql()`update lite.media_uploads set deleted_at = now() where path = ${path}`;
+      out.deleted++;
+    },
+    out,
+    deadline,
+    now,
+  );
+  await eachDue(
+    () =>
+      sql()`
+        select path from lite.media_uploads
+         where status = 'issued' and created_at < now() - make_interval(secs => ${CHECK_AFTER_S})
+           and (checked_at is null or checked_at < now() - make_interval(secs => ${CHECK_AFTER_S}))
+         order by checked_at nulls first, created_at desc limit ${SWEEP_BATCH}`,
+    async (path) => {
+      const { state, deleted } = await settle(path);
+      out.checked++;
+      if (state === "ok") out.verified++;
+      if (state === "rejected") out.rejected++;
+      if (state === "pending" || state === "missing") out.missing++;
+      if (deleted) out.deleted++;
+    },
+    out,
+    deadline,
+    now,
+  );
+  return out;
 }

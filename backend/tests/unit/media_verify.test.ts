@@ -1,0 +1,620 @@
+// Uploads checked against their ticket (docs/DESIGN-stellar-parity.md §6.9; docs/API-lite.md §12; _shared/media.ts):
+// - a file's first bytes tell an image's type, or a video, and never take SVG, HTML, XML or JSON for either;
+// - checkUpload reads Storage's authenticated copy with a range for the first bytes, with a time limit (206; a 200 that
+//   ignores the range, of which only the first chunk is read; 416, or older Storage's 400, for an empty object; 404, or
+//   older Storage's 400, for nothing stored): a file that fits its ticket is verified with its stored size; one of
+//   another type, larger than the ticket, empty or not that kind of file is marked rejected first and then deleted
+//   through the Storage API, and stays rejected when that delete fails; nothing stored is pending while its URL is
+//   valid and missing for good after; Storage that can't answer, or a body that breaks off, is 502 storage_error and
+//   changes nothing; a settled ticket answers without asking Storage, and no ticket is legacy;
+// - the media job deletes what rejected files are owed, then checks the issued tickets that are due, batch after batch
+//   (never checked first, newest first), counts what it did, puts an upload Storage can't answer for at the back of its
+//   queue so it never blocks the others, counts a file already gone as deleted, starts nothing after its deadline, and
+//   is skipped until migration 18 is applied or where there is no storage;
+// - a ticket is reserved with the bucket's daily limits too (8 arguments), and a refusal is 429 upload_budget before
+//   any URL is signed; videos get no ticket while Moments are off;
+// - the bucket's allowed types (config.toml, migrations 03 and 18) are the upload types and JSON, never SVG or HTML,
+//   and its size limit is limits.uploadBytes.
+//
+// The database is a stand-in that answers media.ts's own statements from tickets held here, as Postgres would (the
+// budget function itself runs on Postgres in backend/tests/sql/media_verify_test.sql).
+import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { fakeSql, setTestEnv, USER } from "../fixtures/routes/harness.ts";
+import { PNG, storageObject, type StoredObject, TICKET } from "../fixtures/storage.ts";
+
+setTestEnv();
+const STORAGE = "https://example.supabase.co";
+Deno.env.set("SUPABASE_URL", STORAGE);
+Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-role-for-unit-tests");
+const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
+const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
+const { env } = await import("../../supabase/functions/_shared/env.ts");
+const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
+const media = await import("../../supabase/functions/_shared/media.ts");
+const { media: mediaJob } = await import("../../supabase/functions/lite-indexer/jobs/media.ts");
+
+const ME = USER.publicKey();
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const text = (t: string) => new TextEncoder().encode(t);
+const bytes = (...b: number[]) => Uint8Array.from(b);
+const JPEG = bytes(0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01);
+const path = (name: string, ext = "png") => `uploads/${ME}/${name}.${ext}`;
+
+// ------------------------------------------------------------------------------------------------ stand-ins
+
+interface Ticket {
+  content_type: string;
+  bytes: number;
+  status: string;
+  created: number;
+  checked: number | null;
+  deletedAt: number | null;
+  actual_bytes: number | null;
+}
+
+/** lite.media_uploads in memory, by path. */
+const tickets = new Map<string, Ticket>();
+/** What happened, in order: each write to the database, and each request to Storage. */
+const log: string[] = [];
+/** What Storage holds, by path. */
+const objects = new Map<string, StoredObject>();
+/** Storage answers 500 for every path, or for these paths. */
+let storageDown = false;
+const downFor = new Set<string>();
+/** Older Storage versions answer a missing object with 400 {statusCode: "404"}. */
+let notFoundAs400 = false;
+/** The reserve call's answer, and every reserve call's text and parameters. */
+let reserveOk = true;
+const reserves: { q: string; p: unknown[] }[] = [];
+/** Whether migration 18's function exists. */
+let migrated = true;
+
+function ticket(content_type: string, size: number, ageMs: number, extra: Partial<Ticket> = {}): Ticket {
+  return { content_type, bytes: size, status: "issued", created: Date.now() - ageMs, checked: null, deletedAt: null, actual_bytes: null, ...extra };
+}
+
+function reset(): void {
+  tickets.clear();
+  objects.clear();
+  log.length = 0;
+  reserves.length = 0;
+  limited.length = 0;
+  downFor.clear();
+  storageDown = false;
+  notFoundAs400 = false;
+  reserveOk = true;
+  migrated = true;
+}
+
+const SWEEP_DUE =
+  "select path from lite.media_uploads where status = 'issued' and created_at < now() - make_interval(secs => ?) and (checked_at is null or checked_at < now() - make_interval(secs => ?)) order by checked_at nulls first, created_at desc limit ?";
+const SWEEP_STALE =
+  "select path from lite.media_uploads where status = 'rejected' and (deleted_at is null or (deleted_at < created_at + make_interval(secs => ?) and created_at < now() - make_interval(secs => ?))) and (checked_at is null or checked_at < now() - make_interval(secs => ?)) order by checked_at nulls first, created_at desc limit ?";
+
+/** A queue's order: never checked first, the newest of those first, then checked longest ago. */
+const inQueueOrder = (rows: [string, Ticket][], limit: number) =>
+  rows
+    .sort(([, a], [, b]) => (a.checked === null) !== (b.checked === null) ? (a.checked === null ? -1 : 1) : a.checked !== b.checked ? a.checked! - b.checked! : b.created - a.created)
+    .slice(0, limit)
+    .map(([p]) => ({ path: p }));
+
+/** The statuses an update's trailing guard allows ("and status = 'issued'", "and status in ('issued', 'rejected')"),
+ *  or null for none. */
+function guardOf(q: string): string[] | null {
+  const one = / and status = '([a-z]+)'$/.exec(q);
+  if (one) return [one[1]];
+  const many = / and status in \(([^)]*)\)$/.exec(q);
+  return many ? [...many[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]) : null;
+}
+
+replaceSql(fakeSql((q, p) => {
+  const now = Date.now();
+  if (q.startsWith("select lite.reserve_media_upload(")) {
+    reserves.push({ q, p });
+    if (reserveOk) tickets.set(String(p[1]), ticket(String(p[2]), Number(p[3]), 0));
+    return [{ ok: reserveOk }];
+  }
+  if (q === "select to_regprocedure('lite.reserve_media_upload(text,text,text,bigint,int,bigint,int,bigint)') is not null as present") {
+    return [{ present: migrated }];
+  }
+  if (q === TICKET) {
+    const t = tickets.get(String(p[1]));
+    return t ? [{ content_type: t.content_type, bytes: String(t.bytes), status: t.status, expired: t.created < now - Number(p[0]) * 1000 }] : [];
+  }
+  if (q === SWEEP_DUE) {
+    const [age, again, limit] = p.map(Number);
+    return inQueueOrder(
+      [...tickets].filter(([, t]) => t.status === "issued" && t.created < now - age * 1000 && (t.checked === null || t.checked < now - again * 1000)),
+      limit,
+    );
+  }
+  if (q === SWEEP_STALE) {
+    const [ttl, expiredAfter, again, limit] = p.map(Number);
+    return inQueueOrder(
+      [...tickets].filter(([, t]) =>
+        t.status === "rejected" && (t.deletedAt === null || (t.deletedAt < t.created + ttl * 1000 && t.created < now - expiredAfter * 1000)) &&
+        (t.checked === null || t.checked < now - again * 1000)
+      ),
+      limit,
+    );
+  }
+  if (q.startsWith("update lite.media_uploads set ")) {
+    log.push(`${q.replace(/ where .*/, "")} [${p.join(", ")}]`);
+    // The path is always the last parameter; a trailing status guard changes only a ticket in one of those states.
+    const t = tickets.get(String(p[p.length - 1]));
+    const guard = guardOf(q);
+    if (t && (guard === null || guard.includes(t.status))) {
+      t.status = /set status = '([a-z]+)'/.exec(q)?.[1] ?? t.status;
+      if (q.includes("actual_bytes = ?")) t.actual_bytes = Number(p[0]);
+      if (q.includes("checked_at = now()")) t.checked = now;
+      if (q.includes("deleted_at = now()")) t.deletedAt = now;
+    }
+    return [];
+  }
+  if (q.startsWith("update lite.launch_metadata set image = null where image = ?") || q.startsWith("update lite.launches set image_url = null where image_url = ?")) {
+    log.push(`${q.split(" set ")[0]} [${p.join(", ")}]`);
+    return [];
+  }
+  if (q.startsWith("delete from lite.media_uploads where path = ?")) {
+    log.push(`delete ticket [${p[0]}]`);
+    tickets.delete(String(p[0]));
+    return [];
+  }
+  throw new Error(`unexpected query: ${q}`);
+}));
+
+/** Each read or delete of an object, and whether it carried a time limit (an AbortSignal). */
+const limited: { method: string; signal: boolean }[] = [];
+
+/** Supabase Storage, as media.ts calls it with the service key: signing an upload URL, and reading or deleting an
+ *  object, each request logged; 403 without the key. */
+function storage(input: string | URL | Request, init?: RequestInit): Response {
+  const req = input instanceof Request ? input : new Request(String(input), init);
+  const url = new URL(req.url);
+  if (url.pathname.startsWith("/storage/v1/object/lite-media/")) limited.push({ method: req.method, signal: init?.signal instanceof AbortSignal });
+  if (url.origin !== STORAGE) return new Response("offline", { status: 503 });
+  if (url.pathname.startsWith("/storage/v1/object/upload/sign/lite-media/")) {
+    const p = url.pathname.slice("/storage/v1/object/upload/sign/lite-media/".length);
+    log.push(`SIGN ${p}`);
+    return Response.json({ url: `/object/upload/sign/lite-media/${p}?token=t` });
+  }
+  if (!url.pathname.startsWith("/storage/v1/object/lite-media/")) return new Response("offline", { status: 503 });
+  const p = url.pathname.slice("/storage/v1/object/lite-media/".length);
+  log.push(`${req.method} ${p}${req.headers.get("range") ? ` ${req.headers.get("range")}` : ""}`);
+  if (storageDown || downFor.has(p)) return new Response("unavailable", { status: 500 });
+  if (req.headers.get("authorization") !== "Bearer service-role-for-unit-tests") return new Response("forbidden", { status: 403 });
+  if (req.method === "GET") return storageObject(objects.get(p), req.headers.get("range"), { notFoundAs400 });
+  if (req.method === "DELETE") {
+    const had = objects.delete(p);
+    return had ? Response.json({ message: "Successfully deleted" }) : storageObject(undefined, null, { notFoundAs400 });
+  }
+  return new Response("unexpected", { status: 405 });
+}
+globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => Promise.resolve(storage(input, init))) as typeof fetch;
+
+/** The Storage requests in the log. */
+const requests = () => log.filter((l) => /^(GET|DELETE|SIGN) /.test(l));
+
+// ------------------------------------------------------------------------------------------------ first bytes
+
+Deno.test("first bytes: JPEG, PNG, GIF and WebP by their signatures, MP4 and QuickTime by their boxes; SVG, HTML, XML, JSON and anything else is none", () => {
+  const riff = (form: string) => new Uint8Array([...text("RIFF"), 0x24, 0x00, 0x00, 0x00, ...text(form), ...text("VP8 ")]);
+  const box = (kind: string, brand = "") => new Uint8Array([0x00, 0x00, 0x00, 0x18, ...text(kind), ...text(brand)]);
+  const named: [string, Uint8Array, string | null][] = [
+    ["JPEG", JPEG, "image/jpeg"],
+    ["PNG", PNG, "image/png"],
+    ["GIF87a", text("GIF87a\x01\x00"), "image/gif"],
+    ["GIF89a", text("GIF89a\x01\x00"), "image/gif"],
+    ["WebP", riff("WEBP"), "image/webp"],
+    ["MP4 (ftyp isom)", box("ftyp", "isom"), "video"],
+    ["QuickTime (ftyp qt)", box("ftyp", "qt  "), "video"],
+    ["QuickTime (moov first)", box("moov"), "video"],
+    ["a RIFF that isn't WebP (WAV)", riff("WAVE"), null],
+    ["SVG", text('<svg xmlns="http://www.w3.org/2000/svg"/>'), null],
+    ["HTML", text("<!DOCTYPE html><html>"), null],
+    ["XML", text('<?xml version="1.0"?><svg/>'), null],
+    ["JSON", text('{"name":"x"}'), null],
+    ["HTML after a byte-order mark", new Uint8Array([0xef, 0xbb, 0xbf, ...text("<html>")]), null],
+    ["HTML after spaces", text("  \n<html>"), null],
+    ["a JPEG's signature cut short", bytes(0xff, 0xd8), null],
+    ["nothing", new Uint8Array(), null],
+  ];
+  for (const [what, head, want] of named) assertEquals(media.sniffType(head), want, what);
+});
+
+// ------------------------------------------------------------------------------------------------ checkUpload
+
+Deno.test("an upload that fits its ticket is verified with its stored size, asked for by its first bytes only, and nothing is deleted", async () => {
+  reset();
+  tickets.set(path("a", "jpg"), ticket("image/jpeg", 1000, 20 * MINUTE));
+  objects.set(path("a", "jpg"), { type: "image/jpeg", bytes: JPEG, size: 900 });
+  assertEquals(await media.checkUpload(path("a", "jpg")), "ok");
+  assertEquals(log, [
+    `GET ${path("a", "jpg")} bytes=0-63`,
+    `update lite.media_uploads set status = 'verified', actual_bytes = ?, checked_at = now() [900, ${path("a", "jpg")}]`,
+  ]);
+  assertEquals([tickets.get(path("a", "jpg"))!.status, tickets.get(path("a", "jpg"))!.actual_bytes], ["verified", 900]);
+  // A content type with parameters or in capitals is the same type.
+  tickets.set(path("b"), ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(path("b"), { type: "Image/PNG; charset=binary", bytes: PNG });
+  assertEquals(await media.checkUpload(path("b")), "ok");
+});
+
+Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch, then deleted through Storage", async () => {
+  const cases: [string, StoredObject][] = [
+    ["more bytes than the ticket's", { type: "image/png", bytes: PNG, size: 30_000_000 }],
+    ["another stored type", { type: "application/json", bytes: PNG }],
+    ["SVG under the ticket's type", { type: "image/png", bytes: text('<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>') }],
+    ["HTML under the ticket's type", { type: "image/png", bytes: text("<!DOCTYPE html><p>Not a picture.</p>") }],
+    ["JSON under the ticket's type", { type: "image/png", bytes: text('{"image":"x"}') }],
+    ["a JPEG under a PNG ticket", { type: "image/png", bytes: JPEG }],
+    ["an empty object", { type: "image/png", bytes: new Uint8Array() }],
+  ];
+  for (const [what, object] of cases) {
+    reset();
+    const p = path("bad");
+    tickets.set(p, ticket("image/png", 1000, 20 * MINUTE));
+    objects.set(p, object);
+    assertEquals(await media.checkUpload(p), "rejected", what);
+    const size = object.size ?? object.bytes.length;
+    const url = `${STORAGE}/storage/v1/object/public/lite-media/${p}`;
+    assertEquals(log, [
+      `GET ${p} bytes=0-63`,
+      `update lite.media_uploads set status = 'rejected', actual_bytes = ?, checked_at = now() [${size}, ${p}]`,
+      `update lite.launch_metadata [${url}]`,
+      `update lite.launches [${url}]`,
+      `DELETE ${p}`,
+      `update lite.media_uploads set deleted_at = now() [${p}]`,
+    ], what);
+    assertEquals(objects.has(p), false, what);
+    assertEquals([tickets.get(p)!.status, tickets.get(p)!.actual_bytes], ["rejected", size], what);
+  }
+});
+
+Deno.test("a rejected upload whose delete fails is still rejected: the ticket marked, its delete left to the media job", async () => {
+  reset();
+  const p = path("stuck");
+  tickets.set(p, ticket("image/png", 1000, 20 * MINUTE));
+  objects.set(p, { type: "image/png", bytes: text("<html>") });
+  // Storage reads, then refuses the delete.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+    (init?.method ?? (input instanceof Request ? input.method : "GET")) === "DELETE"
+      ? Promise.resolve(new Response("unavailable", { status: 500 }))
+      : realFetch(input, init)) as typeof fetch;
+  try {
+    assertEquals(await media.checkUpload(p), "rejected");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assertEquals([tickets.get(p)!.status, tickets.get(p)!.deletedAt, objects.has(p)], ["rejected", null, true]);
+  assert(!log.some((l) => l.startsWith("update lite.media_uploads set deleted_at")), "no delete recorded");
+  assertEquals(await media.checkUpload(p), "rejected");
+  // The media job deletes it once CHECK_AFTER_S has passed since the rejection, not before.
+  log.length = 0;
+  assertEquals((await media.sweepUploads()).deleted, 0);
+  assertEquals(objects.has(p), true);
+  tickets.get(p)!.checked = Date.now() - 11 * MINUTE;
+  assertEquals((await media.sweepUploads()).deleted, 1);
+  assertEquals([objects.has(p), tickets.get(p)!.deletedAt !== null], [false, true]);
+});
+
+Deno.test("nothing stored: pending while the upload URL may still store a file, missing for good once it has expired; nothing deleted, either way Storage words it", async () => {
+  for (const as400 of [false, true]) {
+    reset();
+    notFoundAs400 = as400;
+    tickets.set(path("young"), ticket("image/png", 1000, 20 * MINUTE));
+    tickets.set(path("old"), ticket("image/png", 1000, 3 * HOUR));
+    assertEquals(await media.checkUpload(path("young")), "pending");
+    assertEquals([tickets.get(path("young"))!.status, tickets.get(path("young"))!.checked !== null], ["issued", true]);
+    assertEquals(await media.checkUpload(path("old")), "missing");
+    assertEquals(tickets.get(path("old"))!.status, "missing");
+    assert(!log.some((l) => l.startsWith("DELETE")), "nothing deleted");
+    // Missing for good: asked again, Storage isn't.
+    log.length = 0;
+    assertEquals(await media.checkUpload(path("old")), "missing");
+    assertEquals(requests(), []);
+  }
+});
+
+Deno.test("Storage that can't answer: 502 storage_error, nothing deleted, nothing marked", async () => {
+  reset();
+  tickets.set(path("x"), ticket("image/png", 1000, 20 * MINUTE));
+  objects.set(path("x"), { type: "image/png", bytes: text("<html>") });
+  storageDown = true;
+  const e = await assertRejects(() => media.checkUpload(path("x")), ApiError);
+  assertEquals([e.status, e.code], [502, "storage_error"]);
+  assertEquals(log, [`GET ${path("x")} bytes=0-63`]);
+  assertEquals([tickets.get(path("x"))!.status, tickets.get(path("x"))!.checked], ["issued", null]);
+  // A 206 without its size is no answer either.
+  storageDown = false;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (() => Promise.resolve(new Response(PNG.slice(), { status: 206, headers: { "content-type": "image/png", "content-range": "bytes 0-63/*" } }))) as typeof fetch;
+  try {
+    const again = await assertRejects(() => media.checkUpload(path("x")), ApiError);
+    assertEquals(again.code, "storage_error");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assertEquals(tickets.get(path("x"))!.status, "issued");
+});
+
+Deno.test("a read that breaks off mid-body is 502 storage_error, not a crash; every read and delete has a time limit", async () => {
+  reset();
+  tickets.set(path("cut"), ticket("image/png", 1000, 20 * MINUTE));
+  const cut = () =>
+    new ReadableStream<Uint8Array>({
+      start: (c) => c.enqueue(PNG.slice(0, 8)),
+      pull: (c) => c.error(new TypeError("error reading a body from connection")),
+    }, { highWaterMark: 0 });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (() =>
+    Promise.resolve(new Response(cut(), { status: 206, headers: { "content-type": "image/png", "content-range": "bytes 0-63/1000" } }))) as typeof fetch;
+  try {
+    const e = await assertRejects(() => media.checkUpload(path("cut")), ApiError);
+    assertEquals([e.status, e.code], [502, "storage_error"]);
+    // In the media job it is one error among the others, not the end of the run.
+    tickets.set(path("cut"), ticket("image/png", 1000, 20 * MINUTE));
+    assertEquals((await media.sweepUploads()).errors, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assertEquals(tickets.get(path("cut"))!.status, "issued");
+  // The time limit: an AbortSignal on each read and delete, so a connection that hangs is given up on.
+  reset();
+  tickets.set(path("t"), ticket("image/png", 1000, 20 * MINUTE));
+  objects.set(path("t"), { type: "image/png", bytes: text("<html>") });
+  assertEquals(await media.checkUpload(path("t")), "rejected");
+  assertEquals(limited, [{ method: "GET", signal: true }, { method: "DELETE", signal: true }]);
+});
+
+Deno.test("an empty object is rejected however Storage words a range it can't give: any 416, or older Storage's 400", async () => {
+  const answers: [string, () => Response][] = [
+    ["416 with bytes */0", () => new Response(null, { status: 416, headers: { "content-range": "bytes */0" } })],
+    ["416 without a content-range", () => new Response(null, { status: 416 })],
+    ["416 as JSON", () => Response.json({ statusCode: "416", error: "InvalidRange", message: "The requested range is not satisfiable" }, { status: 416 })],
+    ["400 with statusCode 416", () => Response.json({ statusCode: "416", error: "invalid_range", message: "Range not satisfiable" }, { status: 400 })],
+    ["400 with InvalidRange", () => Response.json({ statusCode: "400", error: "InvalidRange", message: "The requested range is not satisfiable" }, { status: 400 })],
+  ];
+  for (const [what, answer] of answers) {
+    reset();
+    const p = path("empty");
+    tickets.set(p, ticket("image/png", 1000, 20 * MINUTE));
+    objects.set(p, { type: "image/png", bytes: new Uint8Array() });
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+      (init?.method ?? "GET") === "GET" ? Promise.resolve(answer()) : realFetch(input, init)) as typeof fetch;
+    try {
+      assertEquals(await media.checkUpload(p), "rejected", what);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assertEquals([tickets.get(p)!.status, tickets.get(p)!.actual_bytes, objects.has(p)], ["rejected", 0, false], what);
+  }
+  // Another 400 is no answer: nothing marked, nothing deleted.
+  reset();
+  tickets.set(path("odd"), ticket("image/png", 1000, 20 * MINUTE));
+  objects.set(path("odd"), { type: "image/png", bytes: PNG });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) =>
+    (init?.method ?? "GET") === "GET"
+      ? Promise.resolve(Response.json({ statusCode: "400", error: "InvalidJWT", message: "invalid signature" }, { status: 400 }))
+      : realFetch(input, init)) as typeof fetch;
+  try {
+    assertEquals((await assertRejects(() => media.checkUpload(path("odd")), ApiError)).code, "storage_error");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assertEquals([tickets.get(path("odd"))!.status, objects.has(path("odd"))], ["issued", true]);
+});
+
+Deno.test("a settled ticket answers without asking Storage; no ticket is legacy", async () => {
+  reset();
+  tickets.set(path("v"), ticket("image/png", 1000, HOUR, { status: "verified", actual_bytes: 500 }));
+  tickets.set(path("r"), ticket("image/png", 1000, HOUR, { status: "rejected" }));
+  tickets.set(path("m"), ticket("image/png", 1000, 3 * HOUR, { status: "missing" }));
+  objects.set(path("r"), { type: "image/png", bytes: PNG });
+  assertEquals(await media.checkUpload(path("v")), "ok");
+  assertEquals(await media.checkUpload(path("r")), "rejected");
+  assertEquals(await media.checkUpload(path("m")), "missing");
+  assertEquals(await media.checkUpload(path("none")), "legacy");
+  assertEquals(log, []);
+});
+
+Deno.test("a server that ignores the range: the size from content-length, and only the first chunk read before the rest is cancelled", async () => {
+  reset();
+  tickets.set(path("whole"), ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(path("whole"), { type: "image/png", bytes: PNG, ignoresRange: true });
+  assertEquals(await media.checkUpload(path("whole")), "ok");
+  assertEquals(tickets.get(path("whole"))!.actual_bytes, PNG.length);
+  tickets.set(path("long"), ticket("image/png", 10, 20 * MINUTE));
+  objects.set(path("long"), { type: "image/png", bytes: PNG, ignoresRange: true });
+  assertEquals(await media.checkUpload(path("long")), "rejected");
+  assertEquals(tickets.get(path("long"))!.actual_bytes, PNG.length);
+  // A 20 MB file, 306 chunks: one is read, and the body is cancelled.
+  const big: StoredObject = { type: "image/png", bytes: PNG, size: 20_000_000, ignoresRange: true };
+  tickets.set(path("big"), ticket("image/png", 20_000_000, 20 * MINUTE));
+  objects.set(path("big"), big);
+  assertEquals(await media.checkUpload(path("big")), "ok");
+  assertEquals(tickets.get(path("big"))!.actual_bytes, 20_000_000);
+  assertEquals(big.served, { chunks: 1, cancelled: true });
+});
+
+// ------------------------------------------------------------------------------------------------ the media job
+
+Deno.test("the media job: deletes what rejected files are owed, checks the issued tickets that are due, and counts what it did", async () => {
+  reset();
+  const at = (name: string) => path(name);
+  // Checks: due (older than 10 minutes, not checked in 10 minutes).
+  tickets.set(at("ok"), ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(at("ok"), { type: "image/png", bytes: PNG });
+  tickets.set(at("oversize"), ticket("image/png", 100, 21 * MINUTE));
+  objects.set(at("oversize"), { type: "image/png", bytes: PNG, size: 30_000_000 });
+  tickets.set(at("young-missing"), ticket("image/png", 100, 22 * MINUTE));
+  tickets.set(at("old-missing"), ticket("image/png", 100, 3 * HOUR));
+  // Not due: too new, or checked 2 minutes ago.
+  tickets.set(at("new"), ticket("image/png", 100, MINUTE));
+  tickets.set(at("checked"), ticket("image/png", 100, 30 * MINUTE, { checked: Date.now() - 2 * MINUTE }));
+  // Deletes owed: a rejected file deleted while its URL was still valid (uploaded again since), now expired; one whose
+  // delete failed 30 minutes ago. Not again: one deleted after its URL expired, one deleted while its URL is still
+  // valid, and one whose delete failed 2 minutes ago (it waits 10).
+  const rejectedAt = Date.now() - 3 * HOUR + 30 * MINUTE;
+  tickets.set(at("reuploaded"), ticket("image/png", 100, 3 * HOUR, { status: "rejected", checked: rejectedAt, deletedAt: rejectedAt }));
+  objects.set(at("reuploaded"), { type: "image/png", bytes: text("<html>") });
+  tickets.set(at("undeleted"), ticket("image/png", 100, 40 * MINUTE, { status: "rejected", checked: Date.now() - 30 * MINUTE }));
+  objects.set(at("undeleted"), { type: "image/png", bytes: text("<html>") });
+  tickets.set(at("done"), ticket("image/png", 100, 5 * HOUR, { status: "rejected", checked: Date.now() - 2 * HOUR, deletedAt: Date.now() - 2 * HOUR }));
+  tickets.set(at("not-yet"), ticket("image/png", 100, 50 * MINUTE, { status: "rejected", checked: Date.now() - 40 * MINUTE, deletedAt: Date.now() - 40 * MINUTE }));
+  tickets.set(at("too-soon"), ticket("image/png", 100, 30 * MINUTE, { status: "rejected", checked: Date.now() - 2 * MINUTE }));
+  objects.set(at("too-soon"), { type: "image/png", bytes: text("<html>") });
+
+  assertEquals(await mediaJob(), { checked: 4, verified: 1, rejected: 1, missing: 2, deleted: 3, errors: 0 });
+  const state = (name: string) => tickets.get(at(name))!.status;
+  assertEquals(["ok", "oversize", "young-missing", "old-missing", "new", "checked"].map(state), ["verified", "rejected", "issued", "missing", "issued", "issued"]);
+  assert(tickets.get(at("young-missing"))!.checked !== null, "checked, and left for its URL to expire");
+  assertEquals(requests().filter((l) => l.startsWith("DELETE")).sort(), [`DELETE ${at("oversize")}`, `DELETE ${at("reuploaded")}`, `DELETE ${at("undeleted")}`].sort());
+  const untouched = ["new", "checked", "done", "not-yet", "too-soon"].map(at);
+  assert(!requests().some((l) => untouched.some((u) => l.includes(u))), "nothing else asked");
+  for (const name of ["oversize", "reuploaded", "undeleted"]) assert(tickets.get(at(name))!.deletedAt! > Date.now() - MINUTE, `${name}'s delete recorded`);
+  assertEquals([objects.has(at("reuploaded")), objects.has(at("too-soon"))], [false, true]);
+  // The next run finds nothing to do.
+  log.length = 0;
+  assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 0, errors: 0 });
+  assertEquals(requests(), []);
+});
+
+Deno.test("the media job counts a rejected file that is already gone as deleted, however Storage words it", async () => {
+  for (const as400 of [false, true]) {
+    reset();
+    notFoundAs400 = as400;
+    // Rejected and deleted while its URL was still valid, nothing uploaded again since, the URL now expired.
+    const rejectedAt = Date.now() - 3 * HOUR + 20 * MINUTE;
+    tickets.set(path("gone"), ticket("image/png", 100, 3 * HOUR, { status: "rejected", checked: rejectedAt, deletedAt: rejectedAt }));
+    assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 1, errors: 0 }, `400: ${as400}`);
+    assertEquals(requests(), [`DELETE ${path("gone")}`]);
+    assert(tickets.get(path("gone"))!.deletedAt! > Date.now() - MINUTE, "its delete recorded");
+    // Done: not asked again.
+    log.length = 0;
+    assertEquals((await media.sweepUploads()).deleted, 0);
+    assertEquals(requests(), []);
+  }
+});
+
+Deno.test("the media job never lets uploads Storage can't answer for hold the queue: each waits at the back, and a bad upload behind them is still deleted", async () => {
+  reset();
+  // A full batch of tickets Storage always fails for, newer than the bad upload (so ahead of it), then the bad upload.
+  const failing = Array.from({ length: media.SWEEP_BATCH }, (_, i) => path(`failing-${i}`));
+  for (const p of failing) {
+    tickets.set(p, ticket("image/png", 1000, 20 * MINUTE));
+    downFor.add(p);
+  }
+  tickets.set(path("bad"), ticket("image/png", 1000, HOUR));
+  objects.set(path("bad"), { type: "image/png", bytes: PNG, size: 30_000_000 });
+  assertEquals(await mediaJob(), { checked: 1, verified: 0, rejected: 1, missing: 0, deleted: 1, errors: media.SWEEP_BATCH });
+  assertEquals([tickets.get(path("bad"))!.status, objects.has(path("bad"))], ["rejected", false]);
+  for (const p of failing) assertEquals([tickets.get(p)!.status, tickets.get(p)!.checked !== null], ["issued", true], p);
+  // Ten minutes on they are due again, but behind an upload never checked: that one is asked first.
+  for (const p of failing) tickets.get(p)!.checked = Date.now() - 11 * MINUTE;
+  tickets.set(path("bad2"), ticket("image/png", 1000, 2 * HOUR));
+  objects.set(path("bad2"), { type: "image/png", bytes: text("<!DOCTYPE html>") });
+  log.length = 0;
+  assertEquals(await mediaJob(), { checked: 1, verified: 0, rejected: 1, missing: 0, deleted: 1, errors: media.SWEEP_BATCH });
+  assertEquals(requests()[0], `GET ${path("bad2")} bytes=0-63`);
+  assertEquals(objects.has(path("bad2")), false);
+});
+
+Deno.test("the media job goes on past an upload Storage can't answer for, and starts nothing after its deadline", async () => {
+  reset();
+  tickets.set(path("down"), ticket("image/png", PNG.length, 30 * MINUTE));
+  objects.set(path("down"), { type: "image/png", bytes: PNG });
+  tickets.set(path("up"), ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(path("up"), { type: "image/png", bytes: PNG });
+  tickets.set(path("gone"), ticket("image/png", 100, 40 * MINUTE, { status: "rejected", checked: Date.now() - 30 * MINUTE }));
+  downFor.add(path("down"));
+  downFor.add(path("gone"));
+  assertEquals(await media.sweepUploads(), { checked: 1, verified: 1, rejected: 0, missing: 0, deleted: 0, errors: 2 });
+  assertEquals([tickets.get(path("down"))!.status, tickets.get(path("gone"))!.deletedAt], ["issued", null]);
+  // Both wait 10 minutes at the back of their queue.
+  for (const p of [path("down"), path("gone")]) assert(tickets.get(p)!.checked! > Date.now() - MINUTE, `${p} put back`);
+  // Past the deadline: nothing is asked.
+  downFor.clear();
+  for (const p of [path("down"), path("gone")]) tickets.get(p)!.checked = Date.now() - 11 * MINUTE;
+  log.length = 0;
+  assertEquals(await media.sweepUploads(Date.now() - 1), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 0, errors: 0 });
+  assertEquals(requests(), []);
+});
+
+Deno.test("the media job is skipped until migration 18 is applied, and where no storage can be checked", async () => {
+  reset();
+  tickets.set(path("due"), ticket("image/png", 100, HOUR));
+  migrated = false;
+  assertEquals(await mediaJob(), { skipped: "migration 18 isn't applied" });
+  migrated = true;
+  Deno.env.delete("SUPABASE_SERVICE_ROLE_KEY");
+  try {
+    assertEquals(await mediaJob(), { skipped: "no media storage" });
+  } finally {
+    Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-role-for-unit-tests");
+  }
+  assertEquals(requests(), []);
+  assertEquals(tickets.get(path("due"))!.status, "issued");
+});
+
+// ------------------------------------------------------------------------------------------------ tickets
+
+Deno.test("a ticket is reserved under the user's budget and the bucket's daily limits; a refusal is 429 upload_budget before any URL is signed", async () => {
+  reset();
+  const t = await media.signedUpload(ME, "image/png", 10);
+  assert(new RegExp(`^uploads/${ME}/[0-9a-f-]{36}\\.png$`).test(t.path), t.path);
+  assertEquals(t.publicUrl, `${STORAGE}/storage/v1/object/public/lite-media/${t.path}`);
+  assertEquals(reserves.length, 1);
+  assertEquals(reserves[0].q, "select lite.reserve_media_upload(?, ?, ?, ?::bigint, ?::int, ?::bigint, ?::int, ?::bigint) as ok");
+  assertEquals(reserves[0].p, [ME, t.path, "image/png", 10, 50, 209_715_200, env.mediaUploadsPerDay, env.mediaBytesPerDay.toString()]);
+  assertEquals([env.mediaUploadsPerDay, env.mediaBytesPerDay], [1000, 2_147_483_648n]);
+  assertEquals(requests(), [`SIGN ${t.path}`]);
+  // Refused by either budget: no URL.
+  reset();
+  reserveOk = false;
+  const e = await assertRejects(() => media.signedUpload(ME, "image/png", 10), ApiError);
+  assertEquals([e.status, e.code], [429, "upload_budget"]);
+  assertEquals(requests(), []);
+  // A video gets no ticket while Moments are off: refused before the budget is asked.
+  reset();
+  for (const type of ["video/mp4", "video/quicktime"]) {
+    const v = await assertRejects(() => media.signedUpload(ME, type, 10), ApiError);
+    assertEquals([v.status, v.code], [400, "bad_media"], type);
+  }
+  assertEquals([reserves.length, requests().length], [0, 0]);
+});
+
+// ------------------------------------------------------------------------------------------------ the bucket's settings
+
+Deno.test("the bucket takes only the upload types and JSON, never SVG or HTML, at most limits.uploadBytes, wherever it is set", async () => {
+  const root = new URL("../../supabase/", import.meta.url);
+  const read = (name: string) => Deno.readTextFile(new URL(name, root));
+  const want = [...Object.keys(media.UPLOAD_TYPES), "application/json"].sort();
+  const lists = (source: string) => [...source.matchAll(/allowed_mime_types\s*=\s*(?:array)?\[([^\]]*)\]/g), ...source.matchAll(/array\[('image[^\]]*)\]/g)];
+  const toml = await read("config.toml");
+  const bucket = /\[storage\.buckets\.lite-media\]([\s\S]*?)(?:\n\[|$)/.exec(toml)?.[1] ?? "";
+  const sources: [string, string][] = [
+    ["config.toml", bucket],
+    ["migration 03", await read("migrations/20261011000003_lite_storage.sql")],
+    ["migration 18", await read("migrations/20261121000018_lite_media_verify.sql")],
+  ];
+  for (const [name, source] of sources) {
+    const found = lists(source).map((m) => [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]).sort());
+    assert(found.length > 0, `${name} sets the bucket's types`);
+    for (const types of found) {
+      assertEquals(types, want, name);
+      assert(!types.some((t) => /svg|html|xml|javascript/.test(t)), `${name}: ${types}`);
+    }
+  }
+  assertEquals(/file_size_limit\s*=\s*"25MiB"/.test(bucket), true, "config.toml: 25 MiB");
+  assertEquals(TESTNET.limits.uploadBytes, 25 * 1024 * 1024);
+  for (const [name, source] of sources.slice(1)) {
+    const limits = [...source.matchAll(/(?:file_size_limit\s*=\s*|true,\s*)([0-9]{6,})/g)].map((m) => Number(m[1]));
+    assert(limits.length > 0, `${name} sets the bucket's size limit`);
+    for (const limit of limits) assertEquals(limit, TESTNET.limits.uploadBytes, name);
+  }
+});

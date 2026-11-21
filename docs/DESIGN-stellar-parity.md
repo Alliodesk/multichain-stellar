@@ -1049,12 +1049,13 @@ The indexer (`lite-indexer/index.ts`) keeps the cursor, the reset and the time b
 | `handlers/launchpad`, `watch`, `reconcile` | WP-14 |
 | `handlers/moments` | WP-16 |
 | `refprices`, `purge` | WP-13 |
+| `media` (uploads checked against their tickets, §6.9) | — |
 | `settle`, `graduate`, `ttl`, `ops` | WP-10 |
 | `bridges` | WP-17 |
 | `earn` | WP-15 |
 
 Order: `main_events → watch → refprices → settle → graduate → bridges → ttl → reconcile (10 min) → earn (10 min) →
-ops (10 min) → purge (daily)`, within a 45 s budget. Jobs after `bridges` are skipped once 40 s have passed, and
+ops (10 min) → media (10 min) → purge (daily)`, within a 45 s budget. Jobs after `bridges` are skipped once 40 s have passed, and
 `lite.job_runs` records each one.
 
 **Resets.**
@@ -1463,17 +1464,41 @@ returns `{uri, posterUrl}`.
 
 **Media** (`POST /v1/media/upload-url`):
 - **Paths and types:** signed uploads to `uploads/<user>/<uuid>.<ext>` with no upsert. Images are jpeg, png, webp or
-  gif; videos are mp4 or quicktime, with the real content type.
+  gif, with the real content type. While Moments are off, tickets are issued for images only: mp4 and quicktime are
+  400 `bad_media` (the database and the bucket still take them, for when Moments return).
 - **Size:** at most 25 MB (`limits.uploadBytes`).
-- **Daily budget per user:** 50 uploads and 200 MB, recorded in `lite.media_uploads` and checked before the URL is
-  issued. Answers 429 `upload_budget`.
+- **Daily budgets:** per user, 50 uploads and 200 MB; over every user together, 1000 uploads and 2 GiB
+  (`LITE_MEDIA_UPLOADS_PER_DAY`, `LITE_MEDIA_BYTES_PER_DAY`, §6.14). Recorded in `lite.media_uploads` and checked by
+  `lite.reserve_media_upload` before the URL is issued, one ticket at a time across the bucket. Answers 429
+  `upload_budget`. An upload counts the bytes it declared, or, once checked, the bytes stored when those are more.
+- **Checked against the ticket:** the stored file is checked after upload, when it is first used (launch metadata,
+  which refuses it with 400 `bad_media`) and by the indexer's `media` job every 10 minutes. It must have the ticket's
+  content type, a size above 0 and at most the ticket's, and first bytes of that kind of file (JPEG, PNG, GIF or WebP
+  signatures; MP4/QuickTime boxes): never SVG, HTML, XML or JSON. The check reads Storage's authenticated copy with a
+  range for the first 64 bytes; a server that ignores the range has its body cancelled after the first chunk, and any
+  416 (or older Storage's 400 naming 416 or `InvalidRange`) is an empty file. Each read and delete gives up after 5 s.
+  A match is `verified` for good; a mismatch is marked `rejected` (with its stored size), taken off any launch showing
+  it (`launches.image_url` and `launch_metadata.image` set to null), then deleted through the Storage API, never by
+  SQL. A rejected file stays rejected when its delete fails; the job deletes it later. A ticket with nothing stored is
+  pending while its upload URL (2 hours) is valid, and `missing` for good once it has expired. Storage that can't
+  answer, or a body that breaks off, leaves the ticket as it was (502 `storage_error` at the API), and the indexer
+  never unlists a launch for it. Uploads from before tickets were recorded have none: metadata refuses them, and
+  launches already showing them keep them.
+- **The `media` job:** first the deletes still owed (a rejected file whose delete failed and, once its upload URL has
+  expired, one deleted while that URL could still store a file there), then the issued tickets at least 10 minutes old
+  and not checked in the last 10. Each queue takes the never-checked first, the newest of those first, then those
+  checked longest ago, in batches of 25 until the run's 10 s are spent. An upload Storage can't answer for counts as
+  an error and waits 10 minutes behind the others, so none can hold the queue.
+- **Bucket settings:** public, 25 MiB, and only the six upload types and `application/json` (the API's metadata),
+  never SVG or HTML, in config.toml, migration 03 and migration 18 alike (`media_verify.test.ts` keeps them the same).
 - **Write-once:** a trigger on `storage.objects` refuses updates and moves for `lite-media` (migration 09, guarded for
   CI's plain Postgres, as 20261011000003 is).
 
 **Local media stand-in** (testnet only, and only when `LITE_LOCAL_STORAGE_DIR` is set):
 - `PUT /v1/local-media/upload/:token` takes an HMAC of path and expiry under `LITE_JWT_SECRET`, valid 10 minutes, and
   is write-once.
-- `GET /v1/local-media/lite-media/<path>` serves the stored content type.
+- `GET /v1/local-media/lite-media/<path>` serves the stored content type, with `x-content-type-options: nosniff`.
+- Its uploads are checked against their tickets as Storage's are, first bytes included.
 - The stand-in is refused on mainnet.
 
 ### 6.10 Earn, activity, bridge, cash (WP-15, WP-17, WP-18)
@@ -1515,7 +1540,7 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 
 | Event | New behaviour |
 |---|---|
-| launchpad `launch` | `listed = uri is the creator's own metadata for this name and ticker, or their own uploaded image ∧ uri on this deployment's media base ∧ token ∉ deployment.smoke.launches` (WP-58: a launch another stack made against the same contracts, with its metadata on 127.0.0.1 or none, is never listed, nor one made on the launchpad directly with another launch's uri, as Moments list only what their creator wrote; the watch job unlists the rows recorded before, and nothing lists a row again); `look_alike = symbolLooksReserved(symbol)`; metadata joined from `lite.launch_metadata` by uri (an image uri on our storage counts as the image); watches the token (`watch_contracts`, role `token`). |
+| launchpad `launch` | `listed = uri is the creator's own metadata for this name and ticker, or their own uploaded image (unless it was rejected against its upload ticket, or nothing was stored before its upload URL expired, §6.9; with no ticket, while the upload may still land, or while Storage can't answer, it still counts) ∧ uri on this deployment's media base ∧ token ∉ deployment.smoke.launches` (WP-58: a launch another stack made against the same contracts, with its metadata on 127.0.0.1 or none, is never listed, nor one made on the launchpad directly with another launch's uri, as Moments list only what their creator wrote; the watch job unlists the rows recorded before, and nothing lists a row again); `look_alike = symbolLooksReserved(symbol)`; metadata joined from `lite.launch_metadata` by uri (an image uri on our storage counts as the image); watches the token (`watch_contracts`, role `token`). |
 | `trade` | as today, plus `last_trade_at`. |
 | `graduate` | Records `burned`, `pool_token`, `pool_quote`, `graduated_ledger`, `graduated_at` and `pair_token0_is_launch` (read once with `token_0`). Watches the pair (role `pair`). |
 | `claim_creator` | Inserts into `creator_claims`; adds to `launches.creator_fees_claimed`. |
@@ -1614,6 +1639,8 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_RATE_QUOTE_GLOBAL` (quotes and previews a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_BUILD_GLOBAL` (plan builds a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_UPLOAD_GLOBAL` (upload tickets a minute, every caller) | 120 / 60. 0 closes the class. |
+| `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together; §6.9) | 1000 / 1000 |
+| `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
 | `LITE_INDEXER_ALLOW_RESET` | — |
 | `LITE_MOMENT_LINK_BASE` | — |
@@ -1640,6 +1667,7 @@ functions and grants `lite_api`. Storage changes are guarded with `to_regclass('
 | `20261014000013_lite_wallet_history.sql` | WP-63 (M4) | `lite.external_trades` (renumbered from 12 so the M0 migration sorts first). |
 | `20261018000014_lite_moment_pools.sql` | WP-51 | `watch_v2_contracts` role `pool`; `moment_pool_prices` (one row per pool reserve change: price in USDC a coin, reserves); `moments.pool_price`, `pool_event`. The indexer watches each graduated Moment's pool from its coin's first ledger. |
 | `20261121000017_lite_rate_limits.sql` | — | The API's shared request counters (§6.18): unlogged `lite.rate_counts` (`window_start` (the UTC minute), `class`, `key` (HMAC-SHA256 hex, or `*` for a class's ceiling; no raw IP or address passes its check), `hits`; primary key in that order) and `lite.take_rates(classes, keys, limits, at)`, security invoker, which counts one request in each bucket in order while it is below its limit and names the first full one (`auth`, or `auth:global` for a ceiling) with the seconds left in the minute; buckets before a refusal stay counted. Once a minute it deletes windows older than two minutes, best effort: a delete that fails (DELETE not granted, a lock timeout) is skipped with a warning and tried again the next minute, and the request is still counted. `lite_api` grants (DELETE included, for that cleanup), `PUBLIC` execute revoked, the RLS loop. Applied before the functions that call it. |
+| `20261121000018_lite_media_verify.sql` | — | Uploads checked against their ticket (§6.9): `lite.media_uploads` gains `status` (`issued` by default, `verified`, `rejected` or `missing`), `actual_bytes` (the stored size, never negative), `checked_at` and `deleted_at`, an index on `day` and a partial index for the media job's two queues (`status`, then never checked first, newest first, then checked longest ago). `lite.reserve_media_upload` takes the bucket's daily limits too (8 arguments: tickets and bytes over every address), counts the stored bytes when they are more than declared, and reserves one ticket at a time across the bucket; migration 09's 6-argument signature stays, with its parameter names, as a call of it with the default limits (1000, 2 GiB), so earlier functions keep working. lite-media's bucket settings are applied again (public, 26214400 bytes, the six upload types and JSON), guarded for plain Postgres, and only for that bucket. `lite_api` grants, `PUBLIC` execute revoked. Applied before the functions that read the new columns. |
 
 Hosted order (owner, O-2): 20261011000001, 0004, 0003, 0002 (the cron, last), then 0005 to 0012 in order, before the
 cron is switched on. 0013 comes with M4.
@@ -3295,7 +3323,8 @@ Generated by `backend/tests/vectors/gen-vectors.ts` and committed to
 | `refprices.test.ts`, `markets.test.ts` (WP-13) | Kraken and Horizon fixtures (captured 2026-10-14); fallback order; stale and null; never a constant; Popular order; `isNew`; change; market cap |
 | `launch.test.ts`, `watch.test.ts` (WP-14) | decode of launch, trade, graduate, claim_creator; token transfer as `i128` and as `{amount, to_muxed_id}`; mint and burn; Soroswap swap and sync either way round; cursor merge |
 | `earn.test.ts` (WP-15) | earned, pool status mapping, history |
-| `moments.test.ts`, `localmedia.test.ts` (WP-16) | metadata (poster required), states, editions decode, upload budget, local media HMAC/expiry/write-once/refused on mainnet |
+| `moments.test.ts`, `localmedia.test.ts` (WP-16) | metadata (poster required), states, editions decode, upload budget, local media HMAC/expiry/write-once/refused on mainnet/nosniff, an SVG sent as a PNG rejected and deleted |
+| `media_verify.test.ts` | uploads checked against their ticket (§6.9): first-bytes types; verified, rejected (marked first, then deleted; still rejected when the delete fails), pending and missing, empty files however Storage words them, Storage errors, a body cut off, time limits, only the first chunk read; the media job (deletes owed, a file already gone, uploads Storage can't answer for never holding the queue); the 8-argument reserve call and 429 before signing; images only; the bucket's types and size the same in config.toml and migrations 03 and 18 |
 | `bridge.test.ts` (WP-17) | Iris fixture, ETA median, relay cap, minimum |
 | `stats.test.ts`, `holdings.test.ts` (WP-18) | each section's figures against hand-computed numbers; no launch double count; totals gating |
 | `<area>_fixtures.test.ts` (each backend package) | the package's payloads equal the WP-03 fixtures |
