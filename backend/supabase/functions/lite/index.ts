@@ -15,6 +15,7 @@ import { checkEnv, env } from "../_shared/env.ts";
 import { amountArg, ApiError, bad, clientIp, errorText, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, readJson, Router } from "../_shared/http.ts";
 import {
   buildLaunchV2,
+  forgetLaunchReads,
   LAUNCH_V2_BUILDERS,
   LAUNCH_V2_STEPS,
   LaunchpadV2Economics,
@@ -22,13 +23,12 @@ import {
   launchpadV2Economics,
   launchPreviewV2,
   launchStateV2,
-  publicLaunchStateV2,
   quoteTradeV2,
   v2Refusal,
 } from "../_shared/launchpad_v2.ts";
 import { NetworkConfig } from "../_shared/networks.ts";
-import { registerBuilder } from "../_shared/plans.ts";
-import { bucketsFor, RateClass, takeRates } from "../_shared/ratelimit.ts";
+import { onStepSettled, registerBuilder } from "../_shared/plans.ts";
+import { bucketsFor, RateClass, refuseIfClosed, takeRates } from "../_shared/ratelimit.ts";
 import { isContractId, sv, view } from "../_shared/stellar.ts";
 import * as account from "./routes/account.ts";
 import * as activity from "./routes/activity.ts";
@@ -64,17 +64,14 @@ export function isViewer(route: string): boolean {
 }
 
 /** The routes with limits of their own (_shared/ratelimit.ts RATE_CLASSES), counted on top of the request's base
- *  class: sign-in (challenge and verify share one count), renewal and sign-out per IP; every route that simulates on
- *  RPC or builds a transaction against its class's per-account limit and its ceiling over every caller (quotes and
- *  previews; plan builds, sends and trustlines); Disperse, submits, upload tickets, metadata and Friendbot's or the
- *  sponsor's claims against their own. One GET too: a v2 launch's live state (7 to 11 simulations a read, with
- *  or without a session) against `state`'s ceiling over every caller alone, beside its base class's per-IP or
- *  per-account limit. A POST route added without an entry here fails router.test.ts; a GET route has one only where a
- *  read costs a full set of RPC simulations (the owner's view of a launch's state is never kept, and the public view is
- *  kept only 15 s per launch and ?address=). These count requests, before any handler runs: a public view answered
- *  from what was kept, or a token that turns out not to be a launch, counts against `state`'s ceiling as a full read
- *  does, so callers spread over a handful of IPs, each within view's 120, can fill it, and every caller, signed in or
- *  not, then gets 429 on the route until the UTC minute ends (docs/DESIGN-stellar-parity.md §6.18). */
+ *  class, before any handler runs (guard): sign-in (challenge and verify share one count), renewal and sign-out per IP;
+ *  every route that simulates on RPC or builds a transaction against its class's per-account limit and its ceiling over
+ *  every caller (quotes and previews; plan builds, sends and trustlines); Disperse, submits, upload tickets, metadata and
+ *  Friendbot's or the sponsor's claims against their own. A POST route added without an entry here fails
+ *  router.test.ts. No GET route has one: the one read that costs a set of RPC simulations, a v2 launch's live state,
+ *  counts against its ceilings in its own handler (`state` with a session, `state_public` without one), only when the
+ *  request simulates and before it does, so the requests answered from what the API kept never fill them
+ *  (docs/DESIGN-stellar-parity.md §6.18). */
 export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/auth/challenge": ["auth"],
   "POST /v1/auth/verify": ["auth"],
@@ -96,7 +93,6 @@ export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/launches/metadata": ["metadata"],
   "POST /v1/account/activate": ["activate"],
   "POST /v1/account/faucet": ["faucet"],
-  "GET /v1/launches/:token/state": ["state"],
 };
 
 /** The classes a request for `route` counts in: its base class (public for public routes, view for a viewer route
@@ -129,6 +125,16 @@ export async function guard(req: Request, route: string): Promise<void> {
 //   answer 503 not_deployed.
 
 for (const [kind, builder] of Object.entries(LAUNCH_V2_BUILDERS)) registerBuilder(kind, builder);
+
+// A v2 launch's step that settles (GET /v1/tx/:hash answering it settled: plans.ts trackTx) drops what this isolate
+// kept of that launch's launch-wide reads from before it settled, so the state the phone reads after its own settled
+// action shows what the action did when that read reaches this isolate; answering the same step again drops nothing
+// read since. Another isolate keeps its own for the rest of their 15 s (launchpad_v2.ts forgetLaunchReads); a change
+// made outside the API (an admin's call, another app) shows within 15 s.
+onStepSettled((intent, settledAt) => {
+  const d = intent?.display;
+  if (d?.generation === 2 && typeof d.token === "string") forgetLaunchReads(d.token, settledAt);
+});
 
 /** The launch actions v1 has too (launchpad.ts buildLaunch); every other v2 action is v2's alone. */
 const LAUNCH_V1_ACTIONS = new Set(["create", "buy", "sell", "graduate", "claim"]);
@@ -229,15 +235,25 @@ const contractsV2 = {
     router.on("POST /v1/launches/preview", async ({ req }) => json(await launchPreviewV2(await auth.user(req), await readJson(req))));
 
     // Status, recipient, takeover, creator fees, holder rewards and the viewer's owed fees: `you` is the session's
-    // account or ?address='s, null with neither. The public view is kept 15 s per launch and ?address= in this isolate
-    // (publicLaunchStateV2), its recorded failure read only when the view is read anew; the owner's view is read every
-    // time. Each request has already counted against LITE_RATE_STATE_GLOBAL, over every caller (ROUTE_RATES), whether
-    // it is answered from what was kept or read anew.
+    // account or ?address='s, null with neither. The launch-wide reads are kept 15 s per launch in this isolate and
+    // shared by every caller, owner's views and public views alike, their recorded failure asked only when they are
+    // read anew, and those from before one of the launch's steps settled here dropped (above); the viewer's own reads
+    // run on every request that has a viewer (launchpad_v2.ts launchStateV2). A request that simulates (the launch-wide
+    // reads read anew, or a viewer) counts once, before anything is read, against a ceiling over every caller:
+    // LITE_RATE_STATE_GLOBAL with a session, LITE_RATE_STATE_PUBLIC_GLOBAL without one, so anonymous requests can't use
+    // up signed-in users' share. Both refuse (429 rate_limited) when the counter can't answer. A request without a
+    // viewer answered from what was kept, or from a read in flight, counts in its base class alone (guard). A ceiling
+    // set to 0 (or one that can't be read) closes its side of the route, every request on it refused before anything is
+    // read, a view answered from what was kept included.
     router.on("GET /v1/launches/:token/state", async ({ req, params }) => {
       const v = await auth.viewer(req);
-      const failure = () => launchFailure(env.network, params.token);
-      if (v.scope === "public") return json(await publicLaunchStateV2(params.token, v.address, failure), 200, PUBLIC_VIEW_CACHE);
-      return json(await launchStateV2(params.token, v.address, { failure: await failure() }));
+      const signedIn = v.scope === "owner";
+      refuseIfClosed(signedIn ? "state" : "state_public");
+      const state = await launchStateV2(params.token, v.address, {
+        failure: () => launchFailure(env.network, params.token),
+        count: () => takeRates(bucketsFor([signedIn ? "state" : "state_public"], { ip: clientIp(req), address: signedIn ? v.address : null })),
+      });
+      return signedIn ? json(state) : json(state, 200, PUBLIC_VIEW_CACHE);
     });
   },
 };

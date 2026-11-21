@@ -50,6 +50,7 @@ export function setTestEnv(): void {
       "LITE_RATE_BUILD_GLOBAL",
       "LITE_RATE_UPLOAD_GLOBAL",
       "LITE_RATE_STATE_GLOBAL",
+      "LITE_RATE_STATE_PUBLIC_GLOBAL",
       "LITE_MEDIA_UPLOADS_PER_DAY",
       "LITE_MEDIA_BYTES_PER_DAY",
     ]

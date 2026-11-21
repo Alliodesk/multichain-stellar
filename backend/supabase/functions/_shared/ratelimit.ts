@@ -5,13 +5,15 @@
 // - per account: the signed-in address;
 // - and, for the routes that cost DyorHQ an RPC simulation, a build or an upload, one ceiling per class over every
 //   caller together (LITE_RATE_*_GLOBAL), so rotating IPs or accounts can't add up to unbounded work. A v2 launch's
-//   live state (GET /v1/launches/:token/state, 7 to 11 simulations a read) has a class of its own, `state`, with
-//   only that ceiling: callers behind one shared IP keep the page.
+//   live state (GET /v1/launches/:token/state) has two classes of its own with only that ceiling, `state` for
+//   signed-in requests and `state_public` for the rest, counted by its handler and only for the requests that
+//   simulate (up to 11 simulations each): callers behind one shared IP keep the page, and anonymous requests can't use
+//   up signed-in users' share.
 // Over any of them: 429 rate_limited. Every bucket a request counts in goes to the database in one statement: one more
 // short statement per request, after the session check's own read of lite.testers on a session route, on the
-// isolate's pool of 3 connections (db.ts). A ceiling's setting is read as the request is counted (takeRates), never
-// before: checkEnv refuses a malformed one at start, and one that still can't be read is handled like a counter that
-// can't answer, below, never as a 500.
+// isolate's pool of 3 connections (db.ts); a launch-state request that simulates makes one more for its ceiling. A
+// ceiling's setting is read as the request is counted (takeRates), never before: checkEnv refuses a malformed one at
+// start, and one that still can't be read is handled like a counter that can't answer, below, never as a 500.
 //
 // The database never sees an IP or an address: each key is HMAC-SHA256 under LITE_JWT_SECRET, in hex ("*" for a
 // class's ceiling), so rotating that secret starts every count again.
@@ -20,11 +22,12 @@
 // flood from one caller away before it reaches Postgres.
 //
 // When the counter can't answer (the database is down, or the migration isn't applied), the classes marked failClosed
-// (sign-in, quotes, plan builds, submits, upload tickets, metadata writes, claims and a launch's live state: every route
-// that spends RPC work, a build, a write or DyorHQ's money) answer 429 rate_limited, and the rest (other reads,
-// renewal, sign-out) go through. A warning names the cause, never an IP or an address, at most once a minute per
-// isolate. A ceiling whose setting can't be read is handled the same way, except that a request with no failClosed
-// class is still counted in its other buckets, only without that ceiling.
+// (sign-in, quotes, plan builds, submits, upload tickets, metadata writes, claims and the launch-state requests that
+// simulate: every request that spends RPC work, a build, a write or DyorHQ's money) answer 429 rate_limited, and the
+// rest (other reads, a launch's state answered from what was kept, renewal, sign-out) go through. A warning names the
+// cause, never an IP or an address, at most once a minute per isolate. A ceiling whose setting can't be read is
+// handled the same way, except that a request with no failClosed class is still counted in its other buckets, only
+// without that ceiling.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, errorText, ipBucket, redactUrls } from "./http.ts";
@@ -45,7 +48,8 @@ export type RateClass =
   | "metadata"
   | "activate"
   | "faucet"
-  | "state";
+  | "state"
+  | "state_public";
 
 export interface RateLimits {
   /** Requests a minute per IP (ipBucket's group). */
@@ -63,9 +67,12 @@ export interface RateLimits {
  *  lite/index.ts guard) and in its route's own classes (lite/index.ts ROUTE_RATES). Sign-in's challenge and verify
  *  share `auth`. Activation and the faucet ask Friendbot or DyorHQ's sponsor for something: a few taps per account,
  *  more per IP for testers behind one network (the claim's lock and lite.reserve_sponsorship stay the hard limits).
- *  `state` (a v2 launch's live state) has only its ceiling over every caller: each caller is already limited by its
- *  base class (view per IP without a token, session per account with one), and a per-IP limit of its own would take
- *  the page from everyone behind one shared IP. */
+ *  `state` and `state_public` (a v2 launch's live state, with a session and without one) are counted by the route's
+ *  handler, not through ROUTE_RATES, and only for a request that simulates (launchpad_v2.ts launchStateV2): each has
+ *  only its ceiling over every caller, since each caller is already limited by its base class (view per IP without a
+ *  token, session per account with one), and a per-IP limit of its own would take the page from everyone behind one
+ *  shared IP. Either one at 0 closes its side of the route, a view answered from what was kept included
+ *  (refuseIfClosed). */
 export const RATE_CLASSES: Record<RateClass, RateLimits> = {
   public: { perIp: 300, failClosed: false },
   view: { perIp: 120, failClosed: false },
@@ -83,6 +90,7 @@ export const RATE_CLASSES: Record<RateClass, RateLimits> = {
   activate: { perIp: 30, perAddress: 5, failClosed: true },
   faucet: { perIp: 30, perAddress: 3, failClosed: true },
   state: { global: () => env.rateStateGlobal, failClosed: true },
+  state_public: { global: () => env.rateStatePublicGlobal, failClosed: true },
 };
 
 /** A class's ceiling over every caller: its key in the database. */
@@ -178,7 +186,7 @@ function warnUnavailable(err: unknown): void {
   warnedAt = now;
   const code = (err as { code?: unknown })?.code;
   const outcome =
-    "sign-in, quotes, builds, submits, upload tickets, metadata writes, claims and launch state answer 429 rate_limited; other reads, renewal and sign-out go through";
+    "sign-in, quotes, builds, submits, upload tickets, metadata writes, claims and launch-state reads that simulate answer 429 rate_limited; other reads, renewal and sign-out go through";
   if (code === "42883") {
     console.warn(`rate counter missing: lite.take_rates doesn't exist (migration 20261121000017 isn't applied); ${outcome} until it is`);
     return;
@@ -220,6 +228,23 @@ function readLimits(buckets: Bucket[], closed: boolean): Counted[] {
     out.push({ cls: b.cls, raw: b.raw, limit });
   }
   return out;
+}
+
+/** Refuses (429 rate_limited) when `cls`'s ceiling over every caller is set to 0, or can't be read (logged as
+ *  readLimits logs it): its routes closed by the setting, before anything else is looked at. For a class whose requests
+ *  are not all counted: a launch's state (lite/index.ts), where a view answered from what was kept counts nothing, so
+ *  only this closes it at 0. A class without a ceiling is never refused here. */
+export function refuseIfClosed(cls: RateClass): void {
+  const global = RATE_CLASSES[cls].global;
+  if (!global) return;
+  let limit: number;
+  try {
+    limit = global();
+  } catch (err) {
+    warnUnreadable(cls, err);
+    throw tooMany();
+  }
+  if (limit === 0) throw tooMany();
 }
 
 /** Counts a request in every one of `buckets`, or refuses it (429 rate_limited). Each ceiling's setting is read first

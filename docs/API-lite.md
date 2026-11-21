@@ -69,36 +69,59 @@ optional in Swift.
   `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
   writes, 5 activations and 3 faucet taps. On top of those, ceilings over every caller together: sign-in (600 a minute
   on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets (120 on testnet, 60 on mainnet) and
-  reads of a v2 launch's live state (1,200 on both networks), each set by a `LITE_RATE_*_GLOBAL` variable
-  (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_STATE_`), where 0 closes that class. A value of one of
+  the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on both networks), each
+  set by a `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_STATE_`,
+  `_STATE_PUBLIC_`), where 0 closes that class (for a launch's state, that side of the route). A value of one of
   them, or of a `LITE_MEDIA_*_PER_DAY` budget, that isn't a whole number stops the functions from starting. The IP is
   Cloudflare's `cf-connecting-ip` whenever that header is present (a value that isn't an IP literal counts as one
   unknown caller, never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that
   is an IP literal, else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429
   `rate_limited`. When the counter can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes,
-  claims and a launch's live state are refused the same way; every other route (other reads, renewal and sign-out)
-  goes through. Anything that costs DyorHQ money is also limited by its own counts in Postgres (sponsorships, upload
-  budgets).
-  - **A v2 launch's live state** (`GET /v1/launches/:token/state`, contracts v2's page read: 7 to 11 RPC simulations
-    each) counts as a public view per IP without a token, or against the account's 120 with one, and against its
-    ceiling over every caller, `LITE_RATE_STATE_GLOBAL`, with no per-IP limit of its own, so callers behind one shared
-    IP keep the page. Above the ceiling, at 0, or when the counter can't answer: 429 `rate_limited`. Its public view is
-    the same answer for 15 s (`public, max-age=15`), kept that long by the API per launch and `?address=`; the owner's
-    view is read every time (`no-store`).
-    - *Why 1,200 a minute.* The phone reads a coin page's state every 20 s while the page is open and the app active
-      (3 a minute), once more on a pull to refresh or after an action, and, each time My Launchpad opens or is pulled
-      down, once per v2 coin held or created, within seconds (up to 200 of each; an account's own 120 a minute keeps
-      one account below 120). My Launchpad's reads carry the session, so none of them is kept. 1,200 a minute covers
-      about 40 people active at once who each open My Launchpad once a minute with 25 v2 coins and keep a coin page
-      open, or 10 accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited
-      start. Full, it costs the RPC about 13,200 simulations a minute (220 a second); keep the setting within what the
-      API's RPC allows, and raise it as use grows.
-    - *Every request counts*, before it is answered: a public view the API answers from its 15 s copy, and a token that
-      turns out not to be a launch (404), count as a full read does. So callers spread over ten IPv4 addresses or
-      IPv6 /64s (at the default, each within its 120 public views a minute) can fill the ceiling with requests that
-      cost the RPC little or nothing, and every caller, signed in or not, then gets 429 `rate_limited` on coin pages
-      and My Launchpad's states until the UTC minute ends. The ceiling holds the RPC's work down; it doesn't keep the
-      page open under such a flood. `LITE_RATE_STATE_GLOBAL` is the setting to raise.
+  claims and the reads of a launch's live state that simulate are refused the same way; everything else (other reads,
+  a launch's state answered from what the API kept, renewal and sign-out) goes through. Anything that costs DyorHQ
+  money is also limited by its own counts in Postgres (sponsorships, upload budgets).
+  - **A v2 launch's live state** (`GET /v1/launches/:token/state`, contracts v2's page read) counts as a public view
+    per IP without a token, or against the account's 120 with one. Its launch-wide reads (the launch, its status and
+    curve, the recipient, a takeover, sharing and queued rewards: 7 RPC simulations, 8 for a stuck launch with no
+    graduation failure recorded) are kept by the API 15 s per launch in each instance, shared by every caller, owner's
+    views and public views alike; requests that arrive while they are being read share that read (for 10 s at most).
+    Only answers are kept: a token that isn't a launch (404), an RPC failure, or a stuck launch whose graduation RPC
+    couldn't simulate is read again by the next request. What depends on the time (the actions open now, a takeover's
+    `state`) is worked out on each request. The viewer's own reads (`you` and its pending rewards: 3 simulations, with a
+    session's account or `?address=`) run on every request that has a viewer. The public view's answer is
+    `public, max-age=15`; the owner's view is `no-store`.
+    - *How current.* `you` and the viewer's pending rewards are read on every request. The launch-wide fields (`status`
+      and its actions, `recipient` and `you.isRecipient`, `pendingTakeover`, `creatorFees`, the queued rewards) can be
+      up to 15 s behind the chain, for the owner's view too, and so up to 15 s behind the user's own settled action. The
+      instance that answers `GET /v1/tx/:hash` with one of the launch's v2 steps settled drops what it kept of that
+      launch from before the step settled, so a read it then serves shows what the step did; another instance, and any
+      change made outside the API, shows within 15 s. A screen that reloads after a settled action can still see the
+      launch-wide fields from before it, beside a fresh `you`.
+    - *What counts.* A request that simulates, once, before anything is read: one whose launch-wide reads are read
+      anew, or one with a viewer. With a session it counts against `LITE_RATE_STATE_GLOBAL`; without one against
+      `LITE_RATE_STATE_PUBLIC_GLOBAL`, so anonymous requests can't use up signed-in users' share. Neither has a per-IP
+      limit of its own, so callers behind one shared IP keep the page. A request without a viewer answered from what
+      the API kept counts nothing beyond its base class. A counted request costs at most 11 simulations (7 or 8 for
+      the launch-wide reads, 3 for the viewer's), 3 when the launch-wide reads are kept. Above its ceiling, or when the
+      counter can't answer, a request that would simulate gets 429 `rate_limited`, with nothing read. A ceiling at 0
+      (or one that can't be read) closes its side of the route: every request with a session, or every request
+      without one, gets 429 `rate_limited` before anything is read, a view the API kept included.
+    - *Why 1,200 signed in.* The phone sends its session whenever it holds one, so nearly every read it makes is an
+      owner's view, counted every time. It reads a coin page's state every 20 s while the page is open and the app
+      active (3 a minute), once more on a pull to refresh or after an action, and, each time My Launchpad opens or is
+      pulled down, once per v2 coin held or created, within seconds (up to 200 of each; an account's own 120 a minute
+      keeps one account below 120). 1,200 a minute covers about 40 people active at once who each open My Launchpad
+      once a minute with 25 v2 coins and keep a coin page open, or 10 accounts at their own 120: well above an invited
+      beta's use, on testnet and at mainnet's invited start. Full, it costs the RPC at most about 13,200 simulations a
+      minute (220 a second), far fewer when people watch the same coins.
+    - *Why 600 without a session.* These are phones signed out (with `?address=` when they had signed in: counted on
+      every read) and anyone reading the API directly. 600 covers about 200 signed-out phones each keeping a coin page
+      open, or, without `?address=`, about 150 coins watched at once by one instance: a coin's reads are read anew at
+      most 4 times a minute in each instance, however many watch it there, so with N instances serving the API the
+      coins covered divide by N. Full, at most about 6,600 simulations a minute (110 a second) more.
+    - *When a ceiling is full.* Its side's reads that simulate get 429 `rate_limited` until the UTC minute ends, while
+      the other side, and public views the API kept, go on answering. The ceilings bound the RPC's work; keep both
+      within what the API's RPC allows (a throttled RPC fails every quote and build too), and raise them as use grows.
 - **New fields.** A field added to an existing answer is optional for the phone (`decodeIfPresent`), so an older
   server's answer still decodes. A server never removes a field without a new contract.
 

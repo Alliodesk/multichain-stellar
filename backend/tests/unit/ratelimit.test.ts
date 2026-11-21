@@ -2,8 +2,11 @@
 // the database, they hold across instances; a class's ceiling over every caller trips however the callers rotate their
 // IPs; each UTC minute starts again; when the counter can't answer, sign-in and the routes that cost RPC work are refused
 // while reads go through, with one warning a minute that names no IP; a ceiling whose setting can't be read is a 429 for
-// those routes (never a 500) and is left out of any other's count; a v2 launch's live state counts against a ceiling of
-// its own over every caller and no per-IP limit of its own; the counter is sent HMAC keys only, never an IP or
+// those routes (never a 500) and is left out of any other's count; a v2 launch's live state counts in its base class
+// alone through the guard, and its handler's two ceilings (signed in and not) are ceilings over every caller with no
+// per-IP or per-account limit of their own, each closed at 0 without the other, both refused when the counter can't
+// answer (the handler's counting itself: launchpad_v2.test.ts); a class closed by its setting (0, or unreadable) is
+// refused before anything is counted (refuseIfClosed), and any other ceiling, or a class without one, passes; the counter is sent HMAC keys only, never an IP or
 // an address, in one statement per request with every request's buckets in the same order; the caller's IP is
 // cf-connecting-ip whenever it is present (unknown unless it is an IP literal), else the nearest proxy's X-Forwarded-For
 // entry when that is one, and comes from no other header, and an IPv6 caller counts by its /64; each isolate's own
@@ -20,7 +23,7 @@ setTestEnv();
 goOffline();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { guard } = await import("../../supabase/functions/lite/index.ts");
-const { bucketsFor, forgetLocalCounts, localCountSize, RATE_CLASSES, takeRates } = await import("../../supabase/functions/_shared/ratelimit.ts");
+const { bucketsFor, forgetLocalCounts, localCountSize, RATE_CLASSES, refuseIfClosed, takeRates } = await import("../../supabase/functions/_shared/ratelimit.ts");
 const { ApiError, clientIp, ipBucket, json, Router } = await import("../../supabase/functions/_shared/http.ts");
 
 const token = await userToken();
@@ -199,49 +202,87 @@ Deno.test("a ceiling that can't be read in a class that isn't refused when the c
   }
 });
 
-Deno.test("a launch's live state: its base class per IP or per account, and LITE_RATE_STATE_GLOBAL over every caller with no per-IP limit of its own; 0 closes it; refused when the counter can't answer", async () => {
+Deno.test("a launch's live state: the guard counts it in its base class alone; its handler's ceilings, state (signed in, LITE_RATE_STATE_GLOBAL) and state_public (not, LITE_RATE_STATE_PUBLIC_GLOBAL), are each a ceiling over every caller with no per-IP or per-account limit; 0 closes its own side only; both are refused when the counter can't answer", async () => {
   const path = `/v1/launches/${TOKEN}/state`;
   let counts = fresh();
   const state = instance("GET /v1/launches/:token/state");
   const h = await hmacHex(`address:${USER.publicKey()}`);
   const ip = await hmacHex("ip:203.0.113.80");
-  // The default ceiling, 1,200 a minute, beside the public view's 120 per IP or the session's 120 per account. With a
-  // token, nothing is counted per IP: everyone signed in behind one shared IP keeps the page.
+  // Through the guard: the public view's 120 per IP, or the session's 120 per account, and nothing more. With a token
+  // nothing is counted per IP: everyone signed in behind one shared IP keeps the page.
   assertEquals((await state.send({ "cf-connecting-ip": "203.0.113.80" }, path)).status, 200);
   assertEquals((await state.send({ ...signedIn, "cf-connecting-ip": "203.0.113.80" }, path)).status, 200);
   assertEquals(counts.calls, [
-    { classes: ["view", "state"], keys: [ip, "*"], limits: [120, 1200] },
-    { classes: ["session", "state"], keys: [h, "*"], limits: [120, 1200] },
+    { classes: ["view"], keys: [ip], limits: [120] },
+    { classes: ["session"], keys: [h], limits: [120] },
   ]);
 
+  // What the handler counts for a request that simulates (lite/index.ts): one ceiling, 1,200 a minute signed in and
+  // 600 not by default, whatever the IP or the account.
+  const owner = () => takeRates(bucketsFor(["state"], { ip: "203.0.113.81", address: USER.publicKey() }));
+  const anyone = (n: number) => takeRates(bucketsFor(["state_public"], { ip: `203.0.113.${n}` }));
   counts = fresh();
-  Deno.env.set("LITE_RATE_STATE_GLOBAL", "3");
-  try {
-    for (let i = 1; i <= 3; i++) assertEquals((await state.send({ "cf-connecting-ip": `203.0.113.${80 + i}` }, path)).status, 200, `IP ${i}`);
-    const fourth = await state.send({ "cf-connecting-ip": "203.0.113.84" }, path);
-    assertEquals([fourth.status, await fourth.json()], [429, REFUSED]);
-    const owner = await state.send({ ...signedIn, "cf-connecting-ip": "203.0.113.85" }, path);
-    assertEquals([owner.status, await owner.json()], [429, REFUSED], "with a session too");
-    assertEquals([counts.refusals.slice(-2), counts.count("state", "*")], [["state:global", "state:global"], 3]);
-    // Other routes keep answering.
-    assertEquals((await instance("GET /v1/account").send({ "cf-connecting-ip": "203.0.113.84" }, `/v1/account?address=${OTHER.publicKey()}`)).status, 200);
+  await owner();
+  await anyone(82);
+  assertEquals(counts.calls, [{ classes: ["state"], keys: ["*"], limits: [1200] }, { classes: ["state_public"], keys: ["*"], limits: [600] }]);
 
+  // Over one ceiling, its own side alone is refused, from any IP.
+  counts = fresh();
+  Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "3");
+  try {
+    for (let i = 1; i <= 3; i++) await anyone(83 + i);
+    await assertRejects(() => anyone(87), ApiError, "Too many requests");
+    await owner();
+    assertEquals([counts.refusals, counts.count("state_public", "*"), counts.count("state", "*")], [[null, null, null, "state_public:global", null], 3, 1]);
+
+    // 0 closes its own side only, either way round.
     fresh();
+    Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "0");
+    await assertRejects(() => anyone(88), ApiError, "Too many requests");
+    await owner();
+    Deno.env.delete("LITE_RATE_STATE_PUBLIC_GLOBAL");
     Deno.env.set("LITE_RATE_STATE_GLOBAL", "0");
-    assertEquals((await state.send({ "cf-connecting-ip": "203.0.113.86" }, path)).status, 429, "0 closes the route");
+    await assertRejects(owner, ApiError, "Too many requests");
+    await anyone(89);
   } finally {
     Deno.env.delete("LITE_RATE_STATE_GLOBAL");
+    Deno.env.delete("LITE_RATE_STATE_PUBLIC_GLOBAL");
   }
 
+  // The counter down: both refused, while the guard's count of the route goes through. One warning a minute.
   counts = fresh();
   counts.down = true;
   const lines = await warnings(async () => {
-    assertEquals((await state.send({ "cf-connecting-ip": "203.0.113.87" }, path)).status, 429);
-    assertEquals((await state.send(signedIn, path)).status, 429);
+    await assertRejects(owner, ApiError, "Too many requests");
+    await assertRejects(() => anyone(90), ApiError, "Too many requests");
+    assertEquals((await state.send({ "cf-connecting-ip": "203.0.113.91" }, path)).status, 200);
+    assertEquals((await state.send(signedIn, path)).status, 200);
   });
   assertEquals(lines.length, 1, lines.join("\n"));
-  assert(lines[0].includes("launch state answer 429 rate_limited"), lines[0]);
-  assertEquals(state.reached.n, 5);
+  assert(lines[0].includes("launch-state reads that simulate answer 429 rate_limited"), lines[0]);
+  assertEquals(state.reached.n, 4);
+});
+
+Deno.test("a class closed by its setting is refused before anything is counted: its ceiling at 0, or one that can't be read (logged once a minute); any other ceiling, and a class without one, pass", async () => {
+  const counts = fresh();
+  try {
+    refuseIfClosed("state_public");
+    refuseIfClosed("view");
+    Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "0");
+    const closed = await assertRejects(async () => refuseIfClosed("state_public"), ApiError, "Too many requests");
+    assertEquals([closed.status, closed.code], [429, "rate_limited"]);
+    refuseIfClosed("state");
+    Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "lots");
+    const lines = await warnings(async () => {
+      for (let i = 0; i < 2; i++) await assertRejects(async () => refuseIfClosed("state_public"), ApiError, "Too many requests");
+    });
+    assertEquals(lines.length, 1, lines.join("\n"));
+    assert(lines[0].startsWith("rate ceiling unreadable for state_public") && lines[0].includes("LITE_RATE_STATE_PUBLIC_GLOBAL"), lines[0]);
+    assert(!lines[0].includes("lots"), "the value isn't logged");
+  } finally {
+    Deno.env.delete("LITE_RATE_STATE_PUBLIC_GLOBAL");
+  }
+  assertEquals(counts.calls, [], "nothing counted");
 });
 
 Deno.test("the counter is sent HMAC keys only: never an IP, an IPv6 prefix or an address", async () => {

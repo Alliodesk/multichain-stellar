@@ -302,9 +302,10 @@ export const env = {
     return count("LITE_KEEPER_MIN_XLM", 100, 100);
   },
   /** Ceilings per UTC minute over every caller and every instance together (ratelimit.ts RATE_CLASSES), on top of each
-   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets, and a
-   *  v2 launch's live state. 0 closes that class of route until it is raised again (each answers 429 rate_limited).
-   *  A value that isn't a whole number refuses to start (checkEnv), naming the variable. */
+   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets, and the
+   *  reads of a v2 launch's live state that simulate (signed in, and not). 0 closes that class of route until it is
+   *  raised again (each answers 429 rate_limited; a launch's state, that side of the route). A value that isn't a whole
+   *  number refuses to start (checkEnv), naming the variable. */
   get rateAuthGlobal(): number {
     return count("LITE_RATE_AUTH_GLOBAL", 600, 300);
   },
@@ -317,26 +318,52 @@ export const env = {
   get rateUploadGlobal(): number {
     return count("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
   },
-  /** GET /v1/launches/:token/state over every caller, with or without a session: each read the API makes costs 7 to 11
-   *  RPC simulations (launchpad_v2.ts launchStateV2), so a full minute costs the RPC up to 11 times the ceiling. 1,200
-   *  a minute on both networks: at most about 13,200 simulations a minute (220 a second) from this route. Keep it
-   *  within what the API's RPC allows: a throttled RPC fails every quote and build too.
+  /** GET /v1/launches/:token/state's requests with a session that simulate, over every caller: every one of them, since
+   *  each has a viewer (the session's account), whose own reads run every time (launchpad_v2.ts launchStateV2). A
+   *  counted request costs the RPC 3 simulations when the launch's launch-wide reads are kept (15 s per launch, shared
+   *  by every caller) and up to 11 when they are read anew (7 or 8, and the viewer's 3), so a full minute costs at most
+   *  11 times the ceiling. 1,200 a minute on both networks: at most about 13,200 simulations a minute (220 a second)
+   *  from this class, far fewer when people watch the same launches. Keep it within what the API's RPC allows: a
+   *  throttled RPC fails every quote and build too.
    *
-   *  What the phone asks for: a coin's page reads it every 20 s while the page is open and the app active
-   *  (StellarLaunchDetailView's refresh), 3 a minute, and once more for a pull to refresh or after an action; My
-   *  Launchpad, each time it opens or is pulled down, reads one per v2 coin held or created, within seconds
-   *  (StellarLaunchpadProfileView's readStates, 4 at a time; launchpad/me lists up to 200 of each). Those carry the
-   *  session (launchpad/me needs one), so each is an owner's view, read anew and counted every time; an account's own
-   *  120 a minute (the session class) keeps one account below 120. So 1,200 covers about 40 people active at once who
-   *  each open My Launchpad once a minute with 25 v2 coins and keep a coin's page open (28 a minute each), or 10
-   *  accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited start. 600 covered
-   *  half that, and 5 accounts with 120 v2 coins each pulling My Launchpad down filled it.
+   *  What the phone asks for: it sends its session whenever it holds one, so nearly every read it makes counts here. A
+   *  coin's page reads it every 20 s while the page is open and the app active (StellarLaunchDetailView's refresh), 3 a
+   *  minute, and once more for a pull to refresh or after an action; My Launchpad, each time it opens or is pulled
+   *  down, reads one per v2 coin held or created, within seconds (StellarLaunchpadProfileView's readStates, 4 at a
+   *  time; launchpad/me lists up to 200 of each); an account's own 120 a minute (the session class) keeps one account
+   *  below 120. So 1,200 covers about 40 people active at once who each open My Launchpad once a minute with 25 v2
+   *  coins and keep a coin's page open (28 a minute each), or 10 accounts at their own 120: well above an invited
+   *  beta's use, on testnet and at mainnet's invited start. 600 covered half that, and 5 accounts with 120 v2 coins
+   *  each pulling My Launchpad down filled it.
    *
-   *  Every request counts before it is answered, a public view answered from the API's 15 s copy included
-   *  (lite/index.ts ROUTE_RATES). Over the ceiling, every caller's coin pages and My Launchpad's states answer 429
-   *  rate_limited until the UTC minute ends, signed in or not. Raise it as use grows, within the RPC's allowance. */
+   *  A request is counted before anything is read, so one over the ceiling costs nothing; when it is full, every
+   *  signed-in read answers 429 rate_limited until the UTC minute ends. 0 closes the route to requests with a session,
+   *  before anything is read. Requests without a session count against LITE_RATE_STATE_PUBLIC_GLOBAL instead, so they
+   *  can't fill this one. Raise it as use grows, within the RPC's allowance. */
   get rateStateGlobal(): number {
     return count("LITE_RATE_STATE_GLOBAL", 1_200, 1_200);
+  },
+  /** GET /v1/launches/:token/state's requests without a session that simulate, over every caller: those with ?address=
+   *  (the viewer's own reads run every time), and those without one whose launch's launch-wide reads aren't kept (15 s
+   *  per launch in each isolate, shared by every caller, the owner's reads included) or being read. One without
+   *  ?address= answered from what was kept counts nothing. The same cost per counted request as LITE_RATE_STATE_GLOBAL
+   *  (3, or up to 11 when the launch-wide reads are read anew), so 600 a minute on both networks costs at most about
+   *  6,600 simulations a minute (110 a second), on top of that class's.
+   *
+   *  Who reads without a session: the phone sends one whenever it holds one, so these are phones signed out (with
+   *  ?address= when they had signed in on that phone: counted on every read, 3 a minute for an open coin's page) and
+   *  anyone reading the API directly. 600 covers about 200 signed-out phones each keeping a coin's page open, or, for
+   *  views without ?address=, about 150 launches watched at once by one isolate: a launch's reads are read anew at most
+   *  4 times a minute in each isolate, however many watch it there, so with N isolates serving the API up to 4 × N
+   *  times a minute, and the launches covered divide by N.
+   *
+   *  Its own ceiling, apart from the signed-in one, so anonymous traffic can't use up signed-in users' share: when it is
+   *  full, the public reads that simulate answer 429 rate_limited until the UTC minute ends, while signed-in requests
+   *  and public views answered from what was kept go on answering. 0 closes the public view: every request without a
+   *  session answers 429 rate_limited before anything is read, one that would be answered from what was kept included
+   *  (ratelimit.ts refuseIfClosed); so does a value that can't be read when a request comes (one changed after start). */
+  get rateStatePublicGlobal(): number {
+    return count("LITE_RATE_STATE_PUBLIC_GLOBAL", 600, 600);
   },
   /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 (media.ts).
    *  Past it, POST /v1/media/upload-url answers 429 upload_budget until the next UTC day. */
@@ -380,11 +407,11 @@ export const env = {
  *  known LITE_NETWORK and deployment, and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this
  *  machine, with no user name or password off testnet (env.network); the minimum app build, a whole number
  *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
- *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL and _STATE_GLOBAL), read when a request is
- *  counted, and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and _BYTES_PER_DAY), read when
- *  an upload ticket is issued. A value such as "600/min", "60.5" or "600 x" would otherwise pass here and make every
- *  request on those routes fail. A rate ceiling that still can't be read when a request is counted (one changed after
- *  start) is handled there, as a counter that can't answer is (ratelimit.ts takeRates). */
+ *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _STATE_GLOBAL and _STATE_PUBLIC_GLOBAL), read
+ *  when a request is counted, and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and
+ *  _BYTES_PER_DAY), read when an upload ticket is issued. A value such as "600/min", "60.5" or "600 x" would otherwise
+ *  pass here and make every request on those routes fail. A rate ceiling that still can't be read when a request is
+ *  counted (one changed after start) is handled there, as a counter that can't answer is (ratelimit.ts takeRates). */
 export function checkEnv(): void {
   env.dbUrl;
   env.network;
@@ -394,6 +421,7 @@ export function checkEnv(): void {
   env.rateBuildGlobal;
   env.rateUploadGlobal;
   env.rateStateGlobal;
+  env.rateStatePublicGlobal;
   env.mediaUploadsPerDay;
   env.mediaBytesPerDay;
 }

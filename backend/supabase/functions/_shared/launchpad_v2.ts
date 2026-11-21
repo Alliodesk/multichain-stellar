@@ -558,10 +558,11 @@ export interface LaunchpadV2Economics {
 
 let cachedEconomics: { key: string; at: number; value: LaunchpadV2Economics } | null = null;
 
-/** Drops the isolate's reads (tests): the economics block and the public views of launches' state. */
+/** Drops the isolate's reads (tests): the economics block, and launches' launch-wide reads, kept and in flight. */
 export function forgetLaunchV2Reads(): void {
   cachedEconomics = null;
-  publicStates.clear();
+  launchReads.clear();
+  launchReadsInFlight.clear();
 }
 
 /** Whether a venue is one this deployment offers: Aquarius only where it is enabled (O7). */
@@ -750,15 +751,17 @@ function failureNamed(f: { origin: number; code: number }, source: GraduationFai
 }
 
 /** What graduate does now, simulated: the failure it would record, or that it aborts with; null when it would
- *  graduate (the keeper will) or when RPC can't say. */
-async function simulatedFailure(pad: string, token: string): Promise<GraduationFailure | null> {
+ *  graduate (the keeper will) or aborts with nothing we can name; undefined when RPC can't say (no simulation came
+ *  back), which a launch's kept reads never keep (readLaunchReads). */
+async function simulatedFailure(pad: string, token: string): Promise<GraduationFailure | null | undefined> {
   try {
     const outcome = await view(pad, "graduate", [sv.addr(token)]);
     if (Array.isArray(outcome) && outcome[0] === "Failed") return failureNamed({ origin: Number(outcome[1].origin), code: Number(outcome[1].code) }, "simulated");
     return null;
   } catch (err) {
     const raw = rawOf(err);
-    const f = raw === null ? null : failureOf(raw);
+    if (raw === null) return undefined;
+    const f = failureOf(raw);
     return f ? failureNamed(f, "simulated") : null;
   }
 }
@@ -771,18 +774,37 @@ export interface StatusOptions {
   now?: number;
 }
 
-/** status(token) and the curve it reads, with the stuck launch's failure. */
-async function readStatus(pad: string, token: string, launch: LaunchRecord, opts: StatusOptions): Promise<{ status: LaunchStatusV2; curve: CurveState }> {
+/** status(token), the curve it reads and a stuck launch's failure, as read: what statusOf makes a status of, at
+ *  whatever time it is asked for. `unsure`: the stuck launch's failure was to be simulated and RPC couldn't say, so the
+ *  failure reads as none this time. */
+interface StatusReads {
+  s: any;
+  curve: CurveState;
+  failure: GraduationFailure | null;
+  unsure: boolean;
+}
+
+/** status(token) and the curve, then, for a stuck launch only, its failure: the one `recorded` gives (the indexer's,
+ *  asked only for a stuck launch) named as recorded; with none, what graduate fails with now, simulated, unless `probe`
+ *  is false. */
+async function statusReads(
+  pad: string,
+  token: string,
+  recorded: () => Promise<{ origin: number; code: number } | null>,
+  probe: boolean,
+): Promise<StatusReads> {
   const [s, curve] = await Promise.all([refusing(() => view(pad, "status", [sv.addr(token)])), curveOf(pad, token)]);
-  const stuck = curve.phase === "completed" && curve.stuckSince > 0;
-  const failure = !stuck
-    ? null
-    : opts.failure
-    ? failureNamed(opts.failure, "recorded")
-    : opts.probe === false
-    ? null
-    : await simulatedFailure(pad, token);
-  return { status: statusOf(token, s, launch, curve, failure, opts.now ?? Date.now()), curve };
+  if (!(curve.phase === "completed" && curve.stuckSince > 0)) return { s, curve, failure: null, unsure: false };
+  const f = await recorded();
+  if (f) return { s, curve, failure: failureNamed(f, "recorded"), unsure: false };
+  const simulated = probe ? await simulatedFailure(pad, token) : null;
+  return { s, curve, failure: simulated ?? null, unsure: simulated === undefined };
+}
+
+/** status(token) and the curve it reads, with the stuck launch's failure, as of opts.now. */
+async function readStatus(pad: string, token: string, launch: LaunchRecord, opts: StatusOptions): Promise<{ status: LaunchStatusV2; curve: CurveState }> {
+  const r = await statusReads(pad, token, () => Promise.resolve(opts.failure ?? null), opts.probe !== false);
+  return { status: statusOf(token, r.s, launch, r.curve, r.failure, opts.now ?? Date.now()), curve: r.curve };
 }
 
 function statusOf(token: string, s: any, launch: LaunchRecord, curve: CurveState, failure: GraduationFailure | null, nowMs: number): LaunchStatusV2 {
@@ -832,33 +854,139 @@ export async function launchStatusV2(token: string, opts: StatusOptions = {}): P
   return (await readStatus(pad, token, await launchOf(pad, token), opts)).status;
 }
 
-/** A launch's live reads for its page (§20.2–20.3): its name and ticker, status, the recipient and a pending takeover,
- *  booked creator fees, holder rewards in both assets, and the viewer's owed fees and coins. */
-export async function launchStateV2(token: string, viewer: string | null, opts: StatusOptions = {}): Promise<LaunchStateV2> {
-  const net = env.network;
-  const { pad } = deployed(net);
-  const nowMs = opts.now ?? Date.now();
-  const launch = await launchOf(pad, token);
+/** What a launch's page reads that is the same for every caller (launchStateV2): the launch, its status and curve with
+ *  a stuck launch's failure, who the creator fees go to, a pending takeover, holder sharing and queued rewards. What was
+ *  read, never what is worked out from it: the actions open now and a takeover's state are worked out on each request,
+ *  from these and the time it is asked (stateOf). */
+interface LaunchReads {
+  launch: LaunchRecord;
+  status: StatusReads;
+  recipient: string;
+  /** pending_recipient_change: none, or the takeover's new recipient and its window. */
+  takeover: any;
+  sharing: any;
+  queued: any;
+}
+
+/** The viewer's own reads on a launch's page: its holder rewards, the fees owed to it from before a recipient change,
+ *  and the coins it holds. Read on every request that has a viewer, never kept. */
+interface ViewerReads {
+  pending: any;
+  owed: unknown;
+  balance: unknown;
+}
+
+/** A launch's launch-wide reads as a request has them, kept or in flight: its record (which the viewer's reads need, so
+ *  they start as soon as it is read) and the whole read. */
+interface LaunchReadsHeld {
+  launch: Promise<LaunchRecord>;
+  reads: Promise<LaunchReads>;
+}
+
+/** How long a launch's launch-wide reads are kept: PUBLIC_VIEW_CACHE's max-age (http.ts), which the public view's answer
+ *  carries anyway. */
+export const LAUNCH_READS_TTL_MS = 15_000;
+/** Launches whose reads are kept at once in this isolate; past it, the one read longest ago is dropped. */
+export const LAUNCH_READS_MAX = 500;
+/** How long a read in flight is shared. A read takes a few seconds at most (get_launch, then the rest at once, each
+ *  simulation sent again after 2 s: stellar.ts hedged), but RPC's simulations have no time limit of their own, so a
+ *  read that never settles would otherwise hold its launch for every later request in this isolate. Past this, a
+ *  request reads anew (and is counted for it), and what the old read answers is kept by none. */
+export const LAUNCH_READS_IN_FLIGHT_MS = 10_000;
+/** The launch-wide reads answered, by deployment and token, each with the time it was read, oldest read first. */
+const launchReads = new Map<string, { at: number; reads: LaunchReads }>();
+/** The launch-wide reads being read now, by deployment and token, each with the time it started: shared by every
+ *  request that arrives within LAUNCH_READS_IN_FLIGHT_MS, and removed when the read settles. */
+const launchReadsInFlight = new Map<string, LaunchReadsHeld & { since: number }>();
+
+/** The launch-wide reads a request can have without reading them: an answer read less than LAUNCH_READS_TTL_MS before
+ *  `now` (never one read after it: a clock behind the read), or a read in flight that started less than
+ *  LAUNCH_READS_IN_FLIGHT_MS before. Null: this request reads them. */
+function launchReadsHeld(key: string, now: number): LaunchReadsHeld | null {
+  const hit = launchReads.get(key);
+  if (hit && now - hit.at < LAUNCH_READS_TTL_MS && now >= hit.at) return { launch: Promise.resolve(hit.reads.launch), reads: Promise.resolve(hit.reads) };
+  const running = launchReadsInFlight.get(key);
+  return running && now - running.since < LAUNCH_READS_IN_FLIGHT_MS ? running : null;
+}
+
+/** Reads a launch's launch-wide reads (get_launch, then the rest at once), in flight from `now` until it settles, in
+ *  place of a read in flight that has outlived LAUNCH_READS_IN_FLIGHT_MS. When it settles, an answer is kept from `now`
+ *  (the most recent read last, at most LAUNCH_READS_MAX, the one read longest ago dropped first), unless it is no longer
+ *  the read in flight (forgetLaunchReads dropped it, or a later read took its place) or RPC couldn't say what a stuck
+ *  launch's graduation fails with; a refusal or an RPC failure goes to the requests waiting on it and is kept by none. */
+function readLaunchReads(
+  pad: string,
+  token: string,
+  key: string,
+  recorded: () => Promise<{ origin: number; code: number } | null>,
+  now: number,
+): LaunchReadsHeld {
   const t = sv.addr(token);
-  const [{ status, curve }, recipient, takeover, sharing, queued, pending, owed, balance] = await Promise.all([
-    readStatus(pad, token, launch, opts),
-    view(pad, "creator_fee_recipient", [t]),
-    view(pad, "pending_recipient_change", [t]),
-    view(token, "sharing"),
-    view(token, "queued_rewards"),
-    viewer ? view(token, "pending_rewards", [sv.addr(viewer)]) : Promise.resolve(null),
-    viewer ? view(pad, "creator_owed", [sv.addr(viewer), sv.addr(launch.quote)]) : Promise.resolve(null),
-    viewer ? view(token, "balance", [sv.addr(viewer)]) : Promise.resolve(null),
+  const launch = launchOf(pad, token);
+  const reads = launch.then(async (record): Promise<LaunchReads> => {
+    const [status, recipient, takeover, sharing, queued] = await Promise.all([
+      statusReads(pad, token, recorded, true),
+      view(pad, "creator_fee_recipient", [t]),
+      view(pad, "pending_recipient_change", [t]),
+      view(token, "sharing"),
+      view(token, "queued_rewards"),
+    ]);
+    return { launch: record, status, recipient: String(recipient), takeover, sharing, queued };
+  });
+  const held = { launch, reads, since: now };
+  launchReadsInFlight.set(key, held);
+  reads.then(
+    (answer) => {
+      if (launchReadsInFlight.get(key) !== held) return;
+      launchReadsInFlight.delete(key);
+      if (answer.status.unsure) return;
+      launchReads.delete(key);
+      launchReads.set(key, { at: now, reads: answer });
+      while (launchReads.size > LAUNCH_READS_MAX) launchReads.delete(launchReads.keys().next().value!);
+    },
+    () => {
+      if (launchReadsInFlight.get(key) === held) launchReadsInFlight.delete(key);
+    },
+  );
+  return held;
+}
+
+/** Drops what this isolate keeps of `token`'s launch-wide reads from `before` (ms) or earlier, kept and in flight (a
+ *  read in flight then keeps nothing when it settles), so the next request reads the launch anew; a read started after
+ *  `before` stays. The API calls it when it sees one of the launch's v2 steps settle, `before` the time it settled
+ *  (lite/index.ts), so the read the phone makes after its own settled action shows what the action did, when it
+ *  reaches this isolate, and answering the same settled step again drops nothing read since. Another isolate keeps its
+ *  own reads for the rest of their 15 s. */
+export function forgetLaunchReads(token: string, before = Infinity): void {
+  const suffix = `|${token}`;
+  for (const [key, hit] of launchReads) if (key.endsWith(suffix) && hit.at <= before) launchReads.delete(key);
+  for (const [key, running] of launchReadsInFlight) if (key.endsWith(suffix) && running.since <= before) launchReadsInFlight.delete(key);
+}
+
+/** The viewer's own reads (pending_rewards, creator_owed in the launch's quote, balance): 3 simulations. */
+async function viewerReads(pad: string, token: string, launch: LaunchRecord, viewer: string): Promise<ViewerReads> {
+  const [pending, owed, balance] = await Promise.all([
+    view(token, "pending_rewards", [sv.addr(viewer)]),
+    view(pad, "creator_owed", [sv.addr(viewer), sv.addr(launch.quote)]),
+    view(token, "balance", [sv.addr(viewer)]),
   ]);
+  return { pending, owed, balance };
+}
+
+/** A launch's live reads (launchStateV2) as of `nowMs`: everything that depends on the time (the status's actions, a
+ *  takeover's state) worked out here, from the reads as they were read. */
+function stateOf(net: NetworkConfig, token: string, r: LaunchReads, viewer: string | null, mine: ViewerReads | null, nowMs: number): LaunchStateV2 {
   const now = nowSecs(nowMs);
+  const { launch, takeover, sharing, queued } = r;
   const q = quoteNamed(net, launch.quote);
   const on = sharing !== null && sharing !== undefined;
+  const pending = mine?.pending;
   return {
     name: launch.name,
     symbol: launch.symbol,
-    status,
+    status: statusOf(token, r.status.s, launch, r.status.curve, r.status.failure, nowMs),
     quote: { id: q.id, code: q.code, contract: launch.quote },
-    recipient: String(recipient),
+    recipient: r.recipient,
     pendingTakeover: takeover
       ? {
         new: String(takeover.new),
@@ -867,7 +995,7 @@ export async function launchStateV2(token: string, viewer: string | null, opts: 
         state: now < Number(takeover.effective_at) ? "waiting" : now <= Number(takeover.expires_at) ? "open" : "lapsed",
       }
       : null,
-    creatorFees: curve.creatorFees.toString(),
+    creatorFees: r.status.curve.creatorFees.toString(),
     rewards: {
       sharing: on,
       eligible: on ? String(sharing.eligible) : null,
@@ -877,41 +1005,64 @@ export async function launchStateV2(token: string, viewer: string | null, opts: 
       pendingQuote: pending ? String(pending[0]) : null,
       pendingToken: pending ? String(pending[1]) : null,
     },
-    you: viewer ? { isRecipient: String(recipient) === viewer, creatorOwed: String(owed ?? 0), balance: String(balance ?? 0) } : null,
+    you: viewer && mine ? { isRecipient: r.recipient === viewer, creatorOwed: String(mine.owed ?? 0), balance: String(mine.balance ?? 0) } : null,
   };
 }
 
-/** How long a launch's public view is kept: PUBLIC_VIEW_CACHE's max-age (http.ts), which the answer carries anyway. */
-export const PUBLIC_STATE_TTL_MS = 15_000;
-/** Public views kept at once in this isolate; past it, the one read longest ago is dropped. */
-export const PUBLIC_STATE_MAX = 500;
-/** The public views read, by deployment, token and the ?address= viewer (none: ""), oldest read first. */
-const publicStates = new Map<string, { at: number; state: LaunchStateV2 }>();
+/** What a request for a launch's live reads brings with it (GET /v1/launches/:token/state: lite/index.ts). */
+export interface LaunchStateOptions {
+  /** The graduation failure the indexer recorded for the launch (a database read): asked only when the launch-wide reads
+   *  are read anew and the launch is stuck. Without one, a stuck launch's failure is simulated. */
+  failure?: () => Promise<{ origin: number; code: number } | null>;
+  /** Counts the request against its ceiling over every caller (lite/index.ts: takeRates). Called at most once, before
+   *  anything is read, and only when the request simulates: when the launch-wide reads are neither kept nor in flight,
+   *  or when it has a viewer. What it throws (429 rate_limited) ends the request with nothing read. */
+  count?: () => Promise<void>;
+  /** The clock, in ms (tests). */
+  now?: number;
+}
 
-/** The public view of a launch's live reads (GET /v1/launches/:token/state without a session: `you` is ?address='s, or
- *  null with none), kept in this isolate for PUBLIC_STATE_TTL_MS per launch and viewer, so many people watching one
- *  launch cost one set of simulations every 15 s instead of a set each. Only answers are kept: a read that fails is
- *  read again by the next request. `failure` (the indexer's recorded graduation failure, a database read) is asked only
- *  when the view is read: what is kept is the state as read then, its failure included, so the failure is no part of
- *  the key. At most PUBLIC_STATE_MAX views, the one read longest ago dropped first: a burst of new viewers or tokens can
- *  push a view out before its 15 s are up, which costs that view one more read. What bounds the reads over every caller
- *  is LITE_RATE_STATE_GLOBAL (ratelimit.ts `state`, counted per UTC minute), which every request counts against before
- *  it gets here, kept or not. The owner's view (with a session) is never kept: it is launchStateV2's, read every time. */
-export async function publicLaunchStateV2(
-  token: string,
-  viewer: string | null,
-  failure: () => Promise<{ origin: number; code: number } | null>,
-  now: number = Date.now(),
-): Promise<LaunchStateV2> {
-  const { pad } = deployed(env.network);
-  const key = `${pad}|${token}|${viewer ?? ""}`;
-  const hit = publicStates.get(key);
-  if (hit && now - hit.at < PUBLIC_STATE_TTL_MS && now >= hit.at) return hit.state;
-  const state = await launchStateV2(token, viewer, { failure: await failure() });
-  publicStates.delete(key);
-  publicStates.set(key, { at: now, state });
-  while (publicStates.size > PUBLIC_STATE_MAX) publicStates.delete(publicStates.keys().next().value!);
-  return state;
+/** A launch's live reads for its page (§20.2–20.3): its name and ticker, status, the recipient and a pending takeover,
+ *  booked creator fees, holder rewards in both assets, and the viewer's owed fees and coins.
+ *
+ *  The launch-wide reads (get_launch; then status, get_curve, the recipient, a pending takeover, sharing and queued
+ *  rewards; and, for a stuck launch the indexer has no failure recorded for, graduate: 7 or 8 simulations, and the
+ *  recorded failure, asked only for a stuck launch) are kept in this isolate LAUNCH_READS_TTL_MS per deployment and
+ *  token, shared by every caller, owner's views and public views alike, so many people watching one launch cost one set
+ *  every 15 s. So the launch-wide fields (the status and its actions, the recipient, a takeover, the booked creator
+ *  fees, the rewards queued) can be up to 15 s behind the chain, a viewer's own settled action included, unless that
+ *  action's settling reached this isolate (forgetLaunchReads); `you` and the viewer's pending rewards are always read
+ *  now. Requests that arrive while the reads are being read share that one read, for at most
+ *  LAUNCH_READS_IN_FLIGHT_MS. Only answers are kept: a refusal (a token that is no launch: 404, so a launch created a
+ *  moment later reads at once), an RPC failure, or a stuck launch whose graduation RPC couldn't simulate is read again
+ *  by the next request. At most LAUNCH_READS_MAX launches, the one read longest ago dropped first: a burst of new tokens
+ *  can push a launch out before its 15 s are up, which costs it one more read. What is kept is what was read: the
+ *  actions open now and a takeover's state are worked out on each request from the time it is answered (stateOf).
+ *
+ *  The viewer's own reads (holder rewards, owed fees and coins: 3 simulations) run on every request that has a viewer
+ *  (the session's account, or ?address=), never kept, starting as soon as the launch's record is read or kept.
+ *
+ *  A request that simulates (its launch-wide reads read anew, or a viewer) is counted once (opts.count), before
+ *  anything is read: at most 11 simulations a counted request, 3 when the launch-wide reads are kept. A request without
+ *  a viewer whose launch-wide reads are kept or in flight is answered from them and counts nothing. A counted request
+ *  looks again once it is counted, so one whose count overlapped another request's read uses what that read kept or
+ *  is reading (it was counted all the same). */
+export async function launchStateV2(token: string, viewer: string | null, opts: LaunchStateOptions = {}): Promise<LaunchStateV2> {
+  const net = env.network;
+  const { pad } = deployed(net);
+  if (!isContractId(token)) throw notFound("Launch");
+  const key = `${pad}|${token}`;
+  let wide = launchReadsHeld(key, opts.now ?? Date.now());
+  if (!wide || viewer) {
+    await opts.count?.();
+    const now = opts.now ?? Date.now();
+    wide = launchReadsHeld(key, now) ?? readLaunchReads(pad, token, key, opts.failure ?? (() => Promise.resolve(null)), now);
+  }
+  const [reads, mine] = await Promise.all([
+    wide.reads,
+    viewer ? wide.launch.then((launch) => viewerReads(pad, token, launch, viewer)) : Promise.resolve(null),
+  ]);
+  return stateOf(net, token, reads, viewer, mine, opts.now ?? Date.now());
 }
 
 // ------------------------------------------------------------------------------------------------ quotes

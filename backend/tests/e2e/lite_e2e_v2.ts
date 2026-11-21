@@ -32,6 +32,8 @@
 // - The Aquarius journey runs only when the deployment file says aquarius.enabled (finding V8; off under O7).
 // - For each state only testnet-qa reaches, the API's answer is held to the shape the phone decodes (finding F4;
 //   StellarKit's LaunchpadV2.swift).
+// - A launch's state read to check an action's effect waits for it (stateWhen): the API keeps a launch's launch-wide
+//   reads up to 15 s for every caller, so the read right after an action can show the state from before it.
 // - Journeys run side by side, each with its own accounts; a key that several journeys sign with sends one transaction
 //   at a time. The QA durations (its delays and timelocks) set how long the run takes.
 import { Address, Asset, hash, Keypair, Operation, scValToNative, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
@@ -295,6 +297,9 @@ const WAIT = {
   indexer: 240_000,
   harvest: 300_000,
   rewards: 180_000,
+  /** A launch's state showing an action's effect: the API keeps a launch's launch-wide reads up to 15 s (launchpad_v2.ts
+   *  LAUNCH_READS_TTL_MS), plus the reads' own time. */
+  state: 30_000,
 };
 /** The ledger's clock trails the wall clock by up to a ledger: a wait for a contract time adds this. */
 const LEDGER_SLACK_MS = 7_000;
@@ -840,6 +845,18 @@ async function launchState(r: Run, token: string, viewer: Phone | null, what = "
   return s;
 }
 
+/** The launch's state once `ready` holds, polled for at most WAIT.state. The API keeps a launch's launch-wide reads
+ *  (status and its actions, the recipient, a takeover, creator fees) up to 15 s, for every caller, the owner's view
+ *  included; it drops them when it settles one of the launch's steps itself, in that one worker, but not after a
+ *  direct call. So a read right after an action can still show the state from before it: every read that checks an
+ *  action's effect waits for it here. */
+async function stateWhen(r: Run, token: string, viewer: Phone | null, what: string, ready: (s: any) => boolean): Promise<any> {
+  return await until(what, WAIT.state, async () => {
+    const s = await launchState(r, token, viewer, what);
+    return ready(s) ? s : null;
+  });
+}
+
 /** Create, as the phone: the preview's 10 XLM fee to the launchpad (O6), the plan's terms, the XLM the creator paid. */
 async function created(r: Run, creator: Phone, s: LaunchSpec): Promise<{ token: string; symbol: string }> {
   const symbol = ticker("E2E");
@@ -945,7 +962,7 @@ async function recordedLaunchFailure(r: Run, l: Launched, source: string, name: 
 /** Refunds of a rescued launch, pro rata (O2): each holder's quote is floor(tokens · refund_quote / refund_supply), the
  *  quote route says so with no fees, and the refund pays it. */
 async function refunded(r: Run, l: Launched, holders: Phone[]): Promise<string> {
-  const st = await launchState(r, l.token, l.buyer, "a rescued launch's state");
+  const st = await stateWhen(r, l.token, l.buyer, "a rescued launch's state", (s) => s.status.phase === "rescued");
   if (st.status.phase !== "rescued" || !st.status.refund || !st.status.actions.refund) throw new Error(`${l.symbol} isn't in refund mode: ${JSON.stringify(st.status)}`);
   const quote = BigInt(st.status.refund.quote);
   const supply = BigInt(st.status.refund.supply);
@@ -1066,14 +1083,14 @@ async function journeyFallback(r: Run): Promise<string> {
     buyBudget: CURVE_BUDGET,
   }, creator, buyer);
   expectFailed(await phased(r, buyer, l, "graduate"), "qa-exec-fail", "ForcedFailure", "graduate on the failing venue");
-  const early = await launchState(r, l.token, buyer, "a stuck launch's state");
+  const early = await stateWhen(r, l.token, buyer, "a stuck launch's state", (s) => s.status.stuck);
   if (!early.status.stuck || !early.status.fallbackAt) throw new Error(`not stuck after the failure: ${JSON.stringify(early.status)}`);
   await phaseRefused(r, buyer, l, "graduate_fallback", early.status.fallbackAt, "graduate_fallback before fallback_delay");
   await refusedBy("graduate_fallback before fallback_delay", "launchpad-v2", "FallbackTooEarly", () => r.chain.view(r.ids.launchpad, "graduate_fallback", [sc.addr(l.token)]));
   await recordedLaunchFailure(r, l, "qa-exec-fail", "ForcedFailure");
   await sleepUntil(early.status.fallbackAt, "the fallback opens");
   const pool = expectGraduated(await phased(r, buyer, l, "graduate_fallback"), "the fallback");
-  const st = await launchState(r, l.token, creator, "a launch graduated on its fallback");
+  const st = await stateWhen(r, l.token, creator, "a launch graduated on its fallback", (s) => s.status.phase === "graduated");
   if (st.status.graduatedVenue?.id !== r.ids.venues.soroswap || st.status.pool !== pool) throw new Error(`graduated on ${JSON.stringify(st.status.graduatedVenue)}`);
 
   // Holder sharing off: the creator side of the harvest goes to the recipient, in XLM and in the launch token.
@@ -1091,16 +1108,16 @@ async function journeyFallback(r: Run): Promise<string> {
   if (booked <= 0n) throw new Error("no creator fees are booked before the takeover");
   const propose = () => direct(r, "admin: propose a takeover", r.qa.ADMIN_SECRET, r.ids.launchpad, "propose_creator_fee_recipient", [sc.addr(l.token), sc.addr(next.address)]);
   await propose();
-  const proposed = await launchState(r, l.token, creator, "a launch with a takeover pending");
+  const proposed = await stateWhen(r, l.token, creator, "a launch with a takeover pending", (s) => s.pendingTakeover !== null);
   if (proposed.pendingTakeover?.new !== next.address || proposed.pendingTakeover.state !== "waiting") throw new Error(`the takeover: ${JSON.stringify(proposed.pendingTakeover)}`);
   await runPlan(r, creator, await api(r, creator.token, "POST", "/launches/build", { action: "recipient_cancel", token: l.token }));
-  if ((await launchState(r, l.token, creator)).pendingTakeover !== null) throw new Error("the recipient's veto left the takeover pending");
+  await stateWhen(r, l.token, creator, "the takeover vetoed by the recipient", (s) => s.pendingTakeover === null);
   await propose();
-  const again = await launchState(r, l.token, creator);
+  const again = await stateWhen(r, l.token, creator, "the takeover proposed again", (s) => s.pendingTakeover !== null);
   await phaseRefusedTakeover(r, next, l);
   await sleepUntil(again.pendingTakeover.effectiveAt, "the takeover's delay");
   await runPlan(r, next, await api(r, next.token, "POST", "/launches/build", { action: "recipient_execute", token: l.token }));
-  const taken = await launchState(r, l.token, creator, "a launch after a takeover");
+  const taken = await stateWhen(r, l.token, creator, "a launch after a takeover", (s) => s.recipient === next.address);
   if (taken.recipient !== next.address || BigInt(taken.you.creatorOwed) !== booked) throw new Error(`after the takeover: recipient ${taken.recipient}, owed ${taken.you.creatorOwed} of ${booked}`);
   const [{ status }] = await runPlan(r, creator, await api(r, creator.token, "POST", "/launches/build", { action: "claim_owed", asset: "XLM" }));
   if (BigInt(status.returnValue) !== booked) throw new Error(`claim_owed paid ${status.returnValue}, not the ${units(booked)} XLM owed`);
@@ -1121,7 +1138,7 @@ async function journeyFallback(r: Run): Promise<string> {
     });
   }
   await runPlan(r, next, change);
-  if ((await launchState(r, l.token, creator)).recipient !== creator.address) throw new Error("the recipient change didn't take");
+  await stateWhen(r, l.token, creator, "the recipient changed back to the creator", (s) => s.recipient === creator.address);
   return `${l.symbol}: ForcedFailure recorded; the fallback refused before ${early.status.fallbackAt}, then graduated on Soroswap; ` +
     `harvest by the ${harvest} paid the recipient both sides; takeover vetoed, then executed; ${units(booked)} XLM owed and claimed; ` +
     `recipient changed back with ${change.steps.length} step(s)`;
@@ -1158,7 +1175,7 @@ async function journeyMode2(r: Run): Promise<string> {
   if (nowSecs() + 5 < Date.parse(st.status.markStuckAt) / 1000) await phaseRefused(r, buyer, l, "mark_stuck", st.status.markStuckAt, "mark_stuck before the grace");
   await sleepUntil(st.status.markStuckAt, "the grace");
   await phased(r, buyer, l, "mark_stuck");
-  const stuck = await launchState(r, l.token, buyer, "a launch marked stuck");
+  const stuck = await stateWhen(r, l.token, buyer, "a launch marked stuck", (s) => s.status.stuck);
   if (!stuck.status.stuck || stuck.status.failure?.source === "recorded") throw new Error(`after mark_stuck: ${JSON.stringify(stuck.status)}`);
   await sleepUntil(stuck.status.fallbackAt, "the fallback opens");
   expectGraduated(await phased(r, buyer, l, "graduate_fallback"), "the fallback after mark_stuck");
@@ -1185,8 +1202,7 @@ async function journeyRescueAdmin(r: Run): Promise<string> {
   const st = await launchState(r, l.token, buyer);
   await sleepUntil(st.status.markStuckAt, "the grace");
   await phased(r, buyer, l, "mark_stuck");
-  const stuck = await launchState(r, l.token, buyer, "a launch marked stuck after a mode-1 failure");
-  if (!stuck.status.stuck) throw new Error("mark_stuck didn't take");
+  const stuck = await stateWhen(r, l.token, buyer, "a launch marked stuck after a mode-1 failure", (s) => s.status.stuck);
   await phaseRefused(r, stranger, l, "rescue", stuck.status.rescuePublicAt, "a stranger's rescue before rescue_public");
   if (nowSecs() + 5 < Date.parse(stuck.status.rescueAdminAt) / 1000) {
     await refusedBy("the admin's rescue before rescue_admin", "launchpad-v2", "NotStuck", () => r.chain.view(r.ids.launchpad, "rescue", [sc.addr(l.token)]));
@@ -1239,7 +1255,7 @@ async function lockedLaunch(r: Run, journey: Journey): Promise<{ l: Launched; bu
     extra: [r.ids.qaSac],
   }, creator, buyer);
   expectFailed(await phased(r, buyer, l, "graduate"), "qa-exec-fail", "ForcedFailure", "graduate on the locked venue");
-  const st = await launchState(r, l.token, buyer, "a venue-locked stuck launch");
+  const st = await stateWhen(r, l.token, buyer, "a venue-locked stuck launch", (s) => s.status.stuck);
   if (!st.status.venueLocked || st.status.fallbackAllowed || !st.status.stuck) throw new Error(`the locked launch: ${JSON.stringify(st.status)}`);
   const lockedAt = Date.parse(st.status.stuckSince) / 1000 + r.d.durations.launch.locked_fallback;
   if (Date.parse(st.status.fallbackAt) / 1000 !== lockedAt) throw new Error(`fallbackAt ${st.status.fallbackAt}: a locked launch waits locked_fallback`);
@@ -1250,7 +1266,7 @@ async function lockedLaunch(r: Run, journey: Journey): Promise<{ l: Launched; bu
 async function journeyLockedAllow(r: Run): Promise<string> {
   const { l, buyer } = await lockedLaunch(r, "lockedAllow");
   await direct(r, `admin: allow_fallback ${l.symbol}`, r.qa.ADMIN_SECRET, r.ids.launchpad, "allow_fallback", [sc.addr(l.token)]);
-  const st = await launchState(r, l.token, buyer, "a locked launch the admin allowed");
+  const st = await stateWhen(r, l.token, buyer, "a locked launch the admin allowed", (s) => s.status.fallbackAllowed);
   const opens = Date.parse(st.status.stuckSince) / 1000 + r.d.durations.launch.fallback_delay;
   if (!st.status.fallbackAllowed || Date.parse(st.status.fallbackAt) / 1000 !== opens) throw new Error(`after allow_fallback: ${JSON.stringify(st.status)}`);
   if (nowSecs() + 5 < opens) await phaseRefused(r, buyer, l, "graduate_fallback", st.status.fallbackAt, "the allowed fallback before fallback_delay");

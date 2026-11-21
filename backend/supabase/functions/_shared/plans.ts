@@ -713,14 +713,44 @@ export interface LoggedTx {
   result?: { amountOut?: string | null } | null;
 }
 
-/** Status of a logged transaction; settles its log row, plan step and sponsorship when it lands. */
+/** Told, in this isolate, of each settled step trackTx answers (success or failed, whoever settled it), with the intent
+ *  it was built with (null when the log has none) and when it was settled, in ms: now when this answer settled it, else
+ *  when its log row was last updated (the settle, by the indexer or an earlier answer). */
+export type SettledListener = (intent: Intent | null, settledAt: number) => void;
+const settledListeners: SettledListener[] = [];
+
+/** Adds a listener for the settled steps trackTx answers: the API drops what this isolate kept of a v2 launch's reads
+ *  from before one of that launch's steps settled (lite/index.ts). A listener that throws is logged and changes no
+ *  answer. */
+export function onStepSettled(listener: SettledListener): void {
+  settledListeners.push(listener);
+}
+
+/** Status of a logged transaction; settles its log row, plan step and sponsorship when it lands. A settled answer
+ *  (success or failed) tells the settled listeners (onStepSettled), each time it is given. */
 export async function trackTx(user: string, hash: string): Promise<TxStatus> {
   if (!/^[0-9a-f]{64}$/.test(hash)) throw notFound("Transaction");
   const rows = await sql()`
-    select hash, status, plan_id, step_id, step_kind, fee_payer, ledger, error, fee_charged, result
+    select hash, status, plan_id, step_id, step_kind, fee_payer, ledger, error, fee_charged, result, intent, updated_at
       from lite.tx_log where hash = ${hash} and address = ${user}`;
   if (rows.length === 0) throw notFound("Transaction");
-  const row = rows[0] as unknown as LoggedTx;
+  const row = rows[0] as unknown as LoggedTx & { intent?: Intent | null; updated_at?: Date | string | null };
+  const answer = await trackedStatus(row, hash);
+  if (answer.status !== "pending") {
+    const settledAt = row.status === "pending" ? Date.now() : new Date(row.updated_at ?? 0).getTime();
+    for (const listener of settledListeners) {
+      try {
+        listener(row.intent ?? null, settledAt);
+      } catch (err) {
+        console.warn("settled listener failed:", errorText(err, 200));
+      }
+    }
+  }
+  return answer;
+}
+
+/** trackTx's answer for its logged row: from the log once it is settled, else as RPC has it now. */
+async function trackedStatus(row: LoggedTx, hash: string): Promise<TxStatus> {
   if (row.status !== "pending") {
     // The indexer may have settled it first (jobs/settle.ts). A success still answers with its return value (a new
     // launch token), which only RPC keeps; if RPC no longer has it, the settled row stands.

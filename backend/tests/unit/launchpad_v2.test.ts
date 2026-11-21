@@ -5,9 +5,15 @@
 //   durations with fallbackDelay and harvestInterval, the harvest split and the exclusion floor, terms from
 //   preview_launch_terms;
 // - live reads: status with every time, the refund rate and a failure named from v2_errors.ts (recorded, or simulated
-//   now), rewards in both assets, the recipient, a pending takeover and owed fees; the public view kept 15 s per launch
-//   and ?address= (answers only, at most 500, the oldest read dropped first, the recorded failure kept with it), through
-//   GET /v1/launches/:token/state too, where the owner's view is read every time;
+//   now), rewards in both assets, the recipient, a pending takeover and owed fees; the launch-wide reads kept 15 s per
+//   launch and shared by every caller, owner's views and public views alike (answers only, a stuck launch whose
+//   graduation RPC couldn't simulate not kept, one read in flight shared by the requests that arrive within 10 s, at
+//   most 500 launches, the oldest read dropped first, the recorded failure asked only for a stuck launch read anew, all
+//   of a launch's dropped when GET /v1/tx/:hash answers one of its v2 steps settled), the viewer's own reads every time,
+//   starting beside the launch-wide ones, and what depends on the time worked out on each request; through
+//   GET /v1/launches/:token/state, a ceiling counted once, before anything is read, only for a request that simulates
+//   (state with a session, state_public without one), each closing its own side of the route at 0 or unreadable, a kept
+//   view included, and refused when the counter can't answer;
 // - the XLM a launch needs (F18, V12): insufficient_xlm with the shortfall, and Max leaving exactly the minimum
 //   balance, the offers' XLM, the fee, the network fee and the buffer behind, with and without subentries and offers;
 // - every builder's intent: its calls, a spend that covers exactly what its simulated authorization takes, and the
@@ -21,7 +27,7 @@
 //   v2 step kind; a step the verifier refuses is never handed out.
 import { Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertMatch, assertRejects, assertThrows } from "jsr:@std/assert@1";
-import { fakeSql, OTHER, setTestEnv, USER, userToken } from "../fixtures/routes/harness.ts";
+import { fakeSql, OTHER, RateCounts, setTestEnv, USER, userToken } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 
@@ -68,6 +74,7 @@ const { createPlan, registerBuilder, verifyContext } = await import("../../supab
 type StepSpec = import("../../supabase/functions/_shared/plans.ts").StepSpec;
 const { feeEstimates } = await import("../../supabase/functions/_shared/fees.ts");
 const { verifyTransaction, VerifyError } = await import("../../supabase/functions/_shared/verify.ts");
+const { forgetLocalCounts } = await import("../../supabase/functions/_shared/ratelimit.ts");
 const v2 = await import("../../supabase/functions/_shared/launchpad_v2.ts");
 
 // As the API registers them with its routes (CT-18).
@@ -129,8 +136,9 @@ interface World {
   recipient: string;
   takeover: { new: string; effective: number; expires: number } | null;
   owed: bigint;
-  /** The viewer's coins (the token's balance). */
+  /** The viewer's coins (the token's balance), or, for an address listed in `holdings`, that address's. */
   held: bigint;
+  holdings?: Record<string, bigint>;
   pending: [bigint, bigint];
   queued: [bigint, bigint, number];
   /** Each reward pool's reward per share (quote, token): 0 until the coin's first release. */
@@ -197,6 +205,14 @@ function fresh(): World {
 let world = fresh();
 /** The contract functions the fake RPC was asked to run, in order. */
 let calls: string[] = [];
+/** Launches launchpad-v2 knows besides TOKEN, each answering as TOKEN does (reset() forgets them). */
+const otherLaunches = new Set<string>();
+const isLaunch = (token: unknown) => token === TOKEN || otherLaunches.has(String(token));
+/** While set, every RPC request waits for it to settle (a read held in flight). */
+let rpcHeld: Promise<void> | null = null;
+/** While set, each simulation waits for it before it is answered, given the contract function it runs: it may hold
+ *  one call, or throw to fail that call as an unreachable RPC does. */
+let simGate: ((fn: string) => Promise<void>) | null = null;
 /** The latest ledger when each function was last simulated. */
 const simulatedAt = new Map<string, number>();
 
@@ -326,7 +342,7 @@ const ok = (value: xdr.ScVal, auth: xdr.SorobanAuthorizationEntry[] = []): Answe
 function answer(contract: string, fn: string, args: xdr.ScVal[]): Answer {
   const arg = (i: number) => scValToNative(args[i]);
   if (contract === PAD) {
-    if (["get_launch", "get_curve", "status", "creator_fee_recipient", "pending_recipient_change", "quote_buy", "quote_sell", "quote_refund"].includes(fn) && arg(0) !== TOKEN) {
+    if (["get_launch", "get_curve", "status", "creator_fee_recipient", "pending_recipient_change", "quote_buy", "quote_sell", "quote_refund"].includes(fn) && !isLaunch(arg(0))) {
       return contractError(10_111);
     }
     switch (fn) {
@@ -416,7 +432,7 @@ function answer(contract: string, fn: string, args: xdr.ScVal[]): Answer {
         return ok(none(), signed(PAD, fn, args));
     }
   }
-  if (contract === TOKEN) {
+  if (isLaunch(contract)) {
     switch (fn) {
       case "sharing":
         return ok(world.launch.sharing
@@ -433,7 +449,7 @@ function answer(contract: string, fn: string, args: xdr.ScVal[]): Answer {
       case "pending_rewards":
         return ok(vec([i128(world.pending[0]), i128(world.pending[1])]));
       case "balance":
-        return ok(i128(world.held));
+        return ok(i128(world.holdings?.[arg(0)] ?? world.held));
       case "claim":
         return ok(vec([i128(world.pending[0]), i128(world.pending[1])]), signed(TOKEN, fn, args));
     }
@@ -474,14 +490,18 @@ function answer(contract: string, fn: string, args: xdr.ScVal[]): Answer {
   return { error: `HostError: no fake for ${fn} on ${contract}` };
 }
 
-function simulate(transaction: string) {
+/** The contract call a simulated transaction makes. */
+function invoked(transaction: string): { contract: string; fn: string; args: xdr.ScVal[] } {
   const tx = TransactionBuilder.fromXDR(transaction, TESTNET.passphrase) as Transaction;
   const call = (tx.operations[0] as any).func.invokeContract();
-  const contract = Address.fromScAddress(call.contractAddress()).toString();
-  const fn = call.functionName().toString();
+  return { contract: Address.fromScAddress(call.contractAddress()).toString(), fn: call.functionName().toString(), args: call.args() };
+}
+
+function simulate(transaction: string) {
+  const { contract, fn, args } = invoked(transaction);
   calls.push(fn);
   simulatedAt.set(fn, world.latest);
-  const a = answer(contract, fn, call.args());
+  const a = answer(contract, fn, args);
   if ("error" in a) return { latestLedger: 1, error: a.error };
   return {
     latestLedger: 1,
@@ -537,8 +557,10 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const req = input instanceof Request ? input : new Request(String(input), init);
   const url = new URL(req.url);
   if (url.host === "soroban-testnet.stellar.org") {
+    if (rpcHeld) await rpcHeld;
     if (world.down) return new Response("unavailable", { status: 503 });
     const body = await req.json();
+    if (body.method === "simulateTransaction" && simGate) await simGate(invoked(body.params.transaction).fn);
     if (body.method === "getHealth" && world.health === "fails") return new Response("unavailable", { status: 503 });
     if (body.method === "getHealth" && world.health === "holds") await (world.healthHeld = new Promise((r) => setTimeout(r, HEALTH_HOLD_MS)));
     const result = body.method === "simulateTransaction"
@@ -549,6 +571,8 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       ? { status: "healthy", latestLedger: (world.latest += world.ledgersPerRead) - world.ledgersPerRead, oldestLedger: 5_000_000, ledgerRetentionWindow: 120_960 }
       : body.method === "getFeeStats"
       ? { sorobanInclusionFee: { p90: "100" }, inclusionFee: { p90: "100" }, latestLedger: world.latest }
+      : body.method === "getTransaction"
+      ? { status: "NOT_FOUND", latestLedger: world.latest, latestLedgerCloseTime: "0", oldestLedger: 5_000_000, oldestLedgerCloseTime: "0" }
       : null;
     return Response.json({ jsonrpc: "2.0", id: body.id, result });
   }
@@ -565,7 +589,10 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 const PLAN_ID = "5b0d7f8e-1c2a-4e3b-9f6d-000000000013";
 let failureReads = 0;
 let recordedRow: { fail_origin: number; fail_code: number } | null = null;
-replaceSql(fakeSql((q) => {
+/** The transaction GET /v1/tx/:hash finds logged (none unless a test sets it). */
+let loggedTx: Record<string, unknown> | null = null;
+const database = (q: string) => {
+  if (q.startsWith("select hash, status, plan_id, step_id, step_kind, fee_payer, ledger, error, fee_charged, result, intent")) return loggedTx ? [loggedTx] : [];
   if (q.startsWith("insert into lite.plans")) return [{ id: PLAN_ID, expires_at: new Date(Date.now() + 15 * 60_000) }];
   if (q.startsWith("select token from lite.launches where token = any(")) return [{ token: TOKEN }];
   if (q.startsWith("select 1 from lite.testers where address = ")) return [{ ok: 1 }];
@@ -574,13 +601,32 @@ replaceSql(fakeSql((q) => {
     return recordedRow ? [recordedRow] : [];
   }
   return [];
-}));
+};
+replaceSql(fakeSql(database));
+
+/** Runs `fn` with a rate counter of its own behind the database (the API's lite.take_rates: RateCounts) and a fresh
+ *  isolate's local counts, then puts back the database whose counter refuses nothing. */
+async function counted(fn: (counts: RateCounts) => Promise<void>): Promise<void> {
+  const counts = new RateCounts();
+  replaceSql(fakeSql(database, { rates: counts }));
+  forgetLocalCounts();
+  try {
+    await fn(counts);
+  } finally {
+    replaceSql(fakeSql(database));
+    forgetLocalCounts();
+  }
+}
 
 function reset(change: (w: World) => void = () => {}): void {
   world = fresh();
   change(world);
   calls = [];
   simulatedAt.clear();
+  otherLaunches.clear();
+  rpcHeld = null;
+  simGate = null;
+  loggedTx = null;
   v2.forgetLaunchV2Reads();
 }
 
@@ -1123,138 +1169,506 @@ Deno.test("live reads: rewards in both assets, the recipient, a pending takeover
   assertEquals(s.you, { isRecipient: false, creatorOwed: "1200000", balance: "41000000000000" }, "the coins held now: what a sale may take");
   world.launch.sharing = false;
   world.queued = [0n, 0n, 0];
-  const off = await v2.launchStateV2(TOKEN, null);
+  // 15 s on, the launch-wide reads are read again.
+  const off = await v2.launchStateV2(TOKEN, null, { now: Date.now() + v2.LAUNCH_READS_TTL_MS });
   assertEquals([off.rewards.sharing, off.rewards.eligible, off.rewards.releasableFromLedger, off.rewards.pendingQuote, off.you], [false, null, null, null, null]);
   assertEquals(off.symbol, "ECAT", "without a viewer too");
 });
 
-Deno.test("the public view of a launch's live reads is read once per 15 s per launch and ?address=; answers only; its failure asked only when it is read", async () => {
+/** The launch-wide reads of a launch's page (7 simulations; 8 for a stuck launch with no failure recorded) and the
+ *  viewer's own (3), each in name order. */
+const LAUNCH_WIDE = ["creator_fee_recipient", "get_curve", "get_launch", "pending_recipient_change", "queued_rewards", "sharing", "status"];
+const VIEWERS_OWN = ["balance", "creator_owed", "pending_rewards"];
+/** What the fake RPC was asked since `calls` was last emptied, in name order. */
+const asked = () => [...calls].sort();
+/** A count (LaunchStateOptions.count) that only tallies. */
+function tally() {
+  const counted = { n: 0, count: () => (counted.n++, Promise.resolve()) };
+  return counted;
+}
+/** Lets the event loop run once: a read started meanwhile is in flight by then. */
+const turn = () => new Promise((r) => setTimeout(r, 0));
+
+Deno.test("a launch's launch-wide reads are read once per 15 s per launch and shared by every request, with a viewer or without; the viewer's own reads run on every request, each viewer's its own; a request counts only when it simulates", async () => {
   reset((w) => {
     w.curve = { ...w.curve, creatorFees: 3_900_000n };
+    w.holdings = { [ME]: 41_000n, [NEXT]: 7n };
   });
-  let asked = 0;
-  const failure = () => {
-    asked++;
-    return Promise.resolve(null);
-  };
+  let asks = 0;
+  const failure = () => (asks++, Promise.resolve(null));
+  const counts = tally();
   const t0 = Date.now();
-  const first = await v2.publicLaunchStateV2(TOKEN, null, failure, t0);
-  const read = calls.length;
-  assert(read >= 7, `a full set of reads: ${calls.join(", ")}`);
-  assertEquals([first.creatorFees, first.you, asked], ["3900000", null, 1]);
-  // Within 15 s: what was read then, nothing asked of RPC or of the database.
+  const read = (viewer: string | null, ms: number) => v2.launchStateV2(TOKEN, viewer, { failure, count: counts.count, now: t0 + ms });
+
+  // 15 s, as PUBLIC_VIEW_CACHE's max-age says, for at most 500 launches.
+  assertEquals([v2.LAUNCH_READS_TTL_MS, v2.LAUNCH_READS_MAX], [15_000, 500]);
+  const first = await read(null, 0);
+  assertEquals([asked(), first.creatorFees, first.you, counts.n], [LAUNCH_WIDE, "3900000", null, 1]);
+  assertEquals(asks, 0, "the recorded failure is asked only for a stuck launch");
+
+  // Within 15 s: what was read then. Without a viewer nothing is read and nothing is counted.
   world.curve.creatorFees = 4_000_000n;
-  assertEquals(await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + v2.PUBLIC_STATE_TTL_MS - 1), first);
-  assertEquals([calls.length, asked], [read, 1]);
-  // ?address= is a view of its own: read once, then kept too.
-  const mine = await v2.publicLaunchStateV2(TOKEN, ME, failure, t0 + 1);
-  assertEquals([mine.creatorFees, mine.you?.balance, asked], ["4000000", "0", 2]);
-  const withMine = calls.length;
-  assert(withMine > read);
-  assertEquals(await v2.publicLaunchStateV2(TOKEN, ME, failure, t0 + 2), mine);
-  assertEquals(calls.length, withMine);
-  // From 15 s on, read again.
-  const later = await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + v2.PUBLIC_STATE_TTL_MS);
-  assertEquals([later.creatorFees, asked], ["4000000", 3]);
-  assert(calls.length > withMine);
-  // A read that fails isn't kept: the next request reads again.
-  world.down = true;
-  await assertRejects(() => v2.publicLaunchStateV2(TOKEN, null, failure, t0 + 2 * v2.PUBLIC_STATE_TTL_MS));
-  world.down = false;
-  world.curve.creatorFees = 4_100_000n;
-  const before = calls.length;
-  assertEquals((await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + 2 * v2.PUBLIC_STATE_TTL_MS)).creatorFees, "4100000");
-  assert(calls.length > before, "read again after the failure");
-  // A launch that isn't one (404) isn't kept either.
-  for (let i = 0; i < 2; i++) assertEquals((await rejects(() => v2.publicLaunchStateV2(C(99), null, failure, t0))).status, 404);
+  calls = [];
+  assertEquals(await read(null, 14_999), first);
+  assertEquals([calls, counts.n], [[], 1]);
+
+  // With a viewer, its own reads alone, on every request, counted every time; each viewer gets its own.
+  const mine = await read(ME, 1);
+  assertEquals([asked(), mine.creatorFees, mine.you, counts.n], [VIEWERS_OWN, "3900000", { isRecipient: true, creatorOwed: "0", balance: "41000" }, 2]);
+  calls = [];
+  world.holdings![ME] = 42_000n;
+  world.owed = 5n;
+  const again = await read(ME, 2);
+  assertEquals([asked(), again.you, counts.n], [VIEWERS_OWN, { isRecipient: true, creatorOwed: "5", balance: "42000" }, 3]);
+  calls = [];
+  const theirs = await read(NEXT, 3);
+  assertEquals([asked(), theirs.you, counts.n], [VIEWERS_OWN, { isRecipient: false, creatorOwed: "5", balance: "7" }, 4]);
+
+  // From 15 s on, read again, once for a request with a viewer too.
+  calls = [];
+  const later = await read(ME, v2.LAUNCH_READS_TTL_MS);
+  assertEquals([asked(), later.creatorFees, later.you?.balance, counts.n], [[...LAUNCH_WIDE, ...VIEWERS_OWN].sort(), "4000000", "42000", 5]);
+  calls = [];
+  assertEquals((await read(null, v2.LAUNCH_READS_TTL_MS + 1)).creatorFees, "4000000");
+  assertEquals([calls, counts.n], [[], 5]);
+
+  // A clock behind the kept read (another request's, read at a later time) doesn't take it: read anew, and counted.
+  world.curve.creatorFees = 4_200_000n;
+  assertEquals((await read(null, v2.LAUNCH_READS_TTL_MS - 1)).creatorFees, "4200000");
+  assertEquals([asked(), counts.n], [LAUNCH_WIDE, 6]);
 });
 
-Deno.test("the public view of a stuck launch keeps the graduation failure the indexer recorded: named as recorded, with no graduate simulated, when read and when answered from what was kept, through GET /v1/launches/:token/state too", async () => {
+Deno.test("requests for a launch whose reads aren't kept share one read in flight, for 10 s at most, the viewer's own reads starting beside it: only the request that reads and those with a viewer count; one counted while another's read settled uses that read; a failure goes to every request waiting on it and is kept by none, a launch that isn't one (404) included", async () => {
+  // Arriving together: one set of launch-wide reads, and each viewer's own.
+  reset((w) => (w.holdings = { [ME]: 41_000n, [NEXT]: 7n }));
+  const t0 = Date.now();
+  const together = await Promise.all([null, ME, null, NEXT].map((viewer) => v2.launchStateV2(TOKEN, viewer, { now: t0 })));
+  assertEquals(asked(), [...LAUNCH_WIDE, ...VIEWERS_OWN, ...VIEWERS_OWN].sort());
+  assertEquals(together.map((s) => s.you?.balance ?? null), [null, "41000", null, "7"]);
+  assertEquals(together[0], together[2]);
+
+  // The viewer's own reads start as soon as the launch's record is read, beside the rest of the launch-wide reads:
+  // status is held until the viewer's balance or rewards are asked, and fails the read if they aren't within 1 s.
+  reset();
+  let viewerAsked!: () => void;
+  const asking = new Promise<void>((r) => (viewerAsked = r));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error("the viewer's reads waited for the launch-wide reads")), 1_000)));
+  late.catch(() => {});
+  simGate = async (fn) => {
+    if (fn === "balance" || fn === "pending_rewards") viewerAsked();
+    if (fn === "status") await Promise.race([asking, late]);
+  };
+  try {
+    assertEquals((await v2.launchStateV2(TOKEN, ME, { now: t0 })).you?.balance, "0");
+  } finally {
+    clearTimeout(timer);
+    simGate = null;
+  }
+
+  // One arriving while another's read is in flight joins it, and counts only with a viewer.
+  reset();
+  let release!: () => void;
+  rpcHeld = new Promise((r) => (release = r));
+  const counts = tally();
+  const reading = v2.launchStateV2(TOKEN, null, { count: counts.count, now: t0 });
+  await turn();
+  assertEquals(counts.n, 1);
+  const joined = [v2.launchStateV2(TOKEN, null, { count: counts.count, now: t0 + 1 }), v2.launchStateV2(TOKEN, ME, { count: counts.count, now: t0 + 1 })];
+  assertEquals(counts.n, 2, "the one with a viewer");
+  rpcHeld = null;
+  release();
+  const [a, b, c] = await Promise.all([reading, ...joined]);
+  assertEquals([asked(), a, b, c.you?.balance], [[...LAUNCH_WIDE, ...VIEWERS_OWN].sort(), a, a, "0"]);
+
+  // A read in flight is shared for 10 s at most: one RPC still holds by then is read anew by the next request, which is
+  // counted for it, and what the old read answers when it settles goes to the requests that joined it, kept by none.
+  reset();
+  assertEquals(v2.LAUNCH_READS_IN_FLIGHT_MS, 10_000);
+  let releaseStalled!: () => void;
+  const stall = new Promise<void>((r) => (releaseStalled = r));
+  let reached!: () => void;
+  const stalling = new Promise<void>((r) => (reached = r));
+  let stalled = false;
+  simGate = (fn) => {
+    if (fn !== "get_launch" || stalled) return Promise.resolve();
+    stalled = true;
+    reached();
+    return stall;
+  };
+  const slow = tally();
+  const held = v2.launchStateV2(TOKEN, null, { count: slow.count, now: t0 });
+  await stalling;
+  const joinedLate = v2.launchStateV2(TOKEN, null, { count: slow.count, now: t0 + 9_999 });
+  assertEquals(slow.n, 1, "within 10 s, the read in flight is joined");
+  const anew = await v2.launchStateV2(TOKEN, null, { count: slow.count, now: t0 + 10_000 });
+  assertEquals([slow.n, anew.creatorFees], [2, "0"]);
+  world.curve.creatorFees = 7_000n;
+  releaseStalled();
+  assertEquals((await Promise.all([held, joinedLate])).map((s) => s.creatorFees), ["7000", "7000"]);
+  calls = [];
+  assertEquals((await v2.launchStateV2(TOKEN, null, { count: slow.count, now: t0 + 10_001 })).creatorFees, "0");
+  assertEquals([calls, slow.n], [[], 2], "the read that replaced the stalled one is what is kept");
+  simGate = null;
+
+  // A request counted while another request's read settled uses what that read kept: only its viewer's own are read.
+  reset();
+  let countTaken!: () => void;
+  const counting = new Promise<void>((r) => (countTaken = r));
+  const viewing = v2.launchStateV2(TOKEN, ME, { count: () => counting, now: t0 });
+  await turn();
+  await v2.launchStateV2(TOKEN, null, { now: t0 });
+  countTaken();
+  await viewing;
+  assertEquals(asked(), [...LAUNCH_WIDE, ...VIEWERS_OWN].sort());
+
+  // A read that fails: every request waiting on it gets the failure, and the next request reads again.
+  reset();
+  rpcHeld = new Promise((r) => (release = r));
+  world.down = true;
+  const failing = v2.launchStateV2(TOKEN, null, { count: counts.count, now: t0 });
+  await turn();
+  counts.n = 0;
+  const waiting = v2.launchStateV2(TOKEN, null, { count: counts.count, now: t0 + 1 });
+  rpcHeld = null;
+  release();
+  const [first, second] = await Promise.allSettled([failing, waiting]);
+  assertEquals([first.status, second.status, counts.n], ["rejected", "rejected", 0]);
+  assert((first as PromiseRejectedResult).reason === (second as PromiseRejectedResult).reason, "the one read's own failure, shared");
+  world.down = false;
+  world.curve.creatorFees = 4_100_000n;
+  const read = await v2.launchStateV2(TOKEN, null, { count: counts.count, now: t0 + 2 });
+  assertEquals([asked(), read.creatorFees, counts.n], [LAUNCH_WIDE, "4100000", 1]);
+
+  // A token that isn't a launch is refused (404) every time it is asked, after one simulation each: a launch created
+  // a moment later reads at once. One that isn't a contract id is refused before anything is counted or read.
+  for (let i = 0; i < 2; i++) {
+    calls = [];
+    assertEquals((await rejects(() => v2.launchStateV2(C(99), null, { count: counts.count, now: t0 }))).status, 404);
+    assertEquals([calls, counts.n], [["get_launch"], 2 + i]);
+  }
+  otherLaunches.add(C(99));
+  calls = [];
+  assertEquals((await v2.launchStateV2(C(99), null, { now: t0 + 3 })).symbol, "ECAT");
+  calls = [];
+  assertEquals((await rejects(() => v2.launchStateV2("CNOTALAUNCH", ME, { count: counts.count, now: t0 }))).status, 404);
+  assertEquals([calls, counts.n], [[], 3]);
+});
+
+Deno.test("what depends on the time moves with each request while the reads are kept: a takeover's state and the actions open now", async () => {
+  const t0 = Math.floor(Date.now() / 1000) * 1000;
+  const s0 = t0 / 1000;
+  reset((w) => {
+    // Completed, not stuck: mark_stuck opens 5 s from now (completion + grace); a takeover waits 5 s, then is open 5 s.
+    w.curve = { ...w.curve, phase: 1, completedAt: s0 - DURATIONS.grace + 5 };
+    w.takeover = { new: G(11), effective: s0 + 5, expires: s0 + 10 };
+  });
+  const at = (ms: number) => v2.launchStateV2(TOKEN, null, { now: t0 + ms });
+  const first = await at(0);
+  assertEquals([first.pendingTakeover?.state, first.status.actions.markStuck, first.status.markStuckAt], ["waiting", false, new Date((s0 + 5) * 1000).toISOString()]);
+  calls = [];
+  const open = await at(6_000);
+  assertEquals([open.pendingTakeover?.state, open.status.actions.markStuck], ["open", true]);
+  const lapsed = await at(11_000);
+  assertEquals([lapsed.pendingTakeover?.state, lapsed.status.actions.markStuck], ["lapsed", true]);
+  assertEquals(calls, [], "nothing read again");
+});
+
+Deno.test("a stuck launch's reads keep the graduation failure the indexer recorded: named as recorded with no graduate simulated, asked once when they are read anew and shared by the next requests, through GET /v1/launches/:token/state too, for the owner's view as for the public view", async () => {
   const since = nowS() - 2 * HOUR;
   const recorded = { origin: 3, code: 10_304, name: "LiquidityTooLow", contract: "exec-soroswap", source: "recorded" };
   reset(STUCK(since));
-  let asked = 0;
-  const failure = () => {
-    asked++;
-    return Promise.resolve({ origin: 3, code: 10_304 });
-  };
+  let asks = 0;
+  const failure = () => (asks++, Promise.resolve({ origin: 3, code: 10_304 }));
   const t0 = Date.now();
-  const first = await v2.publicLaunchStateV2(TOKEN, null, failure, t0);
-  assertEquals([first.status.stuck, first.status.failure, asked], [true, recorded, 1]);
-  assert(!calls.includes("graduate"), `a recorded failure needs no simulation: ${calls.join(", ")}`);
-  const read = calls.length;
-  const kept = await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + 1);
-  assertEquals([kept.status.failure, asked, calls.length], [recorded, 1, read]);
+  const first = await v2.launchStateV2(TOKEN, null, { failure, now: t0 });
+  assertEquals([first.status.stuck, first.status.failure, asks], [true, recorded, 1]);
+  assertEquals(asked(), LAUNCH_WIDE, "a recorded failure needs no simulation");
+  calls = [];
+  const kept = await v2.launchStateV2(TOKEN, ME, { failure, now: t0 + 1 });
+  assertEquals([kept.status.failure, asks, asked()], [recorded, 1, VIEWERS_OWN]);
+  // With none recorded, graduate is simulated: the eighth.
+  reset(STUCK(since));
+  world.graduate = vec([xdr.ScVal.scvSymbol("Failed"), struct({ origin: u32(4), code: u32(10_404) })]);
+  assertEquals((await v2.launchStateV2(TOKEN, null, { failure: () => Promise.resolve(null) })).status.failure?.source, "simulated");
+  assertEquals(asked(), [...LAUNCH_WIDE, "graduate"].sort());
 
-  // Through the route: the indexer's row, read once with the public view and kept with it.
+  // Through the route: the indexer's row, read once with the public view's reads and shared with the owner's view.
   reset(STUCK(since));
   failureReads = 0;
   recordedRow = { fail_origin: 3, fail_code: 10_304 };
   try {
     const { handle } = await import("../../supabase/functions/lite/index.ts");
-    for (let i = 1; i <= 2; i++) {
-      const res = await handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/launches/${TOKEN}/state`));
-      assertEquals([res.status, (await res.json()).status.failure, failureReads], [200, recorded, 1], `read ${i}`);
-      assert(!calls.includes("graduate"), `read ${i}: ${calls.join(", ")}`);
+    const token = await userToken();
+    const sessions: Record<string, string>[] = [{}, { authorization: `Bearer ${token}` }, {}];
+    for (const [i, headers] of sessions.entries()) {
+      const res = await handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/launches/${TOKEN}/state`, { headers }));
+      assertEquals([res.status, (await res.json()).status.failure, failureReads], [200, recorded, 1], `read ${i + 1}`);
+      assert(!calls.includes("graduate"), `read ${i + 1}: ${calls.join(", ")}`);
     }
   } finally {
     recordedRow = null;
   }
 });
 
-Deno.test("public views kept: at most 500, the one read longest ago dropped first", async () => {
-  reset();
-  const failure = () => Promise.resolve(null);
-  const viewer = (i: number) => StrKey.encodeEd25519PublicKey(Uint8Array.from({ length: 32 }, (_, j) => (j === 0 ? i & 255 : j === 1 ? i >> 8 : 9)) as any);
+Deno.test("a stuck launch whose graduation RPC couldn't simulate shows no failure, and its reads aren't kept: the next request reads them anew and keeps the failure simulated then", async () => {
+  reset(STUCK(nowS() - 2 * HOUR));
+  world.graduate = vec([xdr.ScVal.scvSymbol("Failed"), struct({ origin: u32(4), code: u32(10_404) })]);
+  simGate = (fn) => (fn === "graduate" ? Promise.reject(new Error("RPC unreachable")) : Promise.resolve());
+  const none = () => Promise.resolve(null);
   const t0 = Date.now();
-  for (let i = 0; i < v2.PUBLIC_STATE_MAX; i++) await v2.publicLaunchStateV2(TOKEN, viewer(i), failure, t0);
+  const unsure = await v2.launchStateV2(TOKEN, null, { failure: none, now: t0 });
+  assertEquals([unsure.status.stuck, unsure.status.failure, asked()], [true, null, LAUNCH_WIDE], "graduate's simulation never came back");
+  simGate = null;
+  calls = [];
+  const named = await v2.launchStateV2(TOKEN, null, { failure: none, now: t0 + 1 });
+  assertEquals([named.status.failure?.source, asked()], ["simulated", [...LAUNCH_WIDE, "graduate"].sort()]);
+  calls = [];
+  assertEquals((await v2.launchStateV2(TOKEN, null, { failure: none, now: t0 + 2 })).status.failure?.source, "simulated");
+  assertEquals(calls, [], "a failure simulated is kept");
+});
+
+Deno.test("a v2 launch's step settling, as GET /v1/tx/:hash answers it, drops what the isolate kept of that launch's reads from before it settled, a read in flight included, and nothing read since; another launch's step, a v1 step and a pending one drop nothing", async () => {
+  reset();
+  otherLaunches.add(C(98));
+  const { handle } = await import("../../supabase/functions/lite/index.ts");
+  const token = await userToken();
+  const hash = "ab".repeat(32);
+  const t0 = Date.now();
+  // Settled (by the indexer, or an earlier answer) 1 ms after the reads below.
+  const logged = (status: string, display: Record<string, unknown> | null) => ({
+    hash,
+    status,
+    plan_id: null,
+    step_id: null,
+    step_kind: "launch_v2_buy",
+    fee_payer: "user",
+    ledger: 7,
+    error: status === "failed" ? "tx_failed" : null,
+    fee_charged: "100",
+    result: null,
+    intent: display ? { kind: "launch_v2_buy", summary: "", spend: {}, display } : null,
+    updated_at: new Date(t0 + 1),
+  });
+  const track = async () => {
+    const res = await handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/tx/${hash}`, { headers: { authorization: `Bearer ${token}` } }));
+    return (await res.json()).status;
+  };
+  const read = (launch: string, ms = 0) => v2.launchStateV2(launch, null, { now: t0 + ms });
+  /** Whether `launch`'s reads were kept: answered with nothing read (reading them keeps them again, from `ms`). */
+  const kept = async (launch: string, ms = 0) => {
+    calls = [];
+    await read(launch, ms);
+    return calls.length === 0;
+  };
+  await read(TOKEN);
+  await read(C(98));
+
+  // Another launch's step: that launch's reads are dropped, TOKEN's kept.
+  loggedTx = logged("success", { generation: 2, token: C(98) });
+  assertEquals(await track(), "success");
+  assertEquals([await kept(C(98)), await kept(TOKEN)], [false, true]);
+  // A v1 step on the token, a step whose log has no intent, and one still pending (RPC can't say yet): nothing dropped.
+  for (const [status, display] of [["failed", { token: TOKEN }], ["failed", null], ["pending", { generation: 2, token: TOKEN }]] as const) {
+    loggedTx = logged(status, display);
+    await track();
+    assert(await kept(TOKEN), `${status} ${JSON.stringify(display)}`);
+  }
+  // TOKEN's own step, failed too: dropped. Read again after it settled, the same step answered again drops nothing.
+  loggedTx = logged("failed", { generation: 2, token: TOKEN });
+  assertEquals(await track(), "failed");
+  assert(!(await kept(TOKEN, 2)));
+  assertEquals(await track(), "failed");
+  assert(await kept(TOKEN, 3), "read after the step settled");
+
+  // A read in flight when the step settles keeps nothing when it answers: the next request reads anew.
+  reset();
+  let release!: () => void;
+  const holding = new Promise<void>((r) => (release = r));
+  let reached!: () => void;
+  const stalling = new Promise<void>((r) => (reached = r));
+  simGate = (fn) => (fn === "get_launch" ? (reached(), holding) : Promise.resolve());
+  const before = read(TOKEN);
+  await stalling;
+  simGate = null;
+  loggedTx = logged("success", { generation: 2, token: TOKEN });
+  assertEquals(await track(), "success");
+  release();
+  await before;
+  assert(!(await kept(TOKEN)), "the read from before the step settled isn't kept");
+  assert(await kept(TOKEN), "the one after it is");
+
+  // One in flight that started after the step settled is left alone when the step is answered again: it is kept.
+  v2.forgetLaunchV2Reads();
+  let releaseAfter!: () => void;
+  const holdingAfter = new Promise<void>((r) => (releaseAfter = r));
+  let reachedAfter!: () => void;
+  const stallingAfter = new Promise<void>((r) => (reachedAfter = r));
+  simGate = (fn) => (fn === "get_launch" ? (reachedAfter(), holdingAfter) : Promise.resolve());
+  const after = read(TOKEN, 5);
+  await stallingAfter;
+  simGate = null;
+  assertEquals(await track(), "success");
+  releaseAfter();
+  await after;
+  assert(await kept(TOKEN, 6), "the read started after the step settled");
+});
+
+Deno.test("launches kept: at most 500, the one read longest ago dropped first", async () => {
+  reset();
+  const launch = (i: number) => StrKey.encodeContract(Uint8Array.from({ length: 32 }, (_, j) => (j === 0 ? i & 255 : j === 1 ? i >> 8 : 9)) as any);
+  for (let i = 0; i <= v2.LAUNCH_READS_MAX; i++) otherLaunches.add(launch(i));
+  const t0 = Date.now();
+  for (let i = 0; i < v2.LAUNCH_READS_MAX; i++) await v2.launchStateV2(launch(i), null, { now: t0 });
   const kept = async (i: number) => {
     const before = calls.length;
-    await v2.publicLaunchStateV2(TOKEN, viewer(i), failure, t0 + 1);
+    await v2.launchStateV2(launch(i), null, { now: t0 + 1 });
     return calls.length === before;
   };
   assert(await kept(0), "500 are kept");
   // A 501st drops the first read, though it was asked for since; that one, read again, drops the second, and the
   // others stay.
-  assert(!(await kept(v2.PUBLIC_STATE_MAX)));
+  assert(!(await kept(v2.LAUNCH_READS_MAX)));
   assert(!(await kept(0)), "the first read was dropped");
-  for (const i of [2, v2.PUBLIC_STATE_MAX - 1, v2.PUBLIC_STATE_MAX, 0]) assert(await kept(i), `${i} is kept`);
+  for (const i of [2, v2.LAUNCH_READS_MAX - 1, v2.LAUNCH_READS_MAX, 0]) assert(await kept(i), `${i} is kept`);
   assert(!(await kept(1)), "the second was dropped to make room");
 });
 
-Deno.test("GET /v1/launches/:token/state: the public view answered from what was read within 15 s, per ?address=; the owner's view read every time", async () => {
-  reset();
-  failureReads = 0;
+/** GET /v1/launches/:token/state through the API, with a session's token or ?address= when given. */
+async function getState(query = "", token?: string): Promise<Response> {
   const { handle } = await import("../../supabase/functions/lite/index.ts");
-  const get = (query = "", token?: string) =>
-    handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/launches/${TOKEN}/state${query}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }));
-  const first = await get();
-  assertEquals([first.status, first.headers.get("cache-control")], [200, "public, max-age=15"]);
-  const body = await first.json();
-  const read = calls.length;
-  assert(read >= 7, calls.join(", "));
-  world.curve.creatorFees = 5_000_000n;
-  const second = await get();
-  assertEquals([second.status, await second.json(), calls.length, failureReads], [200, body, read, 1]);
-  // ?address= is a view of its own: read once, then kept.
-  const viewer = await (await get(`?address=${ME}`)).json();
-  assertEquals([viewer.creatorFees, viewer.you?.balance, failureReads], ["5000000", "0", 2]);
-  const withViewer = calls.length;
-  assertEquals(await (await get(`?address=${ME}`)).json(), viewer);
-  assertEquals([calls.length, failureReads], [withViewer, 2]);
-  // The owner's view: read every time, its recorded failure too, and never stored by anyone between.
-  const token = await userToken();
-  for (let i = 0; i < 2; i++) {
-    const before = calls.length;
-    world.curve.creatorFees = BigInt(6_000_000 + i);
-    const res = await get("", token);
-    assertEquals([res.status, res.headers.get("cache-control")], [200, "no-store"]);
-    assertEquals((await res.json()).creatorFees, String(6_000_000 + i));
-    assert(calls.length > before, `owner read ${i + 1} asked RPC`);
+  return handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/launches/${TOKEN}/state${query}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+}
+
+/** console.warn's lines while `fn` runs, kept out of the test's output. */
+async function quietly(fn: () => Promise<void>): Promise<string[]> {
+  const warn = console.warn;
+  const lines: string[] = [];
+  console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+  try {
+    await fn();
+  } finally {
+    console.warn = warn;
   }
-  assertEquals(failureReads, 4);
-  // The public view still answers what it read.
-  assertEquals(await (await get()).json(), body);
+  return lines;
+}
+
+Deno.test("GET /v1/launches/:token/state counts a ceiling only for a request that simulates, once: with a session against state, without one against state_public; a view answered from what was kept counts in its base class alone, and the owner's view shares the launch-wide reads", async () => {
+  reset();
+  const token = await userToken();
+  await counted(async (counts) => {
+    const classes = () => counts.calls.splice(0).map((c) => c.classes);
+    // A public view read anew: its base class, then state_public, before anything is read.
+    const first = await getState();
+    assertEquals([first.status, first.headers.get("cache-control"), classes(), asked()], [200, "public, max-age=15", [["view"], ["state_public"]], LAUNCH_WIDE]);
+    const body = await first.json();
+
+    // The same view within 15 s: what was kept, nothing read, nothing counted beyond its base class.
+    world.curve.creatorFees = 5_000_000n;
+    calls = [];
+    const second = await getState();
+    assertEquals([second.status, await second.json(), calls, classes()], [200, body, [], [["view"]]]);
+
+    // ?address=: the viewer's own reads on every request, so state_public every time.
+    for (let i = 0; i < 2; i++) {
+      calls = [];
+      const viewer = await getState(`?address=${ME}`);
+      assertEquals([viewer.status, (await viewer.json()).creatorFees, asked(), classes()], [200, "0", VIEWERS_OWN, [["view"], ["state_public"]]], `?address= ${i + 1}`);
+    }
+
+    // The owner's view: the launch-wide reads the public view kept, its own reads every time, against state.
+    for (let i = 0; i < 2; i++) {
+      calls = [];
+      world.held = BigInt(100 + i);
+      const owner = await getState("", token);
+      assertEquals([owner.status, owner.headers.get("cache-control")], [200, "no-store"]);
+      const state = await owner.json();
+      assertEquals([state.creatorFees, state.you.balance, asked(), classes()], ["0", String(100 + i), VIEWERS_OWN, [["session"], ["state"]]], `owner ${i + 1}`);
+    }
+
+    // 15 s on, an owner's request reads both and counts once.
+    v2.forgetLaunchV2Reads();
+    calls = [];
+    const fresh = await (await getState("", token)).json();
+    assertEquals([fresh.creatorFees, asked(), classes()], ["5000000", [...LAUNCH_WIDE, ...VIEWERS_OWN].sort(), [["session"], ["state"]]]);
+    assertEquals([counts.count("state", "*"), counts.count("state_public", "*")], [3, 3]);
+  });
+});
+
+Deno.test("GET /v1/launches/:token/state: at 0, or unreadable, each ceiling closes its own side of the route only, a view answered from what was kept included; over its ceiling, or with the counter down, a request that would simulate gets 429 rate_limited with nothing read, while a view answered from what was kept still answers", async () => {
+  reset();
+  const token = await userToken();
+  const refused = async (res: Response, what: string) => assertEquals([res.status, (await res.json()).error.code, calls], [429, "rate_limited", []], what);
+  try {
+    await counted(async (counts) => {
+      // LITE_RATE_STATE_PUBLIC_GLOBAL=0 closes the public view: every request without a session is refused before
+      // anything is read or counted against state_public; signed-in ones answer.
+      Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "0");
+      calls = [];
+      await refused(await getState(), "a public view read anew");
+      await refused(await getState(`?address=${ME}`), "a public view with ?address=");
+      assertEquals((await getState("", token)).status, 200, "signed in");
+      // Its launch-wide reads are kept now, and the public view is still refused, with ?address= or without.
+      calls = [];
+      await refused(await getState(), "a public view of a launch whose reads are kept");
+      await refused(await getState(`?address=${NEXT}`), "with ?address=");
+      assertEquals(counts.calls.filter((c) => c.classes.includes("state_public")), [], "refused before it is counted");
+
+      // LITE_RATE_STATE_GLOBAL=0: every signed-in request is refused (each has a viewer); public ones answer.
+      Deno.env.delete("LITE_RATE_STATE_PUBLIC_GLOBAL");
+      Deno.env.set("LITE_RATE_STATE_GLOBAL", "0");
+      v2.forgetLaunchV2Reads();
+      calls = [];
+      await refused(await getState("", token), "signed in, read anew");
+      assertEquals((await getState()).status, 200, "a public view");
+      assertEquals((await getState(`?address=${ME}`)).status, 200, "a public view with ?address=");
+      calls = [];
+      await refused(await getState("", token), "signed in, the launch-wide reads kept");
+
+      // Over a ceiling of 1: the second public read anew is refused, and the signed-in side is untouched.
+      Deno.env.delete("LITE_RATE_STATE_GLOBAL");
+      Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "1");
+      counts.hits.clear();
+      v2.forgetLaunchV2Reads();
+      assertEquals((await getState()).status, 200);
+      v2.forgetLaunchV2Reads();
+      calls = [];
+      await refused(await getState(), "the second public read anew this minute");
+      assertEquals((await getState("", token)).status, 200, "signed in");
+
+      // A public ceiling that can't be read (one changed after start) closes the public view the same way, logged, a
+      // view of a launch whose reads are kept included; signed-in requests answer.
+      Deno.env.set("LITE_RATE_STATE_PUBLIC_GLOBAL", "lots");
+      const lines = await quietly(async () => {
+        calls = [];
+        await refused(await getState(), "a kept public view, its ceiling unreadable");
+        assertEquals((await getState("", token)).status, 200, "signed in");
+      });
+      assert(lines.some((l) => l.includes("rate ceiling unreadable for state_public")), lines.join("\n"));
+    });
+  } finally {
+    Deno.env.delete("LITE_RATE_STATE_GLOBAL");
+    Deno.env.delete("LITE_RATE_STATE_PUBLIC_GLOBAL");
+  }
+
+  // The counter down: a request that would simulate is refused, signed in or not, while the guard's base class goes
+  // through; a view without ?address= of a launch whose reads are kept answers.
+  reset();
+  await counted(async (counts) => {
+    const lines = await quietly(async () => {
+      counts.down = true;
+      calls = [];
+      await refused(await getState(), "a public view read anew");
+      await refused(await getState("", token), "signed in");
+      counts.down = false;
+      assertEquals((await getState()).status, 200);
+      counts.down = true;
+      calls = [];
+      assertEquals([(await getState()).status, calls], [200, []]);
+      await refused(await getState(`?address=${ME}`), "with ?address=");
+    });
+    assert(lines.length >= 1 && lines.every((l) => l.startsWith("rate counter unavailable")), lines.join("\n"));
+  });
 });
 
 // ------------------------------------------------------------------------------------------------ graduation paths
