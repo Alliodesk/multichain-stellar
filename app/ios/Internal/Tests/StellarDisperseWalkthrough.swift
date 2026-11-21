@@ -1,6 +1,7 @@
-// Disperse on a simulator, by hand (docs/DESIGN-stellar-native.md §3.5): the tab's own screens for a fresh account on a
-// testnet-qa local stack, shown until told to stop, so they can be driven and looked at without signing an account in
-// to the app. It pays test XLM to addresses it makes up, so it runs only where StellarLiveQA allows a live write.
+// Disperse, and the whole Stellar section, on a simulator by hand (docs/DESIGN-stellar-native.md §2.4, §3.5): the screens
+// for a fresh account on a testnet-qa local stack, shown until told to stop, so they can be driven and looked at without
+// signing an account in to the app. They pay test XLM to addresses the test makes up, so they run only where
+// StellarLiveQA allows a live write.
 @testable import DyorHQ
 import DyorKit
 import DyorLite
@@ -66,6 +67,57 @@ final class StellarDisperseWalkthrough: XCTestCase {
         defer { window.isHidden = true }
 
         let end = Date().addingTimeInterval(40 * 60)
+        while Date() < end {
+            if let stop, FileManager.default.fileExists(atPath: stop.path) { break }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        withExtendedLifetime(session) {}
+    }
+
+    /// The whole Stellar section as the app shows it once an account is set up (`StellarShellView`), for an account the
+    /// test makes and funds from Friendbot, against a Lite server on testnet-qa from a build that pins testnet-qa: Home
+    /// (Send, Transfer, Receive and its Enable), Launch (a creation, a coin's trades, claims and fee recipient, My
+    /// Launchpad and Claim All), Earn (Swap and Earn) and Disperse, each action through its own review. It stays up until
+    /// the file TEST_RUNNER_LITE_WALKTHROUGH_STOP names exists, or 60 minutes. Skipped unless TEST_RUNNER_LITE_WALKTHROUGH
+    /// is "shell".
+    func testShowTheStellarSectionUntilToldToStop() async throws {
+        let variables = ProcessInfo.processInfo.environment
+        guard variables["LITE_WALKTHROUGH"] == "shell" else { throw XCTSkip("LITE_WALKTHROUGH isn't shell") }
+        let (base, pinned) = try await StellarLiveQA.server(variables)
+        let stop = variables["LITE_WALKTHROUGH_STOP"].map { URL(fileURLWithPath: $0) }
+
+        let (session, store, address) = try await liveAccount(base: base, pinned: pinned)
+        try? await store.faucet()
+        async let account: Void = store.refreshAccount()
+        async let holdings: Void = store.refreshHoldings()
+        _ = await (account, holdings)
+        print("STELLAR-WALKTHROUGH account \(address) XLM \(store.account?.xlm?.spendable ?? "?")")
+
+        // The app's objects, as its root gives them to the section; nobody is signed in to the Monad side.
+        let blank = AppConfig.current
+        let config = AppConfig(privyAppID: "", privyClientID: "", rpcURLs: blank.rpcURLs, enableSocialLogins: false, enablePasskeys: false,
+                               perplBuilderID: blank.perplBuilderID, launchpad: blank.launchpad, moments: blank.moments,
+                               supabaseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9")), supabaseKey: "", walletExportURL: nil,
+                               auroraFeeRecipient: nil)
+        let environment = AppEnvironment(config: config)
+        let root = StellarShellView(lite: session)
+            .environment(environment)
+            .environment(environment.session)
+            .environment(environment.settings)
+            .environment(environment.language)
+            .environment(environment.perplTrading)
+            .environment(environment.social)
+            .environment(Router())
+            .tint(.brand)
+            .modifier(WalkthroughScenePhase())
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first, "no window scene")
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: root)
+        window.windowLevel = .normal + 1
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        let end = Date().addingTimeInterval(60 * 60)
         while Date() < end {
             if let stop, FileManager.default.fileExists(atPath: stop.path) { break }
             try await Task.sleep(for: .milliseconds(500))
