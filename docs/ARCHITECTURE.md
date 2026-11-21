@@ -249,8 +249,14 @@ swap):
 ## 5. Backend
 
 Supabase project DyorHQ (`fmnjqrguvopusfufmirs`), shared with the Pro app (DECISIONS #17). There are two Edge
-Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.3 (the LTS line, the same major Blend's SDK uses) and
-`npm:@blend-capital/blend-sdk` 3.3.
+Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.4.1 (the 16.x LTS line) and `npm:@blend-capital/blend-sdk`
+3.3.1. Blend's SDK pins its own Stellar SDK (16.3.0); the overrides in `backend/supabase/functions/package.json` resolve
+it onto the same 16.4.1, so `deno.lock`, which every local and CI run uses, holds one Stellar SDK and one axios
+(deno.json's `"nodeModulesDir": "none"` keeps Deno resolving from its cache with a package.json beside it; whether the
+hosted deploy bundles from the lock is not yet verified, VERIFICATION.md). CI runs deno against `deno.lock` with
+`--frozen`, `backend/tests/unit/dependencies.test.ts` keeps the override on deno.json's pin and the HTTP client packages
+at their fixed versions, and `.github/workflows/deps.yml` runs `deno audit` and `cargo audit` weekly and on every lock
+change.
 
 **`lite`** is the API (router below). It holds `SPONSOR_SECRET` (the testnet sponsor and fee account) and
 `LITE_JWT_SECRET`. Every Soroban build is simulated with headroom (+25% instructions, +20% bytes, +30% resource fee),

@@ -3,7 +3,10 @@ on:
   push:
     paths: ["ios/**", "app/ios/**", "app/tests/stellar-release-gate.test.mjs", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["ios/**", "app/ios/**", "app/tests/stellar-release-gate.test.mjs"]
+    paths: ["ios/**", "app/ios/**", "app/tests/stellar-release-gate.test.mjs", ".github/workflows/ios.yml"]
+# Every job reads the repository and nothing else: no step writes to it or needs a token.
+permissions:
+  contents: read
 # An explicit `shell: bash` runs with -o pipefail (the default shell does not), so `xcodebuild … | tail` fails when
 # xcodebuild fails instead of reporting tail's success.
 defaults:
@@ -29,7 +32,9 @@ jobs:
     runs-on: ubuntu-24.04
     container: swift:6.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - run: swift test
         working-directory: ios/Packages/StellarKit
 
@@ -37,7 +42,9 @@ jobs:
     # The DyorHQ app ships with Xcode 26.6 (App Store uploads need the iOS 26 SDK), so Lite is built with Xcode 26 too.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Xcode 26
         run: |
           sudo xcode-select -s /Applications/Xcode_26.6.app || sudo xcode-select -s /Applications/Xcode_26.5.app
@@ -72,10 +79,11 @@ jobs:
     # §2.6). It generates and builds for the simulator. Locally, scripts/agent/verify-app.sh runs the whole gate.
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           # check-lite-strings.py finds the app's upstream snapshot in the history.
           fetch-depth: 0
+          persist-credentials: false
       - name: Xcode 26
         run: |
           sudo xcode-select -s /Applications/Xcode_26.6.app || sudo xcode-select -s /Applications/Xcode_26.5.app

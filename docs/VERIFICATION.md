@@ -119,7 +119,12 @@ iPhone 17 simulator (iOS 26, Xcode 26.6), against the local stack on Stellar tes
 - **On a device**, and in TestFlight. The internal project has no Xcode Cloud workflow yet.
 - **A passkey (Mera) or email account through the switch.** The run used imported phrase wallets.
 - **The Supabase-hosted runtime.** Everything ran on Deno 2.9 with Postgres 16 locally. Storage uploads, `pg_cron` and
-  `pg_net` run only in the real project.
+  `pg_net` run only in the real project. Nor is it known whether the hosted deploy (`supabase functions deploy
+  --use-api`, `backend/scripts/hosted-deploy.sh functions`) bundles from `deno.lock` with `package.json`'s overrides and
+  `"nodeModulesDir": "none"`, as every local and CI run does. If it resolves afresh, the hosted bundle can hold Blend's
+  own Stellar SDK (16.3.0) and the axios that one pins, beside ours; a package.json beside the functions could also
+  change how the deploy bundles them. The check: a functions deploy, then `GET /v1/earn/markets` answering with Blend's
+  reserves, and the deploy's output showing which npm packages it bundled.
 - **Mainnet anything.** The values are described and typed but not enabled. The Aquarius mainnet router id must be
   checked before mainnet.
 - **An independent audit of the contracts.** Required before real money (same rule as Moments on Monad).
