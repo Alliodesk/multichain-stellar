@@ -542,11 +542,12 @@ final class StellarOnboardingStepsTests: XCTestCase {
         XCTAssertEqual(Routing.backIn(method: .imported, importKind: .phrase), .phrase)
         XCTAssertEqual(Routing.backIn(method: .imported, importKind: .secretKey), .secretKey)
         XCTAssertNil(Routing.backIn(method: .imported, importKind: nil), "an import's kind not known (a relaunch): no guess")
-        XCTAssertEqual(Routing.backIn(method: .emailPassword, importKind: nil), .email)
-        for method: Session.Method? in [.email, .passkey, .watchOnly, nil] {
+        XCTAssertEqual(Routing.backIn(method: .emailPassword, importKind: nil), .emailPassword)
+        XCTAssertEqual(Routing.backIn(method: .email, importKind: nil), .emailCode, "Continue with email: the same email")
+        for method: Session.Method? in [.passkey, .watchOnly, nil] {
             XCTAssertNil(Routing.backIn(method: method, importKind: nil), "\(String(describing: method))")
         }
-        let lines: [Routing.BackIn] = [.apple, .google, .passkey, .phrase, .secretKey, .email]
+        let lines: [Routing.BackIn] = [.apple, .google, .passkey, .phrase, .secretKey, .emailCode, .emailPassword]
         XCTAssertEqual(Set(lines.map(\.line.key)).count, lines.count, "each method says its own line")
 
         // Through the model: the kind the import was given, for the account it signed in only.

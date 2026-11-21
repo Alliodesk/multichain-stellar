@@ -261,7 +261,7 @@ enum StellarTrailTour {
     /// Between the line and the caption, in points on screen.
     static let captionGap: CGFloat = Space.close
 
-    /// The caption shows only while the line above it keeps three quarters of its full height (and at least the hero's
+    /// The caption shows only while the line above it keeps two thirds of its full height (and at least the hero's
     /// minimum): a caption never halves the picture. Where it can't, the line takes the whole height and the stop's
     /// name shows in its chip. `height` and `width` are the hero's; `caption` is the tallest caption's height (0 until
     /// measured).
@@ -269,7 +269,7 @@ enum StellarTrailTour {
         let board = OnboardingLayout.heroArtboard
         let full = board.height * min(1, max(width, 0) / board.width)
         let lineRoom = height - caption - captionGap
-        if caption > 0, lineRoom >= max(OnboardingLayout.heroMinHeight, full * 3 / 4) {
+        if caption > 0, lineRoom >= max(OnboardingLayout.heroMinHeight, full * 2 / 3) {
             return Fit(line: min(full, lineRoom), showsCaption: true)
         }
         return Fit(line: height >= OnboardingLayout.heroMinHeight ? height : 0, showsCaption: false)

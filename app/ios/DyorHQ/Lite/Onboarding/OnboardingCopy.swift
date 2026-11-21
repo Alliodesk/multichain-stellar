@@ -52,6 +52,11 @@ enum OnboardingCopy {
         LocalizedStringResource("No connection. Check your network, then try again.", table: "StellarOnboarding", comment: "Onboarding: this iPhone has no internet connection (while signing in, setting up or getting test XLM)")
     }
 
+    /// Landing's email door, and the title of the screen it opens.
+    static var continueWithEmail: LocalizedStringResource {
+        LocalizedStringResource("Continue with email", table: "StellarOnboarding", comment: "Onboarding: the first screen's button that signs up or signs in with an email address and a 6-digit code emailed to it (no password), and the title of the screen it opens. The label wraps onto more lines, never cut")
+    }
+
     static var tooMany: LocalizedStringResource {
         LocalizedStringResource("Too many tries. Wait a moment, then try again.", table: "StellarOnboarding", comment: "Onboarding: the server refused because of too many attempts in a short time (signing in with email or setting up)")
     }
@@ -105,8 +110,11 @@ enum StellarMoreOption: Hashable, CaseIterable {
     case importWallet, existingPasskey, email, watch
 }
 
-/// Where Landing's More options leads, pushed on its navigation stack.
+/// Where Landing leads, pushed on its navigation stack: More options' screens, and the email door's.
 enum StellarOnboardingRoute: Hashable {
+    /// Import a wallet, Watch an address, and the email-and-password sign-in of an account made before (More options).
     case importWallet, watch, email
+    /// "Continue with email": a code emailed to the address signs up or signs in (Landing's email door).
+    case emailCode
 }
 #endif

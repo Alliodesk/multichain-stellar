@@ -347,7 +347,7 @@ final class StellarTrailHeroTests: XCTestCase {
                           "out of sight before it moves")
     }
 
-    /// The caption goes under the line only while the line keeps three quarters of its full height; otherwise the line
+    /// The caption goes under the line only while the line keeps two thirds of its full height; otherwise the line
     /// takes the whole hero and the stop's name shows in its chip. While an error card or the waiting line squeezes the
     /// hero, the line never grows.
     func testTheCaptionShowsOnlyWhereTheLineKeepsItsSize() {
@@ -358,9 +358,9 @@ final class StellarTrailHeroTests: XCTestCase {
         XCTAssertEqual(StellarTrailTour.fit(height: 241, width: 353, caption: caption), .init(line: 180, showsCaption: true))
         // An iPhone SE (335 pt wide inside the gutters) with three doors: 129 pt. The chip names the stop instead.
         XCTAssertEqual(StellarTrailTour.fit(height: 129, width: 335, caption: caption), .init(line: 129, showsCaption: false))
-        // Just under three quarters of the full line with the caption: the caption gives way.
-        XCTAssertEqual(StellarTrailTour.fit(height: 135 + 12 + caption - 1, width: 353, caption: caption).showsCaption, false)
-        XCTAssertEqual(StellarTrailTour.fit(height: 135 + 12 + caption, width: 353, caption: caption).showsCaption, true)
+        // Just under two thirds of the full line with the caption: the caption gives way.
+        XCTAssertEqual(StellarTrailTour.fit(height: 120 + 12 + caption - 1, width: 353, caption: caption).showsCaption, false)
+        XCTAssertEqual(StellarTrailTour.fit(height: 120 + 12 + caption, width: 353, caption: caption).showsCaption, true)
         // Not measured yet, or less than the hero's minimum: no caption; no line under 96 pt.
         XCTAssertEqual(StellarTrailTour.fit(height: 300, width: 353, caption: 0), .init(line: 300, showsCaption: false))
         XCTAssertEqual(StellarTrailTour.fit(height: 95, width: 353, caption: caption), .init(line: 0, showsCaption: false))
