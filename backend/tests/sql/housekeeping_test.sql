@@ -208,9 +208,9 @@ end $$;
 -- 6. Upload tickets issued more than a week ago go once settled for good: verified, missing, or rejected with its file
 --    deleted once its upload URL could no longer store one (2 hours and 5 minutes after the ticket, the margin after
 --    which the media job reads nothing stored as missing). A ticket still issued stays, and so does a rejected one whose
---    file wasn't deleted, or was deleted while its URL could still store a file (the media job deletes it again) or
---    within those 5 minutes (a file uploaded after that delete is never checked, so the refusal must stay), whatever its
---    age; a settled ticket under a week old stays too.
+--    file wasn't deleted, or was deleted while its URL could still store a file or within those 5 minutes (the media
+--    job deletes it again once 2 hours and 5 minutes have passed since the ticket, and housekeeping waits for that
+--    delete), whatever its age; a settled ticket under a week old stays too.
 do $$
 declare
   a constant text := 'G' || repeat('M', 55);

@@ -365,13 +365,18 @@ export const env = {
   get rateStatePublicGlobal(): number {
     return count("LITE_RATE_STATE_PUBLIC_GLOBAL", 600, 600);
   },
-  /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 (media.ts).
-   *  Past it, POST /v1/media/upload-url answers 429 upload_budget until the next UTC day. */
+  /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 and its 10
+   *  open at once (media.ts). Each ticket of the day counts once it is issued, except one that ended missing (its URL
+   *  expired with nothing stored), which gives its place back. Past it, POST /v1/media/upload-url answers 429
+   *  upload_budget with detail.reason 'bucket' until a place comes back or the next UTC day. */
   get mediaUploadsPerDay(): number {
     return count("LITE_MEDIA_UPLOADS_PER_DAY", 1000, 1000);
   },
-  /** The bytes those tickets may hold per UTC day over every address together: 2 GiB. A ticket counts what it declared,
-   *  or what was stored when that is more. A BigInt, since 2 GiB is past a Postgres int. */
+  /** The bytes those tickets may hold per UTC day over every address together: 2 GiB. Each ticket counts what it holds
+   *  or may still hold: one still issued, or rejected, what it declared or what was stored, whichever is more; one
+   *  verified, the bytes stored; one that ended missing, nothing. (Each address's own 200 MB counts every ticket of its
+   *  day at what it declared or stored, whatever became of it.) Past it, 429 upload_budget with detail.reason 'bucket'.
+   *  A BigInt, since 2 GiB is past a Postgres int. */
   get mediaBytesPerDay(): bigint {
     return BigInt(count("LITE_MEDIA_BYTES_PER_DAY", 2_147_483_648, 2_147_483_648));
   },

@@ -341,7 +341,7 @@ active tester. Rate limits per address and per IP.
 | GET | `/launches/{token}` | Detail, curve state, trades, `?candles=1m|5m|1h` |
 | POST | `/launches/{token}/quote` | `{side, amount}` → curve quote for this buyer (snipe tax included) |
 | POST | `/launches/build` | `{action: create|buy|sell|graduate|claim, …}` → plan |
-| POST | `/media/upload-url` | `{contentType, bytes}` → signed upload URL + public URL (images ≤ 5 MB) |
+| POST | `/media/upload-url` | `{contentType, bytes}` → signed upload URL + public URL (images ≤ 25 MB) |
 | POST | `/disperse/check` | `{asset, recipients}` → whether each address exists and can receive the asset |
 | POST | `/disperse` | `{asset, payouts: [{to, amount}]}` → plan, one step per 50 payouts |
 | POST | `/bridge/quote` | `{direction, amount}` → route (CCTP testnet / 1Click mainnet), fee, time |

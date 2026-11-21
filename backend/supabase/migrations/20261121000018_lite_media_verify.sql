@@ -7,19 +7,25 @@
 --
 -- - lite.media_uploads gains status, actual_bytes (the stored size, once checked), checked_at and deleted_at. Rows
 --   from before this migration start 'issued', so the media job checks each of them once.
--- - lite.reserve_media_upload takes the bucket-wide limits too (8 arguments): per UTC day, tickets and bytes over every
---   address, as well as the address's own. Bytes count what was stored when that is more than the ticket declared, so
---   a rejected oversized upload uses the budget it took. Tickets are reserved one at a time across the bucket.
--- - The 6-argument signature stays, as a call of the 8-argument one with the default bucket limits (1000 tickets and
---   2 GiB a day), so functions deployed before this migration keep issuing tickets.
+-- - lite.reserve_media_upload takes three limits more (10 arguments) and answers why it refused a ticket, or null when
+--   it recorded it: 'open' when the address already holds p_max_open tickets whose upload URL may still store a file
+--   (still 'issued', and issued less than p_open_window_s ago); 'address' past the address's own budget of the UTC day;
+--   'bucket' past the bucket's, every address together. The address's budget counts every ticket of the day at what it
+--   declared, or stored when that is more. The bucket's counts what each ticket holds or may still hold: a 'missing'
+--   ticket nothing, a 'verified' one the bytes stored, a 'rejected' or 'issued' one what it declared or stored,
+--   whichever is more. Tickets are reserved one at a time across the bucket.
+-- - An 8-argument signature that an earlier version of this file created (it answered true or false) is dropped.
+-- - The 6-argument signature stays, answering true or false as a call of the 10-argument one with the default limits
+--   (10 open tickets an address over 7500 seconds, 1000 tickets and 2 GiB a day for the bucket), so functions deployed
+--   before this migration keep issuing tickets.
 -- - lite-media's bucket settings are applied again: public, 25 MiB per object, and only the image types tickets are
 --   issued for plus the JSON the API writes (no video while tickets are images only). Migration 03 inserted its
 --   settings only when the bucket didn't exist yet.
 --
--- Order of release: this migration first, then the functions, which read the new columns and call the 8-argument
--- function. Every statement can run again: backend/tests/sql/media_verify_test.sql applies this file a second time
--- inside its own transaction. No begin/commit here, and nothing CONCURRENTLY (local-stack.sh applies it in one
--- transaction).
+-- Order of release: this migration first, then the functions, which read the new columns and call the 10-argument
+-- function (functions from before keep calling the 6-argument one). Every statement can run again:
+-- backend/tests/sql/media_verify_test.sql applies this file a second time inside its own transaction. No begin/commit
+-- here, and nothing CONCURRENTLY (local-stack.sh applies it in one transaction).
 
 -- ------------------------------------------------------------------------------------------------ the ticket's state
 
@@ -46,14 +52,28 @@ create index if not exists media_uploads_open on lite.media_uploads (status, che
 
 -- ------------------------------------------------------------------------------------------------ budgets
 
--- Records an upload ticket when it fits both budgets of the UTC day, and answers whether it did:
--- - the address's: at most p_max_uploads tickets and p_max_bytes bytes;
--- - the bucket's, every address together: at most p_bucket_uploads tickets and p_bucket_bytes bytes.
--- A ticket's bytes are what it declared, or what was stored when that is more. A refused ticket records nothing.
+-- The 8-argument signature of an earlier version of this file, which answered true or false: the 10-argument one below
+-- takes its place.
+drop function if exists lite.reserve_media_upload(text, text, text, bigint, int, bigint, int, bigint);
+
+-- Records an upload ticket when the address may take one more, and answers null; otherwise answers why not, recording
+-- nothing. In this order:
+--   'open'     the address already holds p_max_open tickets whose upload URL may still store a file: still 'issued', and
+--              issued less than p_open_window_s ago (_shared/media.ts UPLOAD_URL_SPENT_S), whatever their day. A slot
+--              comes back when one settles (verified, rejected or missing) or its window passes;
+--   'address'  the address's budget of the UTC day: at most p_max_uploads tickets and p_max_bytes bytes, every ticket of
+--              the day at what it declared, or stored when that is more, whatever its state, so one address's unused
+--              tickets use its own share;
+--   'bucket'   the bucket's budget of the UTC day, every address together: at most p_bucket_uploads tickets and
+--              p_bucket_bytes bytes, each ticket at what it holds or may still hold. A 'missing' ticket counts nothing
+--              (neither a ticket nor bytes): its URL expired with nothing stored. A 'verified' one counts the bytes
+--              stored. A 'rejected' one counts what it declared or stored, whichever is more, as does an 'issued' one,
+--              whose URL may still store up to what it declared.
 create or replace function lite.reserve_media_upload(p_address text, p_path text, p_content_type text, p_bytes bigint,
+                                                     p_max_open int, p_open_window_s int,
                                                      p_max_uploads int, p_max_bytes bigint,
                                                      p_bucket_uploads int, p_bucket_bytes bigint)
-returns boolean
+returns text
 language plpgsql
 set search_path = lite, pg_temp
 as $$
@@ -62,36 +82,50 @@ declare
   v_count int;
   v_bytes bigint;
 begin
-  -- One ticket at a time across the bucket, so two addresses can't both take the last of the day.
+  -- One ticket at a time across the bucket, so two addresses can't both take the last of the day, and one address's
+  -- two requests can't both take its last open slot.
   perform pg_advisory_xact_lock(hashtextextended('lite.media_uploads', 0));
+  select count(*) into v_count
+    from lite.media_uploads
+   where address = p_address and status = 'issued' and created_at > now() - make_interval(secs => p_open_window_s);
+  if v_count + 1 > p_max_open then
+    return 'open';
+  end if;
   select count(*), coalesce(sum(greatest(bytes, coalesce(actual_bytes, 0))), 0) into v_count, v_bytes
     from lite.media_uploads where address = p_address and day = v_day;
   if v_count + 1 > p_max_uploads or v_bytes + p_bytes > p_max_bytes then
-    return false;
+    return 'address';
   end if;
-  select count(*), coalesce(sum(greatest(bytes, coalesce(actual_bytes, 0))), 0) into v_count, v_bytes
+  select count(*) filter (where status <> 'missing'),
+         coalesce(sum(case status
+                        when 'missing' then 0
+                        when 'verified' then coalesce(actual_bytes, bytes)
+                        else greatest(bytes, coalesce(actual_bytes, 0))
+                      end), 0)
+    into v_count, v_bytes
     from lite.media_uploads where day = v_day;
   if v_count + 1 > p_bucket_uploads or v_bytes + p_bytes > p_bucket_bytes then
-    return false;
+    return 'bucket';
   end if;
   insert into lite.media_uploads (path, address, content_type, bytes, day)
   values (p_path, p_address, p_content_type, p_bytes, v_day);
-  return true;
+  return null;
 end
 $$;
 
--- Migration 09's signature, for functions deployed before this migration: the same budgets per address, and the
--- bucket's default limits (env.ts LITE_MEDIA_UPLOADS_PER_DAY and LITE_MEDIA_BYTES_PER_DAY). Same parameter names,
--- argument types and result as migration 09's, so it replaces that function in place and keeps its grants. Created
--- after the 8-argument function, which its body calls.
+-- Migration 09's signature, for functions deployed before this migration: true when the ticket was recorded, under the
+-- same budget per address and the default limits for the rest (_shared/media.ts UPLOADS_OPEN and UPLOAD_URL_SPENT_S,
+-- env.ts LITE_MEDIA_UPLOADS_PER_DAY and LITE_MEDIA_BYTES_PER_DAY). Same parameter names, argument types and result as
+-- migration 09's, so it replaces that function in place and keeps its grants. Created after the 10-argument function,
+-- which its body calls.
 create or replace function lite.reserve_media_upload(p_address text, p_path text, p_content_type text, p_bytes bigint,
                                                      p_max_uploads int, p_max_bytes bigint)
 returns boolean
 language sql
 set search_path = lite, pg_temp
 as $$
-  select lite.reserve_media_upload(p_address, p_path, p_content_type, p_bytes, p_max_uploads, p_max_bytes,
-                                   1000, 2147483648::bigint)
+  select lite.reserve_media_upload(p_address, p_path, p_content_type, p_bytes, 10, 7500, p_max_uploads, p_max_bytes,
+                                   1000, 2147483648::bigint) is null
 $$;
 
 -- ------------------------------------------------------------------------------------------------ the bucket
@@ -117,17 +151,17 @@ end $$;
 -- Closed to everyone but lite_api, as every lite function is (migrations 4 and 9). Granted explicitly, whichever role
 -- applies this file: migration 4's default privileges cover only objects its own role creates. The 6-argument
 -- function keeps migration 9's grants; they are repeated here so this file alone leaves both right.
-revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, bigint, int, bigint) from public;
+revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, int, int, bigint, int, bigint) from public;
 revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, bigint) from public;
 do $$ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, bigint, int, bigint) from anon';
+    execute 'revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, int, int, bigint, int, bigint) from anon';
     execute 'revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, bigint) from anon';
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    execute 'revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, bigint, int, bigint) from authenticated';
+    execute 'revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, int, int, bigint, int, bigint) from authenticated';
     execute 'revoke all on function lite.reserve_media_upload(text, text, text, bigint, int, bigint) from authenticated';
   end if;
 end $$;
-grant execute on function lite.reserve_media_upload(text, text, text, bigint, int, bigint, int, bigint) to lite_api;
+grant execute on function lite.reserve_media_upload(text, text, text, bigint, int, int, int, bigint, int, bigint) to lite_api;
 grant execute on function lite.reserve_media_upload(text, text, text, bigint, int, bigint) to lite_api;

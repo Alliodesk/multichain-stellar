@@ -6,15 +6,18 @@
 // Storage is Supabase Storage, or on a local testnet stack the API's own stand-in (localmedia.ts).
 //
 // - A ticket (lite.media_uploads) names an upload's path, content type and most bytes. While Moments are off, tickets
-//   are issued for images only. Before its URL is issued, a ticket is counted against the user's daily budget (50
-//   tickets and 200 MB) and the bucket's, every user together (env.ts mediaUploadsPerDay and mediaBytesPerDay): 429
-//   upload_budget past either.
+//   are issued for images only. Before its URL is issued, a ticket must fit three limits, else 429 upload_budget with
+//   the one it didn't fit as detail.reason: at most 10 tickets of the user still open ('open': issued less than
+//   UPLOAD_URL_SPENT_S ago and not settled, so their URL may still store a file); the user's daily budget ('address':
+//   50 tickets and 200 MB, every ticket of the day); and the bucket's, every user together ('bucket': env.ts
+//   mediaUploadsPerDay and mediaBytesPerDay, each ticket at what it holds or may still hold, so a ticket whose URL
+//   expired with nothing stored counts nothing).
 // - Every upload is checked against its ticket after it lands, when it is first used (a launch's metadata,
 //   launch_metadata.ts) and by the indexer's media job every 10 minutes (sweepUploads): the stored type must be the
 //   ticket's, the size above 0 and at most the ticket's, and the first bytes that kind of file (sniffType: never SVG,
 //   HTML, XML or JSON). A match is verified for good. A mismatch is marked rejected, taken off any launch that shows it,
 //   deleted through the Storage API, and never used. Once checked, both budgets count what was stored when that is more
-//   than the ticket declared.
+//   than the ticket declared, and the bucket's counts a verified upload at what was stored.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, bad } from "./http.ts";
@@ -36,9 +39,14 @@ export const UPLOAD_TYPES: Record<string, { ext: string; kind: "image" | "video"
  *  (400 bad_media); the database still takes video tickets, for when Moments come back. */
 export const TICKET_KINDS: ReadonlySet<"image" | "video"> = new Set(["image"]);
 
-/** A user's upload tickets per UTC day, and the bytes they may use in all (declared, or stored when that is more). */
+/** A user's upload tickets per UTC day, and the bytes they may use in all (declared, or stored when that is more),
+ *  every ticket of the day whatever became of it. */
 export const UPLOADS_PER_DAY = 50;
 export const UPLOAD_BYTES_PER_DAY = 200 * 1024 * 1024;
+/** A user's tickets that may be open at once: still issued (not yet verified, rejected or missing) and issued less than
+ *  UPLOAD_URL_SPENT_S ago, so their URL may still store a file. A slot comes back as soon as one settles or its window
+ *  passes. Migration 18's 6-argument lite.reserve_media_upload uses the same number. */
+export const UPLOADS_OPEN = 10;
 
 /** How many of a stored file's first bytes are read to tell what it is. */
 const HEAD_BYTES = 64;
@@ -46,8 +54,11 @@ const HEAD_BYTES = 64;
  *  minutes), so a ticket can be uploaded to until then. */
 export const SIGNED_UPLOAD_TTL_S = 7200;
 /** How long after its ticket an upload URL can surely no longer store a file: SIGNED_UPLOAD_TTL_S and 5 minutes more,
- *  since the URL is signed only after the ticket is recorded. Nothing stored by then is missing for good, and a refusal
- *  reached by then is final (the hourly housekeeping deletes only those, lite-indexer/jobs/housekeeping.ts). */
+ *  since the URL is signed only after the ticket is recorded. Nothing stored by then is missing for good; a ticket
+ *  issued longer ago no longer holds one of the user's UPLOADS_OPEN; and a rejected file's last delete is made at or
+ *  after it (sweepUploads), so nothing can be stored there again and the refusal is final (the hourly housekeeping
+ *  deletes only those, lite-indexer/jobs/housekeeping.ts). Migration 18's 6-argument lite.reserve_media_upload uses the
+ *  same number. */
 export const UPLOAD_URL_SPENT_S = SIGNED_UPLOAD_TTL_S + 300;
 /** The media job checks a ticket once it is this old, and again this long after a check that found nothing stored or
  *  that Storage couldn't answer (a delete too). */
@@ -55,7 +66,8 @@ export const CHECK_AFTER_S = 600;
 /** Tickets the media job takes per query; it takes batch after batch until its deadline. */
 export const SWEEP_BATCH = 25;
 /** How long one request to Storage may take, its body included: the check runs inside the indexer's launch recording,
- *  which must not wait on a connection that hangs. */
+ *  which must not wait on a connection that hangs. Signing an upload URL has the same limit, so a URL is signed within
+ *  seconds of its ticket or never handed out, which UPLOAD_URL_SPENT_S's 5 minutes rely on. */
 const STORAGE_TIMEOUT_MS = 5_000;
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -107,8 +119,21 @@ export function anyUpload(url: unknown, kind: "image" | "video"): string | null 
   return new RegExp(`^uploads/G[A-Z2-7]{55}/${UUID}\\.(${EXTENSIONS[kind].join("|")})$`).test(path) ? url : null;
 }
 
+/** What lite.reserve_media_upload answers when it refuses a ticket, and what the user is told for each. The phone shows
+ *  its own text for upload_budget, whichever it is. An open ticket gives its slot back once it settles: at once when a
+ *  launch's metadata uses its upload, within minutes by the media job when its upload is done but unused, and only once
+ *  its link has expired (UPLOAD_URL_SPENT_S) when nothing was ever stored, so finishing an upload alone doesn't free it. */
+export type UploadRefusal = "open" | "address" | "bucket";
+const UPLOAD_REFUSALS: Record<UploadRefusal, string> = {
+  open:
+    "Uploads you've already started need a few minutes to clear, or their links must expire, before another can start. Try again later.",
+  address: "You've uploaded a lot today. Try again tomorrow.",
+  bucket: "DyorHQ's uploads are full for today. Try again tomorrow.",
+};
+
 /** POST /v1/media/upload-url: a one-time URL for one upload to `uploads/<user>/<uuid>.<ext>`, after the type (an image),
- *  the size (at most limits.uploadBytes), the user's daily budget and the bucket's are checked (429 upload_budget). */
+ *  the size (at most limits.uploadBytes), the user's open tickets, their daily budget and the bucket's are checked: 429
+ *  upload_budget with detail.reason 'open', 'address' or 'bucket', and nothing recorded. */
 export async function signedUpload(user: string, contentType: string, bytes: number): Promise<{ uploadUrl: string; publicUrl: string; path: string }> {
   const t = UPLOAD_TYPES[contentType];
   if (!t) throw bad("bad_type", "Use a JPEG, PNG, WebP or GIF image.");
@@ -118,23 +143,30 @@ export async function signedUpload(user: string, contentType: string, bytes: num
   const local = localMediaEnabled();
   const s = local ? null : storage();
   const path = `uploads/${user}/${crypto.randomUUID()}.${t.ext}`;
-  const [{ ok }] = await sql()`
-    select lite.reserve_media_upload(${user}, ${path}, ${contentType}, ${bytes}::bigint, ${UPLOADS_PER_DAY}::int, ${UPLOAD_BYTES_PER_DAY}::bigint,
-                                     ${env.mediaUploadsPerDay}::int, ${env.mediaBytesPerDay.toString()}::bigint) as ok`;
-  if (!ok) throw new ApiError(429, "upload_budget", "You've uploaded a lot today. Try again tomorrow.");
+  const [{ refusal }] = await sql()`
+    select lite.reserve_media_upload(${user}, ${path}, ${contentType}, ${bytes}::bigint, ${UPLOADS_OPEN}::int, ${UPLOAD_URL_SPENT_S}::int,
+                                     ${UPLOADS_PER_DAY}::int, ${UPLOAD_BYTES_PER_DAY}::bigint,
+                                     ${env.mediaUploadsPerDay}::int, ${env.mediaBytesPerDay.toString()}::bigint) as refusal`;
+  if (refusal !== null) {
+    const reason = String(refusal);
+    const message = UPLOAD_REFUSALS[reason as UploadRefusal] ?? UPLOAD_REFUSALS.address;
+    throw new ApiError(429, "upload_budget", message, { reason });
+  }
   if (local) return { uploadUrl: localUploadUrl(await signUploadToken(path, bytes)), publicUrl: publicUrl(path), path };
+  // Within STORAGE_TIMEOUT_MS, its answer included: a request cut off by then hands no URL out.
   const res = await fetch(`${s!.url}/storage/v1/object/upload/sign/${env.mediaBucket}/${path}`, {
     method: "POST",
     headers: { ...serviceHeaders(s!), "content-type": "application/json" },
     body: JSON.stringify({}),
+    signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
   }).catch(() => null);
-  if (!res?.ok) {
-    await res?.body?.cancel();
-    // No URL was issued: the ticket doesn't count.
+  const body = res?.ok ? (await res.json().catch(() => null)) as { url?: unknown } | null : null;
+  if (typeof body?.url !== "string") {
+    if (res) await drain(res);
+    // No URL was handed out: the ticket doesn't count.
     await sql()`delete from lite.media_uploads where path = ${path}`;
     throw new ApiError(502, "storage_error", "Couldn't prepare the upload. Try again.");
   }
-  const body = await res.json();
   return { uploadUrl: `${s!.url}/storage/v1${body.url}`, publicUrl: publicUrl(path), path };
 }
 
@@ -401,9 +433,11 @@ async function eachDue(
 /** The indexer's media job (lite-indexer/jobs/media.ts), in two passes, each in batches of SWEEP_BATCH until
  *  `deadline`. Each queue takes the paths never checked first, the newest of them first (an upload served now matters
  *  more than an old backlog), then those checked longest ago:
- *  1. deletes still owed for rejected uploads: one whose delete failed and, once its upload URL has expired, one deleted
- *     while that URL could still store a file there (a rejected ticket stays rejected whatever is uploaded later). Few,
- *     so they go first;
+ *  1. deletes still owed for rejected uploads: one whose delete failed and, once UPLOAD_URL_SPENT_S has passed since its
+ *     ticket, one deleted before then, while its URL could still store a file there (a rejected ticket stays rejected
+ *     whatever is uploaded later). So the last delete of every rejected file is made at or after UPLOAD_URL_SPENT_S,
+ *     when nothing can be stored there again, which is what the hourly housekeeping waits for before it deletes the
+ *     ticket (lite-indexer/jobs/housekeeping.ts). Few, so they go first;
  *  2. tickets still issued, at least CHECK_AFTER_S old and not checked in that long, each checked (checkUpload).
  *  Storage that can't answer for one upload is counted in `errors`, and that upload waits CHECK_AFTER_S at the back of
  *  its queue while the others go on. */
@@ -415,8 +449,8 @@ export async function sweepUploads(deadline: number = Date.now() + 10_000, now: 
         select path from lite.media_uploads
          where status = 'rejected'
            and (deleted_at is null
-                or (deleted_at < created_at + make_interval(secs => ${SIGNED_UPLOAD_TTL_S})
-                    and created_at < now() - make_interval(secs => ${SIGNED_UPLOAD_TTL_S})))
+                or (deleted_at < created_at + make_interval(secs => ${UPLOAD_URL_SPENT_S})
+                    and created_at < now() - make_interval(secs => ${UPLOAD_URL_SPENT_S})))
            and (checked_at is null or checked_at < now() - make_interval(secs => ${CHECK_AFTER_S}))
          order by checked_at nulls first, created_at desc limit ${SWEEP_BATCH}`,
     async (path) => {

@@ -20,7 +20,7 @@ const tickets = new Map<string, { content_type: string; bytes: number; status: s
 replaceSql(fakeSql((q, p) => {
   if (q.startsWith("select lite.reserve_media_upload(")) {
     tickets.set(String(p[1]), { content_type: String(p[2]), bytes: Number(p[3]), status: "issued", expired: false, actual_bytes: null, deleted: false });
-    return [{ ok: true }];
+    return [{ refusal: null }];
   }
   if (q === TICKET) {
     const t = tickets.get(String(p[1]));

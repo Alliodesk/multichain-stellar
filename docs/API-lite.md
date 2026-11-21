@@ -696,10 +696,23 @@ claimed on the launches created and the fees launchpad-v2 owed the user from bef
 **`POST /v1/media/upload-url`** `{contentType, bytes}` → `{uploadUrl, publicUrl, path}`: a one-time signed URL; PUT the
 file there, with `content-type` the ticket's type. `uploads/<user>/<uuid>.<ext>`, write-once. Images are jpeg, png, webp
 or gif, at most `limits.uploadBytes` (25 MB); another type is 400 `bad_type`. While Moments are off, tickets are issued
-for images only: mp4 and quicktime are 400 `bad_media`. Two daily budgets per UTC day, checked before the URL is
-issued, both 429 `upload_budget`: 50 uploads and 200 MB per user, and 1000 uploads and 2 GiB over every user together
-(`LITE_MEDIA_UPLOADS_PER_DAY`, `LITE_MEDIA_BYTES_PER_DAY`). An upload counts the bytes it declared, or, once checked,
-the bytes stored when those are more.
+for images only: mp4 and quicktime are 400 `bad_media`. Three limits are checked before the URL is issued. Past any of
+them the answer is 429 `upload_budget` with `detail: {reason}`, and no ticket is recorded:
+- `open`: at most 10 of the user's uploads open at once. An upload is open while its ticket hasn't settled (verified,
+  rejected, or nothing stored by the time its URL expired) and was issued less than 2 hours and 5 minutes ago, so its
+  URL may still store a file. A slot comes back once one settles or that time has passed: at once when a launch's
+  metadata uses the upload, within about 20 minutes (the indexer's check) when it was stored but not used, and only
+  after those 2 hours and 5 minutes when nothing was stored. Message: uploads already started need a few minutes to
+  clear, or their links must expire, before another can start.
+- `address`: 50 uploads and 200 MB per user and UTC day. Every upload of the day counts, whatever became of it, at the
+  bytes it declared, or, once checked, the bytes stored when those are more.
+- `bucket`: 1000 uploads and 2 GiB per UTC day over every user together (`LITE_MEDIA_UPLOADS_PER_DAY`,
+  `LITE_MEDIA_BYTES_PER_DAY`). Each upload counts what it holds or may still hold: one with nothing stored by the time
+  its URL expired counts nothing (neither an upload nor bytes); a verified one counts the bytes stored; one not yet
+  settled, or rejected, counts the bytes it declared or stored, whichever is more.
+
+The phone shows its own text for `upload_budget`, whatever the reason. When Storage doesn't sign the URL within 5 s, or
+answers without one: 502 `storage_error`, and the ticket isn't kept.
 
 **Each upload is checked against its ticket** after it lands: when it is first used (`imageUrl` in
 `POST /v1/launches/metadata`), and by the indexer every 10 minutes once the ticket is 10 minutes old. The stored file
@@ -847,7 +860,7 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 400 `recipient_lost` | a dispersal to the token's own contract or to Disperse itself (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
 | 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / Enable %@ first. |
-| 429 `upload_budget` | the user's daily upload budget, or the one over every user (§12) | You've uploaded a lot today. Try again tomorrow. |
+| 429 `upload_budget` | the user's open uploads, their daily upload budget, or the one over every user (`detail.reason`: `open`, `address` or `bucket`; §12) | You've uploaded a lot today. Try again tomorrow. |
 | 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` | any other send error (`detail.code` is Stellar's result code) | the server's message, verbatim |
 | 401 `unauthorized` | a Bearer token that is invalid or expired, or whose session was signed out or ended (§2) | none: the phone renews and retries once (§2) |

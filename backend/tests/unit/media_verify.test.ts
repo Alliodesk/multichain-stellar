@@ -11,8 +11,13 @@
 //   (never checked first, newest first), counts what it did, puts an upload Storage can't answer for at the back of its
 //   queue so it never blocks the others, counts a file already gone as deleted, starts nothing after its deadline, and
 //   is skipped until migration 18 is applied or where there is no storage;
-// - a ticket is reserved with the bucket's daily limits too (8 arguments), and a refusal is 429 upload_budget before
-//   any URL is signed; videos get no ticket while Moments are off;
+// - a rejected file deleted before its upload URL was surely spent (UPLOAD_URL_SPENT_S after the ticket) is deleted
+//   again only after that, so its last delete meets the bound the hourly housekeeping waits for;
+// - a ticket is reserved under the user's open tickets (5, over UPLOAD_URL_SPENT_S), their daily budget and the
+//   bucket's (10 arguments), and each refusal is 429 upload_budget with detail.reason ('open', 'address' or 'bucket')
+//   and its own message, before any URL is signed and with nothing written; videos get no ticket while Moments are off;
+//   signing the URL has a time limit, and a signing refused, cut off or answering no URL is 502 storage_error with the
+//   ticket given back;
 // - the bucket's allowed types (config.toml, migrations 03 and 18) are the upload types and JSON, never SVG or HTML,
 //   and its size limit is limits.uploadBytes.
 //
@@ -64,8 +69,9 @@ let storageDown = false;
 const downFor = new Set<string>();
 /** Older Storage versions answer a missing object with 400 {statusCode: "404"}. */
 let notFoundAs400 = false;
-/** The reserve call's answer, and every reserve call's text and parameters. */
-let reserveOk = true;
+/** The reserve call's answer (null: the ticket was recorded; else why not), and every reserve call's text and
+ *  parameters. */
+let reserveRefusal: string | null = null;
 const reserves: { q: string; p: unknown[] }[] = [];
 /** Whether migration 18's function exists. */
 let migrated = true;
@@ -83,7 +89,7 @@ function reset(): void {
   downFor.clear();
   storageDown = false;
   notFoundAs400 = false;
-  reserveOk = true;
+  reserveRefusal = null;
   migrated = true;
 }
 
@@ -112,10 +118,10 @@ replaceSql(fakeSql((q, p) => {
   const now = Date.now();
   if (q.startsWith("select lite.reserve_media_upload(")) {
     reserves.push({ q, p });
-    if (reserveOk) tickets.set(String(p[1]), ticket(String(p[2]), Number(p[3]), 0));
-    return [{ ok: reserveOk }];
+    if (reserveRefusal === null) tickets.set(String(p[1]), ticket(String(p[2]), Number(p[3]), 0));
+    return [{ refusal: reserveRefusal }];
   }
-  if (q === "select to_regprocedure('lite.reserve_media_upload(text,text,text,bigint,int,bigint,int,bigint)') is not null as present") {
+  if (q === "select to_regprocedure('lite.reserve_media_upload(text,text,text,bigint,int,int,int,bigint,int,bigint)') is not null as present") {
     return [{ present: migrated }];
   }
   if (q === TICKET) {
@@ -501,6 +507,41 @@ Deno.test("the media job counts a rejected file that is already gone as deleted,
   }
 });
 
+Deno.test("a rejected file deleted before its upload URL was surely spent is deleted again only once it is, so its last delete meets the bound housekeeping waits for", async () => {
+  reset();
+  const SECOND = 1000;
+  const spent = media.UPLOAD_URL_SPENT_S * SECOND;
+  // Rejected and deleted at its first check, 10 minutes after its ticket, and uploaded again since. The ticket is now
+  // 2 hours and 3 minutes old: past the URL's 2 hours, but not the 5 minutes more the URL may have been signed after
+  // the ticket, so it may still store a file there.
+  const early = ticket("image/png", 100, (media.SIGNED_UPLOAD_TTL_S + 180) * SECOND, { status: "rejected" });
+  early.checked = early.deletedAt = early.created + 10 * MINUTE;
+  tickets.set(path("early"), early);
+  objects.set(path("early"), { type: "image/png", bytes: text("<html>") });
+  // Rejected and deleted 2 hours and 2 minutes after its ticket (a first check that came late), and uploaded again in
+  // the minutes the URL could still store a file. The ticket is now 2 hours and 20 minutes old: the URL is spent.
+  const late = ticket("image/png", 100, (media.UPLOAD_URL_SPENT_S + 900) * SECOND, { status: "rejected" });
+  late.checked = late.deletedAt = late.created + (media.SIGNED_UPLOAD_TTL_S + 120) * SECOND;
+  tickets.set(path("late"), late);
+  objects.set(path("late"), { type: "image/png", bytes: text("<html>") });
+
+  assertEquals(await media.sweepUploads(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 1, errors: 0 });
+  assertEquals(requests(), [`DELETE ${path("late")}`]);
+  assertEquals([objects.has(path("late")), objects.has(path("early"))], [false, true]);
+  assert(late.deletedAt! >= late.created + spent, "the late file's last delete is at or after the URL was spent");
+  assertEquals(early.deletedAt, early.created + 10 * MINUTE, "the early file waits for its URL to be spent");
+  // Five minutes on, the early file's URL is spent too: deleted again, at or after that bound.
+  for (const key of ["created", "checked", "deletedAt"] as const) early[key] = early[key]! - 5 * MINUTE;
+  log.length = 0;
+  assertEquals((await media.sweepUploads()).deleted, 1);
+  assertEquals(requests(), [`DELETE ${path("early")}`]);
+  assert(early.deletedAt! >= early.created + spent, "the early file's last delete is at or after the URL was spent");
+  // Both final, as the hourly housekeeping requires of a rejected ticket it deletes: neither is deleted again.
+  log.length = 0;
+  assertEquals((await media.sweepUploads()).deleted, 0);
+  assertEquals(requests(), []);
+});
+
 Deno.test("the media job never lets uploads Storage can't answer for hold the queue: each waits at the back, and a bad upload behind them is still deleted", async () => {
   reset();
   // A full batch of tickets Storage always fails for, newer than the bad upload (so ahead of it), then the bad upload.
@@ -563,22 +604,44 @@ Deno.test("the media job is skipped until migration 18 is applied, and where no 
 
 // ------------------------------------------------------------------------------------------------ tickets
 
-Deno.test("a ticket is reserved under the user's budget and the bucket's daily limits; a refusal is 429 upload_budget before any URL is signed", async () => {
+Deno.test("a ticket is reserved under the user's open tickets, their daily budget and the bucket's; each refusal is 429 upload_budget with its reason, before any URL is signed and with nothing written", async () => {
   reset();
   const t = await media.signedUpload(ME, "image/png", 10);
   assert(new RegExp(`^uploads/${ME}/[0-9a-f-]{36}\\.png$`).test(t.path), t.path);
   assertEquals(t.publicUrl, `${STORAGE}/storage/v1/object/public/lite-media/${t.path}`);
   assertEquals(reserves.length, 1);
-  assertEquals(reserves[0].q, "select lite.reserve_media_upload(?, ?, ?, ?::bigint, ?::int, ?::bigint, ?::int, ?::bigint) as ok");
-  assertEquals(reserves[0].p, [ME, t.path, "image/png", 10, 50, 209_715_200, env.mediaUploadsPerDay, env.mediaBytesPerDay.toString()]);
+  assertEquals(
+    reserves[0].q,
+    "select lite.reserve_media_upload(?, ?, ?, ?::bigint, ?::int, ?::int, ?::int, ?::bigint, ?::int, ?::bigint) as refusal",
+  );
+  // The open tickets (5, over the time the URL may still store a file), the user's day (50 and 200 MB), the bucket's.
+  assertEquals(
+    reserves[0].p,
+    [ME, t.path, "image/png", 10, 10, 7500, 50, 209_715_200, env.mediaUploadsPerDay, env.mediaBytesPerDay.toString()],
+  );
+  assertEquals(
+    [media.UPLOADS_OPEN, media.UPLOAD_URL_SPENT_S, media.UPLOADS_PER_DAY, media.UPLOAD_BYTES_PER_DAY],
+    [10, 7500, 50, 209_715_200],
+  );
   assertEquals([env.mediaUploadsPerDay, env.mediaBytesPerDay], [1000, 2_147_483_648n]);
   assertEquals(requests(), [`SIGN ${t.path}`]);
-  // Refused by either budget: no URL.
-  reset();
-  reserveOk = false;
-  const e = await assertRejects(() => media.signedUpload(ME, "image/png", 10), ApiError);
-  assertEquals([e.status, e.code], [429, "upload_budget"]);
-  assertEquals(requests(), []);
+  // Refused for each reason: 429 upload_budget (the phone's own text), the reason in detail, the server's message for
+  // it, no URL signed and nothing written (the ticket was never recorded, so there is nothing to give back).
+  const messages: [string, string][] = [
+    [
+      "open",
+      "Uploads you've already started need a few minutes to clear, or their links must expire, before another can start. Try again later.",
+    ],
+    ["address", "You've uploaded a lot today. Try again tomorrow."],
+    ["bucket", "DyorHQ's uploads are full for today. Try again tomorrow."],
+  ];
+  for (const [reason, message] of messages) {
+    reset();
+    reserveRefusal = reason;
+    const e = await assertRejects(() => media.signedUpload(ME, "image/png", 10), ApiError);
+    assertEquals([e.status, e.code, e.message, e.detail], [429, "upload_budget", message, { reason }], reason);
+    assertEquals([reserves.length, tickets.size, log], [1, 0, []], reason);
+  }
   // A video gets no ticket while Moments are off: refused before the budget is asked.
   reset();
   for (const type of ["video/mp4", "video/quicktime"]) {
@@ -586,6 +649,35 @@ Deno.test("a ticket is reserved under the user's budget and the bucket's daily l
     assertEquals([v.status, v.code], [400, "bad_media"], type);
   }
   assertEquals([reserves.length, requests().length], [0, 0]);
+});
+
+Deno.test("signing an upload URL has a time limit, and a signing that is refused, cut off at that limit or answers no URL hands nothing out: 502 storage_error and the ticket given back", async () => {
+  const realFetch = globalThis.fetch;
+  const answers: [string, (signal: AbortSignal | null | undefined) => Promise<Response>][] = [
+    ["a refusal", () => Promise.resolve(new Response("unavailable", { status: 500 }))],
+    ["no connection", () => Promise.reject(new TypeError("connection refused"))],
+    // What fetch does when its signal's time is up.
+    ["the time limit reached", () => Promise.reject(new DOMException("Signal timed out.", "TimeoutError"))],
+    ["an answer without a URL", () => Promise.resolve(Response.json({}))],
+    ["an answer that isn't JSON", () => Promise.resolve(new Response("<html>", { status: 200 }))],
+  ];
+  for (const [what, answer] of answers) {
+    reset();
+    const signed: boolean[] = [];
+    globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
+      signed.push(init?.signal instanceof AbortSignal && !init.signal.aborted);
+      return answer(init?.signal);
+    }) as typeof fetch;
+    try {
+      const e = await assertRejects(() => media.signedUpload(ME, "image/png", 10), ApiError, undefined, what);
+      assertEquals([e.status, e.code], [502, "storage_error"], what);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assertEquals(signed, [true], `${what}: one signing, with a time limit`);
+    assertEquals([reserves.length, tickets.size], [1, 0], `${what}: the ticket was recorded, then given back`);
+    assertEquals(log, [`delete ticket [${reserves[0].p[1]}]`], what);
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ the bucket's settings

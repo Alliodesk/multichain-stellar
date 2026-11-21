@@ -76,7 +76,9 @@ const SWEEPS: { [name in SweepName]: Sweep } = {
   // A missing ticket was marked so only once its upload URL could no longer store a file (UPLOAD_URL_SPENT_S after the
   // ticket, _shared/media.ts settle). A rejected one goes only when its file was deleted by then too: a file uploaded
   // again after an earlier delete is never checked, so its ticket's refusal is all that keeps it unused. Such a ticket
-  // stays, and so does one the media job still has to delete again (sweepUploads), which needs the row.
+  // stays until the media job deletes its file again, which it does once UPLOAD_URL_SPENT_S has passed since the
+  // ticket, for every rejected file last deleted before then (sweepUploads), so that delete always meets this bound;
+  // one whose delete failed stays too, and the job deletes it again.
   mediaUploads: {
     absent: async () => (await ticketStates()) ? null : "migration 18 isn't applied",
     batch: () =>
