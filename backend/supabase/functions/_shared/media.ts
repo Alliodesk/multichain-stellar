@@ -34,7 +34,7 @@ export const UPLOAD_TYPES: Record<string, { ext: string; kind: "image" | "video"
 
 /** The kinds a ticket is issued for. While Moments are off, a launch's picture is the only upload, so videos are refused
  *  (400 bad_media); the database still takes video tickets, for when Moments come back. */
-const TICKET_KINDS: ReadonlySet<"image" | "video"> = new Set(["image"]);
+export const TICKET_KINDS: ReadonlySet<"image" | "video"> = new Set(["image"]);
 
 /** A user's upload tickets per UTC day, and the bytes they may use in all (declared, or stored when that is more). */
 export const UPLOADS_PER_DAY = 50;

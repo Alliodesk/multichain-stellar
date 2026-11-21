@@ -590,10 +590,14 @@ Deno.test("a ticket is reserved under the user's budget and the bucket's daily l
 
 // ------------------------------------------------------------------------------------------------ the bucket's settings
 
-Deno.test("the bucket takes only the upload types and JSON, never SVG or HTML, at most limits.uploadBytes, wherever it is set", async () => {
+Deno.test("the bucket takes only the types tickets are issued for and JSON, never SVG or HTML, at most limits.uploadBytes", async () => {
   const root = new URL("../../supabase/", import.meta.url);
   const read = (name: string) => Deno.readTextFile(new URL(name, root));
-  const want = [...Object.keys(media.UPLOAD_TYPES), "application/json"].sort();
+  // Today's settings (config.toml, and migration 18, which applies them again): the types tickets are issued for, and
+  // the JSON the API writes. Migration 03 is history: what it set may be wider, but only types the API knows.
+  const ticketed = Object.entries(media.UPLOAD_TYPES).filter(([, t]) => media.TICKET_KINDS.has(t.kind)).map(([type]) => type);
+  const want = [...ticketed, "application/json"].sort();
+  const known = new Set([...Object.keys(media.UPLOAD_TYPES), "application/json"]);
   const lists = (source: string) => [...source.matchAll(/allowed_mime_types\s*=\s*(?:array)?\[([^\]]*)\]/g), ...source.matchAll(/array\[('image[^\]]*)\]/g)];
   const toml = await read("config.toml");
   const bucket = /\[storage\.buckets\.lite-media\]([\s\S]*?)(?:\n\[|$)/.exec(toml)?.[1] ?? "";
@@ -606,7 +610,8 @@ Deno.test("the bucket takes only the upload types and JSON, never SVG or HTML, a
     const found = lists(source).map((m) => [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map((x) => x[1]).sort());
     assert(found.length > 0, `${name} sets the bucket's types`);
     for (const types of found) {
-      assertEquals(types, want, name);
+      if (name === "migration 03") assert(types.every((t) => known.has(t)) && want.every((t) => types.includes(t)), `${name}: ${types}`);
+      else assertEquals(types, want, name);
       assert(!types.some((t) => /svg|html|xml|javascript/.test(t)), `${name}: ${types}`);
     }
   }
