@@ -3,7 +3,10 @@
 # the `lite` schema's migrations, the lite_api role's password, the function secrets, the lite and lite-indexer
 # functions, the Vault entries the cron job reads, and the cron job last (it calls the indexer every minute and fails
 # until the function and the Vault entries exist). The cron step also keeps pg_net to the roles that queue requests
-# (migration 20261121000020): PUBLIC, anon, authenticated and lite_api lose their privileges on schema net.
+# (migration 20261121000020): PUBLIC, anon, authenticated and lite_api lose their privileges on schema net. Run
+# `functions` and `cron` together: the job's signed calls and the indexer that verifies them change at the same time,
+# and until both are in place the indexer refuses every call (migration 20261011000002's header). Rolling the
+# functions back means applying that version's job definition too.
 #
 #   backend/scripts/hosted-deploy.sh check        # read-only: CLI, project, files, what's already there
 #   backend/scripts/hosted-deploy.sh all          # every step below, in order, each asking "yes" first

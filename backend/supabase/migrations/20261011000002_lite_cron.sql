@@ -15,6 +15,12 @@
 --
 -- This file is the job's definition and can run again (unschedule, then schedule): hosted-deploy.sh cron applies it
 -- after every other migration, then 20261121000020_lite_net_grants.sql. After a change here, run that step again.
+--
+-- The job and the indexer change together: this job sends only signed calls, and the indexer answers only those
+-- (lite-indexer/index.ts, _shared/cron.ts). Apply this file right after the functions that verify signed calls are
+-- deployed (hosted-deploy.sh functions, vault, then cron), never before them: between the two steps the indexer
+-- refuses each call and indexing waits. Rolling the functions back to an earlier version means applying that
+-- version's copy of this file as well.
 -- Skipped where pg_cron and pg_net aren't available (plain Postgres in CI and the local stack), unless cron.schedule
 -- exists already (the stand-ins of backend/tests/sql/indexer_cron_test.sql).
 do $outer$
