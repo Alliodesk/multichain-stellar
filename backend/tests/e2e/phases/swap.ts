@@ -50,12 +50,13 @@ export default async function swap(t: E2E): Promise<string> {
   const quotes = first.q.routes.map((r: any) => `${r.venue}:${(Number(r.amountOut) / 1e7).toFixed(2)}`).join(" ");
 
   // Aquarius, forced. Its find-path answers one path for a pair, its best, and testnet's best often goes through tokens
-  // off the allowlist (AQUA, its issuer's USDC and USDT, a Blend share token), which no quote offers: then Aquarius
-  // offers nothing for that pair, though a direct pool exists. The run swaps through it where it quotes a route, and
-  // otherwise says which pairs it tried; StellarKit's AquariusTestnetStepTests holds a step it built and settled.
-  const tried: string[] = [`XLM → USDC: ${first.q.routes.some((r: any) => r.venue === "aquarius") ? "quoted" : "no route both verifiers sign"}`];
+  // off the allowlist (AQUA, its issuer's USDC and USDT, a Blend share token), which no quote offers. A quote doesn't
+  // say why a venue is left out, so an API that is down or slow reads the same here. The run swaps through Aquarius
+  // where it quotes a route, and otherwise says which pairs it tried; StellarKit's AquariusTestnetStepTests holds a
+  // step it built and settled.
+  const tried: string[] = [`XLM → USDC: ${first.q.routes.some((r: any) => r.venue === "aquarius") ? "quoted" : "no Aquarius route quoted"}`];
   const aquarius = await swapVia("USDC", "XLM", ONE, "aquarius");
-  tried.push(`USDC → XLM: ${aquarius.route ? "quoted" : "no route both verifiers sign"}`);
+  tried.push(`USDC → XLM: ${aquarius.route ? "quoted" : "no Aquarius route quoted"}`);
   const record = Deno.env.get("LITE_E2E_RECORD_AQUARIUS");
   if (record && aquarius.step) {
     await Deno.writeTextFile(record, JSON.stringify({ user, xdr: aquarius.step.xdr, intent: aquarius.step.intent, recordedAt: new Date().toISOString() }, null, 2) + "\n");

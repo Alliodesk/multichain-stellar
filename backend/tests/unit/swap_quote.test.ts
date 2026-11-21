@@ -3,15 +3,16 @@
 // refuse a route through a token off the allowlist, apart from the one sold and the one bought. quote() drops such a
 // route, so the best it offers is one /swap/build can build, and a route that stays on listed tokens stays offered.
 // Swap asks the Stellar DEX, Soroswap and Aquarius at once, and the best is the route that brings the most, whichever
-// venue it is; a venue that doesn't answer is left out. Each route's price impact is read along that route's own path
-// or chain, never another one.
+// venue it is; a venue that doesn't answer within its wait is left out. Each route's price impact is read along that
+// route's own path or chain, never another one, and every call a quote makes goes out in one round. An Aquarius answer
+// counts only with a whole amount and a chain from the token sold to the token bought, its path read from the chain.
 import { Address, Asset, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { quote, SWAP_VENUES } = await import("../../supabase/functions/_shared/swap.ts");
+const { quote, SWAP_VENUES, VENUE_WAIT } = await import("../../supabase/functions/_shared/swap.ts");
 type Venue = import("../../supabase/functions/_shared/swap.ts").Venue;
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
 const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
@@ -21,6 +22,8 @@ const ONE = 10_000_000n;
 /** Every venue: what Swap asks. */
 const ALL: Venue[] = ["sdex", "soroswap", "aquarius"];
 const USDC = TESTNET.assets.find((a) => a.id === "USDC")!;
+/** Blend's testnet USDC: listed, so a chain through it is one both verifiers would sign. */
+const BUSDC = TESTNET.assets.find((a) => a.id === "BUSDC")!.contract;
 /** Tokens off the allowlist that testnet's Aquarius routes XLM → USDC through (AQUA, and its issuer's own USDC and USDT). */
 const AQUA_ISSUER = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(21) as any).publicKey();
 const AQUA = new Asset("AQUA", AQUA_ISSUER).contractId(PASS);
@@ -54,6 +57,29 @@ let aquariusSmall: { below: bigint; chain: { tokens: string[]; out: string }[]; 
 const findPathAsked: bigint[] = [];
 /** Set to make find-path fail, as an API that is down does. */
 let aquariusDown = false;
+/** Fields find-path's answer gets instead of its own: another `amount`, other `tokens_addresses`. */
+let aquariusAnswer: Record<string, unknown> | null = null;
+/** Set to hold the Stellar DEX's path search, or Soroswap's simulations, until the test lets them go, as a Horizon or
+ *  an RPC that keeps a request open does. */
+const hung = { horizon: false, soroban: false };
+const letGo: (() => void)[] = [];
+function hang(): Promise<Response> {
+  return new Promise((resolve) => letGo.push(() => resolve(new Response("let go", { status: 503 }))));
+}
+/** Set to answer each venue call this many ms late, and count how many of each are out at once. */
+let late = 0;
+const out: Record<string, number> = {};
+const peak: Record<string, number> = {};
+async function answerLate<T>(call: string, answer: () => T | Promise<T>): Promise<T> {
+  out[call] = (out[call] ?? 0) + 1;
+  peak[call] = Math.max(peak[call] ?? 0, out[call]);
+  try {
+    if (late > 0) await new Promise((r) => setTimeout(r, late));
+    return await answer();
+  } finally {
+    out[call]--;
+  }
+}
 
 const addr = (c: string) => Address.fromString(c).toScVal();
 
@@ -99,41 +125,60 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     return Response.json({ _embedded: { records: [{ base_reserve_in_stroops: 5_000_000, base_fee_in_stroops: 100 }] }, _links: {} });
   }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/paths/strict-send") {
-    const amount = BigInt(Math.round(Number(url.searchParams.get("source_amount")) * 1e7));
-    const [code, issuer] = USDC.classic!.split(":");
-    const record = (out: bigint, path: unknown[]) => ({
-      source_asset_type: "native",
-      source_amount: url.searchParams.get("source_amount"),
-      destination_asset_type: "credit_alphanum4",
-      destination_asset_code: code,
-      destination_asset_issuer: issuer,
-      destination_amount: asUnits(out),
-      path,
-    });
-    const records = [record(along(amount, rates.sdex, depths.sdex), [])];
-    if (sdexViaEurc && amount >= (sdexViaEurc.from ?? 0n)) {
-      const eurc = { asset_type: "credit_alphanum4", asset_code: "EURC", asset_issuer: EURC_ISSUER };
-      records.push(record(along(amount, sdexViaEurc.rate, sdexViaEurc.depth), [eurc]));
-    }
-    return Response.json({ _links: {}, _embedded: { records } });
+    if (hung.horizon) return hang();
+    return answerLate("strict-send", () => strictSend(url));
   }
   if (url.host === "soroban-testnet.stellar.org") {
     const body = await req.json();
-    const result = body.method === "simulateTransaction" ? simulate(body.params) : null;
-    return Response.json({ jsonrpc: "2.0", id: body.id, result });
+    if (body.method !== "simulateTransaction") return Response.json({ jsonrpc: "2.0", id: body.id, result: null });
+    if (hung.soroban) return hang();
+    return answerLate("simulate", () => Response.json({ jsonrpc: "2.0", id: body.id, result: simulate(body.params) }));
   }
   if (url.host === "amm-api-testnet.aqua.network" && url.pathname.endsWith("/find-path/")) {
     const body = await req.json();
     findPathAsked.push(BigInt(body.amount));
-    if (aquariusDown) return new Response("unavailable", { status: 503 });
-    const small = aquariusSmall && BigInt(body.amount) < aquariusSmall.below ? aquariusSmall : null;
-    const chain = small?.chain ?? aquariusChain;
-    const amount = (BigInt(body.amount) * (small?.rate ?? rates.aquarius)) / ONE;
-    const tokens = [chain[0].tokens[0], ...chain.map((h) => h.out)];
-    return Response.json({ success: true, swap_chain_xdr: aquariusChainXdr ?? chainXdr(chain), tokens_addresses: tokens, amount: Number(amount), amount_with_fee: Number(amount) });
+    return answerLate("find-path", () => findPath(BigInt(body.amount)));
   }
   return new Response("offline", { status: 503 });
 }) as typeof fetch;
+
+/** Horizon's /paths/strict-send: the direct path, and the one through EURC when set. */
+function strictSend(url: URL): Response {
+  const amount = BigInt(Math.round(Number(url.searchParams.get("source_amount")) * 1e7));
+  const [code, issuer] = USDC.classic!.split(":");
+  const record = (out: bigint, path: unknown[]) => ({
+    source_asset_type: "native",
+    source_amount: url.searchParams.get("source_amount"),
+    destination_asset_type: "credit_alphanum4",
+    destination_asset_code: code,
+    destination_asset_issuer: issuer,
+    destination_amount: asUnits(out),
+    path,
+  });
+  const records = [record(along(amount, rates.sdex, depths.sdex), [])];
+  if (sdexViaEurc && amount >= (sdexViaEurc.from ?? 0n)) {
+    const eurc = { asset_type: "credit_alphanum4", asset_code: "EURC", asset_issuer: EURC_ISSUER };
+    records.push(record(along(amount, sdexViaEurc.rate, sdexViaEurc.depth), [eurc]));
+  }
+  return Response.json({ _links: {}, _embedded: { records } });
+}
+
+/** Aquarius's find-path, as its API answers: the amount a JSON number. */
+function findPath(asked: bigint): Response {
+  if (aquariusDown) return new Response("unavailable", { status: 503 });
+  const small = aquariusSmall && asked < aquariusSmall.below ? aquariusSmall : null;
+  const chain = small?.chain ?? aquariusChain;
+  const amount = (asked * (small?.rate ?? rates.aquarius)) / ONE;
+  const tokens = [chain[0].tokens[0], ...chain.map((h) => h.out)];
+  return Response.json({
+    success: true,
+    swap_chain_xdr: aquariusChainXdr ?? chainXdr(chain),
+    tokens_addresses: tokens,
+    amount: Number(amount),
+    amount_with_fee: Number(amount),
+    ...aquariusAnswer,
+  });
+}
 
 /** What quote() stored, by the route it put first. */
 const stored: { best: { venue: string }; alternatives: { venue: string }[] }[] = [];
@@ -325,5 +370,97 @@ Deno.test("the Stellar DEX's impact is none when Horizon no longer finds its pat
     assertEquals(sdex.priceImpactBps, null);
   } finally {
     sdexViaEurc = null;
+  }
+});
+
+/** `call`'s answer, or an error once `ms` have passed without one. */
+async function answersWithin<T>(ms: number, call: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const never = new Promise<T>((_, no) => (timer = setTimeout(() => no(new Error(`no answer in ${ms} ms`)), ms)));
+  try {
+    return await Promise.race([call, never]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+Deno.test("a venue that keeps its request open is left out after its wait, and the others still quote", async () => {
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  const wait = VENUE_WAIT.ms;
+  VENUE_WAIT.ms = 400;
+  try {
+    for (const [stuck, left] of [["horizon", ["aquarius", "soroswap"]], ["soroban", ["aquarius", "sdex"]]] as const) {
+      hung[stuck] = true;
+      const started = Date.now();
+      const q = await answersWithin(3_000, quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100));
+      const took = Date.now() - started;
+      hung[stuck] = false;
+      assertEquals(q.routes!.map((r) => r.venue), [...left], `${stuck} never answers`);
+      // The quote waits for the venue that doesn't answer once, VENUE_WAIT, then answers with the others.
+      assertEquals(took >= 400 && took < 750, true, `the quote took ${took} ms`);
+    }
+  } finally {
+    VENUE_WAIT.ms = wait;
+    hung.horizon = hung.soroban = false;
+    for (const go of letGo.splice(0)) go();
+    await new Promise((r) => setTimeout(r, 50));
+  }
+});
+
+Deno.test("every call a quote makes goes out in one round: each venue's amount and its thousandth at once", async () => {
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  depths.sdex = 1_000n * ONE;
+  late = 100;
+  for (const k of Object.keys(peak)) delete peak[k];
+  findPathAsked.length = 0;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals(findPathAsked, [50n * ONE, 50n * ONE / 1_000n], "find-path asked for the amount and its thousandth");
+    assertEquals(peak, { "strict-send": 2, simulate: 2, "find-path": 2 }, "both calls of each venue out together");
+    assertEquals(q.routes!.every((r) => r.priceImpactBps !== null), true, "each route still has its impact");
+  } finally {
+    late = 0;
+    depths.sdex = null;
+  }
+});
+
+Deno.test("an Aquarius answer whose amount isn't a whole number leaves Aquarius out, and the quote still answers", async () => {
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  try {
+    for (const amount of [undefined, 1.5, -3, 2 ** 60, "1e+21", "150000000.0", " 150000000", null, {}]) {
+      aquariusAnswer = { amount };
+      const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+      assertEquals(q.routes!.map((r) => r.venue), ["soroswap", "sdex"], `amount ${JSON.stringify(amount)}`);
+    }
+    // Digits as a string count, as a safe JSON number does.
+    aquariusAnswer = { amount: (50n * rates.aquarius).toString() };
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals([q.best.venue, q.best.amountOut], ["aquarius", (50n * rates.aquarius).toString()]);
+  } finally {
+    aquariusAnswer = null;
+  }
+});
+
+Deno.test("an Aquarius chain counts only from the token sold to the token bought, and its path is read from the chain", async () => {
+  try {
+    // Every token listed, so only the way the chain goes leaves it out: ending on another token, starting from one.
+    for (const chain of [
+      [{ tokens: [XLM_SAC, BUSDC], out: BUSDC }],
+      [{ tokens: [BUSDC, USDC.contract], out: USDC.contract }],
+      [{ tokens: [XLM_SAC, BUSDC], out: BUSDC }, { tokens: [XLM_SAC, USDC.contract], out: USDC.contract }],
+      [{ tokens: [XLM_SAC, BUSDC], out: USDC.contract }],
+    ]) {
+      aquariusChain = chain;
+      const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100, ALL);
+      assertEquals(q.routes!.map((r) => r.venue), ["soroswap", "sdex"], JSON.stringify(chain));
+    }
+    // Through BUSDC to USDC: kept, its path the chain's whatever tokens_addresses says.
+    aquariusChain = [{ tokens: [XLM_SAC, BUSDC], out: BUSDC }, { tokens: [BUSDC, USDC.contract], out: USDC.contract }];
+    aquariusAnswer = { tokens_addresses: [XLM_SAC, AQUA, USDC.contract] };
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100, ALL);
+    assertEquals(q.routes![0].venue, "aquarius");
+    assertEquals(q.routes![0].path, [XLM_SAC, BUSDC, USDC.contract]);
+  } finally {
+    aquariusAnswer = null;
   }
 });
