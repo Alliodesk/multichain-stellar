@@ -84,28 +84,36 @@ optional in Swift.
     per IP without a token, or against the account's 120 with one. Its launch-wide reads (the launch, its status and
     curve, the recipient, a takeover, sharing and queued rewards: 7 RPC simulations, 8 for a stuck launch with no
     graduation failure recorded) are kept by the API 15 s per launch in each instance, shared by every caller, owner's
-    views and public views alike; requests that arrive while they are being read share that read (for 10 s at most).
+    views and public views alike; requests that arrive while they are being read share that read (for 10 s at most),
+    except an owner's view for which it started too early, after the user's own step settled (how current, below).
     Only answers are kept: a token that isn't a launch (404), an RPC failure, or a stuck launch whose graduation RPC
     couldn't simulate is read again by the next request. What depends on the time (the actions open now, a takeover's
     `state`) is worked out on each request. The viewer's own reads (`you` and its pending rewards: 3 simulations, with a
     session's account or `?address=`) run on every request that has a viewer. The public view's answer is
     `public, max-age=15`; the owner's view is `no-store`.
-    - *How current.* `you` and the viewer's pending rewards are read on every request. The launch-wide fields (`status`
-      and its actions, `recipient` and `you.isRecipient`, `pendingTakeover`, `creatorFees`, the queued rewards) can be
-      up to 15 s behind the chain, for the owner's view too, and so up to 15 s behind the user's own settled action. The
-      instance that answers `GET /v1/tx/:hash` with one of the launch's v2 steps settled drops what it kept of that
-      launch from before the step settled, so a read it then serves shows what the step did; another instance, and any
-      change made outside the API, shows within 15 s. A screen that reloads after a settled action can still see the
-      launch-wide fields from before it, beside a fresh `you`.
+    - *How current.* `you` and the viewer's pending rewards are read on every request. The user's own settled action
+      shows in the owner's view on the next read, whichever instance serves it: a request with a session looks up when
+      the user's own latest step on the launch settled (success or failed; one indexed database read) and reads the
+      launch-wide fields anew when what the instance kept, or is reading, started before that or less than 5 s after
+      it (the database times the settle, the instance the read), or when the lookup fails; the lookup is made once the
+      request is counted (what counts, below). So a screen that reloads
+      after the user's claim, graduation or recipient change doesn't show creator fees still booked, Graduate or Claim
+      still offered, or the old recipient or takeover. The instance that answers `GET /v1/tx/:hash` with one of the
+      launch's v2 steps settled also drops what it kept of that launch from before the step settled, for every view it
+      serves. What can still be up to 15 s behind the chain is the launch-wide fields (`status` and its actions,
+      `recipient` and `you.isRecipient`, `pendingTakeover`, `creatorFees`, the queued rewards) after another user's
+      trade, a keeper's graduation or harvest, or an admin's call, and the public view (no session; `?address=` isn't
+      proven, so it never looks up) of the user's own action on an instance that didn't see it settle.
     - *What counts.* A request that simulates, once, before anything is read: one whose launch-wide reads are read
       anew, or one with a viewer. With a session it counts against `LITE_RATE_STATE_GLOBAL`; without one against
       `LITE_RATE_STATE_PUBLIC_GLOBAL`, so anonymous requests can't use up signed-in users' share. Neither has a per-IP
       limit of its own, so callers behind one shared IP keep the page. A request without a viewer answered from what
       the API kept counts nothing beyond its base class. A counted request costs at most 11 simulations (7 or 8 for
       the launch-wide reads, 3 for the viewer's), 3 when the launch-wide reads are kept. Above its ceiling, or when the
-      counter can't answer, a request that would simulate gets 429 `rate_limited`, with nothing read. A ceiling at 0
-      (or one that can't be read) closes its side of the route: every request with a session, or every request
-      without one, gets 429 `rate_limited` before anything is read, a view the API kept included.
+      counter can't answer, a request that would simulate gets 429 `rate_limited`, with nothing read, the owner's
+      settled-step lookup included. A ceiling at 0 (or one that can't be read) closes its side of the route: every
+      request with a session, or every request without one, gets 429 `rate_limited` before anything is read, a view
+      the API kept included.
     - *Why 1,200 signed in.* The phone sends its session whenever it holds one, so nearly every read it makes is an
       owner's view, counted every time. It reads a coin page's state every 20 s while the page is open and the app
       active (3 a minute), once more on a pull to refresh or after an action, and, each time My Launchpad opens or is

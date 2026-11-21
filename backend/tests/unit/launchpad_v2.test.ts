@@ -9,7 +9,10 @@
 //   launch and shared by every caller, owner's views and public views alike (answers only, a stuck launch whose
 //   graduation RPC couldn't simulate not kept, one read in flight shared by the requests that arrive within 10 s, at
 //   most 500 launches, the oldest read dropped first, the recorded failure asked only for a stuck launch read anew, all
-//   of a launch's dropped when GET /v1/tx/:hash answers one of its v2 steps settled), the viewer's own reads every time,
+//   of a launch's dropped when GET /v1/tx/:hash answers one of its v2 steps settled), an owner's view reading them anew
+//   when the user's own step on the launch settled after they were read (or less than 5 s before), or when that can't
+//   be looked up, while another user's step, a pending one and the public view of the user's ?address= keep them (the
+//   lookup's statement run on Postgres by backend/tests/sql/launch_state_test.sql), the viewer's own reads every time,
 //   starting beside the launch-wide ones, and what depends on the time worked out on each request; through
 //   GET /v1/launches/:token/state, a ceiling counted once, before anything is read, only for a request that simulates
 //   (state with a session, state_public without one), each closing its own side of the route at 0 or unreadable, a kept
@@ -210,9 +213,10 @@ const otherLaunches = new Set<string>();
 const isLaunch = (token: unknown) => token === TOKEN || otherLaunches.has(String(token));
 /** While set, every RPC request waits for it to settle (a read held in flight). */
 let rpcHeld: Promise<void> | null = null;
-/** While set, each simulation waits for it before it is answered, given the contract function it runs: it may hold
- *  one call, or throw to fail that call as an unreachable RPC does. */
-let simGate: ((fn: string) => Promise<void>) | null = null;
+/** While set, each simulation waits for it before it is answered, given the contract function it runs and the
+ *  transaction's XDR (each read's own, since every simulation has a fresh source account; a hedged simulation sent
+ *  again has the same): it may hold one call, or throw to fail that call as an unreachable RPC does. */
+let simGate: ((fn: string, tx: string) => Promise<void>) | null = null;
 /** The latest ledger when each function was last simulated. */
 const simulatedAt = new Map<string, number>();
 
@@ -560,7 +564,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     if (rpcHeld) await rpcHeld;
     if (world.down) return new Response("unavailable", { status: 503 });
     const body = await req.json();
-    if (body.method === "simulateTransaction" && simGate) await simGate(invoked(body.params.transaction).fn);
+    if (body.method === "simulateTransaction" && simGate) await simGate(invoked(body.params.transaction).fn, body.params.transaction);
     if (body.method === "getHealth" && world.health === "fails") return new Response("unavailable", { status: 503 });
     if (body.method === "getHealth" && world.health === "holds") await (world.healthHeld = new Promise((r) => setTimeout(r, HEALTH_HOLD_MS)));
     const result = body.method === "simulateTransaction"
@@ -591,8 +595,46 @@ let failureReads = 0;
 let recordedRow: { fail_origin: number; fail_code: number } | null = null;
 /** The transaction GET /v1/tx/:hash finds logged (none unless a test sets it). */
 let loggedTx: Record<string, unknown> | null = null;
-const database = (q: string) => {
+/** The owner's settled-step lookup exactly as the API sends it (lite/index.ts ownSettledAt): any other read of
+ *  lite.tx_log's updated_at but trackTx's fails as an unexpected query. backend/tests/sql/launch_state_test.sql runs it
+ *  on Postgres, and a test below checks that it runs this very statement. */
+const OWN_SETTLED_SQL = "select max(updated_at) as settled_at from lite.tx_log where address = ? and created_at > now() - interval '11 minutes' " +
+  "and status <> 'pending' and (intent -> 'display' -> 'generation') = '2'::jsonb and (intent -> 'display' ->> 'token') = ?";
+/** A lite.tx_log row as the owner's settled-step lookup reads it. */
+interface LoggedStep {
+  address: string;
+  status: string;
+  intent: { display?: Record<string, unknown> } | null;
+  created_at: Date;
+  updated_at: Date;
+}
+/** The steps lite.tx_log holds for the owner's settled-step lookup (none unless a test logs some), answered as the
+ *  statement does: the latest updated_at among the address's steps logged in the last 11 minutes that are no longer
+ *  pending and whose intent names the launch (display.generation 2, display.token), or null. */
+let steps: LoggedStep[] = [];
+/** Every settled-step lookup's parameters: the address, then the launch. */
+let lookups: unknown[][] = [];
+/** The lookup fails as a database that can't answer does, with lookupMessage's message. */
+let lookupDown = false;
+/** A failed lookup's message, given the address it looked up: by default one naming a connection URL and the address.
+ *  reset() puts the default back. */
+const DOWN_MESSAGE = (address: unknown) => `connect ECONNREFUSED (postgres://lite_api:not-a-password@db.example.test:5432/postgres) as ${address}`;
+let lookupMessage = DOWN_MESSAGE;
+const database = (q: string, params: unknown[] = []) => {
   if (q.startsWith("select hash, status, plan_id, step_id, step_kind, fee_payer, ledger, error, fee_charged, result, intent")) return loggedTx ? [loggedTx] : [];
+  // trackTx's read is answered above; the fee history (fees.ts) reads no updated_at and finds none.
+  if (q.includes("from lite.tx_log") && q.includes("updated_at")) {
+    if (q !== OWN_SETTLED_SQL) throw new Error(`unexpected query: ${q}`);
+    lookups.push([...params]);
+    if (lookupDown) throw Object.assign(new Error(lookupMessage(params[0])), { code: "ECONNREFUSED" });
+    const [address, token] = params;
+    const since = Date.now() - 11 * 60_000;
+    const settled = steps.filter((s) =>
+      s.address === address && s.status !== "pending" && s.intent?.display?.generation === 2 && s.intent?.display?.token === token &&
+      s.created_at.getTime() > since
+    );
+    return [{ settled_at: settled.length ? new Date(Math.max(...settled.map((s) => s.updated_at.getTime()))) : null }];
+  }
   if (q.startsWith("insert into lite.plans")) return [{ id: PLAN_ID, expires_at: new Date(Date.now() + 15 * 60_000) }];
   if (q.startsWith("select token from lite.launches where token = any(")) return [{ token: TOKEN }];
   if (q.startsWith("select 1 from lite.testers where address = ")) return [{ ok: 1 }];
@@ -627,6 +669,10 @@ function reset(change: (w: World) => void = () => {}): void {
   rpcHeld = null;
   simGate = null;
   loggedTx = null;
+  steps = [];
+  lookups = [];
+  lookupDown = false;
+  lookupMessage = DOWN_MESSAGE;
   v2.forgetLaunchV2Reads();
 }
 
@@ -1514,6 +1560,98 @@ Deno.test("a v2 launch's step settling, as GET /v1/tx/:hash answers it, drops wh
   assert(await kept(TOKEN, 6), "the read started after the step settled");
 });
 
+Deno.test("an owner's view whose own step on the launch settled after the launch-wide reads were read reads them anew at once, though its isolate never saw the step settle, and they are kept for every caller from then; with no recent settled step, or one settled at least 5 s before the read started, it uses what was kept; a read in flight from before the step isn't shared with it; the lookup is asked once by each request with a viewer, never by one without", async () => {
+  reset((w) => (w.curve = { ...w.curve, creatorFees: 3_900_000n }));
+  assertEquals(v2.OWN_SETTLED_MARGIN_MS, 5_000);
+  const t0 = Date.now();
+  let settledAt: number | null = null;
+  let asks = 0;
+  const ownSettledAt = () => (asks++, Promise.resolve(settledAt));
+  const counts = tally();
+  const read = (viewer: string | null, ms: number) => v2.launchStateV2(TOKEN, viewer, { count: counts.count, ownSettledAt, now: t0 + ms });
+  const owner = async (ms: number) => {
+    calls = [];
+    const s = await read(ME, ms);
+    return [s.creatorFees, asked()];
+  };
+  const BOTH = [...LAUNCH_WIDE, ...VIEWERS_OWN].sort();
+
+  // A view without a viewer reads the launch-wide reads at t0 and keeps them; it asks nothing.
+  assertEquals((await read(null, 0)).creatorFees, "3900000");
+  assertEquals(asks, 0);
+  // The user claims the creator fees, settled where this isolate doesn't see it: the chain has none booked now.
+  world.curve.creatorFees = 0n;
+
+  // No recent settled step, one settled more than 5 s before the read started, or exactly 5 s: what was kept, the
+  // viewer's own reads alone.
+  assertEquals(await owner(1), ["3900000", VIEWERS_OWN], "no settled step");
+  settledAt = t0 - 5_001;
+  assertEquals(await owner(2), ["3900000", VIEWERS_OWN], "settled 5,001 ms before the read");
+  settledAt = t0 - 5_000;
+  assertEquals(await owner(3), ["3900000", VIEWERS_OWN], "settled 5 s before the read");
+  assertEquals([asks, counts.n], [3, 4], "one lookup per request with a viewer, once it is counted");
+
+  // Settled less than 5 s before the read started (the database times the settle, the isolate the read): read anew.
+  settledAt = t0 - 4_999;
+  assertEquals(await owner(4), ["0", BOTH], "settled 4,999 ms before the read");
+  // Kept from then for every caller: a view without a viewer reads nothing and asks nothing, and the owner's view
+  // uses them, read 5,003 ms after its step settled.
+  calls = [];
+  assertEquals([(await read(null, 5)).creatorFees, calls, asks], ["0", [], 4]);
+  assertEquals(await owner(6), ["0", VIEWERS_OWN]);
+
+  // A step settled after the kept read: read anew at once. What is read within 5 s of the settle is read anew by the
+  // owner's next request; what is read 5 s after it is used.
+  world.curve.creatorFees = 1_000n;
+  settledAt = t0 + 10;
+  assertEquals(await owner(11), ["1000", BOTH], "settled after the read");
+  assertEquals(await owner(5_009), ["1000", BOTH], "what was kept was read 1 ms after the settle");
+  assertEquals(await owner(5_010), ["1000", BOTH], "what was kept was read 4,999 ms after the settle");
+  assertEquals(await owner(5_011), ["1000", VIEWERS_OWN], "what was kept was read 5 s after the settle");
+
+  // A read in flight that started before the step settled isn't shared with the owner's view: it reads anew, without
+  // waiting for it (it simulates get_launch itself while that read is still held), and only its own read is kept.
+  // The read in flight's get_launch is held until it is let go, sent again by the hedge or not (the same transaction);
+  // any other get_launch is another read's, answered at once.
+  reset((w) => (w.curve = { ...w.curve, creatorFees: 3_900_000n }));
+  settledAt = null;
+  let release!: () => void;
+  const holding = new Promise<void>((r) => (release = r));
+  let reached!: () => void;
+  const stalling = new Promise<void>((r) => (reached = r));
+  let stalledTx: string | null = null;
+  let released = false;
+  let readWhileHeld = 0;
+  simGate = (fn, tx) => {
+    if (fn !== "get_launch") return Promise.resolve();
+    if (stalledTx === null) return (stalledTx = tx, reached(), holding);
+    if (tx === stalledTx) return holding;
+    if (!released) readWhileHeld++;
+    return Promise.resolve();
+  };
+  const letGo = () => (released = true, release());
+  const before = v2.launchStateV2(TOKEN, null, { now: t0 });
+  await stalling;
+  world.curve.creatorFees = 0n;
+  settledAt = t0 + 1;
+  // A view that joined the read in flight would wait for it and never simulate get_launch itself. The timer only lets
+  // that read go after 10 s, so such a view fails the test rather than hang it; how long a fresh read takes decides
+  // nothing.
+  const timer = setTimeout(letGo, 10_000);
+  try {
+    assertEquals(await owner(2), ["0", BOTH], "the read in flight from before the step");
+  } finally {
+    clearTimeout(timer);
+  }
+  assertEquals(readWhileHeld, 1, "the owner's view read get_launch itself while the read in flight from before its step was held");
+  world.curve.creatorFees = 7n;
+  letGo();
+  assertEquals((await before).creatorFees, "7", "the read in flight answers the request that started it");
+  simGate = null;
+  calls = [];
+  assertEquals([(await read(null, 3)).creatorFees, calls], ["0", []], "the owner's read is what is kept, not the one it replaced");
+});
+
 Deno.test("launches kept: at most 500, the one read longest ago dropped first", async () => {
   reset();
   const launch = (i: number) => StrKey.encodeContract(Uint8Array.from({ length: 32 }, (_, j) => (j === 0 ? i & 255 : j === 1 ? i >> 8 : 9)) as any);
@@ -1595,7 +1733,7 @@ Deno.test("GET /v1/launches/:token/state counts a ceiling only for a request tha
   });
 });
 
-Deno.test("GET /v1/launches/:token/state: at 0, or unreadable, each ceiling closes its own side of the route only, a view answered from what was kept included; over its ceiling, or with the counter down, a request that would simulate gets 429 rate_limited with nothing read, while a view answered from what was kept still answers", async () => {
+Deno.test("GET /v1/launches/:token/state: at 0, or unreadable, each ceiling closes its own side of the route only, a view answered from what was kept included; over its ceiling, or with the counter down, a request that would simulate gets 429 rate_limited with nothing read, the owner's settled-step lookup included, while a view answered from what was kept still answers", async () => {
   reset();
   const token = await userToken();
   const refused = async (res: Response, what: string) => assertEquals([res.status, (await res.json()).error.code, calls], [429, "rate_limited", []], what);
@@ -1652,23 +1790,138 @@ Deno.test("GET /v1/launches/:token/state: at 0, or unreadable, each ceiling clos
   }
 
   // The counter down: a request that would simulate is refused, signed in or not, while the guard's base class goes
-  // through; a view without ?address= of a launch whose reads are kept answers.
+  // through; a view without ?address= of a launch whose reads are kept answers. The owner's settled-step lookup is
+  // asked only once a request is counted, so a refused owner's request doesn't ask it: with the database down for it
+  // too, the only warning is the counter's.
   reset();
   await counted(async (counts) => {
+    lookupDown = true;
     const lines = await quietly(async () => {
       counts.down = true;
       calls = [];
       await refused(await getState(), "a public view read anew");
       await refused(await getState("", token), "signed in");
+      await refused(await getState("", token), "signed in, again");
       counts.down = false;
       assertEquals((await getState()).status, 200);
       counts.down = true;
       calls = [];
       assertEquals([(await getState()).status, calls], [200, []]);
       await refused(await getState(`?address=${ME}`), "with ?address=");
+      calls = [];
+      await refused(await getState("", token), "signed in, the launch-wide reads kept");
+      await turn();
     });
     assert(lines.length >= 1 && lines.every((l) => l.startsWith("rate counter unavailable")), lines.join("\n"));
+    assertEquals(lookups, [], "a refused owner's request looked up its settled steps");
   });
+});
+
+/** A step of lite.tx_log as the owner's settled-step lookup reads it: the user's own, settled just now, on TOKEN. */
+const loggedStep = (over: Partial<LoggedStep> = {}): LoggedStep => ({
+  address: ME,
+  status: "success",
+  intent: { display: { generation: 2, token: TOKEN, symbol: "ECAT" } },
+  created_at: new Date(),
+  updated_at: new Date(),
+  ...over,
+});
+
+/** GET /v1/launches/:token/state's creatorFees and what the fake RPC was asked for it (200 only). */
+async function stateRead(query: string, token?: string): Promise<[string, string[]]> {
+  calls = [];
+  const res = await getState(query, token);
+  const body = await res.json();
+  assertEquals(res.status, 200, JSON.stringify(body));
+  return [body.creatorFees, asked()];
+}
+
+Deno.test("GET /v1/launches/:token/state: an owner whose own step on the launch settled after what was kept reads the launch anew at once, as an instance that never saw the step settle, and the views after it share that read; another user's settled step, the user's own pending one, one on another launch or v1's, one logged over 11 minutes ago, and one settled before what was kept leave the owner's view on what was kept, and the public view of the user's ?address= stays on it", async () => {
+  reset((w) => (w.curve = { ...w.curve, creatorFees: 3_900_000n }));
+  const token = await userToken();
+  const keptFrom = Date.now();
+  // A public view reads the launch-wide reads and keeps them.
+  assertEquals(await stateRead(""), ["3900000", LAUNCH_WIDE]);
+  // The user claims the creator fees, settled where this instance never sees it: the chain has none booked now.
+  world.curve.creatorFees = 0n;
+  const KEPT = ["3900000", VIEWERS_OWN];
+
+  const notOwn: [string, LoggedStep][] = [
+    ["another user's settled step", loggedStep({ address: NEXT })],
+    ["the user's own pending step", loggedStep({ status: "pending" })],
+    ["a step on another launch", loggedStep({ intent: { display: { generation: 2, token: C(98) } } })],
+    ["a v1 step on the token", loggedStep({ intent: { display: { token: TOKEN } } })],
+    ["a step logged 12 minutes ago, its row settled just now", loggedStep({ created_at: new Date(Date.now() - 12 * 60_000) })],
+    ["a step settled 5 s before what was kept was read", loggedStep({ updated_at: new Date(keptFrom - v2.OWN_SETTLED_MARGIN_MS - 1) })],
+  ];
+  for (const [what, step] of notOwn) {
+    steps = [step];
+    assertEquals(await stateRead("", token), KEPT, what);
+  }
+  steps = notOwn.map(([, step]) => step);
+  assertEquals(await stateRead("", token), KEPT, "all of them at once");
+
+  // The user's own step on the launch, settled after what was kept: the public view of the user's ?address= stays on
+  // what was kept, while the owner's view reads anew at once, and the views after it share what it read.
+  steps.push(loggedStep());
+  assertEquals(await stateRead(`?address=${ME}`), KEPT, "the public view of the user's ?address=");
+  assertEquals(await stateRead("", token), ["0", [...LAUNCH_WIDE, ...VIEWERS_OWN].sort()], "the owner's view");
+  assertEquals(await stateRead(""), ["0", []], "a public view after it");
+  // One lookup per owner's request, for the session's account and the launch; none for a public view.
+  assertEquals(lookups, Array.from({ length: notOwn.length + 2 }, () => [ME, TOKEN]));
+});
+
+Deno.test("GET /v1/launches/:token/state: when the user's own settled steps can't be looked up, the owner's view reads the launch anew rather than show what was kept, logged at most once a minute, never with the connection or the address, nor the start of the address where the message is cut through it; the public view goes on with what was kept", async () => {
+  reset((w) => (w.curve = { ...w.curve, creatorFees: 3_900_000n }));
+  const token = await userToken();
+  assertEquals(await stateRead(""), ["3900000", LAUNCH_WIDE]);
+  world.curve.creatorFees = 0n;
+  lookupDown = true;
+  const lines = await quietly(async () => {
+    for (let i = 0; i < 2; i++) assertEquals(await stateRead("", token), ["0", [...LAUNCH_WIDE, ...VIEWERS_OWN].sort()], `owner ${i + 1}`);
+    world.curve.creatorFees = 5n;
+    assertEquals(await stateRead(`?address=${ME}`), ["0", VIEWERS_OWN], "the public view");
+  });
+  assertEquals(lookups.length, 2);
+  assertEquals(lines.length, 1, lines.join("\n"));
+  assert(lines[0].startsWith("own settled steps unavailable (ECONNREFUSED: connect ECONNREFUSED ("), lines[0]);
+  for (const leak of [ME, "not-a-password", "db.example.test"]) assert(!lines[0].includes(leak), `${leak} in ${lines[0]}`);
+
+  // The line keeps 200 characters of the message: an address the cut runs through is replaced first, so none of it is
+  // left, and so is one the 4,000 characters errorText reads end inside (71 other accounts before it, each replaced by
+  // two characters, bring what is left of it within the 200).
+  const cuts: [string, (address: unknown) => string][] = [
+    ["across the 200th character", (address) => `${"x".repeat(170)} ${address} and the rest`],
+    ["across the 4,000th character", (address) => `${NEXT.repeat(71)}${address} and the rest`],
+  ];
+  for (const [where, message] of cuts) {
+    v2.forgetLaunchV2Reads(); // the next failure is logged
+    lookupMessage = message;
+    const cut = await quietly(async () => void await stateRead("", token));
+    assertEquals(cut.length, 1, `${where}: ${cut.join("\n")}`);
+    assert(cut[0].startsWith("own settled steps unavailable (ECONNREFUSED: "), cut[0]);
+    assert(!cut[0].includes(ME.slice(0, 8)), `${where}: the start of the address in ${cut[0]}`);
+  }
+});
+
+Deno.test("backend/tests/sql/launch_state_test.sql runs the owner's settled-step lookup as the API sends it", async () => {
+  reset();
+  const sent: string[] = [];
+  replaceSql(fakeSql((q, params) => {
+    if (q.includes("from lite.tx_log") && q.includes("updated_at")) sent.push(q);
+    return database(q, params);
+  }));
+  try {
+    const res = await getState("", await userToken());
+    assertEquals([res.status, (await res.json()).symbol], [200, "ECAT"]);
+  } finally {
+    replaceSql(fakeSql(database));
+  }
+  assertEquals(sent, [OWN_SETTLED_SQL]);
+  const file = await Deno.readTextFile(new URL("../sql/launch_state_test.sql", import.meta.url));
+  const text = file.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
+  // Each parameter is %L there, written as its value.
+  assert(text.includes(OWN_SETTLED_SQL.replaceAll("?", "%L")), `launch_state_test.sql doesn't run: ${OWN_SETTLED_SQL}`);
 });
 
 // ------------------------------------------------------------------------------------------------ graduation paths

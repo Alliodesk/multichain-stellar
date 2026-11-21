@@ -127,10 +127,13 @@ export async function guard(req: Request, route: string): Promise<void> {
 for (const [kind, builder] of Object.entries(LAUNCH_V2_BUILDERS)) registerBuilder(kind, builder);
 
 // A v2 launch's step that settles (GET /v1/tx/:hash answering it settled: plans.ts trackTx) drops what this isolate
-// kept of that launch's launch-wide reads from before it settled, so the state the phone reads after its own settled
-// action shows what the action did when that read reaches this isolate; answering the same step again drops nothing
-// read since. Another isolate keeps its own for the rest of their 15 s (launchpad_v2.ts forgetLaunchReads); a change
-// made outside the API (an admin's call, another app) shows within 15 s.
+// kept of that launch's launch-wide reads from before it settled, so every view this isolate serves next, public ones
+// included, shows what the step did; answering the same step again drops nothing read since. The user who took the
+// step sees it on their next read in any isolate all the same: their owner's view looks up when their own latest step
+// on the launch settled (ownSettledAt, below) and reads the launch anew where what is kept is older. What can still be
+// up to 15 s behind, in an isolate that didn't see it settle: another user's step, a keeper's graduation or harvest, an
+// admin's call or another app's, and the public view of the user's own step, whose ?address= proves nothing
+// (launchpad_v2.ts forgetLaunchReads, launchStateV2).
 onStepSettled((intent, settledAt) => {
   const d = intent?.display;
   if (d?.generation === 2 && typeof d.token === "string") forgetLaunchReads(d.token, settledAt);
@@ -188,6 +191,31 @@ function launchFailure(net: NetworkConfig, token: string) {
   return recordedFailure(() => sql()`select fail_origin, fail_code from lite.launches where token = ${token} and generation = 2 and stuck_since is not null`);
 }
 
+/** When `address`'s own latest step on the v2 launch `token` settled (success or failed), in ms by the database's
+ *  clock: the latest updated_at among its lite.tx_log rows no longer pending whose intent names the launch as
+ *  onStepSettled reads it (display.generation 2, display.token), null when none has settled. The owner's view of a
+ *  launch's state asks it on every request its ceiling lets through, so a launch-wide read from before the user's own
+ *  settled step isn't shown to them, in any isolate (launchpad_v2.ts launchStateV2). Only steps logged in the last 11
+ *  minutes are looked at, which tx_log_address (address, created_at desc) finds by both the address and the time
+ *  (tx_log_section, which has the section between them, would narrow by the address alone;
+ *  backend/tests/sql/launch_state_test.sql checks that the plan uses tx_log_address on a log with statistics): a step's
+ *  transaction is valid for 10 minutes from when it was built (stellar.ts USER_TX_TIMEOUT_S), before its row was
+ *  written, so an older step landed over a minute ago, before any launch-wide read an isolate could still use
+ *  (kept 15 s, in flight 10 s at most), however late its row was settled. What the database can't answer is thrown:
+ *  the request then reads the launch anew. */
+async function ownSettledAt(token: string, address: string): Promise<number | null> {
+  const [row] = await sql()`
+    select max(updated_at) as settled_at
+      from lite.tx_log
+     where address = ${address}
+       and created_at > now() - interval '11 minutes'
+       and status <> 'pending'
+       and (intent -> 'display' -> 'generation') = '2'::jsonb
+       and (intent -> 'display' ->> 'token') = ${token}`;
+  const at = row?.settled_at as Date | string | null | undefined;
+  return at === null || at === undefined ? null : new Date(at).getTime();
+}
+
 /** GET /v1/economics' body where v2 is deployed (§20.2): v2's launchpad block, with generation 2. The phone's v2 model
  *  reads it (StellarEconomicsV2); its v1 model still decodes it, because the block holds every field of v1's. */
 export function economicsBodyV2(launchpad: LaunchpadV2Economics | null) {
@@ -237,21 +265,26 @@ const contractsV2 = {
     // Status, recipient, takeover, creator fees, holder rewards and the viewer's owed fees: `you` is the session's
     // account or ?address='s, null with neither. The launch-wide reads are kept 15 s per launch in this isolate and
     // shared by every caller, owner's views and public views alike, their recorded failure asked only when they are
-    // read anew, and those from before one of the launch's steps settled here dropped (above); the viewer's own reads
-    // run on every request that has a viewer (launchpad_v2.ts launchStateV2). A request that simulates (the launch-wide
-    // reads read anew, or a viewer) counts once, before anything is read, against a ceiling over every caller:
-    // LITE_RATE_STATE_GLOBAL with a session, LITE_RATE_STATE_PUBLIC_GLOBAL without one, so anonymous requests can't use
-    // up signed-in users' share. Both refuse (429 rate_limited) when the counter can't answer. A request without a
-    // viewer answered from what was kept, or from a read in flight, counts in its base class alone (guard). A ceiling
-    // set to 0 (or one that can't be read) closes its side of the route, every request on it refused before anything is
-    // read, a view answered from what was kept included.
+    // read anew, and those from before one of the launch's steps settled here dropped (above). An owner's view also
+    // looks up, once it is counted, when the user's own latest step on the launch settled (ownSettledAt: one indexed
+    // database read) and reads the launch-wide reads anew when what is kept or in flight started before that, or less
+    // than 5 s after, or when the lookup fails; the public view, ?address= included, doesn't, its address being
+    // unproven. The viewer's own reads run on every request that has a viewer (launchpad_v2.ts launchStateV2). A
+    // request that simulates (the launch-wide reads read anew, or a viewer) counts once, before anything is read,
+    // against a ceiling over every caller: LITE_RATE_STATE_GLOBAL with a session, LITE_RATE_STATE_PUBLIC_GLOBAL without
+    // one, so anonymous requests can't use up signed-in users' share. Both refuse (429 rate_limited) when the counter
+    // can't answer. A request without a viewer answered from what was kept, or from a read in flight, counts in its
+    // base class alone (guard). A ceiling set to 0 (or one that can't be read) closes its side of the route, every
+    // request on it refused before anything is read, a view answered from what was kept included.
     router.on("GET /v1/launches/:token/state", async ({ req, params }) => {
       const v = await auth.viewer(req);
       const signedIn = v.scope === "owner";
       refuseIfClosed(signedIn ? "state" : "state_public");
+      const owner = signedIn ? v.address : null;
       const state = await launchStateV2(params.token, v.address, {
         failure: () => launchFailure(env.network, params.token),
-        count: () => takeRates(bucketsFor([signedIn ? "state" : "state_public"], { ip: clientIp(req), address: signedIn ? v.address : null })),
+        count: () => takeRates(bucketsFor([signedIn ? "state" : "state_public"], { ip: clientIp(req), address: owner })),
+        ...(owner ? { ownSettledAt: () => ownSettledAt(params.token, owner) } : {}),
       });
       return signedIn ? json(state) : json(state, 200, PUBLIC_VIEW_CACHE);
     });

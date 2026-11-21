@@ -1434,10 +1434,11 @@ and a send to an account without the asset's trustline (`recipient_missing`, `re
   Its launch-wide reads are kept 15 s per launch and shared by every caller, owner's views and public views alike; the
   viewer's own reads (`you`, its pending rewards) run on every request that has a viewer. So the launch-wide fields
   (`status` and its actions, the recipient, a takeover, `creatorFees`, the queued rewards) can be up to 15 s behind
-  the chain, the user's own settled action included, unless the instance that saw the step settle serves the read
-  (§6.18); `you` is always current. Only a request that simulates counts against a ceiling over every caller, before
-  anything is read: `LITE_RATE_STATE_GLOBAL` with a session, `LITE_RATE_STATE_PUBLIC_GLOBAL` without one (§6.18); 429
-  `rate_limited` above it, and either at 0 closes its side of the route.
+  the chain after other users' trades, keepers' and admins' calls, but not behind the user's own settled step in
+  their owner's view, which reads them anew after it on any instance (§6.18); `you` is always current. Only a request
+  that simulates counts against a ceiling over every caller, before anything is read: `LITE_RATE_STATE_GLOBAL` with a
+  session, `LITE_RATE_STATE_PUBLIC_GLOBAL` without one (§6.18); 429 `rate_limited` above it, and either at 0 closes its
+  side of the route.
   A curve trade on a coin that shares fees and has never released rewards is simulated once rewards queued in the
   latest ledger are releasable (at most 12 s): the trade releases them too, and its footprint has the holder entries
   that release writes.
@@ -1870,6 +1871,8 @@ GET /v1/launches/:token/state, in its handler, before anything is read:
   refuseIfClosed(owner ? "state" : "state_public")                             // its ceiling at 0: 429 rate_limited
   once, only when the request simulates:
   takeRates(bucketsFor([owner ? "state" : "state_public"], { ip, address }))   // its ceiling; 429 rate_limited
+  then, for an owner's view only:
+  ownSettledAt(token, address)              // one indexed lite.tx_log read; reads kept from before it aren't used
 ```
 
 Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute, shared by every instance):
@@ -1915,36 +1918,54 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
     recorded failure is asked of the database only for a stuck launch): kept in each isolate 15 s per deployment and
     token, shared by every caller, owner's views and public views alike, so many people watching one coin cost one set
     every 15 s. Requests that arrive while they are being read share that one read (a failure goes to all of them), for
-    10 s at most: RPC's simulations have no time limit of their own, so a request after that reads anew, and what the
-    stalled read answers is kept by none. Only answers are kept: a token that isn't a launch (one simulation, then 404),
-    an RPC failure, or a stuck launch whose graduation RPC couldn't simulate is read again by the next request, so a
-    launch created a moment later reads at once. At most 500 launches, the one read longest ago dropped first. What is
-    kept is what was read: the actions open now and a takeover's `state` are worked out on each request from the time
-    it is answered.
+    10 s at most, except an owner's view for which it started too early, after the user's own step settled (how current
+    a launch's state is, below): RPC's simulations have no time limit of their own, so a request after that reads anew,
+    and what the stalled read answers is kept by none. Only answers are kept: a token that isn't a launch (one
+    simulation, then 404), an RPC failure, or a stuck launch whose graduation RPC couldn't simulate is read again by the
+    next request, so a launch created a moment later reads at once. At most 500 launches, the one read longest ago
+    dropped first. What is kept is what was read: the actions open now and a takeover's `state` are worked out on each
+    request from the time it is answered.
   - *the viewer's own* (`pending_rewards`, `creator_owed`, `balance`: 3 simulations), with the session's account or
     `?address=`: run on every request that has a viewer, never kept, starting as soon as the launch's record is read.
-- **How current a launch's state is:** `you` and the viewer's pending rewards are read on every request. The
-  launch-wide fields can be up to 15 s behind the chain, for the owner's view too, and so behind the user's own settled
-  action: a reload after it can show `creatorFees` still booked, Graduate or Claim still offered, or the old recipient
-  or takeover, beside a fresh `you`. The instance that answers `GET /v1/tx/:hash` with one of the launch's v2 steps
-  settled (success or failed, `plans.ts` `onStepSettled`) drops what it kept of that launch from before the step
-  settled, a read in flight included (answering the same step again drops nothing read since), so the reload shows the
-  step when it reaches that instance; another instance, and a change made outside the API (an admin's call, another
-  app), shows within 15 s.
+- **How current a launch's state is:** `you` and the viewer's pending rewards are read on every request. The user's
+  own settled action shows in their owner's view on the next read, whichever instance serves it, so a reload after a
+  claim, a graduation or a recipient change doesn't show `creatorFees` still booked, Graduate or Claim still offered,
+  or the old recipient or takeover:
+  - *The owner's view* (a request with a session; `lite/index.ts` `ownSettledAt`) looks up, once it is counted (a
+    request its ceiling refuses looks nothing up), the latest `updated_at` among the user's own `lite.tx_log` rows on
+    the launch that are no longer pending (success or failed; the intent's `display.generation` 2 and `display.token`,
+    as `onStepSettled` reads it), logged in the last 11 minutes: one indexed read, which `tx_log_address` (address,
+    `created_at desc`) narrows by both the address and the time (`tx_log_section` would narrow it by the address alone;
+    `backend/tests/sql/launch_state_test.sql` checks the plan on a log with statistics). The window is enough because a
+    step's transaction is valid for 10 minutes from its build, before its row is written, so an older step landed before
+    any read an isolate could still use (kept 15 s, in flight 10 s), however late its row was settled.
+  - When what the isolate kept, or is reading, started before that time or less than 5 s after it
+    (`launchpad_v2.ts` `OWN_SETTLED_MARGIN_MS`: the database times the settle, the isolate the read; NTP keeps the two
+    well under a second apart, so 5 s is ample), the request reads the launch-wide reads anew, counted as any
+    signed-in request is, and they are kept for every caller from then. A lookup that fails reads anew too, rather than
+    show reads from before the step (logged at most once a minute per isolate, never the address).
+  - The instance that answers `GET /v1/tx/:hash` with one of the launch's v2 steps settled (success or failed,
+    `plans.ts` `onStepSettled`) also drops what it kept of that launch from before the step settled, a read in flight
+    included (answering the same step again drops nothing read since), for every view it serves, public ones included.
+  - *What can still be up to 15 s behind the chain:* the launch-wide fields after another user's trade, a keeper's
+    graduation or harvest, or an admin's call or another app's, on an instance that didn't see it settle; and the
+    public view (no session, with or without `?address=`, which isn't proven, so it never looks up) of the user's own
+    action, likewise.
 - **What the state ceilings count:** a request that simulates, once, in the handler, before anything is read: one whose
   launch-wide reads are read anew (neither kept nor in flight), or one with a viewer. At most 11 simulations a counted
   request, 3 when the launch-wide reads are kept. With a session it counts against `state` (`LITE_RATE_STATE_GLOBAL`),
   without one against `state_public` (`LITE_RATE_STATE_PUBLIC_GLOBAL`); neither has a per-IP or per-account limit of its
   own (the base class has them), so everyone behind one shared IP keeps the page. A request without a viewer answered
   from what was kept, or from a read in flight, counts nothing beyond its base class; one counted while another
-  request's read settles uses that read once it is counted. Over its ceiling, or with the counter down, a request that
-  would simulate gets 429 `rate_limited` with nothing read, and only its side is refused: when `state_public` is full,
-  the public reads that simulate are refused until the UTC minute ends, while signed-in users keep `state` and public
-  views the API kept go on answering. A ceiling at 0, or one that can't be read, closes its side of the route
-  (`ratelimit.ts` `refuseIfClosed`): every request on that side, a view the API kept included, gets 429 before anything
-  is read. The phone sends its session whenever it holds one, so nearly every read it makes counts against `state`, My
-  Launchpad's (one per v2 coin held or created, each time it opens or is pulled down) included. The ceilings bound the
-  RPC's work; when use outgrows `state`, `LITE_RATE_STATE_GLOBAL` is the setting to raise.
+  request's read settles uses that read once it is counted, unless it started too early for an owner's view (how current
+  a launch's state is). Over its ceiling, or with the counter down, a request that would simulate gets 429
+  `rate_limited` with nothing read, the owner's settled-step lookup included, and only its side is refused: when
+  `state_public` is full, the public reads that simulate are refused until the UTC minute ends, while signed-in users
+  keep `state` and public views the API kept go on answering. A ceiling at 0, or one that can't be read, closes its side
+  of the route (`ratelimit.ts` `refuseIfClosed`): every request on that side, a view the API kept included, gets 429
+  before anything is read. The phone sends its session whenever it holds one, so nearly every read it makes counts
+  against `state`, My Launchpad's (one per v2 coin held or created, each time it opens or is pulled down) included. The
+  ceilings bound the RPC's work; when use outgrows `state`, `LITE_RATE_STATE_GLOBAL` is the setting to raise.
 
 Handlers of viewer routes call `viewer(req)` and build the public view from on-chain and indexed data only
 (§6.4, §6.5, §6.9, §6.10). The public view answers every valid G… alike, member or not, so it reveals nothing about
@@ -2879,9 +2900,10 @@ terms are read; there is no blocker; no upload is running.
 | C claim | "Claim Creator Fees" (key) / "Claim Fees" (key) | "Claimable", "To" (bound) | reload, refresh My Launchpad |
 | CA claim all | "Claim All Fees" (key) / "Claim All" (key) | one row per coin, "Creator · %@" | same |
 
-A reload after settle reads the launch's state again: `you` is current, but its launch-wide fields (the phase and
-actions, `creatorFees`, the recipient) can be up to 15 s behind the settled step when another API instance serves the
-read (§6.18, how current a launch's state is). The page reads it again every 20 s while open, which shows the step.
+A reload after settle reads the launch's state again with the session: `you` is current, and so are its launch-wide
+fields (the phase and actions, `creatorFees`, the recipient), since the API reads them anew for an owner whose own step
+settled after what it kept, whichever instance serves the read (§6.18, how current a launch's state is). The page
+reads it again every 20 s while open, which also brings in other users' trades and keepers' calls.
 
 ### 8.11 Moments tab
 

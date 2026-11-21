@@ -23,7 +23,7 @@ import { Account, Contract, Keypair, rpc, scValToNative, xdr } from "@stellar/st
 import type { ContractErrorCode, PlanView, XlmPosition } from "./contract.ts";
 import { env } from "./env.ts";
 import { baseReserve, feeCeiling, positionOf } from "./fees.ts";
-import { ApiError, bad, notFound } from "./http.ts";
+import { ApiError, bad, errorText, notFound } from "./http.ts";
 import { checkLaunchUri, launchName, launchSymbol } from "./launch_metadata.ts";
 import { ratio } from "./launchpad.ts";
 import { DeploymentV2, LAUNCH_DURATION_KEYS, VenueKindV2 } from "./deployments/index.ts";
@@ -558,11 +558,13 @@ export interface LaunchpadV2Economics {
 
 let cachedEconomics: { key: string; at: number; value: LaunchpadV2Economics } | null = null;
 
-/** Drops the isolate's reads (tests): the economics block, and launches' launch-wide reads, kept and in flight. */
+/** Drops the isolate's reads (tests): the economics block, and launches' launch-wide reads, kept and in flight; and
+ *  when the owner's settled-step lookup last failed, so its next failure is logged. */
 export function forgetLaunchV2Reads(): void {
   cachedEconomics = null;
   launchReads.clear();
   launchReadsInFlight.clear();
+  ownSettledWarnedAt = -Infinity;
 }
 
 /** Whether a venue is one this deployment offers: Aquarius only where it is enabled (O7). */
@@ -896,21 +898,69 @@ export const LAUNCH_READS_IN_FLIGHT_MS = 10_000;
 /** The launch-wide reads answered, by deployment and token, each with the time it was read, oldest read first. */
 const launchReads = new Map<string, { at: number; reads: LaunchReads }>();
 /** The launch-wide reads being read now, by deployment and token, each with the time it started: shared by every
- *  request that arrives within LAUNCH_READS_IN_FLIGHT_MS, and removed when the read settles. */
+ *  request that arrives within LAUNCH_READS_IN_FLIGHT_MS, except an owner's view for which it started too early (before
+ *  the viewer's own latest step on the launch settled, or less than OWN_SETTLED_MARGIN_MS after: launchReadsHeld), and
+ *  removed when the read settles. */
 const launchReadsInFlight = new Map<string, LaunchReadsHeld & { since: number }>();
 
 /** The launch-wide reads a request can have without reading them: an answer read less than LAUNCH_READS_TTL_MS before
  *  `now` (never one read after it: a clock behind the read), or a read in flight that started less than
- *  LAUNCH_READS_IN_FLIGHT_MS before. Null: this request reads them. */
-function launchReadsHeld(key: string, now: number): LaunchReadsHeld | null {
+ *  LAUNCH_READS_IN_FLIGHT_MS before; either only when it started at `notBefore` (ms) or later (an owner's view after
+ *  its own step settled: ownReadsNotBefore). Null: this request reads them. */
+function launchReadsHeld(key: string, now: number, notBefore = -Infinity): LaunchReadsHeld | null {
   const hit = launchReads.get(key);
-  if (hit && now - hit.at < LAUNCH_READS_TTL_MS && now >= hit.at) return { launch: Promise.resolve(hit.reads.launch), reads: Promise.resolve(hit.reads) };
+  if (hit && now - hit.at < LAUNCH_READS_TTL_MS && now >= hit.at && hit.at >= notBefore) {
+    return { launch: Promise.resolve(hit.reads.launch), reads: Promise.resolve(hit.reads) };
+  }
   const running = launchReadsInFlight.get(key);
-  return running && now - running.since < LAUNCH_READS_IN_FLIGHT_MS ? running : null;
+  return running && now - running.since < LAUNCH_READS_IN_FLIGHT_MS && running.since >= notBefore ? running : null;
+}
+
+/** How long after the viewer's own latest step on a launch settled a read of its launch-wide reads must have started
+ *  for that viewer's owner's view to use it (launchStateV2, LaunchStateOptions.ownSettledAt); a read that started
+ *  earlier, or before the step settled, is read anew. The settle is timed by the database's clock (lite.tx_log's
+ *  updated_at) and a read by this isolate's, so the margin is there for the two clocks differing: NTP keeps them well
+ *  under a second apart, and 5 s is ample. What it costs: the owner's own requests read anew until a read that started
+ *  at least 5 s after their step settled is kept, a few more reads in the seconds after each of the user's steps. A
+ *  read started in those 5 s isn't reused by the owner's later requests, so one that an RPC node a moment behind
+ *  answered from before the step isn't shown to them again; the request that started it still shows it, and every
+ *  other view may use it for its 15 s. */
+export const OWN_SETTLED_MARGIN_MS = 5_000;
+
+/** When the owner's settled-step lookup last failed and was logged, in ms (ownReadsNotBefore). */
+let ownSettledWarnedAt = -Infinity;
+
+/** The earliest time (ms) a read of the launch-wide reads may have started for an owner's view to use it:
+ *  OWN_SETTLED_MARGIN_MS after the viewer's own latest step on the launch settled; -Infinity when none of its recent
+ *  steps on the launch has settled (any read will do); Infinity when the database can't say (none will: the request
+ *  reads them anew rather than show reads from before the step), logged at most once a minute per isolate with the
+ *  error's SQLSTATE and message, URLs stripped and any account replaced before the message is cut, never the viewer's
+ *  address or any part of it. */
+async function ownReadsNotBefore(ownSettledAt: () => Promise<number | null>): Promise<number> {
+  try {
+    const at = await ownSettledAt();
+    return at === null ? -Infinity : at + OWN_SETTLED_MARGIN_MS;
+  } catch (err) {
+    const now = Date.now();
+    if (now - ownSettledWarnedAt >= 60_000) {
+      ownSettledWarnedAt = now;
+      const code = (err as { code?: unknown })?.code;
+      // Accounts are replaced in all errorText reads (its first 4,000 characters) before the text is cut to 200, so the
+      // cut can't leave the start of one that a replacement after it would no longer match; the start of one that the
+      // 4,000-character read itself ends inside (a G and base32 letters running to the end) is replaced as well.
+      const message = errorText(err, 4_000).replace(/G[A-Z2-7]{55}|G[A-Z2-7]{1,54}$/g, "G…").slice(0, 200);
+      console.warn(
+        `own settled steps unavailable (${typeof code === "string" ? code : "no code"}: ${message}); owner's views of a v2 launch read its launch-wide reads anew until the database answers`,
+      );
+    }
+    return Infinity;
+  }
 }
 
 /** Reads a launch's launch-wide reads (get_launch, then the rest at once), in flight from `now` until it settles, in
- *  place of a read in flight that has outlived LAUNCH_READS_IN_FLIGHT_MS. When it settles, an answer is kept from `now`
+ *  place of a read in flight that has outlived LAUNCH_READS_IN_FLIGHT_MS, or of one that started too early for an
+ *  owner's view (before the viewer's own latest step settled, or less than OWN_SETTLED_MARGIN_MS after), which then
+ *  answers only the requests already waiting on it. When it settles, an answer is kept from `now`
  *  (the most recent read last, at most LAUNCH_READS_MAX, the one read longest ago dropped first), unless it is no longer
  *  the read in flight (forgetLaunchReads dropped it, or a later read took its place) or RPC couldn't say what a stuck
  *  launch's graduation fails with; a refusal or an RPC failure goes to the requests waiting on it and is kept by none. */
@@ -954,9 +1004,10 @@ function readLaunchReads(
 /** Drops what this isolate keeps of `token`'s launch-wide reads from `before` (ms) or earlier, kept and in flight (a
  *  read in flight then keeps nothing when it settles), so the next request reads the launch anew; a read started after
  *  `before` stays. The API calls it when it sees one of the launch's v2 steps settle, `before` the time it settled
- *  (lite/index.ts), so the read the phone makes after its own settled action shows what the action did, when it
- *  reaches this isolate, and answering the same settled step again drops nothing read since. Another isolate keeps its
- *  own reads for the rest of their 15 s. */
+ *  (lite/index.ts), so every view this isolate serves next, public ones included, shows what the step did, and
+ *  answering the same settled step again drops nothing read since. Another isolate keeps its own reads for the rest of
+ *  their 15 s: the owner's view of the user who took the step doesn't use them there either (launchStateV2,
+ *  LaunchStateOptions.ownSettledAt), every other view may. */
 export function forgetLaunchReads(token: string, before = Infinity): void {
   const suffix = `|${token}`;
   for (const [key, hit] of launchReads) if (key.endsWith(suffix) && hit.at <= before) launchReads.delete(key);
@@ -1016,8 +1067,16 @@ export interface LaunchStateOptions {
   failure?: () => Promise<{ origin: number; code: number } | null>;
   /** Counts the request against its ceiling over every caller (lite/index.ts: takeRates). Called at most once, before
    *  anything is read, and only when the request simulates: when the launch-wide reads are neither kept nor in flight,
-   *  or when it has a viewer. What it throws (429 rate_limited) ends the request with nothing read. */
+   *  or when it has a viewer. What it throws (429 rate_limited) ends the request with nothing read, the owner's
+   *  settled-step lookup (ownSettledAt) included: that is asked only once the request is counted. */
   count?: () => Promise<void>;
+  /** When the viewer's own latest step on this launch settled, in ms, among its recent steps; null when none of them
+   *  has settled (a database read: the owner's view, lite/index.ts; the public view has none, since its ?address=
+   *  proves nothing). Asked once by a request with a viewer, once it is counted (a request its count refuses asks
+   *  nothing): launch-wide reads kept or in flight that started before that time, or less than OWN_SETTLED_MARGIN_MS
+   *  after it, aren't used, and the request reads them anew (they are then kept for every caller). When it throws, the
+   *  request reads them anew too (logged at most once a minute, never the address). */
+  ownSettledAt?: () => Promise<number | null>;
   /** The clock, in ms (tests). */
   now?: number;
 }
@@ -1030,14 +1089,19 @@ export interface LaunchStateOptions {
  *  recorded failure, asked only for a stuck launch) are kept in this isolate LAUNCH_READS_TTL_MS per deployment and
  *  token, shared by every caller, owner's views and public views alike, so many people watching one launch cost one set
  *  every 15 s. So the launch-wide fields (the status and its actions, the recipient, a takeover, the booked creator
- *  fees, the rewards queued) can be up to 15 s behind the chain, a viewer's own settled action included, unless that
- *  action's settling reached this isolate (forgetLaunchReads); `you` and the viewer's pending rewards are always read
- *  now. Requests that arrive while the reads are being read share that one read, for at most
- *  LAUNCH_READS_IN_FLIGHT_MS. Only answers are kept: a refusal (a token that is no launch: 404, so a launch created a
- *  moment later reads at once), an RPC failure, or a stuck launch whose graduation RPC couldn't simulate is read again
- *  by the next request. At most LAUNCH_READS_MAX launches, the one read longest ago dropped first: a burst of new tokens
- *  can push a launch out before its 15 s are up, which costs it one more read. What is kept is what was read: the
- *  actions open now and a takeover's state are worked out on each request from the time it is answered (stateOf).
+ *  fees, the rewards queued) can be up to 15 s behind the chain: other users' trades, a keeper's graduation or harvest,
+ *  an admin's call. The viewer's own settled action is not: an owner's view (opts.ownSettledAt, one indexed database
+ *  read a request) doesn't use reads that started before the viewer's own latest step on the launch settled, or less
+ *  than OWN_SETTLED_MARGIN_MS after, in any isolate: it reads them anew, and they are kept for every caller from then.
+ *  This isolate also drops what it kept from before any step of the launch it saw settle (forgetLaunchReads). A public
+ *  view, ?address= included, uses the kept reads: its address isn't proven. `you` and the viewer's pending rewards are
+ *  always read now. Requests that arrive while the reads are being read share that one read, for at most
+ *  LAUNCH_READS_IN_FLIGHT_MS, except an owner's view for which it started too early (above). Only answers are kept: a
+ *  refusal (a token that is no launch: 404, so a launch created a moment later reads at once), an RPC failure, or a
+ *  stuck launch whose graduation RPC couldn't simulate is read again by the next request. At most LAUNCH_READS_MAX
+ *  launches, the one read longest ago dropped first: a burst of new tokens can push a launch out before its 15 s are
+ *  up, which costs it one more read. What is kept is what was read: the actions open now and a takeover's state are
+ *  worked out on each request from the time it is answered (stateOf).
  *
  *  The viewer's own reads (holder rewards, owed fees and coins: 3 simulations) run on every request that has a viewer
  *  (the session's account, or ?address=), never kept, starting as soon as the launch's record is read or kept.
@@ -1046,7 +1110,10 @@ export interface LaunchStateOptions {
  *  anything is read: at most 11 simulations a counted request, 3 when the launch-wide reads are kept. A request without
  *  a viewer whose launch-wide reads are kept or in flight is answered from them and counts nothing. A counted request
  *  looks again once it is counted, so one whose count overlapped another request's read uses what that read kept or
- *  is reading (it was counted all the same). */
+ *  is reading (it was counted all the same), unless that read started too early for an owner's view (above). The
+ *  owner's settled-step lookup is asked after the count, not beside it: a request the count refuses then reads nothing
+ *  from the database but its count, and a request holds one database connection at a time, for the latency of one
+ *  indexed read. */
 export async function launchStateV2(token: string, viewer: string | null, opts: LaunchStateOptions = {}): Promise<LaunchStateV2> {
   const net = env.network;
   const { pad } = deployed(net);
@@ -1055,8 +1122,10 @@ export async function launchStateV2(token: string, viewer: string | null, opts: 
   let wide = launchReadsHeld(key, opts.now ?? Date.now());
   if (!wide || viewer) {
     await opts.count?.();
+    // Never rejects: a failed lookup reads anew.
+    const notBefore = viewer && opts.ownSettledAt ? await ownReadsNotBefore(opts.ownSettledAt) : -Infinity;
     const now = opts.now ?? Date.now();
-    wide = launchReadsHeld(key, now) ?? readLaunchReads(pad, token, key, opts.failure ?? (() => Promise.resolve(null)), now);
+    wide = launchReadsHeld(key, now, notBefore) ?? readLaunchReads(pad, token, key, opts.failure ?? (() => Promise.resolve(null)), now);
   }
   const [reads, mine] = await Promise.all([
     wide.reads,
