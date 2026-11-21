@@ -10,9 +10,10 @@ import Foundation
 ///     spendable  = max(0, balance − minBalance − sellingLiabilities)
 ///     maxSend    = max(0, spendable − fees − newReserves × baseReserve)
 ///
-/// `fees` is what the phone keeps back for the plan's steps (`LiteStore.feeKeepBack`), at least what the server counts
-/// before anyone signs (plans.ts `assertPlanAffordable`): on testnet twice each transaction's estimate, with ceilings
-/// each step at its kind's ceiling (`LiteStore.maxAmount`).
+/// `fees` is what the phone keeps back for the plan's steps (`LiteStore.feeKeepBack`, `LiteStore.maxAmount`): on
+/// testnet twice each transaction's estimate, with ceilings each step at its kind's ceiling. With ceilings that is at
+/// least what the server counts before anyone signs (plans.ts `assertPlanAffordable`); on testnet the server counts a
+/// step built with the plan at its own fee, which may be more, and then refuses before anything is signed.
 public struct XLMReserve: Equatable, Sendable {
     public let balance: Int64
     /// The ledger's base reserve (0.5 XLM today): from the ledger header in the account view, or pinned

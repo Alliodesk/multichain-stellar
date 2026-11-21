@@ -723,8 +723,8 @@ public struct PlanRunner: Sendable {
 
     /// Whether a step reviewed as a Soroswap or Aquarius swap may go out as a classic one: only as the starter swap
     /// DyorHQ pays (its transaction's fee 0), which may take the quote's SDEX route, in a plan the phone bound as a
-    /// starter (`PlanBindings.starterMinimums`) for a step the server said DyorHQ pays as one. It is then held to the
-    /// picked route's minimum, the one the review showed for it.
+    /// starter (`PlanBindings.starterMinimums`) for a step the server said DyorHQ pays as one. Built during the run, it
+    /// is then held to the picked route's minimum; the review shows the starter's lesser figure, at or below it.
     static func starterFallback(reviewed: PlanStep, built: FeeClass, payer: StellarFeePayer, bindings: PlanBindings) -> Bool {
         guard built == .classic, payer == .dyorHQ(.starterSwap), bindings.starterMinimums != nil else { return false }
         guard reviewed.feePayer == "sponsor", reviewed.sponsorReason == StellarSponsorReason.starterSwap.rawValue else { return false }

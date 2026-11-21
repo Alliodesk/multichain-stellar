@@ -367,8 +367,10 @@ public final class LiteStore {
     /// `maxAmount(asset:stepKind:newReserves:)` for an action that signs `transactions` transactions of that kind (a
     /// dispersal's batches), each keeping its own fee, and an Enable step for each new reserve (a trustline the action
     /// adds first). What it keeps back is `feeKeepBack(stepKinds:)` for those transactions, with the reserves: the same
-    /// figure the review's not-enough-XLM check counts, and at least what the server counts before anyone signs
-    /// (plans.ts `assertPlanAffordable`).
+    /// figure the review's not-enough-XLM check counts. With fee ceilings it is at least what the server counts before
+    /// anyone signs (plans.ts `assertPlanAffordable`). On testnet the server counts a later step at the same twice its
+    /// estimate, but a step built with the plan at its own fee, which nothing caps: it may count more, and then refuses
+    /// the amount (`not_enough_xlm_for_fee`) before anything is signed.
     public func maxAmount(asset: String, stepKind: String, newReserves: Int = 0, transactions: Int) -> Int64 {
         guard isXLM(asset) else { return balance(asset) }
         guard let position = account?.xlm ?? holdings?.xlm, let reserve = XLMReserve(position) else { return 0 }

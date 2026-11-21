@@ -770,7 +770,7 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertEqual(notStarter.error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.notThisAction))
         // Through the SDEX, the path payment is the swap.
         var sdex = soroswap
-        sdex.classes = [.classic, .restore]
+        sdex.classes = [.classic]
         sdex.ops = [.changeTrust, .pathPaymentStrictSend]
         let through = try await run(reviewed: TestPlan.step("s1", "Swap", stepKind: "swap_sdex", maxFee: "20000"), built: userPaid, bindings: sdex)
         XCTAssertNil(through.error)
