@@ -117,10 +117,35 @@ struct StellarSwapReview: Identifiable {
     let id = UUID()
     let quote: SwapQuote
     let route: StellarSwapRoute
+    /// Every route of the quote the phone would sign, the best first (`StellarSwapModel.routes`).
+    var routes: [StellarSwapRoute] = []
     let sell: StellarSwapToken
     let buy: StellarSwapToken
     let amountIn: Int64
     let slippageBps: Int
+
+    /// The venue the review's Venue, Route and You receive rows name, and its route from the quote. It is the reviewed
+    /// route, unless the plan's swap step, once built, calls another venue: a mainnet starter swap whose own fee-bump
+    /// doesn't fit DyorHQ's cap goes out as the quote's Stellar DEX route (DESIGN-stellar-native §2.4). Then it is
+    /// that venue, read from the transaction itself (`PlanRunner.feeClass`), never from the server's label, with its
+    /// route from the same quote, or none when the quote has none for it.
+    func shown(built plan: PlanView?, pinned: PinnedContracts) -> (venue: String, route: StellarSwapRoute?) {
+        guard let step = plan?.steps.last(where: { $0.stepKind?.hasPrefix("swap_") == true }),
+              let venue = PlanRunner.feeClass(of: step, pinned: pinned).flatMap(Self.venue(of:)),
+              venue != route.venue.lowercased() else { return (route.venue, route) }
+        return (venue, routes.first { $0.venue.lowercased() == venue })
+    }
+
+    /// The venue whose code a swap's transaction runs, by its class: a path payment on the Stellar DEX, a call to
+    /// Soroswap's or Aquarius's router.
+    static func venue(of feeClass: FeeClass) -> String? {
+        switch feeClass {
+        case .classic: "sdex"
+        case .swap: "soroswap"
+        case .aquarius: "aquarius"
+        default: nil
+        }
+    }
 }
 
 /// Stellar's spot swaps: the Stellar DEX, Soroswap and Aquarius quote at once, and the route that brings the most is the
@@ -477,7 +502,7 @@ final class StellarSwapModel {
     /// or while the amount can't be swapped).
     var review: StellarSwapReview? {
         guard let quote = currentResult, let route = shownRoute, !insufficient, curveToken == nil else { return nil }
-        return StellarSwapReview(quote: quote, route: route, sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
+        return StellarSwapReview(quote: quote, route: route, routes: routes, sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
     }
 
     /// The plan for `review`, through the venue it shows: the store binds the quote's amount as the spend and that route's

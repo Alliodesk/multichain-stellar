@@ -8,8 +8,8 @@ import StellarKit
 import SwiftUI
 
 /// Spot swaps on Stellar, laid out as Monad's Swap under the Earn tab's Swap | Earn switch: what you pay and receive,
-/// the flip between them, the action, every venue's quote with the best preselected (the person can pick another), and
-/// Swap History. It opens the pair a Swap entry asked for (`Router.openStellarSwap`): Home's search and add-funds card, a
+/// the flip between them, the action, the best price across the venues ("via" the one it goes through, with no venue to
+/// pick), and Swap History. It opens the pair a Swap entry asked for (`Router.openStellarSwap`): Home's search and add-funds card, a
 /// token page, a graduated coin's Swap, the side menu's Spot. The review builds the venue on screen, and binds the
 /// minimum the quotes footer shows.
 struct StellarSwapView: View {
@@ -331,7 +331,7 @@ struct StellarSwapView: View {
     }
 
     private func confirmation(_ review: StellarSwapReview) -> some View {
-        StellarSwapConfirmation(review: review, build: { try await model.plan(for: review) }, pathText: model.pathText(review.route),
+        StellarSwapConfirmation(review: review, build: { try await model.plan(for: review) }, pathText: { model.pathText($0) },
                                 onDone: { model.amountText = "" }, onCompleted: {
                                     // Swap History reads again, and a coin's price follows the pool the swap just moved. The
                                     // store reads the balances again itself (`LiteStore.run`).
@@ -364,22 +364,30 @@ extension StellarSwapReview {
 /// Monad's rows in Monad's order (§8.6.1): You pay, You receive, Minimum received, Venue, Route, Slippage. What the
 /// account pays and the least it receives are the plan's own rows (`StellarConfirmationSheet`'s `receives`), checked
 /// against the review before anything is signed; any asset the swap enables and who pays the network fee (DyorHQ, as
-/// the phone read it from the transaction) come from the plan too.
+/// the phone read it from the transaction) come from the plan too. Venue, Route and You receive follow the plan once
+/// it is built: a starter swap that goes out through the quote's Stellar DEX route names that route
+/// (`StellarSwapReview.shown`).
 private struct StellarSwapConfirmation: View {
     let review: StellarSwapReview
     let build: () async throws -> PreparedAction
-    /// The route's assets by code ("XLM → USDC").
-    let pathText: String
+    /// A route's assets by code ("XLM → USDC").
+    let pathText: (StellarSwapRoute) -> String
     let onDone: () -> Void
     let onCompleted: () -> Void
+    /// The plan, once built.
+    @State private var built: PlanView?
 
     var body: some View {
-        let route = review.route
-        StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap", build: build, onDone: onDone, onCompleted: { _ in onCompleted() },
-                                 receives: StellarFormat.amount(route.amountOut, code: review.buy.code, decimals: review.buy.decimals),
+        let shown = review.shown(built: built, pinned: LiteGate.pinned)
+        StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap", build: { @MainActor in
+                                     let action = try await build()
+                                     built = action.plan
+                                     return action
+                                 }, onDone: onDone, onCompleted: { _ in onCompleted() },
+                                 receives: shown.route.map { StellarFormat.amount($0.amountOut, code: review.buy.code, decimals: review.buy.decimals) } ?? "—",
                                  named: review.named) {
-            DetailRow("Venue", verbatim: StellarSwapRoute.name(route.venue))
-            DetailRow("Route", verbatim: pathText)
+            DetailRow("Venue", verbatim: StellarSwapRoute.name(shown.venue))
+            DetailRow("Route", verbatim: shown.route.map(pathText) ?? "—")
             DetailRow("Slippage", NumberStyle.basisPoints(review.slippageBps))
         }
     }
