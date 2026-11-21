@@ -1114,10 +1114,13 @@ statement, parameters or detail (only its message, which can quote the one value
 **Resets.**
 - The "ledger went backwards" wipe runs on testnet only.
 - The new-deployment wipe needs testnet, or `LITE_INDEXER_ALLOW_RESET=1`.
-- Both truncate every indexed table: launches, launch_trades, moments, moment_collects, pool_swaps, creator_claims,
-  token_events, token_balances, watch_contracts, watch_groups, moment_editions. Each truncate is guarded with
-  `to_regclass`.
-- Metadata and reference tables are kept.
+- The ledger-went-backwards wipe truncates `INDEXED_TABLES` (`lite-indexer/jobs/reset.ts`: launches, launch_trades,
+  pool_swaps, creator_claims, token_events, token_balances, watch_contracts, watch_groups, indexer_cursors), then
+  `V2_INDEXED_TABLES` (`v2_events.ts`), each truncate guarded with `to_regclass`.
+- The new-deployment wipe deletes v1's launches (generation 1, with what hangs off them) and the watch groups left
+  without a contract; v2's rows stay. Before migration 20261015000012 it truncates `INDEXED_TABLES`.
+- These are the only tables `lite_api` may truncate (§6.15, migration 20261121000021).
+- Metadata and reference tables are kept, and so are the Moments tables, which nothing indexes any more.
 
 ### 6.2 `GET /v1/config` (public; WP-02)
 
@@ -1715,7 +1718,11 @@ Numeric pairs are testnet / mainnet. `networkByName` throws on any name other th
 ### 6.15 Migrations
 
 Each migration repeats the RLS-and-policy loop of 20261013000004 for new tables, revokes `PUBLIC` execute on new
-functions and grants `lite_api`. Storage changes are guarded with `to_regclass('storage.objects')`.
+functions and grants `lite_api`. Since 20261121000021, default privileges give `lite_api` SELECT, INSERT and UPDATE on a
+new lite table and never DELETE or TRUNCATE: a migration grants DELETE on a table the code will delete from, and
+TRUNCATE and DELETE on one added to a reset list, and adds the table to `lite_api_privileges_test.sql`'s lists, which
+name what `lite_api` holds after every migration (`lite_api_grants.test.ts` fails otherwise). Storage changes are
+guarded with `to_regclass('storage.objects')`.
 
 | File | Owner | Contents |
 |---|---|---|
@@ -1733,6 +1740,7 @@ functions and grants `lite_api`. Storage changes are guarded with `to_regclass('
 | `20261121000018_lite_media_verify.sql` | — | Uploads checked against their ticket (§6.9): `lite.media_uploads` gains `status` (`issued` by default, `verified`, `rejected` or `missing`), `actual_bytes` (the stored size, never negative), `checked_at` and `deleted_at`, an index on `day` and a partial index for the media job's two queues (`status`, then never checked first, newest first, then checked longest ago). `lite.reserve_media_upload` takes the bucket's daily limits too (8 arguments: tickets and bytes over every address), counts the stored bytes when they are more than declared, and reserves one ticket at a time across the bucket; migration 09's 6-argument signature stays, with its parameter names, as a call of it with the default limits (1000, 2 GiB), so earlier functions keep working. lite-media's bucket settings are applied again (public, 26214400 bytes, the six upload types and JSON), guarded for plain Postgres, and only for that bucket. `lite_api` grants, `PUBLIC` execute revoked. Applied before the functions that read the new columns. |
 | `20261121000019_lite_indexer_calls.sql` | — | Signed indexer calls answered once (§6.1): `lite.indexer_calls` (`at` bigint primary key, the unix second a call was signed for, above 0; `received_at`), an index on `received_at`. The indexer records each call's moment before it runs a job and refuses a moment recorded already; it deletes moments older than a day. `lite_api` grants (DELETE included, for that cleanup), closed to `PUBLIC`, `anon` and `authenticated`, the RLS loop. Purely additive: until it is applied, the indexer accepts a signed call on its two-minute window alone. |
 | `20261121000020_lite_net_grants.sql` | — | pg_net kept to the roles that queue requests: `PUBLIC`, `anon`, `authenticated` and `lite_api` lose their privileges on schema `net`, its tables, views and sequences, and its functions, one object at a time; the applying role, `service_role` and `supabase_functions_admin` keep `net.http_post`, and the file raises (changing nothing) if any of them would lose it. A privilege granted by another role (the extension's owner) stays and is named in a warning with its grantor; `hosted-deploy.sh verify` lists what each role can still reach. Skipped where schema `net` doesn't exist. Applied by `hosted-deploy.sh cron` right after 0002, never in the migrate step. 0002 schedules the indexer's signed call (the moment and its HMAC under the Vault secret `lite_cron_secret`, never the secret) and raises without pgcrypto's `extensions.hmac`. |
+| `20261121000021_lite_api_least_privilege.sql` | — | `lite_api` keeps TRUNCATE only on the tables a reset clears (`INDEXED_TABLES` and `V2_INDEXED_TABLES`, 20) and DELETE only on those and on the 12 tables something running as `lite_api` deletes from: `job_runs`, `ref_candles`, `earn_snapshots`, `ttl_checks`, `media_uploads`, `auth_refresh`, `auth_nonces`, `plans`, `swap_quotes`, `keeper_skip` (the testnet-qa e2e), `rate_counts` (`lite.take_rates`, which runs as its caller) and `indexer_calls`. The other 20 tables, Moments, bridge, `tx_log`, `testers`, `invites`, `sponsorships` among them, keep SELECT, INSERT and UPDATE only. Every role's default privileges in schema `lite` stop giving DELETE and TRUNCATE (one the applying role may not change is named in a warning). A table grant another role made stays, since only that role can revoke it, and is named in a warning with its grantor. `lite.candles` sets `search_path = lite, pg_temp`. Indexes `auth_nonces (address)`, `plans (expires_at)`, `swap_quotes (expires_at)` and `tx_log (plan_id)` where it is set, for the hourly housekeeping and a new challenge's cleanup. The functions deployed before it delete only from tables that keep DELETE, so it is applied before them. Applied again after a later migration that grants `lite_api` DELETE or TRUNCATE, it takes that grant back, so that migration is applied again after it. Checked by `lite_api_privileges_test.sql` and `lite_api_grants.test.ts`. |
 
 Hosted order (owner, O-2): 20261011000001, 0004, 0003, 0002 (the cron, last), then 0005 to 0012 in order, before the
 cron is switched on. 0013 comes with M4.

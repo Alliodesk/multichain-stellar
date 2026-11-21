@@ -269,7 +269,9 @@ minutes of that moment; any other request gets 403. Each run does five things:
 
 All client traffic goes through `lite`. Tables have RLS enabled with **no** policies for `anon` or `authenticated`,
 so PostgREST exposes nothing; the functions connect as `lite_api` (`LITE_DB_URL`), which has one policy per table and
-no access outside `lite`. Public data (launch lists) is still served only by the API.
+no access outside `lite`. Inside `lite` it may truncate only the tables a testnet reset clears and delete only from the
+tables the code deletes from; a table added later gets neither unless its migration grants it (migration
+20261121000021). Public data (launch lists) is still served only by the API.
 
 A database off this machine is reached over TLS only. The functions refuse to start on a `LITE_DB_URL` that turns TLS
 off for one (sslmode or ssl `disable`, `allow`, `prefer` or `false`), and their pool asks for TLS whatever the URL says:

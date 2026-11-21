@@ -2,7 +2,8 @@
 -- challenge's cleanup (_shared/auth.ts createChallenge; §6.18): each statement deletes only rows past their retention
 -- and keeps every row something can still read. The statements are the job's and createChallenge's as they send them
 -- (backend/tests/unit/housekeeping.test.ts checks that this file runs them), each parameter written as its value, run
--- as lite_api with the grants it holds. One transaction, rolled back; now() is the transaction's start throughout.
+-- as lite_api with the grants it holds; the indexes they find their rows by exist. One transaction, rolled back; now()
+-- is the transaction's start throughout.
 begin;
 
 -- 1. Sign-in challenges: used ones and expired ones go, at most 1000 a delete; unused ones before their expiry stay.
@@ -184,6 +185,28 @@ begin
   end if;
   execute 'reset role';
   raise notice 'ok: upload tickets go a week after they were issued, once settled for good';
+end $$;
+
+-- 7. The indexes the sweeps and the cleanup find their rows by (migration 20261121000021): challenges by address, plans
+--    and swap quotes by expiry, transactions by plan (a plan's pending check, and the `on delete set null` a deleted
+--    plan sets off); upload tickets by day, from migration 20261121000018.
+do $$
+declare
+  want constant text[][] := array[
+    array['auth_nonces_address', 'CREATE INDEX auth_nonces_address ON lite.auth_nonces USING btree (address)'],
+    array['plans_expiry', 'CREATE INDEX plans_expiry ON lite.plans USING btree (expires_at)'],
+    array['swap_quotes_expiry', 'CREATE INDEX swap_quotes_expiry ON lite.swap_quotes USING btree (expires_at)'],
+    array['tx_log_plan', 'CREATE INDEX tx_log_plan ON lite.tx_log USING btree (plan_id) WHERE (plan_id IS NOT NULL)'],
+    array['media_uploads_bucket_day', 'CREATE INDEX media_uploads_bucket_day ON lite.media_uploads USING btree (day)']];
+  got text;
+begin
+  for i in 1 .. array_length(want, 1) loop
+    select indexdef into got from pg_indexes where schemaname = 'lite' and indexname = want[i][1];
+    if got is distinct from want[i][2] then
+      raise exception 'index %: %, expected %', want[i][1], coalesce(got, 'missing'), want[i][2];
+    end if;
+  end loop;
+  raise notice 'ok: the sweeps and the cleanup have their indexes';
 end $$;
 
 rollback;
