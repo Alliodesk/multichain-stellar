@@ -518,11 +518,18 @@ struct StellarDisperseView: View {
                         startReview()
                     }
                     // A dispersal pays at least `minimum` (the server's `disperseMin`): Review waits until the list does.
+                    // One recipient, as a run that stopped can leave, is paid with Send.
                     if model.list.count < model.list.minimum, model.list.minimum > 1 {
-                        Text("Add at least \(model.list.minimum) recipients", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, under Review while the list has fewer recipients than a dispersal pays. The value is that least number (2)")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+                        Group {
+                            if model.list.count == 1, model.list.minimum == 2 {
+                                Text("Add another recipient, or pay this one with Send", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, under Review while the list has one recipient: a dispersal pays at least two, so one is paid with Send, the app's own action of that name")
+                            } else {
+                                Text("Add at least \(model.list.minimum) recipients", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, under Review while the list has fewer recipients than a dispersal pays. The value is that least number (2)")
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     }
                 }
             }
