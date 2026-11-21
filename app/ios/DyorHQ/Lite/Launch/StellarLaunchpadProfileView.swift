@@ -1338,7 +1338,7 @@ extension StellarXLMShortage {
 /// network is never sent again. Each claim is its own transaction and its own run, so the key provider asks once per
 /// claim (Face ID or the passcode, or the passkey), and the sheet says so above Claim All.
 @MainActor
-private struct StellarClaimAllSheet: View {
+struct StellarClaimAllSheet: View {
     let account: String
     /// The creator fees each claim paid, as it settles (nil for holder rewards).
     let onClaimed: (StellarLaunchClaim.Fee?) -> Void

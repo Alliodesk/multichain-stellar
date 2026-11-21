@@ -876,7 +876,7 @@ final class StellarLaunchBoardTests: XCTestCase {
         XCTAssertFalse(model.running)
 
         let text = try source("StellarLaunchpadProfileView.swift")
-        let sheet = try XCTUnwrap(text.range(of: "private struct StellarClaimAllSheet: View {")).lowerBound
+        let sheet = try XCTUnwrap(text.range(of: "struct StellarClaimAllSheet: View {")).lowerBound
         let body = String(text[sheet...])
         XCTAssertTrue(body.contains(".task { await model.prepare() }"), "on open: the plans, built")
         XCTAssertTrue(body.contains(".task { await readAccount() }"), "and the account, read")

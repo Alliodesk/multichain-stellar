@@ -1,6 +1,7 @@
-// Every action reviews before it signs (docs/DESIGN-stellar-native.md §2.5): each screen that starts one opens the review
+// Every action reviews before it signs (docs/DESIGN-stellar-native.md §2.4): each screen that starts one opens the review
 // sheet (`StellarConfirmationSheet`, or Claim All's own), which builds the plan and reads the account, and signs and
-// sends nothing until its Confirm. Face ID, the passcode or the passkey is asked then, once per action.
+// sends nothing until its Confirm. Face ID, the passcode or the passkey is asked then, once per action (Claim All: once
+// per claim).
 @testable import DyorHQ
 import DyorKit
 import DyorLite
@@ -51,7 +52,7 @@ final class StellarReviewConfirmTests: XCTestCase {
             let text = try lite(screen.path)
             XCTAssertEqual(text.components(separatedBy: "StellarConfirmationSheet(").count - 1, screen.sheets, screen.actions)
         }
-        XCTAssertTrue(try lite("Launch/StellarLaunchpadProfileView.swift").contains("private struct StellarClaimAllSheet: View {"), "Claim All's own review")
+        XCTAssertTrue(try lite("Launch/StellarLaunchpadProfileView.swift").contains("struct StellarClaimAllSheet: View {"), "Claim All's own review")
     }
 
     /// Nothing but the review runs a plan: only the review sheet's run and Claim All's (each claim's own) start one, and
@@ -73,13 +74,11 @@ final class StellarReviewConfirmTests: XCTestCase {
         XCTAssertTrue(sheet.contains(".task { await readAccount() }"))
     }
 
-    // MARK: - The sheet waits for Confirm
+    // MARK: - The sheets wait for Confirm
 
-    /// The review sheet, hosted against a Lite server: it builds the plan and reads the account, and then waits. Nothing
-    /// asks the server to build the step, nothing is signed and nothing is submitted while Confirm hasn't been tapped. A
-    /// sheet that ran on its own would ask for the step's build, and sign it, here.
-    func testTheReviewSignsAndSendsNothingBeforeConfirm() async throws {
-        let server = ReviewServer()
+    /// A signed-in account on `server`, whose key counts each time it is asked for, and the app's objects the sheets
+    /// read from their environment (nobody is signed in to these).
+    private func signedIn(_ server: ReviewServer) async throws -> (session: LiteSession, store: LiteStore, signs: Counter, app: Session) {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         server.account = address
@@ -98,35 +97,76 @@ final class StellarReviewConfirmTests: XCTestCase {
         addTeardownBlock { withExtendedLifetime(session) {} }
         await session.resumeAtLaunch()
         let store = try XCTUnwrap(session.store)
-        let signedBefore = signs.value
-        let seenBefore = server.requests.count
-
-        let to = StrKey.accountID([UInt8](repeating: 9, count: 32))
         let blank = AppConfig.current
         let config = AppConfig(privyAppID: "", privyClientID: "", rpcURLs: blank.rpcURLs, enableSocialLogins: false, enablePasskeys: false,
                                perplBuilderID: blank.perplBuilderID, launchpad: blank.launchpad, moments: blank.moments,
                                supabaseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9")), supabaseKey: "", walletExportURL: nil,
                                auroraFeeRecipient: nil)
-        let app = Session(config: config, backend: SocialSession(config: config))
+        return (session, store, signs, Session(config: config, backend: SocialSession(config: config)))
+    }
+
+    /// `view` in a window of its own above the app's, until the test ends.
+    private func host(_ view: some View) throws -> UIWindow {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first, "no window scene")
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: view)
+        window.windowLevel = .normal + 1
+        window.makeKeyAndVisible()
+        addTeardownBlock { window.isHidden = true }
+        return window
+    }
+
+    /// Waits up to `seconds` for `done`.
+    private func wait(_ seconds: TimeInterval, until done: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline, !done() { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    /// The button labelled `label` on `window`'s screen, as VoiceOver reads it: nil when there is none, or none on.
+    private func button(_ label: String, on window: UIWindow) -> NSObject? {
+        func search(_ element: NSObject, depth: Int) -> NSObject? {
+            guard depth < 60 else { return nil }
+            if element.accessibilityLabel == label, element.accessibilityTraits.contains(.button),
+               !element.accessibilityTraits.contains(.notEnabled) { return element }
+            var children: [NSObject] = (element.accessibilityElements as? [NSObject]) ?? []
+            let count = element.accessibilityElementCount()
+            if children.isEmpty, count != NSNotFound, count > 0 {
+                children = (0..<count).compactMap { element.accessibilityElement(at: $0) as? NSObject }
+            }
+            if let view = element as? UIView { children += view.subviews }
+            for child in children { if let found = search(child, depth: depth + 1) { return found } }
+            return nil
+        }
+        return search(window, depth: 0)
+    }
+
+    /// Taps the button labelled `label` once it is on: false when it never was within `seconds`.
+    private func tap(_ label: String, on window: UIWindow, within seconds: TimeInterval = 20) async throws -> Bool {
+        var found: NSObject?
+        try await wait(seconds) { found = button(label, on: window); return found != nil }
+        return found?.accessibilityActivate() ?? false
+    }
+
+    /// The review sheet, hosted against a Lite server: it builds the plan and reads the account, and then waits. Nothing
+    /// asks the server to build the step, nothing is signed and nothing is submitted while Confirm hasn't been tapped.
+    /// Then Confirm is tapped, and the run asks for the step's build: a sheet that ran on its own would have asked before.
+    func testTheReviewSignsAndSendsNothingBeforeConfirm() async throws {
+        let server = ReviewServer()
+        let (session, store, signs, app) = try await signedIn(server)
+        let signedBefore = signs.value
+        let seenBefore = server.requests.count
+        let to = StrKey.accountID([UInt8](repeating: 9, count: 32))
         let sheet = StellarConfirmationSheet(title: "Review Send", confirmTitle: "Send", build: {
             try await store.sendPlan(asset: "XLM", to: to, amount: 10_000_000, memo: nil)
         }, onDone: {}) { EmptyView() }
             .environment(\.stellarSession, session)
             .environment(app)
             .environment(Router())
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first, "no window scene")
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: sheet)
-        window.windowLevel = .normal + 1
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        let window = try host(sheet)
 
         // The review: its plan built and the account read.
-        let deadline = Date().addingTimeInterval(20)
         func asked(_ method: String, _ path: String) -> Bool { server.requests.dropFirst(seenBefore).contains { $0.method == method && $0.path == path } }
-        while Date() < deadline, !(asked("POST", "/v1/send") && asked("GET", "/v1/account")) {
-            try await Task.sleep(for: .milliseconds(100))
-        }
+        try await wait(20) { asked("POST", "/v1/send") && asked("GET", "/v1/account") }
         XCTAssertTrue(asked("POST", "/v1/send"), "the review built its plan")
         XCTAssertTrue(asked("GET", "/v1/account"), "and read the account")
         // Then it waits for Confirm, however long.
@@ -134,6 +174,61 @@ final class StellarReviewConfirmTests: XCTestCase {
         let after = server.requests.dropFirst(seenBefore).map { "\($0.method) \($0.path)" }
         XCTAssertFalse(after.contains { $0.contains("/steps/") || $0.contains("/tx/submit") }, "nothing built for signing or sent: \(after)")
         XCTAssertEqual(signs.value, signedBefore, "the key was never asked for")
+
+        // Confirm is on, and once tapped the run asks for the step: what the wait above would have seen of a sheet that
+        // ran on its own.
+        let tapped = try await tap("Send", on: window)
+        XCTAssertTrue(tapped, "Confirm came on once the plan was built and the account read")
+        try await wait(10) { server.requests.dropFirst(seenBefore).contains { $0.path.contains("/steps/") } }
+        XCTAssertTrue(server.requests.dropFirst(seenBefore).contains { $0.method == "POST" && $0.path == "/v1/plans/review-plan/steps/s1/build" },
+                      "Confirm ran the plan: \(server.requests.dropFirst(seenBefore).map(\.path))")
+    }
+
+    /// Claim All's own sheet, hosted against a Lite server as the app opens it: it builds each claim's plan and reads the
+    /// account, and then waits, asking for no step and the key never. Then Claim All is tapped, and the first claim's run
+    /// asks for its step's build.
+    func testClaimAllSendsNothingBeforeItsConfirm() async throws {
+        let server = ReviewServer()
+        let (session, store, signs, app) = try await signedIn(server)
+        let signedBefore = signs.value
+        let seenBefore = server.requests.count
+        let tokens = ["CA1", "CA2"]
+        let claims = zip(tokens, ["AAA", "BBB"]).map { token, symbol in
+            StellarLaunchClaim(kind: .creator(token: token, symbol: symbol, retired: true), amount: "1 XLM", usd: nil, current: true)
+        }
+        let suite = "review-confirm-\(UUID().uuidString)"
+        let settings = AppSettings(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let sheet = StellarClaimAllSheet(claims: claims, account: store.address, build: { claim in
+            guard case .creator(let token, _, _) = claim.kind, let action = try await store.claimPlan(tokens: [token]).first else {
+                throw LiteAPIError.decoding("the claim")
+            }
+            return action
+        }, estimate: { _ in nil }, onClaimed: { _ in }, onDone: {})
+            .environment(\.stellarSession, session)
+            .environment(app)
+            .environment(settings)
+            .environment(Router())
+        let window = try host(sheet)
+
+        // The review: both plans built and the account read.
+        func builds() -> Int { server.requests.dropFirst(seenBefore).filter { $0.method == "POST" && $0.path == "/v1/launches/build" }.count }
+        func asked(_ method: String, _ path: String) -> Bool { server.requests.dropFirst(seenBefore).contains { $0.method == method && $0.path == path } }
+        try await wait(20) { builds() == 2 && asked("GET", "/v1/account") }
+        XCTAssertEqual(builds(), 2, "each claim's plan, built for the review")
+        XCTAssertTrue(asked("GET", "/v1/account"), "and the account read")
+        // Then it waits for Claim All, however long.
+        try await Task.sleep(for: .seconds(3))
+        let after = server.requests.dropFirst(seenBefore).map { "\($0.method) \($0.path)" }
+        XCTAssertFalse(after.contains { $0.contains("/steps/") || $0.contains("/tx/submit") }, "no claim built for signing or sent: \(after)")
+        XCTAssertEqual(signs.value, signedBefore, "the key was never asked for")
+
+        // Claim All is on, and once tapped the first claim's run asks for its step.
+        let tapped = try await tap("Claim All", on: window)
+        XCTAssertTrue(tapped, "Claim All came on once the plans were built and the account read")
+        try await wait(10) { server.requests.dropFirst(seenBefore).contains { $0.path.contains("/steps/") } }
+        XCTAssertTrue(server.requests.dropFirst(seenBefore).contains { $0.method == "POST" && $0.path.hasPrefix("/v1/plans/claim-plan-") && $0.path.hasSuffix("/steps/s1/build") },
+                      "Claim All ran the first claim: \(server.requests.dropFirst(seenBefore).map(\.path))")
     }
 }
 
@@ -145,9 +240,10 @@ private final class Counter: @unchecked Sendable {
     func add() { lock.withLock { count += 1 } }
 }
 
-/// A Lite server for the review's test, on a host of its own under `.stellar-earn.test` (`EarnStub` answers those): the
-/// config, the fees, a seed account's sign-in, the account (`account`'s, from StellarKit's fixture), and a send's plan of
-/// one step not built yet. It keeps every request; anything else is a 404.
+/// A Lite server for the review's tests, on a host of its own under `.stellar-earn.test` (`EarnStub` answers those): the
+/// config, the fees, a seed account's sign-in, the account (`account`'s, from StellarKit's fixture), a send's plan and a
+/// claim's plan, each of one step not built yet. It keeps every request; anything else, a step's build included, is a
+/// 404.
 private final class ReviewServer: @unchecked Sendable {
     let host = "lite-\(UUID().uuidString.lowercased()).stellar-earn.test"
     private let lock = NSLock()
@@ -193,6 +289,13 @@ private final class ReviewServer: @unchecked Sendable {
                                        "reserveDelta": 0]
             let plan: [String: Any] = ["planId": "review-plan", "kind": "send", "expiresAt": Self.time(600), "steps": [step],
                                        "fees": ["userMax": "100", "sponsored": false, "newReserves": 0]]
+            return (200, try! JSONSerialization.data(withJSONObject: plan))
+        case ("POST", "/v1/launches/build"):
+            // A creator fee claim on the retired launchpad: one step, not built yet, a plan id of its own each time.
+            let step: [String: Any] = ["id": "s1", "label": "Claim", "status": "pending", "stepKind": "launch_claim", "maxFee": "100", "feePayer": "user",
+                                       "reserveDelta": 0]
+            let plan: [String: Any] = ["planId": "claim-plan-\(UUID().uuidString.lowercased())", "kind": "launch", "expiresAt": Self.time(600),
+                                       "steps": [step], "fees": ["userMax": "100", "sponsored": false, "newReserves": 0]]
             return (200, try! JSONSerialization.data(withJSONObject: plan))
         default:
             return (404, try! JSONSerialization.data(withJSONObject: ["error": ["code": "not_found", "message": "No such route."]]))
