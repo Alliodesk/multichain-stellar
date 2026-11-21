@@ -1,7 +1,8 @@
 // disperse (docs/DESIGN-stellar-native.md §3): what each recipient needs (the bulk check), the refusals before signing
 // (XLM under 1 XLM to a new account, a classic asset to a missing account or one without its trustline, an M… address,
-// more than the balance, more than 500 payouts), then three dispersals through the Disperse contract, each paid by the
-// user: XLM to 3 recipients (two new accounts and a contract), XLM to 120 new accounts (3 batches) and USDC to 50
+// a C… address with no contract, more than the balance, more than 500 payouts), then three dispersals through the
+// Disperse contract, each paid by the user: XLM to 3 recipients (two new accounts and USDC's token contract, a contract
+// that exists and is neither XLM's nor Disperse), XLM to 120 new accounts (3 batches) and USDC to 50
 // accounts that enabled it (one full batch of a classic asset). Each batch's events, return value, fee and declared
 // instructions are measured against the network's limits; every recipient's balance is read back; Activity lists one
 // row per batch with its recipients.
@@ -39,6 +40,10 @@ export default async function disperse(t: E2E): Promise<string> {
   const usdcAsset = new Asset(usdc.classic.split(":")[0], usdc.classic.split(":")[1]);
   const fresh = (n: number) => Array.from({ length: n }, () => Keypair.random());
   const contractAddress = () => StrKey.encodeContract(Buffer.from(crypto.getRandomValues(new Uint8Array(32))));
+  // Contracts that exist and that a dispersal may pay: for XLM, USDC's token contract; for USDC, XLM's. Never the asset's
+  // own contract or Disperse itself (recipient_lost).
+  const xlmContract = t.config.assets.find((a: any) => a.id === "XLM").contract as string;
+  const usdcContract = usdc.contract as string;
 
   /** What the plan's steps did on chain, batch by batch. */
   async function measure(statuses: any[]): Promise<Measured[]> {
@@ -128,16 +133,18 @@ export default async function disperse(t: E2E): Promise<string> {
   expectRefusal(await call("POST", "/disperse", { asset: "USDC", payouts: one(stranger.publicKey(), 100n) }), 409, "recipient_missing", "USDC to an account that doesn't exist");
   expectRefusal(await call("POST", "/disperse", { asset: "XLM", payouts: one(muxed, ONE) }), 400, "muxed_unsupported", "a payout to an M… address");
   expectRefusal(await call("POST", "/disperse/check", { asset: "XLM", recipients: [muxed] }), 400, "muxed_unsupported", "the check of an M… address");
-  expectRefusal(await call("POST", "/disperse", { asset: "USDC", payouts: one(someContract, 10n ** 15n) }), 409, "not_enough_balance", "more USDC than the account holds");
+  expectRefusal(await call("POST", "/disperse", { asset: "XLM", payouts: one(someContract, ONE) }), 409, "recipient_no_contract", "XLM to a C… address with no contract");
+  expectRefusal(await call("POST", "/disperse", { asset: "USDC", payouts: one(xlmContract, 10n ** 15n) }), 409, "not_enough_balance", "more USDC than the account holds");
   expectRefusal(await call("POST", "/disperse", { asset: "XLM", payouts: [] }), 400, "bad_payouts", "an empty list");
   expectRefusal(await call("POST", "/disperse", { asset: "XLM", payouts: Array.from({ length: 501 }, () => ({ to: someContract, amount: "1" })) }), 400, "too_many_payouts", "501 payouts");
 
-  // 3. XLM to 3: two new accounts (the first also paid a second time, under 1 XLM, once it exists) and a contract.
+  // 3. XLM to 3: two new accounts (the first also paid a second time, under 1 XLM, once it exists) and a contract that
+  // exists.
   const [a, b] = fresh(2);
   const three = [
     { to: a.publicKey(), amount: ONE },
     { to: b.publicKey(), amount: (5n * ONE) / 2n },
-    { to: someContract, amount: (3n * ONE) / 10n },
+    { to: usdcContract, amount: (3n * ONE) / 10n },
   ];
   const m3 = await run("XLM", three);
   const got3 = await balances([a.publicKey(), b.publicKey()], null);
@@ -183,5 +190,5 @@ export default async function disperse(t: E2E): Promise<string> {
     `${name}: ` + ms.map((m) => `${m.payouts} payouts, events ${m.eventsBytes} + return ${m.returnBytes} of ${EVENTS_LIMIT} bytes, fee ${xlm(m.feeCharged)} XLM (declared ${xlm(m.maxFee)}), ` +
       `${(m.instructions / 1e6).toFixed(1)}M of ${INSTRUCTIONS_LIMIT / 1e6}M instructions declared, envelope ${m.envelopeBytes} bytes`).join(" | ");
   return [line("XLM to 3 (2 new accounts, 1 contract)", m3), line("XLM to 120 new accounts", m120), line("USDC to 50 accounts with its trustline", m50)].join("\n       ") +
-    "\n       refusals before signing: too_small, recipient_missing, recipient_no_trust, muxed_unsupported, not_enough_balance, bad_payouts, too_many_payouts; Activity lists a row per batch with its recipients";
+    "\n       refusals before signing: too_small, recipient_missing, recipient_no_trust, muxed_unsupported, recipient_no_contract, not_enough_balance, bad_payouts, too_many_payouts; Activity lists a row per batch with its recipients";
 }

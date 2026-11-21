@@ -109,19 +109,22 @@ export default async function starter(t: E2E): Promise<string | null> {
   await run(await api("POST", "/send", { asset: "XLM", to: away, amount: (BigInt(xlm.spendable) - keep).toString() }));
   // The rest less one send's fee. The bid is the network's p90, kept 30 s, so it can move between the read and the
   // send: a send refused not_enough_xlm names what it counted (need: the amount, the fee and any reserve), and the
-  // rest goes again less that fee and reserve.
+  // rest goes again less that fee and reserve; one refused not_enough_xlm_for_fee means what is left is already below
+  // a send's fee, which is all this step needs.
   xlm = (await api("GET", "/account")).xlm;
   let rest = BigInt(xlm.spendable) - BigInt((await client(t, null).api("GET", "/fees")).inclusionFee.classic);
   for (let tries = 1; rest > 0n; tries++) {
     const sent = await call("POST", "/send", { asset: "XLM", to: away, amount: rest.toString() });
+    const refused = sent.body?.error;
     if (sent.status === 200) {
       await run(sent.body);
       break;
     }
-    if (tries === 3 || sent.status !== 409 || sent.body?.code !== "not_enough_xlm") {
+    if (sent.status === 409 && refused?.code === "not_enough_xlm_for_fee") break;
+    if (tries === 3 || sent.status !== 409 || refused?.code !== "not_enough_xlm") {
       throw new Error(`sending the rest (${rest} stroops): ${sent.status} ${JSON.stringify(sent.body).slice(0, 300)}`);
     }
-    rest = BigInt(sent.body.detail.spendable) - (BigInt(sent.body.detail.need) - rest);
+    rest = BigInt(refused.detail.spendable) - (BigInt(refused.detail.need) - rest);
   }
   xlm = (await api("GET", "/account")).xlm;
   const third = await call("POST", "/swap/build", await swap("10000000", { eligible: false, reason: "used" }));
