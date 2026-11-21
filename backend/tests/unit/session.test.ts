@@ -1,13 +1,16 @@
 // Sessions without gating (docs/DESIGN-stellar-parity.md §5.9, §6.18; §12.5): a new challenge drops the address's
 // spent, expired and stale challenges, but one issued in the last minute still signs in; verify hands out a refresh
 // token that starts a family; a refresh spends it and hands out its successor; presenting a spent token revokes the
-// family, its successor included; unknown, expired and revoked tokens get refresh_invalid; a revoked tester gets 403
-// and the family goes; sign-out revokes a family and answers 204 for any token and any body; the access token lives an
-// hour and names its family (sid), so a family that ends (sign-out, a reused refresh token) ends its access tokens at
-// once while another family's keep working, and a token without one is accepted until it expires; before migration 12 a
-// refresh is refused and a sign-out changes nothing. Then the invite gate: none on testnet (a first sign-in registers
-// the tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite that is given is still checked and used,
-// and an existing tester's is ignored.
+// family, its successor included; unknown, expired and revoked tokens get refresh_invalid and revoke nothing; a revoked
+// tester gets 403 and the family goes; sign-out revokes a family and answers 204 for any token and any body; the access
+// token lives an hour and names its family (sid), so a family that ends (sign-out, a reused refresh token) ends its
+// access tokens at once while another family's keep working, and a token without one is accepted until it expires; a
+// session stays ended: a token a renewal in flight left unrevoked gets refresh_invalid (403 for a tester turned off)
+// and is revoked then, and a refresh's cleanup, the same statement as the hourly housekeeping's, keeps a family's
+// revoked rows while it has an unrevoked row not yet a week past its expiry; a normal renewal sends no statement for
+// the family check; before migration 12 a refresh is refused and a sign-out changes nothing. Then the invite gate: none
+// on testnet (a first sign-in registers the tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite
+// that is given is still checked and used, and an existing tester's is ignored.
 //
 // The database is a stand-in that answers _shared/auth.ts's own statements from rows held here, as Postgres would
 // (the statements themselves run on Postgres in backend/tests/sql/auth_refresh_test.sql, a new challenge's cleanup in
@@ -23,8 +26,23 @@ const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const auth = await import("../../supabase/functions/_shared/auth.ts");
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
 const { guard, handle } = await import("../../supabase/functions/lite/index.ts");
+const { BATCH, housekeeping } = await import("../../supabase/functions/lite-indexer/jobs/housekeeping.ts");
 
 const DAY = 86_400_000;
+
+/** refreshSession's spend, its lookup after a refusal, and the cleanup a refresh runs, as they are sent (whitespace
+ *  collapsed, parameters as "?"); backend/tests/sql/auth_refresh_test.sql runs them on Postgres (checked below). */
+const SPEND =
+  "update lite.auth_refresh set used_at = now() where token_hash = ? and address = ? and used_at is null and revoked_at is null " +
+  "and expires_at > now() and not exists (select 1 from lite.auth_refresh f where f.family = auth_refresh.family and f.revoked_at is not null) " +
+  "returning id, family";
+const SEEN =
+  "select family, used_at, revoked_at is null and expires_at > now() as usable from lite.auth_refresh where token_hash = ? and address = ?";
+const CLEANUP =
+  "with settled as ( select e.family from (select distinct family from lite.auth_refresh where expires_at < now() - interval '7 days' " +
+  "and revoked_at is not null) e where not exists (select 1 from lite.auth_refresh f where f.family = e.family and f.revoked_at is null " +
+  "and f.expires_at >= now() - interval '7 days')) delete from lite.auth_refresh where id in (select id from lite.auth_refresh " +
+  "where expires_at < now() - interval '7 days' and (revoked_at is null or family in (select family from settled)) limit ?)";
 
 interface RefreshRow {
   id: string;
@@ -65,6 +83,8 @@ class Tables {
   /** Every statement and every parameter the code sent. */
   queries: string[] = [];
   sent: unknown[] = [];
+  /** The row limit of each cleanup that ran. */
+  cleanups: number[] = [];
 
   constructor() {
     replaceSql(fakeSql((q, ps) => {
@@ -137,14 +157,16 @@ class Tables {
         this.refresh.push(row);
         return q.endsWith("returning id") ? [{ id: row.id }] : [];
       }
-      case "update lite.auth_refresh set used_at = now() where token_hash = ? and address = ? and used_at is null and revoked_at is null and expires_at > now() returning id, family": {
+      case SPEND: {
+        // Only a token whose family has no row revoked.
         const r = this.refresh.find((r) => r.token_hash === p[0] && r.address === p[1] && this.live(r, now));
-        if (!r) return [];
+        if (!r || this.refresh.some((x) => x.family === r.family && x.revoked_at !== null)) return [];
         r.used_at = now;
         return [{ id: r.id, family: r.family }];
       }
-      case "select family, used_at from lite.auth_refresh where token_hash = ? and address = ?":
-        return this.refresh.filter((r) => r.token_hash === p[0] && r.address === p[1]).map((r) => ({ family: r.family, used_at: r.used_at }));
+      case SEEN:
+        return this.refresh.filter((r) => r.token_hash === p[0] && r.address === p[1])
+          .map((r) => ({ family: r.family, used_at: r.used_at, usable: r.revoked_at === null && r.expires_at > now }));
       case "update lite.auth_refresh set revoked_at = now() where family = ? and revoked_at is null":
         this.revokeFamily(p[0]);
         return [];
@@ -154,10 +176,16 @@ class Tables {
       case "update lite.auth_refresh set replaced_by = ? where id = ?":
         for (const r of this.refresh) if (r.id === p[1]) r.replaced_by = p[0];
         return [];
-      case "delete from lite.auth_refresh where id in (select id from lite.auth_refresh where expires_at < now() - interval '7 days' limit 500)": {
-        const old = this.refresh.filter((r) => r.expires_at.getTime() < now.getTime() - 7 * DAY).slice(0, 500);
+      case CLEANUP: {
+        // A week past its expiry, unless it is revoked and its family still has an unrevoked row that isn't.
+        this.cleanups.push(p[0]);
+        const pastWeek = (r: RefreshRow) => r.expires_at.getTime() < now.getTime() - 7 * DAY;
+        const held = (family: string) => this.refresh.some((x) => x.family === family && x.revoked_at === null && !pastWeek(x));
+        const old = this.refresh
+          .filter((r) => pastWeek(r) && (r.revoked_at === null || !held(r.family)))
+          .slice(0, p[0]);
         this.refresh = this.refresh.filter((r) => !old.includes(r));
-        return [];
+        return Object.assign([], { count: old.length });
       }
     }
     throw new Error(`unexpected query: ${q}`);
@@ -253,7 +281,18 @@ Deno.test("refresh rotates: the token is spent, its successor joins the family, 
   const kp = Keypair.random();
   db.tester(kp.publicKey(), "Internal QA");
   const v = await signIn(kp);
+  db.queries.length = 0;
   const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  // A renewal sends these statements and no other: the check on the family's revoked rows is inside the spend, and the
+  // lookup that tells refusals apart is sent only after one.
+  assertEquals(db.queries, [
+    "select to_regclass(?) is not null as present",
+    SPEND,
+    "select label from lite.testers where address = ? and revoked_at is null",
+    "insert into lite.auth_refresh (family, address, token_hash, expires_at) values (?, ?, ?, ?) returning id",
+    "update lite.auth_refresh set replaced_by = ? where id = ?",
+    CLEANUP,
+  ]);
   assertEquals(Object.keys(r), Object.keys(await fixture("auth-refresh")));
   assertEquals(r.tester, { address: kp.publicKey(), label: "Internal QA" });
   // The refresh token is new. The access token is a fresh one too, though within the same second its claims, and so
@@ -308,6 +347,8 @@ Deno.test("unknown, malformed, expired, revoked and another address's tokens get
   const e = await signIn(kp);
   (await rowOf(db, e.refreshToken!)).expires_at = new Date(Date.now() - 1_000);
   assertEquals(await refresh(e.refreshToken!), [401, "refresh_invalid"]);
+  // Its own family isn't revoked either: only an unexpired token of a family with a revoked row ends the rest of it.
+  assertEquals((await rowOf(db, e.refreshToken!)).revoked_at, null);
   // Revoked by a sign-out.
   const s = await signIn(kp);
   await auth.revokeSession(s.refreshToken);
@@ -364,6 +405,95 @@ Deno.test("a refresh deletes at most 500 tokens that expired more than a week ag
   await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
   assertEquals(db.refresh.filter((r) => r.expires_at.getTime() < Date.now() - 7 * DAY).length, 2);
   assertEquals(db.refresh.length, 2 + 1 + 2);
+});
+
+/** A refresh token and its row: `family`, expiring `days` from now (negative: that many days ago), revoked or not. */
+async function storedToken(address: string, family: string, days: number, revoked: boolean): Promise<[string, RefreshRow]> {
+  const token = `lrt_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}`;
+  const expires = new Date(Date.now() + days * DAY);
+  return [token, {
+    id: crypto.randomUUID(),
+    family,
+    address,
+    token_hash: await hashOf(token),
+    created_at: new Date(expires.getTime() - 30 * DAY),
+    expires_at: expires,
+    used_at: null,
+    revoked_at: revoked ? new Date(expires.getTime() - 20 * DAY) : null,
+    replaced_by: null,
+  }];
+}
+
+Deno.test("a refresh's cleanup keeps a revoked row past its week while its family has an unrevoked row not yet a week past its expiry, and drops it once none is left", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  const a = kp.publicKey();
+  db.tester(a);
+  const [held, recent, lapsed, ended, plain] = Array.from({ length: 5 }, () => crypto.randomUUID());
+  // Three families a sign-out ended while a renewal was in flight: a revoked row 8 days past its expiry and the token
+  // that renewal left, unexpired in one, expired a day ago in the next (still within its week: a spend begun before it
+  // expired must still find the revoked row), expired 8 days ago in the last. A family ended as a whole, and one with
+  // nothing revoked, each with a row 8 days past its expiry.
+  const [leftoverToken, leftover] = await storedToken(a, held, 20, false);
+  const recentLeftover = (await storedToken(a, recent, -1, false))[1];
+  const rows: Record<string, RefreshRow> = {
+    heldRevoked: (await storedToken(a, held, -8, true))[1],
+    leftover,
+    recentRevoked: (await storedToken(a, recent, -8, true))[1],
+    recentLeftover,
+    lapsedRevoked: (await storedToken(a, lapsed, -9, true))[1],
+    lapsedLeftover: (await storedToken(a, lapsed, -8, false))[1],
+    endedOld: (await storedToken(a, ended, -8, true))[1],
+    endedRecent: (await storedToken(a, ended, 10, true))[1],
+    plainOld: (await storedToken(a, plain, -8, false))[1],
+    plainRecent: (await storedToken(a, plain, -6, false))[1],
+  };
+  db.refresh.push(...Object.values(rows));
+  const left = () => Object.keys(rows).filter((k) => db.refresh.includes(rows[k])).sort();
+  const v = await signIn(kp);
+  const r = await auth.refreshSession({ address: a, refreshToken: v.refreshToken! });
+  assertEquals(db.cleanups, [500]);
+  assertEquals(left(), ["endedRecent", "heldRevoked", "leftover", "plainRecent", "recentLeftover", "recentRevoked"]);
+  // The leftover token is presented: refused, and revoked. Nothing of that family can renew any more, so the next
+  // refresh's cleanup drops its revoked row past the week; the leftover row itself waits for its own week.
+  assertEquals(await refusal(() => auth.refreshSession({ address: a, refreshToken: leftoverToken })), [401, "refresh_invalid"]);
+  assert(leftover.revoked_at !== null);
+  const r2 = await auth.refreshSession({ address: a, refreshToken: r.refreshToken! });
+  assertEquals(db.cleanups, [500, 500]);
+  assertEquals(left(), ["endedRecent", "leftover", "plainRecent", "recentLeftover", "recentRevoked"]);
+  // A week on, the other leftover is a week past its expiry too: it goes, and its family's revoked row with it.
+  recentLeftover.expires_at = new Date(Date.now() - 8 * DAY);
+  await auth.refreshSession({ address: a, refreshToken: r2.refreshToken! });
+  assertEquals(db.cleanups, [500, 500, 500]);
+  assertEquals(left(), ["endedRecent", "leftover", "plainRecent"]);
+});
+
+Deno.test("a refresh's cleanup and the hourly housekeeping send the same statement, at most 500 and BATCH rows a delete", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  // The stand-in answers only CLEANUP; a cleanup that failed would have been skipped, and recorded nothing.
+  assertEquals(db.cleanups, [500]);
+  const sent: [string, unknown[]][] = [];
+  replaceSql(fakeSql((q, ps) => {
+    sent.push([q, ps]);
+    return Object.assign([{ present: true }], { count: 0 });
+  }));
+  const out = await housekeeping();
+  assertEquals(out.authRefresh, 0);
+  assertEquals(sent.filter(([q]) => q.includes("delete from lite.auth_refresh")), [[CLEANUP, [BATCH]]]);
+});
+
+Deno.test("auth_refresh_test.sql runs refreshSession's spend, its lookup after a refusal and the cleanup as they are sent", async () => {
+  const file = await Deno.readTextFile(new URL("../sql/auth_refresh_test.sql", import.meta.url));
+  const text = file.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
+  for (const statement of [SPEND, SEEN, CLEANUP]) {
+    // Each parameter is a literal or a variable there.
+    const pattern = statement.split("?").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[A-Za-z0-9_]+");
+    assertEquals(new RegExp(pattern).test(text), true, `auth_refresh_test.sql doesn't run: ${statement}`);
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ the access token's session
@@ -434,6 +564,56 @@ Deno.test("a family with any token revoked is ended, though a successor a renewa
   // Neither the first access token nor the renewal's passes, and the account's other session does.
   for (const token of [v.token, r.token]) assertEquals(await refusal(() => auth.requireUser(bearer(token))), [401, "unauthorized"]);
   assertEquals(await auth.requireUser(bearer(other.token)), kp.publicKey());
+});
+
+Deno.test("a token a renewal in flight left unrevoked when its session ended can't be renewed: refresh_invalid, and what is left of the family is revoked", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  const r2 = await auth.refreshSession({ address: kp.publicKey(), refreshToken: r.refreshToken! });
+  const other = await signIn(kp);
+  // What sign-out leaves when renewals of the same family were in flight: the statement revoked the token the first
+  // renewal spent. That renewal's successor was spent in turn by a second renewal that started before the sign-out
+  // committed, and the second renewal's successor came after the statement chose its rows, so both stayed unrevoked.
+  const ended = await rowOf(db, v.refreshToken!);
+  const spentLeftover = await rowOf(db, r.refreshToken!);
+  const leftover = await rowOf(db, r2.refreshToken!);
+  ended.revoked_at = new Date();
+  assertEquals([spentLeftover.used_at !== null, spentLeftover.revoked_at, leftover.used_at, leftover.revoked_at], [true, null, null, null]);
+  const rows = db.refresh.length;
+  assertEquals(await refusal(() => auth.refreshSession({ address: kp.publicKey(), refreshToken: r2.refreshToken! })), [401, "refresh_invalid"]);
+  // No successor; the leftover token is revoked, not spent, and so is the rest of the family, so nothing of it can renew.
+  assertEquals(db.refresh.length, rows);
+  assertEquals([leftover.used_at, leftover.revoked_at !== null, spentLeftover.revoked_at !== null], [null, true, true]);
+  assertEquals(await refusal(() => auth.refreshSession({ address: kp.publicKey(), refreshToken: r2.refreshToken! })), [401, "refresh_invalid"]);
+  // A spent token of it still reads as reused.
+  assertEquals(await refusal(() => auth.refreshSession({ address: kp.publicKey(), refreshToken: r.refreshToken! })), [401, "refresh_reused"]);
+  // Every access token of the family stays refused; the account's other session still passes and renews.
+  for (const token of [v.token, r.token, r2.token]) assertEquals(await refusal(() => auth.requireUser(bearer(token))), [401, "unauthorized"]);
+  assertEquals(await auth.requireUser(bearer(other.token)), kp.publicKey());
+  assertEquals((await rowOf(db, other.refreshToken!)).revoked_at, null);
+  await auth.refreshSession({ address: kp.publicKey(), refreshToken: other.refreshToken! });
+});
+
+Deno.test("a tester turned off who presents a token a renewal in flight left unrevoked gets 403 access_revoked, and what is left of the family is revoked", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  // The sign-out revoked the token the renewal spent; the renewal's successor stayed unrevoked. Then the tester was
+  // turned off.
+  const ended = await rowOf(db, v.refreshToken!);
+  const leftover = await rowOf(db, r.refreshToken!);
+  ended.revoked_at = new Date();
+  db.testers.get(kp.publicKey())!.revoked_at = new Date();
+  const rows = db.refresh.length;
+  // The tester hears that access was turned off, as requireUser answers this family's access tokens, not 401.
+  assertEquals(await refusal(() => auth.refreshSession({ address: kp.publicKey(), refreshToken: r.refreshToken! })), [403, "access_revoked"]);
+  assertEquals([db.refresh.length, leftover.used_at, leftover.revoked_at !== null], [rows, null, true]);
+  assertEquals(await refusal(() => auth.requireUser(bearer(r.token))), [403, "access_revoked"]);
 });
 
 Deno.test("a tester turned off gets 403 access_revoked, not 401, even when the session has ended too", async () => {

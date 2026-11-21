@@ -125,25 +125,84 @@ begin
 end $$;
 
 -- 5. Refresh tokens: one that expired eight days ago goes; one that expired six days ago stays, so its reuse is still
---    recognised.
+--    recognised. A revoked one eight days past its expiry stays while its family has an unrevoked token that isn't
+--    seven days past its expiry yet (the one a renewal in flight left when the session ended, which could otherwise
+--    renew once the revocation was gone; the week after its expiry covers a spend begun just before it expired), and
+--    goes once that token is revoked or seven days past its expiry too; one of a family ended as a whole goes as any
+--    other. The statement is a refresh's own cleanup too (_shared/auth.ts deleteExpiredRefresh), with its own batch.
 do $$
 declare
   a constant text := 'G' || repeat('R', 55);
+  fam_held constant uuid := gen_random_uuid();
+  fam_recent constant uuid := gen_random_uuid();
+  fam_lapsed constant uuid := gen_random_uuid();
+  fam_ended constant uuid := gen_random_uuid();
   n int;
 begin
   execute 'set local role lite_api';
-  insert into lite.auth_refresh (family, address, token_hash, created_at, expires_at, used_at) values
-    (gen_random_uuid(), a, encode(sha256('old'::bytea), 'hex'), now() - interval '38 days', now() - interval '8 days', now() - interval '37 days'),
-    (gen_random_uuid(), a, encode(sha256('recent'::bytea), 'hex'), now() - interval '36 days', now() - interval '6 days', now() - interval '35 days');
+  insert into lite.auth_refresh (family, address, token_hash, created_at, expires_at, used_at, revoked_at) values
+    (gen_random_uuid(), a, encode(sha256('old'::bytea), 'hex'), now() - interval '38 days', now() - interval '8 days', now() - interval '37 days', null),
+    (gen_random_uuid(), a, encode(sha256('recent'::bytea), 'hex'), now() - interval '36 days', now() - interval '6 days', now() - interval '35 days', null),
+    (fam_held, a, encode(sha256('held-revoked'::bytea), 'hex'), now() - interval '38 days', now() - interval '8 days', now() - interval '20 days', now() - interval '20 days'),
+    (fam_held, a, encode(sha256('held-leftover'::bytea), 'hex'), now() - interval '20 days', now() + interval '10 days', null, null),
+    (fam_recent, a, encode(sha256('recent-revoked'::bytea), 'hex'), now() - interval '38 days', now() - interval '8 days', now() - interval '31 days', now() - interval '31 days'),
+    (fam_recent, a, encode(sha256('recent-leftover'::bytea), 'hex'), now() - interval '31 days', now() - interval '1 day', null, null),
+    (fam_lapsed, a, encode(sha256('lapsed-revoked'::bytea), 'hex'), now() - interval '39 days', now() - interval '9 days', now() - interval '38 days', now() - interval '38 days'),
+    (fam_lapsed, a, encode(sha256('lapsed-leftover'::bytea), 'hex'), now() - interval '38 days', now() - interval '8 days', null, null),
+    (fam_ended, a, encode(sha256('ended-old'::bytea), 'hex'), now() - interval '38 days', now() - interval '8 days', now() - interval '20 days', now() - interval '20 days'),
+    (fam_ended, a, encode(sha256('ended-recent'::bytea), 'hex'), now() - interval '20 days', now() + interval '10 days', null, now() - interval '20 days');
+  with settled as (
+    select e.family
+      from (select distinct family from lite.auth_refresh
+             where expires_at < now() - interval '7 days' and revoked_at is not null) e
+     where not exists (select 1 from lite.auth_refresh f
+                        where f.family = e.family and f.revoked_at is null and f.expires_at >= now() - interval '7 days'))
   delete from lite.auth_refresh
-   where id in (select id from lite.auth_refresh where expires_at < now() - interval '7 days' limit 1000);
+   where id in (select id from lite.auth_refresh
+                 where expires_at < now() - interval '7 days' and (revoked_at is null or family in (select family from settled))
+                 limit 1000);
   get diagnostics n = row_count;
-  if n <> 1 then raise exception 'deleted % refresh tokens, expected 1', n; end if;
-  if (select array_agg(token_hash) from lite.auth_refresh where address = a) is distinct from array[encode(sha256('recent'::bytea), 'hex')] then
-    raise exception 'a refresh token within the week after its expiry was deleted';
+  if n <> 4 then raise exception 'deleted % refresh tokens, expected 4', n; end if;
+  if (select array_agg(token_hash order by token_hash) from lite.auth_refresh where address = a) is distinct from
+     (select array_agg(encode(sha256(k::bytea), 'hex') order by encode(sha256(k::bytea), 'hex'))
+        from unnest(array['recent', 'held-revoked', 'held-leftover', 'recent-revoked', 'recent-leftover', 'ended-recent']) k) then
+    raise exception 'refresh tokens left: a revoked one was deleted while its family could still renew, or one past its week was kept';
+  end if;
+  -- The held leftover token is presented, and refused: its family's rest is revoked. Its revoked row past the week goes
+  -- then.
+  update lite.auth_refresh set revoked_at = now() where family = fam_held and revoked_at is null;
+  with settled as (
+    select e.family
+      from (select distinct family from lite.auth_refresh
+             where expires_at < now() - interval '7 days' and revoked_at is not null) e
+     where not exists (select 1 from lite.auth_refresh f
+                        where f.family = e.family and f.revoked_at is null and f.expires_at >= now() - interval '7 days'))
+  delete from lite.auth_refresh
+   where id in (select id from lite.auth_refresh
+                 where expires_at < now() - interval '7 days' and (revoked_at is null or family in (select family from settled))
+                 limit 1000);
+  get diagnostics n = row_count;
+  if n <> 1 or exists (select 1 from lite.auth_refresh where token_hash = encode(sha256('held-revoked'::bytea), 'hex')) then
+    raise exception 'once nothing of its family could renew, % refresh tokens were deleted, expected the revoked one', n;
+  end if;
+  -- A week on, the recent leftover is seven days past its expiry too: it goes, and its family's revoked row with it.
+  update lite.auth_refresh set expires_at = now() - interval '8 days' where token_hash = encode(sha256('recent-leftover'::bytea), 'hex');
+  with settled as (
+    select e.family
+      from (select distinct family from lite.auth_refresh
+             where expires_at < now() - interval '7 days' and revoked_at is not null) e
+     where not exists (select 1 from lite.auth_refresh f
+                        where f.family = e.family and f.revoked_at is null and f.expires_at >= now() - interval '7 days'))
+  delete from lite.auth_refresh
+   where id in (select id from lite.auth_refresh
+                 where expires_at < now() - interval '7 days' and (revoked_at is null or family in (select family from settled))
+                 limit 1000);
+  get diagnostics n = row_count;
+  if n <> 2 or exists (select 1 from lite.auth_refresh where family = fam_recent) then
+    raise exception 'once the recent leftover was a week past its expiry, % refresh tokens were deleted, expected its family''s 2', n;
   end if;
   execute 'reset role';
-  raise notice 'ok: refresh tokens go a week after they expired';
+  raise notice 'ok: refresh tokens go a week after they expired, a revoked one only once its family can''t renew';
 end $$;
 
 -- 6. Upload tickets issued more than a week ago go once settled for good: verified, missing, or rejected with its file

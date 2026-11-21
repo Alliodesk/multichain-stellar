@@ -157,13 +157,33 @@ async function refreshHash(token: unknown): Promise<string | null> {
   return typeof token === "string" && REFRESH_TOKEN.test(token) ? hex(await sha256(token)) : null;
 }
 
+/** Revokes every row of `family` not revoked yet: the rows this statement sees. A successor that a renewal of the
+ *  family still in flight inserts after the statement has chosen its rows is not among them; refreshSession refuses it,
+ *  and revokes it then, the first time it is presented. */
 function revokeFamily(q: postgres.Sql, family: string) {
   return q`update lite.auth_refresh set revoked_at = now() where family = ${family} and revoked_at is null`;
 }
 
-/** auth/refresh (§6.18): spends a refresh token and answers as a sign-in does, with its successor in the same family.
- *  A token spent before revokes its family (401 refresh_reused: a copy is in use elsewhere); one unknown, expired or
- *  revoked is refused (401 refresh_invalid); a tester who was turned off gets 403 access_revoked, and the family goes. */
+/** auth/refresh (§6.18): spends a refresh token and answers as a sign-in does, with its successor in the same family. A
+ *  token spent before revokes its family (401 refresh_reused: a copy is in use elsewhere); one unknown, expired or
+ *  revoked is refused (401 refresh_invalid) and revokes nothing; so is one whose family has any row revoked, the rule
+ *  requireUser applies to the family's access tokens, and the rest of that family is revoked then: its session was
+ *  ended (sign-out, a reused token) while a renewal of it was in flight, and this is the successor that renewal
+ *  inserted after the revoking statement chose its rows. A tester who was turned off gets 403 access_revoked, and the
+ *  family goes; for such a successor too, since requireUser also answers a turned-off tester before an ended session.
+ *
+ *  What that guarantees, every statement at Postgres's default READ COMMITTED level, with the revoke (one UPDATE) and
+ *  the renewal (the spend's UPDATE, then its INSERT) in transactions of their own. A renewal in flight when the revoke
+ *  runs holds the lock on the row it spent, so the revoke waits for it to commit and then revokes that row as well; the
+ *  successor it inserted is newer than the revoke's snapshot and stays unrevoked. Once the revoke has committed, the
+ *  family has a revoked row, and every spend that starts after that sees it and is refused, whichever of the family's
+ *  tokens it presents: the successor can't be renewed, and presenting it revokes it. Only a spend that had already
+ *  started (another renewal in flight) gets through, and its own successor is refused the same way. The revoked rows
+ *  stay while any row of the family is unrevoked and not yet a week past its expiry (deleteExpiredRefresh), so a spend
+ *  of any of the family's tokens, its transaction begun before that token expired, still finds them, and every access
+ *  token of the family is refused (requireUser) for as long as any of its tokens could still be renewed. The row the
+ *  in-flight renewal spent could still be spent then, so it is kept at least a week past that renewal, longer than the
+ *  access tokens it handed out last: an hour (env.jwtTtlS), unless a testnet's LITE_JWT_TTL_S sets more than a week. */
 export async function refreshSession(input: RefreshInput): Promise<AuthResult> {
   const address = assertAccountId(input.address);
   const hash = await refreshHash(input.refreshToken);
@@ -171,17 +191,33 @@ export async function refreshSession(input: RefreshInput): Promise<AuthResult> {
   if (!hash || !(await tableExists("lite.auth_refresh"))) throw refreshInvalid();
   const next = await newRefreshToken();
   // One transaction spends, checks and replaces the token. A refusal returns rather than throws, so that a family it
-  // revokes stays revoked.
+  // revokes stays revoked. The spend takes only a token whose family has no row revoked (a lookup on the family's
+  // index, inside the same statement), so a renewal sends no statement for that; only a refusal asks which case it was.
   const outcome = await sql().begin(async (tx) => {
     const spent = await tx`
       update lite.auth_refresh set used_at = now()
        where token_hash = ${hash} and address = ${address} and used_at is null and revoked_at is null and expires_at > now()
+         and not exists (select 1 from lite.auth_refresh f
+                          where f.family = auth_refresh.family and f.revoked_at is not null)
       returning id, family`;
     if (spent.length === 0) {
-      const seen = await tx`select family, used_at from lite.auth_refresh where token_hash = ${hash} and address = ${address}`;
-      if (seen.length === 0 || !seen[0].used_at) return "invalid";
+      const seen = await tx`
+        select family, used_at, revoked_at is null and expires_at > now() as usable
+          from lite.auth_refresh where token_hash = ${hash} and address = ${address}`;
+      if (seen.length === 0) return "invalid";
+      if (seen[0].used_at) {
+        await revokeFamily(tx, seen[0].family as string);
+        return "reused";
+      }
+      // Expired or revoked: refused, and nothing else changes.
+      if (!seen[0].usable) return "invalid";
+      // Unspent, unrevoked and unexpired, so refused only for a revoked row of its family: the session has ended, and
+      // this token, left over from a renewal in flight at that moment, ends now with whatever else of it is left. A
+      // tester turned off still hears that first (403), as from a spend that succeeds below and from requireUser: the
+      // same statement as below, sent only on this rare refusal.
       await revokeFamily(tx, seen[0].family as string);
-      return "reused";
+      const allowed = await tx`select label from lite.testers where address = ${address} and revoked_at is null`;
+      return allowed.length === 0 ? "revoked" : "invalid";
     }
     const family = spent[0].family as string;
     const tester = await tx`select label from lite.testers where address = ${address} and revoked_at is null`;
@@ -219,13 +255,41 @@ export async function revokeSession(refreshToken: unknown): Promise<void> {
      where family = (select family from lite.auth_refresh where token_hash = ${hash}) and revoked_at is null`;
 }
 
-/** Opportunistic cleanup after a refresh: at most 500 refresh tokens that expired more than a week ago. The week keeps
- *  a late reuse of a spent token recognisable. */
+/** One delete of at most `limit` refresh tokens that nothing needs any more: the one statement both cleanups send, a
+ *  refresh's (dropExpired, 500) and the hourly housekeeping's (lite-indexer/jobs/housekeeping.ts, BATCH), so the two
+ *  keep one rule. A row goes a week after it expired; the week keeps a late reuse of a spent token recognisable. A
+ *  revoked row stays longer, as long as its family still has an unrevoked row that isn't a week past its expiry yet: a
+ *  family's revoked rows go no sooner than its unrevoked ones. They are what ends its session: while any of them is
+ *  here, requireUser refuses the family's access tokens and refreshSession its refresh tokens. Without them, a token
+ *  that a renewal in flight left unrevoked when the session ended could renew again, and its access tokens would pass.
+ *  The hold lasts a week past that token's expiry rather than ending at it because each statement judges expiry by its
+ *  own transaction's start (now()): a spend whose transaction began just before the token expired takes its snapshot a
+ *  round trip later, and a cleanup that began just after the expiry and committed in between would otherwise have
+ *  deleted the revoked rows, so the token would renew into a family that reads as live. A week is far longer than any
+ *  refresh's transaction lasts. Such a family's revoked rows go once each of its rows is revoked (presenting the
+ *  leftover token revokes it) or a week past its expiry; a family with nothing revoked, or ended as a whole, loses each
+ *  row a week after its own expiry. Cheap for a family of many rows: the rows past the week are found on the expiry
+ *  index, and the families that may lose revoked rows once per delete, from the revoked rows among them, each family
+ *  looked at once on its index rather than once for each of its rows. */
+export function deleteExpiredRefresh(limit: number) {
+  return sql()`
+    with settled as (
+      select e.family
+        from (select distinct family from lite.auth_refresh
+               where expires_at < now() - interval '7 days' and revoked_at is not null) e
+       where not exists (select 1 from lite.auth_refresh f
+                          where f.family = e.family and f.revoked_at is null and f.expires_at >= now() - interval '7 days'))
+    delete from lite.auth_refresh
+     where id in (select id from lite.auth_refresh
+                   where expires_at < now() - interval '7 days'
+                     and (revoked_at is null or family in (select family from settled))
+                   limit ${limit})`;
+}
+
+/** Opportunistic cleanup after a refresh: at most 500 refresh tokens (deleteExpiredRefresh). */
 async function dropExpired(): Promise<void> {
   try {
-    await sql()`
-      delete from lite.auth_refresh
-       where id in (select id from lite.auth_refresh where expires_at < now() - interval '7 days' limit 500)`;
+    await deleteExpiredRefresh(500);
   } catch (err) {
     console.warn("auth_refresh: cleanup failed", errorText(err, 120));
   }
@@ -338,15 +402,23 @@ export async function requireUser(req: Request): Promise<string> {
   // that set revoked_at, and both revoke the whole family, but a renewal of that family still in flight when one runs
   // can insert its successor after the statement has chosen its rows. That successor is left unrevoked, so "some row
   // still unrevoked" would read the family as live and keep the renewal's access tokens working after sign-out; "no
-  // row revoked" does not. A family this database doesn't hold for this address (a token signed before this database
-  // was rebuilt) has no rows, bool_and gives null, and it signs in again here. This comes after the
-  // tester check, so a tester whose access was turned off still gets 403, which the phone shows, rather than a 401 it
-  // would renew on. It is one lookup on the family's index, for tokens that carry a sid; only a sign-in with
-  // lite.auth_refresh in place issues one, so the table is there. The other way to end an access token sooner, a
-  // shorter lifetime, was not taken: the phone renews 10 minutes before a token expires, or half-way through one that
-  // lasts less than 20 (LiteSession.lead), so a quarter-hour token would be renewed every 7½ minutes instead of every
-  // 50, multiplying refresh traffic, and any lifetime still leaves a token working for a while after sign-out. A token
-  // without a sid (issued before sessions were named in it) is accepted until it expires, within its lifetime (an hour).
+  // row revoked" does not. The rest of the session follows the same rule, so it stays ended: refreshSession refuses
+  // any token of a family with a revoked row, the leftover successor included, and revokes it when it is presented;
+  // and the cleanup (deleteExpiredRefresh) keeps a family's revoked rows while any of its rows is unrevoked and not yet
+  // a week past its expiry, so they are still here for as long as any token of the family could be renewed, and a week
+  // past the expiry of the row the in-flight renewal spent. That outlasts every access token the renewal handed out
+  // (an hour, env.jwtTtlS) unless a testnet's LITE_JWT_TTL_S sets more than a week. Without that, the revoked rows
+  // would go a week after their own expiry and the family would read as live again for a leftover token renewed
+  // meanwhile. A family this database doesn't hold for this address (a token signed before this database was rebuilt)
+  // has no rows, bool_and gives null, and it signs in again here. This comes after the tester check, so a tester whose
+  // access was turned off still gets 403, which the phone shows, rather than a 401 it would renew on (refreshSession
+  // answers such a tester first too). It is one lookup on the family's index, for tokens that carry a sid; only a
+  // sign-in with lite.auth_refresh in place issues one, so the table is there. The other way to end an access token
+  // sooner, a shorter lifetime, was not taken: the phone renews 10 minutes before a token expires, or half-way through
+  // one that lasts less than 20 (LiteSession.lead), so a quarter-hour token would be renewed every 7½ minutes instead
+  // of every 50, multiplying refresh traffic, and any lifetime still leaves a token working for a while after
+  // sign-out. A token without a sid (issued before sessions were named in it) is accepted until it expires, within its
+  // lifetime (an hour).
   if (sid !== undefined) {
     const family = await sql()`select bool_and(revoked_at is null) as live from lite.auth_refresh where family = ${sid} and address = ${address}`;
     if (family[0]?.live !== true) throw unauthorized("This session has ended. Sign in again.");

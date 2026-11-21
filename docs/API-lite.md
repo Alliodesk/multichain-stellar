@@ -246,12 +246,16 @@ SHA-256. Each sign-in starts a **family**. A refresh token:
 - lives 30 days from issue, and each refresh issues a successor with 30 days of its own (a sliding lifetime);
 - is **single use**: a refresh rotates it;
 - presented a second time revokes its whole family, since a copy is in use somewhere else: 401 `refresh_reused`;
+- renews nothing once its family is revoked: a token that a renewal still in flight at that moment handed out is
+  refused (401 `refresh_invalid`) and revoked the first time it is presented;
 - is kept on the phone with the access token, in a Keychain item for this device only (never synced or backed up).
 
 **`POST /v1/auth/refresh`** *added* `{address, refreshToken}` → `AuthResult`, as verify answers: a new access token and
-the refresh token's successor, in the same family. Refusals: 401 `refresh_invalid` (unknown, expired or revoked), 401
-`refresh_reused` (already used: the family is revoked), 403 `access_revoked` (the tester was turned off: the family is
-revoked too).
+the refresh token's successor, in the same family. Refusals: 401 `refresh_invalid` (unknown, expired or revoked, or
+its session was ended: a token of a family with any token revoked, which a renewal in flight during a sign-out or a
+reuse can leave unrevoked, is refused and revoked with whatever else of the family is left), 401 `refresh_reused`
+(already used: the family is revoked), 403 `access_revoked` (the tester was turned off: the family is revoked too; this
+comes before `refresh_invalid` for such a leftover token, as it does for access tokens).
 
 **`POST /v1/auth/signout`** *added* `{refreshToken}` → 204, no body. Revokes the token's family, and the access tokens
 issued in that family stop working at once: 401 `unauthorized` ("This session has ended. Sign in again."). An unknown
@@ -262,11 +266,13 @@ seconds, when the user signs out of Stellar or of the app, or erases this iPhone
 family's, and a refresh keeps it. Every request that carries a token with a `sid` is refused with 401 `unauthorized` once
 that family is revoked, by sign-out, by a reused refresh token or by a renewal that finds the tester turned off, the
 token a renewal of that family still in flight at that moment hands out included; other families of the same account
-keep working. A tester who was turned off still gets 403 `access_revoked`, which comes
-first. A `sid` that isn't a UUID is 401. A token without a `sid` (issued before sessions were named in tokens, or by a
-server without refresh tokens) is accepted until it expires. This, rather than a shorter access token, is how a
-session ends at once: the phone renews 10 minutes before `expiresAt`, or half-way through a token that lasts less than
-20 minutes, so a short-lived token would multiply renewals and still leave a window after sign-out.
+keep working. An ended session stays ended: the server keeps the family's revocation for as long as any of its tokens
+could still be renewed, and at least a week after the family's last access token was issued, so for longer than an
+access token lasts (an hour). A tester who was turned off still gets 403 `access_revoked`, which comes first. A `sid`
+that isn't a UUID is 401. A token without a `sid` (issued before sessions were named in tokens, or by a server without
+refresh tokens) is accepted until it expires. This, rather than a shorter access token, is how a session ends at once:
+the phone renews 10 minutes before `expiresAt`, or half-way through a token that lasts less than 20 minutes, so a
+short-lived token would multiply renewals and still leave a window after sign-out.
 
 **The access token is refused** with 401 `unauthorized` whenever it isn't one this API signed for this network: a
 signature that doesn't match, an issuer (`iss`) or audience (`aud`) other than `dyorhq-lite`, another network, a
@@ -845,7 +851,7 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` | any other send error (`detail.code` is Stellar's result code) | the server's message, verbatim |
 | 401 `unauthorized` | a Bearer token that is invalid or expired, or whose session was signed out or ended (§2) | none: the phone renews and retries once (§2) |
-| 401 `refresh_invalid` / `refresh_reused` | a refresh token that is unknown, expired or revoked / already used (its family is revoked) | none: a silent sign-in (seed accounts) or the public view (passkey accounts) |
+| 401 `refresh_invalid` / `refresh_reused` | a refresh token that is unknown, expired or revoked, or whose session was ended / already used (its family is revoked) | none: a silent sign-in (seed accounts) or the public view (passkey accounts) |
 | 400 `address_required` | a viewer route about an account, with neither a token nor `?address=` | none (a phone bug) |
 
 Every %@ is in the error's `detail`, so a refusal can be worded from the error alone:

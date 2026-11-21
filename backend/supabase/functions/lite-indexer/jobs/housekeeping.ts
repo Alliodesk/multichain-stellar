@@ -4,7 +4,10 @@
 // - sign-in challenges, once used or past their expiry: verify takes only an unused one before it expires;
 // - swap quotes, an hour after they expired: a build still takes one up to a minute after;
 // - plans, a day after they expired, unless one of their transactions is still pending: settling it marks its step;
-// - refresh tokens, a week after they expired: a spent one is kept that long so a late reuse is still recognised;
+// - refresh tokens, a week after they expired: a spent one is kept that long so a late reuse is still recognised; a
+//   revoked one longer, while its family still has an unrevoked token that isn't a week past its expiry yet, since the
+//   revoked rows are what keeps that family's session ended (_shared/auth.ts deleteExpiredRefresh, the statement a
+//   refresh's cleanup sends too);
 // - upload tickets, only once issued more than a week ago and settled for good: verified, missing, or rejected with its
 //   file deleted once its upload URL could no longer store one. Every other ticket is kept whatever its age: the media
 //   job works from those still issued or still owed a delete, and an upload whose ticket is gone reads as one from
@@ -14,6 +17,7 @@
 // failed. A sweep cut short (its MAX_BATCHES used up, or the time spent) is named in `more` and goes on in the next run.
 // The tables that clean up after themselves stay out of it: the API's rate counts and the indexer's signed calls (in the
 // statements that write them), job runs (ops), reference candles (purge), earn snapshots and TTL checks.
+import { deleteExpiredRefresh } from "../../_shared/auth.ts";
 import { sql, tableExists } from "../../_shared/db.ts";
 import { redactUrls } from "../../_shared/http.ts";
 import { UPLOAD_URL_SPENT_S } from "../../_shared/media.ts";
@@ -64,12 +68,10 @@ const SWEEPS: { [name in SweepName]: Sweep } = {
                          and not exists (select 1 from lite.tx_log t where t.plan_id = p.id and t.status = 'pending')
                        limit ${BATCH})`),
   },
+  // The same statement as a refresh's own cleanup, so the two can't keep different rows.
   authRefresh: {
     absent: async () => (await tableExists("lite.auth_refresh")) ? null : "migration 12 isn't applied",
-    batch: () =>
-      deleted(sql()`
-        delete from lite.auth_refresh
-         where id in (select id from lite.auth_refresh where expires_at < now() - interval '7 days' limit ${BATCH})`),
+    batch: () => deleted(deleteExpiredRefresh(BATCH)),
   },
   // A missing ticket was marked so only once its upload URL could no longer store a file (UPLOAD_URL_SPENT_S after the
   // ticket, _shared/media.ts settle). A rejected one goes only when its file was deleted by then too: a file uploaded

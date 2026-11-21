@@ -253,7 +253,8 @@ export interface AuthResult {
 }
 
 /** POST /v1/auth/refresh: answers an `AuthResult` with the token's successor. 401 `refresh_invalid` (unknown, expired
- *  or revoked) or `refresh_reused` (already used: its whole family is revoked). */
+ *  or revoked, or its session was ended: its family has a revoked token) or `refresh_reused` (already used: its whole
+ *  family is revoked). */
 export interface RefreshRequest {
   address: AccountAddress;
   refreshToken: string;

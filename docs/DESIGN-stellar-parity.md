@@ -1070,7 +1070,9 @@ named in the run's `more`):
 - swap quotes an hour after they expired (a build takes one up to a minute after);
 - plans a day after they expired, unless one of their transactions is still pending (settling it marks its step); the
   transactions' rows stay, with `plan_id` null;
-- refresh tokens a week after they expired (§6.18: a spent one's reuse is recognised that long);
+- refresh tokens a week after they expired (§6.18: a spent one's reuse is recognised that long), a revoked one only
+  once its family has no unrevoked row left that isn't a week past its expiry, since the revoked rows keep that
+  family's session ended while any of its tokens could still be renewed; the same statement as a refresh's own cleanup;
 - upload tickets issued more than a week ago, only once settled for good: `verified`, `missing`, or `rejected` with
   its file deleted once its upload URL could no longer store one (2 hours and 5 minutes after the ticket, when the
   `media` job reads nothing stored as `missing`). Every other ticket stays whatever its age: the `media` job works from
@@ -1695,7 +1697,7 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | 429 `upload_budget`, `bridge_relay_limit` | budgets | You've uploaded a lot today. Try again tomorrow. / You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` (existing) | other send errors | the server message, verbatim |
 | 401 `unauthorized` (existing) | a Bearer token that is invalid or expired | none: the phone renews silently and retries once (§6.18) |
-| 401 `refresh_invalid` / `refresh_reused` | refresh token unknown, expired or revoked / already used (the family is revoked) | none: silent sign-in (seed accounts) or the public view (passkey accounts) |
+| 401 `refresh_invalid` / `refresh_reused` | refresh token unknown, expired or revoked, or its session was ended / already used (the family is revoked) | none: silent sign-in (seed accounts) or the public view (passkey accounts) |
 | 400 `address_required` | a viewer route about an account called with neither a token nor `?address=` | none (a phone bug) |
 
 ### 6.14 Environment
@@ -1827,14 +1829,29 @@ cron is switched on. 0013 comes with M4.
 
 **`POST /v1/auth/refresh {address, refreshToken}`** (public; 30 a minute per IP) → the same answer as verify:
 1. In one transaction: `update lite.auth_refresh set used_at = now() where token_hash = $h and address = $a and
-   used_at is null and revoked_at is null and expires_at > now() returning family`.
-2. No row, and the hash exists with `used_at` set: revoke the family, 401 `refresh_reused`. No row otherwise: 401
-   `refresh_invalid`.
+   used_at is null and revoked_at is null and expires_at > now() and not exists (select 1 from lite.auth_refresh f
+   where f.family = auth_refresh.family and f.revoked_at is not null) returning id, family`: only a token whose family
+   has no row revoked, the rule the session check below ends access tokens by. One lookup on the family index, inside
+   the same statement, so a renewal sends no statement for it.
+2. No row, and the hash exists with `used_at` set: revoke the family, 401 `refresh_reused`. No row, and the hash
+   exists unrevoked and unexpired: its family has a revoked row, so the session was ended (by sign-out or a reused
+   token) while a renewal of it was in flight, and this is the successor that renewal inserted after the revoking
+   statement chose its rows; revoke the rest of the family, then 403 `access_revoked` if the tester was turned off (as
+   the session check below answers first), 401 `refresh_invalid` otherwise. No row otherwise (unknown, expired,
+   revoked): 401 `refresh_invalid`, and nothing is revoked.
 3. The tester must still be allowed (403 `access_revoked` otherwise, and the family is revoked).
 4. Insert the successor in the same family (`replaced_by` on the old row), expiring 30 days from now; sign a new
    access JWT.
-5. Opportunistic cleanup: delete at most 500 rows that expired more than 7 days ago. The hourly housekeeping (§6.1)
-   deletes the same rows whether or not anyone renews, up to 20,000 a run.
+5. Opportunistic cleanup: delete at most 500 rows that expired more than 7 days ago, except a revoked row whose family
+   still has an unrevoked row that isn't 7 days past its expiry yet, so a family's revoked rows go no sooner than its
+   unrevoked ones: they are what keeps its session ended, so they stay as long as any of its tokens could still be
+   renewed. The week past the unrevoked row's expiry, rather than its expiry itself, is there because the spend and the
+   cleanup each judge expiry by their own transaction's start: a spend begun just before a leftover token expired takes
+   its snapshot a round trip later, and a cleanup begun just after that expiry and committed in between must not have
+   deleted the revoked rows. The hourly housekeeping (§6.1) sends the same statement (`deleteExpiredRefresh` in
+   `_shared/auth.ts`, so the two can't drift) whether or not anyone renews, up to 20,000 rows a run. It finds the rows
+   past the week on the expiry index and looks at each family that may lose revoked rows once on the family index, so a
+   family of many rows costs one pass over them per delete, not one per row.
 
 **`POST /v1/auth/signout {refreshToken}`** (public; 20 a minute per IP) → 204. Revokes that token's family. Unknown
 tokens also get 204 (no oracle).
@@ -1849,11 +1866,25 @@ family revoked, or no row for this address) is 401 `unauthorized` ("This session
 sign-out, a reused refresh token and a renewal that finds the tester turned off end the family's access tokens at once,
 while the account's other families keep working. Any revoked row ends the family, not only one with no row left
 unrevoked: revocation is always of the whole family, but a renewal in flight while it runs can insert a successor the
-revoking statement doesn't see, and that row alone must not keep the session's access tokens working. A token without a
-`sid` (issued before this, or where migration 12 is absent) passes on the tester check and lapses at its `exp`. A
+revoking statement doesn't see, and that row alone must not keep the session's access tokens working. A token without
+a `sid` (issued before this, or where migration 12 is absent) passes on the tester check and lapses at its `exp`. A
 shorter access-token lifetime was not used for this: the phone renews 10 minutes before expiry, or half-way through a
 token shorter than 20 minutes (`LiteSession.lead`), so a quarter-hour token would renew about every 7½ minutes instead
 of every 50, and would still leave a window after sign-out.
+
+**An ended session stays ended.** Every statement runs at Postgres's default READ COMMITTED level; the revoke (one
+UPDATE) and a renewal (its spend's UPDATE, then its INSERT) each run in a transaction of their own. A renewal in flight
+when the revoke runs holds the lock on the row it spent, so the revoke waits for it to commit and then revokes that row
+too; the successor it inserted is newer than the revoke's snapshot and stays unrevoked. From the revoke's commit the
+family has a revoked row, so every spend that starts after it is refused whichever of the family's tokens it presents
+(step 1), and presenting the leftover successor revokes it (step 2); only a spend already under way gets through, and
+its own successor is refused the same way. The cleanup (step 5) keeps the revoked rows while any row of the family is
+unrevoked and not yet a week past its expiry, so a spend of any of the family's tokens begun before that token expired
+still finds them, and while any token of the family could still be renewed its access tokens are refused. The row the
+in-flight renewal spent could still be spent then, so it stays at least a week past that renewal, longer than the access
+tokens it handed out last (an hour; `LITE_JWT_TTL_S`, a testnet QA override, would have to exceed a week to outlast
+it). Without step 1's family check and step 5's hold, the leftover successor would renew like any token, and the family
+would read as live once its revoked rows were deleted a week after their own expiry.
 
 **Guard** (`lite/index.ts`, `routes/auth.ts`, `_shared/ratelimit.ts`):
 
@@ -3436,7 +3467,7 @@ Saved figures never animate in. With Reduce Motion, no transitions are added.
 | DyorHQInternalTests (new hosted target, WP-20) | StellarRouting (menu order, tab mapping, `StellarDestination` round trip, refuses Monad references, `openOnStellar`); tab order; StellarFormat (fee summary strings: one step, more steps, unpriced, sponsored); StellarAccountID (checksum); StellarImages; StellarSaved (separate directory, erase on forget, epoch guard); StellarActivityRecorder (kind, route `.home`, reference, owner, dedupe); StellarKeys (WP-20: `GatedSeedKeyProvider` signs the sign-in with no gate call; `beginSigning` calls the gate only when App Lock applies and fails closed with no passcode; `revealSecret` always calls it; the passkey provider never calls it); per-area model tests | `xcodebuild -project DyorHQInternal.xcodeproj -scheme DyorHQ … test -only-testing:DyorHQInternalTests` |
 | DyorKit (`swift test`) | the source lints over Lite/ (§3.10) | `cd $A/ios/DyorKit && swift test`, then restore `Package.resolved` |
 | Deno unit (`backend/tests/unit/`) | §12.5 | `deno test -A --config backend/supabase/functions/deno.json backend/tests/unit/` |
-| SQL (`backend/tests/sql/*.sql`, each inside `begin … rollback`) | reserve_sponsorship (once, released retry, attempts, daily count, daily fee, IP); token_candles merge; token_price_at; ref_usd_at preference; launch_holders exclusion; `lite.auth_refresh` (unique hash, single use, family revoke; `anon` can't read it); `lite_api` executes new functions and `anon` can't; the RLS loop | `backend/scripts/schema-test.sh <port>` |
+| SQL (`backend/tests/sql/*.sql`, each inside `begin … rollback`) | reserve_sponsorship (once, released retry, attempts, daily count, daily fee, IP); token_candles merge; token_price_at; ref_usd_at preference; launch_holders exclusion; `lite.auth_refresh` (unique hash, single use, family revoke, a leftover token of an ended family refused, revoked rows kept while the family could still renew; `anon` can't read it); `lite_api` executes new functions and `anon` can't; the RLS loop | `backend/scripts/schema-test.sh <port>` |
 
 ### 12.3 Verification blocks (referenced by every package)
 
@@ -3521,7 +3552,7 @@ Generated by `backend/tests/vectors/gen-vectors.ts` and committed to
 | `router.test.ts` (WP-02, then WP-02b) | every route to its handler; static Moments paths before `:id`; public routes need no JWT; viewer routes answer without a header (public view), refuse a bad, malformed (`a.b.c`, a signature that isn't base64url) or expired token with 401, and need `?address=` where they are about an account; session routes need the JWT; a path segment whose percent-encoding doesn't decode is 400 `bad_arg` on every route, never 500; an error that escapes the router is answered 500 and logged as one line of text, its URLs and the error's own fields left out |
 | `auth_http.test.ts` (WP-02, then WP-02b) | SEP-53; the JWT's round trip and its refusals (expiry, audience, network, a missing or other issuer, tampering), every one a 401; a malformed or non-JSON segment is 401, never another error, one in standard base64 or with padding or a space included; verify's access token names its family (`sid`), and none before migration 12; the router's params, rest segments and malformed paths (400 `bad_arg`) |
 | `env.test.ts` (WP-02, then WP-02b) | unknown network throws; keeper required on mainnet and different from the sponsor; the session TTL overrides apply on testnet only, with their minimums; each job's error, and every string of a job's result, is recorded in `lite.job_runs` and answered with its URLs replaced |
-| `session.test.ts` (WP-02b) | verify returns a refresh token; refresh rotates it; a reused token revokes the family (401 `refresh_reused`) and its successor stops working; expired and unknown tokens get `refresh_invalid`; a revoked tester gets 403 and the family goes; signout revokes and answers 204 for unknown tokens; access JWT lifetime 1 h; the access token names its family (`sid`) through refreshes; sign-out and a reused refresh token end that family's access tokens at once (401) while another family's keep working, and so does one revoked token in a family whose successor was left unrevoked; a revoked tester still gets 403; a `sid` that isn't a UUID is 401 before any statement; a token without a `sid` passes until it expires; the invite is not consumed for an existing tester |
+| `session.test.ts` (WP-02b) | verify returns a refresh token; refresh rotates it, sending no statement for the family check; a reused token revokes the family (401 `refresh_reused`) and its successor stops working; expired and unknown tokens get `refresh_invalid`; a revoked tester gets 403 and the family goes; signout revokes and answers 204 for unknown tokens; access JWT lifetime 1 h; the access token names its family (`sid`) through refreshes; sign-out and a reused refresh token end that family's access tokens at once (401) while another family's keep working, and so does one revoked token in a family whose successor was left unrevoked; that successor gets `refresh_invalid` (403 for a tester turned off) and is revoked with the rest of its family, while an expired or revoked token revokes nothing; a refresh's cleanup keeps a revoked row past its week while its family has an unrevoked row not yet a week past its expiry, and sends the same statement as the hourly housekeeping; a revoked tester still gets 403; a `sid` that isn't a UUID is 401 before any statement; a token without a `sid` passes until it expires; the invite is not consumed for an existing tester |
 | `rpc_errors.test.ts` | RPC errors answered without the RPC client's text, a refused simulation's contract error kept; unhandled, HTTP-client and database errors logged as one line of text (kind, message and stack frames, URLs replaced), never the error's own fields; `errorText` (the message by default, the stack when asked, at most `max` characters, the first 4,000 read, in time in proportion to the text), `redactUrls` (`keepFileUrls`) and `redactDeep`; the source check that every log line naming a caught error goes through `errorText` or `redactUrls` |
 | `indexer_auth.test.ts` | only a call signed for now, once, runs the jobs (anything else is 403, and runs nothing); the jobs' results answered with every URL replaced; a run that throws is 500, logged as one line of text |
 | `fees.test.ts` (WP-10) | minBalance and spendable from Horizon fixtures (Friendbot, sponsored mainnet, liabilities); `assertAffordable` order and codes; `feeCeiling` fallback and cap; `starterSwapEligibility` truth table; a step that fails before it is sent is stored as failed with its message, URLs replaced |
@@ -3753,7 +3784,7 @@ Decided without asking (reasons in §2):
 | RK27 | Copies drift from later Monad changes (build 24+) | M | M | `check-copies.py` on every rebase | lead |
 | RK28 | Soroswap pair assumptions (`token_0` read once; sync before swap) | L | M | read at graduation; unit fixtures; reconcile | WP-14 |
 | RK29 | With no access gate, someone holding an unlocked phone can see the Stellar section (decision 6, as on Monad) | M | L | testnet only; App Lock still gates every signature, and is on by default for new installs with a passcode (Theme.swift:55-68); key export always asks | owner |
-| RK30 | A stolen refresh token keeps a session alive | L | M | hashed at rest; this-device-only Keychain; single use with family revoke on reuse; 30-day expiry; revoked at sign-out and erase; a session can read history and build plans but never sign | WP-02b, WP-03b |
+| RK30 | A stolen refresh token keeps a session alive | L | M | hashed at rest; this-device-only Keychain; single use with family revoke on reuse; 30-day expiry; revoked at sign-out and erase; an ended session stays ended: a token a renewal in flight at sign-out or reuse left unrevoked can't renew (any revoked row of its family refuses it, and it is revoked then), and the family's revoked rows are kept while any of its tokens could still be renewed; a session can read history and build plans but never sign | WP-02b, WP-03b |
 | RK31 | Silent sign-in is talked into signing something else | L | H | SEP-53 domain separation, the exact five-line shape check, the phone's own check of the signature (§5.8); no raw-sign API on the provider | WP-03b, WP-20 |
 | RK32 | Public viewer reads are used to fan out RPC or scrape | M | L | indexed values only (no live RPC) in the public view; 120 a minute per IP; 15 s cache per address; only on-chain facts are served | WP-02b, WP-10, WP-18 |
 

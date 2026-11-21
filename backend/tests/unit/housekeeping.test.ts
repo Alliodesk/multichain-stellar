@@ -31,8 +31,12 @@ const STATEMENTS: Record<Table, string> = {
   plans:
     "delete from lite.plans where id in (select p.id from lite.plans p where p.expires_at < now() - interval '1 day' and not exists " +
     "(select 1 from lite.tx_log t where t.plan_id = p.id and t.status = 'pending') limit ?)",
+  // _shared/auth.ts deleteExpiredRefresh, which a refresh's own cleanup sends too (session.test.ts checks both).
   authRefresh:
-    "delete from lite.auth_refresh where id in (select id from lite.auth_refresh where expires_at < now() - interval '7 days' limit ?)",
+    "with settled as ( select e.family from (select distinct family from lite.auth_refresh where expires_at < now() - interval '7 days' " +
+    "and revoked_at is not null) e where not exists (select 1 from lite.auth_refresh f where f.family = e.family and f.revoked_at is null " +
+    "and f.expires_at >= now() - interval '7 days')) delete from lite.auth_refresh where id in (select id from lite.auth_refresh " +
+    "where expires_at < now() - interval '7 days' and (revoked_at is null or family in (select family from settled)) limit ?)",
   mediaUploads:
     "delete from lite.media_uploads where path in (select path from lite.media_uploads where created_at < now() - interval '7 days' " +
     "and (status in ('verified', 'missing') or (status = 'rejected' and deleted_at is not null " +
