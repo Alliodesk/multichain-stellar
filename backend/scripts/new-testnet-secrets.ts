@@ -160,7 +160,7 @@ if (args[0] === "--rotate-cron") {
   console.log("Next, back to back (the indexer refuses the cron job's calls from the first step until the last):");
   console.log("  backend/scripts/hosted-deploy.sh secrets, then functions, then vault, then cron; then verify");
   console.log("  update the maintainers' saved copy of", envFile);
-  console.log("  local stacks: backend/scripts/local-stack.sh stop, then start (backend/scripts/local/make-local-env.ts copies it)");
+  console.log("  local stacks need nothing: each signs with a cron secret of its own (backend/scripts/local/make-local-env.ts)");
   Deno.exit(0);
 }
 

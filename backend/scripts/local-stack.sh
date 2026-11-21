@@ -18,12 +18,16 @@
 # others. So several worktrees, and several stacks in one worktree, run side by side.
 #
 # Secrets reach the processes only through the stack's env file (<state>/functions.env, mode 600), which
-# make-local-env.ts derives from .secrets/testnet-functions.env WITHOUT that file's hosted LITE_DB_URL. Every process
-# starts from `env -i`, so nothing exported in your shell (LITE_DB_URL, SUPABASE_*, PG*) reaches it. This script holds
-# no secret and prints none. A stack with PORT_BASE only reads .secrets (every worktree's .secrets links to the same
-# directory): its env file and its invites stay in its state directory. Without .secrets/testnet-functions.env, a stack
-# that has started before starts again from its env file as it is, with the same options; a new stack, or other
-# options, need the file back (docs/DEVELOPMENT.md).
+# make-local-env.ts writes. The stack has session and cron secrets of its own (LITE_JWT_SECRET, LITE_CRON_SECRET),
+# made at its first start and kept in that file from then on, so a token or an indexer call signed by one stack is
+# valid on no other and never on the hosted backend; delete the file after a stop to get new ones. The sponsor's and
+# keeper's keys come from .secrets/testnet-functions.env, without that file's hosted LITE_DB_URL: the app pins the
+# testnet sponsor. Every process starts from `env -i`, so nothing exported in your shell (LITE_DB_URL, SUPABASE_*, PG*)
+# reaches it. This script holds no secret and prints none. A stack with PORT_BASE only reads .secrets (every
+# worktree's .secrets links to the same directory): its env file and its invites stay in its state directory. Without
+# .secrets/testnet-functions.env, a stack that has started before starts again from its env file as it is, with the
+# same options, when that file's session and cron secrets are its own; a new stack, other options, or an env file
+# written while those secrets were copies of the hosted ones need the file back (docs/DEVELOPMENT.md).
 #
 #   local-stack.sh start [options]   idempotent: initdb once, the new migrations, then whatever isn't running
 #     --no-loop                    no indexer loop, and LITE_KEEPER=off: a package's stack never races the shared
@@ -57,6 +61,9 @@ DENO="$(command -v deno || echo /opt/homebrew/bin/deno)"
 MIGRATIONS_TABLE="public.local_stack_migrations"
 # What make-local-env.ts may read from its environment: the stack's settings, none of them a secret.
 SETTING_NAMES="LITE_DB_URL,LITE_DEPLOYMENT,LITE_ACTIVATION,LITE_KEEPER,LITE_JWT_TTL_S,LITE_REFRESH_TTL_S,LITE_INVITE_REQUIRED,LITE_LOCAL_STORAGE_DIR,LITE_PUBLIC_BASE,LITE_SPONSOR_PER_IP_PER_DAY,LITE_STARTER_SWAP,LITE_STARTER_INNER_FEE_MAX"
+# The line make-local-env.ts writes into every env file it makes (its OWN_SECRETS_LINE): that file's session and cron
+# secrets are the stack's own. An env file without it was written while those secrets were copies of the hosted ones.
+OWN_SECRETS_LINE="# LITE_JWT_SECRET and LITE_CRON_SECRET are this stack's own: made here, kept across starts."
 # Every request to a local stack comes from 127.0.0.1, so the sponsor's daily cap per IP (5 setups) would refuse the
 # simulator's and the e2e's repeated runs: a local stack sets it out of the way. The hosted default stays.
 LOCAL_PER_IP=100000
@@ -311,14 +318,23 @@ write_settings() {
     "$([ -n "$INVITE_REQUIRED" ] && echo required || echo default)" "$([ -n "$STARTER_SWAP" ] && echo rehearsed || echo off)"
 }
 
-# The stack's env file, from .secrets/testnet-functions.env and this start's settings. A running stack keeps the env
-# its processes started with: other settings or secrets need a stop first. Without the source file, a stack that
-# started before with the same settings keeps its env file as it is.
+# The stack's env file, from .secrets/testnet-functions.env, this start's settings and the stack's own session and cron
+# secrets, which make-local-env.ts keeps from the current env file (--keep) or makes when there is none. A running stack
+# keeps the env its processes started with: other settings or secrets need a stop first. Without the source file, a
+# stack that started before with the same settings keeps its env file as it is, as long as that file's session and
+# cron secrets are its own. One written while they were copies of the hosted ones is refused instead: only
+# make-local-env.ts, which needs the source, makes new ones, and the stack never starts again on the hosted secrets.
 make_env() {
   local next="$LOCAL_ENV.next" vars
   write_settings >"$SETTINGS.next"
   if [ ! -f "$SOURCE_ENV" ]; then
     if [ -f "$LOCAL_ENV" ] && [ -f "$SETTINGS" ] && cmp -s "$SETTINGS.next" "$SETTINGS"; then
+      # grep -q prints nothing: neither the file's lines nor any value in them.
+      if ! grep -qxF "$OWN_SECRETS_LINE" "$LOCAL_ENV"; then
+        rm -f "$SETTINGS.next"
+        die "$LOCAL_ENV holds session and cron secrets copied from the hosted ones; restore $SOURCE_ENV from the" \
+          "password manager (the maintainers keep it) and start again, so the stack makes its own"
+      fi
       rm -f "$SETTINGS.next"
       chmod 600 "$LOCAL_ENV"
       say "env: $LOCAL_ENV as it was ($SOURCE_ENV isn't here)"
@@ -335,8 +351,9 @@ make_env() {
   if [ -n "$INVITE_REQUIRED" ]; then vars+=(LITE_INVITE_REQUIRED=1); fi
   if [ -n "$STARTER_SWAP" ]; then vars+=(LITE_STARTER_SWAP=1); fi
   if [ -n "$STARTER_FALLBACK" ]; then vars+=(LITE_STARTER_INNER_FEE_MAX=50000); fi
-  if ! clean "${vars[@]}" "$DENO" run --no-config --allow-read="$SOURCE_ENV" --allow-write="$next" \
-    --allow-env="$SETTING_NAMES" "$ROOT/backend/scripts/local/make-local-env.ts" --from "$SOURCE_ENV" --to "$next" >/dev/null; then
+  if ! clean "${vars[@]}" "$DENO" run --no-config --allow-read="$SOURCE_ENV,$LOCAL_ENV" --allow-write="$next" \
+    --allow-env="$SETTING_NAMES" "$ROOT/backend/scripts/local/make-local-env.ts" --from "$SOURCE_ENV" --to "$next" \
+    --keep "$LOCAL_ENV" >/dev/null; then
     rm -f "$next" "$SETTINGS.next"
     die "make-local-env.ts wrote nothing (see above)"
   fi
@@ -350,7 +367,7 @@ make_env() {
   fi
   mv -f "$next" "$LOCAL_ENV"
   mv -f "$SETTINGS.next" "$SETTINGS"
-  say "env: $LOCAL_ENV (mode 600), secrets from $SOURCE_ENV"
+  say "env: $LOCAL_ENV (mode 600): the sponsor's and keeper's keys from $SOURCE_ENV, session and cron secrets of its own"
 }
 
 start_function() { # name port entry [NAME=value...]

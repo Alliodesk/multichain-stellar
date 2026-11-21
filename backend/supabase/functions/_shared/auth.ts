@@ -322,9 +322,12 @@ export async function requireUser(req: Request): Promise<string> {
   // Revocation takes effect at once, not at token expiry.
   const rows = await sql()`select 1 from lite.testers where address = ${address} and revoked_at is null`;
   if (rows.length === 0) {
-    // A token for an address this database holds no tester for was issued against another one that shares the signing
-    // secret (a local stack, or this database before a reset): it signs in again here, which registers it where sign-in
-    // may. Only a tester whose access was turned off is refused for good.
+    // No tester row at all: the token was signed before this database lost its records (a local stack's database
+    // rebuilt while its env file, and so its signing secret, stayed). 401, so the phone signs in again, which registers
+    // it where sign-in may. Only a tester whose access was turned off is refused for good. A token another backend
+    // signed never gets this far: a local stack signs with a secret of its own, never the hosted one
+    // (backend/scripts/local/make-local-env.ts makes it, and local-stack.sh starts no stack from an env file that still
+    // holds a copy), so verifyJwt refuses it.
     const known = await sql()`select 1 from lite.testers where address = ${address}`;
     if (known.length === 0) throw unauthorized("Sign in on Stellar to continue.");
     throw new ApiError(403, "access_revoked", "Access to Stellar was turned off for this account.");
@@ -335,8 +338,8 @@ export async function requireUser(req: Request): Promise<string> {
   // that set revoked_at, and both revoke the whole family, but a renewal of that family still in flight when one runs
   // can insert its successor after the statement has chosen its rows. That successor is left unrevoked, so "some row
   // still unrevoked" would read the family as live and keep the renewal's access tokens working after sign-out; "no
-  // row revoked" does not. A family this database doesn't hold for this address (a token from another database that
-  // shares the signing secret) has no rows, bool_and gives null, and it signs in again here. This comes after the
+  // row revoked" does not. A family this database doesn't hold for this address (a token signed before this database
+  // was rebuilt) has no rows, bool_and gives null, and it signs in again here. This comes after the
   // tester check, so a tester whose access was turned off still gets 403, which the phone shows, rather than a 401 it
   // would renew on. It is one lookup on the family's index, for tokens that carry a sid; only a sign-in with
   // lite.auth_refresh in place issues one, so the table is there. The other way to end an access token sooner, a

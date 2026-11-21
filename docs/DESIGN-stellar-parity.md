@@ -1778,6 +1778,18 @@ cron is switched on. 0013 comes with M4.
   starter rehearsal; the local media stand-in env (`LITE_LOCAL_STORAGE_DIR`, `LITE_PUBLIC_BASE`).
 - **`status`:** fee payer mode, sponsor and keeper XLM, reference price age and watch groups.
 - **`e2e [phases…]`.**
+- **Secrets:** each stack signs with its own `LITE_JWT_SECRET` and `LITE_CRON_SECRET` (32 random bytes in base64url),
+  which `backend/scripts/local/make-local-env.ts` makes at the stack's first start and keeps in `<state>/functions.env`
+  (mode 600) from then on, so a restart leaves sessions working and the env file byte for byte the same. They are
+  never copied from `.secrets/testnet-functions.env`, so a token, an upload ticket or an indexer call signed by one
+  stack is valid on no other and never on the hosted backend; `requireUser` therefore meets a token with no tester row
+  only when the stack's database was rebuilt under the same env file. A file written while the secrets were copies,
+  or one that holds any of the source's values, gets new ones at the stack's next start with the source file present;
+  deleting the file after a stop does too. Without the source, `local-stack.sh` starts a stack again from its env file
+  as it is only when that file carries the line `make-local-env.ts` writes to say its secrets are the stack's own, and
+  refuses one written while they were copies until the source is back.
+  `SPONSOR_SECRET` (the testnet sponsor, which the app pins for account setup, setup trustlines and the starter swap)
+  and `KEEPER_SECRET` are still copied. `backend/tests/unit/make_local_env.test.ts` covers it, on a made-up source.
 
 `lite_schema_test.sql` runs inside `begin; … rollback;`.
 

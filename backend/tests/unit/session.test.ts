@@ -498,8 +498,8 @@ Deno.test("a valid token for an address this database has no tester for signs in
   const kp = Keypair.random();
   const v = await signIn(kp);
   const req = () => new Request("http://127.0.0.1/lite/v1/activity", { headers: { authorization: `Bearer ${v.token}` } });
-  // Issued by another database that shares the secret (a local stack, or this one before a reset): 401, so the phone
-  // signs in again, and that sign-in registers the tester here.
+  // Signed before this database lost its tester rows (a local stack's database rebuilt while its env file stayed): 401,
+  // so the phone signs in again, and that sign-in registers the tester here.
   db.testers.delete(kp.publicKey());
   assertEquals(await refusal(() => auth.requireUser(req())), [401, "unauthorized"]);
   const again = await signIn(kp);
