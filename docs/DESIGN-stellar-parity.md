@@ -1641,6 +1641,7 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | Var | Change |
 |---|---|
 | `LITE_DAILY_FEE_BUDGET`, `LITE_MAX_FEE_PER_TX`, `MONAD_RELAYER_KEY`, `SOROSWAP_API_KEY` | Removed |
+| `LITE_DB_URL` | Required: the `lite_api` role's postgres URL. A database off this machine is reached over TLS only: sslmode (or ssl) `disable`, `allow`, `prefer` or `false` is refused there, and the pool asks for TLS whatever the URL says (the certificate is checked only when the URL asks for it: `verify-full`, `verify-ca` or `sslrootcert=system`). A database on this machine (127.0.0.1, localhost, [::1], as the URL's only host) is reached as its URL says; a URL listing several hosts counts as off this machine. Missing, not a postgres URL, or turning TLS off, the functions refuse to start. |
 | `KEEPER_SECRET` | Testnet falls back to the sponsor, with a warning. Mainnet: required, and must differ from the sponsor. |
 | `LITE_ACTIVATION` | `friendbot` (testnet default); `sponsored` rehearses mainnet locally. Mainnet is always `sponsored`. |
 | `LITE_SPONSOR_ACTIVATIONS_PER_DAY` | 1000 / 200 |

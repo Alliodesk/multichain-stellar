@@ -8,6 +8,7 @@
 // those (default: all). A phase with no checks yet is reported as skipped.
 import { Keypair, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import postgres from "postgres";
+import { tlsOption } from "../../supabase/functions/_shared/db.ts";
 import { verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import activity from "./phases/activity.ts";
 import auth from "./phases/auth.ts";
@@ -86,9 +87,12 @@ if (unknown.length) {
   Deno.exit(2);
 }
 
+// Over TLS unless the database is on this machine, as the functions' own pool (db.ts tlsOption).
+const DB_URL = dbUrl();
+
 const t: E2E = {
   API,
-  db: postgres(dbUrl(), { onnotice: () => {} }),
+  db: postgres(DB_URL, { onnotice: () => {}, ...tlsOption(DB_URL) }),
   user: Keypair.random(),
   ONE: 10_000_000n,
   token: "",

@@ -34,6 +34,7 @@ import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, NetworkConfig, STEP_KIND_
 import { DEFAULT_ESTIMATES } from "../../supabase/functions/_shared/fees.ts";
 import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
+import { tlsOption } from "../../supabase/functions/_shared/db.ts";
 
 const PASS = TESTNET.passphrase;
 const out = new URL("../../../ios/Packages/StellarKit/Tests/StellarCoreTests/Vectors/", import.meta.url).pathname;
@@ -273,7 +274,8 @@ const vectors: Vector[] = [];
 // ------------------------------------------------------------------------------------------------ real transactions
 const dbUrl = Deno.env.get("LITE_DB_URL");
 if (dbUrl && !syntheticOnly) {
-  const db = postgres(dbUrl, { onnotice: () => {} });
+  // Over TLS unless the database is on this machine, as the functions' own pool (db.ts tlsOption).
+  const db = postgres(dbUrl, { onnotice: () => {}, ...tlsOption(dbUrl) });
   const sponsor = Deno.env.get("SPONSOR_PUBLIC")!;
   const live = pinsOf(withDeployment(TESTNET, Deno.env.get("LITE_DEPLOYMENT") ?? "testnet"));
   const launches = (await db`select token from lite.launches`).map((r) => r.token as string);

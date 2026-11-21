@@ -42,6 +42,7 @@ import { loadQaKeys, type QaKeyName, redact, secretsDir } from "../../scripts/li
 import { ModeT, VenueKindT, VenueParamsT } from "../../scripts/lib/v2-constructors.ts";
 import { T, toScVal } from "../../scripts/lib/wasm-spec.ts";
 import { hex, SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
+import { tlsOption } from "../../supabase/functions/_shared/db.ts";
 import { type DeploymentV2, deploymentV2ByName } from "../../supabase/functions/_shared/deployments/index.ts";
 import { TESTNET, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
 import { type NamedError, V2_ERRORS } from "../../supabase/functions/_shared/v2_errors.ts";
@@ -1506,9 +1507,12 @@ async function main(): Promise<number> {
   for (const q of econ.launchpad.quotes) shaped(`/v1/economics' ${q.asset} quote`, q, SHAPES.economicsQuote);
   for (const v of econ.launchpad.venues) shaped("/v1/economics' venue", v, SHAPES.venue);
 
+  // Over TLS unless the database is on this machine, as the functions' own pool (db.ts tlsOption); the run refuses
+  // any other database (deploymentRefusal), so this keeps the URL's own sslmode.
+  const db = dbUrl(apiBase);
   const r: Run = {
     api: apiBase,
-    db: postgres(dbUrl(apiBase), { onnotice: () => {} }),
+    db: postgres(db, { onnotice: () => {}, ...tlsOption(db) }),
     chain: testnetChain({ rpcUrl: config.rpcUrl, horizonUrl: config.horizonUrl, friendbotUrl: TESTNET.friendbotUrl! }),
     d,
     roles,

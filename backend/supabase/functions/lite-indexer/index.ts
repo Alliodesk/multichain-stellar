@@ -11,7 +11,7 @@
 import "../_shared/node_globals.ts";
 import { verifyCronCall } from "../_shared/cron.ts";
 import { sql, tableExists } from "../_shared/db.ts";
-import { env } from "../_shared/env.ts";
+import { checkEnv, env } from "../_shared/env.ts";
 import { json, redactUrls } from "../_shared/http.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
@@ -183,8 +183,9 @@ export async function handle(
 }
 
 if (import.meta.main) {
-  // Refuses to start without the lite_api role's connection, rather than reaching the database another way.
-  env.dbUrl;
+  // Refuses to start on a missing or unsafe setting (env.ts checkEnv): without the lite_api role's connection, rather
+  // than reaching the database another way, or with one that turns TLS off for a database off this machine.
+  checkEnv();
   // Wrapped, so the server's second argument (its connection info) never reaches `run`.
   Deno.serve((req) => handle(req));
 }

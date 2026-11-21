@@ -6,7 +6,7 @@ import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
-const { env } = await import("../../supabase/functions/_shared/env.ts");
+const { checkEnv, databaseOnThisMachine, env, isLoopbackHost } = await import("../../supabase/functions/_shared/env.ts");
 const { FEE_CLASSES, MAINNET, networkByName, TESTNET, withDeployment } = await import("../../supabase/functions/_shared/networks.ts");
 const { DEPLOYMENTS } = await import("../../supabase/functions/_shared/deployments/index.ts");
 
@@ -72,6 +72,106 @@ Deno.test("the database is the lite_api role's LITE_DB_URL only: without it noth
     assertThrows(() => env.dbUrl, Error, "LITE_DB_URL is not set");
   });
   withEnv({ LITE_DB_URL: lite, SUPABASE_DB_URL: "postgresql://postgres@127.0.0.1:55096/postgres" }, () => assert(env.dbUrl === lite));
+});
+
+/** A made-up pooler URL off this machine, with a made-up password a refusal must never print. */
+const HOSTED_DB = "postgresql://lite_api.abcdefghijklmnopqrst:PW0123456789@aws-0-eu-west-1.pooler.supabase.com:6543/postgres";
+
+Deno.test("LITE_DB_URL: a database off this machine over TLS only; this machine's as its URL says; never echoed", () => {
+  for (const suffix of ["", "?sslmode=require", "?sslmode=verify-full", "?sslmode=verify-ca", "?sslrootcert=system"]) {
+    withEnv({ LITE_DB_URL: HOSTED_DB + suffix }, () => assert(env.dbUrl === HOSTED_DB + suffix, `accepted: ${suffix || "no sslmode"}`));
+  }
+  const offTls = [
+    "?sslmode=disable",
+    "?sslmode=allow",
+    "?sslmode=prefer",
+    "?sslmode=DISABLE",
+    "?ssl=false",
+    "?ssl=disable",
+    "?sslmode=false",
+    // postgres.js keeps the last of a repeated parameter.
+    "?sslmode=require&sslmode=disable",
+  ];
+  for (const suffix of offTls) {
+    withEnv({ LITE_DB_URL: HOSTED_DB + suffix }, () => {
+      const e = assertThrows(() => env.dbUrl, Error, "LITE_DB_URL: a database off this machine is reached over TLS only");
+      assert(!e.message.includes("PW0123456789") && !e.message.includes("pooler"), `the refusal names no part of the URL: ${suffix}`);
+    });
+  }
+  for (
+    const local of [
+      "postgresql://lite_api@127.0.0.1:54329/lite?sslmode=disable",
+      "postgres://lite_api@localhost:5432/lite",
+      "postgres://lite_api@LOCALHOST:5432/lite?ssl=false",
+      "postgresql://lite_api@[::1]:5432/lite?sslmode=prefer",
+    ]
+  ) {
+    withEnv({ LITE_DB_URL: local }, () => assert(env.dbUrl === local, `this machine's database is taken as its URL says: ${local}`));
+  }
+  // Another scheme (it parses, and is refused for its scheme), and two that don't parse as URLs at all.
+  for (const bad of ["mysql://lite_api:PW0123456789@db.example/x", "lite_api:PW0123456789@db.example/x", "postgres://lite_api:PW0123456789@[zz/lite"]) {
+    withEnv({ LITE_DB_URL: bad }, () => {
+      const e = assertThrows(() => env.dbUrl, Error, "LITE_DB_URL is not a postgres URL");
+      assert(!e.message.includes("PW0123456789") && !e.message.includes("db.example"), `the refusal names no part of the URL: ${bad}`);
+    });
+  }
+});
+
+Deno.test("LITE_DB_URL: a URL whose hosts postgres.js reads differently from its hostname counts as off this machine", () => {
+  // `new URL` reads localhost as the hostname of each of these. postgres.js reads its hosts from what follows the first
+  // @, split on commas, and tries them in turn: db.example.com first in the first, the second in the second.
+  const listed = "postgresql://lite_api:PW0123456789@db.example.com,x@localhost:6543/postgres";
+  const fragment = "postgresql://lite_api:PW0123456789@localhost#,db.example.com:6543/postgres";
+  withEnv({ LITE_DB_URL: `${listed}?sslmode=disable` }, () => {
+    const e = assertThrows(() => env.dbUrl, Error, "LITE_DB_URL: a database off this machine is reached over TLS only");
+    assert(!e.message.includes("PW0123456789") && !e.message.includes("db.example"), "the refusal names no part of the URL");
+  });
+  const offMachine = [
+    listed,
+    fragment,
+    // An @ in the host text: postgres.js and `new URL` could split it differently, so it counts as off this machine.
+    "postgresql://lite_api:PW0123456789@db.example.com@localhost:6543/postgres",
+    // A host text that doesn't decode.
+    "postgresql://lite_api@localhost#%zz/lite",
+  ];
+  for (const value of offMachine) {
+    const url = new URL(value);
+    assertEquals(url.hostname, "localhost");
+    assert(!databaseOnThisMachine(value, url), `off this machine: ${value}`);
+  }
+  const onMachine = [
+    "postgresql://lite_api@127.0.0.1:54329/lite",
+    "postgres://lite_api:pw@LocalHost:5432/lite?sslmode=disable",
+    "postgresql://lite_api@[::1]:5432/lite",
+  ];
+  for (const value of onMachine) assert(databaseOnThisMachine(value, new URL(value)), `this machine: ${value}`);
+  assert(!databaseOnThisMachine(HOSTED_DB, new URL(HOSTED_DB)));
+});
+
+Deno.test("isLoopbackHost: 127.0.0.1, localhost and [::1] in any case are this machine; any other name, or none, isn't", () => {
+  for (const host of ["127.0.0.1", "localhost", "LocalHost", "[::1]"]) assert(isLoopbackHost(host), host);
+  for (const host of ["", "127.0.0.2", "127.1", "0.0.0.0", "localhost.example.com", "db.example.com", "127.0.0.1,db.example.com", "::1"]) {
+    assert(!isLoopbackHost(host), host);
+  }
+});
+
+Deno.test("the functions refuse to start on a missing LITE_DB_URL, or one that turns TLS off off this machine", async () => {
+  withEnv({ LITE_DB_URL: "postgresql://lite_api@127.0.0.1:55096/lite" }, () => checkEnv());
+  withEnv({ LITE_DB_URL: HOSTED_DB }, () => checkEnv());
+  withEnv({ LITE_DB_URL: undefined }, () => assertThrows(() => checkEnv(), Error, "LITE_DB_URL is not set"));
+  withEnv({ LITE_DB_URL: `${HOSTED_DB}?sslmode=disable` }, () => {
+    const e = assertThrows(() => checkEnv(), Error, "LITE_DB_URL");
+    assert(!e.message.includes("PW0123456789"));
+  });
+  withEnv({ LITE_DB_URL: "mysql://x@db.example/x" }, () => assertThrows(() => checkEnv(), Error, "LITE_DB_URL is not a postgres URL"));
+  // Both functions check them before serving: their startup block calls checkEnv() ahead of Deno.serve.
+  for (const entry of ["lite/index.ts", "lite-indexer/index.ts"]) {
+    const text = await Deno.readTextFile(new URL(`../../supabase/functions/${entry}`, import.meta.url));
+    const start = text.slice(text.indexOf("if (import.meta.main) {"));
+    assert(start.length < text.length, `${entry} has a startup block`);
+    const checked = start.indexOf("checkEnv();");
+    assert(checked > 0 && checked < start.indexOf("Deno.serve("), `${entry} calls checkEnv() before it serves`);
+  }
 });
 
 Deno.test("mainnet needs a keeper key of its own", () => {

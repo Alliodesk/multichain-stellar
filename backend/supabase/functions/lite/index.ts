@@ -11,7 +11,7 @@ import "../_shared/earn.ts";
 import "../_shared/launchpad.ts";
 import "../_shared/disperse.ts";
 import { sql } from "../_shared/db.ts";
-import { env } from "../_shared/env.ts";
+import { checkEnv, env } from "../_shared/env.ts";
 import { amountArg, ApiError, bad, clientIp, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, readJson, Router } from "../_shared/http.ts";
 import {
   buildLaunchV2,
@@ -257,7 +257,8 @@ export function handle(req: Request): Promise<Response> {
 }
 
 if (import.meta.main) {
-  // Refuses to start without the lite_api role's connection, rather than reaching the database another way.
-  env.dbUrl;
+  // Refuses to start on a missing or unsafe setting (env.ts checkEnv): without the lite_api role's connection, rather
+  // than reaching the database another way, or with one that turns TLS off for a database off this machine.
+  checkEnv();
   Deno.serve(handle);
 }

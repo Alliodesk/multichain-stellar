@@ -2,7 +2,7 @@
 // a made-up testnet-functions.env (never the real .secrets): it replaces LITE_CRON_SECRET with a new random value and
 // leaves every other line byte for byte, sets the file to mode 600, deletes a testnet-vault.sql left from before, and
 // prints neither the old value nor the new one; --vault-sql then writes the new value. A file whose LITE_NETWORK isn't
-// testnet is refused and left as it was.
+// testnet is refused and left as it was. --db-role adds a LITE_DB_URL that reaches the pooler over TLS.
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { Keypair } from "@stellar/stellar-sdk";
 
@@ -103,6 +103,35 @@ Deno.test("--rotate-cron refuses a file whose LITE_NETWORK isn't testnet and cha
     assertEquals((await Deno.stat(f.envFile)).mode! & 0o777, 0o640);
     assert((await Deno.readTextFile(f.vaultSql)).includes(old), "the Vault file is left alone");
     for (const out of [r.stdout, r.stderr]) assert(!out.includes(old), "the value is not printed");
+  } finally {
+    await Deno.remove(f.dir, { recursive: true });
+  }
+});
+
+Deno.test("--db-role adds a LITE_DB_URL that asks for TLS (sslmode=require), which the functions take, and prints no password", async () => {
+  const f = await fixture("testnet", random(24));
+  const withoutDb = f.text.split("\n").filter((l) => !l.startsWith("LITE_DB_URL=")).join("\n");
+  await Deno.writeTextFile(f.envFile, withoutDb);
+  try {
+    const r = await run(f.dir, ["--db-role", "abcdefghijklmnopqrst", "aws-0-test.pooler.supabase.com"]);
+    assertEquals(r.code, 0, "--db-role failed (its output is not shown: it could hold a value)");
+    const after = await Deno.readTextFile(f.envFile);
+    const url = after.match(/^LITE_DB_URL=(.*)$/m)?.[1] ?? "";
+    const shape = /^postgresql:\/\/lite_api\.abcdefghijklmnopqrst:[A-Za-z0-9_-]{43}@aws-0-test\.pooler\.supabase\.com:6543\/postgres\?sslmode=require$/;
+    assert(shape.test(url), "the URL is the lite_api role through the pooler, with sslmode=require");
+    const password = decodeURIComponent(new URL(url).password);
+    for (const out of [r.stdout, r.stderr]) assert(!out.includes(password), "the password is not printed");
+    // The functions' own check takes it (env.ts dbUrl), and their pool asks for TLS on it (db.ts tlsOption).
+    const before = Deno.env.get("LITE_DB_URL");
+    Deno.env.set("LITE_DB_URL", url);
+    try {
+      const { env } = await import("../supabase/functions/_shared/env.ts");
+      const { tlsOption } = await import("../supabase/functions/_shared/db.ts");
+      assert(env.dbUrl === url, "env.dbUrl takes it as written");
+      assertEquals(tlsOption(url), { ssl: "require" });
+    } finally {
+      before === undefined ? Deno.env.delete("LITE_DB_URL") : Deno.env.set("LITE_DB_URL", before);
+    }
   } finally {
     await Deno.remove(f.dir, { recursive: true });
   }

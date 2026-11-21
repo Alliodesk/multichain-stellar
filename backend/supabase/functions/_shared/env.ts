@@ -12,6 +12,57 @@ function required(name: string): string {
   return v;
 }
 
+/** This machine's names: 127.0.0.1, localhost and [::1], in any case. */
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** True when `hostname` (a URL's, as `new URL` gives it) is this machine: a local stack's Postgres, a test's stand-in.
+ *  Any other name, an empty one included, is off this machine. */
+export function isLoopbackHost(hostname: string): boolean {
+  return LOOPBACK.has(hostname.toLowerCase());
+}
+
+/** True when the database URL `value` (`url`, as `new URL` parsed it) is on this machine: its hostname is
+ *  (isLoopbackHost), and postgres.js dials that host and no other. postgres.js (3.4.7, src/index.js parseUrl) reads
+ *  its hosts from the text after `://` up to the first `/` or `?`: what follows the first `@`, decoded, split on commas
+ *  into the hosts it tries in turn. `new URL` reads its hostname after the last `@` and stops at a `#` too, so the two
+ *  agree only when that host text holds no comma, `@` or `#`. Any of those, or a host text that doesn't decode, counts
+ *  as off this machine. Used by both the LITE_DB_URL check (env.dbUrl) and the pool's TLS (db.ts tlsOption). */
+export function databaseOnThisMachine(value: string, url: URL): boolean {
+  if (!isLoopbackHost(url.hostname)) return false;
+  const authority = value.slice(value.indexOf("://") + 3).split(/[?/]/)[0];
+  let hosts: string;
+  try {
+    hosts = decodeURIComponent(authority.slice(authority.indexOf("@") + 1));
+  } catch {
+    return false;
+  }
+  return !/[,@#]/.test(hosts);
+}
+
+/** The sslmode and ssl values that let a connection go without TLS: postgres.js reads `sslmode` as `ssl` and
+ *  connects in plain text on disable or false, and on prefer whenever the server declines TLS; allow is refused too,
+ *  since libpq tools (psql) try plain text first with it. */
+const NO_TLS = new Set(["disable", "allow", "prefer", "false"]);
+
+/** LITE_DB_URL checked: a postgres URL, and one that leaves TLS on unless it is this machine's. No message includes
+ *  the URL, which holds the role's password. */
+function databaseUrl(): string {
+  const value = required("LITE_DB_URL");
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("LITE_DB_URL is not a postgres URL");
+  }
+  if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") throw new Error("LITE_DB_URL is not a postgres URL");
+  if (databaseOnThisMachine(value, url)) return value;
+  const modes = [...url.searchParams.getAll("sslmode"), ...url.searchParams.getAll("ssl")];
+  if (modes.some((m) => NO_TLS.has(m.trim().toLowerCase()))) {
+    throw new Error("LITE_DB_URL: a database off this machine is reached over TLS only (sslmode require or verify-full, or none)");
+  }
+  return value;
+}
+
 function networkName(): string {
   return read("LITE_NETWORK") ?? "testnet";
 }
@@ -161,9 +212,12 @@ export const env = {
     return this.sponsorSecret;
   },
   /** The lite_api role's connection (migration 20261013000004), and nothing else: never the project's full-access
-   *  SUPABASE_DB_URL, which bypasses RLS and reaches every schema. Missing, the functions refuse to start. */
+   *  SUPABASE_DB_URL, which bypasses RLS and reaches every schema. A database off this machine is reached over TLS
+   *  only: a URL whose sslmode (or ssl) is disable, allow, prefer or false is refused there, and the pool asks for TLS
+   *  whatever the URL says (db.ts tlsOption). This machine's database (a local stack's) is reached as its URL says.
+   *  Missing, not a postgres URL, or turning TLS off, the functions refuse to start (checkEnv). */
   get dbUrl(): string {
-    return required("LITE_DB_URL");
+    return databaseUrl();
   },
   get supabaseUrl(): string | undefined {
     return read("SUPABASE_URL");
@@ -266,3 +320,10 @@ export const env = {
     return Number(read("LITE_MIN_BUILD") ?? "1");
   },
 };
+
+/** The settings the functions check before serving (lite and lite-indexer, when run): a missing or unsafe one throws
+ *  here, so the function refuses to start instead of failing request by request. For now the database URL: the
+ *  lite_api role's, a postgres URL, over TLS off this machine (env.dbUrl). */
+export function checkEnv(): void {
+  env.dbUrl;
+}

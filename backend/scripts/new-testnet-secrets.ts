@@ -11,9 +11,10 @@
 //     already, prints that keeper's public key and changes nothing. Testnet only: a mainnet keeper is the owner's.
 //
 //   … new-testnet-secrets.ts --db-role <ref> <pooler host>
-//     Adds LITE_DB_URL to that file: the lite_api role (migration 4) through the transaction pooler, with a new random
-//     password. Writes .secrets/lite-api-role.sql (mode 600), which sets that password as a SCRAM verifier, so the
-//     password itself never reaches the database logs (log_statement = ddl logs ALTER ROLE).
+//     Adds LITE_DB_URL to that file: the lite_api role (migration 4) through the transaction pooler, over TLS
+//     (sslmode=require), with a new random password. Writes .secrets/lite-api-role.sql (mode 600), which sets that
+//     password as a SCRAM verifier, so the password itself never reaches the database logs (log_statement = ddl logs
+//     ALTER ROLE).
 //
 //   … new-testnet-secrets.ts --vault-sql <ref>
 //     Writes .secrets/testnet-vault.sql (mode 600): creates or updates the two Vault entries the cron job reads,
@@ -115,7 +116,8 @@ if (args[0] === "--db-role") {
   const env = await Deno.readTextFile(envFile);
   if (/^LITE_DB_URL=/m.test(env)) throw new Error(`${envFile} already has LITE_DB_URL; remove that line first`);
   const password = random(32);
-  const line = `LITE_DB_URL=postgresql://lite_api.${ref}:${password}@${host}:6543/postgres\n`;
+  // sslmode=require: the pooler is off this machine, so the functions reach it over TLS only (env.ts dbUrl).
+  const line = `LITE_DB_URL=postgresql://lite_api.${ref}:${password}@${host}:6543/postgres?sslmode=require\n`;
   await Deno.writeTextFile(envFile, `${env.endsWith("\n") ? env : env + "\n"}${line}`, { mode: 0o600 });
   const out = await writeSecretFile("lite-api-role.sql", `alter role lite_api password '${await scramVerifier(password)}';\n`);
   console.log("added LITE_DB_URL (lite_api via", `${host}:6543) to`, envFile, "and wrote", out, "(delete it once applied)");

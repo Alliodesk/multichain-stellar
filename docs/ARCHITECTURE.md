@@ -271,6 +271,14 @@ All client traffic goes through `lite`. Tables have RLS enabled with **no** poli
 so PostgREST exposes nothing; the functions connect as `lite_api` (`LITE_DB_URL`), which has one policy per table and
 no access outside `lite`. Public data (launch lists) is still served only by the API.
 
+A database off this machine is reached over TLS only. The functions refuse to start on a `LITE_DB_URL` that turns TLS
+off for one (sslmode or ssl `disable`, `allow`, `prefer` or `false`), and their pool asks for TLS whatever the URL says:
+encrypted, with the server's certificate checked only when the URL asks for it (`sslmode=verify-full` or `verify-ca`,
+or `sslrootcert=system`). A database on this machine (a local stack's Postgres, on 127.0.0.1, as the URL's only host)
+is reached as its URL says; a URL listing several hosts counts as off this machine. The owner's scripts and the e2e
+runs that open a pool of their own do the same, and `new-testnet-secrets.ts --db-role` writes the URL with
+`sslmode=require`.
+
 ### 5.1 Database schema (`lite` schema)
 
 | Table | Purpose | Key columns |
