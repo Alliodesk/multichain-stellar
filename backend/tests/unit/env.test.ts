@@ -155,7 +155,7 @@ Deno.test("isLoopbackHost: 127.0.0.1, localhost and [::1] in any case are this m
   }
 });
 
-Deno.test("the functions refuse to start on a missing LITE_DB_URL, or one that turns TLS off off this machine", async () => {
+Deno.test("the functions refuse to start on a missing LITE_DB_URL, or one that turns TLS off for a database off this machine", async () => {
   withEnv({ LITE_DB_URL: "postgresql://lite_api@127.0.0.1:55096/lite" }, () => checkEnv());
   withEnv({ LITE_DB_URL: HOSTED_DB }, () => checkEnv());
   withEnv({ LITE_DB_URL: undefined }, () => assertThrows(() => checkEnv(), Error, "LITE_DB_URL is not set"));

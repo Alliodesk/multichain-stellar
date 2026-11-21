@@ -116,13 +116,16 @@ export class Router {
     return this.routes.map((r) => r.spec);
   }
 
-  /** The route a request for `pathname` reaches, or null. */
+  /** The route a request for `pathname` reaches, or null. A segment whose percent-encoding doesn't decode (a lone "%",
+   *  "%ZZ", a cut-off or invalid UTF-8 sequence) is 400 bad_arg whatever the route table holds, so such a path gets
+   *  the same answer whichever route it was meant for, and no route sees it. */
   match(method: string, pathname: string): Match | null {
     const all = pathname.split("/").filter(Boolean);
     // Supabase serves this function under /functions/v1/<name>/ (or /<name>/ inside the runtime): the API's own
     // "v1" is the last one.
     const start = all.lastIndexOf("v1");
     const parts = start >= 0 ? all.slice(start) : all;
+    parts.forEach(decodeSegment);
     for (const r of this.routes) {
       if (r.method !== method) continue;
       const params = matchParts(r.parts, parts);
@@ -131,16 +134,28 @@ export class Router {
     return null;
   }
 
+  /** Answers every request, a refusal included: matching runs inside the try, so a path that can't be decoded is
+   *  answered as its ApiError (400) like any other, rather than rejecting. */
   async handle(req: Request): Promise<Response> {
-    const url = new URL(req.url);
-    const m = this.match(req.method, url.pathname);
-    if (!m) return errorResponse(new ApiError(404, "no_route", `No route for ${req.method} ${url.pathname}`));
     try {
+      const url = new URL(req.url);
+      const m = this.match(req.method, url.pathname);
+      if (!m) return errorResponse(new ApiError(404, "no_route", `No route for ${req.method} ${url.pathname}`));
       if (this.guard) await this.guard(req, m.spec);
       return await m.handler({ req, params: m.params, url });
     } catch (err) {
       return errorResponse(err);
     }
+  }
+}
+
+/** A path segment, percent-decoded; one that doesn't decode is 400 bad_arg (decodeURIComponent's URIError would
+ *  otherwise escape as a 500). */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw bad("bad_arg", "The request path isn't valid.");
   }
 }
 
@@ -152,12 +167,12 @@ function matchParts(pattern: string[], parts: string[]): Record<string, string> 
     const p = pattern[i];
     if (p.startsWith("*")) {
       // The rest, segment by segment: none may decode to a separator or step out of the directory.
-      const segments = parts.slice(i).map(decodeURIComponent);
+      const segments = parts.slice(i).map(decodeSegment);
       if (segments.some((s) => s.includes("/") || s === "." || s === "..")) return null;
       params[p.slice(1)] = segments.join("/");
       break;
     }
-    if (p.startsWith(":")) params[p.slice(1)] = decodeURIComponent(parts[i]);
+    if (p.startsWith(":")) params[p.slice(1)] = decodeSegment(parts[i]);
     else if (p !== parts[i]) return null;
   }
   return params;

@@ -247,6 +247,10 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
 
   Deno.test("the guard lets a viewer route through without an Authorization header, and checks one that is sent", async () => {
     const expired = await signJwt({ sub: USER.publicKey(), net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: 1_760_400_060, iat: 1_760_400_000 });
+    // Tokens that don't parse: three one-letter segments, a signature that isn't base64url, segments out of place, and
+    // a signature cut to a length base64 can't have.
+    const [h, b, s] = token.split(".");
+    const malformed = ["a.b.c", `${h}.${b}.!!!`, `${b}.${b}.${s}`, `${h}.${b}.${s.slice(0, -2)}`];
     for (const spec of ROUTES.map(([s]) => s).filter(isViewer)) {
       const [, path] = ROUTES.find(([s]) => s === spec)!;
       // A stand-in handler shows whether the request got past the guard.
@@ -257,7 +261,13 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       assertEquals([anonymous.status, await anonymous.json()], [200, { reached: true }], spec);
       const signedIn = await ask(`Bearer ${token}`);
       assertEquals([signedIn.status, await signedIn.json()], [200, { reached: true }], spec);
-      for (const [authorization, message] of [["Bearer not-a-token", "Sign in again."], [`Bearer ${expired}`, "Your session expired. Sign in again."], ["Basic dXNlcg==", "Sign in on Stellar to continue."]]) {
+      const refusals = [
+        ["Bearer not-a-token", "Sign in again."],
+        ...malformed.map((t) => [`Bearer ${t}`, "Sign in again."]),
+        [`Bearer ${expired}`, "Your session expired. Sign in again."],
+        ["Basic dXNlcg==", "Sign in on Stellar to continue."],
+      ];
+      for (const [authorization, message] of refusals) {
         const refused = await ask(authorization);
         assertEquals([refused.status, (await refused.json()).error], [401, { code: "unauthorized", message, detail: null }], `${spec} ${authorization}`);
       }
@@ -271,11 +281,38 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
   Deno.test("viewer routes: a bad or expired token gets 401 from the API, never the public view", async () => {
     const expired = await signJwt({ sub: USER.publicKey(), net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: 1_760_400_060, iat: 1_760_400_000 });
     for (const [spec, path] of ROUTES.filter(([s]) => isViewer(s))) {
-      for (const bad of ["not-a-token", expired]) {
+      for (const bad of ["not-a-token", "a.b.c", expired]) {
         const res = await handle(request(spec, `${path}?address=${USER.publicKey()}`, bad));
-        assertEquals([res.status, (await res.json()).error.code], [401, "unauthorized"], spec);
+        assertEquals([res.status, (await res.json()).error.code], [401, "unauthorized"], `${spec} ${bad}`);
       }
     }
+  });
+
+  Deno.test("a path segment whose percent-encoding doesn't decode is 400 bad_arg on every route, before the session check, never 500", async () => {
+    const errors: unknown[][] = [];
+    const error = console.error;
+    console.error = (...args: unknown[]) => void errors.push(args);
+    try {
+      const res = await handle(request("GET /v1/markets/:id", "/v1/markets/%E0%A4%A", null));
+      assertEquals([res.status, (await res.json()).error], [400, { code: "bad_arg", message: "The request path isn't valid.", detail: null }]);
+      // Every route with a parameter, its first parameter's segment replaced, with no token and with one.
+      for (const [spec, path] of ROUTES.filter(([s]) => /[:*]/.test(s))) {
+        const at = spec.split(" ")[1].split("/").findIndex((p) => p.startsWith(":") || p.startsWith("*"));
+        const broken = path.split("/").map((p, i) => (i === at ? "%E0%A4%A" : p)).join("/");
+        for (const t of [null, token]) {
+          const res = await handle(request(spec, broken, t));
+          assertEquals([res.status, (await res.json()).error.code], [400, "bad_arg"], `${spec} ${broken}`);
+        }
+      }
+      // A fixed segment, and a path that no route would match once decoded.
+      for (const path of ["/v1/con%ZZfig", "/v1/nope/%ZZ", "/v1/launches/%"]) {
+        const res = await handle(request("GET /v1/x", path, null));
+        assertEquals([res.status, (await res.json()).error.code], [400, "bad_arg"], path);
+      }
+    } finally {
+      console.error = error;
+    }
+    assertEquals(errors, []);
   });
 
   Deno.test("header-less viewer reads are limited to 120 a minute per IP", async () => {

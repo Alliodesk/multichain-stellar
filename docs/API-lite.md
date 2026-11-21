@@ -22,7 +22,9 @@ optional in Swift.
 
 - **Base.** `https://<project>.supabase.co/functions/v1/lite/v1/…` hosted; `http://127.0.0.1:8000/lite/v1/…` on the
   local stack. Paths below start at `/v1`. Requests and answers are JSON (`content-type: application/json`), and a
-  request body is at most 64 KB.
+  request body is at most 64 KB. A path segment is percent-decoded before it is matched; one whose percent-encoding
+  doesn't decode (`%ZZ`, a lone `%`, a cut-off UTF-8 sequence such as `%E0%A4%A`) is 400 `bad_arg` ("The request path
+  isn't valid.") on every route, before any session check.
 - **Amounts** in base units are decimal-integer **strings**: "12500000" is 1.25 of a 7-decimal asset. XLM amounts in
   stroops (1 XLM = 10,000,000) are the same thing. Stellar assets have 7 decimals and Monad's USDC 6.
 - **USD** values are JSON numbers. Unknown is `null`, never `0`.
@@ -48,8 +50,8 @@ optional in Swift.
     field from DyorHQ's own history `null` (§2, "Public views"), `Cache-Control: public, max-age=15`. A route about an
     account (`account`, `holdings`, `earn/positions`) answers 400 `address_required` with neither
     (the phone doesn't ask it then: `LiteAPIError.notSignedIn`); the board and a launch answer without
-    `?address=`, with no `you`. A token that is present but invalid or expired gets 401, never the public view, so the
-    phone renews instead of silently getting less. The public view never checks the tester list and answers every
+    `?address=`, with no `you`. A token that is present but invalid, expired or from a session that ended (§2) gets
+    401, never the public view, so the phone renews instead of silently getting less. The public view never checks the tester list and answers every
     valid G… alike.
   - **session**: the token is required: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
     `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `disperse/*`, `plans/*`,
@@ -195,9 +197,25 @@ the refresh token's successor, in the same family. Refusals: 401 `refresh_invali
 `refresh_reused` (already used: the family is revoked), 403 `access_revoked` (the tester was turned off: the family is
 revoked too).
 
-**`POST /v1/auth/signout`** *added* `{refreshToken}` → 204, no body. Revokes the token's family. An unknown token gets
-204 too, so the answer says nothing about which tokens exist. The phone calls it, best effort within 3 seconds, when the
-user signs out of Stellar or of the app, or erases this iPhone.
+**`POST /v1/auth/signout`** *added* `{refreshToken}` → 204, no body. Revokes the token's family, and the access tokens
+issued in that family stop working at once: 401 `unauthorized` ("This session has ended. Sign in again."). An unknown
+token gets 204 too, so the answer says nothing about which tokens exist. The phone calls it, best effort within 3
+seconds, when the user signs out of Stellar or of the app, or erases this iPhone.
+
+**Sessions in the access token** *added*. An access token names its family as `sid` (a UUID): verify writes the new
+family's, and a refresh keeps it. Every request that carries a token with a `sid` is refused with 401 `unauthorized` once
+that family is revoked, by sign-out, by a reused refresh token or by a renewal that finds the tester turned off, the
+token a renewal of that family still in flight at that moment hands out included; other families of the same account
+keep working. A tester who was turned off still gets 403 `access_revoked`, which comes
+first. A `sid` that isn't a UUID is 401. A token without a `sid` (issued before sessions were named in tokens, or by a
+server without refresh tokens) is accepted until it expires. This, rather than a shorter access token, is how a
+session ends at once: the phone renews 10 minutes before `expiresAt`, or half-way through a token that lasts less than
+20 minutes, so a short-lived token would multiply renewals and still leave a window after sign-out.
+
+**The access token is refused** with 401 `unauthorized` whenever it isn't one this API signed for this network: a
+signature that doesn't match, an issuer (`iss`) or audience (`aud`) other than `dyorhq-lite`, another network, a
+segment that isn't base64url or JSON that isn't an object; and when it has expired ("Your session expired. Sign in
+again."). A malformed token never gets another status.
 
 **What the phone does.** It renews the session before the access token ends (10 minutes before `expiresAt` while the
 app is active). On a 401 to a request that carried the token, `LiteAPI` runs one renewal, shared by every request
@@ -757,7 +775,7 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 429 `upload_budget` | the user's daily upload budget, or the one over every user (§12) | You've uploaded a lot today. Try again tomorrow. |
 | 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` | any other send error (`detail.code` is Stellar's result code) | the server's message, verbatim |
-| 401 `unauthorized` | a Bearer token that is invalid or expired | none: the phone renews and retries once (§2) |
+| 401 `unauthorized` | a Bearer token that is invalid or expired, or whose session was signed out or ended (§2) | none: the phone renews and retries once (§2) |
 | 401 `refresh_invalid` / `refresh_reused` | a refresh token that is unknown, expired or revoked / already used (its family is revoked) | none: a silent sign-in (seed accounts) or the public view (passkey accounts) |
 | 400 `address_required` | a viewer route about an account, with neither a token nor `?address=` | none (a phone bug) |
 

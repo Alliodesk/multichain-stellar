@@ -92,13 +92,15 @@ export async function verifyChallenge(input: VerifyInput): Promise<AuthResult> {
   if (!(await verifySep53(address, rows[0].message as string, input.signature))) throw unauthorized("The signature doesn't match this address.");
 
   const tester = await ensureTester(address, input.inviteCode);
-  const access = await accessToken(address);
-  if (!(await tableExists("lite.auth_refresh"))) return { ...access, tester };
+  if (!(await tableExists("lite.auth_refresh"))) return { ...(await accessToken(address)), tester };
+  // The family is stored before the access token that names it is signed, so no token names a session that was never
+  // stored.
+  const family = crypto.randomUUID();
   const refresh = await newRefreshToken();
   await sql()`
     insert into lite.auth_refresh (family, address, token_hash, expires_at)
-    values (${crypto.randomUUID()}, ${address}, ${refresh.hash}, ${refresh.expiresAt})`;
-  return { ...access, tester, refreshToken: refresh.token, refreshExpiresAt: refresh.expiresAt.toISOString() };
+    values (${family}, ${address}, ${refresh.hash}, ${refresh.expiresAt})`;
+  return { ...(await accessToken(address, family)), tester, refreshToken: refresh.token, refreshExpiresAt: refresh.expiresAt.toISOString() };
 }
 
 async function ensureTester(address: string, inviteCode: unknown): Promise<{ address: string; label: string | null }> {
@@ -184,14 +186,15 @@ export async function refreshSession(input: RefreshInput): Promise<AuthResult> {
       values (${family}, ${address}, ${next.hash}, ${next.expiresAt})
       returning id`;
     await tx`update lite.auth_refresh set replaced_by = ${successor.id} where id = ${spent[0].id}`;
-    return { label: (tester[0].label as string) ?? null };
+    return { label: (tester[0].label as string) ?? null, family };
   });
   if (outcome === "invalid") throw refreshInvalid();
   if (outcome === "reused") throw new ApiError(401, "refresh_reused", "This session was already renewed, so it was ended. Sign in again.");
   if (outcome === "revoked") throw forbidden("access_revoked", "Access to Stellar was turned off for this account.");
   await dropExpired();
   return {
-    ...(await accessToken(address)),
+    // A renewal stays in its session: the new access token names the same family.
+    ...(await accessToken(address, outcome.family)),
     tester: { address, label: outcome.label },
     refreshToken: next.token,
     refreshExpiresAt: next.expiresAt.toISOString(),
@@ -240,34 +243,74 @@ export async function signJwt(claims: Record<string, unknown>): Promise<string> 
   return `${header}.${body}.${b64url(sig)}`;
 }
 
-/** An access token for `address`, valid for env.jwtTtlS (an hour). */
-async function accessToken(address: string): Promise<{ token: string; expiresAt: string }> {
+/** The issuer and audience every access token carries; verifyJwt accepts no other. */
+const ISSUER = "dyorhq-lite";
+
+/** An access token for `address`, valid for env.jwtTtlS (an hour). `sid` is the session it belongs to: the refresh
+ *  family its sign-in started, which every renewal keeps. Ending that family (sign-out, a reused refresh token, a tester
+ *  turned off at renewal) ends the token at once too (requireUser). Without lite.auth_refresh there is no family, and
+ *  the token carries no sid. */
+async function accessToken(address: string, sid?: string): Promise<{ token: string; expiresAt: string }> {
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + env.jwtTtlS;
-  const token = await signJwt({ sub: address, net: env.network.name, aud: "dyorhq-lite", iss: "dyorhq-lite", exp, iat });
+  const token = await signJwt({ sub: address, net: env.network.name, aud: ISSUER, iss: ISSUER, exp, iat, ...(sid ? { sid } : {}) });
   return { token, expiresAt: new Date(exp * 1000).toISOString() };
 }
 
+/** A JWT segment: base64url (no padding), decoded; null for anything else. */
+const B64URL = /^[A-Za-z0-9_-]+$/;
+function segment(s: string | undefined): Uint8Array | null {
+  if (s === undefined || !B64URL.test(s)) return null;
+  try {
+    return b64urlDecode(s);
+  } catch {
+    return null;
+  }
+}
+
+/** The JSON object `bytes` hold; null for anything else (not UTF-8 JSON, or JSON that is null, an array or a scalar). */
+function jsonObject(bytes: Uint8Array | null): Record<string, unknown> | null {
+  if (!bytes) return null;
+  try {
+    const v = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    return v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The claims of an access token this API signed, for this network, and not expired. Anything else is 401
+ *  unauthorized, a token that doesn't parse included (a segment that isn't base64url, or JSON that isn't an object):
+ *  never another error. */
 export async function verifyJwt(token: string): Promise<Record<string, unknown>> {
   const parts = token.split(".");
   if (parts.length !== 3) throw unauthorized();
-  const ok = await crypto.subtle.verify("HMAC", await key(), b64urlDecode(parts[2]) as any, enc.encode(`${parts[0]}.${parts[1]}`));
+  const sig = segment(parts[2]);
+  if (!sig) throw unauthorized();
+  const ok = await crypto.subtle.verify("HMAC", await key(), sig as BufferSource, enc.encode(`${parts[0]}.${parts[1]}`));
   if (!ok) throw unauthorized();
-  const header = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0])));
-  if (header.alg !== "HS256") throw unauthorized();
-  const claims = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[1])));
+  const header = jsonObject(segment(parts[0]));
+  const claims = jsonObject(segment(parts[1]));
+  if (!header || !claims || header.alg !== "HS256") throw unauthorized();
   if (typeof claims.exp !== "number" || claims.exp * 1000 < Date.now()) throw unauthorized("Your session expired. Sign in again.");
-  if (claims.aud !== "dyorhq-lite" || claims.net !== env.network.name) throw unauthorized();
+  if (claims.aud !== ISSUER || claims.iss !== ISSUER || claims.net !== env.network.name) throw unauthorized();
   return claims;
 }
 
-/** The signed-in, still-allowlisted address behind a request. */
+/** A session id as accessToken writes it (crypto.randomUUID: lowercase). */
+const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The signed-in, still-allowlisted address behind a request, whose session hasn't ended. */
 export async function requireUser(req: Request): Promise<string> {
   const auth = req.headers.get("authorization") ?? "";
   const m = auth.match(/^Bearer (.+)$/);
   if (!m) throw unauthorized("Sign in on Stellar to continue.");
   const claims = await verifyJwt(m[1]);
   const address = assertAccountId(claims.sub);
+  // A session id is checked for its shape before any statement sees it: Postgres would refuse a uuid parameter that
+  // isn't one with an error of its own (a 500), not an answer.
+  const sid = claims.sid;
+  if (sid !== undefined && (typeof sid !== "string" || !SESSION_ID.test(sid))) throw unauthorized();
   // Revocation takes effect at once, not at token expiry.
   const rows = await sql()`select 1 from lite.testers where address = ${address} and revoked_at is null`;
   if (rows.length === 0) {
@@ -277,6 +320,25 @@ export async function requireUser(req: Request): Promise<string> {
     const known = await sql()`select 1 from lite.testers where address = ${address}`;
     if (known.length === 0) throw unauthorized("Sign in on Stellar to continue.");
     throw new ApiError(403, "access_revoked", "Access to Stellar was turned off for this account.");
+  }
+  // Ending a session (sign-out, a reused refresh token, a tester turned off at renewal) ends its access tokens at once
+  // too: a token names its refresh family (sid), and a family with any of its rows revoked is 401 unauthorized, so the
+  // phone renews or signs in again. Any row, not every row: revokeSession and revokeFamily are the only statements
+  // that set revoked_at, and both revoke the whole family, but a renewal of that family still in flight when one runs
+  // can insert its successor after the statement has chosen its rows. That successor is left unrevoked, so "some row
+  // still unrevoked" would read the family as live and keep the renewal's access tokens working after sign-out; "no
+  // row revoked" does not. A family this database doesn't hold for this address (a token from another database that
+  // shares the signing secret) has no rows, bool_and gives null, and it signs in again here. This comes after the
+  // tester check, so a tester whose access was turned off still gets 403, which the phone shows, rather than a 401 it
+  // would renew on. It is one lookup on the family's index, for tokens that carry a sid; only a sign-in with
+  // lite.auth_refresh in place issues one, so the table is there. The other way to end an access token sooner, a
+  // shorter lifetime, was not taken: the phone renews 10 minutes before a token expires, or half-way through one that
+  // lasts less than 20 (LiteSession.lead), so a quarter-hour token would be renewed every 7½ minutes instead of every
+  // 50, multiplying refresh traffic, and any lifetime still leaves a token working for a while after sign-out. A token
+  // without a sid (issued before sessions were named in it) is accepted until it expires, within its lifetime (an hour).
+  if (sid !== undefined) {
+    const family = await sql()`select bool_and(revoked_at is null) as live from lite.auth_refresh where family = ${sid} and address = ${address}`;
+    if (family[0]?.live !== true) throw unauthorized("This session has ended. Sign in again.");
   }
   return address;
 }

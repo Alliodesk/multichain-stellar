@@ -1,7 +1,7 @@
 -- lite.auth_refresh (migration 20261014000012; docs/DESIGN-stellar-parity.md §5.9, §6.18): only token hashes can be
--- stored, each once; the API's statements spend a token once, revoke a family as a whole and clean up expired rows;
--- anon and authenticated can't reach the table, lite_api can. The statements are _shared/auth.ts's, run as lite_api.
--- One transaction, rolled back.
+-- stored, each once; the API's statements spend a token once, revoke a family as a whole, clean up expired rows and
+-- tell a live session from an ended one; anon and authenticated can't reach the table, lite_api can. The statements
+-- are _shared/auth.ts's, run as lite_api. One transaction, rolled back.
 begin;
 
 -- 1. The table holds a hash, never a token: its columns, and a check that admits sha256 hex only.
@@ -139,6 +139,60 @@ begin
   if n <> 1 then raise exception 'after two cleanups % rows are left, expected 1', n; end if;
   execute 'reset role';
   raise notice 'ok: cleanup';
+end $$;
+
+-- 5. The session check behind every request whose access token names its family (requireUser): as lite_api, a family
+--    whose tokens for that address are all unrevoked is live, a spent (rotated) token included; another address's
+--    session and an unknown one are not; once the family is revoked (sign-out's statement) it isn't, and another family
+--    stays live. A family with one token revoked is ended even when another of its tokens is not: what sign-out leaves
+--    when a renewal of that family, in flight as it ran, inserted its successor after the statement chose its rows.
+--    The session id is sent as the API sends it, an untyped text parameter.
+do $$
+declare
+  a constant text := 'G' || repeat('D', 55);
+  b constant text := 'G' || repeat('E', 55);
+  fam constant uuid := gen_random_uuid();
+  fam_other constant uuid := gen_random_uuid();
+  fam_raced constant uuid := gen_random_uuid();
+  h1 constant text := encode(sha256('lrt_session_one'::bytea), 'hex');
+  h2 constant text := encode(sha256('lrt_session_two'::bytea), 'hex');
+  h3 constant text := encode(sha256('lrt_session_other'::bytea), 'hex');
+  h4 constant text := encode(sha256('lrt_session_raced_spent'::bytea), 'hex');
+  h5 constant text := encode(sha256('lrt_session_raced_successor'::bytea), 'hex');
+  check_sql constant text :=
+    'select bool_and(revoked_at is null) as live from lite.auth_refresh where family = %L and address = %L';
+  live boolean;
+begin
+  execute 'set local role lite_api';
+  insert into lite.auth_refresh (family, address, token_hash, expires_at, used_at, revoked_at) values
+    (fam, a, h1, now() + interval '30 days', now(), null),
+    (fam, a, h2, now() + interval '30 days', null, null),
+    (fam_other, a, h3, now() + interval '30 days', null, null),
+    (fam_raced, a, h4, now() + interval '30 days', now(), now()),
+    (fam_raced, a, h5, now() + interval '30 days', null, null);
+  execute format(check_sql, fam::text, a) into live;
+  if live is not true then raise exception 'a live session reads as ended (%)', live; end if;
+  execute format(check_sql, fam::text, b) into live;
+  if live is not null then raise exception 'another address''s session reads as live (%)', live; end if;
+  execute format(check_sql, gen_random_uuid()::text, a) into live;
+  if live is not null then raise exception 'an unknown session reads as live (%)', live; end if;
+  execute format(check_sql, fam_raced::text, a) into live;
+  if live is not false then raise exception 'a session with one token revoked reads as live (%)', live; end if;
+
+  -- Sign-out with the spent token ends the session as a whole.
+  update lite.auth_refresh set revoked_at = now()
+   where family = (select family from lite.auth_refresh where token_hash = h1) and revoked_at is null;
+  execute format(check_sql, fam::text, a) into live;
+  if live is not false then raise exception 'a signed-out session reads as live (%)', live; end if;
+  execute format(check_sql, fam_other::text, a) into live;
+  if live is not true then raise exception 'signing out one session ended another (%)', live; end if;
+
+  -- The check is a lookup on the family's index, not a scan of the table.
+  if not exists (select 1 from pg_indexes where schemaname = 'lite' and tablename = 'auth_refresh' and indexdef like '%(family)%') then
+    raise exception 'auth_refresh has no family index for the session check';
+  end if;
+  execute 'reset role';
+  raise notice 'ok: session check';
 end $$;
 
 rollback;

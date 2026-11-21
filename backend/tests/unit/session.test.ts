@@ -1,10 +1,12 @@
 // Sessions without gating (docs/DESIGN-stellar-parity.md §5.9, §6.18; §12.5): verify hands out a refresh token that
 // starts a family; a refresh spends it and hands out its successor; presenting a spent token revokes the family, its
 // successor included; unknown, expired and revoked tokens get refresh_invalid; a revoked tester gets 403 and the family
-// goes; sign-out revokes a family and answers 204 for any token and any body; the access token lives an hour; before
-// migration 12 a refresh is refused and a sign-out changes nothing. Then the invite gate: none on testnet (a first
-// sign-in registers the tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite that is given is still
-// checked and used, and an existing tester's is ignored.
+// goes; sign-out revokes a family and answers 204 for any token and any body; the access token lives an hour and names
+// its family (sid), so a family that ends (sign-out, a reused refresh token) ends its access tokens at once while
+// another family's keep working, and a token without one is accepted until it expires; before migration 12 a refresh
+// is refused and a sign-out changes nothing. Then the invite gate: none on testnet (a first sign-in registers the
+// tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite that is given is still checked and used, and
+// an existing tester's is ignored.
 //
 // The database is a stand-in that answers _shared/auth.ts's own statements from rows held here, as Postgres would
 // (the statements themselves run on Postgres in backend/tests/sql/auth_refresh_test.sql and the e2e session phase).
@@ -18,7 +20,7 @@ goOffline();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const auth = await import("../../supabase/functions/_shared/auth.ts");
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
-const { handle } = await import("../../supabase/functions/lite/index.ts");
+const { guard, handle } = await import("../../supabase/functions/lite/index.ts");
 
 const DAY = 86_400_000;
 
@@ -98,6 +100,11 @@ class Tables {
         return this.testers.get(p[0])?.revoked_at === null ? [{ "?column?": 1 }] : [];
       case "select 1 from lite.testers where address = ?":
         return this.testers.has(p[0]) ? [{ "?column?": 1 }] : [];
+      case "select bool_and(revoked_at is null) as live from lite.auth_refresh where family = ? and address = ?": {
+        // An aggregate over no rows is one row of null, as Postgres answers.
+        const rows = this.refresh.filter((r) => r.family === p[0] && r.address === p[1]);
+        return [{ live: rows.length === 0 ? null : rows.every((r) => r.revoked_at === null) }];
+      }
       case "select label from lite.testers where address = ? and revoked_at is null": {
         const t = this.testers.get(p[0]);
         return t && t.revoked_at === null ? [{ label: t.label }] : [];
@@ -177,10 +184,13 @@ async function refusal(fn: () => Promise<unknown>): Promise<[number, string]> {
   return [err.status, err.code];
 }
 
+const claimsOf = (jwt: string) => JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
 const lifetimeOf = (jwt: string) => {
-  const claims = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+  const claims = claimsOf(jwt);
   return claims.exp - claims.iat;
 };
+/** A session route's request carrying `token`. */
+const bearer = (token: string) => new Request("http://127.0.0.1/lite/v1/activity", { headers: { authorization: `Bearer ${token}` } });
 const near = (at: Date | string, ms: number) => Math.abs(new Date(at).getTime() - (Date.now() + ms)) < 5_000;
 const fixture = async (name: string) => JSON.parse(await Deno.readTextFile(new URL(`../fixtures/api/${name}.json`, import.meta.url)));
 
@@ -317,6 +327,116 @@ Deno.test("a refresh deletes at most 500 tokens that expired more than a week ag
   assertEquals(db.refresh.length, 2 + 1 + 2);
 });
 
+// ------------------------------------------------------------------------------------------------ the access token's session
+
+Deno.test("verify and refresh name the session's family in the access token; before migration 12 none is named", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const family = (await rowOf(db, v.refreshToken!)).family;
+  assertEquals(claimsOf(v.token).sid, family);
+  // A renewal stays in the session.
+  const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  assertEquals(claimsOf(r.token).sid, family);
+  assertEquals(await auth.requireUser(bearer(r.token)), kp.publicKey());
+  // Without lite.auth_refresh there is no family: the token names none, and the session check asks nothing of the table.
+  const legacy = new Tables();
+  legacy.migrated = false;
+  legacy.tester(kp.publicKey());
+  const old = await signIn(kp);
+  assert(!("sid" in claimsOf(old.token)), old.token);
+  assertEquals(await auth.requireUser(bearer(old.token)), kp.publicKey());
+  assert(!legacy.queries.some((q) => q.includes("lite.auth_refresh")), "lite.auth_refresh was queried");
+});
+
+Deno.test("sign-out ends that session's access tokens at once; another session's keep working", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  const other = await signIn(kp); // another device's session
+  for (const token of [v.token, r.token, other.token]) assertEquals(await auth.requireUser(bearer(token)), kp.publicKey());
+  await auth.revokeSession(r.refreshToken);
+  // The signed-out session's tokens, the first one and the renewal's, are refused well before they expire.
+  for (const token of [v.token, r.token]) {
+    const err = await assertRejects(() => auth.requireUser(bearer(token)), ApiError);
+    assertEquals([err.status, err.code, err.message], [401, "unauthorized", "This session has ended. Sign in again."]);
+  }
+  assertEquals(await auth.requireUser(bearer(other.token)), kp.publicKey());
+});
+
+Deno.test("a reused refresh token ends every access token of its family, and no other", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  const other = await signIn(kp);
+  assertEquals(await refusal(() => auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! })), [401, "refresh_reused"]);
+  for (const token of [v.token, r.token]) assertEquals(await refusal(() => auth.requireUser(bearer(token))), [401, "unauthorized"]);
+  assertEquals(await auth.requireUser(bearer(other.token)), kp.publicKey());
+});
+
+Deno.test("a family with any token revoked is ended, though a successor a renewal inserted meanwhile was left unrevoked", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const r = await auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! });
+  const other = await signIn(kp);
+  // What sign-out leaves when a renewal of the same family was in flight: the statement revoked the token it found,
+  // and the successor that renewal inserted after the statement chose its rows stayed unrevoked.
+  const spent = await rowOf(db, v.refreshToken!);
+  const successor = await rowOf(db, r.refreshToken!);
+  assertEquals([spent.family, successor.revoked_at], [successor.family, null]);
+  spent.revoked_at = new Date();
+  // Neither the first access token nor the renewal's passes, and the account's other session does.
+  for (const token of [v.token, r.token]) assertEquals(await refusal(() => auth.requireUser(bearer(token))), [401, "unauthorized"]);
+  assertEquals(await auth.requireUser(bearer(other.token)), kp.publicKey());
+});
+
+Deno.test("a tester turned off gets 403 access_revoked, not 401, even when the session has ended too", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  db.testers.get(kp.publicKey())!.revoked_at = new Date();
+  // The renewal that finds the tester turned off ends the family as well.
+  assertEquals(await refusal(() => auth.refreshSession({ address: kp.publicKey(), refreshToken: v.refreshToken! })), [403, "access_revoked"]);
+  assert(db.refresh.every((r) => r.revoked_at !== null));
+  assertEquals(await refusal(() => auth.requireUser(bearer(v.token))), [403, "access_revoked"]);
+});
+
+Deno.test("a session id that isn't one is 401 before any statement; a token without one is accepted until it expires", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  const someone = Keypair.random();
+  db.tester(kp.publicKey());
+  db.tester(someone.publicKey());
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub: kp.publicKey(), net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: now + 3600, iat: now };
+  const id = crypto.randomUUID();
+  for (const sid of ["x", "", 7, null, true, {}, [], id.toUpperCase(), ` ${id}`, `${id.slice(0, -1)}g`, `'${id}'`]) {
+    db.queries.length = 0;
+    const token = await auth.signJwt({ ...claims, sid });
+    assertEquals(await refusal(() => auth.requireUser(bearer(token))), [401, "unauthorized"], JSON.stringify(sid));
+    assertEquals(db.queries, [], `${JSON.stringify(sid)} reached the database`);
+  }
+  // The transition: a token issued before sessions were named in it passes on the tester check alone, and asks nothing
+  // of lite.auth_refresh. It lapses at its exp, as before.
+  db.queries.length = 0;
+  assertEquals(await auth.requireUser(bearer(await auth.signJwt(claims))), kp.publicKey());
+  assert(!db.queries.some((q) => q.includes("lite.auth_refresh")), db.queries.join("\n"));
+  // A well-formed session id this database never stored, and another address's live session: 401, as an ended one.
+  assertEquals(await refusal(async () => auth.requireUser(bearer(await auth.signJwt({ ...claims, sid: crypto.randomUUID() })))), [401, "unauthorized"]);
+  const theirs = await signIn(someone);
+  const family = (await rowOf(db, theirs.refreshToken!)).family;
+  assertEquals(await refusal(async () => auth.requireUser(bearer(await auth.signJwt({ ...claims, sid: family })))), [401, "unauthorized"]);
+  assertEquals(await auth.requireUser(bearer(theirs.token)), someone.publicKey());
+});
+
 // ------------------------------------------------------------------------------------------------ the invite gate
 
 Deno.test("testnet: a first sign-in needs no invite and registers the tester, who can still be revoked", async () => {
@@ -433,6 +553,24 @@ Deno.test("POST /v1/auth/signout answers 204 with no body, for any token and any
     assertEquals([res.status, await res.text()], [204, ""], JSON.stringify(body));
   }
   assert(db.refresh.every((r) => r.revoked_at !== null));
+});
+
+Deno.test("after POST /v1/auth/signout, that session's access token gets 401 from the guard; another session's passes", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  db.tester(kp.publicKey());
+  const v = await signIn(kp);
+  const other = await signIn(kp);
+  const activity = (token: string) =>
+    new Request("http://127.0.0.1/functions/v1/lite/v1/activity", { headers: { authorization: `Bearer ${token}`, "x-forwarded-for": "192.0.2.13" } });
+  await guard(activity(v.token), "GET /v1/activity");
+  const out = await post("/auth/signout", { refreshToken: v.refreshToken }, "192.0.2.13");
+  assertEquals(out.status, 204);
+  // The guard refuses before the route's handler runs, so the stand-in needs no activity of its own.
+  const res = await handle(activity(v.token));
+  assertEquals([res.status, (await res.json()).error], [401, { code: "unauthorized", message: "This session has ended. Sign in again.", detail: null }]);
+  await guard(activity(other.token), "GET /v1/activity");
+  assertEquals((await rowOf(db, other.refreshToken!)).revoked_at, null);
 });
 
 Deno.test("a JSON body that isn't an object counts as one with no fields: 400 on challenge, verify and refresh", async () => {
