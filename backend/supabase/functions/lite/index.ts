@@ -12,7 +12,7 @@ import "../_shared/launchpad.ts";
 import "../_shared/disperse.ts";
 import { sql } from "../_shared/db.ts";
 import { env } from "../_shared/env.ts";
-import { amountArg, ApiError, bad, clientIp, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, rateLimit, readJson, Router } from "../_shared/http.ts";
+import { amountArg, ApiError, bad, clientIp, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, readJson, Router } from "../_shared/http.ts";
 import {
   buildLaunchV2,
   LAUNCH_V2_BUILDERS,
@@ -27,6 +27,7 @@ import {
 } from "../_shared/launchpad_v2.ts";
 import { NetworkConfig } from "../_shared/networks.ts";
 import { registerBuilder } from "../_shared/plans.ts";
+import { bucketsFor, RateClass, takeRates } from "../_shared/ratelimit.ts";
 import { isContractId, sv, view } from "../_shared/stellar.ts";
 import * as account from "./routes/account.ts";
 import * as activity from "./routes/activity.ts";
@@ -61,13 +62,50 @@ export function isViewer(route: string): boolean {
   return VIEWER.test(route);
 }
 
-/** Runs before every route's handler. Public routes, and viewer routes asked without an Authorization header, are
- *  rate-limited per IP; everything else needs a valid session (401, or 403 for a revoked tester), viewer routes that
- *  carry a token included. */
+/** The routes with limits of their own (_shared/ratelimit.ts RATE_CLASSES), counted on top of the request's base
+ *  class: sign-in (challenge and verify share one count), renewal and sign-out per IP; every route that simulates on
+ *  RPC or builds a transaction against its class's per-account limit and its ceiling over every caller (quotes and
+ *  previews; plan builds, sends and trustlines); Disperse, submits, upload tickets, metadata and Friendbot's or the
+ *  sponsor's claims against their own. A POST route added without an entry here fails router.test.ts. */
+export const ROUTE_RATES: Record<string, RateClass[]> = {
+  "POST /v1/auth/challenge": ["auth"],
+  "POST /v1/auth/verify": ["auth"],
+  "POST /v1/auth/refresh": ["refresh"],
+  "POST /v1/auth/signout": ["signout"],
+  "POST /v1/swap/quote": ["quote"],
+  "POST /v1/launches/:token/quote": ["quote"],
+  "POST /v1/launches/preview": ["quote"],
+  "POST /v1/plans/:plan/steps/:step/build": ["build"],
+  "POST /v1/swap/build": ["build"],
+  "POST /v1/launches/build": ["build"],
+  "POST /v1/earn/build": ["build"],
+  "POST /v1/send": ["build"],
+  "POST /v1/account/trust": ["build"],
+  "POST /v1/disperse": ["disperse", "build"],
+  "POST /v1/disperse/check": ["disperse_check", "quote"],
+  "POST /v1/tx/submit": ["submit"],
+  "POST /v1/media/upload-url": ["upload"],
+  "POST /v1/launches/metadata": ["metadata"],
+  "POST /v1/account/activate": ["activate"],
+  "POST /v1/account/faucet": ["faucet"],
+};
+
+/** The classes a request for `route` counts in: its base class (public for public routes, view for a viewer route
+ *  asked without an Authorization header, session for everything else), then its route's own (ROUTE_RATES). */
+export function rateClassesOf(route: string, hasToken: boolean): RateClass[] {
+  const base: RateClass = isPublic(route) ? "public" : isViewer(route) && !hasToken ? "view" : "session";
+  return [base, ...(ROUTE_RATES[route] ?? [])];
+}
+
+/** Runs before every route's handler. Public routes, and viewer routes asked without an Authorization header, pass
+ *  without a session; everything else needs a valid one (401, or 403 for a revoked tester), viewer routes that carry a
+ *  token included, and that check comes first. Then the request is counted in every class it belongs to
+ *  (rateClassesOf), per IP, per account and against the class's ceiling, in one statement (_shared/ratelimit.ts):
+ *  429 rate_limited over any of them. */
 export async function guard(req: Request, route: string): Promise<void> {
-  if (isPublic(route)) rateLimit(`public:${clientIp(req)}`, 300);
-  else if (isViewer(route) && !auth.hasToken(req)) rateLimit(`view:${clientIp(req)}`, 120);
-  else await auth.user(req);
+  const classes = rateClassesOf(route, auth.hasToken(req));
+  const address = classes[0] === "session" ? await auth.user(req) : null;
+  await takeRates(bucketsFor(classes, { ip: clientIp(req), address }));
 }
 
 // ------------------------------------------------------------------------------------------------ contracts v2

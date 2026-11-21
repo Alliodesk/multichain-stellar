@@ -59,10 +59,21 @@ optional in Swift.
   Answers other than the public ones and the public views are `no-store`. The local media stand-in (§12, local stack
   only) takes no session token either: its upload carries a signed token of its own, and its reads are the Debug
   build's media base.
-- **Limits.** Per isolate, best effort: 300 requests a minute per IP across the public routes, and within that 20 on
-  `auth/challenge`, `auth/verify` and `auth/signout` and 30 on `auth/refresh`; 120 a minute per IP for public views;
-  120 a minute per account, 20 submits and 10 upload tickets a minute per account. Over the limit: 429
-  `rate_limited`. Anything that costs DyorHQ money is limited in Postgres, never only in memory.
+- **Limits.** Counted in Postgres per UTC minute, so every instance of the API shares them: per IP, per account and
+  per route class. Per IP: 300 requests across the public routes, and within that 20 on `auth/challenge` and
+  `auth/verify` together, 30 on `auth/refresh` and 20 on `auth/signout`; 120 for public views; 30 activations and 30
+  faucet taps. Per account: 120 requests in all, and within that 60 quotes (`swap/quote`, `launches/:token/quote`,
+  `launches/preview`, `disperse/check`), 60 plan builds (`plans/*/build`, `swap/build`, `launches/build`, `earn/build`,
+  `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
+  writes, 5 activations and 3 faucet taps. On top of those, ceilings over every caller together: sign-in (600 a minute
+  on testnet, 300 on mainnet), quotes and plan builds (600 each) and upload tickets (120 on testnet, 60 on mainnet),
+  each set by a `LITE_RATE_*_GLOBAL` variable, where 0 closes that class. The IP is Cloudflare's `cf-connecting-ip`
+  whenever that header is present (a value that isn't an IP literal counts as one unknown caller, never as the
+  `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that is an IP literal, else unknown.
+  No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429 `rate_limited`. When the counter
+  can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes and claims are refused the same way;
+  every other route (reads, renewal and sign-out) goes through. Anything that costs DyorHQ money is also limited by its
+  own counts in Postgres (sponsorships, upload budgets).
 - **New fields.** A field added to an existing answer is optional for the phone (`decodeIfPresent`), so an older
   server's answer still decodes. A server never removes a field without a new contract.
 

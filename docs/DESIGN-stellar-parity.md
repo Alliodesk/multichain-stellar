@@ -992,7 +992,7 @@ transaction still needs the seed under the App Lock rule, or the passkey.
   - **public** (no token, nothing about any account): `auth/*`, `config`, `fees`, `markets*`, `prices`,
     `economics`, `earn/markets`, `earn/history`, `local-media/*`. They read only the database, the in-isolate caches
     and cached contract views, are cacheable (`Cache-Control: public, max-age=30`), and are covered by the
-    per-isolate rate limit.
+    per-IP rate limit shared by every instance (§6.18).
   - **viewer** (a session is optional): `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`, `/v1/moments/owned`,
     `/v1/launches`, `/v1/launches/:token`, `/v1/moments`, `/v1/moments/:id`, `/v1/assets`. With a valid Bearer token:
     the **owner view** of the token's address, as specified in each section. With no `Authorization` header: the
@@ -1610,6 +1610,10 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_SPONSOR_DAILY_FEE_CAP` (stroops per day, per kind) | 1,000,000,000 / 200,000,000 |
 | `LITE_SPONSOR_MAX_ATTEMPTS` | 3 |
 | `LITE_SPONSOR_MIN_XLM`, `LITE_KEEPER_MIN_XLM` | 100 |
+| `LITE_RATE_AUTH_GLOBAL` (sign-ins a minute, every caller) | 600 / 300. 0 closes the class. |
+| `LITE_RATE_QUOTE_GLOBAL` (quotes and previews a minute, every caller) | 600 / 600. 0 closes the class. |
+| `LITE_RATE_BUILD_GLOBAL` (plan builds a minute, every caller) | 600 / 600. 0 closes the class. |
+| `LITE_RATE_UPLOAD_GLOBAL` (upload tickets a minute, every caller) | 120 / 60. 0 closes the class. |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
 | `LITE_INDEXER_ALLOW_RESET` | — |
 | `LITE_MOMENT_LINK_BASE` | — |
@@ -1635,6 +1639,7 @@ functions and grants `lite_api`. Storage changes are guarded with `to_regclass('
 | `20261014000012_lite_auth_refresh.sql` | WP-02b | `lite.auth_refresh` (`id uuid`, `family uuid`, `address`, `token_hash text unique` (sha256 hex), `created_at`, `expires_at`, `used_at`, `revoked_at`, `replaced_by`), indexes on `family` and `address`, the RLS loop, `lite_api` grants. No raw token is ever stored. |
 | `20261014000013_lite_wallet_history.sql` | WP-63 (M4) | `lite.external_trades` (renumbered from 12 so the M0 migration sorts first). |
 | `20261018000014_lite_moment_pools.sql` | WP-51 | `watch_v2_contracts` role `pool`; `moment_pool_prices` (one row per pool reserve change: price in USDC a coin, reserves); `moments.pool_price`, `pool_event`. The indexer watches each graduated Moment's pool from its coin's first ledger. |
+| `20261121000017_lite_rate_limits.sql` | — | The API's shared request counters (§6.18): unlogged `lite.rate_counts` (`window_start` (the UTC minute), `class`, `key` (HMAC-SHA256 hex, or `*` for a class's ceiling; no raw IP or address passes its check), `hits`; primary key in that order) and `lite.take_rates(classes, keys, limits, at)`, security invoker, which counts one request in each bucket in order while it is below its limit and names the first full one (`auth`, or `auth:global` for a ceiling) with the seconds left in the minute; buckets before a refusal stay counted. Once a minute it deletes windows older than two minutes, best effort: a delete that fails (DELETE not granted, a lock timeout) is skipped with a warning and tried again the next minute, and the request is still counted. `lite_api` grants (DELETE included, for that cleanup), `PUBLIC` execute revoked, the RLS loop. Applied before the functions that call it. |
 
 Hosted order (owner, O-2): 20261011000001, 0004, 0003, 0002 (the cron, last), then 0005 to 0012 in order, before the
 cron is switched on. 0013 comes with M4.
@@ -1697,17 +1702,49 @@ cron is switched on. 0013 comes with M4.
 **`POST /v1/auth/signout {refreshToken}`** (public; 20 a minute per IP) → 204. Revokes that token's family. Unknown
 tokens also get 204 (no oracle).
 
-**Guard** (`lite/index.ts`, `routes/auth.ts`):
+**Guard** (`lite/index.ts`, `routes/auth.ts`, `_shared/ratelimit.ts`):
 
 ```ts
 const PUBLIC = /^[A-Z]+ \/v1\/(auth\/|config$|fees$|markets(\/|$)|prices$|economics$|earn\/(markets|history)$|local-media\/)/;
-const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|moments\/owned|launches(\/:token)?|moments(\/:id)?|assets)$/;
+const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|launches(\/:token(\/state)?)?|assets)$/;
 before(req, route):
-  public                         → rateLimit(`public:${ip}`, 300)
-  viewer, no Authorization header → rateLimit(`view:${ip}`, 120)        // public view
-  otherwise                      → await auth.user(req)                 // 401 / 403 as today
+  base = public                          if PUBLIC matches
+         view                            if VIEWER matches and there is no Authorization header   // public view
+         session                         otherwise: address = await auth.user(req)                // 401 / 403 as today
+  classes = [base, ...ROUTE_RATES[route]]
+  takeRates(bucketsFor(classes, { ip: clientIp(req), address }))      // one lite.take_rates call; 429 rate_limited
 viewer(req) → { address, scope: "owner" } from the token, or { address: ?address (StrKey-checked) | null, scope: "public" }
 ```
+
+Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute, shared by every instance):
+
+| Class | Routes | Per IP | Per account | Every caller | Counter down |
+|---|---|---|---|---|---|
+| `public` | every public route | 300 | | | through |
+| `view` | viewer routes without a token | 120 | | | through |
+| `session` | every other route | | 120 | | through |
+| `auth` | `auth/challenge`, `auth/verify` | 20 | | `LITE_RATE_AUTH_GLOBAL` | refused |
+| `refresh`, `signout` | `auth/refresh`, `auth/signout` | 30, 20 | | | through |
+| `quote` | `swap/quote`, `launches/:token/quote`, `launches/preview`, `disperse/check` | | 60 | `LITE_RATE_QUOTE_GLOBAL` | refused |
+| `build` | `plans/:plan/steps/:step/build`, `swap/build`, `launches/build`, `earn/build`, `send`, `account/trust`, `disperse` | | 60 | `LITE_RATE_BUILD_GLOBAL` | refused |
+| `disperse`, `disperse_check` | `disperse`, `disperse/check` | | 20, 30 | | refused |
+| `submit` | `tx/submit` | | 20 | | refused |
+| `upload` | `media/upload-url` | | 10 | `LITE_RATE_UPLOAD_GLOBAL` | refused |
+| `metadata` | `launches/metadata` | | 10 | | refused |
+| `activate`, `faucet` | `account/activate`, `account/faucet` | 30 each | 5, 3 | | refused |
+
+- **The IP** (`http.ts` `clientIp`): `cf-connecting-ip` when it is an IPv4 or IPv6 literal, `unknown` when it is
+  anything else; without it, the right-most `X-Forwarded-For` entry when that is a literal. No other header is read.
+  `ipBucket` counts an IPv6 caller by its /64 and an IPv4-mapped address as its IPv4 address.
+- **Keys:** the database is sent HMAC-SHA256(`LITE_JWT_SECRET`, `rate|` + the IP group or the account) in hex, `*`
+  for a ceiling; never an IP or an address. Rotating the secret starts every count again.
+- **Order:** per-caller buckets by class and key, then ceilings by class, in one statement, so concurrent requests
+  take the rows in the same order. Windows are fixed minutes (up to twice a limit across a minute boundary), and a
+  request refused by a ceiling still counts in its per-caller buckets.
+- **In front:** each isolate keeps the same per-caller limits as token buckets, forgetting the one used longest ago
+  past 10,000, so a flood from one caller is turned away before it reaches Postgres.
+- **Counter down** (the statement fails, or migration 20261121000017 isn't applied): the classes marked refused answer
+  429 `rate_limited`; the rest go through. One warning a minute per isolate names the cause, never an IP or address.
 
 Handlers of viewer routes call `viewer(req)` and build the public view from on-chain and indexed data only
 (§6.4, §6.5, §6.9, §6.10). The public view answers every valid G… alike, member or not, so it reveals nothing about
@@ -3278,6 +3315,7 @@ Generated by `backend/tests/vectors/gen-vectors.ts` and committed to
 | `bridge`, `anchor` | WP-17 | Iris fee; ETA null or measured; anchor tracked |
 | `markets`, `prices` | WP-13 | XLM and USDC have a non-null `priceUsd`, or null with `stale` when Kraken is unreachable (never 1) |
 | `holdings`, `portfolio`, `activity` | WP-18 | totals complete; change present; period `day`: launch volume > 0, spot trades ≥ 1, `networkFeesXlm > 0` |
+| `edge` | — | hosted API only (skipped on a loopback API), run last: 21 sign-in challenges with different made-up `cf-connecting-ip`, `X-Forwarded-For`, `X-Real-IP` and `True-Client-IP` values; the first ones must be answered and a later one refused with 429 `rate_limited`. The first challenge already refused fails the phase (the counter can't answer, sign-in is closed, or the IP's sign-ins for the minute are used up: run it alone a minute later), and so does any other answer, which it names |
 
 **Which deployment e2e runs on.**
 - **Before O-1:** the current deployment, which the redeploy retires along with its feed.

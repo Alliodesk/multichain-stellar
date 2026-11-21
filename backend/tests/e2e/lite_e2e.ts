@@ -13,6 +13,7 @@ import activity from "./phases/activity.ts";
 import auth from "./phases/auth.ts";
 import disperse from "./phases/disperse.ts";
 import earn from "./phases/earn.ts";
+import edge from "./phases/edge.ts";
 import fees from "./phases/fees.ts";
 import holdings from "./phases/holdings.ts";
 import launch from "./phases/launch.ts";
@@ -58,6 +59,8 @@ export const PHASES: [string, Phase][] = [
   ["holdings", holdings],
   ["portfolio", portfolio],
   ["activity", activity],
+  // Last: against a hosted API it uses up this machine's sign-ins for the minute.
+  ["edge", edge],
 ];
 
 const API = Deno.env.get("LITE_API") ?? "http://127.0.0.1:8000/lite";

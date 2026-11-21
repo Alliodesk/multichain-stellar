@@ -220,6 +220,21 @@ export const env = {
   get keeperMinXlm(): number {
     return count("LITE_KEEPER_MIN_XLM", 100, 100);
   },
+  /** Ceilings per UTC minute over every caller and every instance together (ratelimit.ts RATE_CLASSES), on top of each
+   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, and upload tickets.
+   *  0 closes that class of route until it is raised again (each answers 429 rate_limited). */
+  get rateAuthGlobal(): number {
+    return count("LITE_RATE_AUTH_GLOBAL", 600, 300);
+  },
+  get rateQuoteGlobal(): number {
+    return count("LITE_RATE_QUOTE_GLOBAL", 600, 600);
+  },
+  get rateBuildGlobal(): number {
+    return count("LITE_RATE_BUILD_GLOBAL", 600, 600);
+  },
+  get rateUploadGlobal(): number {
+    return count("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
+  },
   /** Lets the indexer clear its tables off testnet when the contracts change (lite-indexer/jobs/reset.ts). */
   get indexerAllowReset(): boolean {
     return read("LITE_INDEXER_ALLOW_RESET") === "1";

@@ -141,6 +141,22 @@ Deno.test("sponsorship limits: §6.14 defaults per network, and a number when se
   withEnv({ ...unset, LITE_SPONSOR_PER_IP_PER_DAY: "lots" }, () => assertThrows(() => env.sponsorPerIpPerDay, Error, "whole number"));
 });
 
+Deno.test("rate ceilings over every caller: §6.14 defaults per network, a number when set, 0 closes the class", () => {
+  const unset = { LITE_RATE_AUTH_GLOBAL: undefined, LITE_RATE_QUOTE_GLOBAL: undefined, LITE_RATE_BUILD_GLOBAL: undefined, LITE_RATE_UPLOAD_GLOBAL: undefined };
+  const read = () => [env.rateAuthGlobal, env.rateQuoteGlobal, env.rateBuildGlobal, env.rateUploadGlobal];
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [600, 600, 600, 120]));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [300, 600, 600, 60]));
+  withEnv({ ...unset, LITE_RATE_AUTH_GLOBAL: "50", LITE_RATE_QUOTE_GLOBAL: "70", LITE_RATE_BUILD_GLOBAL: "80", LITE_RATE_UPLOAD_GLOBAL: "9" }, () => {
+    assertEquals(read(), [50, 70, 80, 9]);
+  });
+  withEnv({ ...unset, LITE_RATE_UPLOAD_GLOBAL: "0" }, () => assertEquals(env.rateUploadGlobal, 0));
+  for (const name of Object.keys(unset)) {
+    for (const value of ["lots", "-1", "2.5"]) {
+      withEnv({ ...unset, [name]: value }, () => assertThrows(() => read(), Error, `${name} must be a whole number`));
+    }
+  }
+});
+
 Deno.test("the local stack's settings are refused off testnet", () => {
   withEnv({ LITE_NETWORK: "testnet", LITE_LOCAL_STORAGE_DIR: "/tmp/lite-media", LITE_PUBLIC_BASE: "http://127.0.0.1:20200/lite" }, () => {
     assertEquals([env.localStorageDir, env.publicBase], ["/tmp/lite-media", "http://127.0.0.1:20200/lite"]);

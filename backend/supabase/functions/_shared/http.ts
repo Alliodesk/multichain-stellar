@@ -1,4 +1,5 @@
-// Minimal HTTP plumbing for the Lite API: JSON in/out, typed errors, a tiny router and a best-effort rate limiter.
+// Minimal HTTP plumbing for the Lite API: JSON in/out, typed errors, a tiny router, and the rule for which address a
+// request came from (the rate limits in ratelimit.ts and the sponsorship caps in sponsor.ts count against it).
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public detail?: unknown) {
@@ -162,30 +163,72 @@ function matchParts(pattern: string[], parts: string[]): Record<string, string> 
   return params;
 }
 
-/** Token bucket per key, per isolate. Best effort: Edge Function isolates are short-lived, so the database's limits
- *  (lite.reserve_sponsorship) are the hard ones for anything that costs DyorHQ money. */
-const buckets = new Map<string, { tokens: number; at: number }>();
+/** An IPv4 address in dotted decimal, each part 0-255 without leading zeros. */
+const IPV4 = /^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$/;
+const HEXTET = /^[0-9a-fA-F]{1,4}$/;
 
-export function rateLimit(key: string, perMinute: number): void {
-  const now = Date.now();
-  const b = buckets.get(key) ?? { tokens: perMinute, at: now };
-  b.tokens = Math.min(perMinute, b.tokens + ((now - b.at) / 60_000) * perMinute);
-  b.at = now;
-  if (b.tokens < 1) throw new ApiError(429, "rate_limited", "Too many requests. Wait a moment and try again.");
-  b.tokens -= 1;
-  buckets.set(key, b);
-  if (buckets.size > 10_000) buckets.clear();
+/** The eight 16-bit groups of an IPv6 address written as a literal (with "::" and a dotted IPv4 tail allowed), or null
+ *  for anything else. A zone id ("%lo0") is not part of a literal, and nothing longer than 45 characters (the longest
+ *  form, with an IPv4 tail) is one. */
+function ipv6Groups(text: string): number[] | null {
+  if (text.length > 45 || !/^[0-9a-fA-F:.]+$/.test(text)) return null;
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  // One side of "::": hextets, and a dotted IPv4 tail only at the very end of the address.
+  const side = (part: string, last: boolean): number[] | null => {
+    if (part === "") return [];
+    const groups: number[] = [];
+    const pieces = part.split(":");
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (last && i === pieces.length - 1 && IPV4.test(p)) {
+        const [a, b, c, d] = p.split(".").map(Number);
+        groups.push((a << 8) | b, (c << 8) | d);
+      } else if (HEXTET.test(p)) groups.push(parseInt(p, 16));
+      else return null;
+    }
+    return groups;
+  };
+  if (halves.length === 1) {
+    const all = side(halves[0], true);
+    return all && all.length === 8 ? all : null;
+  }
+  const head = side(halves[0], false);
+  const tail = side(halves[1], true);
+  if (!head || !tail || head.length + tail.length > 7) return null;
+  return [...head, ...new Array(8 - head.length - tail.length).fill(0), ...tail];
+}
+
+/** Whether `text` is an IPv4 or IPv6 literal, exactly: no port, no zone id, no list, no spaces. */
+export function isIpLiteral(text: string): boolean {
+  return IPV4.test(text) || ipv6Groups(text) !== null;
 }
 
 /** The caller's IP, for the rate limits and the sponsorship caps (sponsor.ts keeps only its HMAC). Cloudflare, in front
- *  of the hosted functions, sets cf-connecting-ip to the address that connected to it, whatever the request said.
- *  Without it, the right-most X-Forwarded-For entry: the one the nearest proxy appended. Every entry before it is
- *  whatever the caller sent, so the first is never taken. "unknown" with neither. */
+ *  of the hosted functions, sets cf-connecting-ip to the address that connected to it, whatever the request said: when
+ *  it is there it is the answer, provided it is an IP literal; a value that isn't one gives "unknown" (never the
+ *  fallback below), so made-up values can't each open a counter of their own. Without it, the right-most
+ *  X-Forwarded-For entry, the hop the nearest proxy appended, when that is an IP literal; every entry before it is
+ *  whatever the caller sent, so none of those is ever taken. "unknown" otherwise. No other header (X-Real-IP,
+ *  True-Client-IP, Forwarded, ...) is ever read: a caller can set any of them. */
 export function clientIp(req: Request): string {
   const edge = req.headers.get("cf-connecting-ip")?.trim();
-  if (edge) return edge;
+  if (edge) return isIpLiteral(edge) ? edge : "unknown";
   const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter((s) => s !== "");
-  return forwarded.at(-1) ?? "unknown";
+  const nearest = forwarded.at(-1);
+  return nearest !== undefined && isIpLiteral(nearest) ? nearest : "unknown";
+}
+
+/** The group of addresses a per-IP rate limit counts `ip` (clientIp's answer) in: an IPv4 address alone; an
+ *  IPv4-mapped IPv6 address (::ffff:a.b.c.d) as that IPv4 address; any other IPv6 address as its /64 prefix
+ *  ("2001:db8:1:2::/64"), since one connection is routinely given a whole /64 and can move through it at will.
+ *  "unknown" stays "unknown". The sponsorship caps keep the whole address (sponsor.ts). */
+export function ipBucket(ip: string): string {
+  if (IPV4.test(ip)) return ip;
+  const g = ipv6Groups(ip);
+  if (!g) return ip;
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return [g[6] >> 8, g[6] & 0xff, g[7] >> 8, g[7] & 0xff].join(".");
+  return `${g.slice(0, 4).map((x) => x.toString(16)).join(":")}::/64`;
 }
 
 // ---------------------------------------------------------------------------------------------- validation helpers

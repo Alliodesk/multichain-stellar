@@ -21,7 +21,8 @@ for (const name of ["LITE_INVITE_REQUIRED", "LITE_JWT_TTL_S", "LITE_REFRESH_TTL_
 goOffline();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 replaceSql(fakeSql(routeRows));
-const { guard, handle, isPublic, isViewer, router } = await import("../../supabase/functions/lite/index.ts");
+const { guard, handle, isPublic, isViewer, rateClassesOf, ROUTE_RATES, router } = await import("../../supabase/functions/lite/index.ts");
+const { RATE_CLASSES } = await import("../../supabase/functions/_shared/ratelimit.ts");
 const { accountViewer, viewer } = await import("../../supabase/functions/lite/routes/auth.ts");
 const { ApiError, json, Router } = await import("../../supabase/functions/_shared/http.ts");
 const { signJwt } = await import("../../supabase/functions/_shared/auth.ts");
@@ -283,6 +284,71 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     for (let i = 0; i < 120; i++) assertEquals((await ask()).status, 200, `request ${i + 1}`);
     const over = await ask();
     assertEquals([over.status, (await over.json()).error.code], [429, "rate_limited"]);
+  });
+
+  Deno.test("every route counts in a rate class; every POST has classes of its own; the routes that cost RPC work or money are refused when the counter can't answer", () => {
+    for (const spec of router.specs) {
+      for (const signedIn of [false, true]) {
+        const classes = rateClassesOf(spec, signedIn);
+        assert(classes.length > 0 && classes.every((c) => Object.hasOwn(RATE_CLASSES, c)), `${spec}: ${classes}`);
+      }
+    }
+    for (const spec of Object.keys(ROUTE_RATES)) assert(router.specs.includes(spec), `${spec} is in ROUTE_RATES but isn't a route`);
+    for (const spec of router.specs.filter((s) => s.startsWith("POST "))) assert(Object.hasOwn(ROUTE_RATES, spec), `${spec} has no rate class of its own`);
+    // The base class: public routes count as public, viewer routes without a token as view, everything else (viewer
+    // routes with one included) as the session's account.
+    assertEquals(rateClassesOf("GET /v1/config", true), ["public"]);
+    assertEquals(rateClassesOf("GET /v1/account", false), ["view"]);
+    assertEquals(rateClassesOf("GET /v1/account", true), ["session"]);
+    assertEquals(rateClassesOf("GET /v1/activity", false), ["session"]);
+    assertEquals(rateClassesOf("POST /v1/auth/challenge", false), ["public", "auth"]);
+    assertEquals(rateClassesOf("POST /v1/disperse/check", true), ["session", "disperse_check", "quote"]);
+    const costly = [
+      "POST /v1/auth/challenge",
+      "POST /v1/auth/verify",
+      "POST /v1/swap/quote",
+      "POST /v1/swap/build",
+      "POST /v1/launches/:token/quote",
+      "POST /v1/launches/build",
+      "POST /v1/launches/preview",
+      "POST /v1/plans/:plan/steps/:step/build",
+      "POST /v1/earn/build",
+      "POST /v1/send",
+      "POST /v1/account/trust",
+      "POST /v1/disperse",
+      "POST /v1/disperse/check",
+      "POST /v1/tx/submit",
+      "POST /v1/media/upload-url",
+      "POST /v1/launches/metadata",
+      "POST /v1/account/activate",
+      "POST /v1/account/faucet",
+    ];
+    const closed = (spec: string, signedIn: boolean) => rateClassesOf(spec, signedIn).some((c) => RATE_CLASSES[c].failClosed);
+    for (const spec of costly) assert(router.specs.includes(spec) && closed(spec, true) && closed(spec, false), spec);
+    // Reads (public, viewer and session ones), renewal and sign-out go through.
+    for (const spec of router.specs.filter((s) => !costly.includes(s))) {
+      for (const signedIn of [false, true]) assert(!closed(spec, signedIn), `${spec}${signedIn ? " signed in" : ""}`);
+    }
+    // Each class's numbers a minute: per IP, per account, whether it has a ceiling over every caller, and whether it is
+    // refused when the counter can't answer.
+    const table = Object.fromEntries(Object.entries(RATE_CLASSES).map(([c, l]) => [c, [l.perIp ?? null, l.perAddress ?? null, l.global !== undefined, l.failClosed]]));
+    assertEquals(table, {
+      public: [300, null, false, false],
+      view: [120, null, false, false],
+      session: [null, 120, false, false],
+      auth: [20, null, true, true],
+      refresh: [30, null, false, false],
+      signout: [20, null, false, false],
+      quote: [null, 60, true, true],
+      build: [null, 60, true, true],
+      disperse: [null, 20, false, true],
+      disperse_check: [null, 30, false, true],
+      submit: [null, 20, false, true],
+      upload: [null, 10, true, true],
+      metadata: [null, 10, false, true],
+      activate: [30, 5, false, true],
+      faucet: [30, 3, false, true],
+    });
   });
 
   Deno.test("viewer(): the token's account, or the public view of ?address=; accountViewer() needs one of them", async () => {

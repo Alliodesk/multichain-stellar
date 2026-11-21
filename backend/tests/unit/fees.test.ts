@@ -900,6 +900,8 @@ Deno.test("the IP a sponsorship counts against: Cloudflare's, else the right-mos
   assertEquals(ip({ "x-forwarded-for": "198.51.100.9,203.0.113.7 , " }), "203.0.113.7");
   assertEquals(ip({ "x-forwarded-for": "203.0.113.7" }), "203.0.113.7");
   assertEquals([ip({ "cf-connecting-ip": " " }), ip({})], ["unknown", "unknown"]);
+  // A cf-connecting-ip that isn't an IP literal is nobody's: never the X-Forwarded-For entry in its place.
+  assertEquals(ip({ "cf-connecting-ip": "not-an-ip", "x-forwarded-for": "198.51.100.9" }), "unknown");
 });
 
 Deno.test("a setup RPC didn't confirm may land all the same: it counts as sent, and keeps its sponsorship until it settles", async () => {

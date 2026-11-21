@@ -1,0 +1,259 @@
+// The API's rate limits (_shared/ratelimit.ts, lite/index.ts guard; docs/DESIGN-stellar-parity.md §6.18): counted in
+// the database, they hold across instances; a class's ceiling over every caller trips however the callers rotate their
+// IPs; each UTC minute starts again; when the counter can't answer, sign-in and the routes that cost RPC work are refused
+// while reads go through, with one warning a minute that names no IP; the counter is sent HMAC keys only, never an IP or
+// an address, in one statement per request with every request's buckets in the same order; the caller's IP is
+// cf-connecting-ip whenever it is present (unknown unless it is an IP literal), else the nearest proxy's X-Forwarded-For
+// entry when that is one, and comes from no other header, and an IPv6 caller counts by its /64; each isolate's own
+// buckets forget the one used longest ago, never all of them.
+//
+// The database is the route harness's, with lite.take_rates answered by RateCounts (its copy of the SQL, which
+// backend/tests/sql/rate_limits_test.sql runs on Postgres). A Deno test file is one isolate: forgetLocalCounts() stands
+// for another instance serving the next request, and every test starts with a counter and isolate of its own.
+import { assert, assertEquals, assertNotEquals, assertRejects } from "jsr:@std/assert@1";
+import { fakeSql, goOffline, JWT_SECRET, OTHER, RateCounts, routeRows, setTestEnv, USER, userToken } from "../fixtures/routes/harness.ts";
+import type { Bucket } from "../../supabase/functions/_shared/ratelimit.ts";
+
+setTestEnv();
+goOffline();
+const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
+const { guard } = await import("../../supabase/functions/lite/index.ts");
+const { bucketsFor, forgetLocalCounts, localCountSize, takeRates } = await import("../../supabase/functions/_shared/ratelimit.ts");
+const { ApiError, clientIp, ipBucket, json, Router } = await import("../../supabase/functions/_shared/http.ts");
+
+const token = await userToken();
+const signedIn = { authorization: `Bearer ${token}` };
+const REFUSED = { error: { code: "rate_limited", message: "Too many requests. Wait a moment and try again.", detail: null } };
+
+/** A new shared counter behind the harness's database, and a fresh isolate. */
+function fresh(): RateCounts {
+  const counts = new RateCounts();
+  replaceSql(fakeSql(routeRows, { rates: counts }));
+  forgetLocalCounts();
+  return counts;
+}
+
+/** An instance serving `spec` behind the API's guard, with a stand-in handler that counts the requests reaching it. */
+function instance(spec: string) {
+  const reached = { n: 0 };
+  const router = new Router().before(guard).on(spec, () => {
+    reached.n++;
+    return Promise.resolve(json({ reached: true }));
+  });
+  const [method, route] = spec.split(" ");
+  const send = (headers: Record<string, string>, path = route) =>
+    router.handle(new Request(`http://127.0.0.1/functions/v1/lite${path}`, { method, headers, body: method === "GET" ? undefined : "{}" }));
+  return { send, reached };
+}
+
+/** HMAC-SHA256(LITE_JWT_SECRET, "rate|" + raw) in hex, worked out here rather than by the code under test. */
+async function hmacHex(raw: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(JWT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`rate|${raw}`))), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** console.warn's lines while `fn` runs. */
+async function warnings(fn: () => Promise<void>): Promise<string[]> {
+  const warn = console.warn;
+  const lines: string[] = [];
+  console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(" "));
+  try {
+    await fn();
+  } finally {
+    console.warn = warn;
+  }
+  return lines;
+}
+
+Deno.test("a limit holds across instances: the 21st sign-in a minute from one IP is refused, whichever instance serves it", async () => {
+  fresh();
+  const a = instance("POST /v1/auth/challenge");
+  const b = instance("POST /v1/auth/challenge");
+  const from = { "cf-connecting-ip": "203.0.113.5" };
+  for (let i = 0; i < 10; i++) assertEquals((await a.send(from)).status, 200, `instance A, request ${i + 1}`);
+  forgetLocalCounts();
+  for (let i = 0; i < 10; i++) assertEquals((await b.send(from)).status, 200, `instance B, request ${i + 1}`);
+  forgetLocalCounts();
+  const over = await a.send(from);
+  assertEquals([over.status, await over.json()], [429, REFUSED]);
+  assertEquals(a.reached.n + b.reached.n, 20);
+});
+
+Deno.test("a ceiling over every caller: with LITE_RATE_AUTH_GLOBAL=5 a sixth sign-in from a sixth IP is refused, and other classes still pass", async () => {
+  const counts = fresh();
+  Deno.env.set("LITE_RATE_AUTH_GLOBAL", "5");
+  try {
+    const challenge = instance("POST /v1/auth/challenge");
+    for (let i = 1; i <= 5; i++) assertEquals((await challenge.send({ "cf-connecting-ip": `203.0.113.${10 + i}` })).status, 200, `IP ${i}`);
+    const sixth = await challenge.send({ "cf-connecting-ip": "203.0.113.16" });
+    assertEquals([sixth.status, await sixth.json()], [429, REFUSED]);
+    assertEquals([challenge.reached.n, counts.refusals.at(-1), counts.count("auth", "*")], [5, "auth:global", 5]);
+    const quote = instance("POST /v1/swap/quote");
+    assertEquals((await quote.send({ ...signedIn, "cf-connecting-ip": "203.0.113.16" })).status, 200);
+    assertEquals(quote.reached.n, 1);
+  } finally {
+    Deno.env.delete("LITE_RATE_AUTH_GLOBAL");
+  }
+});
+
+Deno.test("each UTC minute starts again: a caller at its limit is refused until the next minute begins", async () => {
+  const counts = fresh();
+  counts.now = Date.UTC(2026, 10, 21, 10, 0, 30);
+  const submit = instance("POST /v1/tx/submit");
+  for (let i = 0; i < 20; i++) assertEquals((await submit.send(signedIn)).status, 200, `submit ${i + 1}`);
+  forgetLocalCounts();
+  counts.now = Date.UTC(2026, 10, 21, 10, 0, 59, 999);
+  assertEquals((await submit.send(signedIn)).status, 429, "the same minute");
+  forgetLocalCounts();
+  counts.now = Date.UTC(2026, 10, 21, 10, 1, 0);
+  assertEquals((await submit.send(signedIn)).status, 200, "the next minute");
+  assertEquals([submit.reached.n, counts.refusals.filter((r) => r !== null)], [21, ["submit"]]);
+});
+
+Deno.test("when the counter can't answer, sign-in and quotes are refused and reads go through, with one warning a minute that names no IP", async () => {
+  const counts = fresh();
+  counts.down = true;
+  const from = { "cf-connecting-ip": "203.0.113.30" };
+  const challenge = instance("POST /v1/auth/challenge");
+  const quote = instance("POST /v1/swap/quote");
+  const config = instance("GET /v1/config");
+  const account = instance("GET /v1/account");
+  const lines = await warnings(async () => {
+    const refused = [await challenge.send(from), await quote.send({ ...signedIn, ...from })];
+    for (const res of refused) assertEquals([res.status, await res.json()], [429, REFUSED]);
+    assertEquals((await config.send(from)).status, 200);
+    assertEquals((await account.send(from, `/v1/account?address=${OTHER.publicKey()}`)).status, 200);
+  });
+  assertEquals([challenge.reached.n, quote.reached.n, config.reached.n, account.reached.n], [0, 0, 1, 1]);
+  assertEquals(counts.calls.length, 4, "every request asked the counter");
+  assertEquals(lines.length, 1, lines.join("\n"));
+  assert(lines[0].startsWith("rate counter unavailable (ECONNREFUSED: connect ECONNREFUSED"), lines[0]);
+  // The stand-in's error carries a connection URL with a password in it, as a driver's can: the warning strips it.
+  assert(lines[0].includes("<url>"), lines[0]);
+  for (const secret of ["203.0.113.", USER.publicKey(), OTHER.publicKey(), "postgres://", "not-a-password", "db.example.test"]) {
+    assert(!lines[0].includes(secret), lines[0]);
+  }
+
+  // The function missing (the migration isn't applied) has a warning of its own; a fresh isolate gives it at once.
+  counts.down = "42883";
+  forgetLocalCounts();
+  const missing = await warnings(async () => {
+    assertEquals((await challenge.send(from)).status, 429);
+    assertEquals((await config.send(from)).status, 200);
+  });
+  assertEquals(missing.length, 1, missing.join("\n"));
+  assert(missing[0].startsWith("rate counter missing: lite.take_rates doesn't exist (migration 20261121000017 isn't applied)"), missing[0]);
+});
+
+Deno.test("the counter is sent HMAC keys only: never an IP, an IPv6 prefix or an address", async () => {
+  const counts = fresh();
+  await instance("POST /v1/auth/challenge").send({ "cf-connecting-ip": "203.0.113.20" });
+  await instance("POST /v1/auth/challenge").send({ "cf-connecting-ip": "2001:db8:7:8::1" });
+  await instance("POST /v1/account/activate").send({ ...signedIn, "cf-connecting-ip": "203.0.113.21" });
+  await instance("POST /v1/disperse").send({ ...signedIn, "x-forwarded-for": "203.0.113.22" });
+  await instance("GET /v1/account").send({}, `/v1/account?address=${OTHER.publicKey()}`);
+  assertEquals(counts.calls.length, 5);
+  for (const call of counts.calls) {
+    for (const key of call.keys) assert(key === "*" || /^[0-9a-f]{64}$/.test(key), key);
+  }
+  const sent = JSON.stringify(counts.calls);
+  for (const secret of ["203.0.113.", "2001:db8", "unknown", USER.publicKey(), OTHER.publicKey()]) assert(!sent.includes(secret), secret);
+});
+
+Deno.test("one statement per request: per-caller buckets by class and key, then ceilings by class", async () => {
+  const counts = fresh();
+  const h = await hmacHex(`address:${USER.publicKey()}`);
+  await instance("POST /v1/swap/quote").send({ ...signedIn, "cf-connecting-ip": "203.0.113.40" });
+  assertEquals(counts.calls, [{ classes: ["quote", "session", "quote"], keys: [h, h, "*"], limits: [60, 120, 600] }]);
+
+  const ip = await hmacHex("ip:203.0.113.41");
+  await instance("POST /v1/auth/challenge").send({ "cf-connecting-ip": "203.0.113.41" });
+  assertEquals(counts.calls[1], { classes: ["auth", "public", "auth"], keys: [ip, ip, "*"], limits: [20, 300, 600] });
+
+  await instance("POST /v1/disperse").send({ ...signedIn, "cf-connecting-ip": "203.0.113.41" });
+  assertEquals(counts.calls[2], { classes: ["build", "disperse", "session", "build"], keys: [h, h, h, "*"], limits: [60, 20, 120, 600] });
+
+  // Activation counts per IP and per account in its own class: the two keys in their own order.
+  await instance("POST /v1/account/activate").send({ ...signedIn, "cf-connecting-ip": "203.0.113.41" });
+  const [first, second] = [ip, h].sort();
+  assertEquals(counts.calls[3], {
+    classes: ["activate", "activate", "session"],
+    keys: [first, second, h],
+    limits: [first === ip ? 30 : 5, first === ip ? 5 : 30, 120],
+  });
+  assertEquals(counts.calls.length, 4);
+});
+
+Deno.test("the client IP: cf-connecting-ip when present (unknown unless it is an IP literal), else the right-most X-Forwarded-For entry when it is one; no other header ever counts", () => {
+  const ip = (headers: Record<string, string>) => clientIp(new Request("http://127.0.0.1/lite/v1/auth/challenge", { method: "POST", headers }));
+  const callerSet = {
+    "x-real-ip": "198.51.100.66",
+    "true-client-ip": "198.51.100.67",
+    forwarded: "for=198.51.100.68",
+    "x-client-ip": "198.51.100.69",
+    "x-cluster-client-ip": "198.51.100.70",
+    "fastly-client-ip": "198.51.100.71",
+  };
+  assertEquals(ip({ ...callerSet, "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.72, 203.0.113.9" }), "203.0.113.7");
+  assertEquals(ip({ ...callerSet, "x-forwarded-for": "198.51.100.72, 203.0.113.9" }), "203.0.113.9");
+  assertEquals(ip(callerSet), "unknown");
+  // A cf-connecting-ip that isn't one IP literal is "unknown", never the X-Forwarded-For fallback.
+  for (const junk of ["x", "1.2.3.4, 5.6.7.8", "::1%lo0", "a".repeat(46), "203.0.113.7:443", "256.1.1.1", "01.2.3.4", "[2001:db8::1]", "2001:db8::1::2", "1.2.3.4::"]) {
+    assertEquals(ip({ "cf-connecting-ip": junk, "x-forwarded-for": "203.0.113.9" }), "unknown", junk);
+  }
+  assertEquals(ip({ "x-forwarded-for": "203.0.113.9, not-an-ip" }), "unknown");
+  for (const literal of ["::1", "2001:db8:1:2::a", "::ffff:198.51.100.7", "2001:0db8:0000:0000:0000:ff00:0042:8329", "0000:0000:0000:0000:0000:ffff:255.255.255.255"]) {
+    assertEquals(ip({ "cf-connecting-ip": literal }), literal, literal);
+  }
+  // IPv4 alone, an IPv4-mapped address as its IPv4 address, any other IPv6 address by its /64.
+  assertEquals(ipBucket("203.0.113.7"), "203.0.113.7");
+  assertEquals(ipBucket("::ffff:198.51.100.7"), "198.51.100.7");
+  assertEquals(ipBucket("2001:db8:1:2::a"), "2001:db8:1:2::/64");
+  assertEquals(ipBucket("2001:db8:1:2:ffff::b"), "2001:db8:1:2::/64");
+  assertEquals(ipBucket("2001:0DB8:0001:0002:0:0:0:c"), "2001:db8:1:2::/64");
+  assertNotEquals(ipBucket("2001:db8:1:3::a"), ipBucket("2001:db8:1:2::a"));
+  assertEquals(ipBucket("unknown"), "unknown");
+});
+
+Deno.test("through the guard, made-up IP headers share one count: other headers beside one cf-connecting-ip, junk cf-connecting-ip values and one /64 are each refused on the 21st sign-in", async () => {
+  const ways: [string, (i: number) => Record<string, string>][] = [
+    ["other headers beside one cf-connecting-ip", (i) => ({
+      "cf-connecting-ip": "203.0.113.50",
+      "x-forwarded-for": `198.51.100.${i}`,
+      "x-real-ip": `198.51.100.${i}`,
+      "true-client-ip": `198.51.100.${i}`,
+      forwarded: `for=198.51.100.${i}`,
+    })],
+    ["junk cf-connecting-ip values", (i) => ({ "cf-connecting-ip": `junk-${i}`, "x-forwarded-for": `198.51.100.${i}` })],
+    ["IPv6 addresses inside one /64", (i) => ({ "cf-connecting-ip": `2001:db8:5:6:${(i + 1).toString(16)}::${i}` })],
+  ];
+  for (const [name, headers] of ways) {
+    fresh();
+    const challenge = instance("POST /v1/auth/challenge");
+    for (let i = 0; i < 20; i++) assertEquals((await challenge.send(headers(i))).status, 200, `${name}: ${i + 1}`);
+    assertEquals((await challenge.send(headers(20))).status, 429, `${name}: the 21st`);
+    assertEquals(challenge.reached.n, 20, name);
+  }
+});
+
+Deno.test("this isolate's own buckets: past 10,000 the one used longest ago is forgotten, never all of them", async () => {
+  // A database that refuses nothing, so every refusal here is the isolate's own.
+  replaceSql(fakeSql(routeRows));
+  forgetLocalCounts();
+  // One request a minute each, so neither refills while the test runs.
+  const mine: Bucket[] = [{ cls: "submit", raw: `address:${USER.publicKey()}`, limit: 1 }];
+  const theirs: Bucket[] = [{ cls: "submit", raw: `address:${OTHER.publicKey()}`, limit: 1 }];
+  for (const b of [mine, theirs]) {
+    await takeRates(b);
+    await assertRejects(() => takeRates(b), ApiError, "Too many requests");
+  }
+  for (let i = 0; i < 9_998; i++) await takeRates(bucketsFor(["view"], { ip: `198.18.${i >> 8}.${i & 255}` }));
+  assertEquals(localCountSize(), 10_000);
+  // `theirs` is used again (and refused): `mine` is now the one used longest ago, and the next new bucket replaces it.
+  await assertRejects(() => takeRates(theirs), ApiError, "Too many requests");
+  await takeRates(bucketsFor(["view"], { ip: "198.19.0.1" }));
+  assertEquals(localCountSize(), 10_000);
+  await takeRates(mine);
+  await assertRejects(() => takeRates(theirs), ApiError, "Too many requests");
+});

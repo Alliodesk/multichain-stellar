@@ -45,6 +45,10 @@ export function setTestEnv(): void {
       "LITE_PUBLIC_BASE",
       "LITE_PRIVY_WALLETS",
       "LITE_FEE_CEILINGS",
+      "LITE_RATE_AUTH_GLOBAL",
+      "LITE_RATE_QUOTE_GLOBAL",
+      "LITE_RATE_BUILD_GLOBAL",
+      "LITE_RATE_UPLOAD_GLOBAL",
     ]
   ) Deno.env.delete(name);
 }
@@ -93,10 +97,69 @@ class FakeQuery implements PromiseLike<Row[]> {
  *  about the allowance answers it with a refusal of its own. */
 const ALLOWANCE_CHECK = "select lite.sponsorship_refusal(";
 
+/** The statement every request's rate limits are counted with (_shared/ratelimit.ts takeRates). */
+const TAKE_RATES = "select refusal, retry_after from lite.take_rates(";
+
+/** lite.take_rates (migration 20261121000017) in memory, as Postgres answers it: per UTC minute (`now` is the clock),
+ *  each bucket in the order given is counted while it is below its limit; the first one at its limit (or with a limit of
+ *  0 or less) is the refusal, named by its class (":global" added for a ceiling), and nothing after it is counted. The
+ *  buckets before it stay counted, as in Postgres. */
+export class RateCounts {
+  /** The clock, in ms. */
+  now = Date.now();
+  /** Every call's parameters: classes, keys and limits. */
+  calls: { classes: string[]; keys: string[]; limits: number[] }[] = [];
+  /** Every answered call's refusal (null: every bucket counted). */
+  refusals: (string | null)[] = [];
+  /** The database can't answer: true throws a connection error whose message carries a made-up connection URL with a
+   *  password in it, as a driver's error can; a string throws an error with that SQLSTATE (42883: the function doesn't
+   *  exist). */
+  down: boolean | string = false;
+  /** hits per "window|class|key". */
+  readonly hits = new Map<string, number>();
+
+  take(params: unknown[]): Row[] {
+    const [classes, keys, limits] = params as [string[], string[], number[]];
+    this.calls.push({ classes: [...classes], keys: [...keys], limits: [...limits] });
+    if (this.down !== false) {
+      const message = this.down === true
+        ? "connect ECONNREFUSED (postgres://lite_api:not-a-password@db.example.test:5432/postgres)"
+        : "function lite.take_rates(text[], text[], integer[]) does not exist";
+      throw Object.assign(new Error(message), {
+        code: this.down === true ? "ECONNREFUSED" : this.down,
+      });
+    }
+    if (classes.length !== keys.length || classes.length !== limits.length) throw Object.assign(new Error("arrays differ in length"), { code: "22023" });
+    const window = Math.floor(this.now / 60_000) * 60_000;
+    const retryAfter = Math.max(1, Math.ceil((window + 60_000 - this.now) / 1000));
+    for (let i = 0; i < classes.length; i++) {
+      if (limits[i] === null || limits[i] === undefined) continue;
+      const id = `${window}|${classes[i]}|${keys[i]}`;
+      const n = this.hits.get(id) ?? 0;
+      if (limits[i] <= 0 || n >= limits[i]) {
+        const refusal = classes[i] + (keys[i] === "*" ? ":global" : "");
+        this.refusals.push(refusal);
+        return [{ refusal, retry_after: retryAfter }];
+      }
+      this.hits.set(id, n + 1);
+    }
+    this.refusals.push(null);
+    return [{ refusal: null, retry_after: null }];
+  }
+
+  /** The hits counted for (class, key) in the current minute. */
+  count(cls: string, key: string): number {
+    return this.hits.get(`${Math.floor(this.now / 60_000) * 60_000}|${cls}|${key}`) ?? 0;
+  }
+}
+
 /** A stand-in for postgres.js: tagged queries (and fragments inside them), sql.unsafe, sql.json, sql.begin and
- *  sql.end. A query runs when it is awaited, as with postgres.js, so a fragment never reaches the responder alone. */
-export function fakeSql(answer: Responder): postgres.Sql {
+ *  sql.end. A query runs when it is awaited, as with postgres.js, so a fragment never reaches the responder alone.
+ *  The rate limits' statement is answered before `answer` sees anything, so no responder (and no query log a test keeps)
+ *  ever meets it: by `opts.rates` when given, otherwise as a counter that refuses nothing. */
+export function fakeSql(answer: Responder, opts: { rates?: RateCounts } = {}): postgres.Sql {
   const respond: Responder = (q, ps) => {
+    if (q.startsWith(TAKE_RATES)) return opts.rates ? opts.rates.take(ps) : [{ refusal: null, retry_after: null }];
     try {
       return answer(q, ps);
     } catch (err) {

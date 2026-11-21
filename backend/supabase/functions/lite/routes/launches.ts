@@ -2,7 +2,7 @@
 // metadata and its plans (session routes), the launchpad's economics (public, read live from the
 // contracts) and My Launchpad (session: DyorHQ's history).
 import { economics } from "../../_shared/economics.ts";
-import { amountArg, bad, json, PUBLIC_CACHE, rateLimit, readJson, Router } from "../../_shared/http.ts";
+import { amountArg, bad, json, PUBLIC_CACHE, readJson, Router } from "../../_shared/http.ts";
 import { writeLaunchMetadata } from "../../_shared/launch_metadata.ts";
 import { boardQuery, buildLaunch, launchBoard, launchDetail, myLaunchpad, quoteTrade } from "../../_shared/launchpad.ts";
 import { user, viewer } from "./auth.ts";
@@ -41,9 +41,7 @@ export function register(router: Router): void {
 
   // The coin's metadata JSON (name, ticker, description, image, links), written before create.
   router.on("POST /v1/launches/metadata", async ({ req }) => {
-    const u = await user(req);
-    rateLimit(`metadata:${u}`, 10);
-    return json(await writeLaunchMetadata(u, await body(req)));
+    return json(await writeLaunchMetadata(await user(req), await body(req)));
   });
 
   router.on("GET /v1/economics", async () => json(await economics(), 200, PUBLIC_CACHE));
