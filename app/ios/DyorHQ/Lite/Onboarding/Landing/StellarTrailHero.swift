@@ -1,4 +1,4 @@
-// Landing's trail hero (the approved "Trailhead" spec, "One line, four stops", with the owner's tour of 2026-11-18): an
+// Landing's trail hero (the approved "Trailhead" spec, "One line, four stops", and its tour): an
 // ink line through the four things DyorHQ does (Swap, Earn, Launch, Disperse) and the purple "you" traveller. Once
 // Landing is in place the traveller tours the line on its own: from the start dot it travels to each stop in turn, the
 // stop's ring lights up and the caption under the line says what that feature does, then it goes on; after Disperse it
@@ -6,11 +6,11 @@
 // (a small iPhone, larger text), the stop's name shows in a chip by its node instead. A finger can take the traveller
 // and drag it along the line one to one; let go, it springs to the nearest stop the drag was heading for and that
 // stop's caption shows, and the tour leaves it to the finger from then on. The tour rests while Landing is covered
-// (More options, the testnet note, the passkey choice, a pushed form, a sign-in), while the app isn't active, while
-// VoiceOver runs, and when iOS is set not to play animations on its own. With Reduce Motion the traveller doesn't
-// travel: it fades from one stop to the next. VoiceOver reads the four stops and their captions in order, as four
-// lines, and the hero announces nothing. At the accessibility text sizes Landing has no hero and lists the stops
-// instead (`StellarTrailStopList`).
+// (More options, the testnet note, the passkey choice, a pushed form, a sign-in), while a finger is on it, still or
+// moving, while the app isn't active, while VoiceOver runs, and when iOS is set not to play animations on its own.
+// With Reduce Motion the traveller doesn't travel: it fades from one stop to the next. VoiceOver reads the four stops
+// and their captions in order, as four lines, and the hero announces nothing. At the accessibility text sizes Landing
+// has no hero and lists the stops instead (`StellarTrailStopList`).
 // When a sign-in from Landing goes through, the traveller is what flies onto the progress track (`OnboardingFlight`).
 // Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
@@ -385,8 +385,11 @@ struct StellarTrailHero: View {
     @State private var captionHeight: CGFloat = 0
     /// The line's slot while nothing squeezes the hero: a squeeze never makes the line taller than this.
     @State private var lineAtRest: CGFloat = .greatestFiniteMagnitude
-    /// A finger is on the hero; it goes false however the drag ends, cancelled ones included.
+    /// A drag is under way on the hero; it goes false however the drag ends, cancelled ones included.
     @GestureState private var touching = false
+    /// A finger is on the hero, still or moving (`onboardingTouches`): the tour rests under it. A drag only starts
+    /// after 10 pt, so `touching` alone misses a finger held still.
+    @State private var fingerDown = false
 
     private enum DragAxis {
         /// Along the line: the drag moves the traveller.
@@ -419,7 +422,7 @@ struct StellarTrailHero: View {
     /// Whether the tour plays now (`StellarTrailTour.runs`).
     private var tourRuns: Bool {
         StellarTrailTour.runs(tours: tours, assembled: assembled, drawn: fit(size).line > 0, appActive: scenePhase == .active,
-                              touched: touching || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped,
+                              touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped,
                               finished: passes >= StellarTrailTour.passes)
     }
 
@@ -444,6 +447,8 @@ struct StellarTrailHero: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .onboardingTouches($fingerDown)
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         // The caption's height at this width, from a hidden copy: every feature's caption is in it, so the height is
@@ -466,6 +471,10 @@ struct StellarTrailHero: View {
         .onAppear(perform: assemble)
         .onChange(of: touching) { _, down in
             if !down { dragGone() }
+        }
+        // Disabled mid-touch (a sign-in began): the touch's end may never reach the hero.
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled { fingerDown = false }
         }
         .onChange(of: RestKey(size: size, caption: captionHeight, squeezed: squeezed), initial: true) { _, key in
             if !key.squeezed {
@@ -637,7 +646,7 @@ struct StellarTrailHero: View {
     /// Whether the tour may take its next step: the task is still current and no finger has taken the traveller since
     /// the wait began (SwiftUI cancels the task only at its next update).
     private var stillTouring: Bool {
-        !Task.isCancelled && axis == nil && !touching && passes < StellarTrailTour.passes
+        !Task.isCancelled && axis == nil && !touching && !fingerDown && passes < StellarTrailTour.passes
     }
 
     /// The traveller goes to `feature`'s node: along the line, its caption going as it sets off and the node's coming

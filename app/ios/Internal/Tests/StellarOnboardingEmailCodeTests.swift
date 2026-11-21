@@ -161,23 +161,46 @@ final class StellarOnboardingEmailCodeTests: XCTestCase {
         XCTAssertTrue(view.contains("StellarCodeInput(accessibilityName: tr(\"6-digit code\"), text: $code, focused: $codeFocused)"))
         XCTAssertTrue(view.contains("resendRemaining = OnboardingTiming.resendSeconds"))
         XCTAssertTrue(view.contains("resendAt = Date.now.addingTimeInterval(TimeInterval(OnboardingTiming.resendSeconds))"))
-        XCTAssertTrue(view.contains("if firstTime, sentTo == mail, resendRemaining > 0 { clearIssue() enterCode() return }"),
-                      "the same address again within the countdown: the code phase, with no stale error")
-        XCTAssertTrue(view.contains("try await session.signIn(email: mail, code: digits) guard session.address != nil else { return } signedIn = true"),
+        XCTAssertTrue(view.contains("if firstTime, let until = model.emailCodeResendAt(mail) { clearIssue() sentTo = mail resendAt = until"),
+                      "the same address again within the countdown, on this screen or after Back: the code phase, no stale error")
+        XCTAssertTrue(view.contains("try await session.sendEmailCode(to: mail) model.noteEmailCodeSent(to: mail)"))
+        XCTAssertTrue(view.contains("try await session.signIn(email: mail, code: digits) // Privy took the code: it is spent, so coming back here (after a sign-out) sends a new one at once. model.forgetEmailCode(to: mail) guard session.address != nil else { return } signedIn = true"),
                       "signed in only while the session is")
         XCTAssertTrue(view.contains(".onChange(of: session.address) { _, address in if address == nil, signedIn { signedIn = false } }"))
         XCTAssertTrue(view.contains("OnboardingAnnounce.urgent(liteTr(found.message)) requestFocus(.error)"))
         XCTAssertTrue(view.contains("try await session.signIn(email: mail, code: digits)"))
         XCTAssertTrue(view.contains("guard code.count == StellarEmailText.codeLength, let mail = sentTo, !working else { return }"))
-        XCTAssertTrue(view.contains("accountFailed: session.lastError != nil"))
-        XCTAssertTrue(view.contains("if found == .failed {"),  "a code Privy took is spent")
-        XCTAssertTrue(view.contains("resendAt = nil resendRemaining = 0 } show(found)"), "a new code at once after a spent one")
+        XCTAssertTrue(view.contains("let found = StellarEmailCodeIssue.classify(error, at: .confirm, accountFailed: taken)"))
+        XCTAssertTrue(view.contains("let taken = session.lastError != nil"))
+        XCTAssertTrue(view.contains("if taken || found == .failed {"), "a code Privy took is spent, whatever failed after")
+        XCTAssertTrue(view.contains("resendAt = nil resendRemaining = 0 model.forgetEmailCode(to: mail) } show(found)"),
+                      "a new code at once after a spent one")
         for paragraph in ["Paragraph(OnboardingCopy.continueWithEmail)", "Paragraph(Self.subtitle)", "Paragraph(Self.olderAccountNote)",
                           "Paragraph(StellarEmailCopy.codeTitle)", "Paragraph(StellarEmailCopy.codeSentTo(sentTo ?? email))"] {
             XCTAssertTrue(view.contains(paragraph), paragraph)
         }
         let shared = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Forms/StellarEmailSignInView.swift"))
         XCTAssertTrue(shared.contains("field.textContentType = .oneTimeCode"), "the code field takes the code from Mail and Messages")
+    }
+
+    /// The resend countdown outlives the screen: the model keeps when each address was sent a code, so Back and the
+    /// email door again don't send another before 30 s. Any case and outer spaces are the same address; a spent code
+    /// frees it; a sign-out keeps it (it is the address's, not an account's).
+    func testTheResendCountdownSurvivesReentry() {
+        let model = StellarOnboardingModel()
+        let sent = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertNil(model.emailCodeResendAt("ada@example.com", now: sent))
+        model.noteEmailCodeSent(to: "ada@example.com", at: sent)
+        let wait = TimeInterval(OnboardingTiming.resendSeconds)
+        XCTAssertEqual(model.emailCodeResendAt("ada@example.com", now: sent.addingTimeInterval(10)), sent.addingTimeInterval(wait))
+        XCTAssertEqual(model.emailCodeResendAt("  Ada@Example.com ", now: sent.addingTimeInterval(10)), sent.addingTimeInterval(wait),
+                       "the same address, typed differently")
+        XCTAssertNil(model.emailCodeResendAt("bob@example.com", now: sent.addingTimeInterval(10)), "another address waits for nothing")
+        XCTAssertNil(model.emailCodeResendAt("ada@example.com", now: sent.addingTimeInterval(wait)), "30 s on, another may go")
+        model.reset()
+        XCTAssertNotNil(model.emailCodeResendAt("ada@example.com", now: sent.addingTimeInterval(10)), "a sign-out keeps it")
+        model.forgetEmailCode(to: "ADA@example.com")
+        XCTAssertNil(model.emailCodeResendAt("ada@example.com", now: sent.addingTimeInterval(10)), "a spent code frees it")
     }
 
     // MARK: - Words

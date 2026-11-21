@@ -322,7 +322,7 @@ final class Session {
     /// The most recent sign-in problem, for the onboarding screens to show.
     var lastError: String?
 
-    /// The method the user just tapped (Apple / Google), while that sign-in is in flight.
+    /// The method the user just tapped (Apple, Google or Continue with email), while that sign-in is in flight.
     private var pendingMethod: Method?
 
     /// How the Privy user signed in, for the account rows: the method just tapped if it is linked, otherwise the most

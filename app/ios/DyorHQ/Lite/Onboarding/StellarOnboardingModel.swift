@@ -62,7 +62,7 @@ extension LiteSession: StellarSetupDriving {
 @Observable
 final class StellarOnboardingModel {
     enum Phase: Equatable {
-        /// The first screen: the doors (Apple, Google, a passkey) and More options.
+        /// The first screen: the doors (Apple, Google, email, a passkey) and More options.
         case landing
         /// The account's setup, row by row.
         case settingUp
@@ -173,6 +173,32 @@ final class StellarOnboardingModel {
         if let holding { enteredOwner = holding }
         holding = nil
         connected = nil
+    }
+
+    /// When Continue with email last sent a code, per address (trimmed, any case). Kept here, not on the screen, so the
+    /// resend countdown outlives it: Back and the email door again go back to the code already sent. Not cleared by a
+    /// sign-out, since it belongs to the address, not an account.
+    private var emailCodesSent: [String: Date] = [:]
+
+    /// A code just went to `address`.
+    func noteEmailCodeSent(to address: String, at time: Date = .now) {
+        emailCodesSent[Self.emailKey(address)] = time
+    }
+
+    /// The code sent to `address` is spent (Privy took it): another may be sent at once.
+    func forgetEmailCode(to address: String) {
+        emailCodesSent[Self.emailKey(address)] = nil
+    }
+
+    /// When another code may go to `address`, while it must still wait; nil once it may.
+    func emailCodeResendAt(_ address: String, now: Date = .now) -> Date? {
+        guard let sent = emailCodesSent[Self.emailKey(address)] else { return nil }
+        let until = sent.addingTimeInterval(TimeInterval(OnboardingTiming.resendSeconds))
+        return until > now ? until : nil
+    }
+
+    private static func emailKey(_ address: String) -> String {
+        address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     /// Signed out: onboarding starts over, with nothing of the last account and nothing typed kept.

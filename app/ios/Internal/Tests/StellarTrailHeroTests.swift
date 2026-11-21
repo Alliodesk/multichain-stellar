@@ -294,14 +294,37 @@ final class StellarTrailHeroTests: XCTestCase {
                       "Landing's hero call: a pushed form, More options, the testnet note, the passkey choice, a sign-in")
         let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
         for wiring in ["drawn: fit(size).line > 0, appActive: scenePhase == .active,",
-                       "touched: touching || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped,",
+                       "touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped,",
                        "finished: passes >= StellarTrailTour.passes)",
                        "@Environment(\\.accessibilityPlayAnimatedImages) private var autoPlays",
                        ".task(id: TourKey(runs: tourRuns, reduceMotion: reduceMotion))",
                        "axis = .horizontal // The person has taken the traveller: the tour leaves it to them for the rest of this visit. stopped = true",
                        "while await OnboardingTiming.pause(wait), stillTouring {",
-                       "!Task.isCancelled && axis == nil && !touching && passes < StellarTrailTour.passes"] {
+                       "!Task.isCancelled && axis == nil && !touching && !fingerDown && passes < StellarTrailTour.passes"] {
             XCTAssertTrue(hero.contains(wiring), wiring)
+        }
+    }
+
+    /// A finger held still on the hero stops the tour, not only a drag: the drag starts only after 10 pt, so the hero
+    /// also watches every finger on it (`onboardingTouches`, which takes no touch from the drag or the scroll) and feeds
+    /// it to the tour's conditions and to the step guard, and lets it go if a sign-in disables the hero mid-touch.
+    func testTheTourRestsUnderAStillFinger() throws {
+        XCTAssertFalse(StellarTrailTour.runs(tours: true, assembled: true, drawn: true, appActive: true, touched: true,
+                                             voiceOver: false, autoPlays: true, stopped: false, finished: false))
+        XCTAssertTrue(StellarTrailTour.runs(tours: true, assembled: true, drawn: true, appActive: true, touched: false,
+                                            voiceOver: false, autoPlays: true, stopped: false, finished: false))
+        let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
+        XCTAssertTrue(hero.contains("@State private var fingerDown = false"))
+        XCTAssertTrue(hero.contains(".frame(width: geo.size.width, height: geo.size.height) .contentShape(Rectangle()) .onboardingTouches($fingerDown) }"),
+                      "every finger on the whole hero, line and caption")
+        XCTAssertTrue(hero.contains("touched: touching || fingerDown || axis != nil"))
+        XCTAssertTrue(hero.contains("&& !fingerDown && passes < StellarTrailTour.passes"), "the step guard too, so a step under way stops")
+        XCTAssertTrue(hero.contains(".onChange(of: isEnabled) { _, enabled in if !enabled { fingerDown = false } }"))
+        XCTAssertTrue(hero.contains("DragGesture(minimumDistance: Metrics.dragThreshold)"), "the drag still starts after its threshold")
+        let motion = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Design/OnboardingMotion.swift"))
+        for observer in ["recognizer.minimumPressDuration = 0", "recognizer.allowableMovement = .greatestFiniteMagnitude",
+                         "recognizer.cancelsTouchesInView = false"] {
+            XCTAssertTrue(motion.contains(observer), "the observer sees a finger at once, still or moving, and takes nothing: \(observer)")
         }
     }
 

@@ -1,5 +1,6 @@
 // Landing (the approved "Trailhead" spec): the wordmark, the trail hero, the network line and its testnet note, DyorHQ's
-// tagline and what it does, then the doors (Apple, Google, a passkey) and More options in the thumb zone, on the canvas.
+// tagline and what it does, then the doors (Apple, Google, email, a passkey) and More options in the thumb zone, on the
+// canvas.
 // One sign-in at a time: the tapped door shows a spinner while the system's own sign-in UI is up, a closed sheet says
 // nothing, a failure says why in a card above the doors once that UI has gone. Landing owns the navigation stack that
 // Import, Watch and Email are pushed on, and More options' sheet. Internal builds only (STELLAR_LITE).
@@ -352,8 +353,8 @@ struct StellarLandingView: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// The doors, 12 apart, Apple then Google then a passkey; with none, the one button that opens the ways in. The
-    /// busy door keeps its label with a spinner for its glyph; the others dim and take no touches.
+    /// The doors, 12 apart, Apple then Google then email then a passkey; with none, the one button that opens the ways
+    /// in. The busy door keeps its label with a spinner for its glyph; the others dim and take no touches.
     @ViewBuilder private var doorStack: some View {
         let available = doors
         VStack(spacing: Space.close) {

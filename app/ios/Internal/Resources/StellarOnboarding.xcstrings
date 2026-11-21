@@ -1929,7 +1929,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous avez créé un compte avec un e-mail et un mot de passe ? Il ne s’ouvre pas ici : utilisez « E-mail et mot de passe » dans « Plus d’options »."
+            "value" : "Vous avez déjà créé un compte avec un e-mail et un mot de passe ? Il ne s’ouvre pas ici : utilisez « E-mail et mot de passe » dans « Plus d’options »."
           }
         },
         "ko" : {
@@ -2324,7 +2324,7 @@
       }
     },
     "Only for accounts made with an email before." : {
-      "comment" : "Onboarding, More options: under Email and password, a row of the sheet. Keeps new users away from email: it is only for accounts made with an email in an earlier version of DyorHQ",
+      "comment" : "Onboarding, More options: under Email and password, a row of the sheet. It is only for accounts made with an email and a password in an earlier version of DyorHQ; new accounts by email use Continue with email, a door of the first screen, with a code",
       "localizations" : {
         "es" : {
           "stringUnit" : {

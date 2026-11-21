@@ -34,7 +34,7 @@ struct StellarEmailCodeView: View {
     @State private var signedIn = false
     @State private var issue: StellarEmailCodeIssue?
     /// When another code may be sent, and the whole seconds until then (on screen, rolled each second). Kept as a time,
-    /// so a stay in Mail counts.
+    /// so a stay in Mail counts; the model keeps when each address was sent a code, so Back doesn't reset it.
     @State private var resendAt: Date?
     @State private var resendRemaining = 0
     /// The address the last code went to, trimmed: the code is checked against exactly this address.
@@ -352,12 +352,16 @@ struct StellarEmailCodeView: View {
     // MARK: Actions
 
     /// Emails a 6-digit code to the address, then shows the code phase. Sending again for the address a code went to
-    /// moments ago goes back to that code without another; a new one is sent only when asked, after the countdown.
+    /// moments ago, on this screen or before Back, goes back to that code without another; a new one is sent only when
+    /// asked, after the countdown.
     private func sendCode(firstTime: Bool) async {
         guard canSend, !working else { return }
         let mail = trimmedEmail
-        if firstTime, sentTo == mail, resendRemaining > 0 {
+        if firstTime, let until = model.emailCodeResendAt(mail) {
             clearIssue()
+            sentTo = mail
+            resendAt = until
+            resendRemaining = StellarEmailText.secondsLeft(until: until, now: .now)
             enterCode()
             return
         }
@@ -367,6 +371,7 @@ struct StellarEmailCodeView: View {
         emailFocused = false
         do {
             try await session.sendEmailCode(to: mail)
+            model.noteEmailCodeSent(to: mail)
             sentTo = mail
             code = ""
             resendRemaining = OnboardingTiming.resendSeconds
@@ -392,18 +397,22 @@ struct StellarEmailCodeView: View {
         let digits = code
         do {
             try await session.signIn(email: mail, code: digits)
+            // Privy took the code: it is spent, so coming back here (after a sign-out) sends a new one at once.
+            model.forgetEmailCode(to: mail)
             guard session.address != nil else { return }
             signedIn = true
             codeFocused = false
             Haptics.success()
         } catch {
             code = ""
-            let found = StellarEmailCodeIssue.classify(error, at: .confirm, accountFailed: session.lastError != nil)
-            if found == .failed {
-                // Privy took this code, so it is spent: a new one can be sent at once, and Send code never goes back
-                // to the spent one.
+            let taken = session.lastError != nil
+            let found = StellarEmailCodeIssue.classify(error, at: .confirm, accountFailed: taken)
+            if taken || found == .failed {
+                // Privy took this code (whatever then failed: offline, too many tries, the account), so it is spent:
+                // a new one can be sent at once, and Send code never goes back to the spent one.
                 resendAt = nil
                 resendRemaining = 0
+                model.forgetEmailCode(to: mail)
             }
             show(found)
         }
