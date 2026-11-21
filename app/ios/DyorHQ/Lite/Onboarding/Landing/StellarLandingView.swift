@@ -145,7 +145,7 @@ struct StellarLandingView: View {
                 LandingColumnLayout(viewport: geometry.size.height) {
                     wordmark
                     StellarTrailHero(playsEntrance: playsEntrance, isEnabled: busy == nil, reportsFlight: path.isEmpty && !sheetOpen,
-                                     tours: path.isEmpty && !sheetOpen && !popover && busy == nil,
+                                     tours: path.isEmpty && !sheetOpen && !popover && !passkeyChoice && busy == nil,
                                      squeezed: issue != nil || (slow && busy != nil))
                     networkLine
                     headline

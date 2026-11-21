@@ -6,10 +6,11 @@
 // (a small iPhone, larger text), the stop's name shows in a chip by its node instead. A finger can take the traveller
 // and drag it along the line one to one; let go, it springs to the nearest stop the drag was heading for and that
 // stop's caption shows, and the tour leaves it to the finger from then on. The tour rests while Landing is covered
-// (More options, the testnet note, a pushed form, a sign-in), while the app isn't active, while VoiceOver runs, and
-// when iOS is set not to play animations on its own. With Reduce Motion the traveller doesn't travel: it fades from one
-// stop to the next. VoiceOver reads the four stops and their captions in order, as four lines, and the hero announces
-// nothing. At the accessibility text sizes Landing has no hero and lists the stops instead (`StellarTrailStopList`).
+// (More options, the testnet note, the passkey choice, a pushed form, a sign-in), while the app isn't active, while
+// VoiceOver runs, and when iOS is set not to play animations on its own. With Reduce Motion the traveller doesn't
+// travel: it fades from one stop to the next. VoiceOver reads the four stops and their captions in order, as four
+// lines, and the hero announces nothing. At the accessibility text sizes Landing has no hero and lists the stops
+// instead (`StellarTrailStopList`).
 // When a sign-in from Landing goes through, the traveller is what flies onto the progress track (`OnboardingFlight`).
 // Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
