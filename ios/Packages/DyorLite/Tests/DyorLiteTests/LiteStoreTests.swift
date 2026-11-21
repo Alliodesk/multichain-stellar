@@ -490,7 +490,7 @@ final class LiteStoreTests: XCTestCase {
     private func eurcMappedToUSDC() async throws -> LiteStore {
         let contract = StrKey.contractID([UInt8](repeating: 9, count: 32))
         pinned = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
-                                 roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 }, setupAsset: "")
+                                 roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 }, setupAsset: "", feePolicy: .standard)
         let fake: FakeLite = server
         let usdcContract = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
         StubServer.handle(host: fake.host) { request in
@@ -704,7 +704,7 @@ final class LiteStoreTests: XCTestCase {
         // plan-disperse.json calls the Disperse contract its test deployment has: this build pins that one.
         let contract = StrKey.contractID([UInt8](repeating: 9, count: 32))
         pinned = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
-                                 roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 }, setupAsset: "")
+                                 roles: PinnedContracts.testnet.roles.merging(["disperse": [contract]]) { $1 }, setupAsset: "", feePolicy: .standard)
         let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
         let fake: FakeLite = server
         StubServer.handle(host: fake.host) { request in

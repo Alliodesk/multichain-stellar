@@ -116,6 +116,9 @@ public enum LiteErrorText {
         case let .refused(step, reason): return tr("Not signed: \(step) didn't pass the checks (\(reason)). Nothing was sent.")
         case .overLimit: return tr("Not signed: this would spend more than you confirmed. Nothing was sent.")
         case let .feeAboveConfirmed(step): return tr("Not signed: the network fee for \(step) went up since you confirmed. Nothing was sent.")
+        // A change of payer, on any network (a step confirmed as DyorHQ's, built as the user's own): its own words, since
+        // on testnet the run never holds a step's fee to the review's, and "went up" isn't what happened.
+        case let .payerNotConfirmed(step): return tr("Not signed: who pays the network fee for \(step) isn't who you confirmed. Nothing was sent.")
         // Stellar's result code once it applied the transaction (Horizon's names, WP-10's `TxStatus.error`): an operation's
         // code exists only then.
         case let .failedOnChain(step, _, code?): return resultCode(code) ?? tr("\(step) failed on the network (\(code)).")

@@ -7,7 +7,7 @@
 // is sent, a user-paid step is sent as signed and logged as the user's, and an activation reserves its sponsorship,
 // releases it when RPC refused the transaction and keeps it when RPC didn't confirm it.
 import { Account, Address, Asset, Contract, FeeBumpTransaction, Keypair, nativeToScVal, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertFalse, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import { fakeSql, OTHER, setTestEnv, SPONSOR, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
@@ -20,7 +20,7 @@ const { refusalError, settleSponsorship } = await import("../../supabase/functio
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
 const { starterFallback } = await import("../../supabase/functions/_shared/swap.ts");
-const { MAINNET, TESTNET, STEP_KIND_CLASSES, feeClassOfKind } = await import("../../supabase/functions/_shared/networks.ts");
+const { CALL_CLASSES, MAINNET, TESTNET, STEP_KIND_CLASSES, feeClassOfKind } = await import("../../supabase/functions/_shared/networks.ts");
 type StarterInput = import("../../supabase/functions/_shared/fees.ts").StarterInput;
 
 const PASS = TESTNET.passphrase;
@@ -390,6 +390,16 @@ Deno.test("every step kind the server prices has exactly one class, and a kind t
   bids("100");
   await assertRejects(() => fees.feeCeiling("launch_mystery" as never), Error, "no fee class");
   fees.resetInclusionFees();
+});
+
+Deno.test("the fee measurement samples a token's transfers only: an approval, which no call rule signs, never takes a transfer's place", async () => {
+  // No role is called with approve (the verifiers refuse it at any depth), so measure-fees.ts would refuse every
+  // approval it fetched; it neither scans a token's approve events nor ranks an approval ahead of a transfer.
+  assertFalse(Object.values(CALL_CLASSES).some((fns) => Object.hasOwn(fns, "approve")), "no role takes approve");
+  const source = await Deno.readTextFile(new URL("../../scripts/measure-fees.ts", import.meta.url));
+  assertFalse(source.includes('symbolTopic("approve")'), "no approve events scanned");
+  assertFalse(/eventKind\(e\) === "approve"/.test(source), "no approval ranked");
+  assert(source.includes('[[symbolTopic("transfer"), "*", "*", "*"]]'), "a token's transfers are what it scans");
 });
 
 Deno.test("a starter swap falls back on the quote's SDEX route only for the network's USDC sold for XLM, the swap the phone binds as one", () => {

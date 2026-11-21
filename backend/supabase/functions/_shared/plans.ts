@@ -287,9 +287,10 @@ async function sponsorBid(tx: Transaction, starter: boolean): Promise<bigint> {
   return starter || bid < cap ? bid : cap;
 }
 
-/** Builds a step: the transaction, its fee checks and the verifier's. The user's own fee must fit its fee class's
- *  ceiling and, for a later step, the ceiling the plan advertised for it (422 fee_too_high or fee_above_ceiling
- *  otherwise, before anyone signs). A starter swap stays DyorHQ's only while it qualifies
+/** Builds a step: the transaction, its fee checks and the verifier's. With user fee ceilings (mainnet), the user's own
+ *  fee must fit its fee class's ceiling and, for a later step, the ceiling the plan advertised for it (422 fee_too_high
+ *  or fee_above_ceiling otherwise, before anyone signs); without them (testnet), a user-paid step is checked for what it
+ *  calls only. A starter swap stays DyorHQ's only while it qualifies
  *  and its fee-bump fits starterInnerFeeMax; when its route's doesn't fit it takes its SDEX route, the quote's own,
  *  which must qualify too, and failing that the user pays it. What DyorHQ would pay must fit its cap and its limits,
  *  the IP's included when the request's `ip` is known (otherwise the starter is the user's own swap). */

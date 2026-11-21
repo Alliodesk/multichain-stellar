@@ -358,11 +358,12 @@ const str = (s: string) => nativeToScVal(s, { type: "string" });
 const invoke = (ic: xdr.InvokeContractArgs, subs: xdr.SorobanAuthorizedInvocation[] = [], extra: xdr.SorobanAuthorizationEntry[] = []) =>
   Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(ic), auth: [src(inv(ic, subs)), ...extra] });
 const pull = (token: string, to: string, amount: bigint) => inv(call(token, "transfer", [addr(user), addr(to), i128(amount)]));
-/** A Blend submit's requests (Request { address, amount, request_type }): 0 a deposit, 1 a withdrawal, 4 a borrow. */
-const blendRequests = (...requests: [number, bigint][]) =>
-  xdr.ScVal.scvVec(requests.map(([type, amount]) =>
+/** A Blend submit's requests (Request { address, amount, request_type }): 0 a deposit, 1 a withdrawal, 4 a borrow; of
+ *  USDC unless a request names another asset. */
+const blendRequests = (...requests: [number, bigint, string?][]) =>
+  xdr.ScVal.scvVec(requests.map(([type, amount, asset = USDC]) =>
     xdr.ScVal.scvMap([
-      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("address"), val: addr(USDC) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("address"), val: addr(asset) }),
       new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("amount"), val: i128(amount) }),
       new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("request_type"), val: u32(type) }),
     ])
@@ -683,6 +684,32 @@ const syn: Synthetic[] = [
   // Each call rule applies only to the role it was written for (CALL_CLASSES): a token's function on a router or the
   // launchpad's on a token is refused, whatever the intent names, and Blend's submit only deposits or withdraws.
   ["blend withdrawal ok", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([1, 50n])]))]), callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC]: "50" } })],
+  // A withdrawal asks Blend for what the review shows: the asset the intent receives, and at least its minimum (a
+  // withdrawal of everything asks for more, and Blend pays it up to the supply).
+  ...(() => {
+    const withdraw = (...requests: [number, bigint, string?][]) => tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests(...requests)]))]);
+    const intent = callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC]: "50" } });
+    return [
+      ["blend withdrawal of another asset than the intent receives", withdraw([1, 50n, XLM]), intent],
+      ["blend withdrawal below the minimum the intent receives", withdraw([1, 49n]), intent],
+      ["blend withdrawal of one stroop", withdraw([1, 1n]), intent],
+      ["blend withdrawal of nothing", withdraw([1, 0n]), intent],
+      ["blend withdrawal of everything, asking for more than the minimum ok", withdraw([1, 51n]), intent],
+      ["blend withdrawal whose requests together ask for the minimum ok", withdraw([1, 20n], [1, 30n]), intent],
+      ["blend withdrawal of the asset received beside one of another asset", withdraw([1, 50n], [1, 50n, XLM]), intent],
+      // Each request fits what the verifiers read; the two together don't, and both refuse that as out of range
+      // rather than let the sum wrap or trap.
+      ["blend withdrawal whose requests together overflow", withdraw([1, 2n ** 63n - 1n], [1, 2n ** 63n - 1n]), intent],
+      // The asset is compared as written, byte for byte: a receive that names USDC with a Kelvin sign (U+212A) for its
+      // K, which Unicode counts as the same text, is another asset than the USDC the request asks for.
+      [
+        "blend withdrawal under a receive that names the asset in another normalization",
+        withdraw([1, 50n]),
+        callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC.replace("K", "K")]: "50" } }),
+      ],
+      ["blend deposit under an intent that shows a receive", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n])]), [pull(USDC, POOL, 50n)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" }, { receive: { [USDC]: "50" } })],
+    ] as Synthetic[];
+  })(),
   ["blend borrow", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([4, 50n])]))]), callIntent("earn_deposit", POOL, "submit")],
   ["blend deposit beside a borrow", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n], [4, 50n])]), [pull(USDC, POOL, 50n)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
   ["blend submit with no request", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), xdr.ScVal.scvVec([])]))]), callIntent("earn_deposit", POOL, "submit")],
@@ -875,6 +902,13 @@ const syn: Synthetic[] = [
     ["swap with a nested spend of another account's tokens", tx([invoke(swapCall(100n), [pull(XLM, ROUTER, 100n), inv(call(USDC, "transfer", [addr(third), addr(friend), i128(5n)]))])]), swapIntent(100n)],
     ["swap with a nested spend with extra arguments", tx([invoke(swapCall(100n), [inv(call(XLM, "transfer", [addr(user), addr(ROUTER), i128(100n), u32(1)]))])]), swapIntent(100n)],
     ["blend submit with a nested withdrawal", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n])]), [pull(USDC, POOL, 50n), inv(withdraw)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
+    // An allowance is never a spend, at any depth: an approve beneath a swap's own authorization is refused even where
+    // the intent declares enough to cover it (an exact-out swap's slack).
+    [
+      "swap with an approve nested under its own authorization",
+      tx([invoke(swapCall(100n), [pull(XLM, ROUTER, 100n), inv(call(XLM, "approve", [addr(user), addr(EVIL), i128(50n), u32(100)]))])]),
+      swapIntent(150n),
+    ],
     // Every token a swap's route runs is listed; the token sold and the token bought may be the user's own choice.
     ["soroswap through an unlisted middle token", tx([invoke(pathSwap([XLM, UNLISTED, USDC]), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n)],
     ["soroswap through a listed middle token ok", tx([invoke(pathSwap([XLM, USDC, USDC]), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n)],

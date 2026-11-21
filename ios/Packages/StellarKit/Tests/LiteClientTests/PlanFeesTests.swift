@@ -182,6 +182,26 @@ final class PlanFeesTests: XCTestCase {
         XCTAssertEqual(try PlanFees(plan: over, pinned: stated).userMax, total + 1)
     }
 
+    /// Mainnet-style pins built with mainnet's policy hold user fee ceilings, a ceiling for every fee class and a plan
+    /// total, and a plan above that total is refused on them. That pins can't be built without naming a policy (so none
+    /// falls back to testnet's, which has no user fee ceilings) is the compiler's to refuse, which no test here can
+    /// observe: v2_errors.test.ts reads PinnedContracts' declaration and fails if feePolicy gets a default.
+    func testMainnetStylePinsBuiltWithMainnetsPolicyHoldUserFeeCeilings() throws {
+        let mainnet = PinnedContracts(network: .mainnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                      feePolicy: .mainnetCeilings, rpcURL: try XCTUnwrap(URL(string: "https://rpc.mainnet.example/soroban")))
+        XCTAssertTrue(mainnet.feePolicy.userCeilings)
+        XCTAssertEqual(Set(mainnet.feePolicy.caps.keys), Set(FeeClass.allCases))
+        XCTAssertEqual(mainnet.feePolicy.planMaxFee, 12_000_000)
+        XCTAssertTrue(PinnedContracts.mainnetCeilings.feePolicy.userCeilings)
+        let over = TestPlan.view((1...13).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "swap_soroswap", maxFee: "1000000") })
+        XCTAssertThrowsError(try PlanFees(plan: over, pinned: mainnet)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Batch 1", reason: PlanFees.planAboveCap))
+        }
+        // A policy written out without saying otherwise holds the ceilings; only testnet's says it has none.
+        XCTAssertTrue(FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000).userCeilings)
+        XCTAssertFalse(PinnedContracts.testnet.feePolicy.userCeilings)
+    }
+
     func testAnUnbuiltUserStepIsBoundByTheHighestClassCeiling() throws {
         // With ceilings (mainnet), before it is built its kind's class ceiling bounds it (a launch's creation:
         // 5,000,000), and its transaction's own class once built. The highest ceiling is a graduation's.

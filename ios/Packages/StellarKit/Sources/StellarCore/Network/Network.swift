@@ -89,14 +89,17 @@ public struct FeeCap: Equatable, Hashable, Sendable {
 /// checked for what it calls, never for its fee. A step DyorHQ's fee-bump pays (a setup trustline, a starter swap)
 /// declares 0, and `maxFee` bounds the resource fee it may ask its payer for, everywhere.
 public struct FeePolicy: Equatable, Hashable, Sendable {
-    /// The most any transaction may declare (`tx.fee`), and the most a sponsored one's resource fee may be.
+    /// With user fee ceilings (mainnet), the most any transaction may declare (`tx.fee`); without them (testnet), a
+    /// user-paid step is checked for what it calls, not held to it. Everywhere, the most a sponsored step's resource fee
+    /// may be, and the bound of `activationMaxFee`.
     public let maxFee: Int64
-    /// The most a transaction may bid for inclusion, per operation: a classic transaction's whole fee, a Soroban
-    /// transaction's fee above its resource fee.
+    /// With user fee ceilings (mainnet), the most a user-paid transaction may bid for inclusion, per operation: a
+    /// classic transaction's whole fee, a Soroban transaction's fee above its resource fee. Without them (testnet), none.
     public let maxInclusionFeePerOp: Int64
-    /// A user-paid transaction's ceiling by what it calls; a class without one is bounded by `maxFee` alone.
+    /// With user fee ceilings (mainnet), a user-paid transaction's ceiling by what it calls; a class without one is
+    /// bounded by `maxFee` alone.
     public let caps: [FeeClass: FeeCap]
-    /// The most one plan's user-paid steps may declare together.
+    /// With user fee ceilings (mainnet), the most one plan's user-paid steps may declare together.
     public let planMaxFee: Int64
     /// The most the sponsor's own account activation may declare (four operations of DyorHQ's): held to this alone, not
     /// to a user's classic ceiling nor to the inclusion cap per operation.
@@ -138,8 +141,8 @@ public struct FeePolicy: Equatable, Hashable, Sendable {
         FeeClass.allCases.map { cap($0).maxFee }.max() ?? maxFee
     }
 
-    /// The policy pins default to: testnet's, as gen-pinned.ts writes it into PinnedContracts.testnet (no user fee
-    /// ceilings).
+    /// Testnet's policy, as gen-pinned.ts writes it into PinnedContracts.testnet (no user fee ceilings). No pins fall
+    /// back to it: PinnedContracts takes its policy by name, so pins built without one don't build.
     public static var standard: FeePolicy { PinnedContracts.testnet.feePolicy }
 }
 
@@ -203,7 +206,9 @@ public struct PinnedContracts: Equatable, Sendable {
     /// network config at build time, never from the server's answer. The setup may enable it and nothing else. It has
     /// no default, so pins made without it don't build; empty (tests' pins) lets a setup enable nothing.
     public let setupAsset: String
-    /// The fee caps every transaction is checked against before it is signed.
+    /// The fee caps every transaction is checked against before it is signed. It has no default: pins built without
+    /// naming a policy don't build, so a missing policy can never fall back to one without user fee ceilings
+    /// (testnet's), on mainnet or anywhere else.
     public let feePolicy: FeePolicy
     /// The keyless Stellar RPC the phone reads contracts from (launch tokens' code, activation). A different RPC in the
     /// server's config is ignored (§5.5).
@@ -223,7 +228,7 @@ public struct PinnedContracts: Equatable, Sendable {
         launchTokenWasmHash: String,
         roles: [String: [String]],
         setupAsset: String,
-        feePolicy: FeePolicy = .standard,
+        feePolicy: FeePolicy,
         rpcURL: URL = PinnedContracts.testnetRPC,
         runtimeWasmHashes: [String: String] = [:],
         durations: PinnedDurations? = nil,

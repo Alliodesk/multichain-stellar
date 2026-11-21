@@ -379,6 +379,7 @@ final class StellarProfileTests: XCTestCase {
         XCTAssertEqual(StellarAccountRow.rpcHost, Network.pinned.rpcHost, "Profile › Network's RPC row says the same")
 
         let mainnet = Network(pinned: PinnedContracts(network: .mainnet, sponsor: "", launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                                      feePolicy: FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000),
                                                       rpcURL: try XCTUnwrap(URL(string: "https://rpc.mainnet.example/soroban"))))
         XCTAssertEqual(mainnet.passphrase, "Public Global Stellar Network ; September 2015")
         XCTAssertEqual(mainnet.rpcHost, "rpc.mainnet.example")

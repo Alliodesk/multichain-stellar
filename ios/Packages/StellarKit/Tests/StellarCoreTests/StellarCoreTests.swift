@@ -513,19 +513,21 @@ final class VerifierVectorTests: XCTestCase {
         for name in [
             "auth root that is the call in another normalization", "auth root that is the call with another error code",
             "call to a function name with a byte-order mark", "trust removed", "trust with a negative limit",
-            "soroban swap with a footprint ok",
+            "blend withdrawal under a receive that names the asset in another normalization",
+            "blend withdrawal whose requests together overflow", "soroban swap with a footprint ok",
         ] {
             XCTAssertTrue(names.contains(name), name)
         }
     }
 
-    /// So are the authorization tree, swap routes, minimums and what the user typed into a v2 launch
-    /// (verify.test.ts keeps the same list, BINDING_CASES): each with its verdict and reason.
+    /// So are the authorization tree, swap routes, minimums, what an Earn withdrawal asks Blend for and what the user
+    /// typed into a v2 launch (verify.test.ts keeps the same list, BINDING_CASES): each with its verdict and reason.
     func testCoversTheBindingCases() throws {
         let vectors: [VerifierVector] = try loadVectors("verifier")
         let byName = Dictionary(vectors.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
         let cases: [(String, String?)] = [
             ("swap with a non-token call nested under its own authorization", "The transaction asks you to authorize a call that is not a spend of your tokens."),
+            ("swap with an approve nested under its own authorization", "The transaction asks you to authorize a call that is not a spend of your tokens."),
             ("swap with a non-token call nested under a token spend", "The transaction asks you to authorize a call that is not a spend of your tokens."),
             ("swap with a nested spend of another account's tokens", "The transaction asks you to authorize a call that is not a spend of your tokens."),
             ("swap with a nested spend with extra arguments", "The transaction asks you to authorize a call that is not a spend of your tokens."),
@@ -549,6 +551,16 @@ final class VerifierVectorTests: XCTestCase {
             ("curve sell with no minimum", "The transaction sets no minimum received."),
             ("v2 launch initial buy with no minimum", "The transaction sets no minimum received."),
             ("path payment without a quoted minimum", "The minimum received is lower than quoted."),
+            ("blend withdrawal of another asset than the intent receives", "The withdrawal asks for another asset than the one you confirmed."),
+            ("blend withdrawal of the asset received beside one of another asset", "The withdrawal asks for another asset than the one you confirmed."),
+            ("blend withdrawal under a receive that names the asset in another normalization", "The withdrawal asks for another asset than the one you confirmed."),
+            ("blend withdrawal whose requests together overflow", "Amount out of range."),
+            ("blend withdrawal below the minimum the intent receives", "The minimum received is lower than quoted."),
+            ("blend withdrawal of one stroop", "The minimum received is lower than quoted."),
+            ("blend withdrawal of nothing", "The call's arguments are not as expected."),
+            ("blend deposit under an intent that shows a receive", "The minimum received is lower than quoted."),
+            ("blend withdrawal of everything, asking for more than the minimum ok", nil),
+            ("blend withdrawal whose requests together ask for the minimum ok", nil),
             ("v2 launch creator fees to a third party", "The creator fees go to another address than the one you confirmed."),
             ("v2 launch creator fees to another than the confirmed recipient", "The creator fees go to another address than the one you confirmed."),
             ("v2 launch creator fees to the user when a recipient was confirmed", "The creator fees go to another address than the one you confirmed."),

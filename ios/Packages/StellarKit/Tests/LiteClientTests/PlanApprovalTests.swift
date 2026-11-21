@@ -9,7 +9,7 @@ final class PlanApprovalTests: XCTestCase {
     private let user = try! StellarSigner(seed: [UInt8](repeating: 7, count: 32))
     private let friend = try! StellarSigner(seed: [UInt8](repeating: 8, count: 32)).address
     private let sponsor = try! StellarSigner(seed: [UInt8](repeating: 9, count: 32)).address
-    private var pinned: PinnedContracts { PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "") }
+    private var pinned: PinnedContracts { PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "", feePolicy: .standard) }
     private var xlm: String { AssetContract.id(.native, network: .testnet) }
 
     private func send(_ stroops: Int64) -> (xdr: String, intent: Intent) {

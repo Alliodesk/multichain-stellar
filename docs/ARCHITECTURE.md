@@ -18,7 +18,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 | Launchpad | Soroban bonding curve that graduates into Soroswap with locked LP | Ready (our contracts) | Same economics as Monad: 1B supply, 1% fee, 10x launch-to-graduation FDV, anti-snipe schedule |
 | Moments | **None on Stellar** | Removed (2026-11) | **OpenSea does not support Stellar** and no marketplace indexes Soroban NFTs. Moments were built in-app on Stellar first, then taken out of the Stellar side (API, indexer, phone and app): Moments stay on Monad. See §4.3 |
 | (none) | **Disperse**: pay many addresses in one confirmation | Ready (our contract) | One Soroban call pays up to 50 recipients; a longer list (up to 500) goes as one transaction after another, confirmed once. DESIGN-stellar-native.md §3 |
-| Bridge (removed from the Stellar app for now: commit 4df139ef) | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
+| Bridge (removed from the Stellar app for now by commit 4df139ef; its code is in that commit's parent) | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
 | Cash in/out | SEP-24 anchors | Ready | testanchor.stellar.org (testnet). MoneyGram needs allowlisting; Africa: Link (NGN), ClickPesa (KES); no GHS rail found |
 
 **The critic's best shots, answered**
@@ -382,9 +382,8 @@ internal project, where Stellar is a network next to Monad, picked from a chip o
 - the email or imported account, through a stored seed behind Face ID;
 - watch-only.
 
- The host app draws
-part of the Stellar screens through `LiteChrome`: its Home header, the network chip and the locked card's unlock.
-`LiteStyle` passes its colours, so DyorHQ's Brand purple is the only accent.
+The host app draws part of the Stellar screens through `LiteChrome`: its Home header, the network chip and the locked
+card's unlock. `LiteStyle` passes its colours, so DyorHQ's Brand purple is the only accent.
 
 **`LiteHarness`** (XcodeGen app) runs Lite alone for internal testing with its own test phrase.
 

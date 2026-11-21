@@ -270,16 +270,21 @@ Deno.test("the vectors keep the cases where a decoder or a comparison could tell
     // A trust limit is positive.
     ["trust removed", "the transaction removes a trustline"],
     ["trust with a negative limit", "the transaction removes a trustline"],
+    // A withdrawal's asset is compared with the intent's receive as written, byte for byte.
+    ["blend withdrawal under a receive that names the asset in another normalization", "the withdrawal asks for another asset than the one you confirmed"],
+    // Summed amounts past an i64 are out of range on both sides, never wrapped.
+    ["blend withdrawal whose requests together overflow", "amount out of range"],
   ];
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
   assertEquals(byName.get("soroban swap with a footprint ok")?.ok, true);
 });
 
-/** The authorization tree, swap routes, minimums and what the user typed into a v2 launch, with the verdict
- *  each gives (StellarCoreTests' testCoversTheBindingCases keeps the same list). */
+/** The authorization tree, swap routes, minimums, what an Earn withdrawal asks Blend for and what the user typed into a
+ *  v2 launch, with the verdict each gives (StellarCoreTests' testCoversTheBindingCases keeps the same list). */
 const BINDING_CASES: [string, string | null][] = [
-  // Only the call itself is authorized, with the user's own token spends beneath it.
+  // Only the call itself is authorized, with the user's own token spends beneath it; an allowance is never one.
   ["swap with a non-token call nested under its own authorization", "the transaction asks you to authorize a call that is not a spend of your tokens"],
+  ["swap with an approve nested under its own authorization", "the transaction asks you to authorize a call that is not a spend of your tokens"],
   ["swap with a non-token call nested under a token spend", "the transaction asks you to authorize a call that is not a spend of your tokens"],
   ["swap with a nested spend of another account's tokens", "the transaction asks you to authorize a call that is not a spend of your tokens"],
   ["swap with a nested spend with extra arguments", "the transaction asks you to authorize a call that is not a spend of your tokens"],
@@ -305,6 +310,17 @@ const BINDING_CASES: [string, string | null][] = [
   ["curve sell with no minimum", "the transaction sets no minimum received"],
   ["v2 launch initial buy with no minimum", "the transaction sets no minimum received"],
   ["path payment without a quoted minimum", "the minimum received is lower than quoted"],
+  // An Earn withdrawal asks Blend for the asset the intent receives, and its requests together for at least the minimum.
+  ["blend withdrawal of another asset than the intent receives", "the withdrawal asks for another asset than the one you confirmed"],
+  ["blend withdrawal of the asset received beside one of another asset", "the withdrawal asks for another asset than the one you confirmed"],
+  ["blend withdrawal under a receive that names the asset in another normalization", "the withdrawal asks for another asset than the one you confirmed"],
+  ["blend withdrawal whose requests together overflow", "amount out of range"],
+  ["blend withdrawal below the minimum the intent receives", "the minimum received is lower than quoted"],
+  ["blend withdrawal of one stroop", "the minimum received is lower than quoted"],
+  ["blend withdrawal of nothing", "the call's arguments are not as expected"],
+  ["blend deposit under an intent that shows a receive", "the minimum received is lower than quoted"],
+  ["blend withdrawal of everything, asking for more than the minimum ok", null],
+  ["blend withdrawal whose requests together ask for the minimum ok", null],
   // A v2 launch's recipient is intent.to (the user when absent); its exemptions, fee and sharing the ones shown.
   ["v2 launch creator fees to a third party", "the creator fees go to another address than the one you confirmed"],
   ["v2 launch creator fees to another than the confirmed recipient", "the creator fees go to another address than the one you confirmed"],

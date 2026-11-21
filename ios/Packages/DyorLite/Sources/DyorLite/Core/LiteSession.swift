@@ -1275,9 +1275,9 @@ public final class LiteSession {
     /// must fit the figure that was shown.
     nonisolated static func confirmed(_ priced: PlanFees, plan: PlanView, by shown: PlanFees, pinned: PinnedContracts) throws -> PlanFees {
         // Shown as DyorHQ's to pay, it stays DyorHQ's: a step that would cost the user anything, whatever kind the
-        // server calls it, is refused before anything is signed.
+        // server calls it, is refused before anything is signed, as a change of payer on every network.
         if shown.paidByDyorHQ, let mine = priced.steps.first(where: { $0.payer == .user }) {
-            throw PlanRunner.Failure.feeAboveConfirmed(step: plan.steps.first { $0.id == mine.id }?.label ?? mine.id)
+            throw PlanRunner.Failure.payerNotConfirmed(step: plan.steps.first { $0.id == mine.id }?.label ?? mine.id)
         }
         let cap: (String?) -> Int64? = { kind in kind.flatMap { k in shown.steps.first { $0.stepKind == k }?.maxFee } }
         for step in priced.steps where step.built {
@@ -1344,7 +1344,7 @@ public final class LiteSession {
         case let runner as PlanRunner.Failure:
             switch runner {
             case .failedOnChain, .timedOut: return .server(LiteErrorText.describe(runner))
-            case .refused, .overLimit, .feeAboveConfirmed, .minimumNotConfirmed, .destinationNotConfirmed, .settingsNotConfirmed:
+            case .refused, .overLimit, .feeAboveConfirmed, .payerNotConfirmed, .minimumNotConfirmed, .destinationNotConfirmed, .settingsNotConfirmed:
                 return sent ? .server(LiteErrorText.describe(runner)) : .setUpFailed
             }
         case LiteAPIError.decoding:

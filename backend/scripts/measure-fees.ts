@@ -877,8 +877,10 @@ async function collectThirdParties(fromLedger: number): Promise<{ stats: TargetS
 
 
   // The token SACs: a classic payment emits the same transfer event as a contract call, and the XLM SAC's events are far
-  // too many to scan, so each SAC is read in slices across the window, transfers and approvals only.
-  const topics = [[symbolTopic("transfer"), "*", "*", "*"], [symbolTopic("approve"), "*", "*", "*"]];
+  // too many to scan, so each SAC is read in slices across the window, transfers only. An approval is no sample: the app
+  // signs none (CALL_CLASSES takes no token approve), so every transaction it would bring is refused and takes the
+  // place of a transfer.
+  const topics = [[symbolTopic("transfer"), "*", "*", "*"]];
   for (const asset of NETWORK.assets) {
     const name = `RPC: ${asset.id} token`;
     if (deadline()) {
@@ -894,7 +896,7 @@ async function collectThirdParties(fromLedger: number): Promise<{ stats: TargetS
         const at = Math.max(start + Math.floor(((latest - start) * i) / slices), await scanStart(fromLedger));
         events.push(...await scanEvents([asset.contract], at, { topics, maxPages: 1, limit: 1_000 }));
       }
-      const cands = candidatesOf(events, (e) => (eventKind(e) === "approve" ? 0 : 1));
+      const cands = candidatesOf(events, () => 0);
       const s = await fetchSample(name, "token", cands, Math.ceil(SAMPLE * 0.4), Math.ceil(SAMPLE * 0.3), ["token"]);
       stats.push({ ...s, events: events.length });
     } catch (e) {

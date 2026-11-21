@@ -129,7 +129,7 @@ final class PlanRunnerTests: XCTestCase {
         // Confirmed before it was built, at the 0 a sponsored step is confirmed at; built declaring one stroop.
         let plan = TestPlan.view([TestPlan.step("s1", "Swap", stepKind: "payment", maxFee: "0", feePayer: "sponsor", sponsorReason: "starter_swap")])
         XCTAssertEqual(try PlanFees(plan: plan, pinned: pinned).maxFee("s1"), 0)
-        for (flag, expected) in [("sponsor", PlanRunner.Failure.refused(step: "Swap", reason: "The sponsored step's own network fee is not zero.")), ("user", .feeAboveConfirmed(step: "Swap"))] {
+        for (flag, expected) in [("sponsor", PlanRunner.Failure.refused(step: "Swap", reason: "The sponsored step's own network fee is not zero.")), ("user", .payerNotConfirmed(step: "Swap"))] {
             let charged = send(1_000_000, fee: 1)
             let rebuilt = TestPlan.step("s1", "Swap", xdr: charged.xdr, intent: charged.intent, feePayer: flag, sponsorReason: flag == "sponsor" ? "starter_swap" : nil)
             let backend = FakePlanBackend(plan: plan, builds: ["s1": rebuilt])
@@ -171,8 +171,8 @@ final class PlanRunnerTests: XCTestCase {
     }
 
     /// Who pays is held with or without fee ceilings: a step the user confirmed as DyorHQ's (a sponsored setup
-    /// trustline) built during the run as the user's own, with a fee, is refused before it is signed. Without ceilings
-    /// (testnet) the payer is the only thing that refuses it.
+    /// trustline) built during the run as the user's own, with a fee, is refused before it is signed, as a change of
+    /// payer on both, never as a fee that went up. Without ceilings (testnet) the payer is the only thing that refuses it.
     func testAStepConfirmedAsDyorHQsIsSignedOnlyAsDyorHQsWithOrWithoutCeilings() async throws {
         let usdcIssuer = try StellarSigner(seed: [UInt8](repeating: 3, count: 32)).address
         let plan = TestPlan.view([TestPlan.step("s1", "Enable USDC", stepKind: "trust", maxFee: "0", feePayer: "sponsor", sponsorReason: "setup")])
@@ -188,7 +188,7 @@ final class PlanRunnerTests: XCTestCase {
                     .run(plan, limits: [:], bindings: setup, fees: try PlanFees(plan: plan, pinned: pins), signer: signer(signed))
                 XCTFail("a step confirmed as DyorHQ's was signed as the user's, ceilings \(userCeilings)")
             } catch let f as PlanRunner.Failure {
-                XCTAssertEqual(f, .feeAboveConfirmed(step: "Enable USDC"), "ceilings \(userCeilings)")
+                XCTAssertEqual(f, .payerNotConfirmed(step: "Enable USDC"), "ceilings \(userCeilings)")
             }
             XCTAssertEqual(signed.value, 0)
         }
@@ -316,7 +316,8 @@ final class PlanRunnerTests: XCTestCase {
             try await runner(backend).run(userPaid, limits: [xlm: 1_000_000], bindings: .everyStep, fees: fees, signer: signer(SignCount()))
             XCTFail("a step the user confirmed as sponsored went out as theirs")
         } catch let f as PlanRunner.Failure {
-            XCTAssertEqual(f, .feeAboveConfirmed(step: "Swap"))
+            XCTAssertEqual(f, .payerNotConfirmed(step: "Swap"))
+            XCTAssertEqual(f.errorDescription, "Not signed: who pays the network fee for Swap isn't who you confirmed. Nothing was sent.")
         }
     }
 
@@ -1183,7 +1184,7 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertThrowsError(try check.step(intent(receive: [token: "3999"]), spends: true, last: true))
         check = PlanBindings.Check(PlanBindings(minimums: [PlanBindings.anyAsset: 4000]), user: me)
         XCTAssertNoThrow(try check.step(intent(receive: [token: "4000"]), spends: true, last: true))
-        // Destinations: the user's own by default; the typed one exactly; a bridge's 0x address in either case.
+        // Destinations: the user's own by default; the typed one exactly, in the letters' case too.
         var own = PlanBindings.Check(.none, user: me)
         XCTAssertNoThrow(try own.step(intent(to: me), spends: true, last: true))
         XCTAssertThrowsError(try own.step(intent(to: friend), spends: true, last: true))
@@ -1196,15 +1197,18 @@ final class PlanRunnerTests: XCTestCase {
         XCTAssertThrowsError(try send.step(intent(to: friend, memo: .init(type: "text", value: "42")), spends: true, last: true), "memo type included")
         send = PlanBindings.Check(typed, user: me)
         XCTAssertThrowsError(try send.step(intent(), spends: true, last: true), "the last step names no destination")
-        var bridge = PlanBindings.Check(PlanBindings(destination: .confirmed(to: "0xAbCd000000000000000000000000000000001234", memo: nil)), user: me)
-        XCTAssertNoThrow(try bridge.step(intent(to: "0xabcd000000000000000000000000000000001234"), spends: true, last: true))
+        send = PlanBindings.Check(typed, user: me)
+        XCTAssertThrowsError(try send.step(intent(to: friend.lowercased(), memo: .init(type: "id", value: "42")), spends: true, last: true), "another case")
+        var hex = PlanBindings.Check(PlanBindings(destination: .confirmed(to: "0xAbCd000000000000000000000000000000001234", memo: nil)), user: me)
+        XCTAssertThrowsError(try hex.step(intent(to: "0xabcd000000000000000000000000000000001234"), spends: true, last: true),
+                             "no address is compared in another case, hex included")
         var unchecked = PlanBindings.Check(PlanBindings(destination: .unchecked), user: me)
         XCTAssertNoThrow(try unchecked.step(intent(to: friend), spends: false, last: true))
         // Settings: by kind or by the function called; a field written as a number or as its digits; missing = refused.
         let shown: [String: StellarJSON] = ["creatorFeeBps": .string("100"), "snipeStepSecs": .number(5)]
         let settings = PlanBindings(shown: ["launch_create": shown, "launch": shown])
         let launchpadV2 = StrKey.contractID([UInt8](repeating: 0x42, count: 32))
-        let pins = PinnedContracts(network: .testnet, sponsor: me, launchTokenWasmHash: "", roles: ["launchpadV2": [launchpadV2]], setupAsset: "")
+        let pins = PinnedContracts(network: .testnet, sponsor: me, launchTokenWasmHash: "", roles: ["launchpadV2": [launchpadV2]], setupAsset: "", feePolicy: .standard)
         func step(kind: String, fn: String? = nil, display: [String: StellarJSON], contract: String? = nil) -> Intent {
             Intent(kind: kind, summary: "", spend: [:], calls: fn.map { [Intent.Call(contract: contract ?? launchpadV2, fn: $0)] }, display: display)
         }

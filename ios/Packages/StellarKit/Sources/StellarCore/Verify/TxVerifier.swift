@@ -221,6 +221,8 @@ public struct TxVerifier {
     static let restoreOnly = "A restore may only bring back archived data."
     /// A Blend request the app never makes (a borrow, a repayment, collateral): only deposits and withdrawals are signed.
     static let blendRequests = "A Blend request other than a deposit or a withdrawal."
+    /// A Blend withdrawal request of an asset the intent doesn't show the user receiving (`withdrawsAsShown`).
+    static let withdrawAsset = "The withdrawal asks for another asset than the one you confirmed."
     /// A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee.
     static let trustNotNeeded = "The transaction enables a token this action doesn't need."
     /// A trustline added or changed at any limit but the maximum, the only one the server builds: a lower limit would
@@ -414,11 +416,19 @@ public struct TxVerifier {
     static let blendSupply: UInt32 = 0
     static let blendWithdraw: UInt32 = 1
 
-    /// A Blend `submit`'s request types (its fourth argument: Request { address, amount, request_type }, fields in
-    /// order), or nil when the argument isn't a list of exactly such structs.
-    static func blendRequestTypes(_ value: SCVal) -> [UInt32]? {
+    /// One request of a Blend `submit`, as read: the asset it names (nil when that isn't a G… or C… address), its amount
+    /// (nil when it isn't an integer within Int64) and its type.
+    struct BlendRequest {
+        let asset: String?
+        let amount: Int64?
+        let type: UInt32
+    }
+
+    /// A Blend `submit`'s requests (its fourth argument: Request { address, amount, request_type }, fields in order), or
+    /// nil when the argument isn't a list of exactly such structs. verify.ts `blendRequests` reads them the same way.
+    static func blendSubmitRequests(_ value: SCVal) -> [BlendRequest]? {
         guard case let .vec(items?) = value else { return nil }
-        var types: [UInt32] = []
+        var requests: [BlendRequest] = []
         for item in items {
             guard case let .map(entries?) = item, entries.count == 3 else { return nil }
             let names = entries.map { entry -> String? in
@@ -426,9 +436,14 @@ public struct TxVerifier {
                 return nil
             }
             guard names == ["address", "amount", "request_type"], case let .u32(type) = entries[2].1 else { return nil }
-            types.append(type)
+            requests.append(BlendRequest(asset: entries[0].1.addressString, amount: entries[1].1.amount, type: type))
         }
-        return types
+        return requests
+    }
+
+    /// A Blend `submit`'s request types, or nil when its requests aren't a list of exactly Blend's Request structs.
+    static func blendRequestTypes(_ value: SCVal) -> [UInt32]? {
+        blendSubmitRequests(value)?.map(\.type)
     }
 
     /// A contract's roles, which decide what it may be called with (`FeeClass.callClasses`): its pinned ones (v2's only
@@ -462,12 +477,13 @@ public struct TxVerifier {
         return true
     }
 
-    /// The fee caps (§4.4): the whole fee, then the resource fee's range and the inclusion bid per operation. A fee of 0
-    /// is a step DyorHQ pays: it can't cost its signer anything, and the resource fee its payer is asked for still fits
-    /// the cap. `verify` runs them, and PlanFees prices a built step with them, so the review never shows a fee the
-    /// runner would refuse.
-    /// The sponsor's own account activation (`intent` kind "activate", from the pinned sponsor) is held to
-    /// `activationMaxFee` alone, not to a user's classic ceiling nor to the inclusion cap per operation.
+    /// The fee checks (§4.4). A fee of 0 is a step DyorHQ pays: it can't cost its signer anything, and the resource fee
+    /// its payer is asked for still fits `maxFee`. The sponsor's own account activation (`intent` kind "activate", from
+    /// the pinned sponsor) is held to `activationMaxFee` alone, not to a user's classic ceiling nor to the inclusion cap
+    /// per operation. A user-paid step, with user fee ceilings (mainnet): the whole fee within its fee class's ceiling,
+    /// then the resource fee's range and the inclusion bid per operation; without them (testnet), it is checked for what
+    /// it calls only, with a resource fee within its own fee. `verify` runs them, and PlanFees prices a built step with
+    /// them, so the review never shows a fee the runner would refuse.
     public func checkFees(_ tx: Transaction, intent: Intent? = nil) throws {
         let policy = pinned.feePolicy
         let fee = Int64(tx.fee)
@@ -532,7 +548,7 @@ public struct TxVerifier {
     private func walk(_ entry: AuthorizationEntry, call: InvokeContractArgs, outflow: inout Outflow) throws {
         guard case let .contractFn(c) = entry.rootInvocation.function else { throw fail(Self.creation) }
         guard c == call else { throw fail(Self.extraAuth) }
-        // The call itself may be a spend (a send, an approval); its rule has checked its arguments.
+        // The call itself may be a spend (a token send); its rule has checked its arguments.
         if let l = Self.tokenSpends[c.function], c.args.count > l.amount, c.args[l.from].addressString == user, let contract = c.contract.string {
             guard let n = c.args[l.amount].amount else { throw fail(Self.outOfRange) }
             try outflow.add(contract, n)
@@ -596,9 +612,9 @@ public struct TxVerifier {
 extension TxVerifier {
     /// The call rule of each function the app signs (§5.2): what the call's arguments must say for this action. Each was
     /// written from the contract's own signature: contracts/launchpad (the deployed v1 WASM), contracts/launchpad-v2,
-    /// contracts/launch-token-v2 and contracts/lp-locker (v2), the Soroswap and Aquarius routers' published ABIs, Blend's pool, Circle's TokenMessengerMinter and SEP-41. A function
-    /// without a rule is not signed. The pinned Disperse and v2's singletons have their own rules, every other contract
-    /// v1's. Same order of checks as verify.ts's rule tables.
+    /// contracts/launch-token-v2 and contracts/lp-locker (v2), contracts/disperse, the Soroswap and Aquarius routers'
+    /// published ABIs, Blend's pool and SEP-41. A function without a rule is not signed. The pinned Disperse and v2's
+    /// singletons have their own rules, every other contract v1's. Same order of checks as verify.ts's rule tables.
     func checkCall(_ call: InvokeContractArgs, intent: Intent, allowed: Set<String>, listed: Set<String>, auth: [AuthorizationEntry], v2: V2Pins?) throws {
         let rules = CallRules(verifier: self, call: call, intent: intent, auth: auth, listed: listed)
         // The rule of the contract's role that takes this function, or none: each rule applies only to the role it was
@@ -812,10 +828,11 @@ extension TxVerifier {
                 // a borrow (a debt in the user's name) or anything else.
                 try arity(4)
                 try actsForUser(0, 1, 2)
-                guard let types = TxVerifier.blendRequestTypes(args[3]), !types.isEmpty,
-                      types.allSatisfy({ $0 == TxVerifier.blendSupply || $0 == TxVerifier.blendWithdraw }) else {
+                guard let requests = TxVerifier.blendSubmitRequests(args[3]), !requests.isEmpty,
+                      requests.allSatisfy({ $0.type == TxVerifier.blendSupply || $0.type == TxVerifier.blendWithdraw }) else {
                     throw fail(TxVerifier.blendRequests)
                 }
+                try withdrawsAsShown(requests)
             case "claim":
                 // Launch token v2 claim(holder): the holder's rewards in the quote and the token, paid to the holder.
                 try arity(1)
@@ -823,6 +840,32 @@ extension TxVerifier {
                 try spendsNothing()
             default:
                 throw fail("Function \(call.function) is not on the allowlist.")
+            }
+        }
+
+        /// A Blend withdrawal asks for what the review shows (verify.ts `withdrawsAsShown` is the same rule): every
+        /// withdrawal request names an asset the intent receives, for an amount above 0, and the withdrawal requests of
+        /// each asset the intent receives ask, together, for at least the minimum it shows for that asset. Blend takes no
+        /// minimum of its own: it pays a withdrawal request in full, or the whole supply when the request is larger, so
+        /// the request is what binds the review's minimum. A request of 1 stroop, or of another asset in the user's
+        /// position, under a review that shows the amount, is refused; so is an intent that shows a receive no request
+        /// asks for. A deposit's intent receives nothing, and its requests ask for nothing here (what it spends is the
+        /// outflow its authorization holds). The assets are compared as bytes, as verify.ts compares them (Swift's `==`
+        /// on text would also match another Unicode normalization of a key).
+        func withdrawsAsShown(_ requests: [TxVerifier.BlendRequest]) throws {
+            var receive: [[UInt8]: String] = [:]
+            for (asset, amount) in intent.receive ?? [:] { receive[Array(asset.utf8)] = amount }
+            var asked: [[UInt8]: Int64] = [:]
+            for r in requests where r.type == TxVerifier.blendWithdraw {
+                guard let asset = r.asset, let amount = r.amount, amount > 0 else { throw fail(TxVerifier.arguments) }
+                let key = Array(asset.utf8)
+                guard receive[key] != nil else { throw fail(TxVerifier.withdrawAsset) }
+                let (sum, overflow) = (asked[key] ?? 0).addingReportingOverflow(amount)
+                guard !overflow else { throw fail(TxVerifier.outOfRange) }
+                asked[key] = sum
+            }
+            for (key, text) in receive {
+                guard let min = TxVerifier.units(text), (asked[key] ?? 0) >= min else { throw fail(TxVerifier.belowMinimum) }
             }
         }
 

@@ -95,11 +95,19 @@ export function feeClassOf(tx: Transaction, roles: Record<string, string[]>): Fe
 const BLEND_SUPPLY = 0;
 const BLEND_WITHDRAW = 1;
 
-/** A Blend `submit`'s request types (its fourth argument: Request { address, amount, request_type }, keys in order),
- *  or null when the argument isn't a list of exactly such structs. */
-function blendRequestTypes(v: xdr.ScVal | undefined): number[] | null {
+/** One request of a Blend `submit`, as read: the asset it names (null when that isn't a G… or C… address), its amount
+ *  (null when it isn't an integer within i64) and its type. */
+interface BlendRequest {
+  asset: string | null;
+  amount: bigint | null;
+  type: number;
+}
+
+/** A Blend `submit`'s requests (its fourth argument: Request { address, amount, request_type }, keys in order), or null
+ *  when the argument isn't a list of exactly such structs. TxVerifier.blendSubmitRequests reads them the same way. */
+function blendRequests(v: xdr.ScVal | undefined): BlendRequest[] | null {
   if (!v || v.switch() !== xdr.ScValType.scvVec() || !v.vec()) return null;
-  const types: number[] = [];
+  const requests: BlendRequest[] = [];
   for (const item of v.vec()!) {
     if (item.switch() !== xdr.ScValType.scvMap() || !item.map()) return null;
     const entries = item.map()!;
@@ -107,9 +115,14 @@ function blendRequestTypes(v: xdr.ScVal | undefined): number[] | null {
     if (keys.length !== 3 || keys[0] !== "address" || keys[1] !== "amount" || keys[2] !== "request_type") return null;
     const type = entries[2].val();
     if (type.switch() !== xdr.ScValType.scvU32()) return null;
-    types.push(type.u32());
+    requests.push({ asset: addrOf(entries[0].val()), amount: intOf(entries[1].val()), type: type.u32() });
   }
-  return types;
+  return requests;
+}
+
+/** A Blend `submit`'s request types, or null when its requests aren't a list of exactly Blend's Request structs. */
+function blendRequestTypes(v: xdr.ScVal | undefined): number[] | null {
+  return blendRequests(v)?.map((r) => r.type) ?? null;
 }
 
 /** A Blend `submit` whose every request is a withdrawal. */
@@ -240,6 +253,8 @@ const SOROBAN_ALONE = "a contract call must be the transaction's only operation"
 const RESTORE_ONLY = "a restore may only bring back archived data";
 /** A Blend request the app never makes (a borrow, a repayment, collateral): only deposits and withdrawals are signed. */
 const BLEND_REQUESTS = "a Blend request other than a deposit or a withdrawal";
+/** A Blend withdrawal request of an asset the intent doesn't show the user receiving (withdrawsAsShown). */
+const BLEND_WITHDRAW_ASSET = "the withdrawal asks for another asset than the one you confirmed";
 /** A trustline the user's action doesn't need (`enables`): it would hold the user's reserve and fee. */
 const TRUST_NOT_NEEDED = "the transaction enables a token this action doesn't need";
 /** A trustline added or changed at any limit but the maximum, the only one the server builds: a lower limit would cap
@@ -425,8 +440,8 @@ interface RuleContext {
 
 /** A call rule: what the call's arguments must say for this action (§5.2). Each was written from the contract's own
  *  signature: contracts/launchpad (the deployed v1 WASM), contracts/launchpad-v2, contracts/launch-token-v2 and
- *  contracts/lp-locker (v2), contracts/disperse, the Soroswap and Aquarius routers' published ABIs, Blend's pool,
- *  Circle's TokenMessengerMinter and SEP-41. A function without a rule is not signed. */
+ *  contracts/lp-locker (v2), contracts/disperse, the Soroswap and Aquarius routers' published ABIs, Blend's pool and
+ *  SEP-41. A function without a rule is not signed. */
 type CallRule = (args: xdr.ScVal[], rc: RuleContext) => void;
 
 function arity(args: xdr.ScVal[], n: number) {
@@ -482,6 +497,30 @@ function ownTransfers(rc: RuleContext): { token: string | null; to: string | nul
     if (own) walk(entry.rootInvocation());
   }
   return out;
+}
+
+/** A Blend withdrawal asks for what the review shows (TxVerifier's withdrawsAsShown is the same rule): every withdrawal
+ *  request names an asset the intent receives, for an amount above 0, and the withdrawal requests of each asset the
+ *  intent receives ask, together, for at least the minimum it shows for that asset. Blend takes no minimum of its own:
+ *  it pays a withdrawal request in full, or the whole supply when the request is larger, so the request is what binds
+ *  the review's minimum. A request of 1 stroop, or of another asset in the user's position, under a review that shows
+ *  the amount, is refused; so is an intent that shows a receive no request asks for. A deposit's intent receives
+ *  nothing, and its requests ask for nothing here (what it spends is the outflow its authorization holds). */
+function withdrawsAsShown(rc: RuleContext, requests: BlendRequest[]) {
+  const receive = rc.intent.receive ?? {};
+  const asked = new Map<string, bigint>();
+  for (const r of requests) {
+    if (r.type !== BLEND_WITHDRAW) continue;
+    if (r.asset === null || r.amount === null || r.amount <= 0n) fail(ARGUMENTS);
+    if (!Object.hasOwn(receive, r.asset)) fail(BLEND_WITHDRAW_ASSET);
+    const sum = (asked.get(r.asset) ?? 0n) + r.amount;
+    if (sum > MAX_I64) fail(AMOUNT);
+    asked.set(r.asset, sum);
+  }
+  for (const asset of Object.keys(receive)) {
+    const min = minimumFor(rc.intent, asset);
+    if (min === null || (asked.get(asset) ?? 0n) < min) fail(MINIMUM);
+  }
 }
 
 const CALL_RULES: Record<string, CallRule> = {
@@ -560,8 +599,9 @@ const CALL_RULES: Record<string, CallRule> = {
     arity(args, 4);
     actsFor(rc, args[0], args[1], args[2]);
     // Only what the app offers: deposits and withdrawals, never a borrow (a debt in the user's name) or anything else.
-    const types = blendRequestTypes(args[3]);
-    if (!types || types.length === 0 || types.some((t) => t !== BLEND_SUPPLY && t !== BLEND_WITHDRAW)) fail(BLEND_REQUESTS);
+    const requests = blendRequests(args[3]);
+    if (!requests || requests.length === 0 || requests.some((r) => r.type !== BLEND_SUPPLY && r.type !== BLEND_WITHDRAW)) fail(BLEND_REQUESTS);
+    withdrawsAsShown(rc, requests);
   },
   // Launch token v2 claim(holder): the holder's rewards in the quote and the token, paid to the holder.
   claim: (args, rc) => {
@@ -732,10 +772,12 @@ const RULES_BY_ROLE: Record<string, Record<string, CallRule>> = {
   lpLocker: LOCKER_RULES,
 };
 
-/** The fee caps: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; the sponsor's
- *  own account activation (`activation`) declares at most activationMaxFee, and nothing else binds it; a user-paid step
- *  declares at most its fee class's ceiling (`cls`), its resource fee at most that class's, and an inclusion bid of at
- *  most maxInclusionPerOp per operation. TxVerifier.checkFees is the same rule. */
+/** The fee checks: a step DyorHQ's fee-bump pays (fee 0) asks its payer for a resource fee within maxFee; the sponsor's
+ *  own account activation (`activation`) declares at most activationMaxFee, and nothing else binds it. A user-paid step,
+ *  with user fee ceilings (mainnet), declares at most its fee class's ceiling (`cls`), its resource fee at most that
+ *  class's, and an inclusion bid of at most maxInclusionPerOp per operation; without them (testnet, `userCaps` null),
+ *  it is checked for what it calls only, with a resource fee within its own fee. TxVerifier.checkFees is the same
+ *  rule. */
 function checkFees(tx: Transaction, soroban: xdr.SorobanTransactionData | null, policy: FeeCaps, cls: FeeClass, activation = false) {
   const fee = BigInt(tx.fee);
   const ops = BigInt(tx.operations.length);
@@ -832,7 +874,7 @@ function walkAuth(entry: xdr.SorobanAuthorizationEntry, call: string, user: stri
   if (f.switch() !== xdr.SorobanAuthorizedFunctionType.sorobanAuthorizedFunctionTypeContractFn()) fail(CREATION);
   const c = f.contractFn();
   if (c.toXDR("base64") !== call) fail(EXTRA_AUTH);
-  // The call itself may be a spend (a send, an approval); its rule has checked its arguments.
+  // The call itself may be a spend (a token send); its rule has checked its arguments.
   const fn = c.functionName().toString();
   if (Object.hasOwn(TOKEN_SPENDS, fn)) {
     const { from, amount } = TOKEN_SPENDS[fn];

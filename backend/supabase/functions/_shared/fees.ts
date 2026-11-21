@@ -59,8 +59,9 @@ export const ESTIMATED_KINDS = Object.keys(DEFAULT_ESTIMATES) as EstimatedKind[]
 const MIN_BID = 100n;
 
 /** The bid per operation (DESIGN-stellar-native §2.4): the network's p90 of recent ledgers' bids, at least the
- *  minimum, and never capped here. A bid above what the app accepts (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone
- *  signs (plans.ts: 422 fee_too_high), rather than sent too low to be included. Null when the network didn't say. */
+ *  minimum, and never capped here. With user fee ceilings (mainnet), a bid above what the app accepts
+ *  (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone signs (plans.ts: 422 fee_too_high), rather
+ *  than sent too low to be included; without them (testnet), nothing refuses it. Null when the network didn't say. */
 export function inclusionBid(p90: unknown): bigint | null {
   if (typeof p90 !== "string" || !/^[0-9]{1,18}$/.test(p90)) return null;
   const bid = BigInt(p90);
@@ -95,8 +96,9 @@ export async function inclusionFee(kind: "classic" | "soroban"): Promise<bigint>
 }
 
 /** The bid of a keeper's transaction (TTL upkeep, graduations, v2's keeper jobs), per operation: the network's p90,
- *  never above the inclusion cap. A user's step above the cap is refused (plans.ts); a keeper's is bid at the cap and
- *  waits for the surge to pass, so a surge never makes the keeper's key (the sponsor's, on testnet) pay any rate. */
+ *  never above the inclusion cap. With user fee ceilings (mainnet), a user's step above the cap is refused (plans.ts); a
+ *  keeper's, on every network, is bid at the cap and waits for the surge to pass, so a surge never makes the keeper's
+ *  key (the sponsor's, on testnet) pay any rate. */
 export async function keeperBid(): Promise<bigint> {
   const bid = await inclusionFee("soroban");
   const cap = env.network.feePolicy.maxInclusionPerOp;

@@ -42,8 +42,8 @@ public struct PlanBindings: Equatable, Sendable {
         /// Nowhere but the user's own account: a step may name no destination (`intent.to`) but the user's address, and no
         /// memo. Every plan without a typed destination (swaps, trades, claims, a launch whose fees go to its creator).
         case own
-        /// The address the user typed or confirmed (G…, C…, or a bridge's Monad 0x… address) and its memo, exactly. The
-        /// plan's last step must name both; any other step that names a destination or a memo must name these.
+        /// The address the user typed or confirmed (G… or C…) and its memo, exactly, in the letters' case too. The plan's
+        /// last step must name both; any other step that names a destination or a memo must name these.
         case confirmed(to: String, memo: Intent.Memo?)
         /// A destination that is neither the user's choice nor part of the transaction: a pending fee recipient change
         /// applied by anyone, whose new recipient the contract already holds. A step may name any destination, no memo.
@@ -450,7 +450,7 @@ public struct PlanBindings: Equatable, Sendable {
                 if intent.memo != nil { throw Refusal.destination(reason: "the transaction carries a memo you didn't confirm") }
             case let .confirmed(to, memo):
                 if let named = intent.to {
-                    guard Self.same(named, to) else { throw Refusal.destination(reason: "the transaction pays an address you didn't confirm") }
+                    guard named == to else { throw Refusal.destination(reason: "the transaction pays an address you didn't confirm") }
                     guard intent.memo == memo else { throw Refusal.destination(reason: "the memo is not the one you confirmed") }
                 } else {
                     if last { throw Refusal.destination(reason: "the transaction names no destination") }
@@ -498,11 +498,6 @@ public struct PlanBindings: Equatable, Sendable {
             return x == y && a.to.utf8.elementsEqual(b.to.utf8)
         }
 
-        /// Two destinations are the same address: exactly, or for Monad's 0x… hex, in either case.
-        static func same(_ a: String, _ b: String) -> Bool {
-            if a.hasPrefix("0x") && b.hasPrefix("0x") { return a.lowercased() == b.lowercased() }
-            return a == b
-        }
     }
 }
 
@@ -525,8 +520,14 @@ public struct PlanRunner: Sendable {
     public enum Failure: Error, Equatable, LocalizedError {
         case refused(step: String, reason: String)
         case overLimit(asset: String)
-        /// The step's fee came out above the one the user confirmed (a step built after the review, or rebuilt).
+        /// The step's fee came out above the one the user confirmed (a step built after the review, or rebuilt), where
+        /// the network has user fee ceilings (mainnet); or the step has no fee the user confirmed at all.
         case feeAboveConfirmed(step: String)
+        /// The step would be paid by another than the payer the user confirmed, read from its transaction: a step
+        /// confirmed as DyorHQ's (a setup trustline, a starter swap) built as the user's own, or as DyorHQ's for another
+        /// reason. Held with or without user fee ceilings: on testnet, where the run never holds a step's fee to the
+        /// review's, a payer change is refused as this, never as a fee that went up.
+        case payerNotConfirmed(step: String)
         case failedOnChain(step: String, hash: String, error: String?)
         case timedOut(step: String, hash: String)
         /// The step's minimum to receive is missing, zero, or below the one the user confirmed (`PlanBindings.minimums`).
@@ -542,6 +543,7 @@ public struct PlanRunner: Sendable {
             case let .refused(step, reason): return "Not signed: \(step) didn't pass the checks (\(reason)). Nothing was sent."
             case .overLimit: return "Not signed: this would spend more than you confirmed. Nothing was sent."
             case let .feeAboveConfirmed(step): return "Not signed: the network fee for \(step) went up since you confirmed. Nothing was sent."
+            case let .payerNotConfirmed(step): return "Not signed: who pays the network fee for \(step) isn't who you confirmed. Nothing was sent."
             case let .failedOnChain(step, _, error): return "\(step) failed on the network\(error.map { " (\($0))" } ?? "")."
             case let .timedOut(step, _): return "\(step) was sent; confirmation not seen yet."
             case let .minimumNotConfirmed(step): return "Not signed: \(step) doesn't guarantee the minimum you confirmed. Nothing was sent."
@@ -653,13 +655,15 @@ public struct PlanRunner: Sendable {
                !Self.starterFallback(reviewed: reviewed, built: feeClass, payer: checked.payer, bindings: bindings) {
                 throw Failure.refused(step: step.label, reason: PlanBindings.notTheReviewedStep)
             }
-            // Who pays is held everywhere (a step confirmed as DyorHQ's is signed only as DyorHQ's); the fee the review
-            // priced only where the network has user fee ceilings.
+            // Who pays is held everywhere (a step confirmed as DyorHQ's is signed only as DyorHQ's), and checked first, so
+            // a payer change is refused as such on every network; the fee the review priced only where the network has
+            // user fee ceilings.
             let ceilings = pinned.feePolicy.userCeilings
-            guard let confirmed = fees.step(step.id), !ceilings || checked.maxFee <= confirmed.maxFee,
-                  confirmed.payer == .user || checked.payer == confirmed.payer else {
-                throw Failure.feeAboveConfirmed(step: step.label)
+            guard let confirmed = fees.step(step.id) else { throw Failure.feeAboveConfirmed(step: step.label) }
+            guard confirmed.payer == .user || checked.payer == confirmed.payer else {
+                throw Failure.payerNotConfirmed(step: step.label)
             }
+            guard !ceilings || checked.maxFee <= confirmed.maxFee else { throw Failure.feeAboveConfirmed(step: step.label) }
             // One approval signs the whole plan: its user-paid fees together stay within the pinned plan total. Every sum
             // is a reporting add: one past Int64 is refused, never a trap.
             if checked.payer == .user {

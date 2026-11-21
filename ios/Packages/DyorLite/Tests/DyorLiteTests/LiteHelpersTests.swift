@@ -496,6 +496,35 @@ final class LiteHelpersTests: XCTestCase {
         }
     }
 
+    /// A starter can't stand behind a decoy: a built fee-0 starter swap at the starter's figure, beside a built step that
+    /// names more of the same asset to receive (the picked route's figure, which the review would show in front of the
+    /// starter's lesser one), is refused before the review, whichever of the two comes first.
+    func testTheReviewRefusesABuiltStarterBesideADecoyNamingMoreOfTheSameAsset() throws {
+        let (starter, pinned) = try Self.vector("starter swap with a fee of 0", roles: true)
+        let (userPaid, _) = try Self.vector("swap within cap", roles: true)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let usdc = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" // the starter brings 1 base unit
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"swap","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let bound = PlanBindings(minimums: [usdc: 2], classes: [.classic, .swap, .restore], ops: [.changeTrust], starterMinimums: [usdc: 1])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([starter]), bindings: bound, user: user, pinned: pinned), "the starter alone, at its figure")
+        // The decoy: a user-paid swap, built, naming 2 of the same asset.
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(userPaid.utf8)) as? [String: Any])
+        var intent = try XCTUnwrap(json["intent"] as? [String: Any])
+        intent["receive"] = [usdc: "2"]
+        json["intent"] = intent
+        json["id"] = "decoy"
+        json["label"] = "Decoy"
+        let decoy = try XCTUnwrap(String(data: try JSONSerialization.data(withJSONObject: json), encoding: .utf8))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([starter, decoy]), bindings: bound, user: user, pinned: pinned), "the decoy after") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Decoy", reason: PlanBindings.receivedTwice))
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([decoy, starter]), bindings: bound, user: user, pinned: pinned), "the decoy first") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "starter swap with a fee of 0", reason: PlanBindings.receivedTwice))
+        }
+    }
+
     /// A token send is the token's own transfer, from the user to the address typed (`PlanBindings.calls`): a plan whose
     /// built step is the token's approve, the friend named as its destination, is refused before the review.
     func testATokenSendBuiltAsAnApproveIsRefusedBeforeTheReview() throws {
@@ -608,6 +637,21 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(try LiteSession.confirmed(priced, plan: built, by: shown, pinned: pinned), priced)
         XCTAssertThrowsError(try LiteSession.confirmed(priced, plan: built, by: try fees([unbuilt(99)], pinned: pinned), pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .feeAboveConfirmed(step: "user-paid trust ok"))
+        }
+    }
+
+    /// A setup shown as DyorHQ's to pay stays DyorHQ's: a step the server now says the user pays is refused before
+    /// anything is signed, as a change of payer (the same on every network), never as a fee that went up.
+    func testASetupShownAsDyorHQsWithAStepOfTheUsersIsRefusedAsAChangeOfPayer() throws {
+        let pinned = PinnedContracts.testnet
+        let trust = { (payer: String, fee: Int) in
+            #"{"id":"trust","label":"Enable USDC","status":"pending","stepKind":"trust","maxFee":"\#(fee)","feePayer":"\#(payer)","sponsorReason":"setup","reserveDelta":1}"#
+        }
+        let shown = try fees([trust("sponsor", 0)], pinned: pinned)
+        XCTAssertTrue(shown.paidByDyorHQ)
+        let plan = try decode(PlanView.self, #"{"planId":"p","kind":"activate","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(trust("user", 1_000))]}"#)
+        XCTAssertThrowsError(try LiteSession.confirmed(try PlanFees(plan: plan, pinned: pinned), plan: plan, by: shown, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .payerNotConfirmed(step: "Enable USDC"))
         }
     }
 
@@ -744,6 +788,9 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.decoding("the sign-in challenge")), "The sign-in didn't pass this iPhone's checks. Nothing was signed.")
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.feeAboveConfirmed(step: "Swap")),
                        "Not signed: the network fee for Swap went up since you confirmed. Nothing was sent.")
+        // A change of payer has its own words: on testnet no fee is held to the review's, so "went up" would be untrue.
+        XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.payerNotConfirmed(step: "Swap")),
+                       "Not signed: who pays the network fee for Swap isn't who you confirmed. Nothing was sent.")
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.overLimit(asset: "C")), "Not signed: this would spend more than you confirmed. Nothing was sent.")
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.refused(step: "Swap", reason: "The memo is not the one you confirmed.")),
                        "Not signed: Swap didn't pass the checks (The memo is not the one you confirmed.). Nothing was sent.")

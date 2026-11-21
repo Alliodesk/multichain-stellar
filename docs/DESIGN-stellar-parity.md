@@ -683,9 +683,13 @@ operation-count checks:
 - `newReserves` sums `reserveDelta`.
 
 **PlanRunner** gets the new signature `run(_ plan:, limits:, fees: PlanFees, signer:, onEvent:)`. After verifying,
-it requires `decoded fee ≤ fees.maxFee(step)`; otherwise `Failure.feeAboveConfirmed`, with the message "Not signed:
-the network fee for %@ went up since you confirmed. Nothing was sent." An unbuilt step is built later, and its real fee
-must fit the number the user confirmed. That is what stops the server choosing fees silently.
+it requires, with user fee ceilings (mainnet), `decoded fee ≤ fees.maxFee(step)`; otherwise `Failure.feeAboveConfirmed`,
+with the message "Not signed: the network fee for %@ went up since you confirmed. Nothing was sent." An unbuilt step is
+built later, and its real fee must fit the number the user confirmed. That is what stops the server choosing fees
+silently. Who pays is held on every network, and checked first: a step confirmed as DyorHQ's and built as the user's own
+is `Failure.payerNotConfirmed`, "Not signed: who pays the network fee for %@ isn't who you confirmed. Nothing was sent."
+Without ceilings (testnet) the run holds no step's fee to the review's, so a payer change there is never told as a fee
+that went up.
 
 ### 4.5 Minimum balance, Max and the add-funds card
 
@@ -865,7 +869,7 @@ Commit messages in IOS-app must not describe them as vulnerabilities (CLAUDE.md,
 ### 5.2 Destinations, memos and amounts are bound
 
 **`Intent` gains** (StellarCore and verify.ts, decode-tolerant):
-- `to: String?`: the G… or C… the user typed or confirmed. For `bridge_out`, it is the Monad address as 0x-hex.
+- `to: String?`: the G… or C… the user typed or confirmed.
 - `memo: {type: "text" | "id" | "hash", value: String}?`.
 
 **Both verifiers enforce:**
@@ -886,7 +890,7 @@ Commit messages in IOS-app must not describe them as vulnerabilities (CLAUDE.md,
 | Soroswap `swap_exact_tokens_for_tokens(amount_in, amount_out_min, path, to, deadline)` | `to` == user; `amount_out_min` ≥ `intent.receive` |
 | Aquarius swap (`swap_chained` or the router's function in use) | user == `user`; `out_min` ≥ `intent.receive` |
 | Launchpad buy / sell | trader == user; `min_tokens_out` / `min_quote_out` ≥ `intent.receive` |
-| Blend `submit(from, spender, to, requests)` | `from`, `spender`, `to` == user |
+| Blend `submit(from, spender, to, requests)` | `from`, `spender`, `to` == user; every request a deposit or a withdrawal; each withdrawal request's `address` an asset `intent.receive` names and its `amount` above 0, and the withdrawal requests of each asset in `intent.receive` asking together for at least its minimum (Blend pays a request up to the supply and takes no minimum of its own) |
 | CCTP `deposit_for_burn` on Stellar (removed with the bridge: no rule signs it) | `from` == user; `destination_domain` == pinned Monad domain; `mint_recipient` == `intent.to` as bytes32; `burn_token` == the pinned USDC (`cctpBurnToken`); `destination_caller` == 32 zero bytes (anyone may complete it on Monad); `max_fee` == 0; `min_finality_threshold` == 2000 (standard); `amount` > 0 and counted as the user's outflow against `intent.spend` (the messenger takes it with the allowance, so no authorization shows it). On the phone the plan binds its calls: the USDC `approve` for the messenger of exactly the amount the user typed, expiring at most 2,100 ledgers past the pinned RPC's latest, then this burn of that amount, both made, in that order; the burn's amount is the allowance's, counted once |
 | Moments `collect` | collector == user |
 
@@ -916,7 +920,7 @@ phone from the pinned network through `StellarExplorer`, so server `explorerUrl`
 
 ### 5.7 The Monad side of the bridge
 
-> **Removed from the Stellar app for now** (testnet): commit 4df139ef ("Bridge: remove the Stellar USDC bridge") removed its server routes, indexer job, phone code and signing rules; restore them from it for mainnet. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
+> **Removed from the Stellar app for now** (testnet): commit 4df139ef ("Bridge: remove the Stellar USDC bridge") removed its server routes, indexer job, phone code and signing rules, so the bridge's code is in that commit's parent (4df139ef^). For mainnet it comes back by hand, never by reverting 4df139ef. Only the files that commit deleted, which held the bridge alone, come back whole from 4df139ef^: `_shared/bridge.ts`, `lite/routes/bridge.ts`, `lite-indexer/jobs/bridges.ts`, the bridge's unit tests, e2e phase and fixtures, and the phone's `Cash/Bridge.swift` and bridge fixtures. Its hunks in shared files (`verify.ts`, `TxVerifier.swift`, `networks.ts`, `plans.ts`, `contract.ts`, `PlanRunner.swift`, `measure-fees.ts` and the others it edited) are re-applied by hand onto the current code: a shared file is never checked out whole from the parent, since those files have changed since and the parent's copy would undo every verifier rule added after it. A restored allowance is a top-level call rule for the pinned messenger only and never rejoins the token spends a nested authorization may hold, so an approve nested in an authorization stays refused. The same commit also regenerated an unrelated fixture (`backend/tests/fixtures/routes/launches.json`) and dropped a plan-runner test (`testTheAccountsOwnEntryGivesItsSpendableXLM`) that a later commit restored. The `lite.bridge_transfers` table and its migration stay, and past transfers still show in Activity as plain history. What follows describes it as it was.
 
 - **Chain.** `MonadBridgeAdapter` stays hard-pinned to Monad testnet 10143 and `https://testnet-rpc.monad.xyz` while
   Stellar is on testnet.
@@ -3412,7 +3416,13 @@ Generated by `backend/tests/vectors/gen-vectors.ts` and committed to
   - Soroswap `to` ≠ user (fails); Soroswap `amount_out_min` below receive (fails);
   - curve buy `min_tokens_out` below receive (fails);
   - Blend submit to another account (fails);
-  - CCTP burn to another mint recipient (fails);
+  - Blend withdrawal of another asset than the intent receives, below the minimum it receives, of one stroop or of
+    nothing (each fails); a withdrawal of everything asking for more than the minimum ok, and one whose requests
+    together ask for it ok; a deposit under an intent that shows a receive (fails); requests that together pass an i64
+    (fails, out of range on both sides); a receive naming the asset in another Unicode normalization, a Kelvin sign for
+    its K (fails: the asset is compared byte for byte);
+  - an approve nested under a swap's own authorization, within the swap's declared spend (fails);
+  - CCTP burn to another mint recipient (fails; removed with the bridge);
   - restore with a footprint outside the allowlist (fails); restore ok;
   - starter step with an inner fee above the cap (fails in PlanFees).
 - **Real vectors** are regenerated from a database filled by a fresh e2e run at I1, so they reflect user-paid plans.
