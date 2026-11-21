@@ -352,7 +352,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals([over.status, (await over.json()).error.code], [429, "rate_limited"]);
   });
 
-  Deno.test("every route counts in a rate class; every POST has classes of its own; the routes that cost RPC work or money are refused when the counter can't answer", () => {
+  Deno.test("every route counts in a rate class; every POST has classes of its own, and so does a launch's live state; the routes that cost RPC work or money are refused when the counter can't answer", () => {
     for (const spec of router.specs) {
       for (const signedIn of [false, true]) {
         const classes = rateClassesOf(spec, signedIn);
@@ -361,6 +361,9 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     }
     for (const spec of Object.keys(ROUTE_RATES)) assert(router.specs.includes(spec), `${spec} is in ROUTE_RATES but isn't a route`);
     for (const spec of router.specs.filter((s) => s.startsWith("POST "))) assert(Object.hasOwn(ROUTE_RATES, spec), `${spec} has no rate class of its own`);
+    // One GET has a class of its own: a v2 launch's live state, 7 to 11 simulations a read, against the state
+    // class's ceiling over every caller, beside its base class.
+    assertEquals(Object.keys(ROUTE_RATES).filter((spec) => !spec.startsWith("POST ")), ["GET /v1/launches/:token/state"]);
     // The base class: public routes count as public, viewer routes without a token as view, everything else (viewer
     // routes with one included) as the session's account.
     assertEquals(rateClassesOf("GET /v1/config", true), ["public"]);
@@ -369,6 +372,8 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(rateClassesOf("GET /v1/activity", false), ["session"]);
     assertEquals(rateClassesOf("POST /v1/auth/challenge", false), ["public", "auth"]);
     assertEquals(rateClassesOf("POST /v1/disperse/check", true), ["session", "disperse_check", "quote"]);
+    assertEquals(rateClassesOf("GET /v1/launches/:token/state", false), ["view", "state"]);
+    assertEquals(rateClassesOf("GET /v1/launches/:token/state", true), ["session", "state"]);
     const costly = [
       "POST /v1/auth/challenge",
       "POST /v1/auth/verify",
@@ -388,10 +393,11 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       "POST /v1/launches/metadata",
       "POST /v1/account/activate",
       "POST /v1/account/faucet",
+      "GET /v1/launches/:token/state",
     ];
     const closed = (spec: string, signedIn: boolean) => rateClassesOf(spec, signedIn).some((c) => RATE_CLASSES[c].failClosed);
     for (const spec of costly) assert(router.specs.includes(spec) && closed(spec, true) && closed(spec, false), spec);
-    // Reads (public, viewer and session ones), renewal and sign-out go through.
+    // Every other read (public, viewer and session ones), renewal and sign-out go through.
     for (const spec of router.specs.filter((s) => !costly.includes(s))) {
       for (const signedIn of [false, true]) assert(!closed(spec, signedIn), `${spec}${signedIn ? " signed in" : ""}`);
     }
@@ -414,6 +420,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       metadata: [null, 10, false, true],
       activate: [30, 5, false, true],
       faucet: [30, 3, false, true],
+      state: [null, null, true, true],
     });
   });
 

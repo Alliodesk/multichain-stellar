@@ -302,8 +302,9 @@ export const env = {
     return count("LITE_KEEPER_MIN_XLM", 100, 100);
   },
   /** Ceilings per UTC minute over every caller and every instance together (ratelimit.ts RATE_CLASSES), on top of each
-   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, and upload tickets.
-   *  0 closes that class of route until it is raised again (each answers 429 rate_limited). */
+   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets, and a
+   *  v2 launch's live state. 0 closes that class of route until it is raised again (each answers 429 rate_limited).
+   *  A value that isn't a whole number refuses to start (checkEnv), naming the variable. */
   get rateAuthGlobal(): number {
     return count("LITE_RATE_AUTH_GLOBAL", 600, 300);
   },
@@ -315,6 +316,27 @@ export const env = {
   },
   get rateUploadGlobal(): number {
     return count("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
+  },
+  /** GET /v1/launches/:token/state over every caller, with or without a session: each read the API makes costs 7 to 11
+   *  RPC simulations (launchpad_v2.ts launchStateV2), so a full minute costs the RPC up to 11 times the ceiling. 1,200
+   *  a minute on both networks: at most about 13,200 simulations a minute (220 a second) from this route. Keep it
+   *  within what the API's RPC allows: a throttled RPC fails every quote and build too.
+   *
+   *  What the phone asks for: a coin's page reads it every 20 s while the page is open and the app active
+   *  (StellarLaunchDetailView's refresh), 3 a minute, and once more for a pull to refresh or after an action; My
+   *  Launchpad, each time it opens or is pulled down, reads one per v2 coin held or created, within seconds
+   *  (StellarLaunchpadProfileView's readStates, 4 at a time; launchpad/me lists up to 200 of each). Those carry the
+   *  session (launchpad/me needs one), so each is an owner's view, read anew and counted every time; an account's own
+   *  120 a minute (the session class) keeps one account below 120. So 1,200 covers about 40 people active at once who
+   *  each open My Launchpad once a minute with 25 v2 coins and keep a coin's page open (28 a minute each), or 10
+   *  accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited start. 600 covered
+   *  half that, and 5 accounts with 120 v2 coins each pulling My Launchpad down filled it.
+   *
+   *  Every request counts before it is answered, a public view answered from the API's 15 s copy included
+   *  (lite/index.ts ROUTE_RATES). Over the ceiling, every caller's coin pages and My Launchpad's states answer 429
+   *  rate_limited until the UTC minute ends, signed in or not. Raise it as use grows, within the RPC's allowance. */
+  get rateStateGlobal(): number {
+    return count("LITE_RATE_STATE_GLOBAL", 1_200, 1_200);
   },
   /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 (media.ts).
    *  Past it, POST /v1/media/upload-url answers 429 upload_budget until the next UTC day. */
@@ -352,13 +374,26 @@ export const env = {
   },
 };
 
-/** The settings the functions check before serving (lite and lite-indexer, when run): a missing or unsafe one throws
- *  here, so the function refuses to start instead of failing request by request. The database URL: the lite_api
- *  role's, a postgres URL, over TLS off this machine (env.dbUrl); the network and its RPC: a known LITE_NETWORK and
- *  deployment, and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this machine, with no user
- *  name or password off testnet (env.network); and the minimum app build, a whole number (env.minBuild). */
+/** The settings the functions check before serving (lite and lite-indexer, when run): a missing, unsafe or malformed
+ *  one throws here, naming the variable, so the function refuses to start instead of failing request by request. The
+ *  database URL: the lite_api role's, a postgres URL, over TLS off this machine (env.dbUrl); the network and its RPC: a
+ *  known LITE_NETWORK and deployment, and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this
+ *  machine, with no user name or password off testnet (env.network); the minimum app build, a whole number
+ *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
+ *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL and _STATE_GLOBAL), read when a request is
+ *  counted, and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and _BYTES_PER_DAY), read when
+ *  an upload ticket is issued. A value such as "600/min", "60.5" or "600 x" would otherwise pass here and make every
+ *  request on those routes fail. A rate ceiling that still can't be read when a request is counted (one changed after
+ *  start) is handled there, as a counter that can't answer is (ratelimit.ts takeRates). */
 export function checkEnv(): void {
   env.dbUrl;
   env.network;
   env.minBuild;
+  env.rateAuthGlobal;
+  env.rateQuoteGlobal;
+  env.rateBuildGlobal;
+  env.rateUploadGlobal;
+  env.rateStateGlobal;
+  env.mediaUploadsPerDay;
+  env.mediaBytesPerDay;
 }

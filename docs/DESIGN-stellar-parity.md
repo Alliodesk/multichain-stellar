@@ -1431,6 +1431,8 @@ and a send to an account without the asset's trustline (`recipient_missing`, `re
   already moves the page, and the user's own the moment it settles.
 - **Launch state (WP-50):** `GET /v1/launches/:token/state` also names the coin (`name`, `symbol`, as the launchpad holds
   them) and, with a viewer, the coins it holds now (`you.balance`, read live), so the page's ticket needs no other read.
+  Its public view is kept 15 s per launch and `?address=`, the owner's view is read every time, and every request counts
+  against `LITE_RATE_STATE_GLOBAL` over every caller, a kept view included (§6.18): 429 `rate_limited` above it.
   A curve trade on a coin that shares fees and has never released rewards is simulated once rewards queued in the
   latest ledger are releasable (at most 12 s): the trade releases them too, and its footprint has the holder entries
   that release writes.
@@ -1709,6 +1711,7 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_RATE_QUOTE_GLOBAL` (quotes and previews a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_BUILD_GLOBAL` (plan builds a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_UPLOAD_GLOBAL` (upload tickets a minute, every caller) | 120 / 60. 0 closes the class. |
+| `LITE_RATE_STATE_GLOBAL` (reads of a v2 launch's live state a minute, every caller, with or without a session; §6.18) | 1200 / 1200. 0 closes the route. Full, it costs the RPC about 13,200 simulations a minute (up to 11 a read); keep it within what the API's RPC allows. The phone reads a coin page's state every 20 s while the page is open and the app active (3 a minute), plus once for a pull to refresh or after an action, and, each time My Launchpad opens or is pulled down, once per v2 coin held or created, within seconds; those carry the session, so none is kept, and an account's own 120 a minute keeps one account below 120. 1,200 covers about 40 people active at once who each open My Launchpad once a minute with 25 v2 coins and keep a coin page open, or 10 accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited start. Every request counts, a public view answered from the API's 15 s copy included (§6.18). Raise it as use grows. |
 | `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together; §6.9) | 1000 / 1000 |
 | `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
@@ -1718,7 +1721,9 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_MIN_BUILD` | The oldest app build `/v1/config` lets in (`minBuild`): a whole build number from 1 to 999999999, written as plain digits; 1 when unset. Anything else (a sign, a decimal point, an exponent, 0, other text) refuses to start. |
 | `LITE_JWT_TTL_S`, `LITE_REFRESH_TTL_S` (WP-02b) | QA overrides of the access-token (default 3600) and refresh-token (default 2592000) lifetimes, so the "no prompt after expiry" checks run in minutes. Testnet only, at least 60 and 120 s; ignored with a warning on mainnet. `local-stack.sh --short-sessions` writes 120 / 600. |
 
-Numeric pairs are testnet / mainnet. `networkByName` throws on any name other than `testnet` or `mainnet`.
+Numeric pairs are testnet / mainnet. `networkByName` throws on any name other than `testnet` or `mainnet`. Each
+`LITE_RATE_*_GLOBAL` and `LITE_MEDIA_*_PER_DAY` is a whole number when set: anything else (`600/min`, `60.5`, `600 x`)
+refuses to start, naming the variable but not the value (`checkEnv`), instead of failing every request on its routes.
 
 ### 6.15 Migrations
 
@@ -1873,6 +1878,7 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
 | `upload` | `media/upload-url` | | 10 | `LITE_RATE_UPLOAD_GLOBAL` | refused |
 | `metadata` | `launches/metadata` | | 10 | | refused |
 | `activate`, `faucet` | `account/activate`, `account/faucet` | 30 each | 5, 3 | | refused |
+| `state` | `launches/:token/state` (GET, with or without a token) | | | `LITE_RATE_STATE_GLOBAL` | refused |
 
 - **The IP** (`http.ts` `clientIp`): `cf-connecting-ip` when it is an IPv4 or IPv6 literal, `unknown` when it is
   anything else; without it, the right-most `X-Forwarded-For` entry when that is a literal. No other header is read.
@@ -1886,6 +1892,30 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
   past 10,000, so a flood from one caller is turned away before it reaches Postgres.
 - **Counter down** (the statement fails, or migration 20261121000017 isn't applied): the classes marked refused answer
   429 `rate_limited`; the rest go through. One warning a minute per isolate names the cause, never an IP or address.
+- **Ceilings read late:** a class's `LITE_RATE_*_GLOBAL` is read as the request is counted (`takeRates`), never before,
+  so a malformed one is never a 500. `checkEnv` refuses one at start; one that still can't be read (changed after
+  start) is logged once a minute per isolate and class (the variable named, never its value) and handled as a counter
+  that can't answer: 429 `rate_limited` for a request with any class marked refused, and for any other a count in its
+  other buckets without that ceiling.
+- **A launch's live state:** each read of `GET /v1/launches/:token/state` costs 7 to 11 RPC simulations (`get_launch`,
+  `status`, `get_curve`, the recipient, a takeover, sharing and queued rewards; a stuck launch's graduation when the
+  indexer has no failure recorded; with a viewer, its rewards, owed fees and coins). It counts in its base class (`view`
+  per IP without a token, `session` per account with one) and against `state`'s ceiling over every caller, which has
+  no per-IP limit of its own: everyone behind one shared IP keeps the page. The public view (no token) is kept 15 s per
+  launch and `?address=` in each isolate (`launchpad_v2.ts` `publicLaunchStateV2`: answers only, at most 500, the one
+  read longest ago dropped first, so a burst of new viewers or tokens can push one out early and cost it one more read;
+  the recorded failure is read only when the view is read, and kept with it), so many people watching one launch cost
+  one set of simulations every 15 s. The owner's view is read every time; My Launchpad's reads (one per v2 coin held
+  or created, each time it opens or is pulled down) carry the session, so they are all owner's views.
+- **What `state` counts:** requests, before the handler runs, so a public view answered from what was kept, and a token
+  that turns out not to be a launch (one simulation, then 404), count against the ceiling as a full read does. Callers
+  spread over ten IPv4 addresses or IPv6 /64s, each within `view`'s 120 at the default ceiling, can fill it with
+  requests that cost the RPC little or nothing; every caller, signed in or not, then gets 429 `rate_limited` on coin
+  pages and My Launchpad's states until the UTC minute ends. The ceiling bounds the RPC's work; it doesn't keep the page
+  open under such a flood, and `LITE_RATE_STATE_GLOBAL` is the setting to raise. Counting only the reads that simulate
+  (the owner's view and a public view read anew) would leave the kept views free, but varied `?address=` values or
+  tokens would still fill it; a ceiling for public views apart from owners' would keep anonymous requests from closing
+  the page for signed-in users. Neither is built.
 
 Handlers of viewer routes call `viewer(req)` and build the public view from on-chain and indexed data only
 (§6.4, §6.5, §6.9, §6.10). The public view answers every valid G… alike, member or not, so it reveals nothing about

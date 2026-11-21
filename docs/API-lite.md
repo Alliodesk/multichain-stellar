@@ -68,14 +68,37 @@ optional in Swift.
   `launches/preview`, `disperse/check`), 60 plan builds (`plans/*/build`, `swap/build`, `launches/build`, `earn/build`,
   `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
   writes, 5 activations and 3 faucet taps. On top of those, ceilings over every caller together: sign-in (600 a minute
-  on testnet, 300 on mainnet), quotes and plan builds (600 each) and upload tickets (120 on testnet, 60 on mainnet),
-  each set by a `LITE_RATE_*_GLOBAL` variable, where 0 closes that class. The IP is Cloudflare's `cf-connecting-ip`
-  whenever that header is present (a value that isn't an IP literal counts as one unknown caller, never as the
-  `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that is an IP literal, else unknown.
-  No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429 `rate_limited`. When the counter
-  can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes and claims are refused the same way;
-  every other route (reads, renewal and sign-out) goes through. Anything that costs DyorHQ money is also limited by its
-  own counts in Postgres (sponsorships, upload budgets).
+  on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets (120 on testnet, 60 on mainnet) and
+  reads of a v2 launch's live state (1,200 on both networks), each set by a `LITE_RATE_*_GLOBAL` variable
+  (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_STATE_`), where 0 closes that class. A value of one of
+  them, or of a `LITE_MEDIA_*_PER_DAY` budget, that isn't a whole number stops the functions from starting. The IP is
+  Cloudflare's `cf-connecting-ip` whenever that header is present (a value that isn't an IP literal counts as one
+  unknown caller, never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that
+  is an IP literal, else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429
+  `rate_limited`. When the counter can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes,
+  claims and a launch's live state are refused the same way; every other route (other reads, renewal and sign-out)
+  goes through. Anything that costs DyorHQ money is also limited by its own counts in Postgres (sponsorships, upload
+  budgets).
+  - **A v2 launch's live state** (`GET /v1/launches/:token/state`, contracts v2's page read: 7 to 11 RPC simulations
+    each) counts as a public view per IP without a token, or against the account's 120 with one, and against its
+    ceiling over every caller, `LITE_RATE_STATE_GLOBAL`, with no per-IP limit of its own, so callers behind one shared
+    IP keep the page. Above the ceiling, at 0, or when the counter can't answer: 429 `rate_limited`. Its public view is
+    the same answer for 15 s (`public, max-age=15`), kept that long by the API per launch and `?address=`; the owner's
+    view is read every time (`no-store`).
+    - *Why 1,200 a minute.* The phone reads a coin page's state every 20 s while the page is open and the app active
+      (3 a minute), once more on a pull to refresh or after an action, and, each time My Launchpad opens or is pulled
+      down, once per v2 coin held or created, within seconds (up to 200 of each; an account's own 120 a minute keeps
+      one account below 120). My Launchpad's reads carry the session, so none of them is kept. 1,200 a minute covers
+      about 40 people active at once who each open My Launchpad once a minute with 25 v2 coins and keep a coin page
+      open, or 10 accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited
+      start. Full, it costs the RPC about 13,200 simulations a minute (220 a second); keep the setting within what the
+      API's RPC allows, and raise it as use grows.
+    - *Every request counts*, before it is answered: a public view the API answers from its 15 s copy, and a token that
+      turns out not to be a launch (404), count as a full read does. So callers spread over ten IPv4 addresses or
+      IPv6 /64s (at the default, each within its 120 public views a minute) can fill the ceiling with requests that
+      cost the RPC little or nothing, and every caller, signed in or not, then gets 429 `rate_limited` on coin pages
+      and My Launchpad's states until the UTC minute ends. The ceiling holds the RPC's work down; it doesn't keep the
+      page open under such a flood. `LITE_RATE_STATE_GLOBAL` is the setting to raise.
 - **New fields.** A field added to an existing answer is optional for the phone (`decodeIfPresent`), so an older
   server's answer still decodes. A server never removes a field without a new contract.
 

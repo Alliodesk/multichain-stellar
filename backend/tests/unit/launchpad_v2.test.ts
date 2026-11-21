@@ -5,7 +5,9 @@
 //   durations with fallbackDelay and harvestInterval, the harvest split and the exclusion floor, terms from
 //   preview_launch_terms;
 // - live reads: status with every time, the refund rate and a failure named from v2_errors.ts (recorded, or simulated
-//   now), rewards in both assets, the recipient, a pending takeover and owed fees;
+//   now), rewards in both assets, the recipient, a pending takeover and owed fees; the public view kept 15 s per launch
+//   and ?address= (answers only, at most 500, the oldest read dropped first, the recorded failure kept with it), through
+//   GET /v1/launches/:token/state too, where the owner's view is read every time;
 // - the XLM a launch needs (F18, V12): insufficient_xlm with the shortfall, and Max leaving exactly the minimum
 //   balance, the offers' XLM, the fee, the network fee and the buffer behind, with and without subentries and offers;
 // - every builder's intent: its calls, a spend that covers exactly what its simulated authorization takes, and the
@@ -19,7 +21,7 @@
 //   v2 step kind; a step the verifier refuses is never handed out.
 import { Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertMatch, assertRejects, assertThrows } from "jsr:@std/assert@1";
-import { fakeSql, OTHER, setTestEnv, USER } from "../fixtures/routes/harness.ts";
+import { fakeSql, OTHER, setTestEnv, USER, userToken } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 
@@ -557,11 +559,20 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   return new Response("offline: unit tests make no network calls", { status: 503 });
 }) as typeof fetch;
 
-// No fee history (every estimate is its default, fees.ts); plans are stored; TOKEN is a launch the indexer saw.
+// No fee history (every estimate is its default, fees.ts); plans are stored; TOKEN is a launch the indexer saw; the
+// user is a tester (the API's session check); the graduation failure the indexer recorded is recordedRow's (none unless
+// a test sets it), and each read of it is counted.
 const PLAN_ID = "5b0d7f8e-1c2a-4e3b-9f6d-000000000013";
+let failureReads = 0;
+let recordedRow: { fail_origin: number; fail_code: number } | null = null;
 replaceSql(fakeSql((q) => {
   if (q.startsWith("insert into lite.plans")) return [{ id: PLAN_ID, expires_at: new Date(Date.now() + 15 * 60_000) }];
   if (q.startsWith("select token from lite.launches where token = any(")) return [{ token: TOKEN }];
+  if (q.startsWith("select 1 from lite.testers where address = ")) return [{ ok: 1 }];
+  if (q.startsWith("select fail_origin, fail_code from lite.launches where token = ")) {
+    failureReads++;
+    return recordedRow ? [recordedRow] : [];
+  }
   return [];
 }));
 
@@ -1115,6 +1126,135 @@ Deno.test("live reads: rewards in both assets, the recipient, a pending takeover
   const off = await v2.launchStateV2(TOKEN, null);
   assertEquals([off.rewards.sharing, off.rewards.eligible, off.rewards.releasableFromLedger, off.rewards.pendingQuote, off.you], [false, null, null, null, null]);
   assertEquals(off.symbol, "ECAT", "without a viewer too");
+});
+
+Deno.test("the public view of a launch's live reads is read once per 15 s per launch and ?address=; answers only; its failure asked only when it is read", async () => {
+  reset((w) => {
+    w.curve = { ...w.curve, creatorFees: 3_900_000n };
+  });
+  let asked = 0;
+  const failure = () => {
+    asked++;
+    return Promise.resolve(null);
+  };
+  const t0 = Date.now();
+  const first = await v2.publicLaunchStateV2(TOKEN, null, failure, t0);
+  const read = calls.length;
+  assert(read >= 7, `a full set of reads: ${calls.join(", ")}`);
+  assertEquals([first.creatorFees, first.you, asked], ["3900000", null, 1]);
+  // Within 15 s: what was read then, nothing asked of RPC or of the database.
+  world.curve.creatorFees = 4_000_000n;
+  assertEquals(await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + v2.PUBLIC_STATE_TTL_MS - 1), first);
+  assertEquals([calls.length, asked], [read, 1]);
+  // ?address= is a view of its own: read once, then kept too.
+  const mine = await v2.publicLaunchStateV2(TOKEN, ME, failure, t0 + 1);
+  assertEquals([mine.creatorFees, mine.you?.balance, asked], ["4000000", "0", 2]);
+  const withMine = calls.length;
+  assert(withMine > read);
+  assertEquals(await v2.publicLaunchStateV2(TOKEN, ME, failure, t0 + 2), mine);
+  assertEquals(calls.length, withMine);
+  // From 15 s on, read again.
+  const later = await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + v2.PUBLIC_STATE_TTL_MS);
+  assertEquals([later.creatorFees, asked], ["4000000", 3]);
+  assert(calls.length > withMine);
+  // A read that fails isn't kept: the next request reads again.
+  world.down = true;
+  await assertRejects(() => v2.publicLaunchStateV2(TOKEN, null, failure, t0 + 2 * v2.PUBLIC_STATE_TTL_MS));
+  world.down = false;
+  world.curve.creatorFees = 4_100_000n;
+  const before = calls.length;
+  assertEquals((await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + 2 * v2.PUBLIC_STATE_TTL_MS)).creatorFees, "4100000");
+  assert(calls.length > before, "read again after the failure");
+  // A launch that isn't one (404) isn't kept either.
+  for (let i = 0; i < 2; i++) assertEquals((await rejects(() => v2.publicLaunchStateV2(C(99), null, failure, t0))).status, 404);
+});
+
+Deno.test("the public view of a stuck launch keeps the graduation failure the indexer recorded: named as recorded, with no graduate simulated, when read and when answered from what was kept, through GET /v1/launches/:token/state too", async () => {
+  const since = nowS() - 2 * HOUR;
+  const recorded = { origin: 3, code: 10_304, name: "LiquidityTooLow", contract: "exec-soroswap", source: "recorded" };
+  reset(STUCK(since));
+  let asked = 0;
+  const failure = () => {
+    asked++;
+    return Promise.resolve({ origin: 3, code: 10_304 });
+  };
+  const t0 = Date.now();
+  const first = await v2.publicLaunchStateV2(TOKEN, null, failure, t0);
+  assertEquals([first.status.stuck, first.status.failure, asked], [true, recorded, 1]);
+  assert(!calls.includes("graduate"), `a recorded failure needs no simulation: ${calls.join(", ")}`);
+  const read = calls.length;
+  const kept = await v2.publicLaunchStateV2(TOKEN, null, failure, t0 + 1);
+  assertEquals([kept.status.failure, asked, calls.length], [recorded, 1, read]);
+
+  // Through the route: the indexer's row, read once with the public view and kept with it.
+  reset(STUCK(since));
+  failureReads = 0;
+  recordedRow = { fail_origin: 3, fail_code: 10_304 };
+  try {
+    const { handle } = await import("../../supabase/functions/lite/index.ts");
+    for (let i = 1; i <= 2; i++) {
+      const res = await handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/launches/${TOKEN}/state`));
+      assertEquals([res.status, (await res.json()).status.failure, failureReads], [200, recorded, 1], `read ${i}`);
+      assert(!calls.includes("graduate"), `read ${i}: ${calls.join(", ")}`);
+    }
+  } finally {
+    recordedRow = null;
+  }
+});
+
+Deno.test("public views kept: at most 500, the one read longest ago dropped first", async () => {
+  reset();
+  const failure = () => Promise.resolve(null);
+  const viewer = (i: number) => StrKey.encodeEd25519PublicKey(Uint8Array.from({ length: 32 }, (_, j) => (j === 0 ? i & 255 : j === 1 ? i >> 8 : 9)) as any);
+  const t0 = Date.now();
+  for (let i = 0; i < v2.PUBLIC_STATE_MAX; i++) await v2.publicLaunchStateV2(TOKEN, viewer(i), failure, t0);
+  const kept = async (i: number) => {
+    const before = calls.length;
+    await v2.publicLaunchStateV2(TOKEN, viewer(i), failure, t0 + 1);
+    return calls.length === before;
+  };
+  assert(await kept(0), "500 are kept");
+  // A 501st drops the first read, though it was asked for since; that one, read again, drops the second, and the
+  // others stay.
+  assert(!(await kept(v2.PUBLIC_STATE_MAX)));
+  assert(!(await kept(0)), "the first read was dropped");
+  for (const i of [2, v2.PUBLIC_STATE_MAX - 1, v2.PUBLIC_STATE_MAX, 0]) assert(await kept(i), `${i} is kept`);
+  assert(!(await kept(1)), "the second was dropped to make room");
+});
+
+Deno.test("GET /v1/launches/:token/state: the public view answered from what was read within 15 s, per ?address=; the owner's view read every time", async () => {
+  reset();
+  failureReads = 0;
+  const { handle } = await import("../../supabase/functions/lite/index.ts");
+  const get = (query = "", token?: string) =>
+    handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/launches/${TOKEN}/state${query}`, { headers: token ? { authorization: `Bearer ${token}` } : {} }));
+  const first = await get();
+  assertEquals([first.status, first.headers.get("cache-control")], [200, "public, max-age=15"]);
+  const body = await first.json();
+  const read = calls.length;
+  assert(read >= 7, calls.join(", "));
+  world.curve.creatorFees = 5_000_000n;
+  const second = await get();
+  assertEquals([second.status, await second.json(), calls.length, failureReads], [200, body, read, 1]);
+  // ?address= is a view of its own: read once, then kept.
+  const viewer = await (await get(`?address=${ME}`)).json();
+  assertEquals([viewer.creatorFees, viewer.you?.balance, failureReads], ["5000000", "0", 2]);
+  const withViewer = calls.length;
+  assertEquals(await (await get(`?address=${ME}`)).json(), viewer);
+  assertEquals([calls.length, failureReads], [withViewer, 2]);
+  // The owner's view: read every time, its recorded failure too, and never stored by anyone between.
+  const token = await userToken();
+  for (let i = 0; i < 2; i++) {
+    const before = calls.length;
+    world.curve.creatorFees = BigInt(6_000_000 + i);
+    const res = await get("", token);
+    assertEquals([res.status, res.headers.get("cache-control")], [200, "no-store"]);
+    assertEquals((await res.json()).creatorFees, String(6_000_000 + i));
+    assert(calls.length > before, `owner read ${i + 1} asked RPC`);
+  }
+  assertEquals(failureReads, 4);
+  // The public view still answers what it read.
+  assertEquals(await (await get()).json(), body);
 });
 
 // ------------------------------------------------------------------------------------------------ graduation paths

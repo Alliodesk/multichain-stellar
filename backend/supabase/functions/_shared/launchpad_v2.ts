@@ -558,9 +558,10 @@ export interface LaunchpadV2Economics {
 
 let cachedEconomics: { key: string; at: number; value: LaunchpadV2Economics } | null = null;
 
-/** Drops the isolate's reads (tests). */
+/** Drops the isolate's reads (tests): the economics block and the public views of launches' state. */
 export function forgetLaunchV2Reads(): void {
   cachedEconomics = null;
+  publicStates.clear();
 }
 
 /** Whether a venue is one this deployment offers: Aquarius only where it is enabled (O7). */
@@ -878,6 +879,39 @@ export async function launchStateV2(token: string, viewer: string | null, opts: 
     },
     you: viewer ? { isRecipient: String(recipient) === viewer, creatorOwed: String(owed ?? 0), balance: String(balance ?? 0) } : null,
   };
+}
+
+/** How long a launch's public view is kept: PUBLIC_VIEW_CACHE's max-age (http.ts), which the answer carries anyway. */
+export const PUBLIC_STATE_TTL_MS = 15_000;
+/** Public views kept at once in this isolate; past it, the one read longest ago is dropped. */
+export const PUBLIC_STATE_MAX = 500;
+/** The public views read, by deployment, token and the ?address= viewer (none: ""), oldest read first. */
+const publicStates = new Map<string, { at: number; state: LaunchStateV2 }>();
+
+/** The public view of a launch's live reads (GET /v1/launches/:token/state without a session: `you` is ?address='s, or
+ *  null with none), kept in this isolate for PUBLIC_STATE_TTL_MS per launch and viewer, so many people watching one
+ *  launch cost one set of simulations every 15 s instead of a set each. Only answers are kept: a read that fails is
+ *  read again by the next request. `failure` (the indexer's recorded graduation failure, a database read) is asked only
+ *  when the view is read: what is kept is the state as read then, its failure included, so the failure is no part of
+ *  the key. At most PUBLIC_STATE_MAX views, the one read longest ago dropped first: a burst of new viewers or tokens can
+ *  push a view out before its 15 s are up, which costs that view one more read. What bounds the reads over every caller
+ *  is LITE_RATE_STATE_GLOBAL (ratelimit.ts `state`, counted per UTC minute), which every request counts against before
+ *  it gets here, kept or not. The owner's view (with a session) is never kept: it is launchStateV2's, read every time. */
+export async function publicLaunchStateV2(
+  token: string,
+  viewer: string | null,
+  failure: () => Promise<{ origin: number; code: number } | null>,
+  now: number = Date.now(),
+): Promise<LaunchStateV2> {
+  const { pad } = deployed(env.network);
+  const key = `${pad}|${token}|${viewer ?? ""}`;
+  const hit = publicStates.get(key);
+  if (hit && now - hit.at < PUBLIC_STATE_TTL_MS && now >= hit.at) return hit.state;
+  const state = await launchStateV2(token, viewer, { failure: await failure() });
+  publicStates.delete(key);
+  publicStates.set(key, { at: now, state });
+  while (publicStates.size > PUBLIC_STATE_MAX) publicStates.delete(publicStates.keys().next().value!);
+  return state;
 }
 
 // ------------------------------------------------------------------------------------------------ quotes

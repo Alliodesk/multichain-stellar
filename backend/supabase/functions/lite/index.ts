@@ -22,6 +22,7 @@ import {
   launchpadV2Economics,
   launchPreviewV2,
   launchStateV2,
+  publicLaunchStateV2,
   quoteTradeV2,
   v2Refusal,
 } from "../_shared/launchpad_v2.ts";
@@ -66,7 +67,14 @@ export function isViewer(route: string): boolean {
  *  class: sign-in (challenge and verify share one count), renewal and sign-out per IP; every route that simulates on
  *  RPC or builds a transaction against its class's per-account limit and its ceiling over every caller (quotes and
  *  previews; plan builds, sends and trustlines); Disperse, submits, upload tickets, metadata and Friendbot's or the
- *  sponsor's claims against their own. A POST route added without an entry here fails router.test.ts. */
+ *  sponsor's claims against their own. One GET too: a v2 launch's live state (7 to 11 simulations a read, with
+ *  or without a session) against `state`'s ceiling over every caller alone, beside its base class's per-IP or
+ *  per-account limit. A POST route added without an entry here fails router.test.ts; a GET route has one only where a
+ *  read costs a full set of RPC simulations (the owner's view of a launch's state is never kept, and the public view is
+ *  kept only 15 s per launch and ?address=). These count requests, before any handler runs: a public view answered
+ *  from what was kept, or a token that turns out not to be a launch, counts against `state`'s ceiling as a full read
+ *  does, so callers spread over a handful of IPs, each within view's 120, can fill it, and every caller, signed in or
+ *  not, then gets 429 on the route until the UTC minute ends (docs/DESIGN-stellar-parity.md §6.18). */
 export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/auth/challenge": ["auth"],
   "POST /v1/auth/verify": ["auth"],
@@ -88,6 +96,7 @@ export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/launches/metadata": ["metadata"],
   "POST /v1/account/activate": ["activate"],
   "POST /v1/account/faucet": ["faucet"],
+  "GET /v1/launches/:token/state": ["state"],
 };
 
 /** The classes a request for `route` counts in: its base class (public for public routes, view for a viewer route
@@ -101,7 +110,8 @@ export function rateClassesOf(route: string, hasToken: boolean): RateClass[] {
  *  without a session; everything else needs a valid one (401, or 403 for a revoked tester), viewer routes that carry a
  *  token included, and that check comes first. Then the request is counted in every class it belongs to
  *  (rateClassesOf), per IP, per account and against the class's ceiling, in one statement (_shared/ratelimit.ts):
- *  429 rate_limited over any of them. */
+ *  429 rate_limited over any of them. A ceiling's setting is read as the request is counted (takeRates), so one that
+ *  can't be read is a 429 (or, for a request with no failClosed class, a count without it), never a 500. */
 export async function guard(req: Request, route: string): Promise<void> {
   const classes = rateClassesOf(route, auth.hasToken(req));
   const address = classes[0] === "session" ? await auth.user(req) : null;
@@ -219,11 +229,15 @@ const contractsV2 = {
     router.on("POST /v1/launches/preview", async ({ req }) => json(await launchPreviewV2(await auth.user(req), await readJson(req))));
 
     // Status, recipient, takeover, creator fees, holder rewards and the viewer's owed fees: `you` is the session's
-    // account or ?address='s, null with neither.
+    // account or ?address='s, null with neither. The public view is kept 15 s per launch and ?address= in this isolate
+    // (publicLaunchStateV2), its recorded failure read only when the view is read anew; the owner's view is read every
+    // time. Each request has already counted against LITE_RATE_STATE_GLOBAL, over every caller (ROUTE_RATES), whether
+    // it is answered from what was kept or read anew.
     router.on("GET /v1/launches/:token/state", async ({ req, params }) => {
       const v = await auth.viewer(req);
-      const state = await launchStateV2(params.token, v.address, { failure: await launchFailure(env.network, params.token) });
-      return v.scope === "public" ? json(state, 200, PUBLIC_VIEW_CACHE) : json(state);
+      const failure = () => launchFailure(env.network, params.token);
+      if (v.scope === "public") return json(await publicLaunchStateV2(params.token, v.address, failure), 200, PUBLIC_VIEW_CACHE);
+      return json(await launchStateV2(params.token, v.address, { failure: await failure() }));
     });
   },
 };
@@ -263,7 +277,8 @@ if (import.meta.main) {
   // Refuses to start on a missing or unsafe setting (env.ts checkEnv): without the lite_api role's connection, rather
   // than reaching the database another way, or with one that turns TLS off for a database off this machine; with an
   // unknown network, or a STELLAR_RPC_URL that isn't https (plain http only for a testnet RPC on this machine) or, off
-  // testnet, carries a user name or password; or with a LITE_MIN_BUILD that isn't a whole build number.
+  // testnet, carries a user name or password; with a LITE_MIN_BUILD that isn't a whole build number; or with a rate
+  // ceiling (LITE_RATE_*_GLOBAL) or a daily media budget (LITE_MEDIA_*_PER_DAY) that isn't a whole number.
   checkEnv();
   Deno.serve(handle);
 }

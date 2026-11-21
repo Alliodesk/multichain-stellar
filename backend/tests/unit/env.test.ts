@@ -259,6 +259,33 @@ Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turn
   }
 });
 
+Deno.test("the functions refuse to start on a rate ceiling or a daily media budget that isn't a whole number, naming the variable but not the value; unset or whole numbers start", () => {
+  const ceilings = {
+    LITE_RATE_AUTH_GLOBAL: "50",
+    LITE_RATE_QUOTE_GLOBAL: "70",
+    LITE_RATE_BUILD_GLOBAL: "80",
+    LITE_RATE_UPLOAD_GLOBAL: "0",
+    LITE_RATE_STATE_GLOBAL: "900",
+    LITE_MEDIA_UPLOADS_PER_DAY: "300",
+    LITE_MEDIA_BYTES_PER_DAY: "5368709120",
+  };
+  const unset = Object.fromEntries(Object.keys(ceilings).map((name) => [name, undefined]));
+  for (const network of ["testnet", "mainnet"]) {
+    withEnv({ ...unset, LITE_NETWORK: network, LITE_DB_URL: HOSTED_DB }, () => checkEnv());
+    withEnv({ ...ceilings, LITE_NETWORK: network, LITE_DB_URL: HOSTED_DB }, () => checkEnv());
+  }
+  // Each malformed on its own, the others valid: what count() refuses would otherwise pass here and fail every request
+  // on its routes.
+  for (const name of Object.keys(ceilings)) {
+    for (const value of ["600/min", "60.5", "600 x", "lots", "-1"]) {
+      withEnv({ ...ceilings, [name]: value, LITE_DB_URL: HOSTED_DB }, () => {
+        const e = assertThrows(() => checkEnv(), Error, `${name} must be a whole number`, `${name}=${value}`);
+        assert(!e.message.includes(value), `the refusal doesn't quote the value: ${e.message}`);
+      });
+    }
+  }
+});
+
 Deno.test("mainnet needs a keeper key of its own", () => {
   withEnv({ LITE_NETWORK: "mainnet", KEEPER_SECRET: undefined }, () => {
     assertThrows(() => env.keeperSecret, Error, "KEEPER_SECRET is not set");
@@ -327,14 +354,20 @@ Deno.test("sponsorship limits: §6.14 defaults per network, and a number when se
 });
 
 Deno.test("rate ceilings over every caller: §6.14 defaults per network, a number when set, 0 closes the class", () => {
-  const unset = { LITE_RATE_AUTH_GLOBAL: undefined, LITE_RATE_QUOTE_GLOBAL: undefined, LITE_RATE_BUILD_GLOBAL: undefined, LITE_RATE_UPLOAD_GLOBAL: undefined };
-  const read = () => [env.rateAuthGlobal, env.rateQuoteGlobal, env.rateBuildGlobal, env.rateUploadGlobal];
-  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [600, 600, 600, 120]));
-  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [300, 600, 600, 60]));
-  withEnv({ ...unset, LITE_RATE_AUTH_GLOBAL: "50", LITE_RATE_QUOTE_GLOBAL: "70", LITE_RATE_BUILD_GLOBAL: "80", LITE_RATE_UPLOAD_GLOBAL: "9" }, () => {
-    assertEquals(read(), [50, 70, 80, 9]);
-  });
+  const unset = {
+    LITE_RATE_AUTH_GLOBAL: undefined,
+    LITE_RATE_QUOTE_GLOBAL: undefined,
+    LITE_RATE_BUILD_GLOBAL: undefined,
+    LITE_RATE_UPLOAD_GLOBAL: undefined,
+    LITE_RATE_STATE_GLOBAL: undefined,
+  };
+  const read = () => [env.rateAuthGlobal, env.rateQuoteGlobal, env.rateBuildGlobal, env.rateUploadGlobal, env.rateStateGlobal];
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [600, 600, 600, 120, 1200]));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [300, 600, 600, 60, 1200]));
+  const set = { LITE_RATE_AUTH_GLOBAL: "50", LITE_RATE_QUOTE_GLOBAL: "70", LITE_RATE_BUILD_GLOBAL: "80", LITE_RATE_UPLOAD_GLOBAL: "9", LITE_RATE_STATE_GLOBAL: "900" };
+  withEnv({ ...unset, ...set }, () => assertEquals(read(), [50, 70, 80, 9, 900]));
   withEnv({ ...unset, LITE_RATE_UPLOAD_GLOBAL: "0" }, () => assertEquals(env.rateUploadGlobal, 0));
+  withEnv({ ...unset, LITE_RATE_STATE_GLOBAL: "0" }, () => assertEquals(env.rateStateGlobal, 0));
   for (const name of Object.keys(unset)) {
     for (const value of ["lots", "-1", "2.5"]) {
       withEnv({ ...unset, [name]: value }, () => assertThrows(() => read(), Error, `${name} must be a whole number`));
