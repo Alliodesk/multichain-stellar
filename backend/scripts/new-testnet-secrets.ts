@@ -19,6 +19,11 @@
 //     Writes .secrets/testnet-vault.sql (mode 600): creates or updates the two Vault entries the cron job reads,
 //     lite_indexer_url and lite_cron_secret (the same value as LITE_CRON_SECRET).
 //
+//   … new-testnet-secrets.ts --rotate-cron
+//     Replaces LITE_CRON_SECRET in that file with a new random one, the key the cron job signs the indexer's calls
+//     with; every other line stays as it was, and the file stays mode 600. Deletes a .secrets/testnet-vault.sql left
+//     from before, which holds the previous value. Prints the steps that follow, never the value. Testnet only.
+//
 // Each SQL file is applied with `supabase db query --linked --file <file>` and then deleted; the env file goes to
 // Supabase with `supabase secrets set --project-ref <ref> --env-file .secrets/testnet-functions.env`.
 //
@@ -132,7 +137,32 @@ if (args[0] === "--vault-sql") {
   Deno.exit(0);
 }
 
-if (args.length) throw new Error(`unknown argument ${args[0]}: --add-keeper, --db-role or --vault-sql`);
+if (args[0] === "--rotate-cron") {
+  const text = await Deno.readTextFile(envFile);
+  const value = (name: string) => text.match(new RegExp(`^${name}=(.*)$`, "m"))?.[1].trim().replace(/^["']|["']$/g, "");
+  // A mainnet cron secret is the owner's: this script only ever rotates a testnet file's.
+  if (value("LITE_NETWORK") !== "testnet") throw new Error(`${envFile}: LITE_NETWORK isn't testnet; refused, nothing changed`);
+  const line = /^LITE_CRON_SECRET=[^\r\n]*/gm;
+  const lines = text.match(line)?.length ?? 0;
+  if (lines !== 1) throw new Error(`${envFile} has ${lines} LITE_CRON_SECRET lines, not one; nothing changed`);
+  // Mode 600 before the new value is written, as --add-keeper does; only that line changes.
+  await Deno.chmod(envFile, 0o600);
+  await Deno.writeTextFile(envFile, text.replace(line, `LITE_CRON_SECRET=${random(24)}`), { mode: 0o600 });
+  // hosted-deploy.sh vault writes a new testnet-vault.sql only when there is none: one left from before would put the
+  // previous value back into Vault.
+  const vaultSql = `${dir}/testnet-vault.sql`;
+  const stale = await exists(vaultSql);
+  if (stale) await Deno.remove(vaultSql);
+  console.log("LITE_CRON_SECRET replaced in", envFile, "(mode 600; the value isn't printed)");
+  if (stale) console.log("deleted", vaultSql, "which held the previous value");
+  console.log("Next, back to back (the indexer refuses the cron job's calls from the first step until the last):");
+  console.log("  backend/scripts/hosted-deploy.sh secrets, then functions, then vault, then cron; then verify");
+  console.log("  update the maintainers' saved copy of", envFile);
+  console.log("  local stacks: backend/scripts/local-stack.sh stop, then start (backend/scripts/local/make-local-env.ts copies it)");
+  Deno.exit(0);
+}
+
+if (args.length) throw new Error(`unknown argument ${args[0]}: --add-keeper, --db-role, --vault-sql or --rotate-cron`);
 if (await exists(envFile)) throw new Error(`${envFile} exists; move it aside first (it holds the current sponsor)`);
 const sponsor = Keypair.random();
 const keeper = Keypair.random();

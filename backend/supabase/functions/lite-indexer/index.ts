@@ -1,6 +1,7 @@
-// lite-indexer: called every minute by pg_cron (x-cron-secret). Runs the jobs of jobs/<name>.ts in the order below
-// within a 45 s budget (the cron job's HTTP call gives up after 55 s), and records each run in lite.job_runs once
-// migration 05 has created it. docs/DESIGN-stellar-parity.md §6.1.
+// lite-indexer: called every minute by pg_cron with a signed call (_shared/cron.ts: the moment of the call and its HMAC
+// under the cron secret, never the secret), answered once per signed moment (handle below). Runs the jobs of
+// jobs/<name>.ts in the order below within a 45 s budget (the cron job's HTTP call gives up after 55 s), and records
+// each run in lite.job_runs once migration 05 has created it. docs/DESIGN-stellar-parity.md §6.1.
 //
 // Contracts v2 (docs/DESIGN-stellar-contracts-v2.md §20.5, §20.6) runs inside the same jobs: main_events reads both
 // generations, each from a cursor of its own, so a deployment of either never clears the other's rows (v2_events.ts
@@ -8,9 +9,10 @@
 // graduate is v2's keeper (v2_keeper.ts), v1's graduations and, every 10 minutes, v2's fee sweeps; ttl's rotation
 // includes v2's entries (_shared/ttl.ts).
 import "../_shared/node_globals.ts";
+import { verifyCronCall } from "../_shared/cron.ts";
 import { sql, tableExists } from "../_shared/db.ts";
 import { env } from "../_shared/env.ts";
-import { json } from "../_shared/http.ts";
+import { json, redactUrls } from "../_shared/http.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
 import { media } from "./jobs/media.ts";
@@ -142,12 +144,47 @@ async function recordRun(job: string, startedAt: number, ms: number, ok: boolean
   }
 }
 
+/** Whether this is the first call signed for the moment `at`: the moment is recorded in lite.indexer_calls (migration
+ *  20261121000019), and a call whose moment is recorded already is not the first, so a call sent again within its
+ *  window never runs the jobs a second time. Moments recorded more than a day ago, long outside any call's window, are
+ *  deleted in the same statement. Until that migration is applied (hosted applies migrations by hand) nothing is
+ *  recorded, and the window alone applies. A database error throws: the caller refuses the call. */
+export async function firstCall(at: number): Promise<boolean> {
+  if (!(await tableExists("lite.indexer_calls"))) return true;
+  const rows = await sql()`
+    with expired as (delete from lite.indexer_calls where received_at < now() - interval '1 day')
+    insert into lite.indexer_calls (at) values (${at}) on conflict (at) do nothing returning at`;
+  return rows.length === 1;
+}
+
+/** One request to the indexer. A call signed under LITE_CRON_SECRET (_shared/cron.ts verifyCronCall) for a moment
+ *  inside its window, and the first for that moment, runs the jobs (`run`) and answers their results. Anything else is
+ *  403, without a job run: a call with no signature, a bad one or one out of time is refused before any query, and so is
+ *  every call while LITE_CRON_SECRET is unset; a moment answered already is refused after its lookup. When the database
+ *  can't say whether the call is the first, 503, still without a job run. The method isn't checked: a bare GET gets
+ *  403 like any unsigned call, which local-stack.sh reads as "up". `now` is the clock the window is read on. */
+export async function handle(
+  req: Request,
+  run: () => Promise<Record<string, unknown>> = () => runJobs(),
+  now: () => number = Date.now,
+): Promise<Response> {
+  const secret = env.cronSecret;
+  const at = secret ? await verifyCronCall(req.headers, secret, now()) : null;
+  if (at === null) return json({ error: "forbidden" }, 403);
+  let first: boolean;
+  try {
+    first = await firstCall(at);
+  } catch (err) {
+    console.warn("lite-indexer: call refused, couldn't record it", redactUrls(String((err as Error)?.message ?? err)).slice(0, 120));
+    return json({ error: "unavailable" }, 503);
+  }
+  if (!first) return json({ error: "forbidden" }, 403);
+  return json(await run());
+}
+
 if (import.meta.main) {
   // Refuses to start without the lite_api role's connection, rather than reaching the database another way.
   env.dbUrl;
-  Deno.serve(async (req) => {
-    const secret = env.cronSecret;
-    if (!secret || req.headers.get("x-cron-secret") !== secret) return json({ error: "forbidden" }, 403);
-    return json(await runJobs());
-  });
+  // Wrapped, so the server's second argument (its connection info) never reaches `run`.
+  Deno.serve((req) => handle(req));
 }

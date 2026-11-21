@@ -171,6 +171,9 @@ export const env = {
   get serviceRoleKey(): string | undefined {
     return read("SUPABASE_SERVICE_ROLE_KEY");
   },
+  /** The key the cron job and the local stack's loop sign their calls to lite-indexer with, and the indexer checks them
+   *  with (_shared/cron.ts): the same value as the Vault secret lite_cron_secret. It is never sent in a request.
+   *  Unset, the indexer refuses every call. */
   get cronSecret(): string | undefined {
     return read("LITE_CRON_SECRET");
   },

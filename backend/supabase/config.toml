@@ -10,7 +10,7 @@ extra_search_path = ["public"]
 [db]
 major_version = 17
 
-# Both functions check their own credentials (the Lite JWT + tester allowlist, or the cron secret).
+# Both functions check their own credentials (the Lite JWT + tester allowlist, or a call signed with the cron secret).
 [functions.lite]
 verify_jwt = false
 import_map = "./functions/deno.json"

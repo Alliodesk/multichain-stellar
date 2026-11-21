@@ -1058,6 +1058,20 @@ Order: `main_events → watch → refprices → settle → graduate → bridges 
 ops (10 min) → media (10 min) → purge (daily)`, within a 45 s budget. Jobs after `bridges` are skipped once 40 s have passed, and
 `lite.job_runs` records each one.
 
+**Calls.**
+- pg_cron calls the indexer every minute (migration 2) with `x-cron-at`, the moment of the call in unix seconds from
+  the database clock, and `x-cron-signature`, the HMAC-SHA256 of `lite-indexer:<at>` under `LITE_CRON_SECRET` (the
+  Vault secret `lite_cron_secret`) in lowercase hex (`_shared/cron.ts`). The secret itself is never sent, so it is
+  never in pg_net's queue.
+- The indexer accepts a moment at most 120 s behind its own clock and 30 s ahead of it, checks the signature with
+  WebCrypto's verify (constant time, never a string comparison), and answers each moment once (`lite.indexer_calls`,
+  migration 19). Until migration 19 is applied, the window alone applies.
+- Anything else gets 403 and runs no job. A call with no signature, a bad one or one out of time, one that sends the
+  secret itself (the earlier `x-cron-secret` header), and every call while `LITE_CRON_SECRET` is unset are refused
+  before any query; a moment answered already is refused after its lookup. When the database can't record the call,
+  503, also without a job run.
+- The local stack's loop (`backend/scripts/local/indexer-loop.ts`) signs its calls the same way.
+
 **Resets.**
 - The "ledger went backwards" wipe runs on testnet only.
 - The new-deployment wipe needs testnet, or `LITE_INDEXER_ALLOW_RESET=1`.
@@ -1668,6 +1682,8 @@ functions and grants `lite_api`. Storage changes are guarded with `to_regclass('
 | `20261018000014_lite_moment_pools.sql` | WP-51 | `watch_v2_contracts` role `pool`; `moment_pool_prices` (one row per pool reserve change: price in USDC a coin, reserves); `moments.pool_price`, `pool_event`. The indexer watches each graduated Moment's pool from its coin's first ledger. |
 | `20261121000017_lite_rate_limits.sql` | — | The API's shared request counters (§6.18): unlogged `lite.rate_counts` (`window_start` (the UTC minute), `class`, `key` (HMAC-SHA256 hex, or `*` for a class's ceiling; no raw IP or address passes its check), `hits`; primary key in that order) and `lite.take_rates(classes, keys, limits, at)`, security invoker, which counts one request in each bucket in order while it is below its limit and names the first full one (`auth`, or `auth:global` for a ceiling) with the seconds left in the minute; buckets before a refusal stay counted. Once a minute it deletes windows older than two minutes, best effort: a delete that fails (DELETE not granted, a lock timeout) is skipped with a warning and tried again the next minute, and the request is still counted. `lite_api` grants (DELETE included, for that cleanup), `PUBLIC` execute revoked, the RLS loop. Applied before the functions that call it. |
 | `20261121000018_lite_media_verify.sql` | — | Uploads checked against their ticket (§6.9): `lite.media_uploads` gains `status` (`issued` by default, `verified`, `rejected` or `missing`), `actual_bytes` (the stored size, never negative), `checked_at` and `deleted_at`, an index on `day` and a partial index for the media job's two queues (`status`, then never checked first, newest first, then checked longest ago). `lite.reserve_media_upload` takes the bucket's daily limits too (8 arguments: tickets and bytes over every address), counts the stored bytes when they are more than declared, and reserves one ticket at a time across the bucket; migration 09's 6-argument signature stays, with its parameter names, as a call of it with the default limits (1000, 2 GiB), so earlier functions keep working. lite-media's bucket settings are applied again (public, 26214400 bytes, the six upload types and JSON), guarded for plain Postgres, and only for that bucket. `lite_api` grants, `PUBLIC` execute revoked. Applied before the functions that read the new columns. |
+| `20261121000019_lite_indexer_calls.sql` | — | Signed indexer calls answered once (§6.1): `lite.indexer_calls` (`at` bigint primary key, the unix second a call was signed for, above 0; `received_at`), an index on `received_at`. The indexer records each call's moment before it runs a job and refuses a moment recorded already; it deletes moments older than a day. `lite_api` grants (DELETE included, for that cleanup), closed to `PUBLIC`, `anon` and `authenticated`, the RLS loop. Purely additive: until it is applied, the indexer accepts a signed call on its two-minute window alone. |
+| `20261121000020_lite_net_grants.sql` | — | pg_net kept to the roles that queue requests: `PUBLIC`, `anon`, `authenticated` and `lite_api` lose their privileges on schema `net`, its tables, views and sequences, and its functions, one object at a time; the applying role, `service_role` and `supabase_functions_admin` keep `net.http_post`, and the file raises (changing nothing) if any of them would lose it. A privilege granted by another role (the extension's owner) stays and is named in a warning with its grantor; `hosted-deploy.sh verify` lists what each role can still reach. Skipped where schema `net` doesn't exist. Applied by `hosted-deploy.sh cron` right after 0002, never in the migrate step. 0002 schedules the indexer's signed call (the moment and its HMAC under the Vault secret `lite_cron_secret`, never the secret) and raises without pgcrypto's `extensions.hmac`. |
 
 Hosted order (owner, O-2): 20261011000001, 0004, 0003, 0002 (the cron, last), then 0005 to 0012 in order, before the
 cron is switched on. 0013 comes with M4.

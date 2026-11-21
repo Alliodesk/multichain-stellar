@@ -2,7 +2,8 @@
 # Deploys the Stellar backend to the hosted DyorHQ project (the maintainers' runbook), one confirmed step at a time:
 # the `lite` schema's migrations, the lite_api role's password, the function secrets, the lite and lite-indexer
 # functions, the Vault entries the cron job reads, and the cron job last (it calls the indexer every minute and fails
-# until the function and the Vault entries exist).
+# until the function and the Vault entries exist). The cron step also keeps pg_net to the roles that queue requests
+# (migration 20261121000020): PUBLIC, anon, authenticated and lite_api lose their privileges on schema net.
 #
 #   backend/scripts/hosted-deploy.sh check        # read-only: CLI, project, files, what's already there
 #   backend/scripts/hosted-deploy.sh all          # every step below, in order, each asking "yes" first
@@ -40,9 +41,11 @@ quiet_secret() {
   shift
   "$@" >/dev/null 2>&1 || die "$what failed (its output is withheld because it may contain the secret); nothing was deleted, run this step again"
 }
-# The migrations in filename order, but the cron job's, which runs last (step cron).
-migrations() { find "$MIG" -name '*.sql' ! -name '*_lite_cron.sql' | LC_ALL=C sort; }
-cron_migration() { find "$MIG" -name '*_lite_cron.sql'; }
+# The migrations in filename order, but the two of step cron: the cron job's, and pg_net's grants, which need pg_net,
+# which the cron job's migration creates on a new project.
+migrations() { find "$MIG" -name '*.sql' ! -name '*_lite_cron.sql' ! -name '*_lite_net_grants.sql' | LC_ALL=C sort; }
+# The cron job's migration, then pg_net's grants.
+cron_migrations() { find "$MIG" \( -name '*_lite_cron.sql' -o -name '*_lite_net_grants.sql' \) | LC_ALL=C sort; }
 # Whether schema lite exists; a query that doesn't answer stops the run (never read as "no schema"). JSON is asked for
 # explicitly: the CLI's default output is a table in a terminal, which has no "lite": key to read.
 schema_exists() {
@@ -65,7 +68,7 @@ check() {
   for f in testnet-functions.env lite-api-role.sql testnet-vault.sql; do
     if [ -f "$SECRETS/$f" ]; then say "secrets file $f: present"; else say "secrets file $f: missing"; fi
   done
-  say "migrations: $(migrations | wc -l | tr -d ' ') + the cron job's"
+  say "migrations: $(migrations | wc -l | tr -d ' ') + the cron job's and pg_net's grants"
   if schema_exists; then say "schema lite: already on the project (step migrate refuses to run twice)"; else say "schema lite: not there yet"; fi
 }
 
@@ -112,9 +115,13 @@ vault() {
 }
 
 cron() {
-  confirm "schedule the lite-indexer cron job (every minute) on $REF"
-  query --file "$(cron_migration)" >/dev/null
-  say "cron job scheduled"
+  confirm "schedule the lite-indexer cron job (every minute, signed calls) on $REF, then keep pg_net to the roles that queue requests"
+  local f
+  for f in $(cron_migrations); do
+    say "migration $(basename "$f")"
+    query --file "$f" >/dev/null
+  done
+  say "cron job scheduled; pg_net's grants narrowed (step verify lists what is left)"
 }
 
 verify() {
@@ -135,6 +142,10 @@ print("  launch fee:", lp.get("launchFee"))
 '
   say "the cron job's last runs"
   query "select status, left(coalesce(return_message, ''), 120) as message, start_time from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'lite-indexer') order by start_time desc limit 5"
+  say "the indexer's recent runs (runs_5m above 0: it accepts the signed calls)"
+  query "select max(started_at) as last_run, count(*) filter (where started_at > now() - interval '5 minutes') as runs_5m from lite.job_runs"
+  say "what PUBLIC, anon, authenticated and lite_api can reach in schema net (false everywhere once narrowed)"
+  query "select r.role, has_schema_privilege(r.role::name, to_regnamespace('net')::oid, 'usage') as net_usage, has_table_privilege(r.role::name, to_regclass('net.http_request_queue')::oid, 'select') as queue_select, has_table_privilege(r.role::name, to_regclass('net._http_response')::oid, 'select') as responses_select, has_function_privilege(r.role::name, to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)')::oid, 'execute') as http_post_execute from (values ('public'), ('anon'), ('authenticated'), ('lite_api')) as r(role)"
 }
 
 step=${1:-}

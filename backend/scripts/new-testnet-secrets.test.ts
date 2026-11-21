@@ -1,0 +1,109 @@
+// new-testnet-secrets.ts --rotate-cron, run as a process without network permission, on a temporary directory holding
+// a made-up testnet-functions.env (never the real .secrets): it replaces LITE_CRON_SECRET with a new random value and
+// leaves every other line byte for byte, sets the file to mode 600, deletes a testnet-vault.sql left from before, and
+// prints neither the old value nor the new one; --vault-sql then writes the new value. A file whose LITE_NETWORK isn't
+// testnet is refused and left as it was.
+import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { Keypair } from "@stellar/stellar-sdk";
+
+const repo = new URL("../../", import.meta.url).pathname;
+
+// Secrets are compared with ===, never with assertEquals, so a failure prints none.
+
+const random = (bytes: number) =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+async function run(dir: string, args: string[]) {
+  const env: Record<string, string> = { PATH: Deno.env.get("PATH") ?? "", HOME: Deno.env.get("HOME") ?? "", NO_COLOR: "1" };
+  const denoDir = Deno.env.get("DENO_DIR");
+  if (denoDir) env.DENO_DIR = denoDir;
+  const cmd = new Deno.Command(Deno.execPath(), {
+    args: [
+      "run",
+      "--allow-read",
+      "--allow-env",
+      `--allow-write=${dir}`,
+      "--config",
+      `${repo}backend/supabase/functions/deno.json`,
+      `${repo}backend/scripts/new-testnet-secrets.ts`,
+      "--dir",
+      dir,
+      ...args,
+    ],
+    env,
+    clearEnv: true,
+    stdout: "piped",
+    stderr: "piped",
+  });
+  const r = await cmd.output();
+  return { code: r.code, stdout: new TextDecoder().decode(r.stdout), stderr: new TextDecoder().decode(r.stderr) };
+}
+
+/** A made-up functions env file for `network`, mode 640, its cron secret `cron`, beside a testnet-vault.sql that holds
+ *  that value. */
+async function fixture(network: string, cron: string): Promise<{ dir: string; envFile: string; vaultSql: string; text: string }> {
+  const dir = await Deno.makeTempDir({ prefix: "lite-secrets-test-" });
+  const envFile = `${dir}/testnet-functions.env`;
+  const vaultSql = `${dir}/testnet-vault.sql`;
+  const text = [
+    `LITE_NETWORK=${network}`,
+    "LITE_MIN_BUILD=1",
+    `SPONSOR_SECRET=${Keypair.random().secret()}`,
+    `LITE_JWT_SECRET=${random(36)}`,
+    `LITE_CRON_SECRET=${cron}`,
+    "LITE_DB_URL=postgresql://lite_api.abcdefghijklmnopqrst:made-up@aws-0-test.pooler.supabase.com:6543/postgres",
+    "",
+  ].join("\n");
+  await Deno.writeTextFile(envFile, text, { mode: 0o640 });
+  await Deno.chmod(envFile, 0o640);
+  await Deno.writeTextFile(vaultSql, `-- left from before: ${cron}\n`, { mode: 0o600 });
+  return { dir, envFile, vaultSql, text };
+}
+
+const cronOf = (text: string) => text.match(/^LITE_CRON_SECRET=(.*)$/m)?.[1] ?? "";
+const withoutCron = (text: string) => text.split("\n").filter((l) => !l.startsWith("LITE_CRON_SECRET=")).join("\n");
+
+Deno.test("--rotate-cron replaces only LITE_CRON_SECRET, keeps the file mode 600, deletes a stale Vault file and prints no value", async () => {
+  const old = random(24);
+  const f = await fixture("testnet", old);
+  try {
+    const r = await run(f.dir, ["--rotate-cron"]);
+    assertEquals(r.code, 0, "the rotation failed (its output is not shown: it could hold a value)");
+    const after = await Deno.readTextFile(f.envFile);
+    const next = cronOf(after);
+    assert(next !== old, "the cron secret changed");
+    assert(/^[A-Za-z0-9_-]{32,}$/.test(next), "the new cron secret is 32 or more base64url characters");
+    assert(withoutCron(after) === withoutCron(f.text), "every other line is byte for byte the same");
+    assert(after.split("\n").length === f.text.split("\n").length, "no line added or removed");
+    assertEquals((await Deno.stat(f.envFile)).mode! & 0o777, 0o600);
+    assertEquals(await Deno.stat(f.vaultSql).then(() => true, () => false), false, "the stale testnet-vault.sql is gone");
+    for (const out of [r.stdout, r.stderr]) assert(!out.includes(old) && !out.includes(next), "neither value is printed");
+    assertStringIncludes(r.stdout, "LITE_CRON_SECRET replaced in");
+    assertStringIncludes(r.stdout, "hosted-deploy.sh secrets, then functions, then vault, then cron");
+
+    // The Vault file written next holds the new value, never the old one.
+    const vault = await run(f.dir, ["--vault-sql", "abcdefghijklmnopqrst"]);
+    assertEquals(vault.code, 0, "--vault-sql failed");
+    const sql = await Deno.readTextFile(f.vaultSql);
+    assert(sql.includes(`'${next}'`) && !sql.includes(old), "testnet-vault.sql holds the new value");
+    assert(!vault.stdout.includes(next) && !vault.stderr.includes(next), "--vault-sql prints no value");
+  } finally {
+    await Deno.remove(f.dir, { recursive: true });
+  }
+});
+
+Deno.test("--rotate-cron refuses a file whose LITE_NETWORK isn't testnet and changes nothing", async () => {
+  const old = random(24);
+  const f = await fixture("mainnet", old);
+  try {
+    const r = await run(f.dir, ["--rotate-cron"]);
+    assert(r.code !== 0, "a mainnet file is refused");
+    assertStringIncludes(r.stderr, "LITE_NETWORK isn't testnet; refused, nothing changed");
+    assert((await Deno.readTextFile(f.envFile)) === f.text, "the file is unchanged");
+    assertEquals((await Deno.stat(f.envFile)).mode! & 0o777, 0o640);
+    assert((await Deno.readTextFile(f.vaultSql)).includes(old), "the Vault file is left alone");
+    for (const out of [r.stdout, r.stderr]) assert(!out.includes(old), "the value is not printed");
+  } finally {
+    await Deno.remove(f.dir, { recursive: true });
+  }
+});

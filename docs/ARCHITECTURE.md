@@ -104,7 +104,11 @@ flowchart LR
    nothing else is custodial.
 4. *Contained blast radius.* Lite shares the DyorHQ Supabase project (`fmnjqrguvopusfufmirs`, DECISIONS #17) but
    keeps its own schema, functions, cron job, Vault entries and bucket, and its functions connect as `lite_api`, a
-   role that can reach only `lite.*`. The repo is separate.
+   role that can reach only `lite.*`. The repo is separate. Lite's cron step also keeps pg_net (schema `net`,
+   project-wide, so the Pro app's roles too) to the roles that queue requests: `PUBLIC`, `anon`, `authenticated` and
+   `lite_api` lose their privileges there, while the role that applies it (`postgres`), `service_role` and
+   `supabase_functions_admin` keep `net.http_post` (migration 20261121000020; a privilege granted by the extension's
+   owner stays, and `hosted-deploy.sh verify` lists what each role can still reach).
 
 ### 3.1 Transaction pipeline
 
@@ -252,7 +256,9 @@ Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.3 (the LTS line, the s
 `LITE_JWT_SECRET`. Every Soroban build is simulated with headroom (+25% instructions, +20% bytes, +30% resource fee),
 because state moves between simulation and execution.
 
-**`lite-indexer`** runs every minute through `pg_cron` + `pg_net`. Each run does five things:
+**`lite-indexer`** runs every minute through `pg_cron` + `pg_net`. Each call carries the moment it was made and an
+HMAC of that moment under the cron secret, never the secret itself, and the indexer answers it once, within two
+minutes of that moment; any other request gets 403. Each run does five things:
 
 1. Pages `getEvents` for the launchpad's contracts from the last cursor until the cursor reaches the latest
    ledger. RPC keeps about 7 days; if the cursor is older, the run restarts from the retention window.

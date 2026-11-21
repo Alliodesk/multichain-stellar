@@ -8,7 +8,8 @@
 #   - the `lite` API and `lite-indexer` (Deno; DENO_SERVE_ADDRESS sets the address, since a bare Deno.serve() listens
 #     on 0.0.0.0:8000). The API also serves the local stand-in for media storage (/v1/local-media/*, §6.9): uploads are
 #     kept in the stack's media directory (LITE_LOCAL_STORAGE_DIR) and served under LITE_PUBLIC_BASE, the API's URL
-#   - a loop that POSTs to the indexer every 60 s, standing in for the pg_cron job (migration 2)
+#   - a loop that POSTs to the indexer every 60 s, standing in for the pg_cron job (migration 2), each call signed with
+#     the stack's cron secret as the cron job signs it (supabase/functions/_shared/cron.ts)
 #
 # Ports and state. Without PORT_BASE, the default stack: API 8000, indexer 8001, Postgres 54329 (scripts/agent/lock.sh's
 # `stack` lock guards them). With PORT_BASE=<n>, a stack of its own: API n, indexer n+1, Postgres n+2, and n+3 kept
@@ -393,7 +394,7 @@ cmd_start() {
   start_function lite "$API_PORT" "$ROOT/backend/supabase/functions/lite/index.ts" SUPABASE_URL=https://local.invalid
   start_function indexer "$INDEXER_PORT" "$ROOT/backend/supabase/functions/lite-indexer/index.ts"
   wait_for "$API_URL/v1/config" 200 90 || die "the lite API doesn't answer GET /v1/config; see: $0 logs lite"
-  # Without the cron secret the indexer answers 403, which shows it is up.
+  # Without a signed call the indexer answers 403, which shows it is up.
   wait_for "http://127.0.0.1:$INDEXER_PORT/" 403 90 || die "lite-indexer doesn't answer; see: $0 logs indexer"
   if [ "$LOOP" = off ]; then
     say "loop: off (--no-loop; keeper jobs off too)"
