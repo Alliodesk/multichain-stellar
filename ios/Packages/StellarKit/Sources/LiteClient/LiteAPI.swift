@@ -279,7 +279,8 @@ public actor LiteAPI {
         return try await request("POST", "send", body: body)
     }
 
-    /// What each of `recipients` (G… or C…, up to 500) needs to receive `asset`, in the order asked.
+    /// What each of `recipients` (G… or C…, up to 100, the config's `disperseMax`) needs to receive `asset`, in the order
+    /// asked.
     public func disperseCheck(asset: String, recipients: [String]) async throws -> StellarDisperseCheck {
         struct Body: Encodable { let asset: String; let recipients: [String] }
         return try await request("POST", "disperse/check", body: Body(asset: asset, recipients: recipients))

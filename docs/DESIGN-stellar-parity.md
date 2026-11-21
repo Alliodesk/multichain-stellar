@@ -2204,12 +2204,14 @@ slippage is stored per address under `lite.slippage.<G>`, default 100 bps.
 | You Receive (key) | Token row; quoted amount (title2 medium) or "Finding the best price" (key) with a spinner. Footer: balance and USD. When the buy asset needs enabling: "Enabling %@ holds 0.5 XLM. It's part of this review." |
 | Action | `PrimaryButton(title:)`: "Enter an Amount" or "Insufficient %@" (keys), else "Review Swap" (key). Disabled without a quote. |
 | Curve | When a side is a launch on its curve: "This coin trades on its Launch page until it graduates." + "Open the Launch Page" (key). |
-| Quotes (key) | One row per venue from `quote.routes`: name (SDEX = "Stellar DEX", Soroswap, Aquarius), route footnote, amount out, impact, selection circle. "Best" (key) on the best. "Checking…" (key) while the request runs. Footer: the key "Minimum received %@ %@ at %@ slippage. Quotes refresh every 15 seconds." Re-quotes every 15 s, or at `expiresAt` if sooner. |
+| Quotes (key) | One line for the best route of `quote.routes` (the one that brings the most, whichever venue): "via %@" (its venue: "Stellar DEX", Soroswap, Aquarius), its route footnote and impact. No list of venues and nothing to pick; a requote that finds another venue better moves the line. "Checking…" (key) while the request runs. Footer: the key "Minimum received %@ %@ at %@ slippage. Quotes refresh every 15 seconds." Re-quotes every 15 s, or at `expiresAt` if sooner. |
 | Swap History (key) | `Picker("Range")` over `VolumePeriod`. Rows `StellarSwapHistory` (copy of SwapHistoryRow): "Swapped", "10 XLM → 1.9 USDC" (real `amountOut`), relative time, StellarExpert link. "Loading swaps…" and "No swaps in this range yet." (keys). Data: `/v1/activity?section=spot&kind=swap&period=`. |
 
 **Review.** `StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap")` (keys). Rows: "You pay", "You
-receive", "Minimum received", "Venue", "Route", "Slippage" (keys). The quote is frozen when Review is tapped. The
-starter variant shows "Paid by DyorHQ" only when `sponsorVerified` (§4.3).
+receive", "Minimum received", "Venue", "Route", "Slippage" (keys). The quote is frozen when Review is tapped. Venue,
+Route and You receive follow the plan once built: a starter swap that goes out through the quote's Stellar DEX route
+names that route (`StellarSwapReview.shown`). The starter variant shows "Paid by DyorHQ" only when `sponsorVerified`
+(§4.3).
 
 **Routing in.** `router.pendingStellar` of kind `.swap` applies on appear and on change.
 

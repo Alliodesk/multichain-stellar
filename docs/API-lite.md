@@ -233,7 +233,7 @@ media base, the RPC and explorer links).
 | `explorer` *added* | string | StellarExpert's base. Informational: the phone builds links from its pinned network. |
 | `fees` *added* | `{payer, maxFee, maxInclusionPerOp, starterInnerFeeMax, starterSwap, fundingFloor}` | Stroops. `payer` is `user`: users pay their own network fees, at the network's going rate and never above the ceiling of what the transaction calls (its fee class, pinned in the app: docs/DESIGN-stellar-native.md §2.4, "Fee ceilings"); `maxFee` is the most any transaction may declare. DyorHQ pays only an account's setup and, where `starterSwap` (mainnet; a testnet stack rehearsing it with `LITE_STARTER_SWAP=1`), its one starter swap. Informational: the phone enforces its pinned `feePolicy`. |
 | `faucet` *added* | `{amount}` or null | Friendbot's grant on testnet, in XLM ("10000"): one claim per address, ever. Null off testnet. |
-| `limits` *added* | `{launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMax` (500) is the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
+| `limits` *added* | `{launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMin, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMin` (2) and `disperseMax` (100) are the fewest and the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
 | `pricing` *added* | `Pricing` | §8. |
 | `inviteRequired` *added* | boolean | Whether a first sign-in needs an invite code (§2): false on testnet, true on mainnet. Older servers send none and always ask for one. |
 | `privyWallets` *added* | boolean | Whether accounts that sign in with Privy (Apple, Google, an email code, a Privy passkey) may use Stellar: `LITE_PRIVY_WALLETS` on or off (testnet's default on, mainnet's off; any other value is off). Their phone makes its own Privy Stellar wallet and signs with it talking to Privy directly; the API is never in that path, and such an account signs in with SEP-53 like any other (§2). Older servers send none: no. |
@@ -316,21 +316,21 @@ bytes), `id` or `hash` (hex or base64). The intent carries `to` and `memo` (§6)
 `recipient_cannot_receive` instead. A new account needs at least 1 XLM (400 `too_small`).
 
 **`POST /v1/disperse/check`** *added* `{asset, recipients: [address]}` → `{asset, recipients: [{address, kind, exists,
-trusts}]}`: each address as `GET /v1/recipient` answers it, in the order asked (1 to 500 addresses; an address listed
+trusts}]}`: each address as `GET /v1/recipient` answers it, in the order asked (1 to 100 addresses; an address listed
 twice is answered twice). Read from the ledger, 200 entries a call. An M… address anywhere in the list: 400
 `muxed_unsupported`; anything that isn't a G… or C…: 400 `bad_address`.
 
 **`POST /v1/disperse`** *added* `{asset, payouts: [{to, amount}]}` → `PlanView` of kind `disperse` (DESIGN-stellar-native
-§3). 1 to 500 payouts of one asset, amounts in base units, paid in the order given through the Disperse contract
+§3). 2 to 100 payouts of one asset, amounts in base units, paid in the order given through the Disperse contract
 (`config.contracts.disperse`), which transfers from the user straight to each recipient. The plan has one step per 50
-payouts ("Send to 50 recipients (1 of 3)"), each all or nothing; a later step is built when the one before it
+payouts ("Send to 50 recipients (1 of 2)"), each all or nothing; a later step is built when the one before it
 confirmed. A step's intent carries `payouts` (its recipients and amounts, in order), spends exactly their total, and
 shows `{asset, total, count, batch, batches}`. The same address may be listed more than once and is paid each time;
 the user's own address is allowed. Refused before anything is built, with `detail.recipients` (the addresses, at most
 20) and `detail.count`: 400 `too_small` (XLM under 1 XLM as the first payout to an account that doesn't exist), 409
 `recipient_missing` and 409 `recipient_no_trust` (a classic asset to an account that doesn't exist, or without its
 trustline), 409 `recipient_no_contract` (a C… address with no contract) and 400 `recipient_lost` (the token's own
-contract or the Disperse contract, which could never send it back). Also: 400 `muxed_unsupported`, 400 `bad_payouts` (no payouts), 400 `too_many_payouts` (`detail.max`), 400
+contract or the Disperse contract, which could never send it back). Also: 400 `muxed_unsupported`, 400 `bad_payouts` (no payouts), 422 `too_few_payouts` (a single payout: `detail.min`, refused before the ledger is read), 400 `too_many_payouts` (`detail.max`), 400
 `bad_amount`, 409 `not_enough_balance` (the total is above the user's balance of the asset: `detail.need`,
 `detail.balance`, `detail.assetCode`), the `not_enough_xlm*` refusals for XLM, and 503 `not_deployed` where the
 deployment has no Disperse contract. Measured on testnet (2026-11-15): a step of 50 emits 9,824 bytes of events for
@@ -405,7 +405,7 @@ last amount, Soroswap's last `Vec<i128>` element, Aquarius's `u128`, a curve buy
 | `quoteId`, `sell`, `buy`, `amountIn`, `slippageBps`, `expiresAt` | |
 | `best` | `{venue, amountOut, path, minOut}`, kept for older clients. |
 | `alternatives[]` | `{venue, amountOut, path}`, kept for older clients. |
-| `routes[]` *added* | Every venue that answered: `{venue, amountOut, minOut, priceImpactBps, path, best}`. `venue` is `sdex` or `soroswap`; `aquarius` is off for now (decision O7). `priceImpactBps` compares the rate with the same path's rate for a thousandth of the amount, and is null where unknown, or where the venue answers that size along another path. |
+| `routes[]` *added* | Every venue that answered: `{venue, amountOut, minOut, priceImpactBps, path, best}`. `venue` is `sdex`, `soroswap` or `aquarius`; the first is the best, the one that brings the most. A venue that doesn't answer within 8 s, or offers a route both verifiers would refuse, is left out. `priceImpactBps` compares the rate with the same path's rate for a thousandth of the amount, and is null where unknown, or where the venue answers that size along another path. |
 | `needsEnable` *added* | Asset ids to enable before receiving (the build adds a user-paid `trust` step). |
 | `starterSwap` *added* | `{eligible, reason}`. `reason` when not eligible: `activation` (the network doesn't sponsor), `buy_not_xlm`, `sell_not_registry`, `has_xlm` (spendable ≥ 0.05 XLM), `too_small` (min out < 1 XLM), `used`. |
 
@@ -721,6 +721,7 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 409 `not_enough_balance` | a dispersal's total above the balance of its asset (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
 | 409 `recipient_no_contract` | a dispersal to a C… address with no contract (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 400 `recipient_lost` | a dispersal to the token's own contract or to Disperse itself (`detail.recipients`) | the server's message (the phone blocks it before Review) |
+| 422 `too_few_payouts` | fewer than `limits.disperseMin` payouts (`detail.min`) | the server's message (the phone keeps Review off until the list has 2) |
 | 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
 | 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / Enable %@ first. |
 | 429 `upload_budget` | the daily upload budget | You've uploaded a lot today. Try again tomorrow. |

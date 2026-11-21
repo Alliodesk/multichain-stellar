@@ -480,7 +480,8 @@ export interface Payout {
   amount: Units;
 }
 
-/** POST /v1/disperse/check: up to 500 addresses, each a G… or C… (an M… address is 400 muxed_unsupported). */
+/** POST /v1/disperse/check: up to 100 addresses (`disperseMax`), each a G… or C… (an M… address is 400
+ *  muxed_unsupported). */
 export interface DisperseCheckRequest {
   asset: AssetId;
   recipients: (AccountAddress | ContractAddress)[];
@@ -492,7 +493,8 @@ export interface DisperseCheck {
   recipients: ({ address: AccountAddress | ContractAddress } & Recipient)[];
 }
 
-/** POST /v1/disperse: 1 to 500 payouts of one asset, paid in the order given, 50 to a transaction. */
+/** POST /v1/disperse: 2 to 100 payouts of one asset (`disperseMin`, `disperseMax`; one is 422 too_few_payouts), paid in
+ *  the order given, 50 to a transaction. */
 export interface DisperseRequest {
   asset: AssetId;
   payouts: Payout[];

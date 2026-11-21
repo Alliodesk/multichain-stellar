@@ -17,7 +17,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 | Perps (Perpl) | **Yield** (Blend v2 lending) | Ready | No Stellar perps venue with Perpl's depth. Blend v2 pools are live on testnet (XLM, USDC, wETH, wBTC) |
 | Launchpad | Soroban bonding curve that graduates into Soroswap with locked LP | Ready (our contracts) | Same economics as Monad: 1B supply, 1% fee, 10x launch-to-graduation FDV, anti-snipe schedule |
 | Moments | **None on Stellar** | Removed (2026-11) | **OpenSea does not support Stellar** and no marketplace indexes Soroban NFTs. Moments were built in-app on Stellar first, then taken out of the Stellar side (API, indexer, phone and app): Moments stay on Monad. See §4.3 |
-| (none) | **Disperse**: pay many addresses in one confirmation | Ready (our contract) | One Soroban call pays up to 50 recipients; a longer list (up to 500) goes as one transaction after another, confirmed once. DESIGN-stellar-native.md §3 |
+| (none) | **Disperse**: pay many addresses in one confirmation | Ready (our contract) | One Soroban call pays up to 50 recipients; a longer list (up to 100) goes as one transaction after another, confirmed once. DESIGN-stellar-native.md §3 |
 | Bridge | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
 | Cash in/out | SEP-24 anchors | Ready | testanchor.stellar.org (testnet). MoneyGram needs allowlisting; Africa: Link (NGN), ClickPesa (KES); no GHS rail found |
 
@@ -183,7 +183,7 @@ OpenZeppelin `FungibleToken` with `Base` storage and the burnable extension, met
 - `disperse(from, token, payouts: Vec<Payout{to, amount}>)`: `from` authorizes the call, and the contract moves
   `amount` of `token` from `from` straight to each `to`, in order. It never holds a balance. An empty list or an
   amount of zero or less fails the whole call: all of a batch is paid, or none of it.
-- The server builds one plan step per 50 payouts, what one transaction carries (`POST /v1/disperse`, at most 500
+- The server builds one plan step per 50 payouts, what one transaction carries (`POST /v1/disperse`, 2 to 100
   payouts). Each step is the user's, at the user's own fee within the Disperse class's ceiling, signed and sent as it
   is.
 - The phone confirms the whole list once and signs a step only when its call is the pinned Disperse contract's

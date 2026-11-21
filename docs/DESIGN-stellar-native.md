@@ -123,7 +123,8 @@ Each step's network fee is paid by the user from their own XLM, at the network's
 pinned ceiling. DyorHQ pays an account's setup once and, on mainnet, one starter conversion of USDC into XLM. The user
 never handles fees as a step. Every action shows its review (`StellarConfirmationSheet`, or Claim All's own) with the
 most its network fees can come to, and signs and sends nothing until Confirm; Face ID, the passcode or the passkey is
-asked then, once per action, and a plan of several transactions is approved once. Behind the review, the phone's
+asked then, once per action, and a plan of several transactions is approved once. Claim All sends each claim as its own
+action, so it asks once per claim, and says so before its Confirm. Behind the review, the phone's
 bindings and verifier hold every transaction signed to what the review showed.
 
 | Piece | Rule |
@@ -138,8 +139,7 @@ bindings and verifier hold every transaction signed to what the review showed.
 | No XLM yet | Testnet: the setup's Friendbot claim. Mainnet: the one starter swap, offered by the first-funding card (selling USDC, the registry asset the server makes a starter from; its state asked with a Soroswap swap's fee and the request's IP, as the build asks). The build checks every sponsor limit the send will, the IP's included, so a starter the IP's count refuses is the user's own swap at once. When its route's fee-bump doesn't fit the starter's cap it takes the quote's SDEX route, and the phone binds a starter to the lesser of the two minimums the quote showed. A refusal at the send is the starter's own (`starter_unavailable`, `starter_used`), saying whether the account could pay the fee itself. `LITE_STARTER_SWAP=1` rehearses it on testnet; `local-stack.sh --starter-fallback` lowers its cap so the SDEX fallback is taken |
 | Trustlines | A trustline holds the user's reserve and costs a fee, so a step may enable only an asset the phone's own form implies: the token a swap buys, an Earn withdrawal's asset, the token chosen in Add token; a send enables nothing (`PlanBindings.enabling`, `TxVerifier.enables`, `verify.ts` `enables`, shared vectors). The setup's trustline is DyorHQ's, of the one asset the build pins for it (`PinnedContracts.setupAsset`, the network's USDC, written by gen-pinned.ts). Every trustline a plan adds or changes is at the maximum limit; a lower one, or a removal, is refused. Built steps are checked before anything of the plan signs (`LiteStore.checkBuilt`). Enable binds the asset whose issuer its review shows |
 | What a plan may call | Each call rule applies only to the role it was written for (`CALL_CLASSES`, `FeeClass.callClasses`): a token's `transfer` and `approve` on tokens, `graduate` and `claim_creator_fees` on a launchpad, Blend's `submit` on the pool and only to deposit or withdraw; the executors are never called directly. Each action names the fee classes its steps may be (`PlanBindings.classes`): a classic send's payment or a token send's transfer, a swap's trustline and its venue's call, Earn's trustline (a withdrawal's) and Blend call, a dispersal's batches, a launch's own call, and a restore where it calls a contract; and the classic operations they may hold (`PlanBindings.ops`), since "classic" is one class: a classic send's payment or new account, a swap's trustline and SDEX path payment, a trustline for an Enable, a withdrawal or a trade, the setup's sponsored activation and trustline, none for a deposit. An action whose form receives nothing signs no step that receives. A fee recipient change binds its calls by function and launch (`PlanBindings.calls`): its own change and at most one harvest of the launch's pool. A step of any other class, operation or call is refused before anything signs (`LiteStore.checkBuilt`, `PlanRunner`), and so is a plan that names a step twice (the phone and `plans.ts`). A step held unbuilt needs a kind the phone knows (an exact table, `FeeClass.stepKinds`, as `STEP_KIND_CLASSES`) and never a restore; a step built during the run must be the kind the user reviewed (its class): only DyorHQ's fee-0 starter swap, in a plan the phone bound as a starter, may go out through its SDEX route. A restore, built with the plan, serves the step right after it (never last, never two in a row), which must use every entry it brings back |
-| Approval | One Face ID per action, for every account whatever App Lock says (App Lock governs opening the app): `PlanApproval` signs each step of one plan once and lets the key go at the last signature, with nothing kept between actions (§2.1). A phone with no passcode signs on the user's Confirm, and `approvalAuthenticates` tells the screens to show the review |
-| Confirmation | Shown only when something is unusual: a high price impact, an unverified or look-alike token, an amount above a limit |
+| Approval | One Face ID per action, for every account whatever App Lock says (App Lock governs opening the app): `PlanApproval` signs each step of one plan once and lets the key go at the last signature, with nothing kept between actions (§2.1). A phone with no passcode signs on the user's Confirm alone |
 
 #### Fee ceilings (testnet, measured 2026-11-17; proposed to the owner)
 
@@ -188,8 +188,9 @@ Measured 2026-11-18.
   p99 200. `maxInclusionPerOp` 10,000 (50 × p99). The server bids the network's p90, never capped below it, and
   refuses above the cap; a failed fee read keeps the last bid read, and with none it builds nothing (502
   `rpc_unavailable`). Keepers bid the p90 within the cap.
-- **Totals:** `maxFee` 6,000,000 (above the largest ceiling, a graduation's); `planMaxFee` 12,000,000 (a 100-payout
-  dispersal's two batches at the Disperse ceiling, with room).
+- **Totals:** `maxFee` 6,000,000 (above the largest ceiling, a graduation's); `planMaxFee` 12,000,000, the most one
+  approval may sign across a plan's steps: about ten times a 100-payout dispersal's two batches at the Disperse ceiling
+  (1,180,000).
 - **Mainnet:** to be measured on mainnet before release with the same script (its header has the steps). Its values are
   testnet's, copied; mainnet is on protocol 29 until its protocol-30 vote (2026-11-23), and its surge pricing differs.
 
@@ -320,7 +321,8 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
 - **Review:** the existing confirmation sheet with a recipients list bound to the plan
   (`PlanBindings.Destination.confirmedList`); one confirmation covers every batch; progress shows batch i of n; a
   failed batch stops the run and says which recipients were and weren't paid. Review waits for at least 2 recipients
-  ("Add at least 2 recipients"), and a list holds at most 100.
+  ("Add at least 2 recipients"; with one, as a stopped run can leave, "Add another recipient, or pay this one with
+  Send"), and a list holds at most 100.
 - **A run whose outcome is unknown** (a batch signed, its answer lost): the tab's result says which batches may have
   been paid, and keeps them out of the list, while the app runs. After a relaunch the review knows nothing of it:
   Activity shows what went out.
@@ -349,10 +351,12 @@ Moments were removed in this order, because other features leaned on Moments' fi
 ### 3.7 Swap: the best price across three venues
 
 - **Venues.** A quote (`POST /v1/swap/quote`) asks the Stellar DEX (Horizon's path finding), Soroswap (its router) and
-  Aquarius (its find-path API) at once (`swap.ts` `SWAP_VENUES`). A venue that doesn't answer in time (find-path waits
-  8 s at most) or answers along another path is left out, and so is a route through a token off the allowlist, which
-  both verifiers would refuse: testnet's Aquarius routes XLM → USDC through AQUA and its issuer's USDC and USDT, so for
-  that pair only the Stellar DEX and Soroswap are offered, while USDC → XLM goes through its direct pool.
+  Aquarius (its find-path API) at once (`swap.ts` `SWAP_VENUES`), with each route's price-impact read in the same
+  round. Each venue gets 8 s (`VENUE_WAIT`); one that doesn't answer in time, or answers along another path, is left
+  out. So is a route through a token off the allowlist, which both verifiers would refuse, and an Aquarius chain that
+  doesn't run from the token sold to the token bought, or whose amount isn't a whole number; its path is read from the
+  chain itself. Testnet's Aquarius answers find-path with one chain per pair, often through AQUA and its issuer's USDC
+  and USDT, so for many pairs only the Stellar DEX and Soroswap are offered.
 - **The best, automatically.** The route that brings the most is first and marked best (`pickBest`), whichever venue it
   is. The phone shows only it: what it brings, "via Aquarius" (or Soroswap, or the Stellar DEX) with its path and price
   impact, and the minimum received. There is no venue list and no picker; a requote that finds another venue better
