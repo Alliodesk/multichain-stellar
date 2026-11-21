@@ -81,6 +81,27 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertEqual(StellarFormat.feeEstimate(StellarFeeSummary(setup), stroops: StellarFeeSummary.estimatedTotal(setup, estimates: nil)), StellarFormat.sponsoredFee)
     }
 
+    /// The review chooses between its two fee wordings from the pins this build signs with, never from the session's
+    /// store: a review drawn again with no store (a sign-out under an open sheet) keeps testnet's wording on a testnet
+    /// build, where falling back to mainnet's would promise a fee check that doesn't happen there. The fee row and the
+    /// main footer both read it.
+    func testTheReviewsFeeWordingFollowsTheBuildsPinsEvenWithNoStore() throws {
+        XCTAssertFalse(StellarReviewFees.ceilings(.testnet), "testnet's pins carry no user fee ceilings")
+        let ceilinged = PinnedContracts(network: .mainnet, sponsor: "", launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                        feePolicy: FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, planMaxFee: 12_000_000))
+        XCTAssertTrue(StellarReviewFees.ceilings(ceilinged), "a network with user fee ceilings")
+        XCTAssertEqual(StellarReviewFees.ceilings(), LiteGate.pinned.feePolicy.userCeilings, "this build's own pins")
+        XCTAssertFalse(StellarReviewFees.ceilings(), "this build pins testnet: its review never says the fee is checked")
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarFoundationsTests.swift → Tests → Internal → ios
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains("private var ceilings: Bool { StellarReviewFees.ceilings() }"), "the sheet reads the build's pins")
+        XCTAssertFalse(sheet.contains("feeCeilings"), "never the store's figure, which a review can outlive")
+        XCTAssertFalse(sheet.contains("let ceilings ="), "no figure of the fee section's own")
+        XCTAssertEqual(sheet.components(separatedBy: "if ceilings {").count - 1, 2, "the main footer and the fee row")
+    }
+
     func testDyorHQPaysOnlyWhatThePhoneChecked() throws {
         // The account's setup, sent from the pinned sponsor: checked on the phone, so the sponsored value.
         let summary = StellarFeeSummary(try fees([step("s1", kind: "activate", built: true, intentKind: "activate")], pinned: sponsorPins()))

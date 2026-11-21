@@ -1197,30 +1197,94 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(StellarBoundRows.recipient(PlanBindings(destination: .unchecked), intents: [send]), friend)
     }
 
-    /// The review's "Minimum received" is the least the phone enforces for the asset, whatever the steps' intents claim:
-    /// the bound minimum the quotes footer showed, built or not, or for a plan bound as a starter the lesser starter
-    /// figure a built starter step is held to; for an action that takes any asset at its minimum, that minimum under the
-    /// asset a built step names. A step's own higher figure is never shown: the run doesn't hold every step to it.
+    /// The review's "To" row draws only a G… or C… address whose checksum holds, whole: the only kind a Stellar transaction
+    /// pays and the only kind a form confirms. Anything else a step's intent names (a 0x… hex address, a mistyped key) is
+    /// never drawn as the address the plan pays, and the sheet keeps no other way to draw one.
+    func testTheReviewsToRowShowsOnlyACheckedStellarAddress() throws {
+        let friend = "GDQNY3PBOJOKYZSRMK2S7LHHGWZIUISD4QORETLMXEWXBI7KFZZMKTL3"
+        let hex = "0x52908400098527886E0F7030069857D2E4169EE7"
+        func send(to: String) throws -> Intent {
+            try decode(Intent.self, """
+                {"kind": "payment", "summary": "Send 5 USDC", "spend": {"\(usdcContract)": "50000000"}, "to": "\(to)"}
+                """)
+        }
+        XCTAssertEqual(StellarBoundRows.recipientAddress(PlanBindings(destination: .confirmed(to: friend, memo: nil)), intents: [try send(to: friend)]),
+                       StellarAccountID(friend), "the address typed, checked")
+        XCTAssertEqual(StellarBoundRows.recipient(PlanBindings(destination: .unchecked), intents: [try send(to: hex)]), hex, "what the intent names")
+        XCTAssertNil(StellarBoundRows.recipientAddress(PlanBindings(destination: .unchecked), intents: [try send(to: hex)]), "never drawn as an address")
+        XCTAssertNil(StellarBoundRows.recipientAddress(PlanBindings(destination: .unchecked), intents: [try send(to: String(friend.dropLast()) + "4")]),
+                     "a key whose checksum fails")
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains("if let to = Self.recipientAddress(action.bindings, intents: intents) {"), "the To row reads the checked address")
+        XCTAssertFalse(sheet.contains("Text(verbatim: to)"), "no fallback that draws any other string as the address")
+        XCTAssertFalse(sheet.contains("a bridge's"), "nothing on Stellar pays a bridge's address")
+    }
+
+    /// The review's "Minimum received" is the least the phone enforces for the asset, from the user's form alone, whatever
+    /// the steps' intents claim: the bound minimum the quotes footer showed, built or not, or for a plan bound as a starter
+    /// the lesser starter figure a built starter step is held to. A step's own higher figure is never shown: the run
+    /// doesn't hold every step to it.
     func testTheReviewShowsTheLeastMinimumThePhoneEnforces() throws {
         let me = FakeSwapSource().address
         let trust = try decode(Intent.self, """
             {"kind": "trust", "summary": "Enable EURC", "spend": {}, "trust": ["\(eurcClassic)"], "to": "\(me)"}
             """)
-        let bindings = PlanBindings(minimums: [eurcContract: 891_000_000])
-        XCTAssertEqual(StellarBoundRows.minimums(bindings, intents: [trust]), [eurcContract: 891_000_000], "the swap isn't built yet: its bound minimum")
         let swap = try decode(Intent.self, """
             {"kind": "swap", "summary": "Swap 10 XLM for at least 89.1000005 EURC", "spend": {"\(xlmContract)": "100000000"},
              "receive": {"\(eurcContract)": "891000005"}, "to": "\(me)"}
             """)
-        XCTAssertEqual(StellarBoundRows.minimums(bindings, intents: [trust, swap]), [eurcContract: 891_000_000], "built, still the minimum enforced")
+        let eurc: [String: StellarBoundRows.Name] = [eurcContract: StellarBoundRows.Name(code: "EURC")]
+        let bindings = PlanBindings(minimums: [eurcContract: 891_000_000])
+        XCTAssertEqual(StellarBoundRows.minimums(bindings), [eurcContract: 891_000_000], "the bound minimum, built or not")
+        XCTAssertEqual(StellarBoundRows.minimumRows(bindings, store: nil, named: eurc, intents: [trust], spent: [:]),
+                       [StellarBoundRows.MinimumRow(asset: eurcContract, text: StellarFormat.amount(891_000_000, code: "EURC"))], "the swap isn't built yet")
+        XCTAssertEqual(StellarBoundRows.minimumRows(bindings, store: nil, named: eurc, intents: [trust, swap], spent: [:]).map(\.text),
+                       [StellarFormat.amount(891_000_000, code: "EURC")], "built, still the minimum enforced, never the step's higher figure")
         var starter = bindings
         starter.starterMinimums = [eurcContract: 1]
-        XCTAssertEqual(StellarBoundRows.minimums(starter, intents: [trust, swap]), [eurcContract: 1],
+        XCTAssertEqual(StellarBoundRows.minimums(starter), [eurcContract: 1],
                        "bound as a starter: the starter's lesser figure, which a built starter step is held to")
-        let any = PlanBindings(minimums: [PlanBindings.anyAsset: 5])
-        XCTAssertEqual(StellarBoundRows.minimums(any, intents: [trust]), [:], "a minimum for whatever a step brings names no asset to show")
-        XCTAssertEqual(StellarBoundRows.minimums(any, intents: [trust, swap]), [eurcContract: 5], "under the asset a built step names, the enforced 5")
-        XCTAssertEqual(StellarBoundRows.minimums(.none, intents: [trust]), [:])
+        XCTAssertEqual(StellarBoundRows.minimums(.none), [:])
+        XCTAssertEqual(StellarBoundRows.minimumRows(.none, store: nil, named: eurc, intents: [trust, swap], spent: [:]), [], "a form that binds no minimum shows none")
+    }
+
+    /// A launch's developer buy is bound for whatever the create brings (`PlanBindings.anyAsset`: the coin has no contract
+    /// until it is launched). The run holds what the step receives to the figure, but nothing ties the asset a step's
+    /// intent keys it by to the call, so the review's "Minimum" names the coin the form launches (Create's ticker), or
+    /// shows the figure alone: never the asset an intent names, even a listed one, nor that asset's figure. It comes from
+    /// the form, so it shows before any step is built as well as after.
+    func testAMinimumForWhateverACreateBringsNamesTheFormsCoinNeverAnIntentsAsset() throws {
+        let me = FakeSwapSource().address
+        // A create whose intent keys its developer buy's minimum by USDC's contract, at a higher figure than the form's.
+        let create = try decode(Intent.self, """
+            {"kind": "launch_create", "summary": "Launch ECAT", "spend": {"\(xlmContract)": "1000000000"},
+             "receive": {"\(usdcContract)": "5000000000"}, "to": "\(me)", "display": {"token": "\(usdcContract)", "symbol": "USDC"}}
+            """)
+        let any = PlanBindings(minimums: [PlanBindings.anyAsset: 4_000_000_000])
+        XCTAssertEqual(StellarBoundRows.minimums(any), [PlanBindings.anyAsset: 4_000_000_000], "the form's figure, under no asset a step names")
+        let launched = StellarCreateLaunchView.reviewNames(ticker: "ECAT")
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: launched, intents: [], spent: [:]),
+                       [StellarBoundRows.MinimumRow(asset: PlanBindings.anyAsset, text: StellarFormat.amount(4_000_000_000, code: "ECAT"))],
+                       "shown whenever the form binds it, before any step is built")
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: launched, intents: [create], spent: [:]),
+                       [StellarBoundRows.MinimumRow(asset: PlanBindings.anyAsset, text: StellarFormat.amount(4_000_000_000, code: "ECAT"))],
+                       "the coin Create launches, by its ticker")
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: [:], intents: [create], spent: [:]).map(\.text),
+                       [StellarFormat.units(4_000_000_000)], "no coin named: the figure alone")
+        // Even where the screen names the asset the intent keys it by, the row never takes that name.
+        let usdc: [String: StellarBoundRows.Name] = [usdcContract: StellarBoundRows.Name(code: "USDC")]
+        let texts = StellarBoundRows.minimumRows(any, store: nil, named: usdc, intents: [create], spent: [:]).map(\.text)
+        XCTAssertEqual(texts, [StellarFormat.units(4_000_000_000)])
+        XCTAssertFalse(texts.contains { $0.contains("USDC") })
+
+        // Create's review hands the sheet the coin it launches.
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let screen = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Launch/StellarCreateLaunchView.swift"), encoding: .utf8)
+        XCTAssertTrue(screen.contains("named: Self.reviewNames(ticker: ticker)"), "the review names the developer buy's minimum by the ticker")
     }
 
     /// Monad's review rows in Monad's order (§8.6.1, SwapView.swift's SwapConfirmation): You pay, You receive, Minimum
