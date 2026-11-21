@@ -41,11 +41,11 @@ public enum LanguageChoice: Hashable, Sendable {
 /// The app's language, decided from what iOS keeps for it. The one stored truth is iOS's own per-app language: the
 /// `AppleLanguages` array in the app's own defaults domain, which Settings › Apps › DyorHQ › Language also shows and
 /// edits, so the app and iOS Settings never disagree. A one-time marker, `language.initialized`, records that the
-/// language was decided once for this install. Since O16 it no longer changes what a launch resolves (a first launch
+/// language was decided once for this install. It no longer changes what a launch resolves (a first launch
 /// and a later one read the key the same way); it is kept so that a first launch is recognised.
 ///
-/// A new install starts in the language iOS started it in (owner decision O16, 2026-11-17, which replaced decision 16's
-/// English first). iOS picks the process's language before any app code runs, and the app's own text has to agree with
+/// A new install starts in the language iOS started it in (since 2026-11-17; before, a new install started in
+/// English). iOS picks the process's language before any app code runs, and the app's own text has to agree with
 /// it: a saved English on a Spanish iPhone left VoiceOver's labels and every sheet iOS draws in Spanish for the whole
 /// first session. So a launch with no marker — a new install, the first launch after the update, or the first after
 /// Delete Account erased the app's defaults — takes a language already saved in the key (iOS Settings › Apps › DyorHQ ›

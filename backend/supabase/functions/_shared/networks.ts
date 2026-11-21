@@ -503,7 +503,7 @@ export const V2_ROLES = ["launchpadV2", "lpLocker", "execSoroswap", "execAquariu
  *  are there once its deployment exists (§20.1): its singletons, execAquarius only where the deployment has it, and
  *  Disperse once the deployment has one. The
  *  launch tokens v2 creates at runtime are proven by WASM hash instead. testnet-qa's qa-exec-fail is never here, and
- *  neither is the treasury: no user transaction pays it (findings F4, A15e; decision O6). */
+ *  neither is the treasury: no user transaction pays it. */
 export function contractAllowlist(net: NetworkConfig): Record<string, string[]> {
   const c = net.contracts;
   const tokens = net.assets.map((a) => a.contract);

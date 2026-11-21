@@ -220,7 +220,7 @@ Full addresses live in `backend/supabase/functions/_shared/networks.ts`, the sin
 |---|---|
 | Launchpad | `CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I` |
 | Moments (retired: nothing calls it) | `CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR` |
-| Disperse | testnet-qa only so far (its deployment file names it); the canonical testnet has none yet, so its routes answer `not_deployed` and the app shows the tab as not available |
+| Disperse | `CCCAZGM7QF64LMQFDMRQRVWFIYE4HALQONMS7MX72SA6CNS4YPSCWSXG` |
 | Launch-token WASM | `c7916839…c84a2c` |
 
 ### 4.5 Who pays rent

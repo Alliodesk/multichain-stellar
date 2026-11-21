@@ -254,8 +254,9 @@ targets:
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$plist" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$plist"
       # The Stellar release gate's second half on every archive: the Info.plist that ships has no App Transport Security
-      # exception, the hosted LITE_API_URL and no testnet-qa LitePinned. After the plist step (its input) and the Debug
-      # script above. Install (archive) builds only; no network; it reads the script and the plist, both declared.
+      # exception, the hosted LITE_API_URL, no testnet-qa LitePinned, and every sign-in door's setting (Privy's app and
+      # client, SocialLoginsEnabled, PasskeysEnabled), so no door goes missing. After the plist step (its input) and the
+      # Debug script above. Install (archive) builds only; no network; it reads the script and the plist, both declared.
       - name: Stellar Release Gate (Info.plist)
         runOnlyWhenInstalling: true
         basedOnDependencyAnalysis: false

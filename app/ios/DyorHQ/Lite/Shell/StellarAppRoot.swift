@@ -6,39 +6,67 @@ import DyorLite
 import SwiftUI
 import UIKit
 
-/// The app: a launch screen while the session is read, onboarding while nobody is signed in or the account isn't set
-/// up on this iPhone (and until its onboarding is finished), then the Stellar tabs with the covers above them. The
-/// account's Stellar session is made once per account (`StellarSessions`) and handed to onboarding and the tabs alike.
+/// The app: onboarding (its launch wordmark while the session is read, then Landing, then the account's steps until the
+/// user enters the app), the Stellar tabs with the covers above them, the screen for an account this iPhone can't use
+/// yet, or the screens a deletion ends on. The account's Stellar session is made once per account (`StellarSessions`)
+/// and handed to onboarding and the tabs alike. Which screen shows is derived once per render (`resolve()`) and every
+/// change of it settles with `Motion.settle`.
 struct StellarAppRoot: View {
     @Environment(Session.self) private var session
     @Environment(AppEnvironment.self) private var env
     @Environment(AppSettings.self) private var settings
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sessions = StellarSessions()
     @State private var onboarding = StellarOnboardingModel()
+    /// The kind of screen on, one render behind `resolve()`: the render that brings a screen in still sees the one it
+    /// replaces, so the new screen can enter from the side that reads right.
+    @State private var shownKind: RootScreen.Kind = .onboarding
 
     var body: some View {
-        Group {
-            switch session.state {
-            case .loading:
-                StellarLaunchView()
-            case .signedOut:
+        let resolved = resolve()
+        ZStack {
+            OnboardingColor.canvas.ignoresSafeArea()
+            switch resolved.screen {
+            case .onboarding(let launching):
+                // One branch for launch, Landing and the steps alike, so onboarding keeps its identity (and its stage,
+                // its hand-off and the traveller's flight) through loading, signed out and signed in.
+                StellarOnboardingView(model: onboarding, lite: resolved.lite, launching: launching)
+                    .transition(onboardingTransition)
+                    .zIndex(Self.screenLayer)
+                    .onAppear { router.keepStellar(nil) }
+            case .shell:
+                if let lite = resolved.lite {
+                    StellarShellView(lite: lite)
+                        .transition(shellTransition)
+                        .zIndex(Self.screenLayer)
+                }
+            case .blocked(let blocked):
+                StellarBlockedView(blocked: blocked)
+                    .transition(.onboardingEnter(fromLeading: false, reduceMotion: reduceMotion))
+                    .zIndex(Self.screenLayer)
+            case .accountDeleted:
                 // A passkey account just deleted: what's left to do about the passkey, then onboarding (RootView's rule).
+                // The deletion screens keep the system's grouped background: they draw their List inside a
+                // NavigationStack of their own, through which the canvas never shows (hiding the List's background
+                // would only leave its rows on a plain white or black page).
                 if let done = session.passkeyDeletion {
                     AccountDeletedView(done: done) { session.passkeyDeletion = nil }
-                } else if let notice = session.deletionNotice {
-                    DeletionNoticeView(message: notice) { session.deletionNotice = nil }
-                } else {
-                    StellarOnboardingView(model: onboarding, lite: nil)
                         .transition(.opacity)
+                        .zIndex(Self.screenLayer)
                 }
-            case .signedIn(let account):
-                signedIn(account)
+            case .deletionNotice:
+                if let notice = session.deletionNotice {
+                    DeletionNoticeView(message: notice) { session.deletionNotice = nil }
+                        .transition(.opacity)
+                        .zIndex(Self.screenLayer)
+                }
+            case .nothing:
+                EmptyView()
             }
         }
-        .animation(.default, value: session.state)
-        .animation(.default, value: onboarding.holding)
+        .animation(Motion.settle(reduceMotion: reduceMotion), value: resolved.screen)
         .overlay(alignment: .bottom) { linkNotice }
         .animation(.default, value: router.linkNotice)
         // A tapped banner's screen opens once the app may navigate: the account it names signed in, its Stellar screens
@@ -52,6 +80,18 @@ struct StellarAppRoot: View {
         // except behind the owner's own prompts (a passkey sheet, App Lock's Face ID).
         .onChange(of: privacyCovered, initial: true) { _, covered in PrivacyShield.update(covered: covered) }
         .task { session.start(); settings.appearance.apply() }
+        .onChange(of: resolved.screen.kind, initial: true) { _, kind in
+            shownKind = kind
+            guard kind != .onboarding else { return }
+            // Onboarding has left the screen, for the account's app (where the Signed in card has nothing left to say)
+            // or for any other screen, the Blocked screen after a sign-in included: whatever Import was given goes once
+            // onboarding has gone. Unstructured and never cancelled, so the wipe always happens.
+            if kind == .shell { onboarding.enteredShell() }
+            Task {
+                _ = await OnboardingTiming.pause(OnboardingTiming.screenSettled)
+                onboarding.wipeImportBuffers(becauseBackground: false)
+            }
+        }
         .onChange(of: session.address) { _, address in
             // Another account, or nobody: the session kept for the last one goes, what it had open goes with it (Profile,
             // from which it signed out, never opens over the next account), and onboarding starts over.
@@ -70,6 +110,8 @@ struct StellarAppRoot: View {
                 session.mera.endWhenIdle()
                 StellarPasskeyHandoff.shared.drop()
                 sessions.current?.session.appDidEnterBackground()
+                // What Import was given never outlives the app leaving the foreground.
+                onboarding.wipeImportBuffers(becauseBackground: true)
             case .active:
                 session.mera.enteredForeground()
                 settings.appearance.apply()
@@ -79,21 +121,88 @@ struct StellarAppRoot: View {
         }
     }
 
-    @ViewBuilder
-    private func signedIn(_ account: Session.Account) -> some View {
-        if let lite = sessions.session(for: account, app: session, settings: settings) {
-            if onboarding.shows(for: account) {
-                StellarOnboardingView(model: onboarding, lite: lite)
-                    .transition(.opacity)
-                    .onAppear { router.keepStellar(nil) }
-            } else {
-                StellarShellView(lite: lite)
-                    .transition(.opacity)
+    /// What the root shows. Equatable, so a change of it is what animates: Privy refreshing the signed-in account in
+    /// place changes nothing here and moves nothing.
+    private enum RootScreen: Equatable {
+        /// Onboarding: launching while the session is read, then Landing or the account's steps.
+        case onboarding(launching: Bool)
+        /// The account's Stellar tabs.
+        case shell(Address)
+        /// An account this iPhone can't use yet.
+        case blocked(StellarSessions.Blocked)
+        /// A passkey account just deleted (`Session.passkeyDeletion`).
+        case accountDeleted
+        /// A deletion that left something to do (`Session.deletionNotice`).
+        case deletionNotice
+        /// Signed in, with no session and no reason it is blocked: the canvas.
+        case nothing
+
+        enum Kind: Equatable {
+            case onboarding, shell, blocked, deletion, nothing
+        }
+
+        var kind: Kind {
+            switch self {
+            case .onboarding: .onboarding
+            case .shell: .shell
+            case .blocked: .blocked
+            case .accountDeleted, .deletionNotice: .deletion
+            case .nothing: .nothing
             }
-        } else if let blocked = StellarSessions.blocked(account) {
-            StellarBlockedView(blocked: blocked)
         }
     }
+
+    /// The screen to show, and the account's Stellar session for onboarding and the tabs. Read once per render. While
+    /// the session is read: onboarding's launch. Signed out: a deletion's screen first (RootView's rule), else
+    /// onboarding. Signed in: onboarding until the account is set up on this iPhone and the user has entered the app,
+    /// then its tabs; the Blocked screen when this build can't use the account.
+    private func resolve() -> (screen: RootScreen, lite: LiteSession?) {
+        switch session.state {
+        case .loading:
+            return (.onboarding(launching: true), nil)
+        case .signedOut:
+            if session.passkeyDeletion != nil { return (.accountDeleted, nil) }
+            if session.deletionNotice != nil { return (.deletionNotice, nil) }
+            return (.onboarding(launching: false), nil)
+        case .signedIn(let account):
+            if let lite = sessions.session(for: account, app: session, settings: settings) {
+                let shell = Self.showsShell(for: account, session: lite, onboarding: onboarding, shellShown: shownKind == .shell)
+                return (shell ? .shell(account.address) : .onboarding(launching: false), lite)
+            }
+            if let blocked = StellarSessions.blocked(account) { return (.blocked(blocked), nil) }
+            return (.nothing, nil)
+        }
+    }
+
+    /// Whether the signed-in `account`, whose Stellar session is `lite`, gets its tabs rather than onboarding: once it
+    /// is set up on this iPhone and the user has entered the app. While the app's sign-out has taken the session
+    /// (`StellarLiveSession.holds`), the screen on stays (`shellShown`): that sign-out erases the account's setup before
+    /// the account is signed out, and onboarding coming back in between would start a setup on the signed-out session.
+    static func showsShell(for account: Session.Account, session lite: AnyObject, onboarding: StellarOnboardingModel,
+                           shellShown: Bool) -> Bool {
+        guard StellarLiveSession.holds(lite) else { return shellShown }
+        return !onboarding.shows(for: account)
+    }
+
+    /// Onboarding comes on from leading after the Blocked screen's Sign out, as going back; otherwise it fades in.
+    private var onboardingTransition: AnyTransition {
+        shownKind == .blocked ? .onboardingEnter(fromLeading: true, reduceMotion: reduceMotion) : .opacity
+    }
+
+    /// The tabs fade in, settling in from just under full size when the user entered from Ready (not with Reduce
+    /// Motion); from the launch screen they only fade. They always leave with a fade.
+    private var shellTransition: AnyTransition {
+        let insertion: AnyTransition = onboarding.entered && !reduceMotion
+            ? .opacity.combined(with: .scale(scale: Self.enteredScale)) : .opacity
+        return .asymmetric(insertion: insertion, removal: .opacity)
+    }
+
+    /// The tabs' scale as they begin to come on from Ready.
+    private static let enteredScale: CGFloat = 0.98
+
+    /// Every screen is drawn above the canvas. A view leaving a ZStack without a set order drops to the back, behind
+    /// the canvas, and its exit (Ready's fade, the Blocked screen sliding away) would never be seen.
+    private static let screenLayer: Double = 1
 
     /// Everything the banner gate decides on, as one value to observe.
     private struct BannerGateInput: Hashable {
@@ -199,53 +308,6 @@ struct StellarShellView: View {
             .environment(\.stellarActions, actions)
             .tint(.brand)
         StellarPresenter.present(UIHostingController(rootView: receive))
-    }
-}
-
-/// What shows while the session is read at launch: the wordmark on the canvas, as the launch screen draws it.
-struct StellarLaunchView: View {
-    var body: some View {
-        Image(.wordmark)
-            .renderingMode(.template).resizable().scaledToFit()
-            .foregroundStyle(.primary)
-            .frame(maxWidth: 200)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemBackground))
-            .accessibilityLabel(Text(verbatim: SupportLinks.name))
-    }
-}
-
-/// An account this build can't use yet, and why, with the way out: signing in again or importing again derives its
-/// Stellar key on this iPhone.
-struct StellarBlockedView: View {
-    let blocked: StellarSessions.Blocked
-    @Environment(Session.self) private var session
-    @State private var signingOut = false
-
-    var body: some View {
-        VStack(spacing: Space.group) {
-            Spacer()
-            Image(systemName: "key.horizontal").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
-            Text(message).font(.body).multilineTextAlignment(.center).padding(.horizontal, Space.gutter)
-            Spacer()
-            PrimaryButton(title: Text("Sign out", tableName: "StellarOnboarding", comment: "A button: signs the account out of DyorHQ on this iPhone"), isBusy: signingOut) {
-                signingOut = true
-                Task { await session.signOut(); signingOut = false }
-            }
-            .padding(.horizontal, Space.gutter)
-            .padding(.bottom, Space.base)
-        }
-    }
-
-    private var message: String {
-        switch blocked {
-        case .signInAgain:
-            liteTr(LocalizedStringResource("Sign out, then sign in again with your email and password to use this account on Stellar.", table: "StellarOnboarding", comment: "An account that signed in with email and password before this version: signing in again creates its Stellar key on this iPhone. Stellar is a network's name, never translated"))
-        case .importAgain:
-            liteTr(LocalizedStringResource("Sign out, then import your recovery phrase again to use this wallet on Stellar.", table: "StellarOnboarding", comment: "A wallet imported before this version: importing its recovery phrase again creates its Stellar key on this iPhone. Stellar is a network's name, never translated"))
-        case .notConfigured:
-            liteTr(LocalizedStringResource("This build isn't set up for Stellar.", table: "StellarOnboarding", comment: "A developer build without the address of DyorHQ's Stellar service. Stellar is a network's name, never translated"))
-        }
     }
 }
 

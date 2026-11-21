@@ -50,7 +50,7 @@ extension DyorHQLiteKeys {
 
     /// "Not available for Google sign-in yet.": what a Privy account reads when its sign-in can't have a Stellar wallet
     /// (no embedded wallet id at Privy to compare with, or no identity token from the Privy app).
-    private static func notForThisSignIn(_ method: Session.Method) -> LiteSession.Failure {
+    static func notForThisSignIn(_ method: Session.Method) -> LiteSession.Failure {
         .server(liteTr(LocalizedStringResource("Not available for \(method.nameInSentence) sign-in yet.", table: "Lite", comment: "When this account can't use Stellar: %@ is the sign-in method as written in a sentence (Apple, Google, email, passkey (Privy))")))
     }
 

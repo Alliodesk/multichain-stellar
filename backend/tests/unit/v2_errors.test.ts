@@ -394,7 +394,7 @@ Deno.test("execAquarius is a role only where the deployment has the Aquarius ven
   assertStringIncludes(renderPins(withDeploymentV2(TESTNET, v2), "testnet", SPONSOR), `"execAquarius": ["${C(10)}"],`);
 });
 
-Deno.test("testnet-qa's qa-exec-fail is parsed for the indexer and the e2e, never pinned (finding F4)", () => {
+Deno.test("testnet-qa's qa-exec-fail is parsed for the indexer and the e2e, never pinned", () => {
   const v2 = parseDeploymentV2("testnet-qa-v2", record("testnet-qa"));
   assertEquals(v2.qa, { qaExecFail: C(6) });
   assertEquals(v2.qaAsset, { code: "DYORQA", issuer: G(7), sac: C(9) });

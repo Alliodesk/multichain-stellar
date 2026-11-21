@@ -34,7 +34,7 @@ struct StellarMark: View {
 /// look of `UnverifiedBadge`: the attention colour on a 14% capsule of it.
 struct TestnetBadge: View {
     var body: some View {
-        Text("Testnet", tableName: "Lite", comment: "[tight] A badge after the name Stellar: Stellar's test network, where balances have no value. One short word if possible")
+        Self.name
             .font(.caption2.weight(.semibold))
             // One line at its own width, never wrapped or hyphenated ("Test-/net"): where it doesn't fit, the chip moves
             // it below the name instead.
@@ -45,6 +45,14 @@ struct TestnetBadge: View {
             .background(Color.attention.opacity(0.14), in: Capsule())
             .accessibilityLabel(Text(verbatim: Self.spoken))
     }
+
+    /// The badge's word, as a catalog key: the one literal, for the badge here and onboarding's own badge alike.
+    static var resource: LocalizedStringResource {
+        LocalizedStringResource("Testnet", table: "Lite", comment: "[tight] A badge after the name Stellar: Stellar's test network, where balances have no value. One short word if possible")
+    }
+
+    /// The badge's word in the app's language.
+    static var name: Text { Text(verbatim: liteTr(resource)) }
 
     /// What VoiceOver says for the badge, and after a test network's name wherever the badge follows it.
     static var spoken: String {

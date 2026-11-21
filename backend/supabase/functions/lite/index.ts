@@ -116,7 +116,7 @@ export async function isLaunchV2Request(
   return typeof b.token === "string" && (await generationOf(b.token)) === 2;
 }
 
-/** The last graduation failure the indexer recorded for a stuck v2 launch (V10), which the status read names as
+/** The last graduation failure the indexer recorded for a stuck v2 launch, which the status read names as
  *  recorded. Null when there is none, and when the database can't say: the read then
  *  simulates the failure instead. */
 async function recordedFailure(read: () => Promise<Record<string, unknown>[]>): Promise<{ origin: number; code: number } | null> {

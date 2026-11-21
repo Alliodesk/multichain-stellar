@@ -40,7 +40,7 @@ final class DisperseRunnerTests: XCTestCase {
         func add(_ event: PlanRunner.Event) { lock.withLock { list.append(event) } }
     }
 
-    // MARK: - What a run reports (findings 2, 3, 6)
+    // MARK: - What a run reports
 
     /// Each signed step says how many of the list's recipients it was checked to pay, before it is sent: what the result
     /// splits the list by, whatever size the server cut the batches to.

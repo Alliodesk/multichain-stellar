@@ -1,4 +1,4 @@
-// fees (docs/DESIGN-stellar-parity.md §1.1 decision 7, §4.5, §6.3, §6.4, §12.6): GET /v1/fees is public; Max sends the
+// fees (docs/DESIGN-stellar-parity.md §1.1, §4.5, §6.3, §6.4, §12.6): GET /v1/fees is public; Max sends the
 // account's XLM to an address that doesn't exist yet, keeping back what the server counts for it (the payment's ceiling,
 // as LiteStore.maxAmount keeps it), and the user pays the fee; a swap is then refused before signing for its network fee (409
 // not_enough_xlm_for_fee). Friendbot's test XLM is one claim per address, ever: the first task's claim (auth) was the

@@ -251,7 +251,7 @@ final class StellarDisperseTests: XCTestCase {
         XCTAssertNil(progress.row("s4"), "never started")
     }
 
-    // MARK: - The asset on screen (findings 1 and 4)
+    // MARK: - The asset on screen
 
     /// Fails before the fix: a holdings row's code and decimals were the server's, so a row naming EURC "USDC" at 9
     /// decimals had "1 each" signed as 100 USDC each while the review said USDC. A classic asset is named and read by its
@@ -291,7 +291,7 @@ final class StellarDisperseTests: XCTestCase {
         XCTAssertTrue(disperse.contains("spending: review.asset.spend)"))
     }
 
-    // MARK: - Exact amounts, lost recipients, XLM by default (findings 7, 8, 10)
+    // MARK: - Exact amounts, lost recipients, XLM by default
 
     /// Fails before the fix: the review's list of recipients rounded each amount (2 decimals from 1,000 up, through a
     /// Double), so what a recipient is paid wasn't what the review showed.

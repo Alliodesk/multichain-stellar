@@ -4,16 +4,11 @@
 model of `DESIGN-stellar-parity.md` §4 where they disagree; the rest of the parity design (plans, verifier, screens)
 stands.
 
-**Owner direction (2026-11-15).** From the next build DyorHQ is a Stellar app: no Monad build, no network switch.
-The work has two parts, built on separate branches and merged when both are done:
+DyorHQ is a Stellar app: there is no Monad build and no network switch. The design has two parts:
 
-- **Part A:** the Stellar account and wallet layer, onboarding and the fee model (§2.4).
-- **Part B:** every Moments feature goes; Disperse (pay many addresses in one transaction through a contract)
+- **Part A (§1, §2):** the Stellar account and wallet layer, onboarding and the fee model (§2.4).
+- **Part B (§3):** every Moments feature goes; Disperse (pay many addresses in one transaction through a contract)
   takes its place.
-
-**Bases.** `S` is this repository; `A` is `S/app/ios`. Both parts start from `integrate/v2` at `29e008a6` (the
-internal build 33). Branches: `integrate/native` (this document, shared fixes, the merge), `native/account-layer`
-(Part A), `native/disperse` (Part B).
 
 **Facts this design rests on** were read on 2026-11-15 from the Stellar and Privy docs and from the live networks:
 
@@ -49,13 +44,13 @@ new phone.
 | New dependencies | None | A relayer service, an indexer to find a wallet from a passkey on a new phone, the Soneso SDK | None now |
 | Recovery | Passkey sync (iCloud Keychain); Apple or Google account; a 24-word export | A second signer added in advance; a lost sole passkey loses the wallet | As 1, improving with 2 |
 | What it unlocks beyond onboarding | Nothing new | Spending limits, session keys, several passkeys, on-chain recovery rules | Those, once added |
-| Risk to the next build | Low | High: it replaces the reviewed signing path | Low |
+| Risk | Low | High: it replaces the reviewed signing path | Low |
 
-**Recommendation: option 3.** Ship the sponsored classic account in the next build, and keep the door open for the
-smart account as a later feature:
+**The app uses option 3:** the sponsored classic account, with the door kept open for the smart account as a later
+feature:
 
-- It delivers what the direction asks for now: one-tap onboarding and an account set up at no cost to the user. Both
-  are protocol features of classic accounts.
+- It delivers what the app needs now: one-tap onboarding and an account set up at no cost to the user. Both are
+  protocol features of classic accounts.
 - It keeps the security model that has been reviewed: the server builds, the phone decodes and checks every
   transaction against what the user confirmed, and the phone signs.
 - The smart-account stack is real (OpenZeppelin's account is audited at v0.8.0 and Soneso ships a native Swift
@@ -64,7 +59,7 @@ smart account as a later feature:
 - The upgrade path is on chain: an OpenZeppelin smart account accepts a G-address as a signer next to passkeys. A
   user who wants spending limits or a second device later deploys one controlled by the key they already have.
 
-Option 2 stays the right destination for accounts that want rules on chain. §6 lists what it needs.
+Option 2 stays the right destination for accounts that want rules on chain. §5 lists what it needs.
 
 ---
 
@@ -87,7 +82,7 @@ Three doors on the first screen, one line under them for everything else:
   the ceremony, the salts, the phrase derivation and the reveal screen stay. The key provider signs a whole plan
   from one ceremony instead of one per signature.
 - **Privy rules.** The phone checks the wallet is the user's own before the first signature, as today. New accounts
-  through Privy are Apple and Google. The dashboard changes are in §2.7.
+  through Privy are Apple and Google.
 - **Email and password** is no longer offered to new users. An existing account still signs in from More options.
 
 ### 2.2 The account root
@@ -97,10 +92,10 @@ Today every Stellar key is filed under the account's Monad address (`StellarKeyc
 Stellar address.
 
 - `Session.Account` gains `stellar: StellarAccountID` and the UI reads only that. The Monad address stays inside
-  `Session` as the internal id of an existing sign-in for this build, so no key is re-derived or moved in the build
-  that also changes onboarding. It is never shown, and no Monad endpoint is called.
-- The next build removes it: storage is re-filed under the G-address (a one-time read of the old entry, then a write
-  of the new one), and DyorKit's Monad services are deleted with their tests.
+  `Session` as the internal id of an existing sign-in, so no key is re-derived or moved while onboarding changes. It
+  is never shown, and no Monad endpoint is called.
+- Removing it re-files storage under the G-address (a one-time read of the old entry, then a write of the new one)
+  and deletes DyorKit's Monad services with their tests.
 - Watch-only takes a G-address.
 
 ### 2.3 Account setup: sponsored, one signature
@@ -122,10 +117,10 @@ XLM (Friendbot through `/v1/account/faucet`), so there is something to use.
 An account that already exists gets its setup trustline the same way (a sandwich around `ChangeTrust`, reason
 `setup`). A trustline the user adds later is theirs: its fee and its 0.5 XLM reserve (§2.4).
 
-### 2.4 Fees: the user pays the normal fee, under a ceiling
+### 2.4 Fees: the user pays the normal fee (under a ceiling on mainnet)
 
-**Owner direction (2026-11-17).** No per-transaction sponsorship and no daily fee allowance. Each step's network fee
-is paid by the user from their own XLM, at the network's normal level and never above a pinned ceiling. DyorHQ pays
+No per-transaction sponsorship and no daily fee allowance. Each step's network fee is paid by the user from
+their own XLM, at the network's normal level (on mainnet, never above a pinned ceiling). DyorHQ pays
 an account's setup once and, on mainnet, one starter conversion of USDC into XLM. The user never handles fees as a
 step: an action is one tap, and a plan of one or two transactions is approved once.
 
@@ -212,12 +207,12 @@ Measured 2026-11-18.
 - **Sponsor key.** A function secret on testnet, as now. Mainnet reopens it (a signing service with its own
   limits); out of scope here.
 - **Abuse on mainnet.** The setup and the starter are once per address, so farming them means many addresses. A
-  device-level limit (App Attest: no identity, no KYC) is designed in §6, not built now.
+  device-level limit (App Attest: no identity, no KYC) is designed in §5, not built now.
 
 ### 2.5 Onboarding
 
-The references the owner gave say: one decision per screen, a first task inside onboarding, a bottom button that
-never moves, entrances that assemble rather than appear, and spacing that separates groups clearly.
+Onboarding follows a few rules: one decision per screen, a first task inside onboarding, a bottom button that never
+moves, entrances that assemble rather than appear, and spacing that separates groups clearly.
 
 | Screen | What it shows | Motion |
 |---|---|---|
@@ -241,8 +236,8 @@ Rules for every new screen:
 ### 2.6 The Stellar-only shell
 
 - One project: the Stellar packages join `project.yml`; `Internal/generate.py`, `check-build23.py`,
-  `check-copies.py` and the `#if STELLAR_LITE` rule retire (the flag is defined for everyone this build; the
-  conditionals are deleted with the Monad code next build).
+  `check-copies.py` and the `#if STELLAR_LITE` rule retire (the flag is defined for every build; the conditionals go
+  when the Monad code does).
 - `RootView` shows onboarding or `StellarRootView`. `NetworkRoot`, the network chip and sheet, `AppNetwork` and the
   remote `stellarLite` flag go.
 - Monad screens (`Perps`, `Bridge`, `Swap`, `Trade`, `Launchpad`, `Moments`, Monad `Home`) leave the target;
@@ -252,29 +247,6 @@ Rules for every new screen:
   are off.
 - **Leaving Monad.** An account that has a Monad wallet keeps one row in Profile, "Monad wallet", showing the
   address and the export of its phrase or key, so nobody loses access to funds by updating.
-
-### 2.7 Privy dashboard (owner)
-
-| Setting | Value |
-|---|---|
-| Wallets → Advanced | TEE execution enabled (already required for Stellar) |
-| Automatic wallet creation | Off; the app creates the wallets it needs |
-| Authentication → Advanced | "Return user data in an identity token" on: it is how the phone lists a user's Stellar wallets |
-| App client | Bundle id in Allowed app identifiers; the app's URL scheme; Apple client id = the bundle id |
-| Login methods | Apple, Google on. Passkey login in Privy stays off (the app's own passkey accounts don't use it) |
-| Fee sponsorship | Remove Monad from the sponsored chains |
-
-### 2.8 Part A work packages
-
-| Id | Package | Done when |
-|---|---|---|
-| P0 | `@stellar/stellar-sdk` 16.4.1 in the backend (base branch) | Unit tests pass; `getLatestLedger` reads testnet |
-| A1 | Backend fee model (§2.4): `payerOf`, `submitStep`, migration 16 without the `fee` kind, the starter swap, sponsored activation on testnet | Unit and SQL tests; a local-stack journey: set up, claim, swap, send |
-| A2 | StellarKit and DyorLite: `PlanFees` and `TxVerifier` payer rules, vectors regenerated on both sides, Max with a fee buffer, one approval per plan | `swift test` (StellarKit), DyorLite tests, shared vectors equal |
-| A3 | Account root: `Session.Account.stellar`, key providers per method without the network gate, passkey provider signs a plan from one ceremony | Internal tests; sign-in, relaunch and sign-out on the simulator for passkey, phrase and Privy |
-| A4 | Stellar-only shell (§2.6) | One project builds; no Monad screen reachable; no request to a Monad endpoint in a session's log |
-| A5 | Onboarding (§2.5) with `Motion.swift` and the spacing scale | Simulator walkthrough in light and dark, Reduce Motion, the five languages |
-| A6 | "Monad wallet" exit row | An account from build 23 can show and export its key |
 
 ---
 
@@ -358,9 +330,9 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
 
 ### 3.6 Removing Moments
 
-Order matters because other features lean on Moments' files:
+Moments were removed in this order, because other features leaned on Moments' files:
 
-1. Move `POST /v1/media/upload-url` and the local-media routes out of `lite/routes/moments.ts` (Launch uses them).
+1. `POST /v1/media/upload-url` and the local-media routes moved out of `lite/routes/moments.ts` (Launch uses them).
 2. Backend: the Moments routes, `_shared/moments*.ts`, `moment_coins.ts`, the indexer's Moments handlers and keeper
    jobs, their step kinds, fees, verifier rules, error text, holdings/portfolio/activity/search branches, tests and
    fixtures. Tables stay (a migration that drops data is not needed for a testnet that resets); the v1 and v2
@@ -369,43 +341,19 @@ Order matters because other features lean on Moments' files:
    `PlanBindings`, `RuntimeProvenance`, pins and titles; vectors regenerated.
 4. App: `Lite/Moments/`, the artwork and badge views, both string tables, the tab, routing (`stellar:moment/…`),
    Home, Portfolio, Search, Activity and Token rows, the share-link handler; the Monad `Moments/` folder leaves with
-   the rest of Monad in Part A.
+   the rest of Monad (§2.6).
 5. Docs: `API-lite.md`, `ARCHITECTURE.md`.
-
-### 3.7 Part B work packages
-
-| Id | Package | Done when |
-|---|---|---|
-| B1 | Contract | Done: 17 unit tests, 3 against the built WASM, the other 13 hashes unchanged |
-| B2 | Backend: check, plan, builder, verifier rule, pins, activity, fees, vectors | Unit tests and fixtures; a testnet-qa run that pays 3, 50 and 120 recipients |
-| B3 | StellarKit and DyorLite: verifier rule, `confirmedList`, API, store, `DisperseList` | `swift test`; vectors equal on both sides |
-| B4 | Moments removal (§3.6) | Every suite green; no `oment` identifier left outside contracts and history |
-| B5 | App: the Disperse tab and screens, strings in five languages | Simulator: paste 6 lines with a duplicate and an invalid one, merge, send, see Activity |
-| B6 | Deploy record for Disperse in the owner's kit (`deploy-contracts-v2.ts`, reviewed hashes) | A testnet-qa deploy and smoke by the kit |
 
 ---
 
-## 4. Merge and verification
+## 4. Verification
 
-1. `integrate/native` takes P0, then Part B (B2 to B5), then Part A (A1 to A6); the fee change (A1, A2) rebases
-   over Disperse's step kind, which the user pays like the rest.
-2. Checks on the merge: backend unit, fixture and SQL suites; contracts; StellarKit on Linux and macOS; DyorLite;
-   the app's test target; the shared vectors equal on both sides.
-3. One journey on a fresh local stack and the simulator: Continue with a passkey → set up → claim → swap →
+1. Checks: backend unit, fixture and SQL suites; contracts; StellarKit on Linux and macOS; DyorLite; the app's test
+   target; the shared vectors equal on both sides.
+2. One journey on a fresh local stack and the simulator: Continue with a passkey → set up → claim → swap →
    disperse to 3 → Activity. The same with a recovery phrase.
 
-## 5. Decisions for the owner
-
-| # | Decision | Default taken here |
-|---|---|---|
-| 1 | Account model | Option 3 (§1) |
-| 2 | Monad users after the update | One "Monad wallet" row to export the key (§2.6) |
-| 3 | Sign-in doors | Apple, Google, passkey; phrase and secret key under More options; email and password for existing accounts only |
-| 4 | Who pays network fees | The user, at the normal fee under a ceiling; DyorHQ pays the setup and one mainnet starter swap (owner, 2026-11-17) |
-| 5 | Disperse fee | None |
-| 6 | Moments contract sources | Kept in the repository as the record of what is deployed |
-
-## 6. Later: the smart account
+## 5. Later: the smart account
 
 What option 2 needs when it is taken up: the Soneso SDK's `OZSmartAccountKit` beside StellarKit; a relayer (the
 managed Channels service to start, a self-hosted one for mainnet); builders that answer a host function and

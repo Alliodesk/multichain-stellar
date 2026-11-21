@@ -1,11 +1,11 @@
 // Contracts v2 in the indexer (docs/DESIGN-stellar-contracts-v2.md §20.5), and the cursors of both generations.
 // - Generations. Each generation reads its contracts' events with a cursor of its own, kept with the key of the
 //   contracts it describes. v1 (retired) keeps the "events" cursor: a different v1 deployment clears v1's rows only.
-//   v2 (live) has "events_v2": its rows are keyed by address (launches by token, L15), so another v2 deployment only
+//   v2 (live) has "events_v2": its rows are keyed by address (launches by token), so another v2 deployment only
 //   starts the cursor at its own deploy ledger and clears nothing. Only a testnet reset (the ledger going backwards)
 //   still clears every generation, since the chain did.
 // - v2's main filter: launchpad-v2, the lp-locker, the Soroswap factory and the Aquarius router (its add_pool only).
-//   Factory and router events only find other pools of sharing launches (pool_candidates, L5, F2), whether or not
+//   Factory and router events only find other pools of sharing launches (pool_candidates), whether or not
 //   Aquarius is a graduation venue.
 // - Decoding is pure (decode*), from the events' topics and data as scValToNative gives them. Recording is once per
 //   event: lite.v2_events takes each event id once, and every effect moves with that insert in one transaction, so a
