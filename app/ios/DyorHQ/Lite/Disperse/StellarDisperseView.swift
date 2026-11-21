@@ -147,7 +147,12 @@ struct StellarDisperseView: View {
         .sheet(isPresented: $splitting) {
             if let choice {
                 StellarDisperseSplitSheet(count: model.list.count, asset: choice, available: available,
-                                          max: { store?.maxAmount(asset: choice.sendID, stepKind: "disperse") ?? available ?? 0 }) { total in
+                                          max: {
+                                              // Each batch is its own transaction, with its own fee: Max keeps one back for every batch.
+                                              let batches = StellarDisperseModel.transactions(count: model.list.count,
+                                                                                              batch: store?.config?.limits?.disperseBatch)
+                                              return store?.maxAmount(asset: choice.sendID, stepKind: "disperse", transactions: batches) ?? available ?? 0
+                                          }) { total in
                     withAnimation(Motion.spring(reduceMotion: reduceMotion)) { model.split(total) }
                     Haptics.success()
                 }

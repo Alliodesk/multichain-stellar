@@ -247,6 +247,13 @@ final class StellarDisperseModel {
         rewrites += 1
     }
 
+    /// How many transactions a dispersal of `count` recipients signs: one per batch of `batch` (the server's
+    /// `disperseBatch`, 50 when it states none), at least one.
+    static func transactions(count: Int, batch: Int?) -> Int {
+        let size = batch.flatMap { $0 > 0 ? $0 : nil } ?? DisperseList.batchSize
+        return max(1, (count + size - 1) / size)
+    }
+
     func split(_ total: Int64) {
         list.splitEqually(total)
         rewrites += 1

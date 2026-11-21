@@ -242,6 +242,19 @@ final class StellarDisperseTests: XCTestCase {
         XCTAssertEqual(list.count, 100)
     }
 
+    /// Split's Max keeps back a fee for every batch the list goes as: one transaction per 50, at least one.
+    func testSplitsMaxKeepsAFeeForEveryBatch() throws {
+        XCTAssertEqual([1, 2, 50, 51, 100].map { StellarDisperseModel.transactions(count: $0, batch: nil) }, [1, 1, 1, 2, 2])
+        XCTAssertEqual(StellarDisperseModel.transactions(count: 0, batch: 50), 1)
+        XCTAssertEqual(StellarDisperseModel.transactions(count: 100, batch: 30), 4, "the server's own batch")
+        XCTAssertEqual(StellarDisperseModel.transactions(count: 100, batch: 0), 2, "a batch of 0 is no batch: 50")
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let view = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Disperse/StellarDisperseView.swift"), encoding: .utf8)
+        XCTAssertTrue(view.contains("store?.maxAmount(asset: choice.sendID, stepKind: \"disperse\", transactions: batches)"))
+        XCTAssertFalse(view.contains("store?.maxAmount(asset: choice.sendID, stepKind: \"disperse\") ??"), "never one fee for the whole list")
+    }
+
     func testAfterARunTheListKeepsOnlyWhoWasntPaid() throws {
         let model = model([(1, "1"), (2, "2"), (3, "3")])
         model.result = StellarDisperseResult.of(planID: "p", code: "XLM", list: model.list, steps: [
