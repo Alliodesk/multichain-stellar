@@ -503,9 +503,9 @@ Deno.test("on testnet the indexer starts over after a reset (both generations) o
 });
 
 Deno.test("indexer jobs run in §6.1's order; the ones after graduation are late", () => {
-  assertEquals(JOBS.map((j) => j.name), ["main_events", "watch", "refprices", "settle", "graduate", "ttl", "reconcile", "earn", "ops", "media", "purge"]);
-  assertEquals(JOBS.filter((j) => j.late).map((j) => j.name), ["ttl", "reconcile", "earn", "ops", "media", "purge"]);
-  assertEquals(JOBS.filter((j) => j.every).map((j) => [j.name, j.every! / 60_000]), [["reconcile", 10], ["earn", 10], ["ops", 10], ["media", 10], ["purge", 1440]]);
+  assertEquals(JOBS.map((j) => j.name), ["main_events", "watch", "refprices", "settle", "graduate", "ttl", "reconcile", "earn", "ops", "media", "purge", "housekeeping"]);
+  assertEquals(JOBS.filter((j) => j.late).map((j) => j.name), ["ttl", "reconcile", "earn", "ops", "media", "purge", "housekeeping"]);
+  assertEquals(JOBS.filter((j) => j.every).map((j) => [j.name, j.every! / 60_000]), [["reconcile", 10], ["earn", 10], ["ops", 10], ["media", 10], ["purge", 1440], ["housekeeping", 60]]);
 });
 
 /** A clock the jobs move, from midnight UTC (the start of every period). */

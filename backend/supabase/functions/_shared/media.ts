@@ -45,6 +45,10 @@ const HEAD_BYTES = 64;
 /** How long an upload URL stays valid: Supabase's signed upload URLs last 2 hours (the local stand-in's tokens 10
  *  minutes), so a ticket can be uploaded to until then. */
 export const SIGNED_UPLOAD_TTL_S = 7200;
+/** How long after its ticket an upload URL can surely no longer store a file: SIGNED_UPLOAD_TTL_S and 5 minutes more,
+ *  since the URL is signed only after the ticket is recorded. Nothing stored by then is missing for good, and a refusal
+ *  reached by then is final (the hourly housekeeping deletes only those, lite-indexer/jobs/housekeeping.ts). */
+export const UPLOAD_URL_SPENT_S = SIGNED_UPLOAD_TTL_S + 300;
 /** The media job checks a ticket once it is this old, and again this long after a check that found nothing stored or
  *  that Storage couldn't answer (a delete too). */
 export const CHECK_AFTER_S = 600;
@@ -312,7 +316,9 @@ async function rejectUpload(path: string, size: number): Promise<boolean> {
 
 /** An upload, by its ticket:
  *  - ok: it fits its ticket (checked once; a verified upload is never read again);
- *  - legacy: it has no ticket, as uploads from before tickets were recorded;
+ *  - legacy: it has no ticket, as uploads from before tickets were recorded, and those whose ticket the hourly
+ *    housekeeping deleted once it was over a week old and settled for good (lite-indexer/jobs/housekeeping.ts):
+ *    verified, missing, or rejected with its file deleted once its upload URL could no longer store one;
  *  - pending: nothing is stored there yet, and its upload URL may still store a file;
  *  - missing: nothing was stored there before its upload URL expired (for good);
  *  - rejected: it didn't fit its ticket, and was deleted (or will be, by the media job).
@@ -322,7 +328,7 @@ export type UploadState = "ok" | "legacy" | "pending" | "missing" | "rejected";
 
 async function settle(path: string): Promise<{ state: UploadState; deleted: boolean }> {
   const [ticket] = await sql()`
-    select content_type, bytes, status, created_at < now() - make_interval(secs => ${SIGNED_UPLOAD_TTL_S + 300}) as expired
+    select content_type, bytes, status, created_at < now() - make_interval(secs => ${UPLOAD_URL_SPENT_S}) as expired
       from lite.media_uploads where path = ${path}`;
   if (!ticket) return { state: "legacy", deleted: false };
   if (ticket.status === "verified") return { state: "ok", deleted: false };

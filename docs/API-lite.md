@@ -158,8 +158,10 @@ holdings and Portfolio have no Moments part, and `POST /v1/media/upload-url` sta
 ## 2. Auth (public)
 
 **`POST /v1/auth/challenge`** `{address: "G…"}` → `{nonce, message, expiresAt}`. The nonce is single use, lives 5
-minutes and is 16 to 64 of `A–Z a–z 0–9 _ -`. `message` is the exact text the phone signs: at most 512 bytes, five
-lines joined by `\n`, nothing before, after or between them:
+minutes and is 16 to 64 of `A–Z a–z 0–9 _ -`. A new challenge for the same address ends that address's unused
+challenges issued more than a minute earlier (one issued within the minute still signs in), so the phone signs the
+latest one it asked for. `message` is the exact text the phone signs: at most 512 bytes, five lines joined by `\n`,
+nothing before, after or between them:
 
 ```
 DyorHQ Lite sign-in
@@ -639,6 +641,10 @@ launch already showing it loses its image. An older app's launch whose URI is su
 nothing stored by the time its URL expired, is no longer listed. Metadata naming an upload with no ticket, or with
 nothing stored yet, is 400 `bad_media` too. When Storage can't answer the check: 502 `storage_error`, and nothing is
 written. A deleted file can stay in the CDN's cache for a few minutes.
+
+A ticket issued more than a week ago is deleted once its check is final (verified, nothing stored by the time its URL
+expired, or rejected with its file deleted after that). The upload then counts as one with no ticket: metadata naming
+it is 400 `bad_media` ("Upload the image through DyorHQ first."), so upload the picture again.
 
 **Local media stand-in** *added* (WP-16). The local stack has no Supabase Storage, so the API stores media itself. It
 answers only on testnet with `LITE_LOCAL_STORAGE_DIR` set (it and `LITE_PUBLIC_BASE` are refused on mainnet);

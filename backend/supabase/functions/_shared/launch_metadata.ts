@@ -103,7 +103,8 @@ export function linksOf(raw: unknown): Links {
 
 /** POST /v1/launches/metadata: checks the request, writes the JSON and records it. Answers its URI. The image is
  *  checked against its upload ticket before anything is written: one that doesn't fit is deleted and refused (400
- *  bad_media), as is one with no ticket or nothing stored; Storage that can't answer is 502 storage_error. */
+ *  bad_media), as is one with no ticket (one the hourly housekeeping deleted a week on included) or nothing stored;
+ *  Storage that can't answer is 502 storage_error. */
 export async function writeLaunchMetadata(user: string, input: Partial<LaunchMetadataRequest>): Promise<MetadataUri> {
   const name = launchName(input.name);
   const symbol = launchSymbol(input.symbol);
@@ -143,7 +144,10 @@ export async function checkLaunchUri(user: string, uri: string, name: string, sy
  *  An image URI is checked against its upload ticket (checkUpload): one rejected, or with nothing stored by the time its
  *  upload URL expired, is nothing. One with no ticket (uploaded before tickets were recorded) stays the creator's own,
  *  and so does one still waiting for its upload or that Storage can't check right now: an unlisting is for good, so only
- *  a final answer may cause one, and the indexer's take-up asks again every minute while the launch is listed. */
+ *  a final answer may cause one, and the indexer's take-up asks again every minute while the launch is listed.
+ *  A ticket the hourly housekeeping deleted reads as no ticket (lite-indexer/jobs/housekeeping.ts): it deletes one only
+ *  once it is over a week old and settled for good (verified; missing; or rejected with its file deleted once its
+ *  upload URL could no longer store one), so nothing is stored behind a refusal it deletes. */
 export async function metadataFor(
   uri: string,
   launch: { creator: string; name: string; symbol: string },

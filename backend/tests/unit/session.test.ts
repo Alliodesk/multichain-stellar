@@ -1,15 +1,17 @@
-// Sessions without gating (docs/DESIGN-stellar-parity.md §5.9, §6.18; §12.5): verify hands out a refresh token that
-// starts a family; a refresh spends it and hands out its successor; presenting a spent token revokes the family, its
-// successor included; unknown, expired and revoked tokens get refresh_invalid; a revoked tester gets 403 and the family
-// goes; sign-out revokes a family and answers 204 for any token and any body; the access token lives an hour and names
-// its family (sid), so a family that ends (sign-out, a reused refresh token) ends its access tokens at once while
-// another family's keep working, and a token without one is accepted until it expires; before migration 12 a refresh
-// is refused and a sign-out changes nothing. Then the invite gate: none on testnet (a first sign-in registers the
-// tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite that is given is still checked and used, and
-// an existing tester's is ignored.
+// Sessions without gating (docs/DESIGN-stellar-parity.md §5.9, §6.18; §12.5): a new challenge drops the address's
+// spent, expired and stale challenges, but one issued in the last minute still signs in; verify hands out a refresh
+// token that starts a family; a refresh spends it and hands out its successor; presenting a spent token revokes the
+// family, its successor included; unknown, expired and revoked tokens get refresh_invalid; a revoked tester gets 403
+// and the family goes; sign-out revokes a family and answers 204 for any token and any body; the access token lives an
+// hour and names its family (sid), so a family that ends (sign-out, a reused refresh token) ends its access tokens at
+// once while another family's keep working, and a token without one is accepted until it expires; before migration 12 a
+// refresh is refused and a sign-out changes nothing. Then the invite gate: none on testnet (a first sign-in registers
+// the tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite that is given is still checked and used,
+// and an existing tester's is ignored.
 //
 // The database is a stand-in that answers _shared/auth.ts's own statements from rows held here, as Postgres would
-// (the statements themselves run on Postgres in backend/tests/sql/auth_refresh_test.sql and the e2e session phase).
+// (the statements themselves run on Postgres in backend/tests/sql/auth_refresh_test.sql, a new challenge's cleanup in
+// backend/tests/sql/housekeeping_test.sql, and in the e2e session phase).
 import { Keypair } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, goOffline, type Row, setTestEnv } from "../fixtures/routes/harness.ts";
@@ -54,7 +56,7 @@ interface Invite {
 
 /** lite.auth_nonces, testers, invites and auth_refresh, answering the statements below. */
 class Tables {
-  nonces = new Map<string, { address: string; message: string; used: boolean }>();
+  nonces = new Map<string, { address: string; message: string; used: boolean; created: Date; expires: Date }>();
   testers = new Map<string, Tester>();
   invites: Invite[] = [];
   refresh: RefreshRow[] = [];
@@ -83,12 +85,17 @@ class Tables {
     const p = ps as any[];
     if (!this.migrated && q.includes("lite.auth_refresh")) throw new Error('relation "lite.auth_refresh" does not exist');
     switch (q) {
+      case "delete from lite.auth_nonces where address = ? and (used_at is not null or expires_at < now() or created_at < now() - interval '1 minute')":
+        for (const [nonce, n] of this.nonces) {
+          if (n.address === p[0] && (n.used || n.expires < now || n.created.getTime() < now.getTime() - 60_000)) this.nonces.delete(nonce);
+        }
+        return [];
       case "insert into lite.auth_nonces (nonce, address, message, expires_at) values (?, ?, ?, ?)":
-        this.nonces.set(p[0], { address: p[1], message: p[2], used: false });
+        this.nonces.set(p[0], { address: p[1], message: p[2], used: false, created: now, expires: p[3] });
         return [];
       case "update lite.auth_nonces set used_at = now() where nonce = ? and address = ? and used_at is null and expires_at > now() returning message": {
         const n = this.nonces.get(p[0]);
-        if (!n || n.address !== p[1] || n.used) return [];
+        if (!n || n.address !== p[1] || n.used || n.expires <= now) return [];
         n.used = true;
         return [{ message: n.message }];
       }
@@ -193,6 +200,38 @@ const lifetimeOf = (jwt: string) => {
 const bearer = (token: string) => new Request("http://127.0.0.1/lite/v1/activity", { headers: { authorization: `Bearer ${token}` } });
 const near = (at: Date | string, ms: number) => Math.abs(new Date(at).getTime() - (Date.now() + ms)) < 5_000;
 const fixture = async (name: string) => JSON.parse(await Deno.readTextFile(new URL(`../fixtures/api/${name}.json`, import.meta.url)));
+
+// ------------------------------------------------------------------------------------------------ challenges
+
+Deno.test("a new challenge drops the address's spent, expired and stale challenges; one issued in the last minute still signs in", async () => {
+  const db = new Tables();
+  const kp = Keypair.random();
+  const other = Keypair.random();
+  db.tester(kp.publicKey());
+  const verify = async (ch: { nonce: string; message: string }) => {
+    const signature = kp.sign(Buffer.from(await auth.sha256(auth.SEP53_PREFIX + ch.message))).toString("base64");
+    return await auth.verifyChallenge({ address: kp.publicKey(), nonce: ch.nonce, signature });
+  };
+  const ago = (ms: number) => new Date(Date.now() - ms);
+  // Two challenges back to back: the second leaves the first, issued within the minute, and the first still signs in.
+  const spent = await auth.createChallenge(kp.publicKey());
+  const stale = await auth.createChallenge(kp.publicKey());
+  assertEquals(db.nonces.size, 2);
+  assertEquals((await verify(spent)).tester.address, kp.publicKey());
+  // Unused and issued two minutes ago, still before its expiry: it would still sign in, until a new challenge drops it.
+  db.nonces.get(stale.nonce)!.created = ago(2 * 60_000);
+  // Issued half a minute ago and expired since.
+  const expired = await auth.createChallenge(kp.publicKey());
+  Object.assign(db.nonces.get(expired.nonce)!, { created: ago(30_000), expires: ago(1_000) });
+  // Another address's challenge, unused and two minutes old: someone else's sign-in is never touched.
+  const theirs = await auth.createChallenge(other.publicKey());
+  db.nonces.get(theirs.nonce)!.created = ago(2 * 60_000);
+
+  const fresh = await auth.createChallenge(kp.publicKey());
+  assertEquals([...db.nonces.keys()].sort(), [fresh.nonce, theirs.nonce].sort());
+  assertEquals(await refusal(() => verify(stale)), [401, "unauthorized"]);
+  assertEquals((await verify(fresh)).tester.address, kp.publicKey());
+});
 
 // ------------------------------------------------------------------------------------------------ refresh tokens
 

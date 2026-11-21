@@ -173,6 +173,8 @@ function signInDb(migrated: boolean): { refresh: unknown[][]; params: unknown[] 
   const params: unknown[] = [];
   replaceSql(fakeSql((q, ps) => {
     params.push(...ps);
+    // A new challenge first drops the address's spent, expired and stale ones (session.test.ts follows what it drops).
+    if (q.startsWith("delete from lite.auth_nonces where address = ?")) return [];
     if (q.startsWith("insert into lite.auth_nonces")) {
       nonces.set(ps[0] as string, ps[2] as string);
       return [];

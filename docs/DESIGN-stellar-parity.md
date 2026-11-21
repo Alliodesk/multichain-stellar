@@ -1050,13 +1050,34 @@ The indexer (`lite-indexer/index.ts`) keeps the cursor, the reset and the time b
 | `handlers/moments` | WP-16 |
 | `refprices`, `purge` | WP-13 |
 | `media` (uploads checked against their tickets, §6.9) | — |
+| `housekeeping` (rows past their retention, below) | — |
 | `settle`, `graduate`, `ttl`, `ops` | WP-10 |
 | `bridges` | WP-17 |
 | `earn` | WP-15 |
 
 Order: `main_events → watch → refprices → settle → graduate → bridges → ttl → reconcile (10 min) → earn (10 min) →
-ops (10 min) → media (10 min) → purge (daily)`, within a 45 s budget. Jobs after `bridges` are skipped once 40 s have passed, and
-`lite.job_runs` records each one.
+ops (10 min) → media (10 min) → purge (daily) → housekeeping (hourly)`, within a 45 s budget. Jobs after `bridges` are
+skipped once 40 s have passed, and `lite.job_runs` records each one.
+
+**Housekeeping** (`jobs/housekeeping.ts`, hourly) deletes the rows nothing reads any more, each table in deletes of at
+most 1000 rows, at most 20 deletes a table and 10 s a run, so a backlog drains over the next runs (a table cut short is
+named in the run's `more`):
+- sign-in challenges once used or past their expiry (§6.18);
+- swap quotes an hour after they expired (a build takes one up to a minute after);
+- plans a day after they expired, unless one of their transactions is still pending (settling it marks its step); the
+  transactions' rows stay, with `plan_id` null;
+- refresh tokens a week after they expired (§6.18: a spent one's reuse is recognised that long);
+- upload tickets issued more than a week ago, only once settled for good: `verified`, `missing`, or `rejected` with
+  its file deleted once its upload URL could no longer store one (2 hours and 5 minutes after the ticket, when the
+  `media` job reads nothing stored as `missing`). Every other ticket stays whatever its age: the `media` job works from
+  a ticket still `issued` or a rejected one still owed a delete, and an upload whose ticket is gone reads as one from
+  before tickets were recorded, which a launch's own picture is listed on (§6.9), so a rejected one whose file was
+  deleted within those 5 minutes stays too. Skipped until migration 18 is applied, and refresh tokens until migration
+  12 is.
+
+A table whose delete fails is reported with its error and the others still run; the run fails only when every table
+failed. The API's rate counts and the indexer's signed calls clean up in the statements that write them; job runs
+(`ops`), reference candles (`purge`), earn snapshots and TTL checks have their own.
 
 **Calls.**
 - pg_cron calls the indexer every minute (migration 2) with `x-cron-at`, the moment of the call in unix seconds from
@@ -1503,6 +1524,10 @@ returns `{uri, posterUrl}`.
   and not checked in the last 10. Each queue takes the never-checked first, the newest of those first, then those
   checked longest ago, in batches of 25 until the run's 10 s are spent. An upload Storage can't answer for counts as
   an error and waits 10 minutes behind the others, so none can hold the queue.
+- **Tickets kept:** the hourly housekeeping (§6.1) deletes a ticket issued more than a week ago once it is settled for
+  good (`verified`, `missing`, or `rejected` with its file deleted 2 hours and 5 minutes or more after the ticket, when
+  its upload URL could no longer store one); every other ticket stays. An upload whose ticket is gone reads as one from
+  before tickets were recorded: metadata naming it is 400 `bad_media`, and a launch on it as its picture is listed.
 - **Bucket settings:** public, 25 MiB, and only the six upload types and `application/json` (the API's metadata),
   never SVG or HTML, in config.toml, migration 03 and migration 18 alike (`media_verify.test.ts` keeps them the same).
 - **Write-once:** a trigger on `storage.objects` refuses updates and moves for `lite-media` (migration 09, guarded for
@@ -1728,7 +1753,11 @@ cron is switched on. 0013 comes with M4.
 ### 6.18 Sessions: sign-in, refresh, sign-out and the viewer class (WP-02b; decision 6)
 
 **Sign-in** (unchanged routes, changed answer):
-- `POST /v1/auth/challenge {address}` → `{nonce, message, expiresAt}` as today (nonce single use, 5 minutes).
+- `POST /v1/auth/challenge {address}` → `{nonce, message, expiresAt}` as today (nonce single use, 5 minutes). Before
+  it stores the new challenge it deletes the address's challenges that can't sign in any more (used or expired) and its
+  unused ones issued more than a minute ago. One issued within the last minute stays and still signs in: addresses are
+  public and anyone may ask for a challenge for any of them, so a request for the same address never ends a sign-in
+  still under way. The hourly housekeeping (§6.1) deletes every other challenge once it is used or expired.
 - `POST /v1/auth/verify {address, nonce, signature, inviteCode?}` → `{token, expiresAt, refreshToken,
   refreshExpiresAt, tester}`. `token` is the HS256 access JWT, now 1 hour (`LITE_JWT_TTL_S` on testnet QA only).
   `refreshToken` starts a new family (§5.9). An `inviteCode` sent by an existing tester is ignored, not consumed, so
@@ -1742,7 +1771,8 @@ cron is switched on. 0013 comes with M4.
 3. The tester must still be allowed (403 `access_revoked` otherwise, and the family is revoked).
 4. Insert the successor in the same family (`replaced_by` on the old row), expiring 30 days from now; sign a new
    access JWT.
-5. Opportunistic cleanup: delete at most 500 rows that expired more than 7 days ago.
+5. Opportunistic cleanup: delete at most 500 rows that expired more than 7 days ago. The hourly housekeeping (§6.1)
+   deletes the same rows whether or not anyone renews, up to 20,000 a run.
 
 **`POST /v1/auth/signout {refreshToken}`** (public; 20 a minute per IP) → 204. Revokes that token's family. Unknown
 tokens also get 204 (no oracle).

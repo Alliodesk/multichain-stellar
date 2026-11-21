@@ -8,6 +8,9 @@
 // indexGenerations); watch reads v1's watched contracts and then v2's (launch tokens' rewards);
 // graduate is v2's keeper (v2_keeper.ts), v1's graduations and, every 10 minutes, v2's fee sweeps; ttl's rotation
 // includes v2's entries (_shared/ttl.ts).
+//
+// Last, hourly, housekeeping drops the rows nothing reads any more (sign-in challenges, swap quotes, plans, refresh
+// tokens and settled upload tickets, each past its own retention), within a budget of its own (jobs/housekeeping.ts).
 import "../_shared/node_globals.ts";
 import { verifyCronCall } from "../_shared/cron.ts";
 import { sql, tableExists } from "../_shared/db.ts";
@@ -15,6 +18,7 @@ import { checkEnv, env } from "../_shared/env.ts";
 import { json, redactUrls } from "../_shared/http.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
+import { housekeeping } from "./jobs/housekeeping.ts";
 import { media } from "./jobs/media.ts";
 import { ops } from "./jobs/ops.ts";
 import { purge } from "./jobs/purge.ts";
@@ -76,6 +80,7 @@ export const JOBS: Job[] = [
   { name: "ops", run: ops, every: 10 * MINUTE, late: true },
   { name: "media", run: media, every: 10 * MINUTE, late: true },
   { name: "purge", run: purge, every: 24 * 60 * MINUTE, late: true },
+  { name: "housekeeping", run: () => housekeeping(), every: 60 * MINUTE, late: true },
 ];
 
 /** No job starts once BUDGET_MS have passed, and no late one once LATE_MS have. */

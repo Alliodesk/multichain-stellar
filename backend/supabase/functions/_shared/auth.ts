@@ -67,6 +67,14 @@ export async function createChallenge(address: string): Promise<{ nonce: string;
   const issuedAt = new Date().toISOString();
   const message = challengeMessage(env.network.name, address, nonce, issuedAt);
   const expiresAt = new Date(Date.now() + NONCE_TTL_MS);
+  // A new challenge first drops the address's challenges that can't sign in any more (used or expired) and its unused
+  // ones issued more than a minute ago, so an address holds few at a time. One issued within the last minute stays and
+  // still signs in: addresses are public and anyone may ask for a challenge for any of them, so a request for the same
+  // address never ends a sign-in still under way. The hourly housekeeping (lite-indexer/jobs/housekeeping.ts) drops the
+  // rest once used or expired.
+  await sql()`
+    delete from lite.auth_nonces
+     where address = ${address} and (used_at is not null or expires_at < now() or created_at < now() - interval '1 minute')`;
   await sql()`insert into lite.auth_nonces (nonce, address, message, expires_at) values (${nonce}, ${address}, ${message}, ${expiresAt})`;
   return { nonce, message, expiresAt: expiresAt.toISOString() };
 }
