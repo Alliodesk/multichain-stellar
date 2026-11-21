@@ -152,6 +152,35 @@
         }
       }
     },
+    "Each claim is its own transaction, sent one after another. Your phone checks that each one pays you before it signs, and refuses anything else. On testnet it doesn't check the network fee." : {
+      "comment" : "The Claim All review on My Launchpad on Stellar testnet: every claim is a separate transaction; the phone checks that each pays the account before it signs, and doesn't check the network fee there",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada reclamo es su propia transacción y se envían uno tras otro. Tu teléfono comprueba que cada uno te paga antes de firmarlo y rechaza cualquier otra cosa. En testnet no comprueba la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque réclamation est une transaction à part, envoyées l'une après l'autre. Votre téléphone vérifie que chacune vous paie avant de la signer, et refuse tout le reste. Sur testnet, il ne vérifie pas les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수령마다 별도의 거래이며 차례로 보내져요. 휴대폰은 서명하기 전에 각 거래가 나에게 지급되는지 확인하고, 그 밖의 것은 모두 거부해요. 테스트넷에서는 네트워크 수수료를 확인하지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每笔领取都是单独的一笔交易，依次发送。你的手机会在签名前确认每笔交易都付给你，并拒绝任何不符的内容。在测试网上，它不检查网络费。"
+          }
+        }
+      }
+    },
     "Launches appear here once the DyorHQ launchpad is live on Stellar." : {
       "comment" : "Stellar's empty Launch board while DyorHQ's launchpad isn't deployed on this Stellar network yet. DyorHQ and Stellar are never translated",
       "localizations" : {

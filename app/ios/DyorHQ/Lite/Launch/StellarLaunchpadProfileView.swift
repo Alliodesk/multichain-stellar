@@ -1206,8 +1206,8 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
     private let build: (StellarLaunchClaim) async throws -> Plan
     private let estimate: (String) -> Int64?
     /// Whether a claim built again before it is sent is held to the fee the review showed (the network has fee
-    /// ceilings: mainnet); without them (testnet) nothing refuses it for its fee.
-    private let holdsFees: Bool
+    /// ceilings: mainnet); without them (testnet) nothing refuses it for its fee, and the review says so.
+    let holdsFees: Bool
     /// The plans built before a claim was handed to a run: each is built again before it is sent.
     @ObservationIgnored private var stale: Set<String> = []
 
@@ -1235,6 +1235,14 @@ final class StellarClaimAllModel<Plan: StellarClaimPlan> {
     func cap(_ id: String) -> Int64? {
         guard let plan = prepared[id] else { return nil }
         return max(plan.claimFee, plan.claimStepKind.flatMap(estimate) ?? 0)
+    }
+
+    /// `id`'s network fee as the review writes it: with fee ceilings the most it may come to ("Up to X", `cap`), which
+    /// a claim built again is held to; without them (testnet) about what it will cost ("About X", its plan's own fee),
+    /// since nothing holds a claim built again to a figure there.
+    func feeText(_ id: String) -> String? {
+        guard let plan = prepared[id], let cap = cap(id) else { return nil }
+        return holdsFees ? tr("Up to \(StellarFormat.xlm(stroops: cap))") : StellarFormat.feeAbout(stroops: plan.claimFee)
     }
 
     /// Each claim's most, of the claims still to send.
@@ -1343,6 +1351,26 @@ extension StellarXLMShortage {
 /// (`StellarConfirmationSheet`): Claim All waits for the sheet's own read of the account, and a claim that reached the
 /// network is never sent again. Each claim is its own transaction and its own run, so the key provider asks once per
 /// claim (Face ID or the passcode, or the passkey), and the sheet says so above Claim All.
+/// Claim All's review wording. With fee ceilings (mainnet) each claim's most is shown and a claim built again is held to
+/// it; without them (testnet) the review shows about what each claim costs and promises only what the phone checks:
+/// that each claim pays the account.
+enum StellarClaimAllWording {
+    static func feeHeader(holdsFees: Bool) -> LocalizedStringResource {
+        holdsFees ? LocalizedStringResource("Max network fee")
+            : LocalizedStringResource("Network fee", table: "StellarReview", comment: "The Stellar review, on testnet: the row with about what the network fees will cost")
+    }
+
+    static func feeFooter(holdsFees: Bool) -> LocalizedStringResource {
+        holdsFees ? LocalizedStringResource("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
+            : LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there")
+    }
+
+    static func reviewFooter(holdsFees: Bool) -> LocalizedStringResource {
+        holdsFees ? LocalizedStringResource("Each claim is its own transaction, sent one after another. Your phone checks each one against this review before it signs, and refuses anything else.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows")
+            : LocalizedStringResource("Each claim is its own transaction, sent one after another. Your phone checks that each one pays you before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar testnet: every claim is a separate transaction; the phone checks that each pays the account before it signs, and doesn't check the network fee there")
+    }
+}
+
 @MainActor
 private struct StellarClaimAllSheet: View {
     let account: String
@@ -1405,18 +1433,18 @@ private struct StellarClaimAllSheet: View {
                     if StellarChain.isTestnet { StellarNetworkLine() }
                 } footer: {
                     if ready, !model.isDone {
-                        Paragraph(LocalizedStringResource("Each claim is its own transaction, sent one after another. Your phone checks each one against this review before it signs, and refuses anything else.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows"))
+                        Paragraph(StellarClaimAllWording.reviewFooter(holdsFees: model.holdsFees))
                     }
                 }
                 if !model.isDone, !model.pending.isEmpty {
                     Section {
                         ForEach(model.pending) { claim in
-                            if let cap = model.cap(claim.id) { DetailRow(claim.allLabel, Text(verbatim: Self.fee(cap))) }
+                            if let fee = model.feeText(claim.id) { DetailRow(claim.allLabel, Text(verbatim: fee)) }
                         }
                     } header: {
-                        Text("Max network fee")
+                        Text(StellarClaimAllWording.feeHeader(holdsFees: model.holdsFees))
                     } footer: {
-                        Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
+                        Paragraph(StellarClaimAllWording.feeFooter(holdsFees: model.holdsFees))
                     }
                 }
                 if let shortage, !model.running, !model.isDone {
@@ -1521,12 +1549,6 @@ private struct StellarClaimAllSheet: View {
         } else if asksOwner, model.pending.count > 1 {
             Text("\(model.pending.count) claims · each asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
         }
-    }
-
-    /// A claim's most, as the review's Max network fee row writes it: "Up to 0.05 XLM".
-    private static func fee(_ stroops: Int64) -> String {
-        let fee = StellarFormat.xlm(stroops: stroops)
-        return tr("Up to \(fee)")
     }
 
     /// The account's XLM can't cover the claims: what they need and it can spend, with the way to add some. Claim All

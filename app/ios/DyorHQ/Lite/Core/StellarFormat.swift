@@ -61,6 +61,11 @@ enum StellarFormat {
     /// together (`StellarFeeSummary.estimatedTotal`), or the sponsored value when DyorHQ pays every step (§4.3).
     static func feeEstimate(_ summary: StellarFeeSummary, stroops: Int64) -> String {
         guard summary.value != .paidByDyorHQ else { return sponsoredFee }
+        return feeAbout(stroops: stroops)
+    }
+
+    /// About what a user-paid fee will cost, as the testnet review writes it: "About 0.05 XLM".
+    static func feeAbout(stroops: Int64) -> String {
         let fee = xlm(stroops: stroops)
         return tr(LocalizedStringResource("About \(fee)", table: "StellarReview",
                                           comment: "The Stellar review, on testnet: the network fee's value, about what it will cost. The value is an amount of XLM"))

@@ -798,6 +798,46 @@ final class StellarLaunchBoardTests: XCTestCase {
         XCTAssertTrue(model.problems.isEmpty)
     }
 
+    /// Without fee ceilings (testnet) nothing holds a claim built again to a fee: the review shows about what each claim
+    /// costs, under "Network fee", promises only that each claim pays the account, and a claim built again at a higher
+    /// fee is sent. With them (mainnet), each claim's most, the "checked again" promise, and a claim built above it is
+    /// set aside.
+    func testClaimAllWithoutFeeCeilingsShowsAboutWhatEachClaimCostsAndPromisesOnlyThePayee() async {
+        for holdsFees in [false, true] {
+            let script = ClaimScript()
+            script.fees["creator-CA2"] = [10_000, 90_000]
+            let model = ClaimAll(claims: threeClaims, account: Self.me, build: { try script.build($0) }, estimate: { _ in 20_000 }, holdsFees: holdsFees)
+            await model.prepare()
+            let first = model.pending[0].id
+            XCTAssertEqual(model.cap(first), 20_000, "the plan's fee or what its kind keeps back, whichever is higher")
+            let header = tr(StellarClaimAllWording.feeHeader(holdsFees: holdsFees))
+            let feeFooter = tr(StellarClaimAllWording.feeFooter(holdsFees: holdsFees))
+            let reviewFooter = tr(StellarClaimAllWording.reviewFooter(holdsFees: holdsFees))
+            if holdsFees {
+                XCTAssertEqual(model.feeText(first), tr("Up to \(StellarFormat.xlm(stroops: 20_000))"))
+                XCTAssertEqual(header, "Max network fee")
+                XCTAssertTrue(feeFooter.contains("refused if it's unusually high"))
+                XCTAssertTrue(reviewFooter.contains("against this review"))
+            } else {
+                XCTAssertEqual(model.feeText(first), StellarFormat.feeAbout(stroops: 10_000), "about what it costs: its plan's own fee")
+                XCTAssertEqual(header, "Network fee")
+                XCTAssertFalse(feeFooter.contains("unusually high"), "no fee check is promised")
+                XCTAssertTrue(feeFooter.contains("nothing caps it"))
+                XCTAssertTrue(reviewFooter.contains("pays you"))
+                XCTAssertTrue(reviewFooter.contains("doesn't check the network fee"))
+                XCTAssertFalse(reviewFooter.contains("against this review"))
+            }
+            script.log = []
+            await model.confirm(send: { await script.send($0, $1) })
+            if holdsFees {
+                XCTAssertNotNil(model.problems["creator-CA2"], "with ceilings, a claim built above its most is set aside")
+                XCTAssertFalse(model.settled.contains("creator-CA2"))
+            } else {
+                XCTAssertTrue(model.settled.contains("creator-CA2"), "without them, nothing refuses it for its fee")
+            }
+        }
+    }
+
     func testClaimAllSendsTheFirstPlanAsBuiltAndBuildsEachLaterOneAgainJustBeforeIt() async {
         let script = ClaimScript()
         let model = claimAll(script)
