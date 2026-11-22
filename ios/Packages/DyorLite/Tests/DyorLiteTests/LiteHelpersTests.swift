@@ -779,7 +779,17 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("trust.missing", ["assetCode": "USDC"], status: 422), "Enable USDC first.")
         XCTAssertEqual(copy("trust.missing", status: 422), "Enable this token first.", "XLM needs no trustline: never \"Enable XLM first.\"")
         XCTAssertEqual(copy("trust.missing", ["asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"], status: 422), "Enable CDLZ…CYSC first.")
-        XCTAssertEqual(copy("upload_budget", status: 429), "You've uploaded a lot today. Try again tomorrow.")
+        // An upload's budget, by the limit it reached (detail.reason): the account's own day keeps the daily words, and so
+        // does a reason this build doesn't know or none (an older server sends none).
+        let daily = "You've uploaded a lot today. Try again tomorrow."
+        XCTAssertEqual(copy("upload_budget", ["reason": "address"], status: 429), daily, "the account's own daily budget")
+        XCTAssertEqual(copy("upload_budget", ["reason": "open"], status: 429), "Your earlier uploads haven't finished yet. Try again later.",
+                       "uploads not settled yet: never tomorrow, and never minutes (a link never used frees its place about 2 hours on)")
+        XCTAssertEqual(copy("upload_budget", ["reason": "bucket"], status: 429), "DyorHQ's uploads are full for everyone today. Try again later or tomorrow.",
+                       "every user's uploads are full: never the user's doing")
+        XCTAssertEqual(copy("upload_budget", status: 429), daily, "no reason: an older server")
+        XCTAssertEqual(copy("upload_budget", ["reason": "something_new"], status: 429), daily, "a reason this build doesn't know")
+        XCTAssertEqual(copy("upload_budget", ["reason": ""], status: 429), daily, "an empty reason")
         XCTAssertEqual(copy("tx_rejected", ["code": "op_no_destination"], status: 422), "the server's words", "Stellar's other refusals: the server's words")
         XCTAssertEqual(copy("refresh_reused", status: 401), "Sign in on Stellar to continue.")
         XCTAssertEqual(copy("something_new"), "the server's words")
@@ -876,6 +886,10 @@ final class LiteHelpersTests: XCTestCase {
         }
         LiteL10n.locale = Locale(identifier: "fr_FR")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_xlm_for_fee", message: "x")), "Pas assez de XLM pour les frais de réseau.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 429, code: "upload_budget", message: "x", detail: ["reason": "open"])),
+                       "Vos téléversements précédents ne sont pas encore terminés. Réessayez plus tard.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 429, code: "upload_budget", message: "x", detail: ["reason": "bucket"])),
+                       "La limite de téléversements de DyorHQ est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain.")
         LiteL10n.locale = Locale(identifier: "es_ES")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_xlm", message: "x", detail: ["minBalance": "15000000"])),
                        "No hay suficiente XLM. 1,5 XLM se quedan en tu cuenta.")

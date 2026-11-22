@@ -100,7 +100,15 @@ public enum LiteErrorText {
         case "trust.missing":
             guard let code = assetCode(detail) else { return tr("Enable this token first.") }
             return tr("Enable \(code) first.")
-        case "upload_budget": return tr("You've uploaded a lot today. Try again tomorrow.")
+        // Which limit the upload reached (`detail.reason`). `open`: the account's earlier uploads haven't settled yet; each
+        // frees its place once the server checks it (minutes for a stored file) or once its link expires (about 2 hours
+        // for one that never arrived), so "later", never minutes. `bucket`: every user's uploads are full for the day,
+        // never the user's doing. The account's own daily budget (`address`), a reason this build doesn't know, or none
+        // (an older server sends none) keep the daily words.
+        case "upload_budget":
+            if detail["reason"] == "open" { return tr("Your earlier uploads haven't finished yet. Try again later.") }
+            if detail["reason"] == "bucket" { return tr("DyorHQ's uploads are full for everyone today. Try again later or tomorrow.") }
+            return tr("You've uploaded a lot today. Try again tomorrow.")
         case "access_revoked": return LiteSession.Failure.accessRevoked.errorDescription ?? message
         case "rate_limited": return LiteSession.Failure.rateLimited.errorDescription ?? message
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message

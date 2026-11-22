@@ -1680,6 +1680,35 @@
         }
       }
     },
+    "DyorHQ's uploads are full for everyone today. Try again later or tomorrow." : {
+      "comment" : "An error: an upload was refused because DyorHQ's uploads for all users reached today's limit. Not the user's doing; places come back as unused uploads expire.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy se ha alcanzado el límite de subidas de DyorHQ para todos. Vuelve a intentarlo más tarde o mañana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limite de téléversements de DyorHQ est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘은 모든 사용자의 DyorHQ 업로드 한도가 찼습니다. 나중에 또는 내일 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 今天所有用户的上传名额已满。请稍后或明天再试。"
+          }
+        }
+      }
+    },
     "Earn" : {
       "comment" : "[tight] The Stellar tab for lending XLM and USDC on Blend to earn interest, and its title.",
       "localizations" : {
@@ -6990,7 +7019,7 @@
       }
     },
     "You've uploaded a lot today. Try again tomorrow." : {
-      "comment" : "An error: the daily upload limit was reached.",
+      "comment" : "An error: this account's own daily upload limit was reached.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -7130,6 +7159,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的存款通过 Stellar 借贷协议 Blend 出借。利率随需求变化。提取需要池子有可用流动性。"
+          }
+        }
+      }
+    },
+    "Your earlier uploads haven't finished yet. Try again later." : {
+      "comment" : "An error: an upload was refused because this account already has too many uploads the server hasn't finished checking (minutes for a stored file, about 2 hours for one that never arrived).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus subidas anteriores aún no han terminado. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos téléversements précédents ne sont pas encore terminés. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 업로드가 아직 끝나지 않았습니다. 나중에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你之前的上传尚未完成。请稍后再试。"
           }
         }
       }
