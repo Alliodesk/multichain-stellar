@@ -8,8 +8,8 @@ import StellarKit
 import SwiftUI
 
 /// Spot swaps on Stellar, laid out as Monad's Swap under the Earn tab's Swap | Earn switch: what you pay and receive,
-/// the flip between them, the action, every venue's quote with the best preselected (the person can pick another), and
-/// Swap History. It opens the pair a Swap entry asked for (`Router.openStellarSwap`): Home's search and add-funds card, a
+/// the flip between them, the action, the best price across the venues ("via" the one it goes through, with no venue to
+/// pick), and Swap History. It opens the pair a Swap entry asked for (`Router.openStellarSwap`): Home's search and add-funds card, a
 /// token page, a graduated coin's Swap, the side menu's Spot. The review builds the venue on screen, and binds the
 /// minimum the quotes footer shows.
 struct StellarSwapView: View {
@@ -273,46 +273,28 @@ struct StellarSwapView: View {
         }
     }
 
+    /// The best price (§8.6.1): every venue is asked at once, and the route that brings the most is the one shown above
+    /// and the one Review builds. Here, where it goes ("via Aquarius"), its path and price impact, and the least it may
+    /// bring. A requote that finds another venue better moves the line with it; there is no venue to pick.
     @ViewBuilder private var quotesSection: some View {
-        if model.curveToken == nil, model.amountIn > 0, !model.routes.isEmpty {
+        if model.curveToken == nil, model.amountIn > 0, let route = model.shownRoute {
             Section {
-                ForEach(model.routes) { route in
-                    Button { Haptics.selection(); model.pick(route.venue) } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(verbatim: StellarSwapRoute.name(route.venue)).font(.headline)
-                                    if route.best {
-                                        Text("Best").font(.caption.weight(.semibold)).padding(.horizontal, 6).padding(.vertical, 2).background(Color.positive.opacity(0.15), in: Capsule()).foregroundStyle(Color.positive)
-                                    }
-                                }
-                                Text(verbatim: model.pathText(route)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(verbatim: StellarFormat.amount(route.amountOut, code: model.tokenOut.code, decimals: model.tokenOut.decimals))
-                                    .font(.body.weight(.medium))
-                                    .monospacedDigit()
-                                if let impact = route.priceImpactBps {
-                                    Text("Impact \(NumberStyle.basisPoints(abs(impact)))").font(.footnote).foregroundStyle(abs(impact) > 100 ? Color.attention : .secondary)
-                                }
-                            }
-                            Image(systemName: model.shownRoute?.venue == route.venue ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(model.shownRoute?.venue == route.venue ? Color.accentColor : Color(.tertiaryLabel))
-                        }
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("via \(StellarSwapRoute.name(route.venue))", tableName: "StellarSwap", comment: "Swap on Stellar, under what the swap brings: the venue the best price was found on, which the swap goes through. The value is its name (Aquarius, Soroswap, Stellar DEX), never translated")
+                            .font(.headline)
+                        Text(verbatim: model.pathText(route)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     }
-                    .foregroundStyle(.primary)
-                }
-            } header: {
-                HStack {
-                    Text("Quotes")
                     Spacer()
+                    if let impact = route.priceImpactBps {
+                        // Already its size, at most 100% (`StellarSwapModel.impactMagnitude`).
+                        Text("Impact \(NumberStyle.basisPoints(impact))").font(.footnote).foregroundStyle(impact > 100 ? Color.attention : .secondary)
+                    }
                     if model.quoting { ProgressView().controlSize(.mini) }
                 }
+                .accessibilityElement(children: .combine)
             } footer: {
-                if let route = model.shownRoute {
-                    Paragraph("Minimum received \(StellarFormat.units(route.minimum, decimals: model.tokenOut.decimals)) \(model.tokenOut.code) at \(NumberStyle.basisPoints(model.currentResult?.slippageBps ?? model.slippageBps)) slippage. Quotes refresh every 15 seconds.")
-                }
+                Paragraph("Minimum received \(StellarFormat.units(route.minimum, decimals: model.tokenOut.decimals)) \(model.tokenOut.code) at \(NumberStyle.basisPoints(model.currentResult?.slippageBps ?? model.slippageBps)) slippage. Quotes refresh every 15 seconds.")
             }
         } else if model.curveToken == nil, let error = model.currentError {
             Section { InlineError(message: error) }.listRowBackground(Color.clear)
@@ -324,8 +306,6 @@ struct StellarSwapView: View {
                     Text("Checking…").font(.footnote).foregroundStyle(.tertiary)
                     Spacer()
                 }
-            } header: {
-                Text("Quotes")
             }
         }
     }
@@ -351,7 +331,7 @@ struct StellarSwapView: View {
     }
 
     private func confirmation(_ review: StellarSwapReview) -> some View {
-        StellarSwapConfirmation(review: review, build: { try await model.plan(for: review) }, pathText: model.pathText(review.route),
+        StellarSwapConfirmation(review: review, build: { try await model.plan(for: review) }, pathText: { model.pathText($0) },
                                 onDone: { model.amountText = "" }, onCompleted: {
                                     // Swap History reads again, and a coin's price follows the pool the swap just moved. The
                                     // store reads the balances again itself (`LiteStore.run`).
@@ -384,22 +364,30 @@ extension StellarSwapReview {
 /// Monad's rows in Monad's order (§8.6.1): You pay, You receive, Minimum received, Venue, Route, Slippage. What the
 /// account pays and the least it receives are the plan's own rows (`StellarConfirmationSheet`'s `receives`), checked
 /// against the review before anything is signed; any asset the swap enables and who pays the network fee (DyorHQ, as
-/// the phone read it from the transaction) come from the plan too.
+/// the phone read it from the transaction) come from the plan too. Venue, Route and You receive follow the plan once
+/// it is built: a starter swap that goes out through the quote's Stellar DEX route names that route
+/// (`StellarSwapReview.shown`).
 private struct StellarSwapConfirmation: View {
     let review: StellarSwapReview
     let build: () async throws -> PreparedAction
-    /// The route's assets by code ("XLM → USDC").
-    let pathText: String
+    /// A route's assets by code ("XLM → USDC").
+    let pathText: (StellarSwapRoute) -> String
     let onDone: () -> Void
     let onCompleted: () -> Void
+    /// The plan, once built.
+    @State private var built: PlanView?
 
     var body: some View {
-        let route = review.route
-        StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap", build: build, onDone: onDone, onCompleted: { _ in onCompleted() },
-                                 receives: StellarFormat.amount(route.amountOut, code: review.buy.code, decimals: review.buy.decimals),
+        let shown = review.shown(built: built, pinned: LiteGate.pinned)
+        StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap", build: { @MainActor in
+                                     let action = try await build()
+                                     built = action.plan
+                                     return action
+                                 }, onDone: onDone, onCompleted: { _ in onCompleted() },
+                                 receives: shown.route.map { StellarFormat.amount($0.amountOut, code: review.buy.code, decimals: review.buy.decimals) } ?? "—",
                                  named: review.named) {
-            DetailRow("Venue", verbatim: StellarSwapRoute.name(route.venue))
-            DetailRow("Route", verbatim: pathText)
+            DetailRow("Venue", verbatim: StellarSwapRoute.name(shown.venue))
+            DetailRow("Route", verbatim: shown.route.map(pathText) ?? "—")
             DetailRow("Slippage", NumberStyle.basisPoints(review.slippageBps))
         }
     }

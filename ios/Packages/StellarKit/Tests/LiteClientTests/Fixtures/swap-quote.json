@@ -48,5 +48,9 @@
       "best": false
     }
   ],
-  "needsEnable": []
+  "needsEnable": [],
+  "starterSwap": {
+    "eligible": false,
+    "reason": "activation"
+  }
 }

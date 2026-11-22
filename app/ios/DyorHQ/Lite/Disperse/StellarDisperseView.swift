@@ -132,7 +132,10 @@ struct StellarDisperseView: View {
         // The account's holdings (the token list and its balances) and its XLM position, read fresh.
         .task { await read() }
         .onChange(of: store?.holdings, initial: true) { _, holdings in model.reconcile(holdings) }
-        .onChange(of: store?.config?.limits?.disperseMax, initial: true) { _, limit in model.adopt(limit: limit) }
+        .onChange(of: store?.config?.limits?.disperseMax, initial: true) { _, limit in
+            model.adopt(limit: limit ?? DisperseList.maxRecipients, minimum: store?.config?.limits?.disperseMin)
+        }
+        .onChange(of: store?.config?.limits?.disperseMin) { _, minimum in model.adopt(limit: nil, minimum: minimum) }
         .task(id: model.checkKey) { await model.check(store: store) }
         .sheet(item: $pasting) { paste in
             StellarDispersePasteSheet(list: model.list, code: choice?.code, text: paste.text) { reviewed in
@@ -144,7 +147,12 @@ struct StellarDisperseView: View {
         .sheet(isPresented: $splitting) {
             if let choice {
                 StellarDisperseSplitSheet(count: model.list.count, asset: choice, available: available,
-                                          max: { store?.maxAmount(asset: choice.sendID, stepKind: "disperse") ?? available ?? 0 }) { total in
+                                          max: {
+                                              // Each batch is its own transaction, with its own fee: Max keeps one back for every batch.
+                                              let batches = StellarDisperseModel.transactions(count: model.list.count,
+                                                                                              batch: store?.config?.limits?.disperseBatch)
+                                              return store?.maxAmount(asset: choice.sendID, stepKind: "disperse", transactions: batches) ?? available ?? 0
+                                          }) { total in
                     withAnimation(Motion.spring(reduceMotion: reduceMotion)) { model.split(total) }
                     Haptics.success()
                 }
@@ -513,6 +521,20 @@ struct StellarDisperseView: View {
                 } else {
                     PrimaryButton(title: "Review", isDisabled: !canReview) {
                         startReview()
+                    }
+                    // A dispersal pays at least `minimum` (the server's `disperseMin`): Review waits until the list does.
+                    // One recipient, as a run that stopped can leave, is paid with Send.
+                    if model.list.count < model.list.minimum, model.list.minimum > 1 {
+                        Group {
+                            if model.list.count == 1, model.list.minimum == 2 {
+                                Text("Add another recipient, or pay this one with Send", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, under Review while the list has one recipient: a dispersal pays at least two, so one is paid with Send, the app's own action of that name")
+                            } else {
+                                Text("Add at least \(model.list.minimum) recipients", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, under Review while the list has fewer recipients than a dispersal pays. The value is that least number (2)")
+                            }
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     }
                 }
             }

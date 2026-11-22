@@ -323,7 +323,7 @@ extension ProfileView {
             Text("Network")
         } footer: {
             if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Testnet balances have no value. DyorHQ pays every network fee.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: test balances are worth nothing, and DyorHQ pays the network fee of every transaction. DyorHQ is never translated"))
+                Paragraph(LocalizedStringResource("Testnet balances have no value. Network fees come out of your test XLM; DyorHQ pays only your account's setup.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: test balances are worth nothing; the user pays each transaction's network fee from their test XLM, and DyorHQ pays only the account's setup. DyorHQ and XLM are never translated"))
             }
         }
     }

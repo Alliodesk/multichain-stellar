@@ -1,5 +1,5 @@
 // Swap: quotes from every venue, then a plan for the route the user picked (§6.8).
-import { amountArg, bad, intArg, json, readJson, Router, stringArg } from "../../_shared/http.ts";
+import { amountArg, bad, clientIp, intArg, json, readJson, Router, stringArg } from "../../_shared/http.ts";
 import { buildSwap, quote, Venue } from "../../_shared/swap.ts";
 import { user } from "./auth.ts";
 
@@ -17,6 +17,6 @@ export function register(router: Router): void {
     const body = await readJson<{ quoteId?: unknown; venue?: unknown }>(req);
     const venue = body.venue === undefined || body.venue === null ? undefined : String(body.venue);
     if (venue !== undefined && !(VENUES as string[]).includes(venue)) throw bad("bad_arg", "venue is sdex, soroswap or aquarius.");
-    return json(await buildSwap(u, stringArg(body.quoteId, "quoteId", 40), venue as Venue | undefined));
+    return json(await buildSwap(u, stringArg(body.quoteId, "quoteId", 40), venue as Venue | undefined, clientIp(req)));
   });
 }

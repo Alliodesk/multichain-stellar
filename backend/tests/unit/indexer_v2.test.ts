@@ -1010,6 +1010,29 @@ Deno.test("keeper run: launches the keeper can't move (stuck on their venue, a v
   }
 });
 
+Deno.test("a simulation the RPC can't be asked for is answered by the client's message with its URLs replaced, as a pool's check stores it", async () => {
+  // rpcChain's own simulate, on the RPC client every keeper call shares: the keeper's account read answers, the
+  // simulation's request fails the way the HTTP client says it, quoting the RPC's URL, a keyed provider's included.
+  // What simulate answers is what exclude_pool writes in lite.pool_candidates.error and the keeper's warnings name.
+  // Both stand-ins sit on the client itself, over its class's methods, and are taken off again after.
+  const server = rpcServer() as unknown as Record<string, unknown>;
+  server.getAccount = (address: string) => Promise.resolve(new Account(address, "7"));
+  server.simulateTransaction = () => Promise.reject(new Error("error sending request for url (https://user:FAKEKEY0123456789@rpc.example/v1)"));
+  // The test env has no keeper key of its own, and says so once: kept out of the test's output.
+  const warned: string[] = [];
+  const warn = console.warn;
+  console.warn = (...a: unknown[]) => void warned.push(a.join(" "));
+  try {
+    const sim = await k.rpcChain(NET).simulate(TOKEN, "exclude_pool", []);
+    assertEquals(sim, { ok: false, error: "error sending request for url (<url>", code: null });
+    assert(!warned.join("\n").includes("FAKEKEY"), warned.join("\n"));
+  } finally {
+    console.warn = warn;
+    delete server.getAccount;
+    delete server.simulateTransaction;
+  }
+});
+
 // ------------------------------------------------------------------------------------------------ alerts
 
 Deno.test("alerts: the AQUA float under 5 × the pool payment, a launch stuck past fallback_delay", () => {
@@ -1511,4 +1534,7 @@ Deno.test("the indexer runs v2 inside its jobs: each part runs whatever the othe
   let error = "";
   await inTurn({ v1: part("v1", true), v2: part("v2", true) }).catch((err) => (error = err.message));
   assertEquals(error, "v1 down");
+  // A part's error is answered by its message with every URL stripped: the job's result is recorded and answered.
+  const keyed = () => Promise.reject(new Error("simulate: error sending request for url (https://user:FAKEKEY0123456789@rpc.example/v1)"));
+  assertEquals(await inTurn({ v2: keyed, v1: part("v1") }), { v2: { error: "simulate: error sending request for url (<url>" }, v1: "v1" });
 });

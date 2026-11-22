@@ -810,35 +810,6 @@
         }
       }
     },
-    "Bridge" : {
-      "comment" : "[tight] A noun: the Stellar Home action that moves USDC between Monad and Stellar, and its sheet's title.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bridge"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "브리지"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跨链桥"
-          }
-        }
-      }
-    },
     "Buy" : {
       "comment" : "Buy a launch's coin: a segment and a button (a verb).",
       "localizations" : {
@@ -1009,64 +980,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "领取 %@ %@ 创作者费用"
-          }
-        }
-      }
-    },
-    "Claim it on Monad once Circle confirms." : {
-      "comment" : "A notification after USDC left Stellar for Monad: the user claims it on Monad once Circle (the bridge) confirms it.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reclámalo en Monad cuando Circle lo confirme."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réclamez-le sur Monad une fois que Circle l'a confirmé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle이 확인하면 Monad에서 수령하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle 确认后在 Monad 上领取。"
-          }
-        }
-      }
-    },
-    "Claim on Monad" : {
-      "comment" : "A button in the bridge: receive the USDC on Monad. Monad is a network's name.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reclamar en Monad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réclamer sur Monad"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monad에서 수령하기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Monad 上领取"
           }
         }
       }
@@ -1535,6 +1448,64 @@
         }
       }
     },
+    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: the account's one free swap into XLM was already used, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ a déjà payé votre premier échange vers XLM. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ가 이미 XLM으로의 첫 스왑 비용을 지불했습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 已为你首次兑换成 XLM 付费。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
+    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself." : {
+      "comment" : "An error: the account's one free swap into XLM (paid by DyorHQ) was already used. Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ a déjà payé votre premier échange en XLM. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ가 XLM으로의 첫 스왑 수수료를 이미 냈습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 已为你首次兑换为 XLM 支付过费用。未发送任何内容。再试一次即可自行支付网络费用。"
+          }
+        }
+      }
+    },
     "DyorHQ doesn't support that token on Stellar." : {
       "comment" : "An error: the token chosen isn't one DyorHQ supports on Stellar.",
       "localizations" : {
@@ -1560,35 +1531,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DyorHQ 不支持 Stellar 上的该代币。"
-          }
-        }
-      }
-    },
-    "DyorHQ has paused free transactions for today. Nothing was sent. Try again tomorrow." : {
-      "comment" : "An error: DyorHQ reached today's limit of network fees it pays for everyone. Nothing was sent.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ha pausado las transacciones gratuitas por hoy. No se envió nada. Vuelve a intentarlo mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ a suspendu les transactions gratuites pour aujourd'hui. Rien n'a été envoyé. Réessayez demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 오늘의 무료 거래를 일시 중지했습니다. 아무것도 전송되지 않았습니다. 내일 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 今天已暂停免费交易。没有发送任何内容。明天再试。"
           }
         }
       }
@@ -1651,6 +1593,64 @@
         }
       }
     },
+    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: DyorHQ can't pay for the account's free first swap into XLM right now, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratis a XLM de DyorHQ no está disponible ahora mismo. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit vers XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ의 XLM 무료 첫 스왑을 지금은 이용할 수 없습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 的首次免费兑换成 XLM 暂时不可用。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
+    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself." : {
+      "comment" : "An error: DyorHQ can't pay for the account's first swap into XLM right now (a limit was reached). Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratuito a XLM de DyorHQ no está disponible ahora. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit en XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 DyorHQ의 XLM 무료 첫 스왑을 이용할 수 없습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 的首次免费兑换 XLM 暂不可用。未发送任何内容。再试一次即可自行支付网络费用。"
+          }
+        }
+      }
+    },
     "DyorHQ's free setup is busy today. Try again tomorrow." : {
       "comment" : "An error: DyorHQ's free account setup reached today's limit.",
       "localizations" : {
@@ -1676,6 +1676,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DyorHQ 的免费设置今天已满。明天再试。"
+          }
+        }
+      }
+    },
+    "DyorHQ's uploads are full for everyone today. Try again later or tomorrow." : {
+      "comment" : "An error: an upload was refused because DyorHQ's uploads for all users reached today's limit. Not the user's doing; places come back as unused uploads expire.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy se ha alcanzado el límite de subidas de DyorHQ para todos. Vuelve a intentarlo más tarde o mañana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limite de téléversements de DyorHQ est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘은 모든 사용자의 DyorHQ 업로드 한도가 찼습니다. 나중에 또는 내일 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 今天所有用户的上传名额已满。请稍后或明天再试。"
           }
         }
       }
@@ -2753,35 +2782,6 @@
         }
       }
     },
-    "Monad address (0x…)" : {
-      "comment" : "The bridge: the field for the Monad address to send USDC to. Monad is a network's name.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dirección de Monad (0x…)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adresse Monad (0x…)"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monad 주소 (0x…)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monad 地址（0x…）"
-          }
-        }
-      }
-    },
     "Monad tokens show when you switch to Monad." : {
       "comment" : "The Stellar search's footnote: it only finds Stellar tokens. Monad is a network's name.",
       "localizations" : {
@@ -2869,35 +2869,6 @@
         }
       }
     },
-    "Move funds from Monad inside DyorHQ." : {
-      "comment" : "An error: the bridge from Monad needs DyorHQ's Monad wallet.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mueve fondos desde Monad dentro de DyorHQ."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transférez des fonds depuis Monad dans DyorHQ."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 안에서 Monad의 자금을 옮기세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 DyorHQ 内从 Monad 转入资金。"
-          }
-        }
-      }
-    },
     "Move this launch to Soroswap" : {
       "comment" : "A transaction's title: graduate a launch's coin to Soroswap (an exchange's name).",
       "localizations" : {
@@ -2923,35 +2894,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将此发射迁移到 Soroswap"
-          }
-        }
-      }
-    },
-    "Move to Stellar" : {
-      "comment" : "The bridge's button: send USDC from Monad to Stellar.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mover a Stellar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transférer vers Stellar"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar로 옮기기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "转到 Stellar"
           }
         }
       }
@@ -3362,31 +3304,60 @@
         }
       }
     },
-    "Not enough XLM for the network fee." : {
-      "comment" : "An error: the account can't pay the network fee. XLM is Stellar's coin.",
+    "Not enough XLM for the network fee. Swap some of what you hold for XLM first." : {
+      "comment" : "An error: the account can't pay the network fee from its XLM. It points at a swap into XLM (on mainnet, the account's first such swap is free). XLM is Stellar's coin.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay suficiente XLM para la comisión de red."
+            "value" : "No hay suficiente XLM para la comisión de red. Primero intercambia algo de lo que tienes por XLM."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas assez de XLM pour les frais de réseau."
+            "value" : "Pas assez de XLM pour les frais de réseau. Échangez d'abord une partie de vos actifs contre des XLM."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "네트워크 수수료를 낼 XLM이 부족합니다."
+            "value" : "네트워크 수수료를 낼 XLM이 부족합니다. 먼저 보유한 자산 일부를 XLM으로 스왑하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "XLM 不足以支付网络费用。"
+            "value" : "XLM 不足以支付网络费用。请先将部分持有资产兑换为 XLM。"
+          }
+        }
+      }
+    },
+    "Not enough XLM for this swap's network fee. Add XLM to your account first." : {
+      "comment" : "An error: a swap was refused before signing because the account's XLM can't pay its network fee.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suficiente XLM para la comisión de red de este intercambio. Añade XLM a tu cuenta primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de XLM pour les frais de réseau de cet échange. Ajoutez d'abord des XLM à votre compte."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 스왑의 네트워크 수수료에 필요한 XLM이 부족합니다. 먼저 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XLM 不足以支付此兑换的网络费用。请先向你的账户添加 XLM。"
           }
         }
       }
@@ -3710,6 +3681,64 @@
         }
       }
     },
+    "Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly." : {
+      "comment" : "An error: a later step's own network fee came out above the one shown when the action was confirmed, though within what the app allows; it can pass later.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: la comisión de red de este paso es mayor que la que confirmaste. No se envió nada. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : les frais de réseau de cette étape sont plus élevés que ceux que vous avez confirmés. Rien n'a été envoyé. Réessayez dans un instant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: 이 단계의 네트워크 수수료가 확인한 금액보다 높습니다. 아무것도 보내지 않았습니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：此步骤的网络费用高于你确认的金额。未发送任何内容。请稍后再试。"
+          }
+        }
+      }
+    },
+    "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent." : {
+      "comment" : "An error: the transaction's own resource fee is above what the app allows for its kind of call, so trying again won't help.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: esta transacción necesita una comisión de red mayor de la que la app permite. No se envió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : cette transaction demande des frais de réseau plus élevés que ce que l'app autorise. Rien n'a été envoyé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: 이 거래에는 앱이 허용하는 것보다 큰 네트워크 수수료가 필요합니다. 아무것도 보내지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：此交易需要的网络费用超出应用允许的范围。未发送任何内容。"
+          }
+        }
+      }
+    },
     "Not signed: this would spend more than you confirmed. Nothing was sent." : {
       "comment" : "An error: a step would spend more than the amount confirmed.",
       "localizations" : {
@@ -3735,6 +3764,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未签名：这会花费超出你确认的金额。未发送任何内容。"
+          }
+        }
+      }
+    },
+    "Not signed: who pays the network fee for %@ isn't who you confirmed. Nothing was sent." : {
+      "comment" : "An error: a step would be paid by another than the payer confirmed (DyorHQ was to pay its network fee, and the step now asks the user to); %@ is the step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin firmar: quien paga la comisión de red de %@ no es quien confirmaste. No se envió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non signé : les frais de réseau de %@ ne sont pas payés par celui que vous avez confirmé. Rien n'a été envoyé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "서명하지 않았습니다: %@의 네트워크 수수료를 내는 쪽이 확인한 것과 다릅니다. 아무것도 보내지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未签名：%@ 的网络费用支付方与你确认的不同。未发送任何内容。"
           }
         }
       }
@@ -4841,35 +4899,6 @@
         }
       }
     },
-    "Send to Monad" : {
-      "comment" : "A transaction's title: the bridge from Stellar to Monad.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enviar a Monad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envoyer vers Monad"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monad로 보내기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送到 Monad"
-          }
-        }
-      }
-    },
     "Sends your creator fees to you." : {
       "comment" : "The review sheet: what a step does.",
       "localizations" : {
@@ -4924,35 +4953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已发送"
-          }
-        }
-      }
-    },
-    "Sent %@ USDC to the bridge" : {
-      "comment" : "A notification's title: USDC left Stellar for Monad through the bridge; %@ is the amount. USDC is a coin's name.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enviaste %@ USDC al puente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ USDC envoyés au pont"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ USDC를 브리지로 보냄"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已将 %@ USDC 发送至跨链桥"
           }
         }
       }
@@ -5974,35 +5974,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该代号与其他代币的相似。换一个。"
-          }
-        }
-      }
-    },
-    "The USDC leaves Stellar now. You claim it on Monad with your Monad wallet once Circle confirms, in a few minutes." : {
-      "comment" : "The bridge from Stellar to Monad. Circle is the company that issues USDC.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los USDC salen de Stellar ahora. Los reclamas en Monad con tu billetera de Monad cuando Circle lo confirme, en unos minutos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les USDC quittent Stellar maintenant. Vous les réclamez sur Monad avec votre portefeuille Monad une fois que Circle confirme, dans quelques minutes."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "USDC가 지금 Stellar에서 나가요. 몇 분 뒤 Circle이 확인하면 Monad 지갑으로 Monad에서 수령하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "USDC 现在离开 Stellar。几分钟后 Circle 确认，你即可用 Monad 钱包在 Monad 上领取。"
           }
         }
       }
@@ -7047,37 +7018,8 @@
         }
       }
     },
-    "You've bridged in many times today. Try again tomorrow." : {
-      "comment" : "An error: the daily limit of bridge transfers into Stellar was reached.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hoy ya has traído fondos por el puente muchas veces. Vuelve a intentarlo mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez utilisé le pont entrant de nombreuses fois aujourd'hui. Réessayez demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘 브리지로 너무 많이 들여왔습니다. 내일 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你今天已多次跨链转入。明天再试。"
-          }
-        }
-      }
-    },
     "You've uploaded a lot today. Try again tomorrow." : {
-      "comment" : "An error: the daily upload limit was reached.",
+      "comment" : "An error: this account's own daily upload limit was reached.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -7101,64 +7043,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你今天上传了很多内容。明天再试。"
-          }
-        }
-      }
-    },
-    "You've used today's free transactions. DyorHQ pays your network fees again tomorrow." : {
-      "comment" : "An error: this account reached today's limit of transactions whose network fee DyorHQ pays. Nothing was sent.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Has usado las transacciones gratuitas de hoy. DyorHQ volverá a pagar tus comisiones de red mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez utilisé les transactions gratuites d'aujourd'hui. DyorHQ paiera de nouveau vos frais de réseau demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘의 무료 거래를 모두 사용했습니다. 내일부터 DyorHQ가 다시 네트워크 수수료를 냅니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已用完今天的免费交易。明天起 DyorHQ 会继续支付你的网络费用。"
-          }
-        }
-      }
-    },
-    "Your Monad wallet sends the USDC. It arrives on Stellar in about a minute." : {
-      "comment" : "The bridge from Monad to Stellar. Monad and Stellar are network names.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu billetera de Monad envía los USDC. Llegan a Stellar en un minuto aproximadamente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre portefeuille Monad envoie les USDC. Ils arrivent sur Stellar en une minute environ."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Monad 지갑이 USDC를 보내요. 약 1분 뒤 Stellar에 도착해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由你的 Monad 钱包发送 USDC，约一分钟后到达 Stellar。"
           }
         }
       }
@@ -7275,6 +7159,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的存款通过 Stellar 借贷协议 Blend 出借。利率随需求变化。提取需要池子有可用流动性。"
+          }
+        }
+      }
+    },
+    "Your earlier uploads haven't finished yet. Try again later." : {
+      "comment" : "An error: an upload was refused because this account already has too many uploads the server hasn't finished checking (minutes for a stored file, about 2 hours for one that never arrived).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus subidas anteriores aún no han terminado. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos téléversements précédents ne sont pas encore terminés. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 업로드가 아직 끝나지 않았습니다. 나중에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你之前的上传尚未完成。请稍后再试。"
           }
         }
       }

@@ -9,8 +9,8 @@ import DyorLite
 import Foundation
 import StellarKit
 
-/// What Swap reads from the account's store and asks of it: the account's figures, Max, the quote, the plan for the venue
-/// picked, and Swap History (a read of its own, never the shared `LiteStore.activity`). `LiteStore` in the app; a
+/// What Swap reads from the account's store and asks of it: the account's figures, Max, the quote, the plan for the best
+/// route, and Swap History (a read of its own, never the shared `LiteStore.activity`). `LiteStore` in the app; a
 /// stand-in in tests.
 @MainActor
 protocol StellarSwapSource: AnyObject {
@@ -109,20 +109,7 @@ struct StellarSwapRoute: Equatable, Identifiable {
     }
 }
 
-/// The venue selected, and whether the person picked it, as Monad's `VenueSelection`: until a venue row is tapped it
-/// follows the best route; a pick is kept through each refresh that still quotes it, and given back to the best only by
-/// an answer that doesn't.
-struct StellarVenueSelection: Equatable {
-    var venue: String?
-    var picked = false
-
-    func following(_ routes: [StellarSwapRoute]) -> StellarVenueSelection {
-        if picked, let venue, routes.contains(where: { $0.venue == venue }) { return self }
-        return StellarVenueSelection(venue: (routes.first(where: \.best) ?? routes.first)?.venue)
-    }
-}
-
-/// What the review sheet shows and builds, frozen when Review is tapped: the quote, the venue picked and its route, and
+/// What the review sheet shows and builds, frozen when Review is tapped: the quote, the best route and its venue, and
 /// the request it answers (the amount typed, the two sides and the slippage, which the quote was checked to echo).
 /// Quotes refresh every 15 s and a Max can land late, but the sheet builds its plan once, so everything it shows and
 /// binds comes from here, never from the live form.
@@ -130,14 +117,40 @@ struct StellarSwapReview: Identifiable {
     let id = UUID()
     let quote: SwapQuote
     let route: StellarSwapRoute
+    /// Every route of the quote the phone would sign, the best first (`StellarSwapModel.routes`).
+    var routes: [StellarSwapRoute] = []
     let sell: StellarSwapToken
     let buy: StellarSwapToken
     let amountIn: Int64
     let slippageBps: Int
+
+    /// The venue the review's Venue, Route and You receive rows name, and its route from the quote. It is the reviewed
+    /// route, unless the plan's swap step, once built, calls another venue: a mainnet starter swap whose own fee-bump
+    /// doesn't fit DyorHQ's cap goes out as the quote's Stellar DEX route (DESIGN-stellar-native §2.4). Then it is
+    /// that venue, read from the transaction itself (`PlanRunner.feeClass`), never from the server's label, with its
+    /// route from the same quote, or none when the quote has none for it.
+    func shown(built plan: PlanView?, pinned: PinnedContracts) -> (venue: String, route: StellarSwapRoute?) {
+        guard let step = plan?.steps.last(where: { $0.stepKind?.hasPrefix("swap_") == true }),
+              let venue = PlanRunner.feeClass(of: step, pinned: pinned).flatMap(Self.venue(of:)),
+              venue != route.venue.lowercased() else { return (route.venue, route) }
+        return (venue, routes.first { $0.venue.lowercased() == venue })
+    }
+
+    /// The venue whose code a swap's transaction runs, by its class: a path payment on the Stellar DEX, a call to
+    /// Soroswap's or Aquarius's router.
+    static func venue(of feeClass: FeeClass) -> String? {
+        switch feeClass {
+        case .classic: "sdex"
+        case .swap: "soroswap"
+        case .aquarius: "aquarius"
+        default: nil
+        }
+    }
 }
 
-/// Stellar's spot swaps, as Monad's `SwapModel`: every venue quotes at once, the best preselected; the person can pick
-/// another, and the review builds the one picked. A quote is asked for what is on screen (400 ms after the last edit),
+/// Stellar's spot swaps: the Stellar DEX, Soroswap and Aquarius quote at once, and the route that brings the most is the
+/// one shown and the one the review builds, whichever venue it is; a requote that finds another venue better moves the
+/// screen with it. There is no venue to pick. A quote is asked for what is on screen (400 ms after the last edit),
 /// then again every 15 seconds, or when it expires if that is sooner. The whole state reads the account's store
 /// (`StellarSwapSource`) and Top Tokens, so it shows the figures the rest of the section shows.
 @Observable
@@ -152,11 +165,11 @@ final class StellarSwapModel {
     static let slippageRange = 1...1_000
     /// How often a quote is asked for again while it is on screen.
     static let refreshInterval: Duration = .seconds(15)
-    /// The venues Swap offers: the Stellar DEX and Soroswap. Aquarius is off for now (decision O7: Soroswap only, so
-    /// Aquarius isn't tested), so no Aquarius route, or its price impact, shows whatever a server quotes.
-    static let venues: Set<String> = ["sdex", "soroswap"]
-    /// The step kinds a swap is priced at, by venue. Max keeps back the costliest: the quote may route through any of
-    /// them, and the venue picked can change once Max has filled the field.
+    /// The venues Swap asks, all at once: the Stellar DEX, Soroswap and Aquarius. The one that brings the most is the one
+    /// shown and built; there is no venue to pick.
+    static let venues: Set<String> = ["sdex", "soroswap", "aquarius"]
+    /// The step kinds Max prices a swap at: it keeps back the costliest, as the best venue can change once Max has filled
+    /// the field. Aquarius's isn't among them yet: Max moves to each transaction's estimated fee, which covers every venue.
     static let swapStepKinds = ["swap_sdex", "swap_soroswap"]
 
     var sell = "XLM"
@@ -180,7 +193,6 @@ final class StellarSwapModel {
     private(set) var account: String?
     /// Rows looked up for sides Top Tokens doesn't list.
     private(set) var found: [String: StellarMarketRow] = [:]
-    private(set) var selection = StellarVenueSelection()
     private(set) var result: SwapQuote?
     /// The `quoteKey` that `result` and `error` answer: until a re-quote for an edit lands, the old answer stays out of
     /// sight and can't be reviewed.
@@ -210,7 +222,6 @@ final class StellarSwapModel {
         result = nil
         resultKey = nil
         error = nil
-        selection = StellarVenueSelection()
         history = []
         historyRange = nil
         historyStatus = .unread
@@ -382,10 +393,10 @@ final class StellarSwapModel {
         (source?.fees?.baseReserve ?? source?.account?.xlm?.baseReserve).flatMap { Int64($0) }
     }
 
-    /// Max (§4.5). XLM: everything the account can spend above its minimum balance, from its own figures
-    /// (`LiteStore.maxAmount`). Nothing is held back for the swap's network fee, or for the fee and the reserve of a
-    /// trustline the bought asset needs: DyorHQ pays them (docs/DESIGN-stellar-native.md §2.4). Any other asset: the
-    /// whole balance. Nil until the figures are read.
+    /// Max (§4.5). XLM: everything the account can spend above its minimum balance, less what the server counts for
+    /// the swap's steps (`LiteStore.maxAmount`): the swap's fee at its kind's ceiling, and an Enable step's fee and its
+    /// reserve when the bought asset needs a trustline, all the user's (docs/DESIGN-stellar-native.md §2.4); the least
+    /// over the venues. Any other asset: the whole balance. Nil until the figures are read.
     var maxIn: Int64? {
         guard let source else { return nil }
         guard isXLM(sell) else { return balance(sell) }
@@ -421,7 +432,8 @@ final class StellarSwapModel {
     }
 
     /// Max (`maxIn`). XLM's is rounded down to six significant digits: a sliver more stays back with the fee, and the
-    /// field reads "9998.43", not seven decimals. Any other asset's stays exact, so all of it can be swapped.
+    /// field reads "9998.37" (for 9,998.376 XLM), not seven decimals. Any other asset's stays exact, so all of it can be
+    /// swapped.
     func applyMax() {
         guard let max = maxIn else { return }
         let amount = isXLM(sell) ? Int64(Amount.roundedDown(BigUInt(max), decimals: tokenIn.decimals)) : max
@@ -449,7 +461,6 @@ final class StellarSwapModel {
         // Picking the same asset again changes nothing: its quote stays.
         guard (sell, buy) != before else { return }
         result = nil
-        selection.picked = false
     }
 
     func flip() {
@@ -461,12 +472,6 @@ final class StellarSwapModel {
             amountText = StellarFormat.plain(units: Int64(amount), decimals: tokenIn.decimals)
         }
         result = nil
-        selection.picked = false
-    }
-
-    /// The person picked `venue` (a venue row tapped): it stays selected until an answer doesn't quote it.
-    func pick(_ venue: String) {
-        selection = StellarVenueSelection(venue: venue, picked: true)
     }
 
     // MARK: Quotes
@@ -487,17 +492,17 @@ final class StellarSwapModel {
         return Self.routes(quote, listed: listed)
     }
 
-    /// The route the screen shows and Review takes: the selected venue's, else the best.
+    /// The route the screen shows and Review takes: the best, the one that brings the most, whichever venue it is.
     var shownRoute: StellarSwapRoute? {
         let routes = self.routes
-        return routes.first { $0.venue == selection.venue } ?? routes.first(where: \.best) ?? routes.first
+        return routes.first(where: \.best) ?? routes.first
     }
 
     /// What the review sheet shows and builds, frozen when Review is tapped (nil without a quote for what is on screen,
     /// or while the amount can't be swapped).
     var review: StellarSwapReview? {
         guard let quote = currentResult, let route = shownRoute, !insufficient, curveToken == nil else { return nil }
-        return StellarSwapReview(quote: quote, route: route, sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
+        return StellarSwapReview(quote: quote, route: route, routes: routes, sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
     }
 
     /// The plan for `review`, through the venue it shows: the store binds the quote's amount as the spend and that route's
@@ -554,7 +559,6 @@ final class StellarSwapModel {
                 result = offered.isEmpty ? nil : answer
                 resultKey = key
                 error = !matches ? Self.unanswered : offered.isEmpty ? Self.noRoute : nil
-                selection = selection.following(offered)
                 if !offered.isEmpty { wait = Self.refreshDelay(expiresAt: answer.expiresAt, now: now()) }
             } catch {
                 if Task.isCancelled { return }
@@ -642,7 +646,13 @@ final class StellarSwapModel {
                               slippageBps: Int) -> StellarSwapRoute {
         let out = Int64(amountOut) ?? 0
         return StellarSwapRoute(venue: venue, amountOut: out, minimum: minimum(quoted: out, minOut: minOut.flatMap { Int64($0) }, slippageBps: slippageBps),
-                                priceImpactBps: impact, path: path, best: best)
+                                priceImpactBps: impact.map(impactMagnitude), path: path, best: best)
+    }
+
+    /// A quoted price impact as Swap shows it: its size, in basis points, at most 100% (10,000), whatever the server sent
+    /// (the smallest Int has no positive counterpart, so it can't be negated).
+    static func impactMagnitude(_ bps: Int) -> Int {
+        bps == .min ? 10_000 : min(abs(bps), 10_000)
     }
 
     /// A swap's minimum as the store binds it (`LiteStore.swapPlan`): the route's own minimum, never less than the quoted

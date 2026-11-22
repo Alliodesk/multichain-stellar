@@ -32,9 +32,9 @@ export type NetworkName = "testnet" | "mainnet";
 /** `cash`: only transfers from before decision 7 removed cash until mainnet (DESIGN-stellar-parity §1.1). */
 export type Section = "spot" | "earn" | "launch" | "bridge" | "cash" | "account";
 export type FeePayer = "user" | "sponsor" | "external";
-/** Why DyorHQ pays a step: an account's setup (the sponsor's own transaction), or the network fee of any other step
- *  (the sponsor's fee-bump of a transaction whose own fee is 0). */
-export type SponsorReason = "setup" | "network_fee";
+/** Why DyorHQ pays a step: an account's setup (its reserves, and the fee of the setup's own transactions), or a mainnet
+ *  account's one starter swap into XLM, so it has XLM for its own fees. Every other step's fee is the user's. */
+export type SponsorReason = "setup" | "starter_swap";
 /** `rescued`: a v2 launch in refund mode (DESIGN-stellar-contracts-v2 §5.1, O2). */
 export type LaunchPhase = "curve" | "completed" | "graduated" | "rescued";
 export type PartStatus = "ok" | "failed";
@@ -43,6 +43,10 @@ export type BridgeDirection = "monad_to_stellar" | "stellar_to_monad";
 /** A row's badges: a DyorHQ launch, a trustline outside the registry, a ticker that imitates another (never listed),
  *  a test-only asset (Blend's test USDC). */
 export type Badge = "launch" | "unverified" | "lookAlike" | "testAsset";
+/** Why a quote isn't the sponsored starter swap: the network doesn't sponsor one (testnet), the swap doesn't buy XLM
+ *  or doesn't sell a registry asset, the account already has XLM to spend, the output is too small, or the account's
+ *  one starter swap is used. */
+export type StarterSwapReason = "activation" | "buy_not_xlm" | "sell_not_registry" | "has_xlm" | "too_small" | "used";
 
 /** Step kinds, as fees are estimated and transactions logged. */
 export type StepKind =
@@ -61,8 +65,6 @@ export type StepKind =
   | "launch_sell"
   | "launch_graduate"
   | "launch_claim"
-  | "token_approve"
-  | "cctp_burn"
   // added: Disperse (DESIGN-stellar-native §3.4), one batch of payouts
   | "disperse"
   // added: contracts v2 (DESIGN-stellar-contracts-v2 §20.3), each v2 step by its own kind (launchpad_v2.ts
@@ -147,13 +149,6 @@ export type ErrorCode =
   | "not_deployed"
   | "storage_unavailable"
   | "storage_error"
-  // bridge
-  | "bad_direction"
-  | "bad_hash"
-  | "bad_spender"
-  | "needs_usdc"
-  | "mainnet_route"
-  | "bridge_quote_failed"
   // added: hybrid fees, sponsorship, recipients, launches, budgets (DESIGN-stellar-parity §6.13)
   | "not_enough_xlm_for_fee"
   | "not_enough_xlm_for_reserve"
@@ -166,12 +161,12 @@ export type ErrorCode =
   | "muxed_unsupported"
   | "recipient_missing"
   | "recipient_no_trust"
-  // added: Disperse (DESIGN-stellar-native §3.3): an empty or over-long list, a balance short of the total
+  // added: Disperse (DESIGN-stellar-native §3.3): an empty, too short or over-long list, a balance short of the total
   | "bad_payouts"
+  | "too_few_payouts"
   | "too_many_payouts"
   | "not_enough_balance"
   | "upload_budget"
-  | "bridge_relay_limit"
   // added: the local media stand-in's second upload to one path
   | "already_uploaded"
   // added: sessions without gating (DESIGN-stellar-parity §6.13, §6.18)
@@ -259,7 +254,8 @@ export interface AuthResult {
 }
 
 /** POST /v1/auth/refresh: answers an `AuthResult` with the token's successor. 401 `refresh_invalid` (unknown, expired
- *  or revoked) or `refresh_reused` (already used: its whole family is revoked). */
+ *  or revoked, or its session was ended: its family has a revoked token) or `refresh_reused` (already used: its whole
+ *  family is revoked). */
 export interface RefreshRequest {
   address: AccountAddress;
   refreshToken: string;
@@ -300,10 +296,13 @@ export interface Pricing {
 }
 
 export interface FeePolicy {
-  /** DyorHQ's sponsor pays every network fee (was "user"). */
-  payer: "sponsor";
+  /** The user pays every network fee from their own XLM, at the network's going rate and never above `maxFee`; DyorHQ
+   *  pays only an account's setup and, where `starterSwap`, its one starter swap. */
+  payer: "user";
   maxFee: Stroops;
   maxInclusionPerOp: Stroops;
+  starterInnerFeeMax: Stroops;
+  starterSwap: boolean;
   fundingFloor: Stroops;
 }
 
@@ -314,7 +313,8 @@ export interface Limits {
   launchSymbol: [number, number];
   uriMax: number;
   uploadBytes: number;
-  /** Added: the most payouts one dispersal takes, and how many go in one transaction. */
+  /** Added: the fewest and the most payouts one dispersal takes, and how many go in one transaction. */
+  disperseMin?: number;
   disperseMax?: number;
   disperseBatch?: number;
 }
@@ -322,6 +322,8 @@ export interface Limits {
 export interface LiteConfig {
   network: NetworkName;
   passphrase: string;
+  /** The network's keyless public RPC, the one the app pins; never the API's own (STELLAR_RPC_URL). Empty where the
+   *  network has none yet. */
   rpcUrl: string;
   horizonUrl: string;
   activation: "friendbot" | "sponsored";
@@ -333,12 +335,12 @@ export interface LiteConfig {
     soroswapFactory: ContractAddress;
     aquariusRouter: ContractAddress | null;
     blendPools: { id: ContractAddress; name: string }[];
-    cctp: { tokenMessengerMinter: ContractAddress; messageTransmitter: ContractAddress; forwarder: ContractAddress; domain: number } | null;
     /** Added: Disperse, or null where the deployment has none. */
     disperse?: ContractAddress | null;
   };
   /** Contract ids by role; the phone's pins win. */
   allowlist: Record<string, ContractAddress[]>;
+  /** Kept, empty, for builds from before the Stellar USDC bridge was removed: they decode it. Always no routes. */
   bridge: { routes: ("cctp" | "oneclick")[]; monad: { chainId: number; usdc: string } | null };
   flags: { enabled: boolean; maintenance?: boolean };
   minBuild: number;
@@ -371,6 +373,10 @@ export interface Fees {
   /** p90 of the last 7 days' declared fee per step kind, × 5/4; never above the policy's maxFee. */
   estimates: Partial<Record<StepKind, Stroops>>;
   estimateBasis: Partial<Record<StepKind, "history" | "default">>;
+  /** The most an unbuilt step of each kind may cost now (fees.ts feeCeiling): what a plan advertises for a later step,
+   *  and what assertPlanAffordable counts for it. Max keeps it back for every step. A Disperse batch's is a full
+   *  batch's, its fee class's ceiling. */
+  ceilings: Partial<Record<StepKind, Stroops>>;
   updatedAt: IsoTime | null;
 }
 
@@ -410,6 +416,8 @@ export interface XlmPosition {
 export interface FirstFunding {
   needsXlm: boolean;
   suggestXlm: Stroops;
+  /** Null in the public view (DyorHQ's records, not the ledger's). */
+  starterSwap: "available" | "used" | "unavailable" | null;
   /** Testnet only: Friendbot's grant, one claim per address, ever (decision 7). `claimed` (the address's Friendbot
    *  activation or a faucet row) is null in the public view. */
   faucet: { amount: string; claimed: boolean | null } | null;
@@ -465,7 +473,8 @@ export interface Payout {
   amount: Units;
 }
 
-/** POST /v1/disperse/check: up to 500 addresses, each a G… or C… (an M… address is 400 muxed_unsupported). */
+/** POST /v1/disperse/check: up to 100 addresses (`disperseMax`), each a G… or C… (an M… address is 400
+ *  muxed_unsupported). */
 export interface DisperseCheckRequest {
   asset: AssetId;
   recipients: (AccountAddress | ContractAddress)[];
@@ -477,7 +486,8 @@ export interface DisperseCheck {
   recipients: ({ address: AccountAddress | ContractAddress } & Recipient)[];
 }
 
-/** POST /v1/disperse: 1 to 500 payouts of one asset, paid in the order given, 50 to a transaction. */
+/** POST /v1/disperse: 2 to 100 payouts of one asset (`disperseMin`, `disperseMax`; one is 422 too_few_payouts), paid in
+ *  the order given, 50 to a transaction. */
 export interface DisperseRequest {
   asset: AssetId;
   payouts: Payout[];
@@ -498,7 +508,7 @@ export interface Intent {
   ops?: string[];
   trust?: string[];
   display?: Record<string, DisplayValue>;
-  /** Added: the destination the user confirmed (G…, C…, or for bridge_out the Monad address as 0x-hex). */
+  /** Added: the destination the user confirmed (G… or C…; a removed bridge's old rows: a Monad address as 0x-hex). */
   to?: string;
   /** Added: the memo the user confirmed. */
   memo?: { type: "text" | "id" | "hash"; value: string };
@@ -520,14 +530,14 @@ export interface PlanStep {
   error?: string;
   /** Added. */
   stepKind?: StepKind;
-  /** Added: the most the step can cost its signer: a built step's tx.fee. "0" for every step the sponsor's fee-bump
-   *  pays, built or not; an account's setup states the sponsor's own fee. */
+  /** Added: the most the step can cost its signer: a built step's tx.fee, an unbuilt step's ceiling for its kind. "0"
+   *  for a step DyorHQ's fee-bump pays (sponsorReason): its own fee is 0. */
   maxFee?: Stroops;
-  /** Added. Always "sponsor": DyorHQ pays every step ("user" stays in the type for plans made before). */
+  /** Added: "user", except an account's setup and a starter swap ("sponsor", with sponsorReason). */
   feePayer?: "user" | "sponsor";
   /** Added: only when feePayer is "sponsor". */
   sponsorReason?: SponsorReason | null;
-  /** Added: new base reserves the step holds back on the user's own balance. 0: DyorHQ sponsors them. */
+  /** Added: new base reserves the step holds back on the user's own balance; 0 where DyorHQ sponsors them (a setup). */
   reserveDelta?: number;
 }
 
@@ -604,6 +614,8 @@ export interface SwapQuote {
   routes?: QuoteRoute[];
   /** Added: asset ids the user must enable first. */
   needsEnable?: AssetId[];
+  /** Added. */
+  starterSwap?: { eligible: boolean; reason: StarterSwapReason | null };
 }
 
 export interface SwapBuildRequest {
@@ -1161,81 +1173,6 @@ export interface Activity {
   onchain?: "read" | "failed";
 }
 
-// ------------------------------------------------------------------------------------------------ bridge
-
-export interface BridgeQuoteRequest {
-  direction: BridgeDirection;
-  /** The sending side's base units (6 decimals on Monad, 7 on Stellar). */
-  amount: Units;
-}
-
-export interface BridgeQuote {
-  route: "cctp" | "oneclick";
-  direction: BridgeDirection;
-  amountIn: Units;
-  amountOut: Units;
-  /** The bridge's own fee, in the sending side's base units. */
-  fee?: Units;
-  /** Added. */
-  feeSource?: "circle-iris";
-  /** The median of the last 20 completed transfers this way; null with fewer than 3. */
-  etaSeconds: number | null;
-  /** Added: how many transfers the median is over. */
-  etaBasis?: number;
-  note?: string;
-  /** 1Click (mainnet) only. */
-  depositAddress?: string | null;
-  depositMemo?: string | null;
-}
-
-export interface BridgeStartRequest {
-  direction: BridgeDirection;
-  amount: Units;
-  /** 0x… */
-  monadAddress: string;
-}
-
-export interface EvmStep {
-  kind: "evm";
-  chainId: number;
-  label: string;
-  to: string;
-  data: string;
-  value: string;
-}
-
-export interface BridgeTransfer {
-  id: string;
-  status: string;
-  direction: BridgeDirection;
-}
-
-export interface BridgeStart {
-  transfer: BridgeTransfer;
-  /** Stellar → Monad: approve, then burn. */
-  plan?: PlanView;
-  /** Monad → Stellar: the steps the Monad wallet signs. */
-  evmSteps?: EvmStep[];
-}
-
-export interface BridgeTxRequest {
-  txHash: string;
-}
-
-export interface BridgeStatus {
-  id: string;
-  direction: BridgeDirection;
-  route: "cctp" | "oneclick";
-  amount: Units;
-  recipient: string;
-  status: string;
-  sourceTx: string | null;
-  destTx: string | null;
-  error: string | null;
-  /** Stellar → Monad, once attested: the Monad step that claims it. */
-  claim?: EvmStep;
-}
-
 // ------------------------------------------------------------------------------------------------ routes
 
 /** Who may call a route (docs/API-lite.md §0; DESIGN-stellar-parity §6.0 and §6.18).
@@ -1318,11 +1255,6 @@ export interface Routes {
     query: { section?: Section; kind?: string; period?: Period; market?: string; limit?: number };
     response: Activity;
   };
-  "POST /v1/bridge/quote": { auth: "session"; body: BridgeQuoteRequest; response: BridgeQuote };
-  "POST /v1/bridge/start": { auth: "session"; body: BridgeStartRequest; response: BridgeStart };
-  "POST /v1/bridge/:id/source": { auth: "session"; body: BridgeTxRequest; response: { id: string; status: string } };
-  "POST /v1/bridge/:id/claimed": { auth: "session"; body: BridgeTxRequest; response: { id: string; status: "completed" } };
-  "GET /v1/bridge/:id": { auth: "session"; response: BridgeStatus };
 }
 
 export type RouteKey = keyof Routes;

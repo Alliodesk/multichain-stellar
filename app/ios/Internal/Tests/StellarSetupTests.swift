@@ -1,6 +1,6 @@
 // Onboarding's setup (docs/DESIGN-stellar-native.md §2.5): Setting up's checklist reads the session's own state and
-// never a timer, the setup runs through from the sign-in's one tap (a seed account with no prompt and App Lock only when
-// it applies, a passkey account from one ceremony), DyorHQ pays every fee, and the first task claims testnet's XLM once.
+// never a timer, the setup runs through from the sign-in's one tap (a seed account with one owner prompt whatever App Lock
+// says, a passkey account from one ceremony), DyorHQ pays the setup's fee, and the first task claims testnet's XLM once.
 // Against a Lite server of the test's own, and a stand-in session for the checklist's every state.
 @testable import DyorHQ
 import DyorKit
@@ -187,10 +187,10 @@ final class StellarSetupTests: XCTestCase {
     // MARK: - Runs against a Lite server
 
     /// A seed account (email and password, an imported phrase): the sign-in signs its challenge with no prompt, the
-    /// setup follows at once, App Lock is read once at it and asks only while it applies, and every row completes from
-    /// what the server answered. The setup's transaction is the account's own signature with no fee of its own.
-    func testASeedAccountSetsUpThroughWithNoPromptAndAppLockOnlyWhenItApplies() async throws {
-        for appLock in [false, true] {
+    /// setup follows at once, Face ID or the passcode is asked once at it whatever App Lock says, and every row completes
+    /// from what the server answered. The setup's transaction is the account's own signature with no fee of its own.
+    func testASeedAccountSetsUpThroughWithOneOwnerPrompt() async throws {
+        do {
             let server = SetupServer(inviteRequired: false, friendbot: "25000", sponsored: true)
             let asked = Asked()
             let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
@@ -198,17 +198,15 @@ final class StellarSetupTests: XCTestCase {
             defer { server.stop(); Self.forget(address) }
             let keys = GatedSeedKeyProvider(
                 address: address, methodLabel: "Email & Password", network: "testnet",
-                appLockApplies: { asked.appLockReads += 1; return appLock },
                 seed: { seed },
                 ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in asked.prompts += 1; return true }))
-            let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+            let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
             XCTAssertEqual(Model.rows(for: session), Model.Rows(account: .pending, usdc: .pending, fees: .pending))
 
             await Model.drive(session)
             XCTAssertEqual(session.state, .ready, "steps: \(session.steps)")
             XCTAssertEqual(Model.rows(for: session), Model.Rows(account: .done, usdc: .done, fees: .done))
-            XCTAssertEqual(asked.appLockReads, 1, "App Lock is read once, at the setup")
-            XCTAssertEqual(asked.prompts, appLock ? 1 : 0, "Face ID or the passcode once, only while App Lock applies")
+            XCTAssertEqual(asked.prompts, 1, "Face ID or the passcode once, at the setup, whatever App Lock says")
             XCTAssertEqual(server.inviteCodes, [nil], "no code is asked for on testnet")
             XCTAssertEqual(server.submitted.count, 1)
             XCTAssertTrue(try server.submitted.allSatisfy { try TransactionEnvelope(base64: $0).isSigned(by: address, network: PinnedContracts.testnet.network) })
@@ -227,9 +225,8 @@ final class StellarSetupTests: XCTestCase {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
-        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false },
-                                        seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
         await Model.drive(session)
         XCTAssertEqual(session.state, .ready)
         XCTAssertTrue(session.canClaimTestXLM)
@@ -253,9 +250,8 @@ final class StellarSetupTests: XCTestCase {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
-        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false },
-                                        seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
         await Model.drive(session)
         XCTAssertEqual(session.state, .ready)
         XCTAssertEqual(server.friendbotGrants, 0)
@@ -268,9 +264,8 @@ final class StellarSetupTests: XCTestCase {
         let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
         let address = try StellarSigner(seed: seed).address
         defer { server.stop(); Self.forget(address) }
-        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", appLockApplies: { false },
-                                        seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys)
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
 
         // The server builds the step at 0.002 XLM of the account's own, though the setup was priced as DyorHQ's to pay:
         // it is refused unsigned, and the checklist says where it stopped.
@@ -287,7 +282,7 @@ final class StellarSetupTests: XCTestCase {
         let ceremonies = Count()
         let signer = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) })
         defer { server.stop(); Self.forget(signer.address) }
-        let session = LiteSession(env: server.env, stellarAddress: nil, monad: nil, keys: nil, setupKey: { _ in
+        let session = LiteSession(env: server.env, stellarAddress: nil, keys: nil, setupKey: { _ in
             ceremonies.add()
             let keys = PhraseKeyProvider(address: signer.address, methodLabel: "Passkey") { _ in throw LiteSession.Failure.cancelled }
             return LiteSession.UnlockResult(keys: keys, signer: signer)
@@ -336,6 +331,33 @@ final class StellarSetupTests: XCTestCase {
 
         handoff.opened(prf: prf, account: other)
         XCTAssertFalse(handoff.waits(for: other), "an output that derives another account hands nothing over")
+    }
+
+    /// A key no setup takes (one that failed first) is gone from memory when its time runs out, not at the next ask.
+    func testThePasskeysKeyIsDroppedWhenItsTimeRunsOutEvenIfNothingAsks() async throws {
+        let entropy = (0..<32).map { _ in UInt8.random(in: 0...255) }
+        let phrase = try XCTUnwrap(Mnemonic.phrase(entropy: entropy))
+        let account = try XCTUnwrap(WalletImport.account(fromMnemonic: phrase)?.address)
+        defer { UserDefaults.standard.removeObject(forKey: "lite.stellar.\(account)") }
+        let handoff = StellarPasskeyHandoff()
+        handoff.lifetime = 0.2
+
+        handoff.opened(prf: Data(entropy), account: account)
+        XCTAssertTrue(handoff.holdsKey)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(handoff.holdsKey, "still within its time")
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertFalse(handoff.holdsKey, "dropped at its time, with no take or waits asked")
+
+        // A second ceremony restarts the clock: the first one's timer doesn't drop the new key early.
+        handoff.lifetime = 0.4
+        handoff.opened(prf: Data(entropy), account: account)
+        try await Task.sleep(for: .milliseconds(250))
+        handoff.opened(prf: Data(entropy), account: account)
+        try await Task.sleep(for: .milliseconds(250))
+        XCTAssertTrue(handoff.holdsKey, "the earlier timer was cancelled")
+        handoff.drop()
+        XCTAssertFalse(handoff.holdsKey)
     }
 
     /// An account made from a Stellar key or a watched address files under an id made from its address alone.
@@ -568,7 +590,7 @@ final class StellarSetupTests: XCTestCase {
             ceremonies.add()
             return words
         }
-        let session = LiteSession(env: server.env, stellarAddress: nil, monad: nil, keys: nil, setupKey: { _ in
+        let session = LiteSession(env: server.env, stellarAddress: nil, keys: nil, setupKey: { _ in
             ceremonies.add()
             return LiteSession.UnlockResult(keys: keys, signer: signer)
         })
@@ -597,10 +619,9 @@ final class StellarSetupTests: XCTestCase {
 
     // MARK: - Support
 
-    /// What a seed account's provider asked: App Lock's setting read, and the owner's prompts.
+    /// What a seed account's provider asked: the owner's prompts.
     @MainActor
     final class Asked {
-        var appLockReads = 0
         var prompts = 0
     }
 
@@ -819,36 +840,61 @@ final class SetupServer: @unchecked Sendable {
         """.utf8)
     }
 
-    /// The setup plan's one step, built: the account's `changeTrust` for USDC at `fee`, valid for five minutes.
+    /// The setup plan's one step, built and valid for five minutes. At `fee` 0 it is DyorHQ's (docs/DESIGN-stellar-native.md
+    /// §2.3): the account's `changeTrust` for USDC inside the pinned sponsor's sandwich, reason "setup", for the sponsor's
+    /// fee bump. At any other fee it is a plain `changeTrust` the account would pay, which the phone must refuse.
     private static func trustPlan(for address: String, fee: UInt32) throws -> Data {
+        let sponsored = fee == 0
+        var intent = trustIntent
+        if sponsored { intent["ops"] = ["beginSponsoringFutureReserves", "changeTrust", "endSponsoringFutureReserves"] }
         var step: [String: Any] = ["id": "trust", "label": "Enable USDC", "status": "built", "stepKind": "trust", "maxFee": String(fee),
-                                   "feePayer": fee == 0 ? "sponsor" : "user", "reserveDelta": fee == 0 ? 0 : 1,
-                                   "xdr": try trustXDR(source: address, fee: fee), "intent": trustIntent]
-        if fee == 0 { step["sponsorReason"] = "network_fee" }
+                                   "feePayer": sponsored ? "sponsor" : "user", "reserveDelta": sponsored ? 0 : 1,
+                                   "xdr": try trustXDR(source: address, fee: fee, sandwich: sponsored), "intent": intent]
+        if sponsored { step["sponsorReason"] = "setup" }
         return try JSONSerialization.data(withJSONObject: ["planId": "setup", "kind": "trust", "expiresAt": time(300), "steps": [step]])
     }
 
     /// A v1 envelope, unsigned: `source`'s `changeTrust` for USDC with the largest limit, at `fee`, until five minutes
-    /// from now.
-    private static func trustXDR(source: String, fee: UInt32) throws -> String {
+    /// from now; with `sandwich`, between the pinned sponsor's beginSponsoringFutureReserves and the account's
+    /// endSponsoringFutureReserves, as account.ts builds a setup trustline.
+    private static func trustXDR(source: String, fee: UInt32, sandwich: Bool) throws -> String {
+        let account = try StrKey.decode(.accountID, source)
         var w = XDRWriter()
         w.uint32(2) // ENVELOPE_TYPE_TX
         w.uint32(0) // KEY_TYPE_ED25519
-        w.raw(try StrKey.decode(.accountID, source))
+        w.raw(account)
         w.uint32(fee)
         w.int64(1) // sequence number
         w.uint32(1) // PRECOND_TIME
         w.uint64(0)
         w.uint64(UInt64(Date().timeIntervalSince1970) + 300)
         w.uint32(0) // MEMO_NONE
-        w.uint32(1) // one operation
-        w.uint32(0) // with no source of its own
+        w.uint32(sandwich ? 3 : 1)
+        if sandwich {
+            w.uint32(1) // from the sponsor
+            w.uint32(0) // KEY_TYPE_ED25519
+            w.raw(try StrKey.decode(.accountID, PinnedContracts.testnet.sponsor))
+            w.uint32(16) // BEGIN_SPONSORING_FUTURE_RESERVES
+            w.uint32(0) // PUBLIC_KEY_TYPE_ED25519
+            w.raw(account)
+            w.uint32(1) // from the account
+            w.uint32(0)
+            w.raw(account)
+        } else {
+            w.uint32(0) // with no source of its own
+        }
         w.uint32(6) // CHANGE_TRUST
         w.uint32(1) // ASSET_TYPE_CREDIT_ALPHANUM4
         w.raw(Array("USDC".utf8))
         w.uint32(0)
         w.raw(try StrKey.decode(.accountID, usdcIssuer))
         w.int64(.max)
+        if sandwich {
+            w.uint32(1) // from the account
+            w.uint32(0)
+            w.raw(account)
+            w.uint32(17) // END_SPONSORING_FUTURE_RESERVES
+        }
         w.uint32(0) // no extension
         w.uint32(0) // no signatures
         return Data(w.bytes).base64EncodedString()

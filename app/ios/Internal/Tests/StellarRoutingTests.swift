@@ -204,7 +204,7 @@ final class StellarRoutingTests: XCTestCase {
         let address = StrKey.accountID([UInt8](repeating: 9, count: 32))
         let router = Router()
         XCTAssertFalse(router.stellarAvailable)
-        router.keepStellar(LiteSession(env: LiteGate.environment, stellarAddress: address, monad: nil, keys: nil))
+        router.keepStellar(LiteSession(env: LiteGate.environment, stellarAddress: address, keys: nil))
         XCTAssertTrue(router.stellarAvailable)
         router.keepStellar(nil)
         XCTAssertFalse(router.stellarAvailable)
@@ -256,7 +256,7 @@ final class StellarRoutingTests: XCTestCase {
         }
         XCTAssertFalse(FileManager.default.fileExists(atPath: lite.appending(path: "Bridge").path), "the Stellar bridge screen is gone")
         let sessions = try String(contentsOf: lite.appending(path: "Account/StellarAccounts.swift"), encoding: .utf8)
-        XCTAssertTrue(sessions.contains("monad: nil,"), "the Stellar session has no Monad wallet")
+        XCTAssertFalse(sessions.contains("monad:"), "the Stellar session has no Monad wallet: the Stellar USDC bridge is removed")
     }
 
     func testEachDestinationsTabSideAndPending() {

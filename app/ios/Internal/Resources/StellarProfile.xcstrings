@@ -747,60 +747,31 @@
         }
       }
     },
-    "Testnet balances have no value. DyorHQ pays every network fee." : {
-      "comment" : "Profile › Network's footer on Stellar's test network: test balances are worth nothing, and DyorHQ pays the network fee of every transaction. DyorHQ is never translated",
+    "Testnet balances have no value. Network fees come out of your test XLM; DyorHQ pays only your account's setup." : {
+      "comment" : "Profile › Network's footer on Stellar's test network: test balances are worth nothing; the user pays each transaction's network fee from their test XLM, and DyorHQ pays only the account's setup. DyorHQ and XLM are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los saldos de testnet no tienen valor. DyorHQ paga todas las comisiones de red."
+            "value" : "Los saldos de testnet no tienen valor. Las comisiones de red salen de tu XLM de prueba; DyorHQ solo paga la configuración de tu cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les soldes du testnet n’ont aucune valeur. DyorHQ paie tous les frais de réseau."
+            "value" : "Les soldes du testnet n’ont aucune valeur. Les frais de réseau sont prélevés sur vos XLM de test ; DyorHQ ne paie que la configuration de votre compte."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트넷 잔액은 가치가 없습니다. 모든 네트워크 수수료는 DyorHQ가 냅니다."
+            "value" : "테스트넷 잔액은 가치가 없습니다. 네트워크 수수료는 테스트 XLM에서 나가며, DyorHQ는 계정 설정 비용만 냅니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "测试网余额没有价值。DyorHQ 支付所有网络手续费。"
-          }
-        }
-      }
-    },
-    "This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet." : {
-      "comment" : "Profile › Sign Out's confirmation for an account imported from a recovery phrase or private key: signing out erases the imported key and the Stellar wallet derived from it; only the phrase or key the user imported restores both in DyorHQ, so without it, back up each wallet's own key: the Stellar one from Manage Wallets › Export Wallet, the Monad one from Profile's Monad wallet row (translated as that row is). Stellar, Monad and DyorHQ are never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esto quita de este iPhone la clave importada y la billetera de Stellar que proviene de ella. Solo la frase de recuperación o la clave privada que importaste recupera ambas en DyorHQ. Si no la has guardado, exporta primero la clave de cada billetera: la clave secreta de Stellar desde Gestionar billeteras → Exportar billetera y la clave privada de Monad desde Perfil → Billetera de Monad."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette action supprime de cet iPhone la clé importée, ainsi que le portefeuille Stellar qui en provient. Seule la phrase de récupération ou la clé privée que vous avez importée permet de les retrouver tous les deux dans DyorHQ. Si vous ne l'avez pas sauvegardée, exportez d'abord la clé de chaque portefeuille : la clé secrète Stellar depuis Gérer les portefeuilles → Exporter le portefeuille, la clé privée Monad depuis Profil → Portefeuille Monad."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 iPhone에서 가져온 키와 그 키에서 나온 Stellar 지갑이 제거돼요. DyorHQ에서 두 지갑을 모두 되찾을 수 있는 건 가져온 복구 구문이나 개인 키뿐이에요. 저장해 두지 않았다면 먼저 각 지갑의 키를 내보내세요. Stellar 비밀 키는 지갑 관리 → 지갑 내보내기에서, Monad 개인 키는 프로필 → Monad 지갑에서 내보낼 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这会从此 iPhone 移除导入的密钥，以及由它派生的 Stellar 钱包。只有你导入的助记词或私钥才能在 DyorHQ 中恢复这两个钱包。如果你还没保存，请先导出每个钱包的密钥：在“管理钱包”→“导出钱包”中导出 Stellar 私钥，在“个人资料”→“Monad 钱包”中导出 Monad 私钥。"
+            "value" : "测试网余额没有价值。网络手续费从你的测试 XLM 中扣除；DyorHQ 仅支付账户设置费用。"
           }
         }
       }
@@ -906,6 +877,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 로그인으로 보호되는 Stellar의 Privy 지갑이에요. 같은 로그인으로 어느 기기에서든 열 수 있어요. DyorHQ는 키를 절대 보관하지 않아요."
+          }
+        }
+      }
+    },
+    "This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet." : {
+      "comment" : "Profile › Sign Out's confirmation for an account imported from a recovery phrase or private key: signing out erases the imported key and the Stellar wallet derived from it; only the phrase or key the user imported restores both in DyorHQ, so without it, back up each wallet's own key: the Stellar one from Manage Wallets › Export Wallet, the Monad one from Profile's Monad wallet row (translated as that row is). Stellar, Monad and DyorHQ are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto quita de este iPhone la clave importada y la billetera de Stellar que proviene de ella. Solo la frase de recuperación o la clave privada que importaste recupera ambas en DyorHQ. Si no la has guardado, exporta primero la clave de cada billetera: la clave secreta de Stellar desde Gestionar billeteras → Exportar billetera y la clave privada de Monad desde Perfil → Billetera de Monad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette action supprime de cet iPhone la clé importée, ainsi que le portefeuille Stellar qui en provient. Seule la phrase de récupération ou la clé privée que vous avez importée permet de les retrouver tous les deux dans DyorHQ. Si vous ne l'avez pas sauvegardée, exportez d'abord la clé de chaque portefeuille : la clé secrète Stellar depuis Gérer les portefeuilles → Exporter le portefeuille, la clé privée Monad depuis Profil → Portefeuille Monad."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서 가져온 키와 그 키에서 나온 Stellar 지갑이 제거돼요. DyorHQ에서 두 지갑을 모두 되찾을 수 있는 건 가져온 복구 구문이나 개인 키뿐이에요. 저장해 두지 않았다면 먼저 각 지갑의 키를 내보내세요. Stellar 비밀 키는 지갑 관리 → 지갑 내보내기에서, Monad 개인 키는 프로필 → Monad 지갑에서 내보낼 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这会从此 iPhone 移除导入的密钥，以及由它派生的 Stellar 钱包。只有你导入的助记词或私钥才能在 DyorHQ 中恢复这两个钱包。如果你还没保存，请先导出每个钱包的密钥：在“管理钱包”→“导出钱包”中导出 Stellar 私钥，在“个人资料”→“Monad 钱包”中导出 Monad 私钥。"
           }
         }
       }

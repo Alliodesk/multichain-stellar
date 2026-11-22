@@ -30,8 +30,21 @@ public enum LiteErrorText {
            action.spends.count == 1, let spent = action.spends.first {
             return spent == "XLM" ? tr("Not enough XLM.") : tr("Not enough \(spent).")
         }
+        // A swap short of XLM for its own fee, however the refusal came (Stellar refusing it at the send, or failing it):
+        // the copy can't send the user to a swap for it.
+        if case .swap = action.summary, let code = feeShortage(error), resultCode(code) == notEnoughForFee { return swapFeeShortage }
         return describe(error)
     }
+
+    /// Stellar's result code for a send the network refused or failed, when the error carries one.
+    private static func feeShortage(_ error: Error) -> String? {
+        if case let .failedOnChain(_, _, code?)? = error as? PlanRunner.Failure { return code }
+        if case let .server(_, "tx_rejected", _, detail)? = error as? LiteAPIError { return detail?["code"] }
+        return nil
+    }
+
+    /// A swap short of XLM for its own network fee: never "swap for XLM".
+    private static var swapFeeShortage: String { tr("Not enough XLM for this swap's network fee. Add XLM to your account first.") }
 
     private static func describe(_ error: LiteAPIError) -> String {
         switch error {
@@ -44,30 +57,31 @@ public enum LiteErrorText {
         }
     }
 
-    /// A cap on what DyorHQ pays (docs/DESIGN-stellar-native.md §2.4), said plainly rather than as a failure: the
-    /// account's own daily allowance of sponsored network fees, DyorHQ's pause for everyone, or a busy day for setups.
-    private static func sponsorLimit(_ detail: [String: String]) -> String {
-        guard detail["kind"] == "fee" else { return tr("DyorHQ's free setup is busy today. Try again tomorrow.") }
-        switch detail["limit"] {
-        case "address_count", "address_fee":
-            return tr("You've used today's free transactions. DyorHQ pays your network fees again tomorrow.")
-        default:
-            return tr("DyorHQ has paused free transactions for today. Nothing was sent. Try again tomorrow.")
-        }
-    }
-
     /// The API's codes (§6.13), the contracts' stable codes included.
     static func describe(code: String, message: String, detail: [String: String]) -> String {
         switch code {
-        case "not_enough_xlm_for_fee": return notEnoughForFee
+        // A swap short of XLM for its own fee: the copy can't send the user to a swap for it.
+        case "not_enough_xlm_for_fee": return detail["action"] == "swap" ? swapFeeShortage : notEnoughForFee
         case "not_enough_xlm_for_reserve": return notEnoughForReserve
         case "not_enough_xlm": return notEnoughXLM(detail)
         case "fee_too_high": return feeTooHigh(detail["fee"])
+        // The transaction's own size, above its kind's ceiling, not the network's rate: trying again won't help.
+        case "fee_above_ceiling": return tr("Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.")
+        // A later step's own cost above the ceiling its plan showed, within its kind's: it can pass later.
+        case "fee_above_advertised": return tr("Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly.")
         case "tx_rejected":
             // Stellar's own result code: the fee and reserve ones have words of their own; any other is the server's.
             return detail["code"].flatMap(resultCode) ?? message
-        case "sponsor_limit": return sponsorLimit(detail)
+        case "sponsor_limit": return tr("DyorHQ's free setup is busy today. Try again tomorrow.")
         case "already_set_up": return tr("Your account is already set up.")
+        // The starter swap's own (docs/DESIGN-stellar-native.md §2.4): trying again builds it at the user's own fee.
+        // An account that can't pay the swap's fee itself (`canPay` false) is told to add XLM, never to pay it.
+        case "starter_used":
+            if detail["canPay"] == "false" { return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.") }
+            return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+        case "starter_unavailable":
+            if detail["canPay"] == "false" { return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.") }
+            return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
         case "unsupported_asset": return tr("DyorHQ doesn't support that token on Stellar.")
         case "bad_symbol": return tr("Use 2 to 10 letters or digits for the symbol.")
         case "look_alike_symbol": return tr("That ticker looks like another token's. Choose another.")
@@ -86,8 +100,15 @@ public enum LiteErrorText {
         case "trust.missing":
             guard let code = assetCode(detail) else { return tr("Enable this token first.") }
             return tr("Enable \(code) first.")
-        case "upload_budget": return tr("You've uploaded a lot today. Try again tomorrow.")
-        case "bridge_relay_limit": return tr("You've bridged in many times today. Try again tomorrow.")
+        // Which limit the upload reached (`detail.reason`). `open`: the account's earlier uploads haven't settled yet; each
+        // frees its place once the server checks it (minutes for a stored file) or once its link expires (about 2 hours
+        // for one that never arrived), so "later", never minutes. `bucket`: every user's uploads are full for the day,
+        // never the user's doing. The account's own daily budget (`address`), a reason this build doesn't know, or none
+        // (an older server sends none) keep the daily words.
+        case "upload_budget":
+            if detail["reason"] == "open" { return tr("Your earlier uploads haven't finished yet. Try again later.") }
+            if detail["reason"] == "bucket" { return tr("DyorHQ's uploads are full for everyone today. Try again later or tomorrow.") }
+            return tr("You've uploaded a lot today. Try again tomorrow.")
         case "access_revoked": return LiteSession.Failure.accessRevoked.errorDescription ?? message
         case "rate_limited": return LiteSession.Failure.rateLimited.errorDescription ?? message
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message
@@ -103,6 +124,9 @@ public enum LiteErrorText {
         case let .refused(step, reason): return tr("Not signed: \(step) didn't pass the checks (\(reason)). Nothing was sent.")
         case .overLimit: return tr("Not signed: this would spend more than you confirmed. Nothing was sent.")
         case let .feeAboveConfirmed(step): return tr("Not signed: the network fee for \(step) went up since you confirmed. Nothing was sent.")
+        // A change of payer, on any network (a step confirmed as DyorHQ's, built as the user's own): its own words, since
+        // on testnet the run never holds a step's fee to the review's, and "went up" isn't what happened.
+        case let .payerNotConfirmed(step): return tr("Not signed: who pays the network fee for \(step) isn't who you confirmed. Nothing was sent.")
         // Stellar's result code once it applied the transaction (Horizon's names, WP-10's `TxStatus.error`): an operation's
         // code exists only then.
         case let .failedOnChain(step, _, code?): return resultCode(code) ?? tr("\(step) failed on the network (\(code)).")
@@ -138,7 +162,8 @@ public enum LiteErrorText {
         return tr("Not signed: the network fee is unusually high right now (\(fee) XLM). Nothing was sent. Try again in a minute.")
     }
 
-    private static var notEnoughForFee: String { tr("Not enough XLM for the network fee.") }
+    /// Points at a swap into XLM: on mainnet an account's first is free (the add-funds card offers it).
+    private static var notEnoughForFee: String { tr("Not enough XLM for the network fee. Swap some of what you hold for XLM first.") }
     private static var privySigningFailed: String { tr("Couldn't sign with your Privy wallet. Nothing was sent.") }
 
     /// Privy's client API, as a Privy account meets it: an expired Privy session needs a sign-in to DyorHQ again; a wallet
