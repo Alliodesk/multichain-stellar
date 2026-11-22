@@ -7,7 +7,7 @@ import DyorLite
 import StellarKit
 import SwiftUI
 
-/// Spot swaps on Stellar, laid out as Monad's Swap under the Earn tab's Swap | Earn switch: what you pay and receive,
+/// Spot swaps on Stellar, the Swap tab, laid out as Monad's Swap: what you pay and receive,
 /// the flip between them, the action, the best price across the venues ("via" the one it goes through, with no venue to
 /// pick), and Swap History. It opens the pair a Swap entry asked for (`Router.openStellarSwap`): Home's search and add-funds card, a
 /// token page, a graduated coin's Swap, the side menu's Spot. The review builds the venue on screen, and binds the
@@ -16,6 +16,8 @@ struct StellarSwapView: View {
     @Environment(\.stellarSession) private var session
     @Environment(Router.self) private var router
     @State private var model = StellarSwapModel()
+    /// The override (Trading Preferences), watched here so a change reaches the model and the screen at once.
+    @AppStorage(StellarSwapImpact.overrideKey) private var allowHighImpact = false
     @State private var picking: StellarSwapModel.Side?
     /// The quote under review, frozen when the sheet opens. Quotes refresh every 15 s, and the sheet builds its plan once,
     /// so reading the live quote would let the details drift from what's signed.
@@ -64,6 +66,7 @@ struct StellarSwapView: View {
             // Monad's sheet, within what a Stellar swap takes: a custom value outside it is capped, and the sheet says so.
             .sheet(isPresented: $showSlippage) { SlippageSheet(slippageBps: $model.slippageBps, range: StellarSwapModel.slippageRange) }
             .onChange(of: model.slippageBps) { _, _ in model.saveSlippage() }
+            .onChange(of: allowHighImpact, initial: true) { _, _ in model.readSettings() }
             // The account's figures as Swap opens: its balances and XLM position, its holdings (a coin bought on a pool is
             // listed there, not in the account's balances), the fee estimates Max keeps back, and Top Tokens for the sides'
             // names, logos and prices, read again every 30 s while Swap is on screen (as Home polls) with the rows looked up
@@ -382,7 +385,8 @@ private struct StellarSwapConfirmation: View {
 
     var body: some View {
         let shown = review.shown(built: built, pinned: LiteGate.pinned)
-        let tier = StellarSwapImpact.of(impactBps: review.route.priceImpactBps, isBuy: StellarSwapImpact.isBuy(sell: review.sell.id),
+        // Held to the stricter of the picked route and a starter's fallback (`holdImpactBps`).
+        let tier = StellarSwapImpact.of(impactBps: review.holdImpactBps, isBuy: StellarSwapImpact.isBuy(sell: review.sell.id),
                                         override: review.acceptHighImpact)
         StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap", build: { @MainActor in
                                      let action = try await build()
@@ -391,7 +395,7 @@ private struct StellarSwapConfirmation: View {
                                  }, onDone: onDone, onCompleted: { _ in onCompleted() },
                                  receives: shown.route.map { StellarFormat.amount($0.amountOut, code: review.buy.code, decimals: review.buy.decimals) } ?? "—",
                                  named: review.named,
-                                 holdToConfirm: tier.holdsToConfirm ? StellarSwapWords.holdQuestion(review.route.priceImpactBps) : nil) {
+                                 holdToConfirm: tier.holdsToConfirm ? StellarSwapWords.holdQuestion(review.holdImpactBps) : nil) {
             DetailRow("Venue", verbatim: StellarSwapRoute.name(shown.venue))
             DetailRow("Route", verbatim: shown.route.map(pathText) ?? "—")
             DetailRow("Slippage", NumberStyle.basisPoints(review.slippageBps))

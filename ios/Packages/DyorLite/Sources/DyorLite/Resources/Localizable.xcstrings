@@ -6152,6 +6152,64 @@
         }
       }
     },
+    "This buy would move the price %@, more than %@. Nothing was sent. Swap a smaller amount." : {
+      "comment" : "An error from a Stellar swap: a buy would move the pool's price more than the app allows. The first %@ is this swap's price impact, the second the most allowed, both percentages (18.63%, 15%).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta compra movería el precio un %@, más del %@. No se envió nada. Cambia una cantidad menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet achat ferait bouger le prix de %@, plus que %@. Rien n'a été envoyé. Échangez un montant plus petit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 구매는 가격을 %@ 움직여 허용 한도 %@를 넘습니다. 아무것도 보내지 않았습니다. 더 적은 금액으로 스왑하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此次买入会使价格变动 %@，超过 %@。未发送任何内容。请兑换更少的数量。"
+          }
+        }
+      }
+    },
+    "This buy would move the price too much. Nothing was sent. Swap a smaller amount." : {
+      "comment" : "An error from a Stellar swap: a buy would move the pool's price more than the app allows.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta compra movería demasiado el precio. No se envió nada. Cambia una cantidad menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet achat ferait trop bouger le prix. Rien n'a été envoyé. Échangez un montant plus petit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 구매는 가격을 너무 많이 움직입니다. 아무것도 보내지 않았습니다. 더 적은 금액으로 스왑하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此次买入会使价格变动过大。未发送任何内容。请兑换更少的数量。"
+          }
+        }
+      }
+    },
     "This curve isn't taking trades now." : {
       "comment" : "An error: the coin's curve doesn't take trades now.",
       "localizations" : {

@@ -117,7 +117,7 @@ struct StellarSwapRoute: Equatable, Identifiable {
 }
 
 /// How a swap's price impact is met (DESIGN-stellar-native §3.7), by the route's own impact (`priceImpactBps`: the rate
-/// for the amount against the same route's rate for a thousandth of it). Below 3% nothing is said beyond the figure;
+/// for the amount against the market rate, the best any venue gives a small trade). Below 3% nothing is said beyond the figure;
 /// from 3% the figure stands out, from 5% a warning names it and the button reads "Swap anyway", from 10% the review's
 /// Confirm is held to confirm, and above 15% a buy is blocked unless the user's override (Settings, off by default) is
 /// on. A sell (anything but the network's XLM or USDC sold) gets the warnings and the hold, never the block, so a
@@ -131,7 +131,7 @@ enum StellarSwapImpact: Equatable {
     /// The server's block (`swap.ts` IMPACT_BLOCK_BPS).
     static let blockBps = 1_500
     /// Where the override lives: this iPhone's own setting.
-    static let overrideKey = "stellar.swap.allowHighImpact"
+    static let overrideKey = LiteStore.highImpactOverrideKey
 
     /// Whether selling `sell` (an asset id) is a buy: it spends the network's XLM or USDC.
     static func isBuy(sell: String) -> Bool { sell == "XLM" || sell == "USDC" }
@@ -169,6 +169,23 @@ struct StellarSwapReview: Identifiable {
     let buy: StellarSwapToken
     let amountIn: Int64
     let slippageBps: Int
+
+    /// The quote's Stellar DEX route a starter swap may go out as instead (its fallback, DESIGN-stellar-native §2.4);
+    /// nil for any other swap.
+    var starterFallback: StellarSwapRoute? {
+        guard quote.starterSwap?.eligible == true, route.venue.lowercased() != "sdex" else { return nil }
+        return routes.first { $0.venue.lowercased() == "sdex" }
+    }
+
+    /// The impact the review holds Confirm to: the stricter of the routes the plan may take, an unknown one never
+    /// standing in for a known one. That is the route's own, and a starter's fallback too, unless it is a buy's past the
+    /// block without the override, which the server drops (swap.ts starterFallbackStep).
+    var holdImpactBps: Int? {
+        guard let sdex = starterFallback,
+              acceptHighImpact || !StellarSwapImpact.needsOverride(impactBps: sdex.priceImpactBps, isBuy: StellarSwapImpact.isBuy(sell: sell.id))
+        else { return route.priceImpactBps }
+        return [route.priceImpactBps, sdex.priceImpactBps].compactMap { $0 }.max()
+    }
 
     /// The venue the review's Venue, Route and You receive rows name, and its route from the quote. It is the reviewed
     /// route, unless the plan's swap step, once built, calls another venue: a mainnet starter swap whose own fee-bump
@@ -255,8 +272,16 @@ final class StellarSwapModel {
     /// Whether this swap buys (it spends the network's XLM or USDC): only a buy is ever blocked for its impact.
     var isBuy: Bool { StellarSwapImpact.isBuy(sell: sell) }
 
-    /// The user's override for a buy above the block (Settings, off by default), as this iPhone keeps it.
-    var allowsHighImpact: Bool { defaults.bool(forKey: StellarSwapImpact.overrideKey) }
+    /// The user's override for a buy above the block (Settings, off by default), as this iPhone keeps it: read when
+    /// the model is made and again by `readSettings`, which the screen calls when it appears and when the setting
+    /// changes, so the screen redraws with it.
+    private(set) var allowsHighImpact = false
+
+    /// Reads the override again from this iPhone's settings.
+    func readSettings() {
+        let now = defaults.bool(forKey: StellarSwapImpact.overrideKey)
+        if now != allowsHighImpact { allowsHighImpact = now }
+    }
 
     /// How the shown route's impact is met: its tier.
     var impact: StellarSwapImpact {
@@ -267,6 +292,7 @@ final class StellarSwapModel {
         self.defaults = defaults
         listed = pinned.allContracts
         network = pinned.network
+        allowsHighImpact = defaults.bool(forKey: StellarSwapImpact.overrideKey)
     }
 
     /// Reads and acts through `source` from now on: a new account starts afresh, with its own slippage.
@@ -559,9 +585,13 @@ final class StellarSwapModel {
     /// or while the amount can't be swapped).
     var review: StellarSwapReview? {
         guard let quote = currentResult, let route = shownRoute, !insufficient, curveToken == nil, impact != .blocked else { return nil }
-        return StellarSwapReview(quote: quote, route: route, routes: routes,
-                                 acceptHighImpact: allowsHighImpact && StellarSwapImpact.needsOverride(impactBps: route.priceImpactBps, isBuy: isBuy),
-                                 sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
+        var review = StellarSwapReview(quote: quote, route: route, routes: routes, sell: tokenIn, buy: tokenOut, amountIn: amountIn,
+                                       slippageBps: slippageBps)
+        // The override is asked for when either route the plan may take is past the block (without it, the server drops a
+        // starter's fallback past it).
+        let past = [route.priceImpactBps, review.starterFallback?.priceImpactBps].contains { StellarSwapImpact.needsOverride(impactBps: $0, isBuy: isBuy) }
+        review.acceptHighImpact = allowsHighImpact && past
+        return review
     }
 
     /// The plan for `review`, through the venue it shows: the store binds the quote's amount as the spend and that route's

@@ -243,7 +243,8 @@ Rules for every new screen:
   Portfolio, Recent Activity, the side menu's Spot, a notification, onboarding) opens the Swap tab with its pair
   (`Router.openStellarSwap`). Disperse opens full screen over the tabs, as Portfolio does (`PresentedScreen.disperse`),
   from Home's Disperse action, the side menu, its notification and onboarding; its list is kept per account while the
-  app is signed in (`StellarDisperseLists`), so closing the window keeps it and another account never sees it.
+  app is signed in (`StellarDisperseLists`), so closing the window keeps it and another account never sees it. Until
+  the session is ready it rests as Swap, Earn and Launch do (`StellarRestingTab`), with its Close.
 
 - One project: the Stellar packages join `project.yml`; `Internal/generate.py`, `check-build23.py`,
   `check-copies.py` and the `#if STELLAR_LITE` rule retire (the flag is defined for every build; the conditionals go
@@ -382,18 +383,20 @@ Moments were removed in this order, because other features leaned on Moments' fi
   executable tag (SCV_EXECUTABLE_TAG) that Aquarius's pools key storage with included.
 - **Price impact.** One measure everywhere: the route's rate for the amount against the market rate, the best rate any
   venue gives a small trade (a thousandth, a hundredth or a tenth of the amount) along a way both verifiers would sign
-  (`priceImpactBps`). So a route through several pools, or a venue that gives less than another, reads its whole cost,
-  and a token of few decimals is read from a small trade that brings enough base units (10,000) to round well. The
+  (`priceImpactBps`). So a route through several pools, or a venue that gives less than another, reads its whole cost;
+  for a token of few decimals the best of the three rates is the nearest, and rounding only ever reads it low, so the
+  block is a floor. A route that beats the rate read (its own small trade went another way) is unknown, never 0. The
   screen shows it beside the route, and the review on a row of its own, frozen with the review; when it can't be read
   both say it is unknown, never zero.
   - From 3% the figure stands out. From 5% a warning under You Receive names it, and the button reads "Swap Anyway".
-  - From 10% the review's Confirm is held for 1.5 s (`HoldToConfirmButton`); VoiceOver's action asks first.
+  - From 10% the review's Confirm is held for 1.5 s (`HoldToConfirmButton`: the brand's full fill, a darker fill
+    sweeping across while held, the neutral fill when disabled); VoiceOver's action asks first.
   - Above 15% a buy (it spends the network's XLM or USDC) is blocked: no review, and the screen says how much stays
     under 5% (`maxAmountAtImpact`). `/v1/swap/build` refuses it too, 422 `price_impact_too_high`, unless the user's
     override is on (Trading Preferences, off by default, kept on the iPhone), which the build sends
     (`acceptHighImpact`) and the plan's step and its log row record (`acceptedImpactBps`). A starter swap's SDEX
     fallback is held to the same block, and the review to the stricter of the two impacts. A sell is never blocked,
-    so a holder can always get out.
+    so a holder can always get out. The phone words the 422 itself, in the user's language, with its two figures.
 - **Value.** Each route carries what it sells and brings in dollars and the loss between them (`valueInUsd`,
   `valueOutUsd`, `totalLossBps`); You Receive shows the change ("$167.86 (−83.2%)") and the review a Value row. Dollar
   values use mainnet prices everywhere; on testnet, where pools aren't priced like mainnet markets, Swap and its review
