@@ -598,9 +598,10 @@ export interface QuoteRoute {
   amountOut: Units;
   minOut: Units;
   /** The route's rate for the amount against the market rate: the best rate any venue gives a small trade (a
-   *  thousandth, a hundredth or a tenth of the amount) along a way both verifiers would sign. Null when unknown (no
-   *  venue's small trade brings 10,000 base units): the swap is then allowed, and the phone says the impact is
-   *  unknown. */
+   *  thousandth, a hundredth or a tenth of the amount) along a way both verifiers would sign; never more than the
+   *  truth (a venue rounds a small trade's output down). Null when unknown (no venue answers a small trade, or the
+   *  route beats the rate read, its own small trade gone another way): the swap is then allowed, and the phone says
+   *  the impact is unknown. */
   priceImpactBps: number | null;
   path: string[];
   best: boolean;
@@ -611,7 +612,7 @@ export interface QuoteRoute {
   /** Added: 1 − valueOut/valueIn, in basis points (negative for a gain); null where either value is unknown. On
    *  testnet it also holds the gap between testnet pools and mainnet prices, so it never drives a warning. */
   totalLossBps?: number | null;
-  /** Added: about the most this route sells (base units) at a price impact of 5% or less, never more; null when the
+  /** Added: about the most this route sells (base units) at a price impact under 5%, never more; null when the
    *  amount is already within it, or when it can't be read. */
   maxAmountAtImpact?: Units | null;
 }

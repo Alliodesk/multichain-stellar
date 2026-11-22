@@ -110,6 +110,9 @@ function simulate(params: { transaction: string }) {
   return { latestLedger: 1, minResourceFee: "1000", transactionData, results: [{ auth: [], xdr: amounts.toXDR("base64") }], events: [] };
 }
 
+/** The user's XLM on Horizon: a starter swap's test lowers it below the starter threshold. */
+let userXlm = "10000.0000000";
+
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const url = new URL(req.url);
@@ -124,7 +127,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       signers: [],
       balances: [
         { balance: "0.0000000", limit: "922337203685.4775807", selling_liabilities: "0", asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: USDC.classic!.split(":")[1] },
-        { balance: "10000.0000000", selling_liabilities: "0.0000000", asset_type: "native" },
+        { balance: userXlm, selling_liabilities: "0.0000000", asset_type: "native" },
       ],
     });
   }
@@ -199,6 +202,7 @@ replaceSql(fakeSql((q, ps) => {
   if (q.startsWith("select ref, usd, source")) {
     return Object.entries(refUsd).map(([ref, usd]) => ({ ref, usd: String(usd), source: "kraken", market: "XLMUSD", change_24h: null, volume_24h_usd: null, quoted_at: new Date().toISOString() }));
   }
+  if (q.startsWith("select 1 from lite.sponsorships")) return [];
   if (q.startsWith("select request, best, alternatives, expires_at from lite.swap_quotes")) {
     const last = stored.at(-1)!;
     return [{ request: last.request, best: last.best, alternatives: last.alternatives, expires_at: new Date(Date.now() + 60_000) }];
@@ -308,9 +312,10 @@ Deno.test("a route through several pools reads its whole cost: a better path for
   }
 });
 
-Deno.test("an amount whose thousandth rounds to nothing has no price impact", async () => {
+Deno.test("an amount whose every small trade rounds to nothing has no price impact", async () => {
   aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
-  const q = await quote(USER.publicKey(), "XLM", "USDC", 999n, 100, ALL);
+  // 9 stroops: a tenth, a hundredth and a thousandth of it are all 0.
+  const q = await quote(USER.publicKey(), "XLM", "USDC", 9n, 100, ALL);
   assertEquals(q.routes!.map((r) => r.priceImpactBps), q.routes!.map(() => null));
 });
 
@@ -371,7 +376,7 @@ Deno.test("a small trade along a way nobody can sign never sets the market rate"
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
     const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
     assertEquals(aquarius.path, [XLM_SAC, USDC.contract], "the route is the direct pool's");
-    assertEquals(aquarius.priceImpactBps, 0, "measured against the listed venues' small trades, which give less");
+    assertEquals(aquarius.priceImpactBps, null, "its own small trade went another way: better than the market read, so unknown, never 0");
     // Aquarius alone: the only small trade goes through AQUA and USDT, so there is no market rate at all.
     const alone = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["aquarius"]);
     assertEquals(alone.routes!.map((r) => r.priceImpactBps), [null], "no impact from another chain's rate");
@@ -529,10 +534,10 @@ Deno.test("past 5% impact the best route says the most it sells within it; withi
     assertEquals(best.venue, "soroswap");
     assertEquals(best.priceImpactBps! > 500, true, `impact ${best.priceImpactBps}`);
     const max = BigInt(best.maxAmountAtImpact!);
-    // Its impact at that amount (against the quote's small-trade rate) is within 5%; at twice that, it isn't.
+    // Its impact at that amount (against the quote's small-trade rate) is under 5%; at twice that, it isn't.
     const rateSmall = along(50n * ONE / 1_000n, rates.soroswap, depths.soroswap);
     const at = (x: bigint) => Math.max(0, 10_000 - Number((along(x, rates.soroswap, depths.soroswap) * (50n * ONE / 1_000n) * 10_000n) / (rateSmall * x)));
-    assertEquals(at(max) <= 500, true, `${max}: ${at(max)}`);
+    assertEquals(at(max) < 500, true, `${max}: ${at(max)}`);
     assertEquals(at(max * 2n) > 500, true, `${max * 2n}: ${at(max * 2n)}`);
     assertEquals(q.routes!.slice(1).every((r) => r.maxAmountAtImpact === null), true, "the best route's only");
     depths.soroswap = 1_000_000n * ONE;
@@ -608,11 +613,18 @@ Deno.test("a token of few base units still reads its impact: a larger small trad
     const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
     assertEquals(e.code, "price_impact_too_high");
   });
-  // 300 base units a XLM: even a tenth brings under 10,000, so the impact is unknown rather than read low.
+  // 300 base units a XLM: even a tenth brings few units, so the rate reads a little low, and the impact with it: a
+  // floor, which still blocks. 400 XLM into the 108 XLM pool moves it about 79%; its small trades bring 119, 1,157 and
+  // 8,756 units.
   await soroswapAlone(300n, 108n * ONE, async () => {
-    const q = await quote(USER.publicKey(), "XLM", "USDC", 20n * ONE, 100);
-    assertEquals(q.routes![0].priceImpactBps, null);
-    assertEquals(q.routes![0].maxAmountAtImpact, null);
+    const amountIn = 400n * ONE;
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100);
+    // The thousandth's 119 units still give the best rate the probes read: the market.
+    const out = along(amountIn, 300n, 108n * ONE);
+    assertEquals(q.routes![0].priceImpactBps, impactOf(out, along(amountIn / 1_000n, 300n, 108n * ONE), amountIn));
+    assertEquals(q.routes![0].priceImpactBps! > 7_000, true, `${q.routes![0].priceImpactBps}`);
+    const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
+    assertEquals(e.code, "price_impact_too_high", "a coarse token's buy is never let through for want of digits");
   });
 });
 
@@ -701,7 +713,43 @@ Deno.test("a venue other than the best is held to the block by its own impact", 
 });
 
 Deno.test("each quote whose best route's impact is unknown is counted", async () => {
-  const before = { ...impactSeen };
-  await soroswapAlone(300n, 108n * ONE, () => quote(USER.publicKey(), "XLM", "USDC", 20n * ONE, 100));
-  assertEquals([impactSeen.quotes - before.quotes, impactSeen.unknown - before.unknown], [1, 1]);
+  // Aquarius alone, its small trades only through AQUA and USDT: no market rate.
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  aquariusSmall = { below: 50n * ONE, chain: [{ tokens: [XLM_SAC, AQUA], out: AQUA }, { tokens: [AQUA, USDC.contract], out: USDC.contract }], rate: rates.aquarius };
+  try {
+    const before = { ...impactSeen };
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100, ["aquarius"]);
+    assertEquals(q.routes![0].priceImpactBps, null);
+    assertEquals([impactSeen.quotes - before.quotes, impactSeen.unknown - before.unknown], [1, 1]);
+    await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100, ["soroswap"]);
+    assertEquals([impactSeen.quotes - before.quotes, impactSeen.unknown - before.unknown], [2, 1], "a known one isn't");
+  } finally {
+    aquariusSmall = null;
+  }
+});
+
+Deno.test("a starter swap's build holds its SDEX fallback to the block: dropped without the override, recorded with it", async () => {
+  // A starter where a local stack rehearses one: the user's USDC into XLM, with nothing spendable.
+  Deno.env.set("LITE_STARTER_SWAP", "1");
+  userXlm = "1.5000000";
+  const usdcIn = (5n * ONE).toString();
+  stored.push({
+    request: { sell: "USDC", buy: "XLM", amountIn: usdcIn, slippageBps: 100 },
+    best: { venue: "soroswap", amountOut: (25n * ONE).toString(), path: [USDC.contract, XLM_SAC], minOut: (24n * ONE).toString(), priceImpactBps: 200 } as any,
+    alternatives: [{ venue: "sdex", amountOut: (20n * ONE).toString(), path: [USDC.classic!, "native"], minOut: (19n * ONE).toString(), priceImpactBps: 2_000 } as any],
+  });
+  const id = "2a4e1f53-4f7a-4f0c-9d1e-6b0b7d9e7c11";
+  try {
+    const plain = (await swapSteps(USER.publicKey(), id)).at(-1)!.spec;
+    assertEquals([plain.kind, plain.starter, plain.fallback], ["swap_soroswap", true, null], "the picked route at 2%, SDEX at 20%: no fallback");
+    const accepted = (await swapSteps(USER.publicKey(), id, undefined, true)).at(-1)!.spec;
+    assertEquals([accepted.fallback?.spec.kind, accepted.fallback?.spec.acceptedImpactBps], ["swap_sdex", 2_000], "with the override, recorded on it");
+    assertEquals("acceptedImpactBps" in accepted, false, "the picked route itself is within the block");
+    (stored.at(-1)!.alternatives[0] as any).priceImpactBps = 900;
+    const within = (await swapSteps(USER.publicKey(), id)).at(-1)!.spec;
+    assertEquals([within.fallback?.spec.kind, "acceptedImpactBps" in within.fallback!.spec], ["swap_sdex", false]);
+  } finally {
+    Deno.env.delete("LITE_STARTER_SWAP");
+    userXlm = "10000.0000000";
+  }
 });
