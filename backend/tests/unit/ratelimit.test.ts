@@ -6,36 +6,66 @@
 // alone through the guard, and its handler's two ceilings (signed in and not) are ceilings over every caller with no
 // per-IP or per-account limit of their own, each closed at 0 without the other, both refused when the counter can't
 // answer (the handler's counting itself: launchpad_v2.test.ts); a class closed by its setting (0, or unreadable) is
-// refused before anything is counted (refuseIfClosed), and any other ceiling, or a class without one, passes; the counter is sent HMAC keys only, never an IP or
-// an address, in one statement per request with every request's buckets in the same order; the caller's IP is
-// cf-connecting-ip whenever it is present (unknown unless it is an IP literal), else the nearest proxy's X-Forwarded-For
-// entry when that is one, and comes from no other header, and an IPv6 caller counts by its /64; each isolate's own
-// buckets forget the one used longest ago, never all of them.
+// refused before anything is counted (refuseIfClosed), and any other ceiling, or a class without one, passes; five
+// reads that may reach the RPC or Horizon (asset search by contract, holdings, account, Earn positions, My Launchpad)
+// count once a request against `live` (signed in) or `live_public` (not), each only a ceiling over every caller, full
+// or 0 refusing its own side only and both refused when the counter can't answer (what each route counts:
+// live_reads.test.ts); metadata writes have a ceiling over every caller beside their per-account limit; before a
+// session route's session check, this isolate turns one caller's flood away (150 a minute per account the token names
+// once it verifies, a quarter above the session class's 120; 300 per IP group, an IPv6 caller by its /64, when it
+// doesn't), so the check's database reads stop for that caller, a revoked tester's and a signed-out session's floods
+// included, while a caller within its own limit gets the answers it got before, and the token's signature is verified
+// once a request; the counter is sent HMAC keys only, never an IP or an address, in one statement per request with
+// every request's buckets in the same order; the caller's IP is cf-connecting-ip whenever it is present (unknown unless
+// it is an IP literal), else the nearest proxy's X-Forwarded-For entry when that is one, and comes from no other
+// header, and an IPv6 caller counts by its /64; each isolate's own buckets forget the one used longest ago, never all
+// of them.
 //
 // The database is the route harness's, with lite.take_rates answered by RateCounts (its copy of the SQL, which
 // backend/tests/sql/rate_limits_test.sql runs on Postgres). A Deno test file is one isolate: forgetLocalCounts() stands
 // for another instance serving the next request, and every test starts with a counter and isolate of its own.
+import { Keypair } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertNotEquals, assertRejects } from "jsr:@std/assert@1";
-import { fakeSql, goOffline, JWT_SECRET, OTHER, RateCounts, routeRows, setTestEnv, TOKEN, USER, userToken } from "../fixtures/routes/harness.ts";
+import { fakeSql, goOffline, JWT_SECRET, OTHER, RateCounts, type Responder, routeRows, setTestEnv, TOKEN, USER, userToken } from "../fixtures/routes/harness.ts";
 import type { Bucket } from "../../supabase/functions/_shared/ratelimit.ts";
 
 setTestEnv();
 goOffline();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { guard } = await import("../../supabase/functions/lite/index.ts");
-const { bucketsFor, forgetLocalCounts, localCountSize, RATE_CLASSES, refuseIfClosed, takeRates } = await import("../../supabase/functions/_shared/ratelimit.ts");
+const { BEFORE_SESSION_PER_ACCOUNT, BEFORE_SESSION_PER_IP, bucketsFor, forgetLocalCounts, liveCount, localCountSize, RATE_CLASSES, refuseIfClosed, takeRates } = await import(
+  "../../supabase/functions/_shared/ratelimit.ts"
+);
 const { ApiError, clientIp, ipBucket, json, Router } = await import("../../supabase/functions/_shared/http.ts");
+const { signJwt } = await import("../../supabase/functions/_shared/auth.ts");
 
 const token = await userToken();
 const signedIn = { authorization: `Bearer ${token}` };
 const REFUSED = { error: { code: "rate_limited", message: "Too many requests. Wait a moment and try again.", detail: null } };
 
-/** A new shared counter behind the harness's database, and a fresh isolate. */
-function fresh(): RateCounts {
+/** A new shared counter behind the harness's database (or `answer`), and a fresh isolate. */
+function fresh(answer: Responder = routeRows): RateCounts {
   const counts = new RateCounts();
-  replaceSql(fakeSql(routeRows, { rates: counts }));
+  replaceSql(fakeSql(answer, { rates: counts }));
   forgetLocalCounts();
   return counts;
+}
+
+/** A session token for `address`, as sign-in signs one (with `sid`, its refresh family, when given). */
+function tokenFor(address: string, sid?: string): Promise<string> {
+  return signJwt({ sub: address, net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: 4_102_444_800, iat: 1_760_400_000, ...(sid ? { sid } : {}) });
+}
+
+/** `fn` with this isolate's clock held still, so its token buckets refill nothing while it runs. */
+async function clockStill<T>(fn: () => Promise<T>): Promise<T> {
+  const realNow = Date.now;
+  const now = realNow();
+  Date.now = () => now;
+  try {
+    return await fn();
+  } finally {
+    Date.now = realNow;
+  }
 }
 
 /** An instance serving `spec` behind the API's guard, with a stand-in handler that counts the requests reaching it. */
@@ -261,6 +291,191 @@ Deno.test("a launch's live state: the guard counts it in its base class alone; i
   assertEquals(lines.length, 1, lines.join("\n"));
   assert(lines[0].includes("launch-state reads that simulate answer 429 rate_limited"), lines[0]);
   assertEquals(state.reached.n, 4);
+});
+
+Deno.test("the live reads' ceilings: live (signed in, LITE_RATE_LIVE_GLOBAL, 2,400) and live_public (not, LITE_RATE_LIVE_PUBLIC_GLOBAL, 1,200) are each a ceiling over every caller with no per-IP or per-account limit, a request counted once however often its count is called; full or 0 refuses its own side only; both are refused when the counter can't answer", async () => {
+  let counts = fresh();
+  // One count a request: a second call answers what the first did, and asks the counter nothing more.
+  const owner = liveCount(true, "203.0.113.110");
+  await owner();
+  await owner();
+  await liveCount(false, "203.0.113.111")();
+  assertEquals(counts.calls, [{ classes: ["live"], keys: ["*"], limits: [2400] }, { classes: ["live_public"], keys: ["*"], limits: [1200] }]);
+
+  try {
+    // Over one ceiling, its own side alone is refused, from any IP; a refused count stays refused, asked once.
+    counts = fresh();
+    Deno.env.set("LITE_RATE_LIVE_PUBLIC_GLOBAL", "2");
+    for (let i = 1; i <= 2; i++) await liveCount(false, `203.0.113.${111 + i}`)();
+    const over = liveCount(false, "203.0.113.114");
+    await assertRejects(over, ApiError, "Too many requests");
+    await assertRejects(over, ApiError, "Too many requests");
+    await liveCount(true, "203.0.113.114")();
+    assertEquals([counts.refusals, counts.count("live_public", "*"), counts.count("live", "*")], [[null, null, "live_public:global", null], 2, 1]);
+
+    // 0 refuses its own side only, either way round.
+    fresh();
+    Deno.env.set("LITE_RATE_LIVE_PUBLIC_GLOBAL", "0");
+    await assertRejects(liveCount(false, "203.0.113.115"), ApiError, "Too many requests");
+    await liveCount(true, "203.0.113.115")();
+    Deno.env.delete("LITE_RATE_LIVE_PUBLIC_GLOBAL");
+    Deno.env.set("LITE_RATE_LIVE_GLOBAL", "0");
+    await assertRejects(liveCount(true, "203.0.113.116"), ApiError, "Too many requests");
+    await liveCount(false, "203.0.113.116")();
+  } finally {
+    Deno.env.delete("LITE_RATE_LIVE_GLOBAL");
+    Deno.env.delete("LITE_RATE_LIVE_PUBLIC_GLOBAL");
+  }
+
+  // The counter down: both refused. One warning a minute, naming these five reads (and only them, among the reads).
+  counts = fresh();
+  counts.down = true;
+  const lines = await warnings(async () => {
+    await assertRejects(liveCount(true, "203.0.113.117"), ApiError, "Too many requests");
+    await assertRejects(liveCount(false, "203.0.113.117"), ApiError, "Too many requests");
+  });
+  assertEquals(lines.length, 1, lines.join("\n"));
+  assert(lines[0].includes("asset search by contract, holdings, account, Earn positions and My Launchpad reads that would reach the chain"), lines[0]);
+});
+
+Deno.test("metadata writes: 10 a minute per account and a ceiling over every caller (LITE_RATE_METADATA_GLOBAL, 120 on testnet), counted in one statement; over the ceiling the next account's write is refused, and every write is refused when the counter can't answer", async () => {
+  let counts = fresh();
+  const h = await hmacHex(`address:${USER.publicKey()}`);
+  const metadata = instance("POST /v1/launches/metadata");
+  assertEquals((await metadata.send(signedIn)).status, 200);
+  assertEquals(counts.calls, [{ classes: ["metadata", "session", "metadata"], keys: [h, h, "*"], limits: [10, 120, 120] }]);
+
+  counts = fresh();
+  Deno.env.set("LITE_RATE_METADATA_GLOBAL", "3");
+  try {
+    const writers = await Promise.all([4, 5, 6, 8].map((n) => tokenFor(Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(40 + n) as any).publicKey())));
+    for (const [i, t] of writers.slice(0, 3).entries()) assertEquals((await metadata.send({ authorization: `Bearer ${t}` })).status, 200, `account ${i + 1}`);
+    const fourth = await metadata.send({ authorization: `Bearer ${writers[3]}` });
+    assertEquals([fourth.status, await fourth.json(), counts.refusals.at(-1), counts.count("metadata", "*")], [429, REFUSED, "metadata:global", 3]);
+  } finally {
+    Deno.env.delete("LITE_RATE_METADATA_GLOBAL");
+  }
+
+  counts = fresh();
+  counts.down = true;
+  await warnings(async () => assertEquals((await metadata.send(signedIn)).status, 429));
+  assertEquals(metadata.reached.n, 4);
+});
+
+/** The session check's own database reads (auth.ts requireUser: lite.testers, and the refresh family for a token that
+ *  names one) among `queries`. */
+const sessionReads = (queries: string[]) => queries.filter((q) => q.includes("from lite.testers") || q.includes("from lite.auth_refresh"));
+
+Deno.test("before the session check: one token's flood stops reaching the check's database reads once it is past 150 a minute in this isolate, while the session class's own 120 still answers first and nothing more is counted in Postgres", async () => {
+  const queries: string[] = [];
+  const counts = fresh((q, p) => (queries.push(q), routeRows(q, p)));
+  const activity = instance("GET /v1/activity");
+  const from = { ...signedIn, "cf-connecting-ip": "203.0.113.120" };
+  const statuses = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 200; i++) out.push((await activity.send(from)).status);
+    return out;
+  });
+  assertEquals(BEFORE_SESSION_PER_ACCOUNT, 150);
+  // The answers a phone gets are the session class's, as before: 120 a minute, then 429.
+  assertEquals(statuses, [...Array(120).fill(200), ...Array(80).fill(429)]);
+  assertEquals(activity.reached.n, 120);
+  // The check read lite.testers for the first 150 alone: the 50 after them were turned away before it.
+  assertEquals(sessionReads(queries).length, 150);
+  // Postgres counted the 120 the isolate let through, in the session class alone: the bucket before the check is
+  // this isolate's own, never sent.
+  const h = await hmacHex(`address:${USER.publicKey()}`);
+  assertEquals([counts.calls.length, new Set(counts.calls.map((c) => JSON.stringify(c)))], [120, new Set([JSON.stringify({ classes: ["session"], keys: [h], limits: [120] })])]);
+
+  // Another account behind the same IP keeps its own answers.
+  const other = await tokenFor(OTHER.publicKey());
+  assertEquals((await activity.send({ authorization: `Bearer ${other}`, "cf-connecting-ip": "203.0.113.120" })).status, 200);
+});
+
+Deno.test("before the session check: a revoked tester's flood (403) and a signed-out session's (401) are turned away past 150 a minute too, before the check reads the database, whose answers they got until then", async () => {
+  const sid = "6f1c2a9e-0000-4000-8000-000000000009";
+  const cases: [string, string, Responder, number, number][] = [
+    // Access turned off: the tester's row is revoked (two reads: the live row, then whether one exists at all).
+    ["a revoked tester", await tokenFor(USER.publicKey()), (q, p) => {
+      if (q === "select 1 from lite.testers where address = ? and revoked_at is null") return [];
+      if (q === "select 1 from lite.testers where address = ?") return [{ "?column?": 1 }];
+      return routeRows(q, p);
+    }, 403, 2],
+    // Signed out: the token's refresh family has a revoked row (the tester read, then the family's).
+    ["a signed-out session", await tokenFor(USER.publicKey(), sid), (q, p) => {
+      if (q.startsWith("select bool_and(revoked_at is null) as live from lite.auth_refresh")) return [{ live: false }];
+      return routeRows(q, p);
+    }, 401, 2],
+  ];
+  for (const [name, bearer, answer, refused, readsEach] of cases) {
+    const queries: string[] = [];
+    const counts = fresh((q, p) => (queries.push(q), answer(q, p)));
+    const activity = instance("GET /v1/activity");
+    const statuses = await clockStill(async () => {
+      const out: number[] = [];
+      for (let i = 0; i < 200; i++) out.push((await activity.send({ authorization: `Bearer ${bearer}`, "cf-connecting-ip": "203.0.113.121" })).status);
+      return out;
+    });
+    assertEquals(statuses, [...Array(150).fill(refused), ...Array(50).fill(429)], name);
+    assertEquals([sessionReads(queries).length, activity.reached.n, counts.calls.length], [150 * readsEach, 0, 0], name);
+  }
+});
+
+Deno.test("before the session check: a token that doesn't verify is limited per IP group, at 300 a minute, with no database read at all; another IP group keeps its own answers", async () => {
+  const queries: string[] = [];
+  fresh((q, p) => (queries.push(q), routeRows(q, p)));
+  const activity = instance("GET /v1/activity");
+  const expired = await signJwt({ sub: USER.publicKey(), net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: 1_760_400_100, iat: 1_760_400_000 });
+  const statuses = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 320; i++) {
+      // A junk token, an expired one and none at all share the IP group's bucket.
+      const authorization = i % 3 === 0 ? "Bearer not-a-token" : i % 3 === 1 ? `Bearer ${expired}` : undefined;
+      out.push((await activity.send({ ...(authorization ? { authorization } : {}), "cf-connecting-ip": "203.0.113.122" })).status);
+    }
+    return out;
+  });
+  assertEquals(BEFORE_SESSION_PER_IP, 300);
+  assertEquals(statuses, [...Array(300).fill(401), ...Array(20).fill(429)]);
+  assertEquals(queries, [], "the check reads nothing for a token that doesn't verify");
+  assertEquals((await activity.send({ authorization: "Bearer not-a-token", "cf-connecting-ip": "203.0.113.123" })).status, 401);
+  // A valid token from the flooded IP group is keyed by its account, not the IP: it still answers.
+  assertEquals((await activity.send({ ...signedIn, "cf-connecting-ip": "203.0.113.122" })).status, 200);
+
+  // An IPv6 caller counts by its /64: two addresses in one /64 share its 300, while the next /64 keeps its own.
+  forgetLocalCounts();
+  const sixes = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 301; i++) {
+      out.push((await activity.send({ authorization: "Bearer not-a-token", "cf-connecting-ip": i % 2 === 0 ? "2001:db8:1:2::a" : "2001:db8:1:2::b" })).status);
+    }
+    return out;
+  });
+  assertEquals(sixes, [...Array(300).fill(401), 429]);
+  assertEquals((await activity.send({ authorization: "Bearer not-a-token", "cf-connecting-ip": "2001:db8:1:3::a" })).status, 401);
+});
+
+Deno.test("a session request's token signature is verified once, though the guard reads the token before the session check and the check reads it again: for a token that verifies, and for one refused after its signature (expired)", async () => {
+  fresh();
+  const activity = instance("GET /v1/activity");
+  const expired = await signJwt({ sub: USER.publicKey(), net: "testnet", aud: "dyorhq-lite", iss: "dyorhq-lite", exp: 1_760_400_100, iat: 1_760_400_000 });
+  const subtle = crypto.subtle;
+  const verify = subtle.verify;
+  let verifies = 0;
+  subtle.verify = ((...args: Parameters<SubtleCrypto["verify"]>) => {
+    verifies++;
+    return verify.apply(subtle, args);
+  }) as SubtleCrypto["verify"];
+  try {
+    assertEquals((await activity.send({ ...signedIn, "cf-connecting-ip": "203.0.113.124" })).status, 200);
+    assertEquals(verifies, 1, "a token that verifies");
+    verifies = 0;
+    const refused = await activity.send({ authorization: `Bearer ${expired}`, "cf-connecting-ip": "203.0.113.124" });
+    assertEquals([refused.status, (await refused.json()).error.message, verifies], [401, "Your session expired. Sign in again.", 1], "an expired token");
+  } finally {
+    subtle.verify = verify;
+  }
+  assertEquals(activity.reached.n, 1);
 });
 
 Deno.test("a class closed by its setting is refused before anything is counted: its ceiling at 0, or one that can't be read (logged once a minute); any other ceiling, and a class without one, pass", async () => {

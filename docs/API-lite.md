@@ -68,20 +68,87 @@ optional in Swift.
   `launches/preview`, `disperse/check`), 60 plan builds (`plans/*/build`, `swap/build`, `launches/build`, `earn/build`,
   `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
   writes, 5 activations and 3 faucet taps. On top of those, ceilings over every caller together: sign-in (600 a minute
-  on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets (120 on testnet, 60 on mainnet) and
-  the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on both networks), each
-  set by a `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_STATE_`,
-  `_STATE_PUBLIC_`), where 0 closes that class (for a launch's state, that side of the route). A value of one of
-  them, or of a `LITE_MEDIA_*_PER_DAY` budget, that isn't a whole number stops the functions from starting, as does a
-  rate ceiling or `LITE_MEDIA_UPLOADS_PER_DAY` above 2147483647 (each reaches Postgres as an int;
-  `LITE_MEDIA_BYTES_PER_DAY` reaches it as a bigint and takes any whole number). The IP is
-  Cloudflare's `cf-connecting-ip` whenever that header is present (a value that isn't an IP literal counts as one
-  unknown caller, never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that
-  is an IP literal, else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429
-  `rate_limited`. When the counter can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes,
-  claims and the reads of a launch's live state that simulate are refused the same way; everything else (other reads,
-  a launch's state answered from what the API kept, renewal and sign-out) goes through. Anything that costs DyorHQ
-  money is also limited by its own counts in Postgres (sponsorships, upload budgets).
+  on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets and metadata writes (120 each on
+  testnet, 60 on mainnet), the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on
+  both networks) and five other reads when they reach the RPC or Horizon (asset search by contract, holdings, the
+  account, Earn positions and My Launchpad: 2,400 a minute signed in and 1,200 not, on both networks), each set by a
+  `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_METADATA_`, `_STATE_`,
+  `_STATE_PUBLIC_`, `_LIVE_`, `_LIVE_PUBLIC_`), where 0 closes that class (for a launch's state, that side of the route;
+  for the live reads, the requests that would reach the chain). A value of one of them, or of a `LITE_MEDIA_*_PER_DAY`
+  budget, that isn't a whole number stops the functions from starting, as does a rate ceiling or
+  `LITE_MEDIA_UPLOADS_PER_DAY` above 2147483647 (each reaches Postgres as an int; `LITE_MEDIA_BYTES_PER_DAY` reaches it
+  as a bigint and takes any whole number). A request that needs a session also takes a place from the serving instance's
+  own count before its session is checked: 150 a minute per account its token names (a quarter above the account's own
+  120), or 300 per IP group when the token doesn't verify, so one caller's flood, with a token the check would refuse
+  (access turned off, signed out) included, is turned away (429 `rate_limited`) before the check reads the database. A
+  phone within its own limits never meets the per-account count. A token that doesn't verify (an expired one included)
+  shares its IP group's 300 a minute in that instance, so behind a busy shared IP (a carrier's NAT) a phone may get 429
+  instead of the 401 it renews on; the phone renews before its token expires, so this is rare. The IP is Cloudflare's
+  `cf-connecting-ip` whenever that header is present (a value that isn't an IP literal counts as one unknown caller,
+  never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that is an IP literal,
+  else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429 `rate_limited`. When the
+  counter can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, the reads of a
+  launch's live state that simulate, and asset search by contract, holdings, the account, Earn positions and My
+  Launchpad when they would reach the chain are refused the same way; everything else (other reads, answers from what
+  the API kept, renewal and sign-out) goes through. The counter is migration 20261121000017's `lite.take_rates`, so that
+  migration is applied before these functions are deployed: until it is, the counter can't answer, and besides sign-in
+  and the routes above that cost RPC work or money, signed-in Home and Earn reads (holdings, the account, Earn
+  positions) and public reads that miss their copy answer 429 `rate_limited`. The other GETs that read the chain have no
+  ceiling over every caller, count in their base class alone and go through when the counter can't answer: the portfolio
+  (its Earn positions), an owner's launch page (its fresh curve), recipient checks, transaction status, on-chain
+  activity, and the asset search's reads for a G…, an exact `CODE:G…`, the account's trustlines and issuers'
+  `stellar.toml`. Anything that costs DyorHQ money is also limited by its own counts in Postgres (sponsorships, upload
+  budgets).
+  - **Metadata writes** (`POST /v1/launches/metadata`): each writes a public JSON object (about 3 KB at most) and a
+    row, outside the media budgets, so beside each account's 10 a minute they have a ceiling over every caller,
+    `LITE_RATE_METADATA_GLOBAL`: 120 a minute on testnet and 60 on mainnet, sized as upload tickets are, since a launch
+    writes its metadata once (again only when the user changes it or the write is retried) and takes at most one
+    upload ticket beside it. Full, every write gets 429 `rate_limited` until the UTC minute ends; at 0 the route is
+    closed.
+  - **Five reads that reach the RPC or Horizon** (asset search by contract, holdings, the account, Earn positions, My
+    Launchpad). Each counts once against a ceiling over every caller, `LITE_RATE_LIVE_GLOBAL` with a session and
+    `LITE_RATE_LIVE_PUBLIC_GLOBAL` without one, just before its first read of the chain, and only when it reads the
+    chain: an answer from what the API kept counts nothing beyond its base class. Neither has a per-IP or per-account
+    limit of its own (the base class has them).
+    - *What counts, and the most a counted request costs.* `GET /v1/holdings`: every owner's view (Horizon's account
+      read; per Blend pool the pool read anew and the account's positions; a `balance()` simulation per launch token
+      held or traded, up to 500, 50 at once), and a public view only when the instance holds no 15 s copy of that
+      address (Horizon's account read and the positions per pool: the public view reads no balance live).
+      `GET /v1/account`: every owner's view (Horizon's account read and up to 50 `balance()` simulations), and a
+      public view only without a 15 s copy (Horizon's read). `GET /v1/earn/positions`: every request where the network
+      has Blend pools (the account's positions per pool; the owner's view reads the pool anew too), none where it has
+      none (mainnet today). `GET /v1/launchpad/me`: a request with a created coin whose curve the instance hasn't read
+      in the last 30 s (one `get_curve` simulation per such coin, up to 200). `GET /v1/assets?q=<C…>` that the
+      registry, the listed launches and the launch index don't answer: the token's `symbol()`, `name()` and
+      `decimals()` unless the instance kept them (3 simulations), then either the `balance()` of a token contract for
+      the account (the session's, or the one a public view's `?address=` names: a fourth simulation) or a classic
+      asset's supply on Horizon (one read). Each simulation can reach the RPC twice (one held past 2 s is sent again),
+      so a counted request's worst case in RPC calls is up to twice its simulations: up to about 1,000 for an owner's
+      holdings of 500 launch tokens, 100 for an account view, 400 for My Launchpad with 200 coins, 8 for a contract
+      search with an account (6 and one Horizon read without); an account holding a few launch tokens costs a
+      handful.
+    - *Why 2,400 signed in.* The phone sends its session whenever it holds one, so these are owner's views, each
+      counted. Home reads the account and the holdings every 30 s while it is on screen (4 a minute); Earn reads the
+      positions, the holdings and the account every 30 s (6 a minute on testnet, 4 on mainnet); a settled action reads
+      the account, the holdings and the positions once; Portfolio reads the holdings when it opens without them or is
+      pulled; My Launchpad (each open or pull) and Portfolio (once a session, and each pull) read `launchpad/me`,
+      counted only when a created coin's curve is older than 30 s. A busy minute for one person is about 15, and an
+      account's own 120 a minute keeps one account below 120. 2,400 covers about 160 people in such a minute at once,
+      400 keeping Earn open or 600 keeping Home open, or 20 accounts at their own 120: an invited beta's 40 people
+      active at once ask about 600 at their busiest, a quarter of it, and 240 while they watch. Full, it lets through
+      2,400 such requests a minute: for accounts holding five launch tokens each, about 12,000 simulations (up to 24,000
+      RPC calls), about as much as a full `LITE_RATE_STATE_GLOBAL`, more only for accounts that hold or created
+      hundreds. It is the setting to raise first when signed-in Home or Earn reads start answering 429.
+    - *Why 1,200 without a session.* These are passkey accounts that hold no session (their reads never prompt: the
+      phone asks for the public view of its own address), phones signed out that keep their address, the search
+      sheet (always the public view; only a pasted C… counts) and anyone reading the API directly. Home's 30 s poll
+      misses the 15 s copy, so such a phone counts like a signed-in one; 1,200 covers about 200 of them keeping Earn
+      open or 300 keeping Home open. Full, it runs about 1,200 Horizon reads a minute, or, were every request a
+      contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up to 7,200) without.
+    - *When a ceiling is full* (or at 0, or the counter can't answer): its side's reads that would reach the chain get
+      429 `rate_limited` before anything is read, until the UTC minute ends; the other side, and answers from what the
+      API kept (a public 15 s copy, a contract's name, My Launchpad's curves), go on answering. Size both against the
+      calls above within what the API's RPC and Horizon allow, and raise them as use grows.
   - **A v2 launch's live state** (`GET /v1/launches/:token/state`, contracts v2's page read) counts as a public view
     per IP without a token, or against the account's 120 with one. Its launch-wide reads (the launch, its status and
     curve, the recipient, a takeover, sharing and queued rewards: 7 RPC simulations, 8 for a stuck launch with no

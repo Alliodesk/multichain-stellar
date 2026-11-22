@@ -2,11 +2,24 @@
 // checks behind the routes that aren't public: user() for a session, viewer() for a read whose session is optional.
 // Their rate limits (sign-in 20 a minute per IP and a ceiling over every caller, renewal 30, sign-out 20) are counted
 // before any of these handlers runs (lite/index.ts ROUTE_RATES).
-import { assertAccountId, createChallenge, refreshSession, requireUser, revokeSession, verifyChallenge } from "../../_shared/auth.ts";
+import { assertAccountId, createChallenge, refreshSession, requireUser, revokeSession, verifyChallenge, verifyJwt } from "../../_shared/auth.ts";
 import type { View } from "../../_shared/contract.ts";
 import { bad, json, readJson, Router } from "../../_shared/http.ts";
 
 const sessions = new WeakMap<Request, Promise<string>>();
+const verified = new WeakMap<Request, { token: string; claims: Promise<Record<string, unknown>> }>();
+
+/** verifyJwt's answer for `token`, the request's bearer token, worked out once per request: the guard's look at the
+ *  token before the session check (tokenSubject) and the session check itself (user(), requireUser) share it, so a
+ *  session request's signature is checked once (an HMAC and two JSON parses, CPU only). A refusal is kept the same way
+ *  and thrown to each, as verifyJwt would throw it. */
+function claimsOf(req: Request, token: string): Promise<Record<string, unknown>> {
+  const kept = verified.get(req);
+  if (kept && kept.token === token) return kept.claims;
+  const claims = verifyJwt(token);
+  verified.set(req, { token, claims });
+  return claims;
+}
 
 /** The signed-in tester's address. index.ts checks it before any session route runs, and before a viewer route that
  *  carries a token, and counts the request against that address's limits there (_shared/ratelimit.ts), so a
@@ -14,10 +27,26 @@ const sessions = new WeakMap<Request, Promise<string>>();
 export function user(req: Request): Promise<string> {
   let address = sessions.get(req);
   if (!address) {
-    address = requireUser(req);
+    address = requireUser(req, (token) => claimsOf(req, token));
     sessions.set(req, address);
   }
   return address;
+}
+
+/** The account a request's bearer token names, once the token verifies as requireUser verifies it first (verifyJwt:
+ *  this API's signature, this network, not expired), with no database read; null with no bearer token, or one that
+ *  doesn't verify. The guard keys its bucket before the session check by it (lite/index.ts, ratelimit.ts
+ *  takeBeforeSession). It says nothing about whether the session is live: user() does, from the same verification
+ *  (claimsOf). */
+export async function tokenSubject(req: Request): Promise<string | null> {
+  const m = (req.headers.get("authorization") ?? "").match(/^Bearer (.+)$/);
+  if (!m) return null;
+  try {
+    const claims = await claimsOf(req, m[1]);
+    return typeof claims.sub === "string" ? claims.sub : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Whether a request carries an Authorization header. One that does is checked as a session, whatever it holds: a

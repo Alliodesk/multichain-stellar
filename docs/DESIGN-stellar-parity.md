@@ -1740,8 +1740,11 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_RATE_QUOTE_GLOBAL` (quotes and previews a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_BUILD_GLOBAL` (plan builds a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_UPLOAD_GLOBAL` (upload tickets a minute, every caller) | 120 / 60. 0 closes the class. |
+| `LITE_RATE_METADATA_GLOBAL` (launch metadata writes a minute, every caller; §6.18) | 120 / 60. 0 closes the route. Each write puts one public JSON object in lite-media (about 3 KB at most) and one `lite.launch_metadata` row, outside the media budgets, beside each account's own 10 a minute. A launch writes its metadata once before its create (again only when the user changes it or the write is retried) and takes at most one upload ticket beside it, so it is sized as `LITE_RATE_UPLOAD_GLOBAL` is: far above how many coins an invited beta launches a minute, and full every minute about 170,000 objects (some 500 MB) a day on testnet, 86,000 on mainnet. |
 | `LITE_RATE_STATE_GLOBAL` (reads of a v2 launch's live state that simulate a minute, with a session, every caller; §6.18) | 1200 / 1200. 0 closes the route to requests with a session. Every signed-in request counts, since each has a viewer whose own reads run every time: 3 simulations when the launch-wide reads are kept, up to 11 when they are read anew, so full it runs at most about 13,200 simulations a minute, far fewer when people watch the same coins. Each simulation can reach the RPC twice when it holds past 2 s (`stellar.ts` `hedged`), so the worst case in RPC calls is up to twice that, about 26,400 a minute; size it against that, within what the API's RPC allows. The phone sends its session whenever it holds one. It reads a coin page's state every 20 s while the page is open and the app active (3 a minute), plus once for a pull to refresh or after an action, and, each time My Launchpad opens or is pulled down, once per v2 coin held or created, within seconds; an account's own 120 a minute keeps one account below 120. 1,200 covers about 40 people active at once who each open My Launchpad once a minute with 25 v2 coins and keep a coin page open, or 10 accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited start. Raise it as use grows. |
 | `LITE_RATE_STATE_PUBLIC_GLOBAL` (reads of a v2 launch's live state that simulate a minute, without a session, every caller; §6.18) | 600 / 600. 0 closes the public view: every request without a session gets 429 `rate_limited` before anything is read, a view kept by the API included. Counted: every request with `?address=`, and one without whose launch-wide reads are read anew (a launch's at most 4 times a minute per isolate, however many watch it there); the same simulations per counted request as above, so full at most about 6,600 simulations a minute more, and up to twice that in RPC calls (about 13,200 a minute) when each is sent again after 2 s. Its own ceiling, so anonymous requests can't use up signed-in users' share: when it is full, only the public reads that simulate are refused. 600 covers about 200 signed-out phones each keeping a coin page open (with `?address=`, counted on every read), or, without `?address=`, about 150 coins watched at once by one isolate; with N isolates serving the API, a coin's reads are read anew up to 4 × N times a minute, so the coins covered divide by N. |
+| `LITE_RATE_LIVE_GLOBAL` (five reads that reach the RPC or Horizon a minute, with a session, every caller; §6.18) | 2400 / 2400. Counted once a request, just before its first read of the chain, never for an answer from what the API kept: every owner's view of `holdings` and `account`, every `earn/positions` where the network has Blend pools (none on mainnet today), `launchpad/me` when a created coin's curve isn't kept (30 s), and `assets?q=<C…>` the registry, the listed launches and the launch index don't answer. The most one counted request costs: `holdings`, Horizon's account read, per Blend pool the pool and the account's positions, and a `balance()` simulation per launch token held or traded, up to 500 (50 at once); `account`, Horizon's read and up to 50 simulations; `launchpad/me`, a `get_curve` simulation per created coin not kept, up to 200; `assets`, 3 simulations and then the account's `balance()` of a token contract (a fourth) or a classic asset's supply on Horizon. Each simulation can reach the RPC twice when it holds past 2 s (`stellar.ts` `hedged`), so up to about 1,000 RPC calls for an owner's holdings of 500 launch tokens and 8 for a contract search; an account with a few launch tokens costs a handful. Not counted here, nor against any ceiling over every caller: the other GETs that read the chain (the portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity, the asset search's reads for a G…, an exact `CODE:G…`, the account's trustlines and issuers' `stellar.toml`), which count in their base class alone. The phone sends its session whenever it holds one: Home reads the account and the holdings every 30 s (4 a minute), Earn the positions, the holdings and the account every 30 s (6 a minute on testnet), a settled action those three once, a pull its screen's again, My Launchpad and Portfolio `launchpad/me` on opening and on a pull; about 15 in one person's busy minute, and an account's own 120 a minute keeps one account below 120. 2,400 covers about 160 people in such a minute at once, 400 keeping Earn open or 600 Home, or 20 accounts at their own 120: an invited beta's 40 active people ask about 600 at their busiest, a quarter of it, and 240 while they watch. Full, it lets through 2,400 such requests a minute: for accounts holding five launch tokens each, about 12,000 simulations a minute (up to about 24,000 RPC calls), about as much as a full `LITE_RATE_STATE_GLOBAL`, more only for accounts that hold or created hundreds. Full, the signed-in reads that would reach the chain get 429 `rate_limited` until the UTC minute ends, answers from what was kept still answer; 0 refuses all of those reads, and so does a counter that can't answer (migration 20261121000017 not applied). Size it against the calls above, within what the API's RPC allows; when signed-in Home or Earn reads start answering 429, it is the setting to raise first. |
+| `LITE_RATE_LIVE_PUBLIC_GLOBAL` (the same five reads without a session a minute, every caller; §6.18) | 1200 / 1200. Counted: a public view of `holdings` or `account` whose 15 s copy (per address, per isolate) the isolate doesn't hold, every public `earn/positions` where the network has Blend pools, and `assets?q=<C…>` as above. The public views read no launch token's balance live, so a counted holdings or account view costs at most Horizon's account read, up to 5 issuers' `stellar.toml` (kept a week) and the account's positions per pool; a contract search costs its 3 simulations and then either the `balance()` of a token contract for the account `?address=` names (a fourth; the phone names its own when it searches without a session) or, for a classic asset's contract or without `?address=`, one Horizon read: up to 8 RPC calls with `?address=`, up to 6 and a Horizon read without. Full, about 1,200 Horizon reads a minute, or, were every request a contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up to 7,200) without. Who reads without a session: passkey accounts that hold none (the phone asks for the public view of its own address; Home's 30 s poll misses the 15 s copy, so each counts like a signed-in phone), phones signed out that keep their address, the search sheet (always public; only a pasted C… counts) and anyone reading the API directly. 1,200 covers about 200 such phones keeping Earn open or 300 keeping Home open. Its own ceiling, so anonymous traffic can't use up signed-in users' share: full, only the public reads that would reach the chain are refused; 0 refuses all of them, never a public copy. |
 | `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together, a `missing` one not counted; §6.9) | 1000 / 1000 |
 | `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together, each at what it holds or may still hold; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
@@ -1923,8 +1926,10 @@ const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|launches(\/:token(\
 before(req, route):
   base = public                          if PUBLIC matches
          view                            if VIEWER matches and there is no Authorization header   // public view
-         session                         otherwise: address = await auth.user(req)                // 401 / 403 as today
-  classes = [base, ...ROUTE_RATES[route]]                            // POST routes only; no GET has classes of its own
+         session                         otherwise:
+    takeBeforeSession({ subject: await auth.tokenSubject(req), ip })   // this isolate's own bucket; 429 rate_limited
+    address = await auth.user(req)                                     // 401 / 403 as today
+  classes = [base, ...ROUTE_RATES[route]]          // every route but GETs (the local stack's upload PUT aside); no GET has any
   takeRates(bucketsFor(classes, { ip: clientIp(req), address }))      // one lite.take_rates call; 429 rate_limited
 viewer(req) → { address, scope: "owner" } from the token, or { address: ?address (StrKey-checked) | null, scope: "public" }
 GET /v1/launches/:token/state, in its handler, before anything is read:
@@ -1933,6 +1938,10 @@ GET /v1/launches/:token/state, in its handler, before anything is read:
   takeRates(bucketsFor([owner ? "state" : "state_public"], { ip, address }))   // its ceiling; 429 rate_limited
   then, for an owner's view only:
   ownSettledAt(token, address)              // one indexed lite.tx_log read; reads kept from before it aren't used
+GET /v1/assets (a C…), /v1/holdings, /v1/account, /v1/earn/positions, /v1/launchpad/me, in their handlers:
+  count = liveCount(owner, ip)              // counts once however often it is called
+  the read calls count() just before its first read of the chain, never for an answer from what it kept:
+  takeRates(bucketsFor([owner ? "live" : "live_public"], { ip }))              // its ceiling; 429 rate_limited
 ```
 
 Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute, shared by every instance):
@@ -1949,10 +1958,12 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
 | `disperse`, `disperse_check` | `disperse`, `disperse/check` | | 20, 30 | | refused |
 | `submit` | `tx/submit` | | 20 | | refused |
 | `upload` | `media/upload-url` | | 10 | `LITE_RATE_UPLOAD_GLOBAL` | refused |
-| `metadata` | `launches/metadata` | | 10 | | refused |
+| `metadata` | `launches/metadata` | | 10 | `LITE_RATE_METADATA_GLOBAL` | refused |
 | `activate`, `faucet` | `account/activate`, `account/faucet` | 30 each | 5, 3 | | refused |
 | `state` | `launches/:token/state` with a token, when it simulates (counted by its handler; at 0, every request with a token refused) | | | `LITE_RATE_STATE_GLOBAL` | refused |
 | `state_public` | `launches/:token/state` without a token, when it simulates (counted by its handler; at 0, every request without one refused) | | | `LITE_RATE_STATE_PUBLIC_GLOBAL` | refused |
+| `live` | with a token: `holdings`, `account`, `earn/positions` (where there are Blend pools), `launchpad/me` and `assets` for a C…, when the request reads the chain (counted by its handler; at 0 or full, only those requests refused) | | | `LITE_RATE_LIVE_GLOBAL` | refused |
+| `live_public` | the same viewer routes without a token, when the request reads the chain (a public view without its 15 s copy, Earn positions, `assets` for a C…) | | | `LITE_RATE_LIVE_PUBLIC_GLOBAL` | refused |
 
 - **The IP** (`http.ts` `clientIp`): `cf-connecting-ip` when it is an IPv4 or IPv6 literal, `unknown` when it is
   anything else; without it, the right-most `X-Forwarded-For` entry when that is a literal. No other header is read.
@@ -1964,8 +1975,27 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
   request refused by a ceiling still counts in its per-caller buckets.
 - **In front:** each isolate keeps the same per-caller limits as token buckets, forgetting the one used longest ago
   past 10,000, so a flood from one caller is turned away before it reaches Postgres.
+- **Before the session check** (`ratelimit.ts` `takeBeforeSession`): a request to a session route (a viewer route with
+  a token included) first takes a place from one more of the isolate's own buckets, before `requireUser` reads
+  `lite.testers` and the refresh family: keyed by the account its token names once the token's signature and claims
+  verify (`routes/auth.ts` `tokenSubject`: `verifyJwt`, CPU only), at 150 a minute (a quarter above `session`'s 120);
+  keyed by the IP group when the token doesn't verify (none, malformed, not this API's, expired), at 300 (the public
+  routes' per-IP figure: the check reads no database for those, and phones behind one IP may each send a few reads
+  with an expired token before their one renewal). So one caller's flood stops costing database reads once past its
+  limit, and a token the check would refuse (403 for a tester whose access was turned off, 401 for a signed-out
+  session) is limited too, where before it was never counted. Its key is the isolate's own, never sent to Postgres: a
+  request it lets through is counted against the account's limits as before, and nothing is counted twice. The token
+  is verified once a request: `tokenSubject` and `requireUser` share `verifyJwt`'s answer (`routes/auth.ts`
+  `claimsOf`). A phone within its own limits never meets the per-account bucket: `session`'s 120 answers first. The
+  IP group's bucket is shared by everyone behind that IP in the isolate, so behind a busy or flooded shared IP (a
+  carrier's NAT) a phone whose token expired may get 429 instead of the 401 it renews on (`LiteAPI.swift`); the phone
+  renews before its token expires (`LiteSession.lead`), so that is rare.
 - **Counter down** (the statement fails, or migration 20261121000017 isn't applied): the classes marked refused answer
   429 `rate_limited`; the rest go through. One warning a minute per isolate names the cause, never an IP or address.
+  Since `live` and `live_public` are refused too, migration 20261121000017 must be applied before these functions are
+  deployed (the migrations are applied by hand, and the previous functions may still be serving then): otherwise,
+  besides sign-in and the routes that cost RPC work or money, signed-in users' Home and Earn reads (holdings, the
+  account, Earn positions) and public reads that miss their copy answer 429 `rate_limited` until it is.
 - **Ceilings read late:** a class's `LITE_RATE_*_GLOBAL` is read as the request is counted (`takeRates`), so a
   malformed one is never a 500. `checkEnv` refuses one at start (not a whole number, or above a Postgres int); one that
   still can't be read (changed after start) is logged once a minute per isolate and class (the variable named, never
@@ -2042,6 +2072,27 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
   held or created, each time it opens or is pulled down) included. The ceilings bound the RPC's work; size them against
   the RPC calls (up to twice the simulations), within what the API's RPC allows, and when use outgrows `state`,
   `LITE_RATE_STATE_GLOBAL` is the setting to raise.
+
+- **What the live ceilings count** (`ratelimit.ts` `liveCount`): five reads that may reach the RPC or Horizon for their
+  answer (asset search by contract, holdings, the account, Earn positions, My Launchpad), once a request, in the
+  handler, just before the first read of the chain, and only when the request reads it, so the answers the API kept
+  never fill them. `holdings` and `account`: every owner's view (it reads the account on Horizon and each launch token's
+  balance every time); a public view only when the isolate holds no 15 s copy of that address. `earn/positions`: every
+  request where the network has Blend pools (the account's positions are read per pool every time), none where it has
+  none. `launchpad/me`: a request with a created coin whose curve the isolate hasn't kept from the last 30 s.
+  `assets?q=<C…>`: the token's own `symbol()`, `name()` and `decimals()` when the isolate hasn't kept them, the
+  account's `balance()` of a token contract, or a classic asset's supply on Horizon; a C… the registry, the listed
+  launches or the launch index answer counts nothing. With a session it counts against `live` (`LITE_RATE_LIVE_GLOBAL`),
+  without one against `live_public` (`LITE_RATE_LIVE_PUBLIC_GLOBAL`); neither has a per-IP or per-account limit of its
+  own. Full, at 0, or with the counter down, the requests of that side that would read the chain get 429 `rate_limited`
+  before anything is read; answers from what was kept go on answering, and the other side is untouched. The worst case
+  per counted request (fan-out, and each simulation sent again past 2 s) and how the defaults were sized against the
+  phone's polls are in §6.14. The other GETs that read the chain are not counted here, have no ceiling over every
+  caller, are limited by their base class alone and go through when the counter can't answer: `portfolio` (its Earn
+  positions, the pools read anew), an owner's `launches/:token` (a fresh `get_curve`) and the public one's curve read
+  (kept 5 s per isolate), `recipient/:address` (Horizon or the RPC, and a contract asset's own reads), `tx/:hash` (the
+  RPC), `activity` with on-chain items (Horizon), and the asset search's reads for a G… (an issuer's listing), an exact
+  `CODE:G…`, the account's trustlines on every search with an account, and issuers' `stellar.toml`.
 
 Handlers of viewer routes call `viewer(req)` and build the public view from on-chain and indexed data only
 (§6.4, §6.5, §6.9, §6.10). The public view answers every valid G… alike, member or not, so it reveals nothing about
@@ -3831,7 +3882,7 @@ Decided without asking (reasons in §2):
 | RK29 | With no access gate, someone holding an unlocked phone can see the Stellar section (decision 6, as on Monad) | M | L | testnet only; App Lock still gates every signature, and is on by default for new installs with a passcode (Theme.swift:55-68); key export always asks | owner |
 | RK30 | A stolen refresh token keeps a session alive | L | M | hashed at rest; this-device-only Keychain; single use with family revoke on reuse; 30-day expiry; revoked at sign-out and erase; an ended session stays ended: a token a renewal in flight at sign-out or reuse left unrevoked can't renew (any revoked row of its family refuses it, and it is revoked then), and the family's revoked rows are kept while any of its tokens could still be renewed; a session can read history and build plans but never sign | WP-02b, WP-03b |
 | RK31 | Silent sign-in is talked into signing something else | L | H | SEP-53 domain separation, the exact five-line shape check, the phone's own check of the signature (§5.8); no raw-sign API on the provider | WP-03b, WP-20 |
-| RK32 | Public viewer reads are used to fan out RPC or scrape | M | L | only on-chain facts are served; 120 a minute per IP for every public view (the view class, shared by every instance). Public views of a v2 launch's state run live simulations: its launch-wide reads are kept 15 s per launch in each instance and shared by every caller, so watching a launch costs one set every 15 s however many watch it; its `?address=` reads (the viewer's own) run and are counted on every request; and `LITE_RATE_STATE_PUBLIC_GLOBAL` (600 a minute) caps the public reads that simulate over every caller, apart from the signed-in ceiling (§6.18) | WP-02b, WP-10, WP-18 |
+| RK32 | Public viewer reads are used to fan out RPC or scrape | M | L | only on-chain facts are served; 120 a minute per IP for every public view (the view class, shared by every instance). Public views of a v2 launch's state run live simulations: its launch-wide reads are kept 15 s per launch in each instance and shared by every caller, so watching a launch costs one set every 15 s however many watch it; its `?address=` reads (the viewer's own) run and are counted on every request; and `LITE_RATE_STATE_PUBLIC_GLOBAL` (600 a minute) caps the public reads that simulate over every caller, apart from the signed-in ceiling (§6.18). Three more public reads that reach the RPC or Horizon (a public holdings or account view without its 15 s copy, Earn positions, an asset search for a C…) count against `LITE_RATE_LIVE_PUBLIC_GLOBAL` (1,200 a minute), apart from the signed-in `LITE_RATE_LIVE_GLOBAL`; the public launch page's curve read (kept 5 s per instance) and the asset search's other reads (an issuer's listing, an exact `CODE:G…`, `stellar.toml`) have the view class alone | WP-02b, WP-10, WP-18 |
 
 ---
 

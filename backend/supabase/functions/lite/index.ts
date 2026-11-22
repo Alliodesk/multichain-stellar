@@ -28,7 +28,7 @@ import {
 } from "../_shared/launchpad_v2.ts";
 import { NetworkConfig } from "../_shared/networks.ts";
 import { onStepSettled, registerBuilder } from "../_shared/plans.ts";
-import { bucketsFor, RateClass, refuseIfClosed, takeRates } from "../_shared/ratelimit.ts";
+import { bucketsFor, RateClass, refuseIfClosed, takeBeforeSession, takeRates } from "../_shared/ratelimit.ts";
 import { isContractId, sv, USER_TX_TIMEOUT_S, view } from "../_shared/stellar.ts";
 import * as account from "./routes/account.ts";
 import * as activity from "./routes/activity.ts";
@@ -66,12 +66,18 @@ export function isViewer(route: string): boolean {
 /** The routes with limits of their own (_shared/ratelimit.ts RATE_CLASSES), counted on top of the request's base
  *  class, before any handler runs (guard): sign-in (challenge and verify share one count), renewal and sign-out per IP;
  *  every route that simulates on RPC or builds a transaction against its class's per-account limit and its ceiling over
- *  every caller (quotes and previews; plan builds, sends and trustlines); Disperse, submits, upload tickets, metadata and
- *  Friendbot's or the sponsor's claims against their own. A POST route added without an entry here fails
- *  router.test.ts. No GET route has one: the one read that costs a set of RPC simulations, a v2 launch's live state,
- *  counts against its ceilings in its own handler (`state` with a session, `state_public` without one), only when the
- *  request simulates and before it does, so the requests answered from what the API kept never fill them
- *  (docs/DESIGN-stellar-parity.md §6.18). */
+ *  every caller (quotes and previews; plan builds, sends and trustlines); upload tickets and metadata writes against
+ *  their per-account limit and their ceiling over every caller; Disperse, submits and Friendbot's or the sponsor's
+ *  claims against their own. Every route whose method isn't GET has an entry here, and one added without an entry
+ *  fails router.test.ts; the one exception that test names is the local stack's PUT /v1/local-media/upload/:token
+ *  (its public class alone: it answers 404 off a local stack, and its upload carries a signed token of its own). No
+ *  GET route has one: six reads that reach the RPC or Horizon count against ceilings of their own in their handlers,
+ *  only when the request reads the chain and before it does, so the requests answered from what the API kept never
+ *  fill them: a v2 launch's live state (`state` with a session, `state_public` without one), and asset search by
+ *  contract, holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts
+ *  liveCount). The other GET routes that read the chain (portfolio's Earn positions, an owner's launch page, recipient
+ *  checks, transaction status, on-chain activity, the asset search's other reads) count in their base class alone,
+ *  and go through when the counter can't answer (docs/DESIGN-stellar-parity.md §6.18). */
 export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/auth/challenge": ["auth"],
   "POST /v1/auth/verify": ["auth"],
@@ -104,14 +110,27 @@ export function rateClassesOf(route: string, hasToken: boolean): RateClass[] {
 
 /** Runs before every route's handler. Public routes, and viewer routes asked without an Authorization header, pass
  *  without a session; everything else needs a valid one (401, or 403 for a revoked tester), viewer routes that carry a
- *  token included, and that check comes first. Then the request is counted in every class it belongs to
- *  (rateClassesOf), per IP, per account and against the class's ceiling, in one statement (_shared/ratelimit.ts):
- *  429 rate_limited over any of them. A ceiling's setting is read as the request is counted (takeRates), so one that
- *  can't be read is a 429 (or, for a request with no failClosed class, a count without it), never a 500. */
+ *  token included, and that check comes first. Before it, though, such a request takes one place from this isolate's
+ *  own bucket for its caller (_shared/ratelimit.ts takeBeforeSession): 150 a minute per account its token names once
+ *  the token's signature verifies (a CPU check with no database read; a quarter above the session class's 120), or
+ *  300 per IP group (the public routes' figure) when the token doesn't verify, so one caller's flood is turned away
+ *  (429 rate_limited) before the session check reads lite.testers and the refresh family, a token the check would
+ *  refuse included. A phone within its own limits never meets the per-account bucket; the IP group's is shared by
+ *  everyone behind that IP, so behind a busy shared IP a phone whose token expired may get 429 instead of 401, which
+ *  the phone's renewal before expiry makes rare. The token is verified once for both (routes/auth.ts keeps its claims
+ *  per request). Then the request is counted in every class it belongs to (rateClassesOf), per IP, per account and
+ *  against the class's ceiling, in one statement (_shared/ratelimit.ts): 429 rate_limited over any of them. A
+ *  ceiling's setting is read as the request is counted (takeRates), so one that can't be read is a 429 (or, for a
+ *  request with no failClosed class, a count without it), never a 500. */
 export async function guard(req: Request, route: string): Promise<void> {
   const classes = rateClassesOf(route, auth.hasToken(req));
-  const address = classes[0] === "session" ? await auth.user(req) : null;
-  await takeRates(bucketsFor(classes, { ip: clientIp(req), address }));
+  const ip = clientIp(req);
+  let address: string | null = null;
+  if (classes[0] === "session") {
+    takeBeforeSession({ subject: await auth.tokenSubject(req), ip });
+    address = await auth.user(req);
+  }
+  await takeRates(bucketsFor(classes, { ip, address }));
 }
 
 // ------------------------------------------------------------------------------------------------ contracts v2

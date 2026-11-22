@@ -18,15 +18,21 @@
 //   classic asset's SAC as that asset, by the same rule). A launch the launchpad lists no more (a deployment's smoke
 //   launch) is never found (§9).
 // With no q: the registry, and the account's other trustlines.
+// An exact C… is the search's read of the chain that counts against a ceiling over every caller (ratelimit.ts
+// liveCount: `live` with a session, `live_public` without one), once, just before its first read over RPC or Horizon:
+// the contract's own three reads when this isolate hasn't kept them, a token contract's balance() for the account, or
+// a classic asset's supply. A C… the registry, the listed launches or the launch index answer, or whose name this
+// isolate kept with nothing more to read, counts nothing.
 import type { Horizon } from "@stellar/stellar-sdk";
 import { classicAssetInfo, classicSpec, resolveAsset } from "../../_shared/assets.ts";
 import type { AssetResult, AssetSearch } from "../../_shared/contract.ts";
 import { sql } from "../../_shared/db.ts";
 import { directory, publishedBy } from "../../_shared/directory.ts";
 import { env } from "../../_shared/env.ts";
-import { bad, errorText, json, PUBLIC_VIEW_CACHE, Router } from "../../_shared/http.ts";
+import { ApiError, bad, clientIp, errorText, json, PUBLIC_VIEW_CACHE, Router } from "../../_shared/http.ts";
 import { launchSearch } from "../../_shared/launchpad.ts";
 import { AssetInfo } from "../../_shared/networks.ts";
+import { LiveCount, liveCount } from "../../_shared/ratelimit.ts";
 import { ClassicAccount, classicBalances, horizon, isAccountId, isContractId, sv, toStroops, view } from "../../_shared/stellar.ts";
 import { imitates, symbolLooksReserved } from "../../_shared/symbols.ts";
 import { viewer } from "./auth.ts";
@@ -202,7 +208,10 @@ export async function isIssued(asset: string): Promise<boolean> {
   return (await supplyOf(asset)) > 0n;
 }
 
-export async function searchAssets(raw: string, account: string | null): Promise<AssetResult[]> {
+/** GET /v1/assets' results for `raw` (the module's comment). `opts.count` is the request's count against its live-read
+ *  ceiling (ratelimit.ts liveCount), called before an exact C…'s first read over RPC or Horizon, and only then; what it
+ *  throws (429 rate_limited) is the request's answer. */
+export async function searchAssets(raw: string, account: string | null, opts: { count?: LiveCount } = {}): Promise<AssetResult[]> {
   const net = env.network;
   const q = searchText(raw);
   const lower = q.toLowerCase();
@@ -243,18 +252,29 @@ export async function searchAssets(raw: string, account: string | null): Promise
   }
 
   if (isContractId(q) && !out.some((r) => r.contract === q)) {
-    // A launch is found above when it is listed; resolveAsset names any other contract as it names itself.
-    const asset = await resolveAsset(q).catch(() => null);
+    // The request counts once, before whichever of the reads below reaches the chain first (liveCount answers a second
+    // call as it answered the first).
+    const count = opts.count ?? (() => Promise.resolve());
+    const counted = async <T>(read: () => Promise<T>): Promise<T> => {
+      await count();
+      return await read();
+    };
+    // A launch is found above when it is listed; resolveAsset names any other contract as it names itself. Its count's
+    // refusal is the request's answer; anything else it throws finds nothing, as before.
+    const asset = await resolveAsset(q, { count }).catch((err) => {
+      if (err instanceof ApiError && err.code === "rate_limited") throw err;
+      return null;
+    });
     if (asset && asset.kind === "sac") {
       add({
         id: asset.id, kind: "contract", code: asset.code, name: asset.name, contract: asset.contract, classic: null, verified: false,
-        held: account ? await holdsToken(q, account) : false, decimals: asset.decimals,
+        held: account ? await counted(() => holdsToken(q, account)) : false, decimals: asset.decimals,
       });
     } else if (asset && asset.kind !== "launch") {
       const registry = net.assets.find((a) => a.contract === asset.contract);
       const classic = asset.classic!;
       if (registry) add(registryResult(registry, balance(registry.classic) > 0n));
-      else if (lines.includes(classic) || await isIssued(classic)) {
+      else if (lines.includes(classic) || await counted(() => isIssued(classic))) {
         add(classicResult(classic, (await directory([classic], net)).get(classic)?.name ?? null, balance(classic) > 0n));
       }
     }
@@ -267,7 +287,8 @@ export function register(router: Router): void {
     const v = await viewer(req);
     const q = (url.searchParams.get("q") ?? "").trim();
     if (q.length > Q_MAX) throw bad("bad_arg", `q is at most ${Q_MAX} characters.`);
-    const body: AssetSearch = { results: await searchAssets(q, v.address), view: v.scope };
+    const count = liveCount(v.scope === "owner", clientIp(req));
+    const body: AssetSearch = { results: await searchAssets(q, v.address, { count }), view: v.scope };
     return v.scope === "public" ? json(body, 200, PUBLIC_VIEW_CACHE) : json(body);
   });
 }

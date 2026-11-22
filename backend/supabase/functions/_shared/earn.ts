@@ -19,6 +19,7 @@ import { env } from "./env.ts";
 import { ApiError, bad, errorText } from "./http.ts";
 import { AssetInfo, assetById, NetworkConfig } from "./networks.ts";
 import { createPlan, PlanView, registerBuilder } from "./plans.ts";
+import type { LiveCount } from "./ratelimit.ts";
 import { referencePrices, usdOf } from "./refprices.ts";
 import { fromStroops, invoke, requireAccount, rpcAllowsHttp, sv } from "./stellar.ts";
 import { Intent } from "./verify.ts";
@@ -312,10 +313,20 @@ async function recordedFlows(account: string): Promise<Map<string, Flows>> {
 
 /** GET /v1/earn/positions (a viewer route) and holdings' earn rows: each market the account supplies to, as supply or
  *  collateral, valued now. The owner's view reads the pools now and adds DyorHQ's record (earnedOf); the public view
- *  reads them as markets do and shows on-chain facts only. */
-export async function positions(account: string, scope: View, net: NetworkConfig = env.network, now: number = Date.now()): Promise<EarnPosition[]> {
+ *  reads them as markets do and shows on-chain facts only. Either reads what the account supplies over RPC on every
+ *  call, one read per pool: `opts.count` (the route's: ratelimit.ts liveCount) is called before them where the network
+ *  has Blend pools, and never where it has none (nothing is read on chain then); what it throws (429 rate_limited)
+ *  ends the call with nothing read. Holdings counts its own request and passes none. */
+export async function positions(
+  account: string,
+  scope: View,
+  net: NetworkConfig = env.network,
+  now: number = Date.now(),
+  opts: { count?: LiveCount } = {},
+): Promise<EarnPosition[]> {
   const owner = scope === "owner";
   const maxAge = owner ? 0 : POOL_MAX_AGE_MS;
+  if (net.contracts.blendPools.length > 0) await opts.count?.();
   const [prices, held, flows] = await Promise.all([
     referencePrices(now, net),
     Promise.all(net.contracts.blendPools.map((p) => pools.supplies(p.id, account, maxAge))),

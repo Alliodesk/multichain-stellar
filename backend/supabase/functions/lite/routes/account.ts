@@ -2,6 +2,7 @@
 // test XLM, sends and recipient checks (§1.1 decision 7, §4.3, §6.4).
 import { accountView, activate, publicAccountView, recipient, sendPlan, testnetFaucet, trustPlan } from "../../_shared/account.ts";
 import { amountArg, bad, clientIp, json, PUBLIC_VIEW_CACHE, readJson, Router, stringArg } from "../../_shared/http.ts";
+import { liveCount } from "../../_shared/ratelimit.ts";
 import { accountViewer, user } from "./auth.ts";
 
 /** An asset id: XLM, USDC, BUSDC, a C… contract or CODE:G… (at most 12 + 1 + 56 characters). */
@@ -9,10 +10,17 @@ const ASSET_ID_MAX = 69;
 
 export function register(router: Router): void {
   // The owner's view with a token; without one, the public view of ?address= (400 address_required with neither).
+  // Each answer read from the chain counts against a ceiling over every caller (ratelimit.ts liveCount), once, before
+  // Horizon is asked: every owner's view (the account on Horizon, and a balance() per launch token, each time) against
+  // `live`; a public view against `live_public` only when this isolate holds no 15 s copy of it.
   router.on("GET /v1/account", async ({ req }) => {
     const v = await accountViewer(req);
-    if (v.scope === "owner") return json(await accountView(v.address, "owner", clientIp(req)));
-    return json(await publicAccountView(v.address), 200, PUBLIC_VIEW_CACHE);
+    const count = liveCount(v.scope === "owner", clientIp(req));
+    if (v.scope === "owner") {
+      await count();
+      return json(await accountView(v.address, "owner", clientIp(req)));
+    }
+    return json(await publicAccountView(v.address, { count }), 200, PUBLIC_VIEW_CACHE);
   });
 
   // Activation and the faucet ask Friendbot (or DyorHQ's sponsor) for something: each is limited per IP and per address

@@ -352,7 +352,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals([over.status, (await over.json()).error.code], [429, "rate_limited"]);
   });
 
-  Deno.test("every route counts in a rate class; every POST has classes of its own and no GET has; the routes that cost RPC work or money are refused when the counter can't answer, and a launch's live state counts its own ceilings in its handler", () => {
+  Deno.test("every route counts in a rate class; every route whose method isn't GET has classes of its own, the local stack's upload stand-in alone excepted, and no GET has; the routes that cost RPC work or money are refused when the counter can't answer, and a launch's live state and five other reads that may reach the chain count their own ceilings in their handlers", () => {
     for (const spec of router.specs) {
       for (const signedIn of [false, true]) {
         const classes = rateClassesOf(spec, signedIn);
@@ -360,11 +360,24 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       }
     }
     for (const spec of Object.keys(ROUTE_RATES)) assert(router.specs.includes(spec), `${spec} is in ROUTE_RATES but isn't a route`);
-    for (const spec of router.specs.filter((s) => s.startsWith("POST "))) assert(Object.hasOwn(ROUTE_RATES, spec), `${spec} has no rate class of its own`);
-    // No GET has classes of its own: a v2 launch's live state, the one read that costs a set of RPC simulations, counts
-    // against `state` (signed in) or `state_public` (not) in its handler, only for a request that simulates
-    // (launchpad_v2.test.ts), so guard counts it in its base class alone.
-    assertEquals(Object.keys(ROUTE_RATES).filter((spec) => !spec.startsWith("POST ")), []);
+    // Every method but GET: a POST, PUT, PATCH or DELETE route added later fails here until it has classes of its own,
+    // so it can't run on its base class alone (which lets everything through when the counter can't answer). The one
+    // route left on its base class: the local stack's stand-in for Storage's signed upload, public (its upload carries
+    // a signed token of its own) and 404 off a local stack (localmedia.test.ts).
+    const BASE_CLASS_ONLY = new Set(["PUT /v1/local-media/upload/:token"]);
+    for (const spec of BASE_CLASS_ONLY) {
+      assert(router.specs.includes(spec), `${spec} is allowed its base class alone but isn't a route`);
+      assertEquals([Object.hasOwn(ROUTE_RATES, spec), rateClassesOf(spec, false), rateClassesOf(spec, true)], [false, ["public"], ["public"]], spec);
+    }
+    const unlimited = router.specs.filter((s) => !s.startsWith("GET ") && !BASE_CLASS_ONLY.has(s) && !Object.hasOwn(ROUTE_RATES, s));
+    assertEquals(unlimited, [], "routes whose method isn't GET with no rate class of their own");
+    // No GET has classes of its own: six reads that may reach the RPC or Horizon count against ceilings of their own in
+    // their handlers, only for a request that reads the chain (a v2 launch's live state against `state` or
+    // `state_public`: launchpad_v2.test.ts; asset search by contract, holdings, the account, Earn positions and My
+    // Launchpad against `live` or `live_public`: live_reads.test.ts), so guard counts them in their base class alone.
+    // The other GETs that read the chain (portfolio, a launch's page, recipient checks, transaction status, on-chain
+    // activity, the search's other reads) have their base class alone.
+    assertEquals(Object.keys(ROUTE_RATES).filter((spec) => spec.startsWith("GET ")), []);
     // The base class: public routes count as public, viewer routes without a token as view, everything else (viewer
     // routes with one included) as the session's account.
     assertEquals(rateClassesOf("GET /v1/config", true), ["public"]);
@@ -397,8 +410,9 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     ];
     const closed = (spec: string, signedIn: boolean) => rateClassesOf(spec, signedIn).some((c) => RATE_CLASSES[c].failClosed);
     for (const spec of costly) assert(router.specs.includes(spec) && closed(spec, true) && closed(spec, false), spec);
-    // Every other read (public, viewer and session ones, a launch's live state included: its own ceilings, both refused
-    // when the counter can't answer, are counted in its handler), renewal and sign-out go through guard.
+    // Every other read (public, viewer and session ones, a launch's live state and the five live reads included: their
+    // own ceilings, refused when the counter can't answer, are counted in their handlers), renewal and sign-out go
+    // through guard.
     for (const spec of router.specs.filter((s) => !costly.includes(s))) {
       for (const signedIn of [false, true]) assert(!closed(spec, signedIn), `${spec}${signedIn ? " signed in" : ""}`);
     }
@@ -418,11 +432,13 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       disperse_check: [null, 30, false, true],
       submit: [null, 20, false, true],
       upload: [null, 10, true, true],
-      metadata: [null, 10, false, true],
+      metadata: [null, 10, true, true],
       activate: [30, 5, false, true],
       faucet: [30, 3, false, true],
       state: [null, null, true, true],
       state_public: [null, null, true, true],
+      live: [null, null, true, true],
+      live_public: [null, null, true, true],
     });
   });
 

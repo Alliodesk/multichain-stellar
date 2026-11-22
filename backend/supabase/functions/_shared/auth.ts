@@ -369,15 +369,21 @@ export async function verifyJwt(token: string): Promise<Record<string, unknown>>
   return claims;
 }
 
+/** A check of a bearer token that answers its claims, or throws, as verifyJwt does. */
+export type TokenCheck = (token: string) => Promise<Record<string, unknown>>;
+
 /** A session id as accessToken writes it (crypto.randomUUID: lowercase). */
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The signed-in, still-allowlisted address behind a request, whose session hasn't ended. */
-export async function requireUser(req: Request): Promise<string> {
+/** The signed-in, still-allowlisted address behind a request, whose session hasn't ended. `verify` checks the bearer
+ *  token as verifyJwt does (by default it is verifyJwt): lite/routes/auth.ts passes one that keeps verifyJwt's answer
+ *  for the request, so the guard's look at the token before the session check (tokenSubject) and this check verify its
+ *  signature once between them. */
+export async function requireUser(req: Request, verify: TokenCheck = verifyJwt): Promise<string> {
   const auth = req.headers.get("authorization") ?? "";
   const m = auth.match(/^Bearer (.+)$/);
   if (!m) throw unauthorized("Sign in on Stellar to continue.");
-  const claims = await verifyJwt(m[1]);
+  const claims = await verify(m[1]);
   const address = assertAccountId(claims.sub);
   // A session id is checked for its shape before any statement sees it: Postgres would refuse a uuid parameter that
   // isn't one with an error of its own (a 500), not an answer.

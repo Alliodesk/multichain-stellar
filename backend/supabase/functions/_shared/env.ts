@@ -316,11 +316,13 @@ export const env = {
     return count("LITE_KEEPER_MIN_XLM", 100, 100);
   },
   /** Ceilings per UTC minute over every caller and every instance together (ratelimit.ts RATE_CLASSES), on top of each
-   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets, and the
-   *  reads of a v2 launch's live state that simulate (signed in, and not). 0 closes that class of route until it is
-   *  raised again (each answers 429 rate_limited; a launch's state, that side of the route). A value that isn't a whole
-   *  number, or is above a Postgres int (PG_INT_MAX: each is sent to lite.take_rates as an int), refuses to start
-   *  (checkEnv), naming the variable but never the value. */
+   *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets,
+   *  metadata writes, the reads of a v2 launch's live state that simulate (signed in, and not), and five other reads
+   *  when they reach the RPC or Horizon (asset search by contract, holdings, account, Earn positions and My Launchpad;
+   *  signed in, and not). 0 closes that class of route until it is raised again (each answers 429 rate_limited; a
+   *  launch's state, that side of the route; the live reads, the requests that would reach the chain). A value that
+   *  isn't a whole number, or is above a Postgres int (PG_INT_MAX: each is sent to lite.take_rates as an int), refuses
+   *  to start (checkEnv), naming the variable but never the value. */
   get rateAuthGlobal(): number {
     return intCount("LITE_RATE_AUTH_GLOBAL", 600, 300);
   },
@@ -332,6 +334,19 @@ export const env = {
   },
   get rateUploadGlobal(): number {
     return intCount("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
+  },
+  /** POST /v1/launches/metadata's writes over every caller, beside each account's own 10 a minute (ratelimit.ts
+   *  `metadata`). Each write puts one public JSON object in lite-media (launches/<address>/<uuid>.json, about 3 KB at
+   *  most: a 500-character description, three links of 200 and the image's URL) and one lite.launch_metadata row,
+   *  outside the bucket's daily ticket and byte budgets (LITE_MEDIA_*_PER_DAY count upload tickets only). A launch
+   *  writes its metadata once, before its create, and again only when the user goes back and changes it or the write
+   *  is retried; it takes at most one upload ticket for its picture beside it. So it is sized as upload tickets are:
+   *  120 a minute on testnet and 60 on mainnet, each far above how many coins an invited beta launches a minute, and at
+   *  most about 170,000 objects (some 500 MB) a day on testnet, 86,000 on mainnet, if something fills it every minute.
+   *  When it is full, every metadata write answers 429 rate_limited until the UTC minute ends; it is refused the same
+   *  way when the counter can't answer. 0 closes the route. */
+  get rateMetadataGlobal(): number {
+    return intCount("LITE_RATE_METADATA_GLOBAL", 120, 60);
   },
   /** GET /v1/launches/:token/state's requests with a session that simulate, over every caller: every one of them, since
    *  each has a viewer (the session's account), whose own reads run every time (launchpad_v2.ts launchStateV2). A
@@ -384,6 +399,86 @@ export const env = {
   get rateStatePublicGlobal(): number {
     return intCount("LITE_RATE_STATE_PUBLIC_GLOBAL", 600, 600);
   },
+  /** Five reads that reach the RPC or Horizon for their answer, with a session, over every caller (ratelimit.ts `live`,
+   *  liveCount): asset search by contract id, holdings, account, Earn positions and My Launchpad, each counted once,
+   *  just before its first read that reaches the chain, never for an answer given from what the API kept. What counts,
+   *  and the most one counted request can cost (each simulation can reach the RPC twice: one that hasn't answered
+   *  within 2 s is sent again, stellar.ts hedged; Horizon's reads and Blend's ledger-entry reads are sent once):
+   *  - GET /v1/holdings, every request: Horizon's account read (and the RPC's account entry when Horizon can't answer);
+   *    for each Blend pool, the pool read anew and the account's positions (a few ledger-entry reads, the pool's
+   *    metadata at most once a minute); one balance() simulation per launch token the account holds or traded, up to
+   *    500 of them, 50 at once (up to 1,000 RPC calls); and up to 5 issuers' stellar.toml for trustlines
+   *    lite.asset_directory doesn't hold yet (kept a week).
+   *  - GET /v1/account, every request: Horizon's account read and one balance() simulation per launch token held or
+   *    traded, up to 50 (up to 100 RPC calls).
+   *  - GET /v1/earn/positions, where the network has Blend pools (testnet's one; mainnet has none, so it counts
+   *    nothing there): each pool read anew and the account's positions.
+   *  - GET /v1/launchpad/me, when a coin the user created has no curve this isolate read in the last 30 s: one
+   *    get_curve simulation per created coin not kept, up to 200 (up to 400 RPC calls).
+   *  - GET /v1/assets?q=<contract id> the registry, the listed launches and the launch index don't answer: the token's
+   *    symbol(), name() and decimals() (3 simulations) unless this isolate kept them, then, for a token contract, the
+   *    session's account's balance() of it (a fourth), or for a classic asset's contract its supply on Horizon (one
+   *    read): up to 8 RPC calls.
+   *  An account holding a few launch tokens costs a handful of calls a request; the large figures are for accounts
+   *  that hold or created hundreds (anyone can send a launch token to any account, so size against them too). The
+   *  other GET routes that read the chain are not counted here, nor against any ceiling over every caller: they count
+   *  in their base class alone and go through when the counter can't answer (GET /v1/portfolio's Earn positions, an
+   *  owner's launch page and its fresh curve, recipient checks, transaction status, on-chain activity, and the asset
+   *  search's reads for a G…, an exact CODE:G…, the account's trustlines and issuers' stellar.toml).
+   *
+   *  What the phone asks for: it sends its session whenever it holds one, so these are owner's views, each counted.
+   *  Home reads the account and the holdings every 30 s while it is on screen and the app active
+   *  (StellarHomeModel.poll: 4 a minute); Earn reads Blend's markets (public, not counted), the positions, the holdings
+   *  and the account every 30 s (StellarEarnModel.poll: 6 a minute on testnet, 4 on mainnet); a settled action reads
+   *  the account, the holdings and the positions once (LiteStore.refreshAfterSettle: 3); a pull reads Home's or Earn's
+   *  again; Portfolio reads the holdings when it opens without them or is pulled, and My Launchpad (each open or pull)
+   *  and Portfolio (once a session, and each pull) read launchpad/me, counted only when a created coin's curve is older
+   *  than 30 s. A busy minute for one person (Earn open, an action, a pull, My Launchpad) is about 15; an account's own
+   *  120 a minute (the session class) keeps one account below 120. 2,400 a minute on both networks covers about 160
+   *  people in such a busy minute at once, about 400 keeping Earn open or 600 keeping Home open, or 20 accounts at
+   *  their own 120: an invited beta's 40 people active at once ask about 600 at their busiest (a quarter of it) and 240
+   *  while they watch (a tenth), on testnet and at mainnet's invited start. Full, it lets through 2,400 such requests a
+   *  minute: for accounts holding five launch tokens each, about 12,000 simulations a minute (up to about 24,000 RPC
+   *  calls when each is sent again), about as much as a full LITE_RATE_STATE_GLOBAL, and more only for accounts that
+   *  hold or created hundreds. Size it against that, within what the API's RPC allows (a throttled RPC fails every
+   *  quote and build too). When signed-in Home or Earn reads start answering 429 rate_limited, this is the setting to
+   *  raise first.
+   *
+   *  When it is full, the signed-in reads that would reach the chain answer 429 rate_limited until the UTC minute ends
+   *  (the phone keeps the figures it showed, marks that read failed and reads again on its next poll), while answers
+   *  from what the API kept still answer and requests without a session count against LITE_RATE_LIVE_PUBLIC_GLOBAL
+   *  instead. They are refused the same way when the counter can't answer, migration 20261121000017 not yet applied
+   *  included. 0 refuses every signed-in read that would reach the chain. */
+  get rateLiveGlobal(): number {
+    return intCount("LITE_RATE_LIVE_GLOBAL", 2_400, 2_400);
+  },
+  /** The same five reads without a session, over every caller (ratelimit.ts `live_public`): a public view of
+   *  GET /v1/holdings or GET /v1/account whose 15 s copy (per address, in each isolate) this isolate doesn't hold, every
+   *  public view of GET /v1/earn/positions where the network has Blend pools, and GET /v1/assets?q=<contract id> as
+   *  above (launchpad/me needs a session). The public views read no launch token's balance live (the indexed ones),
+   *  so a public holdings or account view costs at most Horizon's account read, up to 5 issuers' stellar.toml (kept a
+   *  week) and, per Blend pool, the account's positions (the pool's own copy is kept a minute). A contract search costs
+   *  its 3 simulations and then either one more, the balance() of a token contract for the account ?address= names
+   *  (the phone names its own when it searches without a session), or, for a classic asset's contract or without
+   *  ?address=, one Horizon read: up to 8 RPC calls with ?address=, up to 6 and a Horizon read without. Full, that is
+   *  about 1,200 Horizon reads a minute, or, if every request were a contract search, 4,800 simulations (up to 9,600
+   *  RPC calls) with ?address= and 3,600 (up to 7,200) without.
+   *
+   *  Who reads without a session: a passkey account that holds none (its reads never prompt: the phone asks for the
+   *  public view of its own address), a phone signed out that keeps its address, the search sheet (which always asks
+   *  the public view; only a pasted contract id counts), and anyone reading the API directly. Home's 30 s poll misses
+   *  the 15 s copy every time, so such a phone counts like a signed-in one: 4 a minute on Home, 6 on Earn on testnet.
+   *  1,200 a minute on both networks covers about 200 of them keeping Earn open, or 300 keeping Home open: far more
+   *  than an invited beta's phones without a session.
+   *
+   *  Its own ceiling, apart from the signed-in one, so anonymous traffic can't use up signed-in users' share: when it is
+   *  full, the public reads that would reach the chain answer 429 rate_limited until the UTC minute ends, while
+   *  signed-in requests and public views answered from the 15 s copy, the isolate's copy of a contract's name or the
+   *  index go on answering. Refused the same way when the counter can't answer. 0 refuses every public read that would
+   *  reach the chain. */
+  get rateLivePublicGlobal(): number {
+    return intCount("LITE_RATE_LIVE_PUBLIC_GLOBAL", 1_200, 1_200);
+  },
   /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 and its 10
    *  open at once (media.ts). Each ticket of the day counts once it is issued, except one that ended missing (its URL
    *  expired with nothing stored), which gives its place back. Past it, POST /v1/media/upload-url answers 429
@@ -432,14 +527,14 @@ export const env = {
  *  known LITE_NETWORK and deployment, and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this
  *  machine, with no user name or password off testnet (env.network); the minimum app build, a whole number
  *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
- *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _STATE_GLOBAL and _STATE_PUBLIC_GLOBAL), read
- *  when a request is counted, and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and
- *  _BYTES_PER_DAY), read when an upload ticket is issued. Those sent to Postgres as an int (the rate ceilings and
- *  LITE_MEDIA_UPLOADS_PER_DAY) are also at most PG_INT_MAX. A value such as "600/min", "60.5", "600 x" or
- *  "3000000000" would otherwise pass here and make every request on those routes fail. A rate ceiling that still
- *  can't be read when a request is counted (one changed after start) is handled there, as a counter that can't answer
- *  is (ratelimit.ts takeRates); the state ceilings are also read at the start of their route's handler
- *  (ratelimit.ts refuseIfClosed), where one that can't be read, or 0, closes its side of the route. */
+ *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _METADATA_GLOBAL, _STATE_GLOBAL,
+ *  _STATE_PUBLIC_GLOBAL, _LIVE_GLOBAL and _LIVE_PUBLIC_GLOBAL), read when a request is counted, and lite-media's daily
+ *  budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and _BYTES_PER_DAY), read when an upload ticket is issued. Those
+ *  sent to Postgres as an int (the rate ceilings and LITE_MEDIA_UPLOADS_PER_DAY) are also at most PG_INT_MAX. A value
+ *  such as "600/min", "60.5", "600 x" or "3000000000" would otherwise pass here and make every request on those routes
+ *  fail. A rate ceiling that still can't be read when a request is counted (one changed after start) is handled there,
+ *  as a counter that can't answer is (ratelimit.ts takeRates); the state ceilings are also read at the start of their
+ *  route's handler (ratelimit.ts refuseIfClosed), where one that can't be read, or 0, closes its side of the route. */
 export function checkEnv(): void {
   env.dbUrl;
   env.network;
@@ -448,8 +543,11 @@ export function checkEnv(): void {
   env.rateQuoteGlobal;
   env.rateBuildGlobal;
   env.rateUploadGlobal;
+  env.rateMetadataGlobal;
   env.rateStateGlobal;
   env.rateStatePublicGlobal;
+  env.rateLiveGlobal;
+  env.rateLivePublicGlobal;
   env.mediaUploadsPerDay;
   env.mediaBytesPerDay;
 }

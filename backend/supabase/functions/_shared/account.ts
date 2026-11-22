@@ -13,6 +13,7 @@ import { baseReserve, feeEstimates, firstFunding, positionOf, starterSwapOffered
 import { ApiError, bad } from "./http.ts";
 import { AssetInfo, assetById } from "./networks.ts";
 import { createPlan, registerBuilder } from "./plans.ts";
+import type { LiveCount } from "./ratelimit.ts";
 import { assertSponsorAvailable, sponsorRefusal } from "./sponsor.ts";
 import { imitates } from "./symbols.ts";
 import {
@@ -495,15 +496,24 @@ export async function accountView(address: string, scope: View = "owner", ip: st
 const PUBLIC_TTL_MS = 15_000;
 const publicViews = new Map<string, { at: number; view: AccountView }>();
 
-/** The public view of `address`, kept 15 s per address (§6.4): it answers every account alike, member or not. */
-export async function publicAccountView(address: string): Promise<AccountView> {
+/** The public view of `address`, kept 15 s per address (§6.4): it answers every account alike, member or not.
+ *  `opts.count` (the route's: ratelimit.ts liveCount) is called when this isolate holds no copy young enough, before
+ *  Horizon is asked, and never for an answer from the copy; what it throws (429 rate_limited) ends the call with
+ *  nothing read. */
+export async function publicAccountView(address: string, opts: { count?: LiveCount } = {}): Promise<AccountView> {
   const now = Date.now();
   const hit = publicViews.get(address);
   if (hit && now - hit.at < PUBLIC_TTL_MS) return hit.view;
+  await opts.count?.();
   const v = await accountView(address, "public");
   if (publicViews.size >= 1_000) publicViews.clear();
   publicViews.set(address, { at: now, view: v });
   return v;
+}
+
+/** Drops the public views kept (tests). */
+export function forgetPublicAccounts(): void {
+  publicViews.clear();
 }
 
 export function needsTrustline(balances: { asset: string; enabled: boolean; classic: string | null }[], assetId: string): string | null {
