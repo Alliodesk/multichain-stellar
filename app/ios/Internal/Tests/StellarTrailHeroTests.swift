@@ -245,8 +245,18 @@ final class StellarTrailHeroTests: XCTestCase {
         XCTAssertEqual(StellarTrailTour.travelSeconds(from: 156, to: 82), legs[1], accuracy: 1e-9, "back as long as forth")
         let wholeLine = StellarTrailTour.travelSeconds(from: StellarTrailPath.start.x, to: StellarTrailTour.x(of: .disperse))
         XCTAssertEqual(wholeLine, StellarTrailTour.travelRange.upperBound, "held to the longest")
-        XCTAssertEqual(StellarTrailTour.dwell, .seconds(4))
-        XCTAssertEqual(StellarTrailTour.passes, 2)
+        XCTAssertEqual(StellarTrailTour.dwell, .milliseconds(2500), "about 2.5 s at each stop")
+    }
+
+    /// The tour goes round for as long as Landing shows it: no count of passes, nothing that ends it but the conditions
+    /// it rests on, and from the last stop it always starts again from the dot.
+    func testTheTourLoopsForAsLongAsLandingShowsIt() throws {
+        let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
+        XCTAssertFalse(hero.contains("passes"), "no cap on the rounds")
+        XCTAssertFalse(hero.contains("finished:"), "nothing finishes it")
+        XCTAssertTrue(hero.contains("case .restart: guard await restart() else { return } wait = StellarTrailTour.restartWait }"))
+        XCTAssertEqual(StellarTrailTour.step(after: StellarTrailTour.x(of: .disperse)), .restart, "past the last stop: round again")
+        XCTAssertEqual(StellarTrailTour.step(after: StellarTrailPath.start.x), .travel(to: .swap))
     }
 
     /// Each stop's caption says what the feature does, in every language the app ships, as the app's bundle has it.
@@ -280,13 +290,13 @@ final class StellarTrailHeroTests: XCTestCase {
 
     /// The tour plays only when everything allows it: Landing shows the hero with nothing over it or under way, the hero
     /// has assembled and its line is drawn, the app is active, no finger is on it, VoiceOver isn't running, iOS plays
-    /// animations on its own, no drag has taken the traveller, and it hasn't finished its passes.
+    /// animations on its own, and no drag has taken the traveller.
     func testTheTourRestsWhenAnythingElseIsGoingOn() throws {
-        for mask in 0..<512 {
+        for mask in 0..<256 {
             let bit = { (index: Int) in mask & (1 << index) != 0 }
-            let expected = bit(0) && bit(1) && bit(2) && bit(3) && !bit(4) && !bit(5) && bit(6) && !bit(7) && !bit(8)
+            let expected = bit(0) && bit(1) && bit(2) && bit(3) && !bit(4) && !bit(5) && bit(6) && !bit(7)
             XCTAssertEqual(StellarTrailTour.runs(tours: bit(0), assembled: bit(1), drawn: bit(2), appActive: bit(3), touched: bit(4),
-                                                 voiceOver: bit(5), autoPlays: bit(6), stopped: bit(7), finished: bit(8)),
+                                                 voiceOver: bit(5), autoPlays: bit(6), stopped: bit(7)),
                            expected, "conditions \(String(mask, radix: 2))")
         }
         let landing = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarLandingView.swift"))
@@ -294,13 +304,12 @@ final class StellarTrailHeroTests: XCTestCase {
                       "Landing's hero call: a pushed form, More options, the testnet note, the passkey choice, a sign-in")
         let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
         for wiring in ["drawn: fit(size).line > 0, appActive: scenePhase == .active,",
-                       "touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped,",
-                       "finished: passes >= StellarTrailTour.passes)",
+                       "touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped)",
                        "@Environment(\\.accessibilityPlayAnimatedImages) private var autoPlays",
                        ".task(id: TourKey(runs: tourRuns, reduceMotion: reduceMotion))",
                        "axis = .horizontal // The person has taken the traveller: the tour leaves it to them for the rest of this visit. stopped = true",
                        "while await OnboardingTiming.pause(wait), stillTouring {",
-                       "!Task.isCancelled && axis == nil && !touching && !fingerDown && passes < StellarTrailTour.passes"] {
+                       "!Task.isCancelled && axis == nil && !touching && !fingerDown }"] {
             XCTAssertTrue(hero.contains(wiring), wiring)
         }
     }
@@ -310,15 +319,15 @@ final class StellarTrailHeroTests: XCTestCase {
     /// it to the tour's conditions and to the step guard, and lets it go if a sign-in disables the hero mid-touch.
     func testTheTourRestsUnderAStillFinger() throws {
         XCTAssertFalse(StellarTrailTour.runs(tours: true, assembled: true, drawn: true, appActive: true, touched: true,
-                                             voiceOver: false, autoPlays: true, stopped: false, finished: false))
+                                             voiceOver: false, autoPlays: true, stopped: false))
         XCTAssertTrue(StellarTrailTour.runs(tours: true, assembled: true, drawn: true, appActive: true, touched: false,
-                                            voiceOver: false, autoPlays: true, stopped: false, finished: false))
+                                            voiceOver: false, autoPlays: true, stopped: false))
         let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
         XCTAssertTrue(hero.contains("@State private var fingerDown = false"))
         XCTAssertTrue(hero.contains(".frame(width: geo.size.width, height: geo.size.height) .contentShape(Rectangle()) .onboardingTouches($fingerDown) }"),
                       "every finger on the whole hero, line and caption")
         XCTAssertTrue(hero.contains("touched: touching || fingerDown || axis != nil"))
-        XCTAssertTrue(hero.contains("&& !fingerDown && passes < StellarTrailTour.passes"), "the step guard too, so a step under way stops")
+        XCTAssertTrue(hero.contains("!Task.isCancelled && axis == nil && !touching && !fingerDown }"), "the step guard too, so a step under way stops")
         XCTAssertTrue(hero.contains(".onChange(of: isEnabled) { _, enabled in if !enabled { fingerDown = false } }"))
         XCTAssertTrue(hero.contains("DragGesture(minimumDistance: Metrics.dragThreshold)"), "the drag still starts after its threshold")
         let motion = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Design/OnboardingMotion.swift"))
@@ -331,10 +340,10 @@ final class StellarTrailHeroTests: XCTestCase {
     /// With VoiceOver running the tour never moves, VoiceOver reads the four stops and their captions in order as four
     /// lines, and the hero announces nothing, on any loop.
     func testWithVoiceOverTheStopsAreReadInOrderAndNothingMoves() throws {
-        for mask in 0..<256 {
+        for mask in 0..<128 {
             let bit = { (index: Int) in mask & (1 << index) != 0 }
             XCTAssertFalse(StellarTrailTour.runs(tours: bit(0), assembled: bit(1), drawn: bit(2), appActive: bit(3), touched: bit(4),
-                                                 voiceOver: true, autoPlays: bit(5), stopped: bit(6), finished: bit(7)))
+                                                 voiceOver: true, autoPlays: bit(5), stopped: bit(6)))
         }
         XCTAssertEqual(StellarTrailTour.spokenStops, [
             "Swap. Swap assets easily, with prices compared across Stellar venues.",

@@ -2,7 +2,7 @@
 // ink line through the four things DyorHQ does (Swap, Earn, Launch, Disperse) and the purple "you" traveller. Once
 // Landing is in place the traveller tours the line on its own: from the start dot it travels to each stop in turn, the
 // stop's ring lights up and the caption under the line says what that feature does, then it goes on; after Disperse it
-// starts again from the dot. It goes round twice, then rests on the dot. Where the caption has no room under the line
+// starts again from the dot, for as long as Landing shows it. Where the caption has no room under the line
 // (a small iPhone, larger text), the stop's name shows in a chip by its node instead. A finger can take the traveller
 // and drag it along the line one to one; let go, it springs to the nearest stop the drag was heading for and that
 // stop's caption shows, and the tour leaves it to the finger from then on. The tour rests while Landing is covered
@@ -190,15 +190,13 @@ enum StellarTrailTour {
         case restart
     }
 
-    /// How many times the tour goes round in one visit to Landing. Then the traveller rests on the start dot, as the
-    /// hero did before it toured: the tour is a short introduction, not a screen that never stops moving.
-    static let passes = 2
     /// From Landing coming on to the first move: the entrance has played (the line draws in 0.6 s, the traveller comes
     /// on after it) and the screen can be read.
     static let firstWait: Duration = .milliseconds(1600)
-    /// How long the traveller rests at a stop, its caption showing: long enough to read the longest caption, in French,
-    /// at a subtitle's pace.
-    static let dwell: Duration = .seconds(4)
+    /// How long the traveller rests at a stop, its caption showing, before it moves on: about 2.5 s, so the hero reads
+    /// as moving (the owner's decision). The tour goes round for as long as Landing shows it, so a caption missed comes
+    /// round again.
+    static let dwell: Duration = .milliseconds(2500)
     /// After Landing comes back into view (More options or the testnet note closed, a form popped, a sign-in that
     /// didn't go through, the app active again), the tour waits this long before it goes on from where the traveller is.
     static let resumeWait: Duration = .seconds(4)
@@ -214,10 +212,11 @@ enum StellarTrailTour {
     /// Whether the tour plays. It needs all of these: Landing shows the hero with nothing over it or under way
     /// (`tours`); the hero has assembled and its line is drawn; the app is active; no finger is on the hero; VoiceOver
     /// isn't running; iOS plays animations on its own (Settings › Accessibility › Motion › Auto-Play Animated Images);
-    /// a drag hasn't taken the traveller (that stops the tour for the visit); and it hasn't finished its passes.
+    /// and a drag hasn't taken the traveller (that stops the tour for the visit). It has no end of its own: it goes
+    /// round for as long as Landing shows it.
     static func runs(tours: Bool, assembled: Bool, drawn: Bool, appActive: Bool, touched: Bool, voiceOver: Bool,
-                     autoPlays: Bool, stopped: Bool, finished: Bool) -> Bool {
-        tours && assembled && drawn && appActive && !touched && !voiceOver && autoPlays && !stopped && !finished
+                     autoPlays: Bool, stopped: Bool) -> Bool {
+        tours && assembled && drawn && appActive && !touched && !voiceOver && autoPlays && !stopped
     }
 
     /// What VoiceOver reads for the hero, one line per stop in the tour's order: the stop's name, then its caption, in
@@ -375,8 +374,6 @@ struct StellarTrailHero: View {
     @State private var faded = false
     /// The tour has played since the hero came on: when it starts again it waits `resumeWait`, not `firstWait`.
     @State private var toured = false
-    /// Times the tour has come back to the start dot; it stops at `StellarTrailTour.passes`.
-    @State private var passes = 0
     /// A drag took the traveller: the tour doesn't go on by itself for the rest of this visit.
     @State private var stopped = false
     /// The hero's size, as laid out.
@@ -422,8 +419,7 @@ struct StellarTrailHero: View {
     /// Whether the tour plays now (`StellarTrailTour.runs`).
     private var tourRuns: Bool {
         StellarTrailTour.runs(tours: tours, assembled: assembled, drawn: fit(size).line > 0, appActive: scenePhase == .active,
-                              touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped,
-                              finished: passes >= StellarTrailTour.passes)
+                              touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped)
     }
 
     var body: some View {
@@ -617,8 +613,7 @@ struct StellarTrailHero: View {
     // MARK: - Tour
 
     /// Runs the tour until its task is cancelled (Landing covered, a sign-in, a finger on the hero, the app in the
-    /// background, VoiceOver, Reduce Motion changing) or it has gone round `StellarTrailTour.passes` times: wait, then
-    /// the next step. It goes on from wherever the traveller rests. A fade cut short brings the traveller back, with
+    /// background, VoiceOver, Reduce Motion changing): wait, then the next step, round and round. It goes on from wherever the traveller rests. A fade cut short brings the traveller back, with
     /// its stop's ring and caption.
     private func tour() async {
         var wait = toured ? StellarTrailTour.resumeWait : StellarTrailTour.firstWait
@@ -637,7 +632,6 @@ struct StellarTrailHero: View {
                 wait = StellarTrailTour.dwell
             case .restart:
                 guard await restart() else { return }
-                passes += 1
                 wait = StellarTrailTour.restartWait
             }
         }
@@ -646,7 +640,7 @@ struct StellarTrailHero: View {
     /// Whether the tour may take its next step: the task is still current and no finger has taken the traveller since
     /// the wait began (SwiftUI cancels the task only at its next update).
     private var stillTouring: Bool {
-        !Task.isCancelled && axis == nil && !touching && !fingerDown && passes < StellarTrailTour.passes
+        !Task.isCancelled && axis == nil && !touching && !fingerDown
     }
 
     /// The traveller goes to `feature`'s node: along the line, its caption going as it sets off and the node's coming
