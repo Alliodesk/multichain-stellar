@@ -20,6 +20,13 @@ export const PUBLIC_CACHE = { "cache-control": "public, max-age=30" };
 /** A viewer route's public view (no token, ?address=) may be cached for 15 s (§6.0). */
 export const PUBLIC_VIEW_CACHE = { "cache-control": "public, max-age=15" };
 
+/** A public view that may be cached for only `seconds` more, a whole number from 0 to 15: a v2 launch's state, answered
+ *  from launch-wide reads the API may already have kept part of their 15 s (lite/index.ts), so a cache downstream never
+ *  keeps it past 15 s from when they were read. */
+export function publicViewCacheFor(seconds: number): Record<string, string> {
+  return { "cache-control": `public, max-age=${seconds}` };
+}
+
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body, (_k, v) => (typeof v === "bigint" ? v.toString() : v)), {
     status,

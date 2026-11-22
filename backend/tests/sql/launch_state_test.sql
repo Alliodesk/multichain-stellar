@@ -2,14 +2,16 @@
 -- up when the user's own latest step on the launch settled (lite/index.ts ownSettledAt) and reads the launch-wide reads
 -- anew when what the API kept was read before it. The statement is the API's as it sends it
 -- (backend/tests/unit/launchpad_v2.test.ts checks that this file runs it), each parameter written as its value, run as
--- lite_api with the grants it holds. One transaction, rolled back; now() is the transaction's start throughout.
+-- lite_api with the grants it holds: the address, the window in seconds (660, lite/index.ts OWN_SETTLED_WINDOW_S: a
+-- user's transaction's 600 s of validity and a minute more), the launch. One transaction, rolled back; now() is the
+-- transaction's start throughout.
 begin;
 
 -- 1. What the lookup answers: the latest updated_at among the address's steps that are no longer pending (success or
 --    failed) and whose intent names the launch as the API's settled-step listener reads it (display.generation the
---    number 2, display.token), logged in the last 11 minutes; null when there is none. Another address's step, a pending
---    one, one on another launch, a v1 step (no generation, or one that isn't the number 2), one without an intent and
---    one logged 12 minutes ago, though settled since, don't count.
+--    number 2, display.token), logged in the last 11 minutes (the window); null when there is none. Another address's
+--    step, a pending one, one on another launch, a v1 step (no generation, or one that isn't the number 2), one without
+--    an intent and one logged 12 minutes ago, though settled since, don't count.
 do $$
 declare
   me constant text := 'G' || repeat('M', 55);
@@ -20,7 +22,7 @@ declare
     select max(updated_at) as settled_at
       from lite.tx_log
      where address = %L
-       and created_at > now() - interval '11 minutes'
+       and created_at > now() - make_interval(secs => %L)
        and status <> 'pending'
        and (intent -> 'display' -> 'generation') = '2'::jsonb
        and (intent -> 'display' ->> 'token') = %L$q$;
@@ -29,7 +31,7 @@ declare
   which text;
 begin
   execute 'set local role lite_api';
-  execute format(settled_sql, me, tok) into got;
+  execute format(settled_sql, me, 660, tok) into got;
   if got is not null then raise exception 'with no steps logged the lookup answers %, expected null', got; end if;
 
   insert into lite.tx_log (hash, inner_hash, address, kind, intent, status, max_fee, created_at, updated_at) values
@@ -46,7 +48,7 @@ begin
     ('no-intent', 'i-no-intent', me, 'launch_v2_claim', null, 'success', 100, now() - interval '40 seconds', now() - interval '4 seconds'),
     ('logged-12-minutes-ago', 'i-logged-12-minutes-ago', me, 'launch_v2_claim', own, 'success', 100,
      now() - interval '12 minutes', now() - interval '3 seconds');
-  execute format(settled_sql, me, tok) into got;
+  execute format(settled_sql, me, 660, tok) into got;
   if got is not null then
     select hash into which from lite.tx_log where updated_at = got;
     raise exception 'step % counts as the user''s own settled step on the launch (%)', which, got;
@@ -54,11 +56,11 @@ begin
 
   insert into lite.tx_log (hash, inner_hash, address, kind, intent, status, max_fee, created_at, updated_at) values
     ('own-success', 'i-own-success', me, 'launch_v2_claim', own, 'success', 100, now() - interval '60 seconds', now() - interval '50 seconds');
-  execute format(settled_sql, me, tok) into got;
+  execute format(settled_sql, me, 660, tok) into got;
   if got is distinct from now() - interval '50 seconds' then raise exception 'own settled step: %, expected 50 s ago', got; end if;
   insert into lite.tx_log (hash, inner_hash, address, kind, intent, status, max_fee, created_at, updated_at) values
     ('own-failed', 'i-own-failed', me, 'launch_v2_claim', own, 'failed', 100, now() - interval '30 seconds', now() - interval '20 seconds');
-  execute format(settled_sql, me, tok) into got;
+  execute format(settled_sql, me, 660, tok) into got;
   if got is distinct from now() - interval '20 seconds' then raise exception 'own failed step, settled later: %, expected 20 s ago', got; end if;
 
   execute 'reset role';
@@ -90,7 +92,7 @@ declare
     select max(updated_at) as settled_at
       from lite.tx_log
      where address = %L
-       and created_at > now() - interval '11 minutes'
+       and created_at > now() - make_interval(secs => %L)
        and status <> 'pending'
        and (intent -> 'display' -> 'generation') = '2'::jsonb
        and (intent -> 'display' ->> 'token') = %L$q$;
@@ -99,7 +101,7 @@ declare
 begin
   execute 'set local role lite_api';
   execute 'set local enable_seqscan = off';
-  for line in execute 'explain ' || format(settled_sql, 'G' || repeat('M', 55), 'C' || repeat('T', 55)) loop
+  for line in execute 'explain ' || format(settled_sql, 'G' || repeat('M', 55), 660, 'C' || repeat('T', 55)) loop
     plan := plan || line || E'\n';
   end loop;
   if plan !~ ' (using|on) tx_log_address ' or plan !~ 'Index Cond: \(\(address = .*created_at > \(now\(\) - ' then

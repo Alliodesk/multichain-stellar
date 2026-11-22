@@ -12,9 +12,10 @@
 // on testnet (a first sign-in registers the tester), required with LITE_INVITE_REQUIRED=1 as on mainnet, an invite
 // that is given is still checked and used, and an existing tester's is ignored.
 //
-// The database is a stand-in that answers _shared/auth.ts's own statements from rows held here, as Postgres would
-// (the statements themselves run on Postgres in backend/tests/sql/auth_refresh_test.sql, a new challenge's cleanup in
-// backend/tests/sql/housekeeping_test.sql, and in the e2e session phase).
+// The database is a stand-in that answers _shared/auth.ts's own statements from rows held here, as Postgres would, a
+// transaction that throws rolled back (the statements themselves run on Postgres in
+// backend/tests/sql/auth_refresh_test.sql, a new challenge's cleanup in backend/tests/sql/housekeeping_test.sql, and in
+// the e2e session phase).
 import { Keypair } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, goOffline, type Row, setTestEnv } from "../fixtures/routes/harness.ts";
@@ -22,7 +23,7 @@ import { fakeSql, goOffline, type Row, setTestEnv } from "../fixtures/routes/har
 setTestEnv();
 for (const name of ["LITE_INVITE_REQUIRED", "LITE_JWT_TTL_S", "LITE_REFRESH_TTL_S"]) Deno.env.delete(name);
 goOffline();
-const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
+const { replaceSql, sql } = await import("../../supabase/functions/_shared/db.ts");
 const auth = await import("../../supabase/functions/_shared/auth.ts");
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
 const { guard, handle } = await import("../../supabase/functions/lite/index.ts");
@@ -72,7 +73,10 @@ interface Invite {
   expires_at: Date;
 }
 
-/** lite.auth_nonces, testers, invites and auth_refresh, answering the statements below. */
+/** lite.auth_nonces, testers, invites and auth_refresh, answering the statements below. A transaction (sql.begin)
+ *  commits what it wrote when its function returns and rolls every table back when it throws, as Postgres does, so a
+ *  write that must last through a refusal (refreshSession's revoke of an ended family) is only kept when the refusal is
+ *  returned from the transaction, not thrown inside it. */
 class Tables {
   nonces = new Map<string, { address: string; message: string; used: boolean; created: Date; expires: Date }>();
   testers = new Map<string, Tester>();
@@ -87,11 +91,38 @@ class Tables {
   cleanups: number[] = [];
 
   constructor() {
-    replaceSql(fakeSql((q, ps) => {
+    const sql = fakeSql((q, ps) => {
       this.queries.push(q);
       this.sent.push(...ps);
       return this.answer(q, ps);
-    }));
+    });
+    const begin = sql.begin.bind(sql) as (fn: (tx: unknown) => unknown) => Promise<unknown>;
+    Object.assign(sql, {
+      begin: async (fn: (tx: unknown) => unknown) => {
+        const undo = this.snapshot();
+        try {
+          return await begin(fn);
+        } catch (err) {
+          undo();
+          throw err;
+        }
+      },
+    });
+    replaceSql(sql);
+  }
+
+  /** Puts every table back as it is now when called: each row object keeps its identity (a test holding one sees it
+   *  rolled back), rows added since go and rows deleted since come back. */
+  private snapshot(): () => void {
+    const rows = <T extends object>(list: T[]) => list.map((row) => [row, { ...row }] as const);
+    const entries = <T extends object>(map: Map<string, T>) => [...map].map(([key, row]) => [key, row, { ...row }] as const);
+    const [nonces, testers, invites, refresh] = [entries(this.nonces), entries(this.testers), rows(this.invites), rows(this.refresh)];
+    return () => {
+      this.nonces = new Map(nonces.map(([key, row, copy]) => [key, Object.assign(row, copy)]));
+      this.testers = new Map(testers.map(([key, row, copy]) => [key, Object.assign(row, copy)]));
+      this.invites = invites.map(([row, copy]) => Object.assign(row, copy));
+      this.refresh = refresh.map(([row, copy]) => Object.assign(row, copy));
+    };
   }
 
   private live = (r: RefreshRow, now: Date) => r.used_at === null && r.revoked_at === null && r.expires_at > now;
@@ -423,6 +454,28 @@ async function storedToken(address: string, family: string, days: number, revoke
     replaced_by: null,
   }];
 }
+
+Deno.test("the stand-in database keeps what a transaction wrote when it returns and rolls it back when it throws, rows it added included", async () => {
+  const db = new Tables();
+  const a = Keypair.random().publicKey();
+  const family = crypto.randomUUID();
+  const [, row] = await storedToken(a, family, 20, false);
+  db.refresh.push(row);
+  const revoke = (tx: any) => tx`update lite.auth_refresh set revoked_at = now() where family = ${family} and revoked_at is null`;
+  const add = (tx: any) => tx`insert into lite.auth_refresh (family, address, token_hash, expires_at) values (${family}, ${a}, ${"f".repeat(64)}, ${new Date(Date.now() + DAY)})`;
+  await assertRejects(() =>
+    sql().begin(async (tx) => {
+      await revoke(tx);
+      await add(tx);
+      throw new Error("refused inside the transaction");
+    }), Error, "refused inside the transaction");
+  assertEquals([row.revoked_at, db.refresh.length], [null, 1], "rolled back");
+  await sql().begin(async (tx) => {
+    await revoke(tx);
+    return "refused, returned";
+  });
+  assert(row.revoked_at !== null, "kept");
+});
 
 Deno.test("a refresh's cleanup keeps a revoked row past its week while its family has an unrevoked row not yet a week past its expiry, and drops it once none is left", async () => {
   const db = new Tables();

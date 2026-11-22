@@ -8,19 +8,22 @@
 //   now), rewards in both assets, the recipient, a pending takeover and owed fees; the launch-wide reads kept 15 s per
 //   launch and shared by every caller, owner's views and public views alike (answers only, a stuck launch whose
 //   graduation RPC couldn't simulate not kept, one read in flight shared by the requests that arrive within 10 s, at
-//   most 500 launches, the oldest read dropped first, the recorded failure asked only for a stuck launch read anew, all
-//   of a launch's dropped when GET /v1/tx/:hash answers one of its v2 steps settled), an owner's view reading them anew
-//   when the user's own step on the launch settled after they were read (or less than 5 s before), or when that can't
-//   be looked up, while another user's step, a pending one and the public view of the user's ?address= keep them (the
-//   lookup's statement run on Postgres by backend/tests/sql/launch_state_test.sql), the viewer's own reads every time,
-//   starting beside the launch-wide ones, and what depends on the time worked out on each request; through
-//   GET /v1/launches/:token/state, a ceiling counted once, before anything is read, only for a request that simulates
-//   (state with a session, state_public without one), each closing its own side of the route at 0 or unreadable, a kept
-//   view included, and refused when the counter can't answer;
+//   most 500 launches, the oldest read dropped first and a launch read again moved to the back, the recorded failure
+//   asked only for a stuck launch read anew, all of a launch's dropped when GET /v1/tx/:hash answers one of its v2
+//   steps settled, whether that answer settles it or finds it settled, and whatever another settled listener throws),
+//   an owner's view reading them anew when the user's own step on the launch settled after they were read (or less
+//   than 5 s before), or when that can't be looked up, while another user's step, a pending one and the public view of
+//   the user's ?address= keep them (the lookup's statement, its window derived from a user's transaction's validity,
+//   run on Postgres by backend/tests/sql/launch_state_test.sql), the viewer's own reads every time, starting beside the
+//   launch-wide ones, and what depends on the time worked out on each request; through GET /v1/launches/:token/state,
+//   a ceiling counted once, before anything is read, only for a request that simulates (state with a session,
+//   state_public without one), each closing its own side of the route at 0 or unreadable, a kept view included, and
+//   refused when the counter can't answer, and the public view cached only for what is left of its reads' 15 s;
 // - the XLM a launch needs (F18, V12): insufficient_xlm with the shortfall, and Max leaving exactly the minimum
 //   balance, the offers' XLM, the fee, the network fee and the buffer behind, with and without subentries and offers;
 // - every builder's intent: its calls, a spend that covers exactly what its simulated authorization takes, and the
-//   display the review shows; the launch's terms passed by value; refunds burning tokens at the fixed rate; labels
+//   display the review shows, which names generation 2 and, on a launch's own step, the launch; the launch's terms
+//   passed by value; refunds burning tokens at the fixed rate; labels
 //   naming the launch's own venue; the fallback refused before fallback_at;
 // - recipient changes: without holder sharing, the harvest first when the locker's interval allows (F3), and the
 //   recipient's part of the backlog one round can't take (V7); with sharing on, neither (harvests pay the holders);
@@ -28,7 +31,7 @@
 // - the server verifier (verify.ts, with v2's call rules) passes every builder's step against its own intent, and
 //   plans.ts runs it on every step it builds: each step built through createPlan, as the API builds it, with its own
 //   v2 step kind; a step the verifier refuses is never handed out.
-import { Address, Keypair, nativeToScVal, scValToNative, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, nativeToScVal, Operation, scValToNative, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertMatch, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import { fakeSql, OTHER, RateCounts, setTestEnv, USER, userToken } from "../fixtures/routes/harness.ts";
 
@@ -73,7 +76,7 @@ const DURATIONS = DURATION_SETS_V2.production.launch;
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
-const { createPlan, registerBuilder, verifyContext } = await import("../../supabase/functions/_shared/plans.ts");
+const { createPlan, onStepSettled, registerBuilder, verifyContext } = await import("../../supabase/functions/_shared/plans.ts");
 type StepSpec = import("../../supabase/functions/_shared/plans.ts").StepSpec;
 const { feeEstimates } = await import("../../supabase/functions/_shared/fees.ts");
 const { verifyTransaction, VerifyError } = await import("../../supabase/functions/_shared/verify.ts");
@@ -557,6 +560,39 @@ function horizonAccount() {
   };
 }
 
+/** How the fake RPC's getTransaction answers every hash: not found (null, the default), or landed, succeeded or
+ *  failed. */
+let txLanded: "SUCCESS" | "FAILED" | null = null;
+
+/** getTransaction's answer for a transaction that landed with `status`: a plain envelope (its operations decide
+ *  nothing here), the fee charged and no return value. */
+function landed(status: "SUCCESS" | "FAILED") {
+  const envelope = new TransactionBuilder(new Account(ME, "1"), { fee: "100", networkPassphrase: TESTNET.passphrase })
+    .addOperation(Operation.bumpSequence({ bumpTo: "2" }))
+    .setTimeout(600)
+    .build();
+  const result = new xdr.TransactionResult({
+    feeCharged: xdr.Int64.fromString("100"),
+    result: status === "SUCCESS" ? xdr.TransactionResultResult.txSuccess([]) : xdr.TransactionResultResult.txFailed([]),
+    ext: new xdr.TransactionResultExt(0),
+  });
+  const meta = new xdr.TransactionMeta(3, new xdr.TransactionMetaV3({ ext: new xdr.ExtensionPoint(0), txChangesBefore: [], operations: [], txChangesAfter: [], sorobanMeta: null }));
+  return {
+    status,
+    latestLedger: world.latest,
+    latestLedgerCloseTime: "0",
+    oldestLedger: 5_000_000,
+    oldestLedgerCloseTime: "0",
+    ledger: world.latest,
+    createdAt: "0",
+    applicationOrder: 1,
+    feeBump: false,
+    envelopeXdr: envelope.toEnvelope().toXDR("base64"),
+    resultXdr: result.toXDR("base64"),
+    resultMetaXdr: meta.toXDR("base64"),
+  };
+}
+
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const url = new URL(req.url);
@@ -576,7 +612,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       : body.method === "getFeeStats"
       ? { sorobanInclusionFee: { p90: "100" }, inclusionFee: { p90: "100" }, latestLedger: world.latest }
       : body.method === "getTransaction"
-      ? { status: "NOT_FOUND", latestLedger: world.latest, latestLedgerCloseTime: "0", oldestLedger: 5_000_000, oldestLedgerCloseTime: "0" }
+      ? (txLanded ? landed(txLanded) : { status: "NOT_FOUND", latestLedger: world.latest, latestLedgerCloseTime: "0", oldestLedger: 5_000_000, oldestLedgerCloseTime: "0" })
       : null;
     return Response.json({ jsonrpc: "2.0", id: body.id, result });
   }
@@ -598,7 +634,7 @@ let loggedTx: Record<string, unknown> | null = null;
 /** The owner's settled-step lookup exactly as the API sends it (lite/index.ts ownSettledAt): any other read of
  *  lite.tx_log's updated_at but trackTx's fails as an unexpected query. backend/tests/sql/launch_state_test.sql runs it
  *  on Postgres, and a test below checks that it runs this very statement. */
-const OWN_SETTLED_SQL = "select max(updated_at) as settled_at from lite.tx_log where address = ? and created_at > now() - interval '11 minutes' " +
+const OWN_SETTLED_SQL = "select max(updated_at) as settled_at from lite.tx_log where address = ? and created_at > now() - make_interval(secs => ?) " +
   "and status <> 'pending' and (intent -> 'display' -> 'generation') = '2'::jsonb and (intent -> 'display' ->> 'token') = ?";
 /** A lite.tx_log row as the owner's settled-step lookup reads it. */
 interface LoggedStep {
@@ -609,10 +645,11 @@ interface LoggedStep {
   updated_at: Date;
 }
 /** The steps lite.tx_log holds for the owner's settled-step lookup (none unless a test logs some), answered as the
- *  statement does: the latest updated_at among the address's steps logged in the last 11 minutes that are no longer
- *  pending and whose intent names the launch (display.generation 2, display.token), or null. */
+ *  statement does: the latest updated_at among the address's steps logged within the window it is given (in seconds:
+ *  lite/index.ts OWN_SETTLED_WINDOW_S, 11 minutes) that are no longer pending and whose intent names the launch
+ *  (display.generation 2, display.token), or null. */
 let steps: LoggedStep[] = [];
-/** Every settled-step lookup's parameters: the address, then the launch. */
+/** Every settled-step lookup's parameters: the address, the window in seconds, then the launch. */
 let lookups: unknown[][] = [];
 /** The lookup fails as a database that can't answer does, with lookupMessage's message. */
 let lookupDown = false;
@@ -627,8 +664,8 @@ const database = (q: string, params: unknown[] = []) => {
     if (q !== OWN_SETTLED_SQL) throw new Error(`unexpected query: ${q}`);
     lookups.push([...params]);
     if (lookupDown) throw Object.assign(new Error(lookupMessage(params[0])), { code: "ECONNREFUSED" });
-    const [address, token] = params;
-    const since = Date.now() - 11 * 60_000;
+    const [address, windowS, token] = params;
+    const since = Date.now() - Number(windowS) * 1000;
     const settled = steps.filter((s) =>
       s.address === address && s.status !== "pending" && s.intent?.display?.generation === 2 && s.intent?.display?.token === token &&
       s.created_at.getTime() > since
@@ -669,6 +706,7 @@ function reset(change: (w: World) => void = () => {}): void {
   rpcHeld = null;
   simGate = null;
   loggedTx = null;
+  txLanded = null;
   steps = [];
   lookups = [];
   lookupDown = false;
@@ -1474,39 +1512,50 @@ Deno.test("a stuck launch whose graduation RPC couldn't simulate shows no failur
   assertEquals(calls, [], "a failure simulated is kept");
 });
 
+/** The transaction hash the settle tests log and ask GET /v1/tx/:hash for. */
+const TX_HASH = "ab".repeat(32);
+
+/** A launch_v2_buy as lite.tx_log holds it for GET /v1/tx/:hash: `status`, its intent's display (no intent when null),
+ *  its row last updated at `updatedAt`. */
+const loggedBuy = (status: string, display: Record<string, unknown> | null, updatedAt: Date) => ({
+  hash: TX_HASH,
+  status,
+  plan_id: null,
+  step_id: null,
+  step_kind: "launch_v2_buy",
+  fee_payer: "user",
+  ledger: status === "pending" ? null : 7,
+  error: status === "failed" ? "tx_failed" : null,
+  fee_charged: status === "pending" ? null : "100",
+  result: null,
+  intent: display ? { kind: "launch_v2_buy", summary: "", spend: {}, display } : null,
+  updated_at: updatedAt,
+});
+
+/** GET /v1/tx/:hash for TX_HASH, with the user's session. */
+async function getTx(): Promise<Response> {
+  const { handle } = await import("../../supabase/functions/lite/index.ts");
+  return handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/tx/${TX_HASH}`, { headers: { authorization: `Bearer ${await userToken()}` } }));
+}
+
+/** Whether `launch`'s launch-wide reads are kept for a view at `at` (ms): answered with nothing read. Reading them
+ *  keeps them again, from `at`. */
+async function keptAt(launch: string, at: number): Promise<boolean> {
+  calls = [];
+  await v2.launchStateV2(launch, null, { now: at });
+  return calls.length === 0;
+}
+
 Deno.test("a v2 launch's step settling, as GET /v1/tx/:hash answers it, drops what the isolate kept of that launch's reads from before it settled, a read in flight included, and nothing read since; another launch's step, a v1 step and a pending one drop nothing", async () => {
   reset();
   otherLaunches.add(C(98));
-  const { handle } = await import("../../supabase/functions/lite/index.ts");
-  const token = await userToken();
-  const hash = "ab".repeat(32);
   const t0 = Date.now();
   // Settled (by the indexer, or an earlier answer) 1 ms after the reads below.
-  const logged = (status: string, display: Record<string, unknown> | null) => ({
-    hash,
-    status,
-    plan_id: null,
-    step_id: null,
-    step_kind: "launch_v2_buy",
-    fee_payer: "user",
-    ledger: 7,
-    error: status === "failed" ? "tx_failed" : null,
-    fee_charged: "100",
-    result: null,
-    intent: display ? { kind: "launch_v2_buy", summary: "", spend: {}, display } : null,
-    updated_at: new Date(t0 + 1),
-  });
-  const track = async () => {
-    const res = await handle(new Request(`http://127.0.0.1/functions/v1/lite/v1/tx/${hash}`, { headers: { authorization: `Bearer ${token}` } }));
-    return (await res.json()).status;
-  };
+  const logged = (status: string, display: Record<string, unknown> | null) => loggedBuy(status, display, new Date(t0 + 1));
+  const track = async () => (await (await getTx()).json()).status;
   const read = (launch: string, ms = 0) => v2.launchStateV2(launch, null, { now: t0 + ms });
   /** Whether `launch`'s reads were kept: answered with nothing read (reading them keeps them again, from `ms`). */
-  const kept = async (launch: string, ms = 0) => {
-    calls = [];
-    await read(launch, ms);
-    return calls.length === 0;
-  };
+  const kept = (launch: string, ms = 0) => keptAt(launch, t0 + ms);
   await read(TOKEN);
   await read(C(98));
 
@@ -1558,6 +1607,56 @@ Deno.test("a v2 launch's step settling, as GET /v1/tx/:hash answers it, drops wh
   releaseAfter();
   await after;
   assert(await kept(TOKEN, 6), "the read started after the step settled");
+});
+
+Deno.test("GET /v1/tx/:hash settling a pending v2 step itself, succeeded or failed, drops that launch's reads kept since the step was logged, as settled when it answers, and a read started after the answer is kept", async () => {
+  for (const status of ["SUCCESS", "FAILED"] as const) {
+    reset();
+    // Logged (pending) a minute ago, when it was sent; its launch's reads kept since, until this answer settles it.
+    const sent = Date.now() - 60_000;
+    loggedTx = loggedBuy("pending", { generation: 2, token: TOKEN }, new Date(sent));
+    const keptFrom = Date.now();
+    await v2.launchStateV2(TOKEN, null, { now: keptFrom });
+    assert(await keptAt(TOKEN, keptFrom + 1), `${status}: kept before the answer`);
+    txLanded = status;
+    const res = await getTx();
+    assertEquals([res.status, (await res.json()).status], [200, status === "SUCCESS" ? "success" : "failed"], status);
+    const answered = Date.now();
+    assert(!(await keptAt(TOKEN, answered)), `${status}: the reads kept before the step settled are dropped`);
+    assert(await keptAt(TOKEN, answered + 1), `${status}: the read started after the answer is kept`);
+  }
+});
+
+Deno.test("a settled-step listener that throws changes no answer: GET /v1/tx/:hash still answers the step's status, the failure is logged once, and the listeners after it still run, the API's own drop of the launch's kept reads included", async () => {
+  reset();
+  // The API's listener (lite/index.ts) is registered when its module loads, before the two below. They act only while
+  // this test runs: plans.ts keeps every listener for the rest of the file.
+  await import("../../supabase/functions/lite/index.ts");
+  let active = true;
+  let ranAfter = 0;
+  onStepSettled(() => {
+    if (active) throw new Error("listener down");
+  });
+  onStepSettled(() => {
+    if (active) ranAfter++;
+  });
+  try {
+    const t0 = Date.now();
+    await v2.launchStateV2(TOKEN, null, { now: t0 });
+    loggedTx = loggedBuy("success", { generation: 2, token: TOKEN }, new Date(t0 + 1));
+    let answer: [number, string] | null = null;
+    const lines = await quietly(async () => {
+      const res = await getTx();
+      answer = [res.status, (await res.json()).status];
+    });
+    assertEquals(answer, [200, "success"]);
+    assertEquals(lines.filter((l) => l.startsWith("settled listener failed:")).length, 1, lines.join("\n"));
+    assert(lines.find((l) => l.startsWith("settled listener failed:"))!.includes("listener down"), lines.join("\n"));
+    assertEquals(ranAfter, 1, "the listener after the one that threw");
+    assert(!(await keptAt(TOKEN, t0 + 2)), "the API's listener dropped the launch's reads kept before the step settled");
+  } finally {
+    active = false;
+  }
 });
 
 Deno.test("an owner's view whose own step on the launch settled after the launch-wide reads were read reads them anew at once, though its isolate never saw the step settle, and they are kept for every caller from then; with no recent settled step, or one settled at least 5 s before the read started, it uses what was kept; a read in flight from before the step isn't shared with it; the lookup is asked once by each request with a viewer, never by one without", async () => {
@@ -1652,15 +1751,15 @@ Deno.test("an owner's view whose own step on the launch settled after the launch
   assertEquals([(await read(null, 3)).creatorFees, calls], ["0", []], "the owner's read is what is kept, not the one it replaced");
 });
 
-Deno.test("launches kept: at most 500, the one read longest ago dropped first", async () => {
+Deno.test("launches kept: at most 500, the one read longest ago dropped first; a launch read again once its 15 s are up moves to the back, so it isn't the one dropped", async () => {
   reset();
   const launch = (i: number) => StrKey.encodeContract(Uint8Array.from({ length: 32 }, (_, j) => (j === 0 ? i & 255 : j === 1 ? i >> 8 : 9)) as any);
   for (let i = 0; i <= v2.LAUNCH_READS_MAX; i++) otherLaunches.add(launch(i));
   const t0 = Date.now();
   for (let i = 0; i < v2.LAUNCH_READS_MAX; i++) await v2.launchStateV2(launch(i), null, { now: t0 });
-  const kept = async (i: number) => {
+  const kept = async (i: number, at = t0 + 1) => {
     const before = calls.length;
-    await v2.launchStateV2(launch(i), null, { now: t0 + 1 });
+    await v2.launchStateV2(launch(i), null, { now: at });
     return calls.length === before;
   };
   assert(await kept(0), "500 are kept");
@@ -1670,6 +1769,19 @@ Deno.test("launches kept: at most 500, the one read longest ago dropped first", 
   assert(!(await kept(0)), "the first read was dropped");
   for (const i of [2, v2.LAUNCH_READS_MAX - 1, v2.LAUNCH_READS_MAX, 0]) assert(await kept(i), `${i} is kept`);
   assert(!(await kept(1)), "the second was dropped to make room");
+
+  // Read again once its 15 s are up, the first launch is kept as the most recent read: a 501st then drops the second
+  // read, not the first. (Each launch is looked at by a view at a time it is still kept for.)
+  reset();
+  for (let i = 0; i <= v2.LAUNCH_READS_MAX; i++) otherLaunches.add(launch(i));
+  for (let i = 0; i < v2.LAUNCH_READS_MAX; i++) await v2.launchStateV2(launch(i), null, { now: t0 });
+  const later = t0 + v2.LAUNCH_READS_TTL_MS;
+  assert(!(await kept(0, later)), "the first launch's 15 s are up: read again");
+  assert(!(await kept(v2.LAUNCH_READS_MAX, later)), "a 501st");
+  assert(await kept(0, later), "the launch read again is kept");
+  for (const i of [2, v2.LAUNCH_READS_MAX - 1]) assert(await kept(i), `${i} is kept`);
+  assert(await kept(v2.LAUNCH_READS_MAX, later), "the 501st is kept");
+  assert(!(await kept(1)), "the second read, now the one read longest ago, was dropped");
 });
 
 /** GET /v1/launches/:token/state through the API, with a session's token or ?address= when given. */
@@ -1698,7 +1810,9 @@ Deno.test("GET /v1/launches/:token/state counts a ceiling only for a request tha
     const classes = () => counts.calls.splice(0).map((c) => c.classes);
     // A public view read anew: its base class, then state_public, before anything is read.
     const first = await getState();
-    assertEquals([first.status, first.headers.get("cache-control"), classes(), asked()], [200, "public, max-age=15", [["view"], ["state_public"]], LAUNCH_WIDE]);
+    assertEquals([first.status, classes(), asked()], [200, [["view"], ["state_public"]], LAUNCH_WIDE]);
+    // Cached for what is left of the 15 s from when its reads were read: the time the read took is spent already.
+    assertMatch(first.headers.get("cache-control") ?? "", /^public, max-age=1[45]$/);
     const body = await first.json();
 
     // The same view within 15 s: what was kept, nothing read, nothing counted beyond its base class.
@@ -1731,6 +1845,114 @@ Deno.test("GET /v1/launches/:token/state counts a ceiling only for a request tha
     assertEquals([fresh.creatorFees, asked(), classes()], ["5000000", [...LAUNCH_WIDE, ...VIEWERS_OWN].sort(), [["session"], ["state"]]]);
     assertEquals([counts.count("state", "*"), counts.count("state_public", "*")], [3, 3]);
   });
+});
+
+Deno.test("the state answers how much of its launch-wide reads' 15 s is left, in whole seconds rounded down: 15 when read for the request, less as what was kept ages or as a read in flight is joined later, 0 at its end, 15 again once read anew, and never more than 15 for a clock behind the read; with a viewer the same", async () => {
+  reset();
+  const t0 = Date.now();
+  const left = async (viewer: string | null, ms: number) => (await v2.launchStateV2Answer(TOKEN, viewer, { now: t0 + ms })).keptForS;
+  assertEquals(await left(null, 0), 15, "read for the request, answered at the time it was read");
+  assertEquals(await left(null, 1), 14);
+  assertEquals(await left(ME, 999), 14);
+  assertEquals(await left(null, 1_000), 14);
+  assertEquals(await left(null, 1_001), 13);
+  assertEquals(await left(ME, 9_500), 5);
+  assertEquals(await left(null, 14_999), 0);
+  calls = [];
+  assertEquals(await left(null, v2.LAUNCH_READS_TTL_MS), 15, "read anew 15 s on, kept from then");
+  assertEquals(asked(), LAUNCH_WIDE);
+
+  // A read in flight joined later: what is left of the 15 s from when it started (it is kept from then); joined by a
+  // clock behind its start, 15 at most.
+  reset();
+  let release!: () => void;
+  rpcHeld = new Promise((r) => (release = r));
+  const first = v2.launchStateV2Answer(TOKEN, null, { now: t0 });
+  await turn();
+  const joined = v2.launchStateV2Answer(TOKEN, null, { now: t0 + 4_000 });
+  const behind = v2.launchStateV2Answer(TOKEN, ME, { now: t0 - 2_000 });
+  rpcHeld = null;
+  release();
+  assertEquals([(await first).keptForS, (await joined).keptForS, (await behind).keptForS], [15, 11, 15]);
+  assertEquals(asked(), [...LAUNCH_WIDE, ...VIEWERS_OWN].sort(), "one read, joined");
+});
+
+Deno.test("GET /v1/launches/:token/state: the public view, with ?address= or without, may be cached for what is left of its launch-wide reads' 15 s, never 15 s more on top of what the API kept; the owner's view is no-store", async () => {
+  reset();
+  const token = await userToken();
+  // Launch-wide reads kept 9.001 s before the requests: 5 s left of their 15 (rounded down), and still 5 for every
+  // request answered within about a second of that, the widest margin a whole-second max-age allows.
+  await v2.launchStateV2(TOKEN, null, { now: Date.now() - 9_001 });
+  calls = [];
+  const kept = await getState();
+  const viewer = await getState(`?address=${ME}`);
+  const owner = await getState("", token);
+  assertEquals(
+    [kept.status, kept.headers.get("cache-control"), viewer.status, viewer.headers.get("cache-control"), owner.status, owner.headers.get("cache-control")],
+    [200, "public, max-age=5", 200, "public, max-age=5", 200, "no-store"],
+  );
+  assertEquals(asked(), [...VIEWERS_OWN, ...VIEWERS_OWN].sort(), "every view answered from the kept reads");
+});
+
+Deno.test("an answer whose launch-wide reads the API doesn't keep, or keeps no longer, may be cached for 0 s, never less: a read in flight that a settled step dropped, a stuck launch whose graduation RPC couldn't simulate, and kept reads answered after their 15 s because the viewer's own reads outlast them", async () => {
+  // A read in flight that a settled step dropped (forgetLaunchReads) is kept by none: neither the request that started
+  // it nor one that joined it may be cached, while the read after it is kept for its 15 s.
+  reset();
+  const t0 = Date.now();
+  let release!: () => void;
+  rpcHeld = new Promise((r) => (release = r));
+  const first = v2.launchStateV2Answer(TOKEN, null, { now: t0 });
+  await turn();
+  const joined = v2.launchStateV2Answer(TOKEN, ME, { now: t0 + 1_000 });
+  await turn();
+  v2.forgetLaunchReads(TOKEN, t0 + 1_000);
+  rpcHeld = null;
+  release();
+  assertEquals([(await first).keptForS, (await joined).keptForS], [0, 0], "the dropped read");
+  calls = [];
+  assertEquals((await v2.launchStateV2Answer(TOKEN, null, { now: t0 + 2_000 })).keptForS, 15, "read anew, kept");
+  assertEquals(asked(), LAUNCH_WIDE);
+
+  // A stuck launch whose graduation RPC couldn't simulate isn't kept: the next request reads it anew, so a cache may
+  // not keep it either, the public view through the API included.
+  reset(STUCK(nowS() - 2 * HOUR));
+  simGate = (fn) => (fn === "graduate" ? Promise.reject(new Error("RPC unreachable")) : Promise.resolve());
+  try {
+    const unsure = await v2.launchStateV2Answer(TOKEN, null, { failure: () => Promise.resolve(null), now: Date.now() });
+    assertEquals([unsure.state.status.stuck, unsure.state.status.failure, unsure.keptForS], [true, null, 0]);
+    const res = await getState();
+    assertEquals([res.status, res.headers.get("cache-control")], [200, "public, max-age=0"]);
+  } finally {
+    simGate = null;
+  }
+
+  // Kept reads answered after their 15 s: a request finds them kept with 1 s left, then the viewer's own reads take 2 s
+  // by the clock (the route passes no clock of its own: the answer is timed when the reads come back). 0, never a
+  // negative max-age.
+  reset();
+  const realNow = Date.now;
+  let ahead = 0;
+  Date.now = () => realNow() + ahead;
+  try {
+    for (const via of ["launchStateV2Answer", "GET ?address="]) {
+      v2.forgetLaunchV2Reads();
+      ahead = 0;
+      await v2.launchStateV2(TOKEN, null, { now: Date.now() - 14_000 });
+      simGate = () => (ahead = 2_000, Promise.resolve());
+      calls = [];
+      if (via === "launchStateV2Answer") {
+        assertEquals((await v2.launchStateV2Answer(TOKEN, ME)).keptForS, 0, via);
+      } else {
+        const res = await getState(`?address=${ME}`);
+        assertEquals([res.status, res.headers.get("cache-control")], [200, "public, max-age=0"], via);
+      }
+      assertEquals(asked(), VIEWERS_OWN, `${via}: answered from the kept reads`);
+      simGate = null;
+    }
+  } finally {
+    Date.now = realNow;
+    simGate = null;
+  }
 });
 
 Deno.test("GET /v1/launches/:token/state: at 0, or unreadable, each ceiling closes its own side of the route only, a view answered from what was kept included; over its ceiling, or with the counter down, a request that would simulate gets 429 rate_limited with nothing read, the owner's settled-step lookup included, while a view answered from what was kept still answers", async () => {
@@ -1867,8 +2089,9 @@ Deno.test("GET /v1/launches/:token/state: an owner whose own step on the launch 
   assertEquals(await stateRead(`?address=${ME}`), KEPT, "the public view of the user's ?address=");
   assertEquals(await stateRead("", token), ["0", [...LAUNCH_WIDE, ...VIEWERS_OWN].sort()], "the owner's view");
   assertEquals(await stateRead(""), ["0", []], "a public view after it");
-  // One lookup per owner's request, for the session's account and the launch; none for a public view.
-  assertEquals(lookups, Array.from({ length: notOwn.length + 2 }, () => [ME, TOKEN]));
+  // One lookup per owner's request, for the session's account, the window and the launch; none for a public view.
+  const { OWN_SETTLED_WINDOW_S } = await import("../../supabase/functions/lite/index.ts");
+  assertEquals(lookups, Array.from({ length: notOwn.length + 2 }, () => [ME, OWN_SETTLED_WINDOW_S, TOKEN]));
 });
 
 Deno.test("GET /v1/launches/:token/state: when the user's own settled steps can't be looked up, the owner's view reads the launch anew rather than show what was kept, logged at most once a minute, never with the connection or the address, nor the start of the address where the message is cut through it; the public view goes on with what was kept", async () => {
@@ -1904,8 +2127,17 @@ Deno.test("GET /v1/launches/:token/state: when the user's own settled steps can'
   }
 });
 
-Deno.test("backend/tests/sql/launch_state_test.sql runs the owner's settled-step lookup as the API sends it", async () => {
+Deno.test("backend/tests/sql/launch_state_test.sql runs the owner's settled-step lookup as the API sends it, with the window the API derives from a user's transaction's validity, which outlasts every launch-wide read an isolate could still use", async () => {
   reset();
+  const { OWN_SETTLED_WINDOW_S } = await import("../../supabase/functions/lite/index.ts");
+  const { USER_TX_TIMEOUT_S } = await import("../../supabase/functions/_shared/stellar.ts");
+  // The window is the time every builder's transaction is valid for and a minute more: a step logged before it landed
+  // before any read still kept (15 s) or in flight (10 s), with the margin an owner's view adds (5 s), to spare.
+  assertEquals(OWN_SETTLED_WINDOW_S, USER_TX_TIMEOUT_S + 60);
+  assert(
+    (OWN_SETTLED_WINDOW_S - USER_TX_TIMEOUT_S) * 1000 > v2.LAUNCH_READS_TTL_MS + v2.LAUNCH_READS_IN_FLIGHT_MS + v2.OWN_SETTLED_MARGIN_MS,
+    `a window of ${OWN_SETTLED_WINDOW_S} s leaves too little after a transaction's ${USER_TX_TIMEOUT_S} s`,
+  );
   const sent: string[] = [];
   replaceSql(fakeSql((q, params) => {
     if (q.includes("from lite.tx_log") && q.includes("updated_at")) sent.push(q);
@@ -1920,8 +2152,16 @@ Deno.test("backend/tests/sql/launch_state_test.sql runs the owner's settled-step
   assertEquals(sent, [OWN_SETTLED_SQL]);
   const file = await Deno.readTextFile(new URL("../sql/launch_state_test.sql", import.meta.url));
   const text = file.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
-  // Each parameter is %L there, written as its value.
-  assert(text.includes(OWN_SETTLED_SQL.replaceAll("?", "%L")), `launch_state_test.sql doesn't run: ${OWN_SETTLED_SQL}`);
+  // Each parameter is %L there, written as its value: every statement the file runs is the API's, and every run of it
+  // looks back the window the API sends (the address and the launch may be any expression, a call's parentheses
+  // included, so none is skipped).
+  const statements = [...text.matchAll(/settled_sql constant text := \$q\$ (.*?)\$q\$;/g)].map((m) => m[1]);
+  assert(statements.length >= 2, `launch_state_test.sql holds ${statements.length} statements`);
+  for (const s of statements) assertEquals(s, OWN_SETTLED_SQL.replaceAll("?", "%L"), "launch_state_test.sql runs another statement than the API's");
+  const runs = text.split("format(settled_sql,").length - 1;
+  const windows = [...text.matchAll(/format\(settled_sql, (?:[^,()]|\([^()]*\))+, (\d+), /g)].map((m) => Number(m[1]));
+  assert(runs >= 5, `launch_state_test.sql runs the lookup ${runs} times`);
+  assertEquals(windows, Array.from({ length: runs }, () => OWN_SETTLED_WINDOW_S), `launch_state_test.sql looks back another window than ${OWN_SETTLED_WINDOW_S} s`);
 });
 
 // ------------------------------------------------------------------------------------------------ graduation paths
@@ -2208,6 +2448,18 @@ Deno.test("the server verifier (verify.ts) passes every builder's step against i
     } catch (err) {
       throw new Error(`${name}: ${(err as Error).message}`);
     }
+  }
+});
+
+Deno.test("every launch-specific v2 builder's intent names its generation as the number 2 and its launch as display.token, which the owner's settled-step lookup and the settled listener both read; claim_owed, owed per asset and read as the viewer's own on every request, names the generation alone", async () => {
+  for (const [name, change, spec] of everySpec()) {
+    reset(change);
+    const { intent } = await v2.LAUNCH_V2_BUILDERS[spec.kind](ME, spec);
+    const display = (intent.display ?? {}) as Record<string, unknown>;
+    assert(typeof display.generation === "number" && display.generation === 2, `${name}: display.generation is ${JSON.stringify(display.generation)}`);
+    // create names the token its launch will have, which is the launch from the step on.
+    if (name === "claim_owed") assertEquals(display.token, undefined, name);
+    else assertEquals(display.token, name === "create" ? PREDICTED : TOKEN, `${name}: display.token`);
   }
 });
 

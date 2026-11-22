@@ -19,21 +19,25 @@
 //   sponsor, reason setup), then its first task funds it (Friendbot's one claim); every later phone step is the user's to
 //   pay (feePayer user, the user the source); a direct call is paid by the key that signs it (the QA deployer pays the
 //   keeper's).
-// - The keeper is itself "anyone" (finding V5). Before each step the stack's keeper could race, the run inserts a
+// - The keeper is itself "anyone": every call it makes is one any account may make, so the stack's own keeper can take
+//   a step the run means to take, or take it first. Before each step the stack's keeper could race, the run inserts a
 //   lite.keeper_skip row (honoured on testnet-qa only), and it deletes its rows when it ends: jobs fallback and rescue
 //   for both rescue launches, and the job of any other step the run takes itself (fallback, mark_stuck). Where the run
 //   waits for the keeper (a graduation, a grad_fail, a harvest, a protocol sweep) and the stack's keeper doesn't come,
 //   the run plays it.
-// - Funding (finding F10): one fresh Friendbot account per actor; the stuck, fallback, rescue and refund journeys are
-//   quoted in XLM, the venue-locked ones in the QA asset its issuer mints. USDC (Circle's, the asset the USDC quote
-//   uses) comes once from the app's own route, /v1/swap/quote and /v1/swap/build XLM → USDC, for what the included
-//   journeys need, times 1.13 (52 USDC for the full list), after a depth check. When the check fails, the
-//   USDC journey stops with "testnet XLM→USDC liquidity too thin" and the XLM ones run.
-// - The Aquarius journey runs only when the deployment file says aquarius.enabled (finding V8; off under O7).
-// - For each state only testnet-qa reaches, the API's answer is held to the shape the phone decodes (finding F4;
-//   StellarKit's LaunchpadV2.swift).
-// - A launch's state read to check an action's effect waits for it (stateWhen): the API keeps a launch's launch-wide
-//   reads up to 15 s for every caller, so the read right after an action can show the state from before it.
+// - Funding, so testnet's thin USDC never stops the journeys that don't need it: one fresh Friendbot account per actor;
+//   the stuck, fallback, rescue and refund journeys are quoted in XLM, the venue-locked ones in the QA asset its issuer
+//   mints. USDC (Circle's, the asset the USDC quote uses) comes once from the app's own route, /v1/swap/quote and
+//   /v1/swap/build XLM → USDC, for what the included journeys need, times 1.13 (52 USDC for the full list), after a
+//   depth check. When the check fails, the USDC journey stops with "testnet XLM→USDC liquidity too thin" and the XLM
+//   ones run.
+// - The Aquarius journey runs only when the deployment file says aquarius.enabled (off under O7).
+// - For each state only testnet-qa reaches, the API's answer is held to the shape the phone decodes (StellarKit's
+//   LaunchpadV2.swift).
+// - A launch's state read to check an action's effect waits for it (stateWhen). The owner's view reads the launch anew
+//   after the viewer's own settled step, on any instance; what it can still show from before is a change the viewer
+//   didn't make (a direct admin or keeper call, another account's step on the launch), or, for a view without a
+//   session, another worker's kept copy, each up to 15 s.
 // - Journeys run side by side, each with its own accounts; a key that several journeys sign with sends one transaction
 //   at a time. The QA durations (its delays and timelocks) set how long the run takes.
 import { Address, Asset, hash, Keypair, Operation, scValToNative, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
@@ -846,10 +850,12 @@ async function launchState(r: Run, token: string, viewer: Phone | null, what = "
 }
 
 /** The launch's state once `ready` holds, polled for at most WAIT.state. The API keeps a launch's launch-wide reads
- *  (status and its actions, the recipient, a takeover, creator fees) up to 15 s, for every caller, the owner's view
- *  included; it drops them when it settles one of the launch's steps itself, in that one worker, but not after a
- *  direct call. So a read right after an action can still show the state from before it: every read that checks an
- *  action's effect waits for it here. */
+ *  (status and its actions, the recipient, a takeover, creator fees) up to 15 s per worker, shared by every caller.
+ *  The owner's view reads them anew after the viewer's own step on the launch settled, on any worker, so a viewer's own
+ *  action shows on its next read. What a read right after an action can still show from before it is a change the
+ *  viewer didn't make: a direct call (the admin's, the keeper's played by the run), another account's step, or a step
+ *  read through a view without a session, served from another worker's kept copy. Every read that checks an action's
+ *  effect waits for it here, whoever took the action. */
 async function stateWhen(r: Run, token: string, viewer: Phone | null, what: string, ready: (s: any) => boolean): Promise<any> {
   return await until(what, WAIT.state, async () => {
     const s = await launchState(r, token, viewer, what);

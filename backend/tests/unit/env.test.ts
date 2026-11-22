@@ -6,7 +6,7 @@ import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
-const { checkEnv, databaseOnThisMachine, env, isLoopbackHost } = await import("../../supabase/functions/_shared/env.ts");
+const { checkEnv, databaseOnThisMachine, env, isLoopbackHost, PG_INT_MAX } = await import("../../supabase/functions/_shared/env.ts");
 const { FEE_CLASSES, MAINNET, networkByName, TESTNET, withDeployment } = await import("../../supabase/functions/_shared/networks.ts");
 const { DEPLOYMENTS } = await import("../../supabase/functions/_shared/deployments/index.ts");
 
@@ -284,6 +284,39 @@ Deno.test("the functions refuse to start on a rate ceiling or a daily media budg
         assert(!e.message.includes(value), `the refusal doesn't quote the value: ${e.message}`);
       });
     }
+  }
+});
+
+Deno.test("the functions refuse to start on a rate ceiling or the daily ticket budget above a Postgres int, which they are sent as, naming the variable but not the value; the daily bytes, sent as a bigint, take any whole number", () => {
+  const ints = [
+    "LITE_RATE_AUTH_GLOBAL",
+    "LITE_RATE_QUOTE_GLOBAL",
+    "LITE_RATE_BUILD_GLOBAL",
+    "LITE_RATE_UPLOAD_GLOBAL",
+    "LITE_RATE_STATE_GLOBAL",
+    "LITE_RATE_STATE_PUBLIC_GLOBAL",
+    "LITE_MEDIA_UPLOADS_PER_DAY",
+  ];
+  const unset = Object.fromEntries([...ints, "LITE_MEDIA_BYTES_PER_DAY"].map((name) => [name, undefined]));
+  assertEquals(PG_INT_MAX, 2_147_483_647);
+  for (const name of ints) {
+    // The largest int starts, and is what the setting reads.
+    withEnv({ ...unset, [name]: "2147483647", LITE_DB_URL: HOSTED_DB }, () => checkEnv());
+    for (const value of ["2147483648", "3000000000", "9007199254740991"]) {
+      withEnv({ ...unset, [name]: value, LITE_DB_URL: HOSTED_DB }, () => {
+        const e = assertThrows(() => checkEnv(), Error, `${name} must be a whole number, at most 2147483647`, `${name}=${value}`);
+        assert(!e.message.includes(value), `the refusal doesn't quote the value: ${e.message}`);
+      });
+    }
+  }
+  withEnv({ ...unset, LITE_RATE_STATE_GLOBAL: "2147483647", LITE_MEDIA_UPLOADS_PER_DAY: "2147483647" }, () => {
+    assertEquals([env.rateStateGlobal, env.mediaUploadsPerDay], [2_147_483_647, 2_147_483_647]);
+  });
+  for (const value of ["3000000000", "9007199254740991"]) {
+    withEnv({ ...unset, LITE_MEDIA_BYTES_PER_DAY: value, LITE_DB_URL: HOSTED_DB }, () => {
+      checkEnv();
+      assertEquals(env.mediaBytesPerDay, BigInt(value));
+    });
   }
 });
 

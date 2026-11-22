@@ -3,14 +3,14 @@
 **Status:** design, 2026-10-14. This document supersedes the five specs written that day (designer A's Home/Earn spec,
 designer B's Launch/Moments spec, the architecture spec, the backend spec and the delivery plan) and the two critiques
 of them. Where this document and an earlier spec disagree, this document wins. Developer document: it lives in the
-private multichain-stellar repository and is never copied into DyorHQ/IOS-app.
+multichain-stellar repository (S, below) and is never copied into DyorHQ/IOS-app.
 
 **Bases.**
 
 | Id | Repository | Branch and head | Checkout |
 |---|---|---|---|
 | A | The app copy inside S: `S:app/` (a subtree of DyorHQ/IOS-app `release/24`; owner decision 2026-10-14). The design was read on DyorHQ/IOS-app `lite/network-switch` at c2ee50e (build 23 d387a64, then c9ae994 and 4e7e89b, then the committed tagline c2ee50e). | S `main`, under `app/` | `$S/app` (each package: its own S worktree's `app/`) |
-| S | DyorHQ/multichain-stellar (private) | `main` at 651918e | `~/Hackathon-b17/multichain-stellar` |
+| S | DyorHQ/multichain-stellar (public: what keeps secrets and internal material out is the no-secrets and behaviour-only wording rules and the leak guard on every push, not the repository's visibility) | `main` at 651918e | `~/Hackathon-b17/multichain-stellar` |
 
 **Where the app code lives (owner decision 2026-10-14).** The app code now lives in the private repository's app copy,
 `S:app/`, a subtree of the public app's `release/24`, instead of the public DyorHQ/IOS-app repository. So **A is
@@ -229,7 +229,7 @@ Each row names the gap and the section that closes it.
 | Smoke items in the live feed before the owner's redeploy | §6.16 |
 | Faucet amount hard-coded | Served by config (§6.2) |
 | `lite.`-prefixed UserDefaults keys | App Lock's first-run rule (Theme.swift:61-63), §3.10 |
-| New migrations must repeat the RLS loop; storage changes guarded for CI's plain Postgres | §6.15 |
+| New migrations give their own new tables RLS and `lite_api`'s policy, never a loop over every lite table; storage changes guarded for CI's plain Postgres | §6.15 |
 | No CI builds the internal project | Local `verify-app.sh` gate; LiteHarness kept (§12, WP-50) |
 | No upload budget on `lite-media` | §6.9 |
 | USDC Earn on testnet needs Blend's test USDC | Truthful copy plus a swap route check (§8.6.3) |
@@ -1002,7 +1002,8 @@ transaction still needs the seed under the App Lock rule, or the passkey.
     the **owner view** of the token's address, as specified in each section. With no `Authorization` header: the
     **public view** for `?address=G…` (required where the answer is about an account; 400 `address_required`
     otherwise): only on-chain facts, every DyorHQ-history field `null`, `"view": "public"`, `Cache-Control: public,
-    max-age=15`. A token that is present but invalid or expired gets 401, so the phone renews instead of silently
+    max-age=15` (a v2 launch's state: the seconds left of the 15 s its launch-wide reads are kept, §6.18). A token
+    that is present but invalid or expired gets 401, so the phone renews instead of silently
     getting less. The public view never checks the tester list and answers every valid G… alike.
   - **session** (JWT required): everything else: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
     `moments/mine`, `tx/:hash`) and every write or plan (`account/activate|trust|faucet`, `recipient`, `send`,
@@ -1739,8 +1740,8 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 | `LITE_RATE_QUOTE_GLOBAL` (quotes and previews a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_BUILD_GLOBAL` (plan builds a minute, every caller) | 600 / 600. 0 closes the class. |
 | `LITE_RATE_UPLOAD_GLOBAL` (upload tickets a minute, every caller) | 120 / 60. 0 closes the class. |
-| `LITE_RATE_STATE_GLOBAL` (reads of a v2 launch's live state that simulate a minute, with a session, every caller; §6.18) | 1200 / 1200. 0 closes the route to requests with a session. Every signed-in request counts, since each has a viewer whose own reads run every time: 3 simulations when the launch-wide reads are kept, up to 11 when they are read anew, so full it costs the RPC at most about 13,200 simulations a minute, far fewer when people watch the same coins; keep it within what the API's RPC allows. The phone sends its session whenever it holds one. It reads a coin page's state every 20 s while the page is open and the app active (3 a minute), plus once for a pull to refresh or after an action, and, each time My Launchpad opens or is pulled down, once per v2 coin held or created, within seconds; an account's own 120 a minute keeps one account below 120. 1,200 covers about 40 people active at once who each open My Launchpad once a minute with 25 v2 coins and keep a coin page open, or 10 accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited start. Raise it as use grows. |
-| `LITE_RATE_STATE_PUBLIC_GLOBAL` (reads of a v2 launch's live state that simulate a minute, without a session, every caller; §6.18) | 600 / 600. 0 closes the public view: every request without a session gets 429 `rate_limited` before anything is read, a view kept by the API included. Counted: every request with `?address=`, and one without whose launch-wide reads are read anew (a launch's at most 4 times a minute per isolate, however many watch it there); the same cost as above, so full at most about 6,600 simulations a minute more. Its own ceiling, so anonymous requests can't use up signed-in users' share: when it is full, only the public reads that simulate are refused. 600 covers about 200 signed-out phones each keeping a coin page open (with `?address=`, counted on every read), or, without `?address=`, about 150 coins watched at once by one isolate; with N isolates serving the API, a coin's reads are read anew up to 4 × N times a minute, so the coins covered divide by N. |
+| `LITE_RATE_STATE_GLOBAL` (reads of a v2 launch's live state that simulate a minute, with a session, every caller; §6.18) | 1200 / 1200. 0 closes the route to requests with a session. Every signed-in request counts, since each has a viewer whose own reads run every time: 3 simulations when the launch-wide reads are kept, up to 11 when they are read anew, so full it runs at most about 13,200 simulations a minute, far fewer when people watch the same coins. Each simulation can reach the RPC twice when it holds past 2 s (`stellar.ts` `hedged`), so the worst case in RPC calls is up to twice that, about 26,400 a minute; size it against that, within what the API's RPC allows. The phone sends its session whenever it holds one. It reads a coin page's state every 20 s while the page is open and the app active (3 a minute), plus once for a pull to refresh or after an action, and, each time My Launchpad opens or is pulled down, once per v2 coin held or created, within seconds; an account's own 120 a minute keeps one account below 120. 1,200 covers about 40 people active at once who each open My Launchpad once a minute with 25 v2 coins and keep a coin page open, or 10 accounts at their own 120: well above an invited beta's use, on testnet and at mainnet's invited start. Raise it as use grows. |
+| `LITE_RATE_STATE_PUBLIC_GLOBAL` (reads of a v2 launch's live state that simulate a minute, without a session, every caller; §6.18) | 600 / 600. 0 closes the public view: every request without a session gets 429 `rate_limited` before anything is read, a view kept by the API included. Counted: every request with `?address=`, and one without whose launch-wide reads are read anew (a launch's at most 4 times a minute per isolate, however many watch it there); the same simulations per counted request as above, so full at most about 6,600 simulations a minute more, and up to twice that in RPC calls (about 13,200 a minute) when each is sent again after 2 s. Its own ceiling, so anonymous requests can't use up signed-in users' share: when it is full, only the public reads that simulate are refused. 600 covers about 200 signed-out phones each keeping a coin page open (with `?address=`, counted on every read), or, without `?address=`, about 150 coins watched at once by one isolate; with N isolates serving the API, a coin's reads are read anew up to 4 × N times a minute, so the coins covered divide by N. |
 | `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together, a `missing` one not counted; §6.9) | 1000 / 1000 |
 | `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together, each at what it holds or may still hold; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
@@ -1753,17 +1754,25 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 Numeric pairs are testnet / mainnet. `networkByName` throws on any name other than `testnet` or `mainnet`. Each
 `LITE_RATE_*_GLOBAL` and `LITE_MEDIA_*_PER_DAY` is a whole number when set: anything else (`600/min`, `60.5`, `600 x`)
 refuses to start, naming the variable but not the value (`checkEnv`), instead of failing every request on its routes.
+The ones Postgres is sent as an int (every `LITE_RATE_*_GLOBAL` and `LITE_MEDIA_UPLOADS_PER_DAY`) are also at most
+2147483647; `LITE_MEDIA_BYTES_PER_DAY` is sent as a bigint and takes any whole number.
 
 ### 6.15 Migrations
 
 Each migration gives the tables it adds RLS and `lite_api`'s one policy, revokes `PUBLIC` execute on new functions and
-grants `lite_api`. The earlier ones repeat the loop of 20261013000004 over every lite table; from 20261121000017 on, a
-migration does it on its new tables only, since altering a table takes its strongest lock until the migration commits,
-which would hold up the running API on every lite table. Since 20261121000021, default privileges give `lite_api`
-SELECT, INSERT and UPDATE on a new lite table and never DELETE or TRUNCATE: a migration grants DELETE on a table the
-code will delete from, and TRUNCATE and DELETE on one added to a reset list, and adds the table to
-`lite_api_privileges_test.sql`'s lists, which name what `lite_api` holds after every migration
-(`lite_api_grants.test.ts` fails otherwise). Storage changes are guarded with `to_regclass('storage.objects')`.
+grants `lite_api`. Several earlier ones did it with a loop over every lite table: 20261011000001 turns RLS on for every
+lite table, 20261013000004 gives every one `lite_api`'s policy, and 20261014000005 to 20261014000009, 20261014000012 and
+20261015000012 do both for every lite table. 20261018000014 (`moment_pool_prices`), 20261121000017 (`rate_counts`) and
+20261121000019 (`indexer_calls`) turn RLS on and create the policy on their own new tables only. The rest add no table
+and leave RLS alone (20261011000002 and 0003, 20261014000010 and 0011, 20261016000013, 20261115000015, 20261117000016,
+20261121000018, 0020 and 0021). A new migration does as 20261018000014, 20261121000017 and 20261121000019 do, never the
+loop: turning RLS on or replacing a policy alters the table, which takes its strongest lock (ACCESS EXCLUSIVE) until the
+migration commits, so a loop would hold up every read and write the running API makes on every lite table for that long.
+Since 20261121000021, default privileges give `lite_api` SELECT, INSERT and UPDATE on a new lite table and never DELETE
+or TRUNCATE: a migration grants DELETE on a table the code will delete from, and TRUNCATE and DELETE on one added to a
+reset list, and adds the table to `lite_api_privileges_test.sql`'s lists, which name what `lite_api` holds after every
+migration (`lite_api_grants.test.ts` fails otherwise). Storage changes are guarded with
+`to_regclass('storage.objects')`.
 
 | File | Owner | Contents |
 |---|---|---|
@@ -1957,11 +1966,15 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
   past 10,000, so a flood from one caller is turned away before it reaches Postgres.
 - **Counter down** (the statement fails, or migration 20261121000017 isn't applied): the classes marked refused answer
   429 `rate_limited`; the rest go through. One warning a minute per isolate names the cause, never an IP or address.
-- **Ceilings read late:** a class's `LITE_RATE_*_GLOBAL` is read as the request is counted (`takeRates`), never before,
-  so a malformed one is never a 500. `checkEnv` refuses one at start; one that still can't be read (changed after
-  start) is logged once a minute per isolate and class (the variable named, never its value) and handled as a counter
-  that can't answer: 429 `rate_limited` for a request with any class marked refused, and for any other a count in its
-  other buckets without that ceiling.
+- **Ceilings read late:** a class's `LITE_RATE_*_GLOBAL` is read as the request is counted (`takeRates`), so a
+  malformed one is never a 500. `checkEnv` refuses one at start (not a whole number, or above a Postgres int); one that
+  still can't be read (changed after start) is logged once a minute per isolate and class (the variable named, never
+  its value) and handled as a counter that can't answer: 429 `rate_limited` for a request with any class marked
+  refused, and for any other a count in its other buckets without that ceiling. The one exception is a launch's live
+  state: `LITE_RATE_STATE_GLOBAL` and `LITE_RATE_STATE_PUBLIC_GLOBAL` are also read at the start of its handler, before
+  anything is counted (`ratelimit.ts` `refuseIfClosed`, with a session or without one), where 0 or a value that can't
+  be read closes that side of the route: every request on it gets 429 `rate_limited`, views the API kept included,
+  which a counter that can't answer would let through.
 - **A launch's live state:** `GET /v1/launches/:token/state` counts in its base class through the guard (`view` per IP
   without a token, `session` per account with one). Its reads are of two kinds (`launchpad_v2.ts` `launchStateV2`):
   - *launch-wide* (`get_launch`, then `status`, `get_curve`, the recipient, a takeover, sharing and queued rewards: 7
@@ -1989,7 +2002,9 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
     `created_at desc`) narrows by both the address and the time (`tx_log_section` would narrow it by the address alone;
     `backend/tests/sql/launch_state_test.sql` checks the plan on a log with statistics). The window is enough because a
     step's transaction is valid for 10 minutes from its build, before its row is written, so an older step landed before
-    any read an isolate could still use (kept 15 s, in flight 10 s), however late its row was settled.
+    any read an isolate could still use (kept 15 s, in flight 10 s), however late its row was settled. It is derived
+    from that validity (`lite/index.ts` `OWN_SETTLED_WINDOW_S`: `stellar.ts` `USER_TX_TIMEOUT_S`, which every builder's
+    transaction is given, and a minute more), so the two can't drift apart.
   - When what the isolate kept, or is reading, started before that time or less than 5 s after it
     (`launchpad_v2.ts` `OWN_SETTLED_MARGIN_MS`: the database times the settle, the isolate the read; NTP keeps the two
     well under a second apart, so 5 s is ample), the request reads the launch-wide reads anew, counted as any
@@ -2001,22 +2016,32 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
   - *What can still be up to 15 s behind the chain:* the launch-wide fields after another user's trade, a keeper's
     graduation or harvest, or an admin's call or another app's, on an instance that didn't see it settle; and the
     public view (no session, with or without `?address=`, which isn't proven, so it never looks up) of the user's own
-    action, likewise.
+    action, likewise. A cache downstream adds nothing: the public view's answer is `public` with a `max-age` of the
+    whole seconds left of the 15 s its launch-wide reads are kept from when they were read (rounded down, 0 at least;
+    `LaunchStateAnswer.keptForS`), not a flat 15 on top of the API's own keep, so the phone's URL cache never shows a
+    copy older than 15 s from those reads. It is 0 when the instance no longer keeps those reads by the time it
+    answers (never kept: a stuck launch whose graduation RPC couldn't simulate, or a read in flight that a settled step
+    dropped; or dropped or replaced by a later read meanwhile), so a cache never keeps what the API doesn't. The
+    owner's view is `no-store`.
 - **What the state ceilings count:** a request that simulates, once, in the handler, before anything is read: one whose
   launch-wide reads are read anew (neither kept nor in flight), or one with a viewer. At most 11 simulations a counted
-  request, 3 when the launch-wide reads are kept. With a session it counts against `state` (`LITE_RATE_STATE_GLOBAL`),
-  without one against `state_public` (`LITE_RATE_STATE_PUBLIC_GLOBAL`); neither has a per-IP or per-account limit of its
-  own (the base class has them), so everyone behind one shared IP keeps the page. A request without a viewer answered
-  from what was kept, or from a read in flight, counts nothing beyond its base class; one counted while another
-  request's read settles uses that read once it is counted, unless it started too early for an owner's view (how current
-  a launch's state is). Over its ceiling, or with the counter down, a request that would simulate gets 429
-  `rate_limited` with nothing read, the owner's settled-step lookup included, and only its side is refused: when
-  `state_public` is full, the public reads that simulate are refused until the UTC minute ends, while signed-in users
-  keep `state` and public views the API kept go on answering. A ceiling at 0, or one that can't be read, closes its side
-  of the route (`ratelimit.ts` `refuseIfClosed`): every request on that side, a view the API kept included, gets 429
-  before anything is read. The phone sends its session whenever it holds one, so nearly every read it makes counts
-  against `state`, My Launchpad's (one per v2 coin held or created, each time it opens or is pulled down) included. The
-  ceilings bound the RPC's work; when use outgrows `state`, `LITE_RATE_STATE_GLOBAL` is the setting to raise.
+  request, 3 when the launch-wide reads are kept; each simulation can reach the RPC twice, since one the RPC holds past
+  2 s is sent again (`stellar.ts` `hedged`), so the worst case in RPC calls is up to twice these figures and the
+  defaults' (up to 22 a counted request; about 26,400 and 13,200 a minute with both ceilings full). With a session it
+  counts against `state` (`LITE_RATE_STATE_GLOBAL`), without one against `state_public`
+  (`LITE_RATE_STATE_PUBLIC_GLOBAL`); neither has a per-IP or per-account limit of its own (the base class has them), so
+  everyone behind one shared IP keeps the page. A request without a viewer answered from what was kept, or from a read
+  in flight, counts nothing beyond its base class; one counted while another request's read settles uses that read once
+  it is counted, unless it started too early for an owner's view (how current a launch's state is). Over its ceiling, or
+  with the counter down, a request that would simulate gets 429 `rate_limited` with nothing read, the owner's
+  settled-step lookup included, and only its side is refused: when `state_public` is full, the public reads that
+  simulate are refused until the UTC minute ends, while signed-in users keep `state` and public views the API kept go on
+  answering. A ceiling at 0, or one that can't be read, closes its side of the route (`ratelimit.ts` `refuseIfClosed`):
+  every request on that side, a view the API kept included, gets 429 before anything is read. The phone sends its
+  session whenever it holds one, so nearly every read it makes counts against `state`, My Launchpad's (one per v2 coin
+  held or created, each time it opens or is pulled down) included. The ceilings bound the RPC's work; size them against
+  the RPC calls (up to twice the simulations), within what the API's RPC allows, and when use outgrows `state`,
+  `LITE_RATE_STATE_GLOBAL` is the setting to raise.
 
 Handlers of viewer routes call `viewer(req)` and build the public view from on-chain and indexed data only
 (§6.4, §6.5, §6.9, §6.10). The public view answers every valid G… alike, member or not, so it reveals nothing about
@@ -3806,7 +3831,7 @@ Decided without asking (reasons in §2):
 | RK29 | With no access gate, someone holding an unlocked phone can see the Stellar section (decision 6, as on Monad) | M | L | testnet only; App Lock still gates every signature, and is on by default for new installs with a passcode (Theme.swift:55-68); key export always asks | owner |
 | RK30 | A stolen refresh token keeps a session alive | L | M | hashed at rest; this-device-only Keychain; single use with family revoke on reuse; 30-day expiry; revoked at sign-out and erase; an ended session stays ended: a token a renewal in flight at sign-out or reuse left unrevoked can't renew (any revoked row of its family refuses it, and it is revoked then), and the family's revoked rows are kept while any of its tokens could still be renewed; a session can read history and build plans but never sign | WP-02b, WP-03b |
 | RK31 | Silent sign-in is talked into signing something else | L | H | SEP-53 domain separation, the exact five-line shape check, the phone's own check of the signature (§5.8); no raw-sign API on the provider | WP-03b, WP-20 |
-| RK32 | Public viewer reads are used to fan out RPC or scrape | M | L | indexed values only (no live RPC) in the public view; 120 a minute per IP; 15 s cache per address; only on-chain facts are served | WP-02b, WP-10, WP-18 |
+| RK32 | Public viewer reads are used to fan out RPC or scrape | M | L | only on-chain facts are served; 120 a minute per IP for every public view (the view class, shared by every instance). Public views of a v2 launch's state run live simulations: its launch-wide reads are kept 15 s per launch in each instance and shared by every caller, so watching a launch costs one set every 15 s however many watch it; its `?address=` reads (the viewer's own) run and are counted on every request; and `LITE_RATE_STATE_PUBLIC_GLOBAL` (600 a minute) caps the public reads that simulate over every caller, apart from the signed-in ceiling (§6.18) | WP-02b, WP-10, WP-18 |
 
 ---
 

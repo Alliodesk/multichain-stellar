@@ -1,7 +1,7 @@
 # DyorHQ Multichain: Stellar Lite + Monad Pro
 
 Status: design v1, 2026-10-11. Scope: Stellar **testnet**, internal testers only, until the Metropolis hackathon
-ends and access is granted on purpose. Owner: Jay. Repo: `DyorHQ/multichain-stellar` (private).
+ends and access is granted on purpose. Owner: Jay. Repo: `DyorHQ/multichain-stellar` (public).
 
 ## 1. Kill Critics: can DyorHQ go multichain on Stellar?
 
@@ -452,7 +452,7 @@ the functions refuse to start.
 | Pre-graduation pool manipulation | `launch-token` transfer lock; graduation deposits directly into the pair |
 | Admin abuse | Admin can't move curve funds, LP or fees; treasury is immutable per deployment |
 | Key exfiltration | Keychain `WhenUnlockedThisDeviceOnly`, privacy cover, App Lock / passkey before signing, no key in logs or backend |
-| Leaks into public repos | This repo is private; CLAUDE.md rules apply (no secrets, no internal findings in public repos) |
+| Leaks into public repos | This repository is public, so its visibility protects nothing: nothing secret is committed (keys and env files never enter the repository), and code, comments, docs, tests and commit messages describe behaviour only, never internal labels or working notes (CLAUDE.md rules). The leak guard checks every commit and push: the local hooks (`scripts/dev/install-hooks.sh`) and the `leak-guard` workflow refuse forbidden paths (env files, keys, internal documents) and secrets, by value and by pattern (gitleaks included), in changes and commit messages |
 | A bug in Lite's SQL reaches the Pro app's data (shared project) | Lite's functions connect as `lite_api`, which can reach only `lite.*`. Not covered: a compromised Lite function or npm dependency still sees the project-wide secrets (DECISIONS #17) |
 
 ## 9. Testing and verification

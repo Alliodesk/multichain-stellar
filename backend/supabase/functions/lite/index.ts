@@ -12,7 +12,7 @@ import "../_shared/launchpad.ts";
 import "../_shared/disperse.ts";
 import { sql } from "../_shared/db.ts";
 import { checkEnv, env } from "../_shared/env.ts";
-import { amountArg, ApiError, bad, clientIp, errorText, Handler, json, PUBLIC_CACHE, PUBLIC_VIEW_CACHE, readJson, Router } from "../_shared/http.ts";
+import { amountArg, ApiError, bad, clientIp, errorText, Handler, json, PUBLIC_CACHE, publicViewCacheFor, readJson, Router } from "../_shared/http.ts";
 import {
   buildLaunchV2,
   forgetLaunchReads,
@@ -22,14 +22,14 @@ import {
   LaunchV2BuildInput,
   launchpadV2Economics,
   launchPreviewV2,
-  launchStateV2,
+  launchStateV2Answer,
   quoteTradeV2,
   v2Refusal,
 } from "../_shared/launchpad_v2.ts";
 import { NetworkConfig } from "../_shared/networks.ts";
 import { onStepSettled, registerBuilder } from "../_shared/plans.ts";
 import { bucketsFor, RateClass, refuseIfClosed, takeRates } from "../_shared/ratelimit.ts";
-import { isContractId, sv, view } from "../_shared/stellar.ts";
+import { isContractId, sv, USER_TX_TIMEOUT_S, view } from "../_shared/stellar.ts";
 import * as account from "./routes/account.ts";
 import * as activity from "./routes/activity.ts";
 import * as assets from "./routes/assets.ts";
@@ -191,24 +191,29 @@ function launchFailure(net: NetworkConfig, token: string) {
   return recordedFailure(() => sql()`select fail_origin, fail_code from lite.launches where token = ${token} and generation = 2 and stuck_since is not null`);
 }
 
+/** How far back the owner's settled-step lookup looks (ownSettledAt), in seconds: the time a user's transaction is
+ *  valid for from when it was built (stellar.ts USER_TX_TIMEOUT_S, which every builder's transaction is given), and a
+ *  minute more. A step's row is written after its transaction was built, so a step logged earlier than this landed
+ *  over a minute ago, before any launch-wide read an isolate could still use (kept LAUNCH_READS_TTL_MS, 15 s; in
+ *  flight LAUNCH_READS_IN_FLIGHT_MS, 10 s at most), however late its row was settled. Derived, so the two move
+ *  together: 660 s, 11 minutes, today. */
+export const OWN_SETTLED_WINDOW_S = USER_TX_TIMEOUT_S + 60;
+
 /** When `address`'s own latest step on the v2 launch `token` settled (success or failed), in ms by the database's
  *  clock: the latest updated_at among its lite.tx_log rows no longer pending whose intent names the launch as
  *  onStepSettled reads it (display.generation 2, display.token), null when none has settled. The owner's view of a
  *  launch's state asks it on every request its ceiling lets through, so a launch-wide read from before the user's own
- *  settled step isn't shown to them, in any isolate (launchpad_v2.ts launchStateV2). Only steps logged in the last 11
- *  minutes are looked at, which tx_log_address (address, created_at desc) finds by both the address and the time
- *  (tx_log_section, which has the section between them, would narrow by the address alone;
- *  backend/tests/sql/launch_state_test.sql checks that the plan uses tx_log_address on a log with statistics): a step's
- *  transaction is valid for 10 minutes from when it was built (stellar.ts USER_TX_TIMEOUT_S), before its row was
- *  written, so an older step landed over a minute ago, before any launch-wide read an isolate could still use
- *  (kept 15 s, in flight 10 s at most), however late its row was settled. What the database can't answer is thrown:
- *  the request then reads the launch anew. */
+ *  settled step isn't shown to them, in any isolate (launchpad_v2.ts launchStateV2). Only steps logged in the last
+ *  OWN_SETTLED_WINDOW_S (11 minutes) are looked at, which tx_log_address (address, created_at desc) finds by both the
+ *  address and the time (tx_log_section, which has the section between them, would narrow by the address alone;
+ *  backend/tests/sql/launch_state_test.sql checks that the plan uses tx_log_address on a log with statistics). What
+ *  the database can't answer is thrown: the request then reads the launch anew. */
 async function ownSettledAt(token: string, address: string): Promise<number | null> {
   const [row] = await sql()`
     select max(updated_at) as settled_at
       from lite.tx_log
      where address = ${address}
-       and created_at > now() - interval '11 minutes'
+       and created_at > now() - make_interval(secs => ${OWN_SETTLED_WINDOW_S})
        and status <> 'pending'
        and (intent -> 'display' -> 'generation') = '2'::jsonb
        and (intent -> 'display' ->> 'token') = ${token}`;
@@ -275,18 +280,22 @@ const contractsV2 = {
     // one, so anonymous requests can't use up signed-in users' share. Both refuse (429 rate_limited) when the counter
     // can't answer. A request without a viewer answered from what was kept, or from a read in flight, counts in its
     // base class alone (guard). A ceiling set to 0 (or one that can't be read) closes its side of the route, every
-    // request on it refused before anything is read, a view answered from what was kept included.
+    // request on it refused before anything is read, a view answered from what was kept included. The public view's
+    // answer may be cached (public) for what is left of the 15 s its launch-wide reads are kept (max-age, whole
+    // seconds, rounded down, 0 at least, and 0 when this isolate doesn't keep them: LaunchStateAnswer.keptForS), never
+    // a flat 15 on top of the API's own keep, so a cache downstream, the phone's included, shows nothing older than
+    // 15 s from when those reads were read; the owner's view is no-store.
     router.on("GET /v1/launches/:token/state", async ({ req, params }) => {
       const v = await auth.viewer(req);
       const signedIn = v.scope === "owner";
       refuseIfClosed(signedIn ? "state" : "state_public");
       const owner = signedIn ? v.address : null;
-      const state = await launchStateV2(params.token, v.address, {
+      const { state, keptForS } = await launchStateV2Answer(params.token, v.address, {
         failure: () => launchFailure(env.network, params.token),
         count: () => takeRates(bucketsFor([signedIn ? "state" : "state_public"], { ip: clientIp(req), address: owner })),
         ...(owner ? { ownSettledAt: () => ownSettledAt(params.token, owner) } : {}),
       });
-      return signedIn ? json(state) : json(state, 200, PUBLIC_VIEW_CACHE);
+      return signedIn ? json(state) : json(state, 200, publicViewCacheFor(keptForS));
     });
   },
 };
@@ -327,7 +336,8 @@ if (import.meta.main) {
   // than reaching the database another way, or with one that turns TLS off for a database off this machine; with an
   // unknown network, or a STELLAR_RPC_URL that isn't https (plain http only for a testnet RPC on this machine) or, off
   // testnet, carries a user name or password; with a LITE_MIN_BUILD that isn't a whole build number; or with a rate
-  // ceiling (LITE_RATE_*_GLOBAL) or a daily media budget (LITE_MEDIA_*_PER_DAY) that isn't a whole number.
+  // ceiling (LITE_RATE_*_GLOBAL) or a daily media budget (LITE_MEDIA_*_PER_DAY) that isn't a whole number, or, where
+  // Postgres is sent it as an int, is above one.
   checkEnv();
   Deno.serve(handle);
 }

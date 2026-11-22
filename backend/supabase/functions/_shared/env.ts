@@ -98,6 +98,20 @@ function count(name: string, testnet: number, mainnet: number): number {
   return n;
 }
 
+/** The largest value a Postgres int holds. */
+export const PG_INT_MAX = 2_147_483_647;
+
+/** count() for a setting that reaches Postgres as an int (a rate ceiling sent as `::int[]` to lite.take_rates, the
+ *  daily ticket budget sent as `::int` to lite.reserve_media_upload): above PG_INT_MAX it throws too, naming the
+ *  variable and the bound but never the value, so checkEnv refuses it at start. Otherwise Postgres would refuse every
+ *  statement that carries it (22003 integer out of range): a ceiling's class would answer 429 rate_limited on every
+ *  request for as long as the setting stays, and every upload ticket 500. */
+function intCount(name: string, testnet: number, mainnet: number): number {
+  const n = count(name, testnet, mainnet);
+  if (n > PG_INT_MAX) throw new Error(`${name} must be a whole number, at most ${PG_INT_MAX}`);
+  return n;
+}
+
 function activation(): "friendbot" | "sponsored" {
   const net = networkName();
   const v = read("LITE_ACTIVATION") ?? "sponsored";
@@ -305,26 +319,29 @@ export const env = {
    *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets, and the
    *  reads of a v2 launch's live state that simulate (signed in, and not). 0 closes that class of route until it is
    *  raised again (each answers 429 rate_limited; a launch's state, that side of the route). A value that isn't a whole
-   *  number refuses to start (checkEnv), naming the variable. */
+   *  number, or is above a Postgres int (PG_INT_MAX: each is sent to lite.take_rates as an int), refuses to start
+   *  (checkEnv), naming the variable but never the value. */
   get rateAuthGlobal(): number {
-    return count("LITE_RATE_AUTH_GLOBAL", 600, 300);
+    return intCount("LITE_RATE_AUTH_GLOBAL", 600, 300);
   },
   get rateQuoteGlobal(): number {
-    return count("LITE_RATE_QUOTE_GLOBAL", 600, 600);
+    return intCount("LITE_RATE_QUOTE_GLOBAL", 600, 600);
   },
   get rateBuildGlobal(): number {
-    return count("LITE_RATE_BUILD_GLOBAL", 600, 600);
+    return intCount("LITE_RATE_BUILD_GLOBAL", 600, 600);
   },
   get rateUploadGlobal(): number {
-    return count("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
+    return intCount("LITE_RATE_UPLOAD_GLOBAL", 120, 60);
   },
   /** GET /v1/launches/:token/state's requests with a session that simulate, over every caller: every one of them, since
    *  each has a viewer (the session's account), whose own reads run every time (launchpad_v2.ts launchStateV2). A
-   *  counted request costs the RPC 3 simulations when the launch's launch-wide reads are kept (15 s per launch, shared
-   *  by every caller) and up to 11 when they are read anew (7 or 8, and the viewer's 3), so a full minute costs at most
-   *  11 times the ceiling. 1,200 a minute on both networks: at most about 13,200 simulations a minute (220 a second)
-   *  from this class, far fewer when people watch the same launches. Keep it within what the API's RPC allows: a
-   *  throttled RPC fails every quote and build too.
+   *  counted request runs 3 simulations when the launch's launch-wide reads are kept (15 s per launch, shared by every
+   *  caller) and up to 11 when they are read anew (7 or 8, and the viewer's 3), so a full minute runs at most 11 times
+   *  the ceiling. 1,200 a minute on both networks: at most about 13,200 simulations a minute (220 a second) from this
+   *  class, far fewer when people watch the same launches. Each simulation can reach the RPC twice: one that hasn't
+   *  answered within 2 s is sent again (stellar.ts hedged), so when the RPC is slow the worst case in RPC calls is up
+   *  to twice those figures, about 26,400 a minute (440 a second). Size the ceiling against that, within what the
+   *  API's RPC allows: a throttled RPC fails every quote and build too.
    *
    *  What the phone asks for: it sends its session whenever it holds one, so nearly every read it makes counts here. A
    *  coin's page reads it every 20 s while the page is open and the app active (StellarLaunchDetailView's refresh), 3 a
@@ -341,14 +358,16 @@ export const env = {
    *  before anything is read. Requests without a session count against LITE_RATE_STATE_PUBLIC_GLOBAL instead, so they
    *  can't fill this one. Raise it as use grows, within the RPC's allowance. */
   get rateStateGlobal(): number {
-    return count("LITE_RATE_STATE_GLOBAL", 1_200, 1_200);
+    return intCount("LITE_RATE_STATE_GLOBAL", 1_200, 1_200);
   },
   /** GET /v1/launches/:token/state's requests without a session that simulate, over every caller: those with ?address=
    *  (the viewer's own reads run every time), and those without one whose launch's launch-wide reads aren't kept (15 s
    *  per launch in each isolate, shared by every caller, the owner's reads included) or being read. One without
-   *  ?address= answered from what was kept counts nothing. The same cost per counted request as LITE_RATE_STATE_GLOBAL
-   *  (3, or up to 11 when the launch-wide reads are read anew), so 600 a minute on both networks costs at most about
-   *  6,600 simulations a minute (110 a second), on top of that class's.
+   *  ?address= answered from what was kept counts nothing. The same simulations per counted request as
+   *  LITE_RATE_STATE_GLOBAL (3, or up to 11 when the launch-wide reads are read anew), so 600 a minute on both networks
+   *  runs at most about 6,600 simulations a minute (110 a second), on top of that class's; each can reach the RPC twice
+   *  when it holds past 2 s (stellar.ts hedged), so up to about 13,200 RPC calls a minute (220 a second) when the RPC
+   *  is slow. Size it against that, as the signed-in one.
    *
    *  Who reads without a session: the phone sends one whenever it holds one, so these are phones signed out (with
    *  ?address= when they had signed in on that phone: counted on every read, 3 a minute for an open coin's page) and
@@ -363,20 +382,21 @@ export const env = {
    *  session answers 429 rate_limited before anything is read, one that would be answered from what was kept included
    *  (ratelimit.ts refuseIfClosed); so does a value that can't be read when a request comes (one changed after start). */
   get rateStatePublicGlobal(): number {
-    return count("LITE_RATE_STATE_PUBLIC_GLOBAL", 600, 600);
+    return intCount("LITE_RATE_STATE_PUBLIC_GLOBAL", 600, 600);
   },
   /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 and its 10
    *  open at once (media.ts). Each ticket of the day counts once it is issued, except one that ended missing (its URL
    *  expired with nothing stored), which gives its place back. Past it, POST /v1/media/upload-url answers 429
-   *  upload_budget with detail.reason 'bucket' until a place comes back or the next UTC day. */
+   *  upload_budget with detail.reason 'bucket' until a place comes back or the next UTC day. Sent to
+   *  lite.reserve_media_upload as an int, so above PG_INT_MAX it refuses to start (checkEnv). */
   get mediaUploadsPerDay(): number {
-    return count("LITE_MEDIA_UPLOADS_PER_DAY", 1000, 1000);
+    return intCount("LITE_MEDIA_UPLOADS_PER_DAY", 1000, 1000);
   },
   /** The bytes those tickets may hold per UTC day over every address together: 2 GiB. Each ticket counts what it holds
    *  or may still hold: one still issued, or rejected, what it declared or what was stored, whichever is more; one
    *  verified, the bytes stored; one that ended missing, nothing. (Each address's own 200 MB counts every ticket of its
    *  day at what it declared or stored, whatever became of it.) Past it, 429 upload_budget with detail.reason 'bucket'.
-   *  A BigInt, since 2 GiB is past a Postgres int. */
+   *  A BigInt, sent as a bigint, since 2 GiB is past a Postgres int: any whole number up to 2^53 is taken. */
   get mediaBytesPerDay(): bigint {
     return BigInt(count("LITE_MEDIA_BYTES_PER_DAY", 2_147_483_648, 2_147_483_648));
   },
@@ -414,9 +434,12 @@ export const env = {
  *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
  *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _STATE_GLOBAL and _STATE_PUBLIC_GLOBAL), read
  *  when a request is counted, and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and
- *  _BYTES_PER_DAY), read when an upload ticket is issued. A value such as "600/min", "60.5" or "600 x" would otherwise
- *  pass here and make every request on those routes fail. A rate ceiling that still can't be read when a request is
- *  counted (one changed after start) is handled there, as a counter that can't answer is (ratelimit.ts takeRates). */
+ *  _BYTES_PER_DAY), read when an upload ticket is issued. Those sent to Postgres as an int (the rate ceilings and
+ *  LITE_MEDIA_UPLOADS_PER_DAY) are also at most PG_INT_MAX. A value such as "600/min", "60.5", "600 x" or
+ *  "3000000000" would otherwise pass here and make every request on those routes fail. A rate ceiling that still
+ *  can't be read when a request is counted (one changed after start) is handled there, as a counter that can't answer
+ *  is (ratelimit.ts takeRates); the state ceilings are also read at the start of their route's handler
+ *  (ratelimit.ts refuseIfClosed), where one that can't be read, or 0, closes its side of the route. */
 export function checkEnv(): void {
   env.dbUrl;
   env.network;

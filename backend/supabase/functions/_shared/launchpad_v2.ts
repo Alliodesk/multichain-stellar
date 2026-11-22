@@ -879,16 +879,22 @@ interface ViewerReads {
 }
 
 /** A launch's launch-wide reads as a request has them, kept or in flight: its record (which the viewer's reads need, so
- *  they start as soon as it is read) and the whole read. */
+ *  they start as soon as it is read), the whole read, and when that read started (ms, this isolate's clock), which is
+ *  when an answer is kept from. */
 interface LaunchReadsHeld {
   launch: Promise<LaunchRecord>;
   reads: Promise<LaunchReads>;
+  since: number;
 }
 
-/** How long a launch's launch-wide reads are kept: PUBLIC_VIEW_CACHE's max-age (http.ts), which the public view's answer
- *  carries anyway. */
+/** How long a launch's launch-wide reads are kept from when they were read: 15 s, as long as a public view may be
+ *  cached (PUBLIC_VIEW_CACHE, http.ts). The public view of a launch's state doesn't add its own 15 s on top: its
+ *  max-age is what is left of this keep when it is answered (LaunchStateAnswer.keptForS), so a cache downstream, the
+ *  phone's included, never keeps an answer past 15 s from when its launch-wide reads were read. */
 export const LAUNCH_READS_TTL_MS = 15_000;
-/** Launches whose reads are kept at once in this isolate; past it, the one read longest ago is dropped. */
+/** Launches whose reads are kept at once in this isolate; past it, the one read longest ago is dropped. A launch read
+ *  again (its 15 s up, or read anew for an owner's view) moves to the back, so a launch still being read is dropped
+ *  only after every launch read longer ago. */
 export const LAUNCH_READS_MAX = 500;
 /** How long a read in flight is shared. A read takes a few seconds at most (get_launch, then the rest at once, each
  *  simulation sent again after 2 s: stellar.ts hedged), but RPC's simulations have no time limit of their own, so a
@@ -901,7 +907,7 @@ const launchReads = new Map<string, { at: number; reads: LaunchReads }>();
  *  request that arrives within LAUNCH_READS_IN_FLIGHT_MS, except an owner's view for which it started too early (before
  *  the viewer's own latest step on the launch settled, or less than OWN_SETTLED_MARGIN_MS after: launchReadsHeld), and
  *  removed when the read settles. */
-const launchReadsInFlight = new Map<string, LaunchReadsHeld & { since: number }>();
+const launchReadsInFlight = new Map<string, LaunchReadsHeld>();
 
 /** The launch-wide reads a request can have without reading them: an answer read less than LAUNCH_READS_TTL_MS before
  *  `now` (never one read after it: a clock behind the read), or a read in flight that started less than
@@ -910,7 +916,7 @@ const launchReadsInFlight = new Map<string, LaunchReadsHeld & { since: number }>
 function launchReadsHeld(key: string, now: number, notBefore = -Infinity): LaunchReadsHeld | null {
   const hit = launchReads.get(key);
   if (hit && now - hit.at < LAUNCH_READS_TTL_MS && now >= hit.at && hit.at >= notBefore) {
-    return { launch: Promise.resolve(hit.reads.launch), reads: Promise.resolve(hit.reads) };
+    return { launch: Promise.resolve(hit.reads.launch), reads: Promise.resolve(hit.reads), since: hit.at };
   }
   const running = launchReadsInFlight.get(key);
   return running && now - running.since < LAUNCH_READS_IN_FLIGHT_MS && running.since >= notBefore ? running : null;
@@ -960,10 +966,11 @@ async function ownReadsNotBefore(ownSettledAt: () => Promise<number | null>): Pr
 /** Reads a launch's launch-wide reads (get_launch, then the rest at once), in flight from `now` until it settles, in
  *  place of a read in flight that has outlived LAUNCH_READS_IN_FLIGHT_MS, or of one that started too early for an
  *  owner's view (before the viewer's own latest step settled, or less than OWN_SETTLED_MARGIN_MS after), which then
- *  answers only the requests already waiting on it. When it settles, an answer is kept from `now`
- *  (the most recent read last, at most LAUNCH_READS_MAX, the one read longest ago dropped first), unless it is no longer
- *  the read in flight (forgetLaunchReads dropped it, or a later read took its place) or RPC couldn't say what a stuck
- *  launch's graduation fails with; a refusal or an RPC failure goes to the requests waiting on it and is kept by none. */
+ *  answers only the requests already waiting on it. When it settles, an answer is kept from `now` (the most recent read
+ *  last, at most LAUNCH_READS_MAX, the one read longest ago dropped first: a launch kept before is taken out and put
+ *  back, so it moves to the back), unless it is no longer the read in flight (forgetLaunchReads dropped it, or a later
+ *  read took its place) or RPC couldn't say what a stuck launch's graduation fails with; a refusal or an RPC failure
+ *  goes to the requests waiting on it and is kept by none. */
 function readLaunchReads(
   pad: string,
   token: string,
@@ -983,7 +990,7 @@ function readLaunchReads(
     ]);
     return { launch: record, status, recipient: String(recipient), takeover, sharing, queued };
   });
-  const held = { launch, reads, since: now };
+  const held: LaunchReadsHeld = { launch, reads, since: now };
   launchReadsInFlight.set(key, held);
   reads.then(
     (answer) => {
@@ -1099,22 +1106,43 @@ export interface LaunchStateOptions {
  *  LAUNCH_READS_IN_FLIGHT_MS, except an owner's view for which it started too early (above). Only answers are kept: a
  *  refusal (a token that is no launch: 404, so a launch created a moment later reads at once), an RPC failure, or a
  *  stuck launch whose graduation RPC couldn't simulate is read again by the next request. At most LAUNCH_READS_MAX
- *  launches, the one read longest ago dropped first: a burst of new tokens can push a launch out before its 15 s are
- *  up, which costs it one more read. What is kept is what was read: the actions open now and a takeover's state are
- *  worked out on each request from the time it is answered (stateOf).
+ *  launches, the one read longest ago dropped first (a launch read again moves to the back): a burst of new tokens can
+ *  push a launch out before its 15 s are up, which costs it one more read. What is kept is what was read: the actions
+ *  open now and a takeover's state are worked out on each request from the time it is answered (stateOf). The answer
+ *  also says how much of the 15 s is left of the launch-wide reads it was answered from (keptForS, 0 when this isolate
+ *  doesn't keep them), the public view's max-age.
  *
  *  The viewer's own reads (holder rewards, owed fees and coins: 3 simulations) run on every request that has a viewer
  *  (the session's account, or ?address=), never kept, starting as soon as the launch's record is read or kept.
  *
  *  A request that simulates (its launch-wide reads read anew, or a viewer) is counted once (opts.count), before
- *  anything is read: at most 11 simulations a counted request, 3 when the launch-wide reads are kept. A request without
- *  a viewer whose launch-wide reads are kept or in flight is answered from them and counts nothing. A counted request
- *  looks again once it is counted, so one whose count overlapped another request's read uses what that read kept or
- *  is reading (it was counted all the same), unless that read started too early for an owner's view (above). The
- *  owner's settled-step lookup is asked after the count, not beside it: a request the count refuses then reads nothing
- *  from the database but its count, and a request holds one database connection at a time, for the latency of one
- *  indexed read. */
+ *  anything is read: at most 11 simulations a counted request, 3 when the launch-wide reads are kept (each simulation
+ *  can reach the RPC twice, when it hasn't answered within 2 s: stellar.ts hedged). A request without a viewer whose
+ *  launch-wide reads are kept or in flight is answered from them and counts nothing. A counted request looks again once
+ *  it is counted, so one whose count overlapped another request's read uses what that read kept or is reading (it was
+ *  counted all the same), unless that read started too early for an owner's view (above). The owner's settled-step
+ *  lookup is asked after the count, not beside it: a request the count refuses then reads nothing from the database but
+ *  its count, and a request holds one database connection at a time, for the latency of one indexed read. */
 export async function launchStateV2(token: string, viewer: string | null, opts: LaunchStateOptions = {}): Promise<LaunchStateV2> {
+  return (await launchStateV2Answer(token, viewer, opts)).state;
+}
+
+/** A launch's live reads (launchStateV2) and how long the launch-wide reads they were answered from are still kept. */
+export interface LaunchStateAnswer {
+  state: LaunchStateV2;
+  /** The whole seconds left, when the state was answered, of the LAUNCH_READS_TTL_MS its launch-wide reads are kept
+   *  for from when they were read (kept before, joined in flight, or read for this request), rounded down: 15 at most,
+   *  0 at least (reads answered after their 15 s, as when the viewer's own reads outlast them). 0 too when this isolate
+   *  no longer keeps those very reads by the time it answers: they were never kept (a stuck launch whose graduation RPC
+   *  couldn't simulate, or a read in flight that a settled step dropped: forgetLaunchReads), or were dropped or
+   *  replaced by a later read meanwhile. The public view answers it as its max-age (lite/index.ts), so a cache
+   *  downstream, the phone's included, never keeps the answer past 15 s from that read, nor longer than the API keeps
+   *  it: it adds nothing to the API's own keep. */
+  keptForS: number;
+}
+
+/** launchStateV2, with how long its launch-wide reads are still kept (LaunchStateAnswer.keptForS). */
+export async function launchStateV2Answer(token: string, viewer: string | null, opts: LaunchStateOptions = {}): Promise<LaunchStateAnswer> {
   const net = env.network;
   const { pad } = deployed(net);
   if (!isContractId(token)) throw notFound("Launch");
@@ -1131,7 +1159,16 @@ export async function launchStateV2(token: string, viewer: string | null, opts: 
     wide.reads,
     viewer ? wide.launch.then((launch) => viewerReads(pad, token, launch, viewer)) : Promise.resolve(null),
   ]);
-  return stateOf(net, token, reads, viewer, mine, opts.now ?? Date.now());
+  const answeredAt = opts.now ?? Date.now();
+  // What readLaunchReads keeps is the very answer its read settled with (and a kept read is answered as it was kept),
+  // so the reads are still kept exactly when this isolate holds the same answer now: by then a fresh read has been kept
+  // or not, since its keeping runs as the read settles, before this request goes on.
+  const stillKept = launchReads.get(key)?.reads === reads;
+  const left = stillKept ? Math.floor((wide.since + LAUNCH_READS_TTL_MS - answeredAt) / 1000) : 0;
+  return {
+    state: stateOf(net, token, reads, viewer, mine, answeredAt),
+    keptForS: Math.min(LAUNCH_READS_TTL_MS / 1000, Math.max(0, left)),
+  };
 }
 
 // ------------------------------------------------------------------------------------------------ quotes

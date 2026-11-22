@@ -7,13 +7,16 @@
 //   caller together (LITE_RATE_*_GLOBAL), so rotating IPs or accounts can't add up to unbounded work. A v2 launch's
 //   live state (GET /v1/launches/:token/state) has two classes of its own with only that ceiling, `state` for
 //   signed-in requests and `state_public` for the rest, counted by its handler and only for the requests that
-//   simulate (up to 11 simulations each): callers behind one shared IP keep the page, and anonymous requests can't use
-//   up signed-in users' share.
+//   simulate (up to 11 simulations each, each of which can reach the RPC twice when it holds past 2 s: stellar.ts
+//   hedged): callers behind one shared IP keep the page, and anonymous requests can't use up signed-in users' share.
 // Over any of them: 429 rate_limited. Every bucket a request counts in goes to the database in one statement: one more
 // short statement per request, after the session check's own read of lite.testers on a session route, on the
 // isolate's pool of 3 connections (db.ts); a launch-state request that simulates makes one more for its ceiling. A
-// ceiling's setting is read as the request is counted (takeRates), never before: checkEnv refuses a malformed one at
-// start, and one that still can't be read is handled like a counter that can't answer, below, never as a 500.
+// ceiling's setting is read as the request is counted (takeRates): checkEnv refuses a malformed one at start, and one
+// that still can't be read is handled like a counter that can't answer, below, never as a 500. The state and
+// state_public ceilings are also read at the start of the launch-state handler, before anything is counted
+// (refuseIfClosed): there 0, or a value that can't be read, closes that side of the route, every request on it
+// refused, views answered from what was kept included.
 //
 // The database never sees an IP or an address: each key is HMAC-SHA256 under LITE_JWT_SECRET, in hex ("*" for a
 // class's ceiling), so rotating that secret starts every count again.
@@ -27,7 +30,9 @@
 // rest (other reads, a launch's state answered from what was kept, renewal, sign-out) go through. A warning names the
 // cause, never an IP or an address, at most once a minute per isolate. A ceiling whose setting can't be read is
 // handled the same way, except that a request with no failClosed class is still counted in its other buckets, only
-// without that ceiling.
+// without that ceiling; and a launch's state, whose state or state_public ceiling can't be read, refuses every request
+// on that side, a view answered from what was kept included (refuseIfClosed, above), where a counter that can't answer
+// would let that view through.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, errorText, ipBucket, redactUrls } from "./http.ts";
@@ -57,7 +62,8 @@ export interface RateLimits {
   /** Requests a minute per signed-in account. */
   perAddress?: number;
   /** Requests a minute over every caller together; read when the request is counted (takeRates), so a changed secret
-   *  applies, and one that can't be read is handled there. */
+   *  applies, and one that can't be read is handled there; the state classes' also at the start of their handler
+   *  (refuseIfClosed). */
   global?: () => number;
   /** Whether the class's routes are refused when the counter, or one of the request's ceilings, can't answer. */
   failClosed: boolean;

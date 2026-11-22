@@ -72,7 +72,9 @@ optional in Swift.
   the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on both networks), each
   set by a `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_STATE_`,
   `_STATE_PUBLIC_`), where 0 closes that class (for a launch's state, that side of the route). A value of one of
-  them, or of a `LITE_MEDIA_*_PER_DAY` budget, that isn't a whole number stops the functions from starting. The IP is
+  them, or of a `LITE_MEDIA_*_PER_DAY` budget, that isn't a whole number stops the functions from starting, as does a
+  rate ceiling or `LITE_MEDIA_UPLOADS_PER_DAY` above 2147483647 (each reaches Postgres as an int;
+  `LITE_MEDIA_BYTES_PER_DAY` reaches it as a bigint and takes any whole number). The IP is
   Cloudflare's `cf-connecting-ip` whenever that header is present (a value that isn't an IP literal counts as one
   unknown caller, never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that
   is an IP literal, else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429
@@ -89,8 +91,14 @@ optional in Swift.
     Only answers are kept: a token that isn't a launch (404), an RPC failure, or a stuck launch whose graduation RPC
     couldn't simulate is read again by the next request. What depends on the time (the actions open now, a takeover's
     `state`) is worked out on each request. The viewer's own reads (`you` and its pending rewards: 3 simulations, with a
-    session's account or `?address=`) run on every request that has a viewer. The public view's answer is
-    `public, max-age=15`; the owner's view is `no-store`.
+    session's account or `?address=`) run on every request that has a viewer. The public view's answer is `public`,
+    with a `max-age` of the whole seconds left of the 15 s its launch-wide reads are kept from when they were read
+    (rounded down, 0 at least): 15 at most, less the time since they were read, whether the API kept them or read them
+    for this request, and 0 when the API no longer keeps them by the time it answers (never kept, as a stuck launch's
+    reads whose graduation RPC couldn't simulate or a read a settled step dropped, or dropped or replaced meanwhile).
+    So a cache downstream, the phone's included, never keeps the answer past 15 s from when those reads were read, nor
+    while the API itself would read them again, rather than adding its own 15 s on top. The owner's view is
+    `no-store`.
     - *How current.* `you` and the viewer's pending rewards are read on every request. The user's own settled action
       shows in the owner's view on the next read, whichever instance serves it: a request with a session looks up when
       the user's own latest step on the launch settled (success or failed; one indexed database read) and reads the
@@ -103,33 +111,39 @@ optional in Swift.
       serves. What can still be up to 15 s behind the chain is the launch-wide fields (`status` and its actions,
       `recipient` and `you.isRecipient`, `pendingTakeover`, `creatorFees`, the queued rewards) after another user's
       trade, a keeper's graduation or harvest, or an admin's call, and the public view (no session; `?address=` isn't
-      proven, so it never looks up) of the user's own action on an instance that didn't see it settle.
+      proven, so it never looks up) of the user's own action on an instance that didn't see it settle. A cache in
+      front of the public view adds nothing to that (its `max-age`, above).
     - *What counts.* A request that simulates, once, before anything is read: one whose launch-wide reads are read
       anew, or one with a viewer. With a session it counts against `LITE_RATE_STATE_GLOBAL`; without one against
       `LITE_RATE_STATE_PUBLIC_GLOBAL`, so anonymous requests can't use up signed-in users' share. Neither has a per-IP
       limit of its own, so callers behind one shared IP keep the page. A request without a viewer answered from what
-      the API kept counts nothing beyond its base class. A counted request costs at most 11 simulations (7 or 8 for
-      the launch-wide reads, 3 for the viewer's), 3 when the launch-wide reads are kept. Above its ceiling, or when the
-      counter can't answer, a request that would simulate gets 429 `rate_limited`, with nothing read, the owner's
-      settled-step lookup included. A ceiling at 0 (or one that can't be read) closes its side of the route: every
-      request with a session, or every request without one, gets 429 `rate_limited` before anything is read, a view
-      the API kept included.
+      the API kept counts nothing beyond its base class. A counted request runs at most 11 simulations (7 or 8 for
+      the launch-wide reads, 3 for the viewer's), 3 when the launch-wide reads are kept. Each simulation can reach the
+      RPC twice: one the RPC holds past 2 s is sent again, and the first answer is used. So the worst case in RPC calls
+      is up to twice the simulation figures here and below (up to 22 for a counted request). Above its ceiling, or
+      when the counter can't answer, a request that would simulate gets 429 `rate_limited`, with nothing read, the
+      owner's settled-step lookup included. A ceiling at 0 (or one that can't be read) closes its side of the route:
+      every request with a session, or every request without one, gets 429 `rate_limited` before anything is read, a
+      view the API kept included.
     - *Why 1,200 signed in.* The phone sends its session whenever it holds one, so nearly every read it makes is an
       owner's view, counted every time. It reads a coin page's state every 20 s while the page is open and the app
       active (3 a minute), once more on a pull to refresh or after an action, and, each time My Launchpad opens or is
       pulled down, once per v2 coin held or created, within seconds (up to 200 of each; an account's own 120 a minute
       keeps one account below 120). 1,200 a minute covers about 40 people active at once who each open My Launchpad
       once a minute with 25 v2 coins and keep a coin page open, or 10 accounts at their own 120: well above an invited
-      beta's use, on testnet and at mainnet's invited start. Full, it costs the RPC at most about 13,200 simulations a
-      minute (220 a second), far fewer when people watch the same coins.
+      beta's use, on testnet and at mainnet's invited start. Full, it runs at most about 13,200 simulations a minute
+      (220 a second), far fewer when people watch the same coins: up to about 26,400 RPC calls a minute (440 a second)
+      when the RPC is slow enough that each is sent twice.
     - *Why 600 without a session.* These are phones signed out (with `?address=` when they had signed in: counted on
       every read) and anyone reading the API directly. 600 covers about 200 signed-out phones each keeping a coin page
       open, or, without `?address=`, about 150 coins watched at once by one instance: a coin's reads are read anew at
       most 4 times a minute in each instance, however many watch it there, so with N instances serving the API the
-      coins covered divide by N. Full, at most about 6,600 simulations a minute (110 a second) more.
+      coins covered divide by N. Full, at most about 6,600 simulations a minute (110 a second) more, up to about
+      13,200 RPC calls a minute (220 a second) when each is sent twice.
     - *When a ceiling is full.* Its side's reads that simulate get 429 `rate_limited` until the UTC minute ends, while
-      the other side, and public views the API kept, go on answering. The ceilings bound the RPC's work; keep both
-      within what the API's RPC allows (a throttled RPC fails every quote and build too), and raise them as use grows.
+      the other side, and public views the API kept, go on answering. The ceilings bound the RPC's work; size both
+      against the RPC calls, up to twice the simulations given, within what the API's RPC allows (a throttled RPC
+      fails every quote and build too), and raise them as use grows.
 - **New fields.** A field added to an existing answer is optional for the phone (`decodeIfPresent`), so an older
   server's answer still decodes. A server never removes a field without a new contract.
 

@@ -67,8 +67,9 @@ export const CHECK_AFTER_S = 600;
 export const SWEEP_BATCH = 25;
 /** How long one request to Storage may take, its body included: the check runs inside the indexer's launch recording,
  *  which must not wait on a connection that hangs. Signing an upload URL has the same limit, so a URL is signed within
- *  seconds of its ticket or never handed out, which UPLOAD_URL_SPENT_S's 5 minutes rely on. */
-const STORAGE_TIMEOUT_MS = 5_000;
+ *  seconds of its ticket or never handed out, which UPLOAD_URL_SPENT_S's 5 minutes rely on (media_verify.test.ts holds
+ *  it to a tenth of those 5 minutes at most, and checks that the signing asks for it). */
+export const STORAGE_TIMEOUT_MS = 5_000;
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const EXTENSIONS: Record<"image" | "video", string[]> = {

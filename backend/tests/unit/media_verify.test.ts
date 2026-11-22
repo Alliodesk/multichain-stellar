@@ -651,19 +651,35 @@ Deno.test("a ticket is reserved under the user's open tickets, their daily budge
   assertEquals([reserves.length, requests().length], [0, 0]);
 });
 
-Deno.test("signing an upload URL has a time limit, and a signing that is refused, cut off at that limit or answers no URL hands nothing out: 502 storage_error and the ticket given back", async () => {
+Deno.test("signing an upload URL has a time limit of 5 s, far within the 5 minutes an upload URL's window adds after its ticket, and a signing that is refused, cut off at that limit or answers no URL hands nothing out: 502 storage_error and the ticket given back", async () => {
+  // The limit, against the margin UPLOAD_URL_SPENT_S keeps past a URL's own lifetime for the time between a ticket and
+  // its URL: a tenth of it at most.
+  assertEquals(media.STORAGE_TIMEOUT_MS, 5_000);
+  assert(media.STORAGE_TIMEOUT_MS * 10 <= (media.UPLOAD_URL_SPENT_S - media.SIGNED_UPLOAD_TTL_S) * 1000, `${media.STORAGE_TIMEOUT_MS} ms`);
   const realFetch = globalThis.fetch;
+  const realTimeout = AbortSignal.timeout;
+  /** Cut off when its signal says the time is up, with the signal's own reason, as fetch is. Without one it answers
+   *  nothing for 2 s, then fails as no connection does and records that it was never cut off (neverCutOff), which fails
+   *  the test: signedUpload turns any failure into 502 storage_error, so the answer alone can't tell. */
+  let neverCutOff = false;
+  const cutOff = (signal: AbortSignal | null | undefined) =>
+    new Promise<Response>((_, reject) => {
+      const guard = setTimeout(() => (neverCutOff = true, reject(new TypeError("connection refused"))), 2_000);
+      signal?.addEventListener("abort", () => (clearTimeout(guard), reject(signal.reason)), { once: true });
+    });
   const answers: [string, (signal: AbortSignal | null | undefined) => Promise<Response>][] = [
     ["a refusal", () => Promise.resolve(new Response("unavailable", { status: 500 }))],
     ["no connection", () => Promise.reject(new TypeError("connection refused"))],
-    // What fetch does when its signal's time is up.
-    ["the time limit reached", () => Promise.reject(new DOMException("Signal timed out.", "TimeoutError"))],
+    ["the time limit reached", cutOff],
     ["an answer without a URL", () => Promise.resolve(Response.json({}))],
     ["an answer that isn't JSON", () => Promise.resolve(new Response("<html>", { status: 200 }))],
   ];
   for (const [what, answer] of answers) {
     reset();
     const signed: boolean[] = [];
+    // Each signal the signing asks for records its time limit, and is cut off 10 ms on, so the test needn't wait 5 s.
+    const limits: number[] = [];
+    AbortSignal.timeout = (ms: number) => (limits.push(ms), realTimeout.call(AbortSignal, 10));
     globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) => {
       signed.push(init?.signal instanceof AbortSignal && !init.signal.aborted);
       return answer(init?.signal);
@@ -673,8 +689,11 @@ Deno.test("signing an upload URL has a time limit, and a signing that is refused
       assertEquals([e.status, e.code], [502, "storage_error"], what);
     } finally {
       globalThis.fetch = realFetch;
+      AbortSignal.timeout = realTimeout;
     }
     assertEquals(signed, [true], `${what}: one signing, with a time limit`);
+    assertEquals(limits, [media.STORAGE_TIMEOUT_MS], `${what}: the signing's time limit`);
+    assert(!neverCutOff, `${what}: the signing was cut off by its own time limit`);
     assertEquals([reserves.length, tickets.size], [1, 0], `${what}: the ticket was recorded, then given back`);
     assertEquals(log, [`delete ticket [${reserves[0].p[1]}]`], what);
   }
