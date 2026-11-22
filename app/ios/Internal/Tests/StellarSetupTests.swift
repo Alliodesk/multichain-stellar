@@ -366,15 +366,21 @@ final class StellarSetupTests: XCTestCase {
         }
     }
 
-    /// Landing's wait, for every way in. A seed or Privy account (Apple, Google, email code, recovery phrase, secret
-    /// key, email and password) signs in and reads silently; a passkey account reads inside its setup. Set up already:
-    /// Home, with nothing written. Missing: the steps, and nothing written before they are on screen (only a passkey's
-    /// own setup, which reads first, runs). On the ledger without USDC: the steps, returning.
+    /// Landing's wait, for every way in, by how the app's session for that method signs in (`StellarSessions.signInKind`,
+    /// which also picks its key providers). A Privy account (Apple, Google, email code, Privy's passkey) or a seed
+    /// account (recovery phrase, secret key, email and password) signs in and reads silently; a DyorHQ passkey account
+    /// reads inside its setup. Set up already: Home, with nothing written. Missing: the steps, and nothing written before
+    /// they are on screen (only a passkey's own setup, which reads first, runs). On the ledger without USDC: the steps,
+    /// returning. A watched address never gets here.
     func testEveryWayInIsDecidedBeforeAnyOfItsSetupShows() async {
-        let silent: [Session.Method] = [.apple, .google, .email, .imported, .emailPassword]
-        let passkeys: [Session.Method] = [.meraPasskey, .passkey]
-        for method in silent + passkeys {
-            let isPasskey = passkeys.contains(method)
+        let methods: [Session.Method] = [.apple, .google, .email, .passkey, .emailPassword, .imported, .meraPasskey, .watchOnly]
+        XCTAssertEqual(methods.map(StellarSessions.signInKind),
+                       [.privy, .privy, .privy, .privy, .seed, .seed, .ceremony, .watch])
+        for method in methods {
+            let kind = StellarSessions.signInKind(method)
+            XCTAssertEqual(DyorHQLiteKeys.isPrivy(method), kind == .privy, "\(method): its Privy wallet is resolved at the first run")
+            guard kind != .watch else { continue }
+            let isPasskey = kind == .ceremony
             for (found, route) in [(LiteSession.LedgerStart.setUp, Model.Route.home), (.missing, .steps(returning: false)),
                                    (.existsWithoutUSDC, .steps(returning: true))] {
                 let setup = FakeSetup()
@@ -460,8 +466,16 @@ final class StellarSetupTests: XCTestCase {
         model.returned(owner: id)
         XCTAssertTrue(redrawn, "the root draws again and shows the tabs")
         XCTAssertFalse(model.shows(for: account))
-        XCTAssertEqual(model.enteredOwner, id)
+        XCTAssertNil(model.enteredOwner, "no settle of a user entering from Ready: Ready never showed")
         XCTAssertNil(model.holding)
+
+        // After a testnet reset its session forgot the setup: the root draws again, and onboarding shows for it.
+        var redrawnAgain = false
+        withObservationTracking { _ = model.shows(for: account) } onChange: { redrawnAgain = true }
+        UserDefaults.standard.removeObject(forKey: key)
+        model.setUpGone()
+        XCTAssertTrue(redrawnAgain)
+        XCTAssertTrue(model.shows(for: account))
 
         // Only USDC was missing: Setting up runs its one step, then the app, not the first task or Ready.
         let other = Model()
@@ -496,6 +510,16 @@ final class StellarSetupTests: XCTestCase {
         XCTAssertTrue(container.contains("guard let route = await StellarOnboardingModel.decide(lite) else { return true } guard route == .home else { return false } model.returned(owner: owner) return true"))
         let steps = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Steps/StellarOnboardingSteps.swift"))
         XCTAssertTrue(steps.contains("model.setUpFinished(canClaim: Self.offersFirstTask(lite), returning: Self.wasOnTheLedger(lite))"))
+        // Once the system's sign-in answers, Landing drops its "Waiting for…" line; the spinner alone waits for the read.
+        let landing = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Landing/StellarLandingView.swift"))
+        XCTAssertTrue(landing.contains("try await work() waiting.cancel() // The system's sign-in has answered: no \"Waiting for…\" line while the account is read, only the spinner. withAnimation(OnboardingMotion.settle(rm)) { slow = false } handingOff = true"))
+        // The tabs check, once per launch, that the account is still on the ledger (a testnet reset).
+        let root = Self.squeezed(try Self.source("DyorHQ/Lite/Shell/StellarAppRoot.swift"))
+        XCTAssertTrue(root.contains("StellarShellView(lite: lite) .transition(shellTransition) .zIndex(Self.screenLayer)"))
+        XCTAssertTrue(root.contains(".task { if await lite.forgetSetUpIfGone() { onboarding.setUpGone() } }"))
+        let accounts = Self.squeezed(try Self.source("DyorHQ/Lite/Account/StellarAccounts.swift"))
+        XCTAssertTrue(accounts.contains("if signInKind(account.method) == .ceremony {"), "a ceremony only for DyorHQ passkey accounts")
+        XCTAssertTrue(accounts.contains("if signInKind(account.method) == .privy {"), "Privy's wallet resolved for Privy accounts")
         XCTAssertTrue(steps.contains("if old != new, case .waiting(.setUp) = new { Task { await StellarOnboardingModel.drive(lite) } }"))
         XCTAssertTrue(steps.contains("if case .failed(_, .cancelled) = lite.state { await lite.readAccount() checkFinished() return } await StellarOnboardingModel.drive(lite)"),
                       "a passkey sheet closed during Landing's read isn't asked again until Continue setup")

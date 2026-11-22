@@ -194,8 +194,7 @@ enum StellarTrailTour {
     /// on after it) and the screen can be read.
     static let firstWait: Duration = .milliseconds(1600)
     /// How long the traveller rests at a stop, its caption showing, before it moves on: about 2.5 s, so the hero reads
-    /// as moving (the owner's decision). The tour goes round for as long as Landing shows it, so a caption missed comes
-    /// round again.
+    /// as moving. The tour goes round for as long as Landing shows it, so a caption missed comes round again.
     static let dwell: Duration = .milliseconds(2500)
     /// After Landing comes back into view (More options or the testnet note closed, a form popped, a sign-in that
     /// didn't go through, the app active again), the tour waits this long before it goes on from where the traveller is.
@@ -613,7 +612,8 @@ struct StellarTrailHero: View {
     // MARK: - Tour
 
     /// Runs the tour until its task is cancelled (Landing covered, a sign-in, a finger on the hero, the app in the
-    /// background, VoiceOver, Reduce Motion changing): wait, then the next step, round and round. It goes on from wherever the traveller rests. A fade cut short brings the traveller back, with
+    /// background, VoiceOver, Reduce Motion changing): wait, then the next step, round and round. It goes on from
+    /// wherever the traveller rests. A fade cut short brings the traveller back, with
     /// its stop's ring and caption.
     private func tour() async {
         var wait = toured ? StellarTrailTour.resumeWait : StellarTrailTour.firstWait

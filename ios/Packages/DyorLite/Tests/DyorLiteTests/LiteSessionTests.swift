@@ -403,6 +403,51 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(tally("seedRead"), 0)
     }
 
+    /// After a testnet reset an account set up on this iPhone can be gone. Once per launch, the session ready from this
+    /// iPhone's note reads the account: a definite "doesn't exist" forgets the note and goes back to `.idle` (the host
+    /// runs the setup again); an account still there, an error or a timeout changes nothing.
+    func testALaunchForgetsASetupTheLedgerNoLongerHas() async throws {
+        // Still there: nothing changes.
+        activate(seedAddress)
+        vault.save(server.issueSession(), account: seedAddress, network: "testnet")
+        let kept = seedSession()
+        await kept.resumeAtLaunch()
+        let stillThere = await kept.forgetSetUpIfGone()
+        XCTAssertFalse(stillThere)
+        XCTAssertEqual(kept.state, .ready)
+        XCTAssertTrue(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)))
+
+        // An error reading it: nothing changes, and it isn't read again this launch.
+        server.update { $0.offline = ["/v1/account"] }
+        let offline = seedSession()
+        await offline.resumeAtLaunch()
+        let unreadable = await offline.forgetSetUpIfGone()
+        XCTAssertFalse(unreadable)
+        XCTAssertEqual(offline.state, .ready)
+        XCTAssertTrue(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)), "an error never forgets the setup")
+        server.update {
+            $0.offline = []
+            $0.exists = false
+            $0.usdc = false
+        }
+        let notAgain = await offline.forgetSetUpIfGone()
+        XCTAssertFalse(notAgain, "once per launch")
+
+        // Gone (a testnet reset): the note goes, the session goes back to idle, and the next run finds it missing.
+        let reset = seedSession()
+        await reset.resumeAtLaunch()
+        XCTAssertEqual(reset.state, .ready, "ready from this iPhone's note")
+        let gone = await reset.forgetSetUpIfGone()
+        XCTAssertTrue(gone)
+        XCTAssertEqual(reset.state, .idle)
+        XCTAssertEqual(reset.home, .loading)
+        XCTAssertFalse(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)))
+        await reset.run()
+        XCTAssertEqual(reset.state, .waiting(.setUp))
+        XCTAssertEqual(reset.ledgerStart, .missing, "the setup runs again")
+        XCTAssertEqual(backend.plans, [], "nothing written by the check or the read")
+    }
+
     func testAnEndedSessionRenewsWithItsRefreshTokenFirst() async throws {
         activate(seedAddress)
         let saved = server.issueSession(lifetime: -3600)

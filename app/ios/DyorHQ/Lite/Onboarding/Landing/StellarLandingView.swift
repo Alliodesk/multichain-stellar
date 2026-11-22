@@ -519,6 +519,8 @@ struct StellarLandingView: View {
             do {
                 try await work()
                 waiting.cancel()
+                // The system's sign-in has answered: no "Waiting for…" line while the account is read, only the spinner.
+                withAnimation(OnboardingMotion.settle(rm)) { slow = false }
                 handingOff = true
                 Haptics.success()
                 // Signed out again before this returned: the doors come back now, as they would after it.

@@ -252,7 +252,9 @@ final class StellarTrailHeroTests: XCTestCase {
     /// it rests on, and from the last stop it always starts again from the dot.
     func testTheTourLoopsForAsLongAsLandingShowsIt() throws {
         let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
-        XCTAssertFalse(hero.contains("passes"), "no cap on the rounds")
+        for cap in ["static let passes", "var passes", "passes >=", "passes <"] {
+            XCTAssertFalse(hero.contains(cap), "no cap on the rounds: \(cap)")
+        }
         XCTAssertFalse(hero.contains("finished:"), "nothing finishes it")
         XCTAssertTrue(hero.contains("case .restart: guard await restart() else { return } wait = StellarTrailTour.restartWait }"))
         XCTAssertEqual(StellarTrailTour.step(after: StellarTrailTour.x(of: .disperse)), .restart, "past the last stop: round again")

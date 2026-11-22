@@ -41,6 +41,9 @@ struct StellarAppRoot: View {
                     StellarShellView(lite: lite)
                         .transition(shellTransition)
                         .zIndex(Self.screenLayer)
+                        // Once per launch: an account set up on this iPhone that the ledger no longer has (a testnet
+                        // reset) goes back to onboarding for its setup. Only a definite "not on the ledger" does this.
+                        .task { if await lite.forgetSetUpIfGone() { onboarding.setUpGone() } }
                 }
             case .blocked(let blocked):
                 StellarBlockedView(blocked: blocked)

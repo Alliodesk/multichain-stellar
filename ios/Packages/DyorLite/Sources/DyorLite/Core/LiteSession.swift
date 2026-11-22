@@ -177,6 +177,8 @@ public final class LiteSession {
     @ObservationIgnored private var refreshHeld = false
     /// Bumped by every run, `cancel()` and `signOut()`: work that comes back to an older one changes nothing.
     @ObservationIgnored private var generation = 0
+    /// `forgetSetUpIfGone()` has read the account this launch.
+    @ObservationIgnored private var ledgerChecked = false
     /// Bumped by `signOut()`: a sign-in or a refresh that started before it keeps nothing.
     @ObservationIgnored private var sessionEpoch = 0
     @ObservationIgnored private var lastAction: Action = .run
@@ -350,6 +352,26 @@ public final class LiteSession {
         guard await check(gen, quietly: true) else { return }
         if state != .ready { settleReady() }
         await renewIfDue()
+    }
+
+    /// An account set up on this iPhone may be gone from the ledger: testnet resets remove every account. Once per
+    /// launch, for a session that is ready from this iPhone's note and hasn't read the account yet, one read: when the
+    /// server says the account doesn't exist (a definite answer, never an error or a timeout), the note goes and the
+    /// session goes back to `.idle`, so the host runs the setup again. True when that happened.
+    public func forgetSetUpIfGone() async -> Bool {
+        guard !ledgerChecked, ledgerStart == .unknown, state == .ready, let address, isActivated(address) else { return false }
+        ledgerChecked = true
+        let gen = generation
+        guard let account = try? await api.account(timeout: Self.readTimeout), gen == generation, state == .ready,
+              !account.exists else { return false }
+        generation += 1
+        defaults.removeObject(forKey: Self.activatedKey(address))
+        renewalTimer?.cancel()
+        renewalTimer = nil
+        steps = []
+        state = .idle
+        home = .loading
+        return true
     }
 
     /// Signs in: a seed account silently (§5.8), a passkey account with one ceremony used for the sign-in only. Called

@@ -156,12 +156,18 @@ final class StellarOnboardingModel {
     }
 
     /// A returning account (set up on the ledger already, found so before any of its setup showed): straight to its
-    /// app, with no Setting up, first task or Ready. The root reads the setup's flag from UserDefaults, which SwiftUI
-    /// doesn't observe, so this changes observed state for it to draw again.
+    /// app, with no Setting up, first task or Ready, and without the settle of a user entering from Ready. The root reads
+    /// the setup's flag from UserDefaults, which SwiftUI doesn't observe, so this changes observed state for it to draw
+    /// again.
     func returned(owner: Address) {
         holding = nil
-        enteredOwner = owner
         connected = nil
+        letGo &+= 1
+    }
+
+    /// The account's setup was found gone from the ledger (a testnet reset) and its session forgot it
+    /// (`LiteSession.forgetSetUpIfGone`): the root draws again, and onboarding runs the setup.
+    func setUpGone() {
         letGo &+= 1
     }
 
@@ -302,8 +308,8 @@ final class StellarOnboardingModel {
 
     // MARK: - Returning accounts
 
-    /// Where a signed-in account goes, from how the run first found it on the ledger (`start`) and the run's `state`
-    /// (the owner's decision, 2026-11-22: returning users go straight to Home, wherever they sign in again).
+    /// Where a signed-in account goes, from how the run first found it on the ledger (`start`) and the run's `state`: a
+    /// returning account goes straight to Home, wherever it signs in again.
     enum Route: Equatable {
         /// Not read yet: Landing's spinner, or the launch wordmark, waits.
         case wait
