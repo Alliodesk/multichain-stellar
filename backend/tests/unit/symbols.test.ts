@@ -2,8 +2,10 @@
 // 5→S, 8→B, after accents and Cyrillic and Greek capitals drawn like Latin ones are taken as those); the reserved list
 // is the network's own plus every registry code; create and metadata refuse a reserved-looking ticker with 400
 // look_alike_symbol, an invalid one with 400 bad_symbol, and with 400 bad_name a name over 32 UTF-8 bytes (counted once
-// it is composed, NFC) or one holding a control, format or invisible character (an emoji's joiners, and a variation
-// selector right after a character of the kind it chooses forms of, aside).
+// it is composed, NFC) or one holding a control, format, default-ignorable, noncharacter or other invisible character
+// (an emoji's joiners, and a variation selector right after a character of the kind it chooses forms of, aside: a
+// digit's, # or *'s only before a keycap's U+20E3, and never one of U+FE00–U+FE0D after an ASCII character); a code
+// point the server's Unicode doesn't assign yet, such as an emoji newer than it, passes.
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv } from "../fixtures/routes/harness.ts";
 
@@ -122,7 +124,7 @@ Deno.test("names refuse control and invisible formatting characters, keep an emo
   assertThrows(() => launchName("\u0958".repeat(6)), ApiError, "at most 32 bytes");
 });
 
-Deno.test("names refuse letters and marks that draw nothing (Hangul fillers, blank braille, the combining grapheme joiner) and a variation selector that follows nothing it can vary, a Latin letter included; an emoji's, an ideograph's, a math symbol's or a Mongolian letter's own selector stays", () => {
+Deno.test("names refuse letters and marks that draw nothing (Hangul fillers, blank braille, the combining grapheme joiner) and a variation selector that follows nothing it can vary, a Latin letter or an ASCII symbol included, and a digit's without its keycap; an emoji's, a keycap's, an ideograph's, a math symbol's or a Mongolian letter's own selector stays", () => {
   const hidden = [
     "\u3164\u3164\u3164", // Hangul fillers only: trim() keeps them, and the name would draw nothing
     "\u115f\u1160", // the Hangul choseong and jungseong fillers
@@ -158,6 +160,18 @@ Deno.test("names refuse letters and marks that draw nothing (Hangul fillers, bla
     "\u2764\u180b", // a Mongolian selector after an emoji
     "\u1000\u102d\ufe00", // after a Myanmar vowel sign (a mark), not the letter
     "\ue000\ufe0f", // after a private-use character
+    // A digit, # or * takes a style selector only as a keycap's first character, with U+20E3 after it.
+    "Coin1\ufe0f", // a picture-style selector after a digit, no keycap
+    "Coin#\ufe0e", // a text-style selector after #, no keycap
+    "*\ufe0f",
+    "1\ufe0f2\ufe0f3\ufe0f", // one after every digit
+    "1\ufe0f \u20e3", // the keycap mark not right after it
+    // An ASCII symbol has no registered form: + < = > | ~ take no selector of U+FE00–U+FE0D.
+    "A+\ufe00B",
+    "1<\ufe002",
+    "a=\ufe05b",
+    "USD|\ufe01Coin",
+    "Cat~\ufe00",
   ];
   for (const s of hidden) assertEquals(code(() => launchName(s)), [400, "bad_name"], JSON.stringify(s));
   assertThrows(() => launchName("\u3164\u3164"), ApiError, "Name: no control or invisible characters.");
@@ -179,6 +193,48 @@ Deno.test("names refuse letters and marks that draw nothing (Hangul fillers, bla
     "\u1000\ufe00", // a Myanmar letter's registered form
     "\u{1f408}\u200d\u2b1b Cat",
     "\u{1f469}\u{1f3fd}\u200d\u{1f4bb}",
+    "*\ufe0f\u20e3 Star", // a keycap of *
+    "0\ufe0e\u20e3", // a keycap in its text style
+    "A \u222a\ufe00 B", // a union with serifs: a math symbol outside ASCII
+    "\u4e00\ufe00\u4e8c", // an ideograph with a selector of its range, the rule not checking which are registered
   ];
   for (const s of kept) assert(launchName(s) === s.normalize("NFC"), JSON.stringify(s));
+});
+
+Deno.test("names refuse every default-ignorable code point and every noncharacter, the Khmer inherent vowels and the Khitan filler included, alone or padding a real name; the emoji joiner and the selectors the rule keeps, default-ignorable themselves, still pass, and so does a code point the runtime's Unicode doesn't assign yet, an emoji newer than it included", () => {
+  const hidden = [
+    "\u17b4", // a Khmer inherent vowel alone: the name would draw nothing
+    "Pepe\u17b5\u17b5", // a real name padded with the other
+    "Pe\u17b4pe",
+    "\u{e0080}", // plane 14's unassigned code points after the tags, default-ignorable
+    "Pepe\u{e01f0}", // and after the ideographic selectors
+    "Pepe\u{e0fff}",
+    "Pepe\u2065", // reserved among the invisible operators
+    "Pepe\ufff0", // reserved before the specials, default-ignorable
+    "Pepe\ufff8",
+    "Pepe\uffff", // a noncharacter, which Unicode never assigns
+    "Pepe\ufdd0", // another
+    "Pepe\u{1fffe}",
+    "Pepe\u{10ffff}",
+    "\u{16fe4}", // the Khitan small script filler alone
+    "Pepe\u{16fe4}",
+    "Pepe\u{1bca0}", // a shorthand format control
+    "Pepe\u{1d173}", // a musical format control
+    "Pepe\u061c", // the Arabic letter mark
+  ];
+  for (const s of hidden) assertEquals(code(() => launchName(s)), [400, "bad_name"], JSON.stringify(s));
+  assertThrows(() => launchName("\u17b4"), ApiError, "Name: no control or invisible characters.");
+  // The joiners and selectors the rule keeps are default-ignorable too: taken out before the test, they pass.
+  for (const s of ["\u{1f408}\u200d\u2b1b Cat", "\u2764\ufe0f Love", "\u1820\u180b", "\u845b\u{e0100}"]) {
+    assert(launchName(s) === s, JSON.stringify(s));
+  }
+  // A code point the runtime's Unicode doesn't assign is no invisible character: the phone's keyboard can offer an
+  // emoji newer than the edge runtime knows, and a code point never assigned draws as a missing glyph.
+  for (
+    const s of [
+      "Coin \u{1fae9}", // an emoji of Unicode 16
+      "Coin \u{1fac8}", // an emoji of Unicode 17, which Deno 2.9's Unicode doesn't assign yet
+      "Coin\u0378", // unassigned in every Unicode version so far
+    ]
+  ) assert(launchName(s) === s, JSON.stringify(s));
 });

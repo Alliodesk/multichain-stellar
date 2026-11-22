@@ -491,6 +491,51 @@ Deno.test("a launch whose URI is its creator's own picture is listed with no ima
   }
 });
 
+Deno.test("a launch's event read again while its picture's check can't be read keeps the picture its row shows; read again with an answer, the row takes the answer's image", async () => {
+  const base = `${STORAGE}/storage/v1/object/public/lite-media/`;
+  const picture = `uploads/${CREATOR}/d1ce0002-0296-4ba8-a4c8-9ebd74f07d5e.png`;
+  // ECAT's launch event, as if its creator had made it on the contract directly with the picture as its URI.
+  const recorded = contractEvent(RECORDED.launch);
+  const event = { ...recorded, data: { ...recorded.data, uri: `${base}${picture}` } };
+  const ticket = { content_type: "image/png", bytes: PNG.length, status: "issued", expired: false };
+  respond = (q, p) => {
+    if (q.startsWith("update lite.media_uploads set status = 'verified'") && p.at(-1) === picture) ticket.status = "verified";
+    return q === TICKET && p[1] === picture ? [ticket] : [];
+  };
+  answer = (contract, fn) => (contract === PAD && fn === "get_launch" ? struct({ fee_bps: u32(100), protocol_share_bps: u32(5000) }) : { error: "HostError: Error(Contract, #1)" });
+  const KEEP = "image_url = case when ?::boolean then lite.launches.image_url else excluded.image_url end";
+  /** The image the row shows after the insert, as Postgres runs it on a row read again that showed `before`: the
+   *  conflict clause keeps it when its parameter (the launch's imageUnknown, the insert's last one) is true. */
+  const after = (insert: [string, unknown[]], before: string | null) => {
+    assert(insert[0].includes(`look_alike = excluded.look_alike, ${KEEP}, description = excluded.description`), insert[0]);
+    return insert[1].at(-1) === true ? before : insert[1][19] as string | null;
+  };
+  objects.set(picture, { type: "image/png", bytes: PNG });
+  try {
+    // Storage down: the picture's check can't be read, so the event's facts give no image and say so; the row read
+    // again keeps the verified picture it shows.
+    storageDown = true;
+    writes.length = 0;
+    try {
+      await h.launchpadEvent(event);
+    } finally {
+      storageDown = false;
+    }
+    const down = writes.find(([q]) => q.startsWith("insert into lite.launches")) as [string, unknown[]];
+    assertEquals([down[1][17], down[1][19], down[1].at(-1)], [true, null, true], "listed, no image read, the check unknown");
+    assertEquals(after(down, `${base}${picture}`), `${base}${picture}`, "the picture it showed stays");
+    // Storage back: the check verifies the picture, the facts give it, and the row takes it.
+    writes.length = 0;
+    await h.launchpadEvent(event);
+    const up = writes.find(([q]) => q.startsWith("insert into lite.launches")) as [string, unknown[]];
+    assertEquals([up[1][19], up[1].at(-1)], [`${base}${picture}`, false]);
+    assertEquals(after(up, null), `${base}${picture}`);
+  } finally {
+    objects.delete(picture);
+    respond = () => [];
+  }
+});
+
 Deno.test("recording a trade, a graduation and a claim: each once, by event id", async () => {
   respond = (q) => (q.startsWith("insert into lite.launch_trades") || q.startsWith("insert into lite.creator_claims") ? [{ event_id: "x" }] : []);
   writes.length = 0;
@@ -921,9 +966,21 @@ Deno.test("metadata's rules: links https and to their own sites, at most 200 cha
       { description: "\u2764\n\ufe0f" },
       { description: "a \ufe0f" },
       { description: "\u2764\ufe0f\ufe0f" },
+      // Default-ignorable code points (a Khmer inherent vowel, a reserved invisible operator, a reserved special), a
+      // noncharacter and the Khitan filler; a style selector after a digit with no keycap; a selector after an ASCII
+      // symbol, which has no registered form.
+      { description: "\u17b4" },
+      { description: "Buy\u17b5now" },
+      { description: "a\u2065b" },
+      { description: "a\uffffb" },
+      { description: "a\ufff0b" },
+      { description: "a\u{16fe4}b" },
+      { description: "Buy 1\ufe0f now" },
+      { description: "A+\ufe00B" },
+      { description: "USD|\ufe01Coin" },
     ]
   ) assertEquals(await refused(input), [400, "bad_arg"], JSON.stringify(input));
-  for (const name of ["E2E\u202eCat", "E2E\u200bCat", "E2E\nCat", "\u3164\u3164", "E2E\u2800Cat", "\ufe0fCat"]) {
+  for (const name of ["E2E\u202eCat", "E2E\u200bCat", "E2E\nCat", "\u3164\u3164", "E2E\u2800Cat", "\ufe0fCat", "\u17b4", "Coin1\ufe0f", "A+\ufe00B"]) {
     assertEquals(await refused({ name }), [400, "bad_name"], JSON.stringify(name));
   }
   for (
@@ -945,11 +1002,12 @@ Deno.test("metadata's rules: links https and to their own sites, at most 200 cha
   await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", x: "https://twitter.com/ecat", telegram: "https://t.me/ecat", website: " ", description: "" });
   assertEquals(JSON.parse(stored[0].body).links, { website: null, x: "https://twitter.com/ecat", telegram: "https://t.me/ecat" });
   assertEquals(JSON.parse(stored[0].body).description, null);
-  // A description keeps its line breaks, each stored as "\n" however the app wrote it, an emoji's joiners, and a
-  // variation selector right after what it varies (a red heart in its picture style, at the start of a line too).
+  // A description keeps its line breaks, each stored as "\n" however the app wrote it, an emoji's joiners, a
+  // variation selector right after what it varies (a red heart in its picture style, at the start of a line too, and
+  // a keycap's), and an emoji newer than the runtime's Unicode (Unicode 17's U+1FAC8).
   stored.length = 0;
-  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", description: "Line one\r\nLine two\rLine three\n\n🐈\u200d⬛ inside\n\u2764\ufe0f" });
-  assertEquals(JSON.parse(stored[0].body).description, "Line one\nLine two\nLine three\n\n🐈\u200d⬛ inside\n\u2764\ufe0f");
+  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", description: "Line one\r\nLine two\rLine three\n\n🐈\u200d⬛ inside\n\u2764\ufe0f 1\ufe0f\u20e3 \u{1fac8}" });
+  assertEquals(JSON.parse(stored[0].body).description, "Line one\nLine two\nLine three\n\n🐈\u200d⬛ inside\n\u2764\ufe0f 1\ufe0f\u20e3 \u{1fac8}");
   // The name is composed (NFC) in the JSON and in the recorded row alike, the form create compares (checkLaunchUri).
   stored.length = 0;
   writes.length = 0;

@@ -1,25 +1,26 @@
 // The API's rate limits (_shared/ratelimit.ts, lite/index.ts guard; docs/DESIGN-stellar-parity.md §6.18): counted in
 // the database, they hold across instances; a class's ceiling over every caller trips however the callers rotate their
-// IPs; each UTC minute starts again; when the counter can't answer, sign-in and the routes that cost RPC work are refused
-// while reads go through, with one warning a minute that names no IP; a ceiling whose setting can't be read is a 429 for
-// those routes (never a 500) and is left out of any other's count; a v2 launch's live state counts in its base class
-// alone through the guard, and its handler's two ceilings (signed in and not) are ceilings over every caller with no
-// per-IP or per-account limit of their own, each closed at 0 without the other, both refused when the counter can't
-// answer (the handler's counting itself: launchpad_v2.test.ts); a class closed by its setting (0, or unreadable) is
-// refused before anything is counted (refuseIfClosed), and any other ceiling, or a class without one, passes; five
-// reads that may reach the RPC or Horizon (asset search by contract, holdings, account, Earn positions, My Launchpad)
-// count once a request against `live` (signed in) or `live_public` (not), each only a ceiling over every caller, full
-// or 0 refusing its own side only and both refused when the counter can't answer (what each route counts:
+// IPs; each UTC minute starts again; when the counter can't answer, sign-in and the routes that cost RPC work are
+// refused while reads go through, with one warning a minute that names no IP; a ceiling whose setting can't be read is
+// a 429 for those routes (never a 500) and is left out of any other's count; a v2 launch's live state counts in its
+// base class alone through the guard, and its handler's two ceilings (signed in and not) are ceilings over every caller
+// with no per-IP or per-account limit of their own, each closed at 0 without the other, both refused when the counter
+// can't answer (the handler's counting itself: launchpad_v2.test.ts); a class closed by its setting (0, or unreadable)
+// is refused before anything is counted (refuseIfClosed), and any other ceiling, or a class without one, passes; five
+// reads that may reach the RPC or Horizon (the asset search, holdings, account, Earn positions, My Launchpad) count
+// once a request against `live` (signed in) or `live_public` (not), each only a ceiling over every caller, full or 0
+// refusing its own side only and both refused when the counter can't answer (what each route counts:
 // live_reads.test.ts); metadata writes have a ceiling over every caller beside their per-account limit; before a
 // session route's session check, this isolate turns one caller's flood away (150 a minute per account the token names
 // once it verifies, a quarter above the session class's 120; 300 per IP group, an IPv6 caller by its /64, when it
-// doesn't), so the check's database reads stop for that caller, a revoked tester's and a signed-out session's floods
-// included, while a caller within its own limit gets the answers it got before, and the token's signature is verified
-// once a request; the counter is sent HMAC keys only, never an IP or an address, in one statement per request with
-// every request's buckets in the same order; the caller's IP is cf-connecting-ip whenever it is present (unknown unless
-// it is an IP literal), else the nearest proxy's X-Forwarded-For entry when that is one, and comes from no other
-// header, and an IPv6 caller counts by its /64; each isolate's own buckets forget the one used longest ago, never all
-// of them.
+// doesn't, a token whose claims name a real account but whose signature doesn't verify included, so that account's own
+// token still answers), so the check's database reads stop for that caller, a revoked tester's and a signed-out
+// session's floods included, on the viewer routes that carry a token as on the session routes, while a caller within
+// its own limit gets the answers it got before, and the token's signature is verified once a request; the counter is
+// sent HMAC keys only, never an IP or an address, in one statement per request with every request's buckets in the same
+// order; the caller's IP is cf-connecting-ip whenever it is present (unknown unless it is an IP literal), else the
+// nearest proxy's X-Forwarded-For entry when that is one, and comes from no other header, and an IPv6 caller counts by
+// its /64; each isolate's own buckets forget the one used longest ago, never all of them.
 //
 // The database is the route harness's, with lite.take_rates answered by RateCounts (its copy of the SQL, which
 // backend/tests/sql/rate_limits_test.sql runs on Postgres). A Deno test file is one isolate: forgetLocalCounts() stands
@@ -335,7 +336,7 @@ Deno.test("the live reads' ceilings: live (signed in, LITE_RATE_LIVE_GLOBAL, 2,4
     await assertRejects(liveCount(false, "203.0.113.117"), ApiError, "Too many requests");
   });
   assertEquals(lines.length, 1, lines.join("\n"));
-  assert(lines[0].includes("asset search by contract, holdings, account, Earn positions and My Launchpad reads that would reach the chain"), lines[0]);
+  assert(lines[0].includes("asset search, holdings, account, Earn positions and My Launchpad reads that would reach the chain"), lines[0]);
 });
 
 Deno.test("metadata writes: 10 a minute per account and a ceiling over every caller (LITE_RATE_METADATA_GLOBAL, 120 on testnet), counted in one statement; over the ceiling the next account's write is refused, and every write is refused when the counter can't answer", async () => {
@@ -453,6 +454,69 @@ Deno.test("before the session check: a token that doesn't verify is limited per 
   });
   assertEquals(sixes, [...Array(300).fill(401), 429]);
   assertEquals((await activity.send({ authorization: "Bearer not-a-token", "cf-connecting-ip": "2001:db8:1:3::a" })).status, 401);
+});
+
+/** The claims of a JWT, read without checking its signature (base64url JSON). */
+function unverifiedClaims(jwt: string): Record<string, unknown> {
+  const part = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), "=")));
+}
+
+Deno.test("before the session check: a token whose signature doesn't verify is limited by its IP group at 300 a minute, never by the account it names, though its claims name a real account and an expiry still to come: 401 until then, and that account's own token from another IP still answers", async () => {
+  const queries: string[] = [];
+  fresh((q, p) => (queries.push(q), routeRows(q, p)));
+  const activity = instance("GET /v1/activity");
+  // USER's own token with another signature: its header and claims as this API signed them (USER, expiring in 2100).
+  const [header, payload, signature] = token.split(".");
+  const badSignature = `${header}.${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+  assertNotEquals(badSignature, token);
+  const claims = unverifiedClaims(badSignature);
+  assertEquals([claims.sub, Number(claims.exp) > Date.now() / 1000], [USER.publicKey(), true]);
+  const statuses = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 320; i++) out.push((await activity.send({ authorization: `Bearer ${badSignature}`, "cf-connecting-ip": "203.0.113.125" })).status);
+    return out;
+  });
+  assertEquals(statuses, [...Array(300).fill(401), ...Array(20).fill(429)]);
+  assertEquals(queries, [], "the check reads nothing for a token whose signature doesn't verify");
+  // USER's own token, from another IP: its account's bucket was never touched, so it answers as before.
+  const own = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 5; i++) out.push((await activity.send({ ...signedIn, "cf-connecting-ip": "203.0.113.126" })).status);
+    return out;
+  });
+  assertEquals(own, Array(5).fill(200));
+  assertEquals(activity.reached.n, 5);
+});
+
+Deno.test("before the session check: a viewer route that carries a token (GET /v1/holdings, the phone's 30 s poll) takes from the same bucket: one token's flood stops reaching the check's reads at 150 while the session class's 120 decides the answers, and a 'Bearer not-a-token' flood is limited by its IP group at 300", async () => {
+  const queries: string[] = [];
+  const counts = fresh((q, p) => (queries.push(q), routeRows(q, p)));
+  const holdings = instance("GET /v1/holdings");
+  const statuses = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 200; i++) out.push((await holdings.send({ ...signedIn, "cf-connecting-ip": "203.0.113.127" })).status);
+    return out;
+  });
+  // The answers are the session class's (120 a minute per account), as on any session route.
+  assertEquals(statuses, [...Array(120).fill(200), ...Array(80).fill(429)]);
+  assertEquals(holdings.reached.n, 120);
+  // The session check read lite.testers for the first 150 alone: the 50 after them were turned away before it.
+  assertEquals(sessionReads(queries).length, 150);
+  assertEquals(counts.calls.length, 120, "Postgres counted only the requests the isolate let through");
+
+  // A token that doesn't verify, on the same route: 401 from the check, with no read, until the IP group's 300.
+  queries.length = 0;
+  fresh((q, p) => (queries.push(q), routeRows(q, p)));
+  const junk = await clockStill(async () => {
+    const out: number[] = [];
+    for (let i = 0; i < 320; i++) out.push((await holdings.send({ authorization: "Bearer not-a-token", "cf-connecting-ip": "203.0.113.128" })).status);
+    return out;
+  });
+  assertEquals(junk, [...Array(300).fill(401), ...Array(20).fill(429)]);
+  assertEquals(queries, [], "the check reads nothing for a token that doesn't verify");
+  // Without a token the route is a public view, counted in the view class: that flood didn't touch it.
+  assertEquals((await holdings.send({ "cf-connecting-ip": "203.0.113.128" }, `/v1/holdings?address=${USER.publicKey()}`)).status, 200);
 });
 
 Deno.test("a session request's token signature is verified once, though the guard reads the token before the session check and the check reads it again: for a token that verifies, and for one refused after its signature (expired)", async () => {

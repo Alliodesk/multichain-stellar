@@ -148,21 +148,24 @@ create index if not exists tx_log_plan on lite.tx_log (plan_id) where plan_id is
 -- today's sizes. The longest legitimate ones wait rather than work:
 -- - a testnet faucet tap or Friendbot activation waits on its address's advisory lock while another request for the
 --   same address holds it through Friendbot's round (_shared/account.ts: Friendbot's answer, then up to 20 one-second
---   checks that the account exists and up to 6 reads of Horizon's record of the funding), half a minute or so when
---   testnet is slow;
+--   checks that the account exists and up to 6 reads of Horizon's record of the funding), which ends within 30 s
+--   (FRIENDBOT_ROUND_MS: Friendbot's request and each Horizon read carry a time limit, the checks stop at it, and a
+--   round that runs out answers 504 friendbot_slow), so that wait is about half of this limit at most (the round and
+--   the few short statements around it);
 -- - the indexer's truncate after a testnet reset or a new deployment (lite-indexer/jobs/reset.ts) waits for the reads
 --   in flight on those tables, each a fraction of a second.
 -- The functions' own limits are of the same order: the indexer starts no job after 45 s and the cron call gives up
 -- after 55 s (lite-indexer/index.ts), and the gateway answers an API request that has sent nothing for 150 s with 504.
--- So 60 s: twice the slow Friendbot round, longer than the indexer's whole budget, well inside the gateway's limit. A
--- statement past it fails with 57014 (query_canceled): its request answers 500 and its transaction rolls back; a job
+-- So 60 s: twice the longest Friendbot round, longer than the indexer's whole budget, well inside the gateway's limit.
+-- A statement past it fails with 57014 (query_canceled): its request answers 500 and its transaction rolls back; a job
 -- records the error and its next run tries again.
 --
 -- idle_in_transaction_session_timeout, 150 s. A faucet tap and a Friendbot activation keep a transaction (and their
--- address's lock) open while Friendbot answers, and Friendbot's request has no time limit of its own. An instance that
--- hangs there, or stops mid-transaction, would otherwise keep that transaction, its locks and the server connection
--- until the pooler noticed. 150 s is the gateway's limit, so no request is still waiting on a transaction idle that
--- long. When it fires, Postgres ends that session: the transaction rolls back and the pooler opens another connection.
+-- address's lock) open while Friendbot answers, 30 s at most by the functions' own limit. An instance that stops
+-- mid-transaction (or one deployed before that limit, whose Friendbot request had none) would otherwise keep that
+-- transaction, its locks and the server connection until the pooler noticed. 150 s is the gateway's limit, so no
+-- request is still waiting on a transaction idle that long. When it fires, Postgres ends that session: the transaction
+-- rolls back and the pooler opens another connection.
 --
 -- Each runs again unchanged. Setting a role's defaults takes CREATEROLE with ADMIN OPTION on lite_api, or a superuser;
 -- a role without them changes nothing, and a warning names it and says who can.

@@ -196,11 +196,12 @@ export const env = {
     if (this.network.name === "mainnet") return true;
     return read("LITE_STARTER_SWAP") === "1";
   },
-  /** The key the API signs access tokens (auth.ts) and local upload tokens (localmedia.ts) with, and keys its rate counts
-   *  (ratelimit.ts) and daily sponsorship counts (sponsor.ts) by: at least 32 characters, so that none of those is
-   *  signed or keyed with a short one. Missing or shorter throws, naming the variable but never its value or its length,
-   *  so the API refuses to start (checkEnv). backend/scripts/new-testnet-secrets.ts writes and rotates (--rotate-jwt)
-   *  one of 48 characters. */
+  /** The key the API signs access tokens (auth.ts) and local upload tokens (localmedia.ts) with, and keys its per-IP
+   *  and per-account rate counts (ratelimit.ts) and per-IP daily sponsorship count (sponsor.ts) by (rotating it
+   *  restarts those; the ceilings over every caller and the other sponsorship limits keep counting): at least 32
+   *  characters, so that none of those is signed or keyed with a short one. Missing or shorter throws, naming the
+   *  variable but never its value or its length, so the API refuses to start (checkEnv).
+   *  backend/scripts/new-testnet-secrets.ts writes and rotates (--rotate-jwt) one of 48 characters. */
   get jwtSecret(): string {
     const secret = required("LITE_JWT_SECRET");
     if (secret.length < JWT_SECRET_MIN) throw new Error(`LITE_JWT_SECRET must be at least ${JWT_SECRET_MIN} characters`);
@@ -328,8 +329,8 @@ export const env = {
   /** Ceilings per UTC minute over every caller and every instance together (ratelimit.ts RATE_CLASSES), on top of each
    *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets,
    *  metadata writes, the reads of a v2 launch's live state that simulate (signed in, and not), and five other reads
-   *  when they reach the RPC or Horizon (asset search by contract, holdings, account, Earn positions and My Launchpad;
-   *  signed in, and not). 0 closes that class of route until it is raised again (each answers 429 rate_limited; a
+   *  when they reach the RPC or Horizon (the asset search, holdings, account, Earn positions and My Launchpad; signed
+   *  in, and not). 0 closes that class of route until it is raised again (each answers 429 rate_limited; a
    *  launch's state, that side of the route; the live reads, the requests that would reach the chain). A value that
    *  isn't a whole number, or is above a Postgres int (PG_INT_MAX: each is sent to lite.take_rates as an int), refuses
    *  to start (checkEnv), naming the variable but never the value. */
@@ -410,8 +411,8 @@ export const env = {
     return intCount("LITE_RATE_STATE_PUBLIC_GLOBAL", 600, 600);
   },
   /** Five reads that reach the RPC or Horizon for their answer, with a session, over every caller (ratelimit.ts `live`,
-   *  liveCount): asset search by contract id, holdings, account, Earn positions and My Launchpad, each counted once,
-   *  just before its first read that reaches the chain, never for an answer given from what the API kept. What counts,
+   *  liveCount): the asset search, holdings, account, Earn positions and My Launchpad, each counted once, just before
+   *  its first read that reaches the chain, never for an answer given entirely from what the API kept. What counts,
    *  and the most one counted request can cost (each simulation can reach the RPC twice: one that hasn't answered
    *  within 2 s is sent again, stellar.ts hedged; Horizon's reads and Blend's ledger-entry reads are sent once):
    *  - GET /v1/holdings, every request: Horizon's account read (and the RPC's account entry when Horizon can't answer);
@@ -425,16 +426,19 @@ export const env = {
    *    nothing there): each pool read anew and the account's positions.
    *  - GET /v1/launchpad/me, when a coin the user created has no curve this isolate read in the last 30 s: one
    *    get_curve simulation per created coin not kept, up to 200 (up to 400 RPC calls).
-   *  - GET /v1/assets?q=<contract id> the registry, the listed launches and the launch index don't answer: the token's
-   *    symbol(), name() and decimals() (3 simulations) unless this isolate kept them, then, for a token contract, the
-   *    session's account's balance() of it (a fourth), or for a classic asset's contract its supply on Horizon (one
-   *    read): up to 8 RPC calls.
+   *  - GET /v1/assets, every search that reads the chain (with a session, every search: the account's balances and
+   *    trustlines on Horizon each time): for a contract id the registry, the listed launches and the launch index don't
+   *    answer, the token's symbol(), name() and decimals() (3 simulations) unless this isolate kept them, then, for a
+   *    token contract, the account's balance() of it (a fourth), or for a classic asset's contract its supply on
+   *    Horizon (one read): up to 8 RPC calls; for an issuer's G…, up to 3 pages of its listing and past those its own
+   *    word of its assets (its account and stellar.toml, 2 pages of operations, up to 30 assets' supply); for an exact
+   *    CODE:G…, its supply; and up to 5 issuers' stellar.toml for names lite.asset_directory doesn't hold (kept a
+   *    week): about 50 Horizon and stellar.toml requests at most, for an issuer search.
    *  An account holding a few launch tokens costs a handful of calls a request; the large figures are for accounts
    *  that hold or created hundreds (anyone can send a launch token to any account, so size against them too). The
    *  other GET routes that read the chain are not counted here, nor against any ceiling over every caller: they count
    *  in their base class alone and go through when the counter can't answer (GET /v1/portfolio's Earn positions, an
-   *  owner's launch page and its fresh curve, recipient checks, transaction status, on-chain activity, and the asset
-   *  search's reads for a G…, an exact CODE:G…, the account's trustlines and issuers' stellar.toml).
+   *  owner's launch page and its fresh curve, recipient checks, transaction status, on-chain activity).
    *
    *  What the phone asks for: it sends its session whenever it holds one, so these are owner's views, each counted.
    *  Home reads the account and the holdings every 30 s while it is on screen and the app active
@@ -454,38 +458,39 @@ export const env = {
    *  quote and build too). When signed-in Home or Earn reads start answering 429 rate_limited, this is the setting to
    *  raise first.
    *
-   *  When it is full, the signed-in reads that would reach the chain answer 429 rate_limited until the UTC minute ends
-   *  (the phone keeps the figures it showed, marks that read failed and reads again on its next poll), while answers
-   *  from what the API kept still answer and requests without a session count against LITE_RATE_LIVE_PUBLIC_GLOBAL
-   *  instead. They are refused the same way when the counter can't answer, migration 20261121000017 not yet applied
-   *  included. 0 refuses every signed-in read that would reach the chain. */
+   *  When it is full, the signed-in reads that would reach the chain answer 429 rate_limited until the UTC minute ends,
+   *  with nothing read there (the phone keeps the figures it showed, marks that read failed and reads again on its next
+   *  poll), while answers given entirely from what the API kept still answer and requests without a session count
+   *  against LITE_RATE_LIVE_PUBLIC_GLOBAL instead. They are refused the same way when the counter can't answer,
+   *  migration 20261121000017 not yet applied included. 0 refuses every signed-in read that would reach the chain. */
   get rateLiveGlobal(): number {
     return intCount("LITE_RATE_LIVE_GLOBAL", 2_400, 2_400);
   },
   /** The same five reads without a session, over every caller (ratelimit.ts `live_public`): a public view of
-   *  GET /v1/holdings or GET /v1/account whose 15 s copy (per address, in each isolate) this isolate doesn't hold, every
-   *  public view of GET /v1/earn/positions where the network has Blend pools, and GET /v1/assets?q=<contract id> as
-   *  above (launchpad/me needs a session). The public views read no launch token's balance live (the indexed ones),
-   *  so a public holdings or account view costs at most Horizon's account read, up to 5 issuers' stellar.toml (kept a
-   *  week) and, per Blend pool, the account's positions (the pool's own copy is kept a minute). A contract search costs
-   *  its 3 simulations and then either one more, the balance() of a token contract for the account ?address= names
-   *  (the phone names its own when it searches without a session), or, for a classic asset's contract or without
-   *  ?address=, one Horizon read: up to 8 RPC calls with ?address=, up to 6 and a Horizon read without. Full, that is
-   *  about 1,200 Horizon reads a minute, or, if every request were a contract search, 4,800 simulations (up to 9,600
-   *  RPC calls) with ?address= and 3,600 (up to 7,200) without.
+   *  GET /v1/holdings or GET /v1/account whose 15 s copy (per address, in each isolate) this isolate doesn't hold,
+   *  every public view of GET /v1/earn/positions where the network has Blend pools, and a GET /v1/assets search that
+   *  reads the chain: every one with ?address= (the account's trustlines), and without it a G…, an exact CODE:G… or a
+   *  contract id as above (launchpad/me needs a session). The public views read no launch token's balance live (the
+   *  indexed ones), so a public holdings or account view costs at most Horizon's account read, up to 5 issuers'
+   *  stellar.toml (kept a week) and, per Blend pool, the account's positions (the pool's own copy is kept a minute). A
+   *  contract search costs its 3 simulations and then either one more, the balance() of a token contract for the
+   *  account ?address= names (a caller that names one; the phone's search sheet names none), or, for a classic asset's
+   *  contract or without ?address=, one Horizon read: up to 8 RPC calls with ?address=, up to 6 and a Horizon read
+   *  without. Full, that is about 1,200 Horizon reads a minute, or, if every request were a contract search, 4,800
+   *  simulations (up to 9,600 RPC calls) with ?address= and 3,600 (up to 7,200) without.
    *
    *  Who reads without a session: a passkey account that holds none (its reads never prompt: the phone asks for the
    *  public view of its own address), a phone signed out that keeps its address, the search sheet (which always asks
-   *  the public view; only a pasted contract id counts), and anyone reading the API directly. Home's 30 s poll misses
-   *  the 15 s copy every time, so such a phone counts like a signed-in one: 4 a minute on Home, 6 on Earn on testnet.
-   *  1,200 a minute on both networks covers about 200 of them keeping Earn open, or 300 keeping Home open: far more
-   *  than an invited beta's phones without a session.
+   *  the public view with no account: only a pasted contract id, G… or CODE:G… counts, never text), and anyone reading
+   *  the API directly. Home's 30 s poll misses the 15 s copy every time, so such a phone counts like a signed-in one: 4
+   *  a minute on Home, 6 on Earn on testnet. 1,200 a minute on both networks covers about 200 of them keeping Earn
+   *  open, or 300 keeping Home open: far more than an invited beta's phones without a session.
    *
-   *  Its own ceiling, apart from the signed-in one, so anonymous traffic can't use up signed-in users' share: when it is
-   *  full, the public reads that would reach the chain answer 429 rate_limited until the UTC minute ends, while
-   *  signed-in requests and public views answered from the 15 s copy, the isolate's copy of a contract's name or the
-   *  index go on answering. Refused the same way when the counter can't answer. 0 refuses every public read that would
-   *  reach the chain. */
+   *  Its own ceiling, apart from the signed-in one, so anonymous traffic can't use up signed-in users' share: when it
+   *  is full, the public reads that would reach the chain answer 429 rate_limited until the UTC minute ends, while
+   *  signed-in requests and public views answered entirely from the 15 s copy, the isolate's copy of a contract's name
+   *  or the index (an asset search with no account) go on answering. Refused the same way when the counter can't
+   *  answer. 0 refuses every public read that would reach the chain. */
   get rateLivePublicGlobal(): number {
     return intCount("LITE_RATE_LIVE_PUBLIC_GLOBAL", 1_200, 1_200);
   },

@@ -5,15 +5,17 @@
 // - The indexer joins a launch to its metadata by the URI it carries on chain, under create's rule: only metadata its
 //   creator wrote for its name and ticker (a launch made on the contract directly may carry anyone's URI). A launch
 //   whose URI is an image its creator uploaded (as an older app created them) has that image and nothing else, and
-//   only once that upload is verified against its ticket (metadataFor).
+//   only once that upload is verified against its ticket, or at once when it has no ticket (uploaded before tickets
+//   were recorded, or its ticket deleted by housekeeping a week after it settled): such an upload is shown without a
+//   check (metadataFor).
 // The image must be one this address uploaded through DyorHQ (media.ts): exactly uploads/<address>/<file>, so a launch
 // never shows someone else's file or one from outside our storage, and what was stored there must fit its upload
 // ticket (media.ts checkUpload: the type and size the ticket allowed, and an image's first bytes). An upload that
 // doesn't is deleted and refused, and a launch whose URI is such a picture, or one never stored before its upload URL
 // expired, isn't its creator's own. Links are https, and only to the sites they name. Names and descriptions hold no
-// control, format or invisible character (a description's line breaks, an emoji's joiners and a variation selector
-// right after a character of the kind it chooses forms of aside), and names are composed (NFC) before their bytes are
-// counted.
+// control, format, default-ignorable, noncharacter or other invisible character (a description's line breaks, an
+// emoji's joiners and a variation selector right after a character of the kind it chooses forms of aside), and names
+// are composed (NFC) before their bytes are counted.
 import type { LaunchMetadataRequest, MetadataUri } from "./contract.ts";
 import { sql } from "./db.ts";
 import { bad } from "./http.ts";
@@ -41,13 +43,23 @@ const enc = new TextEncoder();
  *  - controls (C0 and C1, tab and line breaks included), format characters (bidirectional embeddings, overrides and
  *    isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark, tag characters), lone
  *    surrogates, and the line and paragraph separators;
+ *  - every default-ignorable code point (Unicode's Default_Ignorable_Code_Point: what a renderer draws nothing for
+ *    when it has no glyph of its own), among them the Khmer inherent vowels (U+17B4, U+17B5), the reserved U+2065 and
+ *    U+FFF0–U+FFF8, and plane 14's unassigned U+E0080–U+E00FF and U+E01F0–U+E0FFF;
+ *  - the noncharacters (Noncharacter_Code_Point: U+FDD0–U+FDEF and the last two code points of every plane, U+FFFE and
+ *    U+FFFF up to U+10FFFE and U+10FFFF), which Unicode never assigns. Other unassigned code points pass: the
+ *    runtime's Unicode can be older than the phone's, and a character assigned since (a new emoji the keyboard offers)
+ *    would otherwise be refused as invisible though it draws;
  *  - letters and marks that draw nothing, which trim() leaves in place: the Hangul fillers (U+115F, U+1160, U+3164 and
- *    the halfwidth U+FFA0), the blank braille pattern (U+2800) and the combining grapheme joiner (U+034F), so a name of
- *    fillers alone, or a real name padded with them, is refused;
+ *    the halfwidth U+FFA0), the blank braille pattern (U+2800), the combining grapheme joiner (U+034F) and the Khitan
+ *    small script filler (U+16FE4), so a name of fillers alone, or a real name padded with them, is refused (most of
+ *    them are default-ignorable too; each is named here so the rule doesn't hang on the runtime's Unicode version);
  *  - variation selectors (U+FE00–U+FE0F, U+E0100–U+E01EF, and Mongolian's U+180B–U+180D and U+180F).
  *  A description's line breaks are taken out before the test (hasHidden), and so are a zero-width joiner inside an
- *  emoji sequence (EMOJI_JOINER) and a variation selector right after a character of the kind it varies (SELECTOR). */
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Variation_Selector}\u034f\u115f\u1160\u3164\uffa0\u2800]/u;
+ *  emoji sequence (EMOJI_JOINER) and a variation selector right after a character of the kind it varies (SELECTOR):
+ *  joiners and selectors are default-ignorable, so only the ones kept pass. */
+const HIDDEN =
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Variation_Selector}\p{Default_Ignorable_Code_Point}\p{Noncharacter_Code_Point}\u034f\u115f\u1160\u3164\uffa0\u2800\u{16fe4}]/u;
 
 /** A zero-width joiner that joins two emoji into one, as in the black cat, a technologist with a skin tone or the
  *  rainbow flag: after a pictograph or a skin tone (with an optional emoji-style selector, U+FE0F), and before another
@@ -55,23 +67,30 @@ const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Variation_Selector}\u034f\u115
 const EMOJI_JOINER = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\ufe0f?)\u200d(?=\p{Extended_Pictographic})/u;
 
 /** A variation selector right after a character of the kind it chooses forms of, each range after its own kind:
- *  - U+FE0E and U+FE0F (text and picture style) after an emoji (Unicode's Emoji property: pictographs, and the digits,
- *    # and * a keycap starts with), as in U+2764 U+FE0F, a red heart, or 1 U+FE0F U+20E3, a keycap;
+ *  - U+FE0E and U+FE0F (text and picture style) after an emoji (Unicode's Emoji property), as in U+2764 U+FE0F, a red
+ *    heart; after a digit, # or * (Emoji too, as a keycap's first character) only when the keycap's U+20E3 follows,
+ *    as in 1 U+FE0F U+20E3, so a plain "Coin1" can't carry an invisible one;
  *  - U+E0100–U+E01EF (ideographic variation sequences) after an ideograph, as in U+845B U+E0100;
- *  - U+FE00–U+FE0D after an ideograph (its compatibility forms), a mathematical symbol (U+2229 U+FE00), or a letter of
- *    the scripts Unicode registers such forms for: Myanmar, Phags-pa, Manichaean and Egyptian hieroglyphs;
+ *  - U+FE00–U+FE0D after a character outside ASCII that is an ideograph (its compatibility forms), a mathematical
+ *    symbol (U+2229 U+FE00), or a letter of the scripts Unicode registers such forms for: Myanmar, Phags-pa,
+ *    Manichaean and Egyptian hieroglyphs. Never after an ASCII character: none of + < = > | ~ has a registered form;
  *  - Mongolian's free variation selectors (U+180B–U+180D, U+180F) after a Mongolian character.
  *  Never after a mark, though a script's own marks are of its kind: a selector is a mark, so never a second in a row,
  *  and a Myanmar vowel sign takes none. A selector anywhere else selects nothing and draws nothing, so it is refused:
  *  at the start, after whitespace, a control or format character (HIDDEN refuses those as well) or an invisible letter
- *  (HIDDEN's fillers), and after a character it has no forms of, so a Latin name can't carry one invisible selector
- *  after each letter (U+FE00 after every letter of "USD Coin"). The few other forms registered for single characters
- *  (positioning forms of CJK punctuation, for instance) are refused too: a name never needs them. */
+ *  (HIDDEN's fillers), and after a character outside these kinds, so a Latin name can't carry one invisible selector
+ *  after each letter (U+FE00 after every letter of "USD Coin"), nor an ASCII symbol one ("USD|" U+FE01 "Coin"). Within
+ *  these kinds the rule doesn't check which characters Unicode registers a form for: an ideograph, a math symbol
+ *  outside ASCII or a letter of those scripts may carry one selector of its range whether or not that pair is
+ *  registered, after each such character (U+4E00 U+FE00 U+4E8C U+FE00), and any emoji its text or picture style. The
+ *  few other forms registered for single characters (positioning forms of CJK punctuation, for instance) are refused
+ *  too: a name never needs them. */
 const SELECTOR = new RegExp(
   "(?<!\\p{M})(?:" + [
-    "(?<=\\p{Emoji})[\\ufe0e\\ufe0f]",
+    "(?<=[0-9#*])[\\ufe0e\\ufe0f](?=\\u20e3)",
+    "(?<![0-9#*])(?<=\\p{Emoji})[\\ufe0e\\ufe0f]",
     "(?<=\\p{Ideographic})[\\u{e0100}-\\u{e01ef}]",
-    "(?<=[\\p{Ideographic}\\p{Sm}\\p{Script=Myanmar}\\p{Script=Phags_Pa}\\p{Script=Manichaean}\\p{Script=Egyptian_Hieroglyphs}])[\\ufe00-\\ufe0d]",
+    "(?<![\\u0000-\\u007f])(?<=[\\p{Ideographic}\\p{Sm}\\p{Script=Myanmar}\\p{Script=Phags_Pa}\\p{Script=Manichaean}\\p{Script=Egyptian_Hieroglyphs}])[\\ufe00-\\ufe0d]",
     "(?<=\\p{Script=Mongolian})[\\u180b-\\u180d\\u180f]",
   ].join("|") + ")",
   "u",
@@ -212,15 +231,17 @@ export async function checkLaunchUri(user: string, uri: string, name: string, sy
  *  (writeLaunchMetadata: only a verified one), so it is shown as recorded.
  *  An image URI (a launch made on the contract directly, or by an older app) is checked against its upload ticket
  *  (checkUpload), and its image is shown only once that check has verified it:
- *  - verified, or with no ticket (uploaded before tickets were recorded): the creator's own, with that image;
+ *  - verified, or with no ticket (uploaded before tickets were recorded, or its ticket deleted by housekeeping, below):
+ *    the creator's own, with that image, shown without a check when there is no ticket;
  *  - still waiting for its upload (nothing stored yet, and its upload URL may still store a file): the creator's own,
  *    so the launch stays listed (an unlisting is for good, so only a final answer may cause one), but with no image.
  *    Whatever is stored there later is never shown before it is checked, and the check that verifies it sets it on the
  *    listed launch (media.ts settle), whichever check that is: the media job's every 10 minutes, a later take-up's
  *    (lite-indexer/jobs/watch.ts, every minute where a v1 launchpad is watched), on any network;
  *  - Storage or the ticket can't be read right now: the same, with `imageUnknown` set, since whether the picture is
- *    verified isn't known: a launch recorded now shows none, and the take-up leaves the image a listed launch already
- *    has as it is (a verified picture never disappears for a failed read);
+ *    verified isn't known: a launch recorded now shows none until the media job's next run gives it the picture once
+ *    verified (media.ts repairLaunchImages, on every network), and a launch's event read again and the take-up leave
+ *    the image a listed launch already has as it is (a verified picture never disappears for a failed read);
  *  - rejected, or with nothing stored by the time its upload URL expired: nothing, so the launch isn't listed.
  *  A ticket the hourly housekeeping deleted reads as no ticket (lite-indexer/jobs/housekeeping.ts): it deletes one only
  *  once it is over a week old and settled for good (verified; missing; or rejected with its file deleted once its

@@ -8,8 +8,14 @@
 //   valid and missing for good after; Storage that can't answer, or a body that breaks off, is 502 storage_error and
 //   changes nothing; a settled ticket answers without asking Storage, and no ticket is legacy;
 // - a picture verified, by the media job or any other check, is set as the image of each listed launch whose URI is
-//   that picture, made by its uploader, that shows none yet (one made on the contract directly before it was stored);
-//   never a rejected picture, a video, another creator's launch or an unlisted one;
+//   that picture, made by its uploader, that shows none yet (one made on the contract directly before it was stored),
+//   in the verification's own transaction, so a failure between the two leaves the ticket to check again; never a
+//   rejected picture, a video, another creator's launch or an unlisted one;
+// - the media job, which reads no contract and so runs where no v1 launchpad is watched too, after its checks gives
+//   each listed launch on its creator's own verified picture that shows none yet (one recorded while the check
+//   couldn't be read) that picture, at most REPAIR_BATCH a run, and never a launch on a picture rejected, missing or
+//   still to check, another creator's, an unlisted one or one on metadata; a repair that fails fails the run only
+//   once the deletes owed and the checks are done;
 // - the media job deletes what rejected files are owed, then checks the issued tickets that are due, batch after batch
 //   (never checked first, newest first), counts what it did, puts an upload Storage can't answer for at the back of its
 //   queue so it never blocks the others, counts a file already gone as deleted, starts nothing after its deadline, and
@@ -104,6 +110,9 @@ function reset(): void {
   reserveRefusal = null;
   migrated = true;
   launches.length = 0;
+  launchUpdateFails = false;
+  ticketReadFails = false;
+  repairFails = false;
 }
 
 const SWEEP_DUE =
@@ -127,7 +136,14 @@ function guardOf(q: string): string[] | null {
   return many ? [...many[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1]) : null;
 }
 
-replaceSql(fakeSql((q, p) => {
+/** The next update that sets a verified picture on launches fails, as a statement past its time limit would. */
+let launchUpdateFails = false;
+/** Reading a ticket fails, as a dropped connection would. */
+let ticketReadFails = false;
+/** The media job's repair fails, as a statement past its time limit (or a lock wait cut off) on lite.launches would. */
+let repairFails = false;
+
+const database = fakeSql((q, p) => {
   const now = Date.now();
   if (q.startsWith("select lite.reserve_media_upload(")) {
     reserves.push({ q, p });
@@ -137,7 +153,10 @@ replaceSql(fakeSql((q, p) => {
   if (q === "select to_regprocedure('lite.reserve_media_upload(text,text,text,bigint,int,int,int,bigint,int,bigint)') is not null as present") {
     return [{ present: migrated }];
   }
+  // No metadata is recorded here: a launch's URI is its picture.
+  if (q === "select address, name, symbol, image, description, links from lite.launch_metadata where uri = ?") return [];
   if (q === TICKET) {
+    if (ticketReadFails) throw Object.assign(new Error("connection terminated unexpectedly"), { code: "08006" });
     const t = tickets.get(String(p[1]));
     return t ? [{ content_type: t.content_type, bytes: String(t.bytes), status: t.status, expired: t.created < now - Number(p[0]) * 1000 }] : [];
   }
@@ -177,9 +196,30 @@ replaceSql(fakeSql((q, p) => {
     return [];
   }
   if (q === "update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null") {
+    if (launchUpdateFails) {
+      launchUpdateFails = false;
+      throw Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+    }
     log.push(`${q.replace(/ where .*/, "")} [${p.join(", ")}]`);
     for (const l of launches) if (l.uri === p[1] && l.creator === p[2] && l.listed && l.image_url === null) l.image_url = String(p[0]);
     return [];
+  }
+  if (q.startsWith("update lite.launches l set image_url = l.uri, updated_at = now() from (select d.token from lite.launches d join lite.media_uploads u on u.path = substr(d.uri, ?::int)")) {
+    // The media job's repair, as Postgres answers it: the listed launches with no image whose URI is under the media
+    // base's uploads/, whose ticket (the URI past the base) is its creator's verified image, at most `limit` of them.
+    // backend/tests/sql/launch_images_test.sql runs the same statement on Postgres.
+    if (repairFails) throw Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+    assert(q.endsWith("where d.listed and d.image_url is null and starts_with(d.uri, ?) and starts_with(u.path, 'uploads/' || d.creator || '/') and u.status = 'verified' and u.content_type like 'image/%' limit ?) due where l.token = due.token and l.listed and l.image_url is null returning l.token"), q);
+    const [from, prefix, limit] = [Number(p[0]), String(p[1]), Number(p[2])];
+    const due = launches.filter((l) => {
+      const path = l.uri.slice(from - 1);
+      const t = tickets.get(path);
+      return l.listed && l.image_url === null && l.uri.startsWith(prefix) && path.startsWith(`uploads/${l.creator}/`) && t?.status === "verified" &&
+        t.content_type.startsWith("image/");
+    }).slice(0, limit);
+    for (const l of due) l.image_url = l.uri;
+    log.push(`repair [${due.map((l) => l.token).join(", ")}]`);
+    return due.map((l) => ({ token: l.token }));
   }
   if (q.startsWith("delete from lite.media_uploads where path = ?")) {
     log.push(`delete ticket [${p[0]}]`);
@@ -187,7 +227,21 @@ replaceSql(fakeSql((q, p) => {
     return [];
   }
   throw new Error(`unexpected query: ${q}`);
-}));
+});
+// A transaction, as Postgres runs one: what it wrote to the tickets and launches is undone when it fails.
+(database as unknown as { begin: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> }).begin = async (fn) => {
+  const saved = { tickets: [...tickets].map(([k, t]) => [k, { ...t }] as const), launches: launches.map((l) => ({ ...l })), log: log.length };
+  try {
+    return await fn(database);
+  } catch (err) {
+    tickets.clear();
+    for (const [k, t] of saved.tickets) tickets.set(k, t);
+    launches.splice(0, launches.length, ...saved.launches);
+    log.push("rollback");
+    throw err;
+  }
+};
+replaceSql(database);
 
 /** Each read or delete of an object, and whether it carried a time limit (an AbortSignal). */
 const limited: { method: string; signal: boolean }[] = [];
@@ -293,7 +347,7 @@ Deno.test("a picture verified is set as the image of each listed launch made on 
   objects.set(clip, { type: "video/mp4", bytes: new Uint8Array([0x00, 0x00, 0x00, 0x18, ...text("ftypisom")]) });
   // The media job verifies them, whatever network it runs on (it reads no contract): the picture is set on its
   // uploader's listed launch, and on nothing else.
-  assertEquals(await mediaJob(), { checked: 3, verified: 2, rejected: 1, missing: 0, deleted: 1, errors: 0 });
+  assertEquals(await mediaJob(), { checked: 3, verified: 2, rejected: 1, missing: 0, deleted: 1, errors: 0, shown: 0 });
   const images = () => Object.fromEntries(launches.map((l) => [l.token, l.image_url]));
   assertEquals(images(), { MINE: url(late), STRANGER: null, UNLISTED: null, BAD: null, CLIP: null });
   assertEquals(log.filter((l) => l.startsWith("update lite.launches set image_url = ?")), [
@@ -310,6 +364,103 @@ Deno.test("a picture verified is set as the image of each listed launch made on 
   objects.set(soon, { type: "image/png", bytes: PNG });
   assertEquals(await media.checkUpload(soon), "ok");
   assertEquals(images().SOON, url(soon));
+});
+
+Deno.test("verifying a picture and setting it on its launches are one transaction: when setting it fails, the ticket stays issued and the next check verifies it and sets it", async () => {
+  reset();
+  const p = path("together");
+  const url = `${STORAGE}/storage/v1/object/public/lite-media/${p}`;
+  launches.push({ token: "MINE", uri: url, creator: ME, listed: true, image_url: null });
+  tickets.set(p, ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(p, { type: "image/png", bytes: PNG });
+  launchUpdateFails = true;
+  await assertRejects(() => media.checkUpload(p));
+  assertEquals([tickets.get(p)!.status, launches[0].image_url, log.at(-1)], ["issued", null, "rollback"], "neither written");
+  // Checked again (the media job's next run, say): verified, and the picture set, together.
+  assertEquals(await media.checkUpload(p), "ok");
+  assertEquals([tickets.get(p)!.status, launches[0].image_url], ["verified", url]);
+});
+
+Deno.test("the media job gives a launch recorded while its picture's check couldn't be read that picture once it is verified, on a network without a v1 launchpad, where the take-up never runs; at most REPAIR_BATCH a run, and never a picture rejected, missing or still to check, another creator's launch, an unlisted one or one on metadata", async () => {
+  reset();
+  const { watchContracts } = await import("../../supabase/functions/lite-indexer/jobs/watch.ts");
+  const url = (p: string) => `${STORAGE}/storage/v1/object/public/lite-media/${p}`;
+  const stranger = "GBSTRANGERSTRANGERSTRANGERSTRANGERSTRANGERSTRANGERSTRAN";
+  Deno.env.set("LITE_NETWORK", "mainnet");
+  try {
+    assertEquals(env.network.contracts.launchpad, null);
+    assertEquals(await watchContracts(), { skipped: "no launchpad on this network" }, "the v1 take-up doesn't run here");
+    // Pictures verified before their launches were recorded, so the verification found no launch to set them on, and
+    // each launch was recorded with no image while its check couldn't be read (launch_metadata.ts imageUnknown).
+    const [late, rejected, missing, pending, clip, shown] = [path("late"), path("rejected"), path("missing"), path("pending"), path("clip", "mp4"), path("shown")];
+    tickets.set(late, ticket("image/png", PNG.length, HOUR, { status: "verified", checked: Date.now() - 50 * MINUTE }));
+    // LATE is recorded as the indexer records a launch (launchFacts) while its ticket can't be read: listed, its check
+    // unknown, no image.
+    const { launchFacts } = await import("../../supabase/functions/lite-indexer/handlers/launchpad.ts");
+    ticketReadFails = true;
+    const facts = await launchFacts({ token: "LATE", creator: ME, name: "Late Cat", symbol: "LATE", uri: url(late) }, env.network);
+    ticketReadFails = false;
+    assertEquals([facts.listed, facts.image, facts.imageUnknown], [true, null, true]);
+    tickets.set(rejected, ticket("image/png", 100, HOUR, { status: "rejected", checked: Date.now() - 50 * MINUTE }));
+    tickets.set(missing, ticket("image/png", 100, 3 * HOUR, { status: "missing", checked: Date.now() - 50 * MINUTE }));
+    tickets.set(pending, ticket("image/png", 100, MINUTE));
+    tickets.set(clip, ticket("video/mp4", 100, HOUR, { status: "verified", checked: Date.now() - 50 * MINUTE }));
+    tickets.set(shown, ticket("image/png", PNG.length, HOUR, { status: "verified", checked: Date.now() - 50 * MINUTE }));
+    launches.push(
+      { token: "LATE", uri: url(late), creator: ME, listed: facts.listed, image_url: facts.image },
+      { token: "STRANGER", uri: url(late), creator: stranger, listed: true, image_url: null },
+      { token: "UNLISTED", uri: url(late), creator: ME, listed: false, image_url: null },
+      { token: "REJECTED", uri: url(rejected), creator: ME, listed: true, image_url: null },
+      { token: "MISSING", uri: url(missing), creator: ME, listed: true, image_url: null },
+      { token: "PENDING", uri: url(pending), creator: ME, listed: true, image_url: null },
+      { token: "CLIP", uri: url(clip), creator: ME, listed: true, image_url: null },
+      { token: "META", uri: url(`launches/${ME}/0b5c2a1e-4f7d-4c1a-9e2b-6d8f3a7c5e10.json`), creator: ME, listed: true, image_url: null },
+      { token: "SHOWN", uri: url(shown), creator: ME, listed: true, image_url: url(shown) },
+    );
+    const images = () => Object.fromEntries(launches.map((l) => [l.token, l.image_url]));
+    assertEquals((await mediaJob() as { shown: number }).shown, 1);
+    assertEquals(images(), {
+      LATE: url(late), STRANGER: null, UNLISTED: null, REJECTED: null, MISSING: null, PENDING: null, CLIP: null, META: null, SHOWN: url(shown),
+    });
+    assertEquals(requests().filter((l) => l.includes(late)), [], "the repair asks Storage nothing: the ticket says verified");
+    // The next run finds nothing more to do.
+    assertEquals((await mediaJob() as { shown: number }).shown, 0);
+
+    // At most REPAIR_BATCH a run: the rest the next.
+    reset();
+    for (let i = 0; i <= media.REPAIR_BATCH; i++) {
+      const p = path(`many-${i}`);
+      tickets.set(p, ticket("image/png", PNG.length, HOUR, { status: "verified", checked: Date.now() - 50 * MINUTE }));
+      launches.push({ token: `MANY${i}`, uri: url(p), creator: ME, listed: true, image_url: null });
+    }
+    assertEquals(media.REPAIR_BATCH, 100);
+    assertEquals((await mediaJob() as { shown: number }).shown, 100);
+    assertEquals((await mediaJob() as { shown: number }).shown, 1);
+    assert(launches.every((l) => l.image_url === l.uri));
+  } finally {
+    Deno.env.delete("LITE_NETWORK");
+  }
+});
+
+Deno.test("a media job whose repair fails has still deleted what rejected files were owed and checked the tickets that were due, and the next run repairs", async () => {
+  reset();
+  // A ticket due for its check, a rejected file whose delete is owed, and a launch on a verified picture with no image.
+  const [due, owed, late] = [path("due"), path("owed"), path("late")];
+  const url = (p: string) => `${STORAGE}/storage/v1/object/public/lite-media/${p}`;
+  tickets.set(due, ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(due, { type: "image/png", bytes: PNG });
+  tickets.set(owed, ticket("image/png", 100, 40 * MINUTE, { status: "rejected", checked: Date.now() - 30 * MINUTE }));
+  objects.set(owed, { type: "image/png", bytes: text("<html>") });
+  tickets.set(late, ticket("image/png", PNG.length, HOUR, { status: "verified", checked: Date.now() - 50 * MINUTE }));
+  launches.push({ token: "LATE", uri: url(late), creator: ME, listed: true, image_url: null });
+  repairFails = true;
+  await assertRejects(() => mediaJob(), Error, "statement timeout");
+  assertEquals([tickets.get(due)!.status, objects.has(owed), tickets.get(owed)!.deletedAt !== null], ["verified", false, true], "checked and deleted");
+  assertEquals(launches[0].image_url, null);
+  // The next run: nothing more to check or delete, and the repair goes through.
+  repairFails = false;
+  assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 0, errors: 0, shown: 1 });
+  assertEquals(launches[0].image_url, url(late));
 });
 
 Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch, then deleted through Storage", async () => {
@@ -540,7 +691,7 @@ Deno.test("the media job: deletes what rejected files are owed, checks the issue
   tickets.set(at("too-soon"), ticket("image/png", 100, 30 * MINUTE, { status: "rejected", checked: Date.now() - 2 * MINUTE }));
   objects.set(at("too-soon"), { type: "image/png", bytes: text("<html>") });
 
-  assertEquals(await mediaJob(), { checked: 4, verified: 1, rejected: 1, missing: 2, deleted: 3, errors: 0 });
+  assertEquals(await mediaJob(), { checked: 4, verified: 1, rejected: 1, missing: 2, deleted: 3, errors: 0, shown: 0 });
   const state = (name: string) => tickets.get(at(name))!.status;
   assertEquals(["ok", "oversize", "young-missing", "old-missing", "new", "checked"].map(state), ["verified", "rejected", "issued", "missing", "issued", "issued"]);
   assert(tickets.get(at("young-missing"))!.checked !== null, "checked, and left for its URL to expire");
@@ -551,7 +702,7 @@ Deno.test("the media job: deletes what rejected files are owed, checks the issue
   assertEquals([objects.has(at("reuploaded")), objects.has(at("too-soon"))], [false, true]);
   // The next run finds nothing to do.
   log.length = 0;
-  assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 0, errors: 0 });
+  assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 0, errors: 0, shown: 0 });
   assertEquals(requests(), []);
 });
 
@@ -562,7 +713,7 @@ Deno.test("the media job counts a rejected file that is already gone as deleted,
     // Rejected and deleted while its URL was still valid, nothing uploaded again since, the URL now expired.
     const rejectedAt = Date.now() - 3 * HOUR + 20 * MINUTE;
     tickets.set(path("gone"), ticket("image/png", 100, 3 * HOUR, { status: "rejected", checked: rejectedAt, deletedAt: rejectedAt }));
-    assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 1, errors: 0 }, `400: ${as400}`);
+    assertEquals(await mediaJob(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 1, errors: 0, shown: 0 }, `400: ${as400}`);
     assertEquals(requests(), [`DELETE ${path("gone")}`]);
     assert(tickets.get(path("gone"))!.deletedAt! > Date.now() - MINUTE, "its delete recorded");
     // Done: not asked again.
@@ -617,7 +768,7 @@ Deno.test("the media job never lets uploads Storage can't answer for hold the qu
   }
   tickets.set(path("bad"), ticket("image/png", 1000, HOUR));
   objects.set(path("bad"), { type: "image/png", bytes: PNG, size: 30_000_000 });
-  assertEquals(await mediaJob(), { checked: 1, verified: 0, rejected: 1, missing: 0, deleted: 1, errors: media.SWEEP_BATCH });
+  assertEquals(await mediaJob(), { checked: 1, verified: 0, rejected: 1, missing: 0, deleted: 1, errors: media.SWEEP_BATCH, shown: 0 });
   assertEquals([tickets.get(path("bad"))!.status, objects.has(path("bad"))], ["rejected", false]);
   for (const p of failing) assertEquals([tickets.get(p)!.status, tickets.get(p)!.checked !== null], ["issued", true], p);
   // Ten minutes on they are due again, but behind an upload never checked: that one is asked first.
@@ -625,7 +776,7 @@ Deno.test("the media job never lets uploads Storage can't answer for hold the qu
   tickets.set(path("bad2"), ticket("image/png", 1000, 2 * HOUR));
   objects.set(path("bad2"), { type: "image/png", bytes: text("<!DOCTYPE html>") });
   log.length = 0;
-  assertEquals(await mediaJob(), { checked: 1, verified: 0, rejected: 1, missing: 0, deleted: 1, errors: media.SWEEP_BATCH });
+  assertEquals(await mediaJob(), { checked: 1, verified: 0, rejected: 1, missing: 0, deleted: 1, errors: media.SWEEP_BATCH, shown: 0 });
   assertEquals(requests()[0], `GET ${path("bad2")} bytes=0-63`);
   assertEquals(objects.has(path("bad2")), false);
 });

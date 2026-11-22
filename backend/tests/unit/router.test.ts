@@ -373,10 +373,10 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(unlimited, [], "routes whose method isn't GET with no rate class of their own");
     // No GET has classes of its own: six reads that may reach the RPC or Horizon count against ceilings of their own in
     // their handlers, only for a request that reads the chain (a v2 launch's live state against `state` or
-    // `state_public`: launchpad_v2.test.ts; asset search by contract, holdings, the account, Earn positions and My
-    // Launchpad against `live` or `live_public`: live_reads.test.ts), so guard counts them in their base class alone.
-    // The other GETs that read the chain (portfolio, a launch's page, recipient checks, transaction status, on-chain
-    // activity, the search's other reads) have their base class alone.
+    // `state_public`: launchpad_v2.test.ts; the asset search, holdings, the account, Earn positions and My Launchpad
+    // against `live` or `live_public`: live_reads.test.ts), so guard counts them in their base class alone. The other
+    // GETs that read the chain (portfolio, a launch's page, recipient checks, transaction status, on-chain activity)
+    // have their base class alone.
     assertEquals(Object.keys(ROUTE_RATES).filter((spec) => spec.startsWith("GET ")), []);
     // The base class: public routes count as public, viewer routes without a token as view, everything else (viewer
     // routes with one included) as the session's account.

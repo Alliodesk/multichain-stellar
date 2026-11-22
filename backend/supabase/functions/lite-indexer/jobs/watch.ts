@@ -19,8 +19,10 @@
 //   media base (handlers/launchpad.ts onOwnMedia): a test coin another stack launched against the same contracts; and
 //   every launch whose URI isn't its creator's own metadata for its name and ticker, or picture (launchFacts): one made
 //   on the shared launchpad directly with another launch's URI. A launch unlisted is never listed again. A launch
-//   listed on its creator's own picture shows it only once the picture is verified against its upload ticket: the
-//   check that verifies it sets it (_shared/media.ts settle), and the take-up below also sets it where one is missing.
+//   listed on its creator's own picture shows it only once the picture is verified against its upload ticket (or at
+//   once when the upload has no ticket: from before tickets were recorded, or its ticket deleted by housekeeping a week
+//   after it settled): the check that verifies it sets it (_shared/media.ts settle), the media job's repair sets it on
+//   every network where one is missing (repairLaunchImages), and the take-up below also sets it where one is missing.
 import type { rpc } from "@stellar/stellar-sdk";
 import { sql } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
@@ -280,11 +282,11 @@ export async function takeUp(net: NetworkConfig = env.network): Promise<number> 
   // is: an older app's launch on its creator's own picture stays listed, any other is unlisted. A launch that stays
   // listed shows its picture only once the picture is verified against its upload ticket (_shared/launch_metadata.ts
   // metadataFor). The check that verifies it sets it on the launch (_shared/media.ts settle), whichever check that is,
-  // so a launch gets it on networks without a v1 launchpad too, where this job doesn't run; here it is set as well
-  // where it is still missing (verified before a failed write, say), and taken off a launch recorded with it while its
-  // upload is still to come. A check that can't be read right now changes nothing: a verified picture never disappears
-  // for one failed read. A rejected picture never comes back: its launch is unlisted here, and the rejection itself
-  // took it off the launch (_shared/media.ts rejectUpload).
+  // and the media job's repair sets it on a launch recorded after that check (repairLaunchImages), so a launch gets it
+  // on networks without a v1 launchpad too, where this job doesn't run; here it is set as well where it is still
+  // missing, and taken off a launch recorded with it while its upload is still to come. A check that can't be read
+  // right now changes nothing: a verified picture never disappears for one failed read. A rejected picture never comes
+  // back: its launch is unlisted here, and the rejection itself took it off the launch (_shared/media.ts rejectUpload).
   const unowned = await sql()`
     select token, creator, name, symbol, uri, image_url from lite.launches l
      where listed and not exists (select 1 from lite.launch_metadata m where m.uri = l.uri and m.address = l.creator and m.name = l.name and m.symbol = l.symbol)`;

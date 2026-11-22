@@ -9,12 +9,12 @@
 //   signed-in requests and `state_public` for the rest, counted by its handler and only for the requests that
 //   simulate (up to 11 simulations each, each of which can reach the RPC twice when it holds past 2 s: stellar.ts
 //   hedged): callers behind one shared IP keep the page, and anonymous requests can't use up signed-in users' share.
-//   Five more reads, when they reach the RPC or Horizon for their answer (GET /v1/assets for a contract id, holdings,
-//   account, earn/positions and launchpad/me), share two more such classes, `live` with a session and `live_public`
-//   without one, counted the same way by their handlers (liveCount): once a request, just before its first read that
-//   reaches the chain, and never for an answer given from what the API kept. The other GET routes that read the chain
-//   (portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity, the
-//   asset search's other reads) have no ceiling over every caller: they count in their base class alone.
+//   Five more reads, when they reach the RPC or Horizon for their answer (GET /v1/assets, holdings, account,
+//   earn/positions and launchpad/me), share two more such classes, `live` with a session and `live_public` without
+//   one, counted the same way by their handlers (liveCount): once a request, just before its first read that reaches
+//   the chain, and never for an answer given from what the API kept. The other GET routes that read the chain
+//   (portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity) have
+//   no ceiling over every caller: they count in their base class alone.
 // Over any of them: 429 rate_limited. Every bucket a request counts in goes to the database in one statement: one more
 // short statement per request, after the session check's own read of lite.testers on a session route, on the
 // isolate's pool of 3 connections (db.ts); a launch-state request that simulates, and a read counted against `live` or
@@ -26,7 +26,11 @@
 // as a request is counted: at 0 they refuse the reads that would reach the chain, never an answer from what was kept.
 //
 // The database never sees an IP or an address: each key is HMAC-SHA256 under LITE_JWT_SECRET, in hex ("*" for a
-// class's ceiling), so rotating that secret starts every count again.
+// class's ceiling), so rotating that secret starts the per-IP and per-account counts again (and sponsor.ts's per-IP
+// daily sponsorship count, keyed the same way). The ceilings over every caller, kept under "*", keep counting through
+// the minute, and so do the sponsorship limits counted from lite.sponsorships by kind, address and day (each kind's
+// daily count and fees, each address's attempts and daily limits, the sponsor's daily ceiling): no key of theirs comes
+// from the secret.
 //
 // In front of the database, each isolate keeps the same per-caller limits as token buckets of its own, which turn a
 // flood from one caller away before it reaches Postgres. On a session route one more bucket of its own comes first,
@@ -36,15 +40,15 @@
 //
 // When the counter can't answer (the database is down, or the migration isn't applied), the classes marked failClosed
 // (sign-in, quotes, plan builds, submits, upload tickets, metadata writes, claims, the launch-state requests that
-// simulate, and asset search by contract, holdings, account, Earn positions and My Launchpad when they would reach the
-// chain: every request that spends RPC work, a build, a write or DyorHQ's money) answer 429 rate_limited, and the rest
-// (other reads, answers from what was kept, renewal, sign-out) go through. So migration 20261121000017 is applied
-// before these functions are deployed: without it, signed-in Home and Earn reads, and public ones that miss their
-// copy, answer 429 as sign-in does. A warning names the cause, never an IP or an address, at most once a minute per
-// isolate. A ceiling whose setting can't be read is handled the same way, except that a request with no failClosed
-// class is still counted in its other buckets, only without that ceiling; and a launch's state, whose state or
-// state_public ceiling can't be read, refuses every request on that side, a view answered from what was kept included
-// (refuseIfClosed, above), where a counter that can't answer would let that view through.
+// simulate, and the asset search, holdings, account, Earn positions and My Launchpad when they would reach the chain:
+// every request that spends RPC work, a build, a write or DyorHQ's money) answer 429 rate_limited, and the rest (other
+// reads, answers from what was kept, renewal, sign-out) go through. So migration 20261121000017 is applied before these
+// functions are deployed: without it, signed-in Home and Earn reads, public ones that miss their copy, and asset
+// searches that would read the chain answer 429 as sign-in does. A warning names the cause, never an IP or an address,
+// at most once a minute per isolate. A ceiling whose setting can't be read is handled the same way, except that a
+// request with no failClosed class is still counted in its other buckets, only without that ceiling; and a launch's
+// state, whose state or state_public ceiling can't be read, refuses every request on that side, a view answered from
+// what was kept included (refuseIfClosed, above), where a counter that can't answer would let that view through.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, errorText, ipBucket, redactUrls } from "./http.ts";
@@ -93,7 +97,7 @@ export interface RateLimits {
  *  token, session per account with one), and a per-IP limit of its own would take the page from everyone behind one
  *  shared IP. Either one at 0 closes its side of the route, a view answered from what was kept included
  *  (refuseIfClosed). `live` and `live_public` are the same kind of class for five more reads that may reach the RPC
- *  or Horizon (GET /v1/assets for a contract id, holdings, account, earn/positions, launchpad/me: liveCount), with a
+ *  or Horizon (GET /v1/assets, holdings, account, earn/positions, launchpad/me: liveCount), with a
  *  session and without one: only a ceiling over every caller, counted by the route's handler just before its first
  *  read that reaches the chain, never for an answer given from what was kept, so at 0 or full they refuse only the
  *  requests that would read the chain. `metadata` (POST /v1/launches/metadata, which writes a public JSON object and a
@@ -243,7 +247,7 @@ function warnUnavailable(err: unknown): void {
   warnedAt = now;
   const code = (err as { code?: unknown })?.code;
   const outcome =
-    "sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, asset search by contract, holdings, account, Earn positions and My Launchpad reads that would reach the chain, and launch-state reads that simulate answer 429 rate_limited; other reads, renewal and sign-out go through";
+    "sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, asset search, holdings, account, Earn positions and My Launchpad reads that would reach the chain, and launch-state reads that simulate answer 429 rate_limited; other reads, renewal and sign-out go through";
   if (code === "42883") {
     console.warn(`rate counter missing: lite.take_rates doesn't exist (migration 20261121000017 isn't applied); ${outcome} until it is`);
     return;
@@ -339,15 +343,17 @@ export type LiveCount = () => Promise<void>;
 
 /** The count of a read that reaches the RPC or Horizon for its answer against its ceiling over every caller: `live`
  *  (LITE_RATE_LIVE_GLOBAL) with a session, `live_public` (LITE_RATE_LIVE_PUBLIC_GLOBAL) without one. The five routes
- *  that use it, and only they (the other GETs that read the chain count in their base class alone): GET /v1/assets for
- *  a contract id the registry, the listed launches and the launch index don't answer; GET /v1/holdings and
- *  GET /v1/account (every owner's view, and a public view whose 15 s copy this isolate doesn't hold);
- *  GET /v1/earn/positions where the network has Blend pools; GET /v1/launchpad/me when a coin the user created has no
- *  curve this isolate kept the last 30 s. The route's handler makes one per request and hands it to the read, which
- *  calls it just before its first read that reaches the chain and never for an answer it gives from what it kept (an
- *  isolate's copy, the public 15 s copy, an index read, the registry). However often it is called, the request is
- *  counted once: later calls answer what the first did. Over the ceiling, at 0, or with the counter down: 429
- *  rate_limited, before anything reaches the chain. */
+ *  that use it, and only they (the other GETs that read the chain count in their base class alone): GET /v1/assets
+ *  whenever it reads the chain (the account's trustlines, an issuer's listing, an exact CODE:G…'s supply, an issuer's
+ *  stellar.toml, a contract the registry, the listed launches and the launch index don't answer: routes/assets.ts);
+ *  GET /v1/holdings and GET /v1/account (every owner's view, and a public view whose 15 s copy this isolate doesn't
+ *  hold); GET /v1/earn/positions where the network has Blend pools; GET /v1/launchpad/me when a coin the user created
+ *  has no curve this isolate kept the last 30 s. The route's handler makes one per request and hands it to the reads,
+ *  each of which calls it just before it reaches the chain and never for an answer it gives from what was kept (an
+ *  isolate's copy, the public 15 s copy, an index read, the registry, the asset directory's table). However often it
+ *  is called, the request is counted once: later calls answer what the first did. Over the ceiling, at 0, or with the
+ *  counter down: 429 rate_limited, and the request reads nothing more of the chain: a read that would have counted
+ *  never starts, so a refused request has read nothing of the chain at all. */
 export function liveCount(signedIn: boolean, ip: string): LiveCount {
   let taken: Promise<void> | null = null;
   return () => (taken ??= takeRates(bucketsFor([signedIn ? "live" : "live_public"], { ip })));

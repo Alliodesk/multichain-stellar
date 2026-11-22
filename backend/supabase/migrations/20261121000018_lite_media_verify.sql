@@ -21,6 +21,8 @@
 -- - lite-media's bucket settings are applied again: public, 25 MiB per object, and only the image types tickets are
 --   issued for plus the JSON the API writes (no video while tickets are images only). Migration 03 inserted its
 --   settings only when the bucket didn't exist yet.
+-- - lite.launches gains a partial index over the listed launches with no image, by URI, for setting a verified picture
+--   on the launches made on it.
 --
 -- Order of release: this migration first, then the functions, which read the new columns and call the 10-argument
 -- function (functions from before keep calling the 6-argument one). Every statement can run again:
@@ -49,6 +51,10 @@ create index if not exists media_uploads_bucket_day on lite.media_uploads (day);
 -- delete), then never checked first and the newest of those first, then checked longest ago.
 create index if not exists media_uploads_open on lite.media_uploads (status, checked_at nulls first, created_at desc)
   where status in ('issued', 'rejected');
+-- The listed launches that show no image, by URI: a verified picture is set on the launches made on it by an update
+-- that finds them by URI (_shared/media.ts showVerified), and the media job's repair walks them for those whose picture
+-- is verified, each run on every network (repairLaunchImages), so neither reads every launch.
+create index if not exists launches_without_image on lite.launches (uri) where listed and image_url is null;
 
 -- ------------------------------------------------------------------------------------------------ budgets
 

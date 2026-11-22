@@ -7,9 +7,12 @@
 // - GET /v1/earn/positions: every request where the network has Blend pools, none where it has none;
 // - GET /v1/launchpad/me: a request that reads a created coin's curve (none kept from the last 30 s), never one answered
 //   from the kept curves, nor one from a user who created nothing;
-// - GET /v1/assets?q=<contract id>: the token's own reads when this isolate hasn't kept them, the account's balance of
-//   a token contract, or a classic asset's supply on Horizon; a contract the registry, the listed launches or the
-//   launch index answer counts nothing, and neither does text, nor a kept contract with nothing more to read.
+// - GET /v1/assets: any read of the chain, the first of them counting for all: the account's trustlines on Horizon
+//   (with a session, or a public view's ?address=, an empty q included), an issuer's listing, an exact CODE:G…'s supply
+//   and the names the asset directory looks up, and for a contract id the token's own reads when this isolate hasn't
+//   kept them, the account's balance of a token contract, or a classic asset's supply; text with no account counts
+//   nothing, and neither does a contract the registry, the listed launches or the launch index answer, nor a kept
+//   contract with nothing more to read.
 // A full ceiling, or one at 0, refuses (429 rate_limited) only the counted requests of its own side, with nothing read on
 // the chain; answers from what was kept go on answering. When the counter can't answer, the counted requests are refused
 // too, and the rest go through.
@@ -295,9 +298,8 @@ Deno.test("GET /v1/assets?q=<contract id> counts once, before its first read on 
     assertEquals(await search(publicOne), { status: 200, ids: [publicOne], classes: [["view"], ["live_public"]], chain: own(publicOne) });
     assertEquals(await search(publicOne), { status: 200, ids: [publicOne], classes: [["view"]], chain: [] });
 
-    // With a session: the three reads and the account's balance, counted once against live; once kept, the balance is
-    // still read, and counted, every time. (The account's own trustlines are read on Horizon for every search with a
-    // session, counted or not.)
+    // With a session: the account's trustlines on Horizon, the three reads and the account's balance, counted once
+    // against live; once kept, the trustlines and the balance are still read, and counted, every time.
     const balance = `rpc ${signedInOne} balance`;
     const horizon = `horizon /accounts/${ME}`;
     assertEquals(await search(signedInOne, token), { status: 200, ids: [signedInOne], classes: [["session"], ["live"]], chain: [horizon, balance, ...own(signedInOne)].sort() });
@@ -315,7 +317,43 @@ Deno.test("GET /v1/assets?q=<contract id> counts once, before its first read on 
     assertEquals(await search(INDEXED), { status: 200, ids: [], classes: [["view"]], chain: [] }, "a launch the index holds, not listed");
     assertEquals(await search(XLM_SAC), { status: 200, ids: ["XLM"], classes: [["view"]], chain: [] }, "the registry's");
     assertEquals(await search("CAT"), { status: 200, ids: [], classes: [["view"]], chain: [] }, "text");
-    assertEquals((await search(INDEXED, token)).classes, [["session"]], "the index, with a session");
+    // With a session, the index answers the contract, but the search has read the account's trustlines: counted.
+    assertEquals(await search(INDEXED, token), { status: 200, ids: [], classes: [["session"], ["live"]], chain: [`horizon /accounts/${ME}`] }, "the index, with a session");
+  });
+});
+
+Deno.test("GET /v1/assets counts once for whatever else it reads of the chain, before the first read: the account's trustlines (with a session, or a public view's ?address=, an empty q included), an issuer's listing, an exact CODE:G…'s supply and the names the directory looks up; text with no account counts nothing", async () => {
+  await counted(async (counts) => {
+    // Where each request's count came, among its reads of the chain: before the first, every time.
+    const readsBeforeCount: number[] = [];
+    const take = counts.take.bind(counts);
+    counts.take = (params: unknown[]) => {
+      if ((params[0] as string[]).some((c) => c.startsWith("live"))) readsBeforeCount.push(asked.length);
+      return take(params);
+    };
+    const search = async (query: string, bearer?: string) => {
+      asked = [];
+      const res = await get(`/v1/assets?${query}`, bearer);
+      return { status: res.status, classes: classesOf(counts), chain: chain() };
+    };
+    const someone = SPONSOR.publicKey();
+
+    // A session's account: its trustlines on Horizon, for every search, text and an empty q alike.
+    for (const q of ["CAT", ""]) {
+      assertEquals(await search(`q=${q}`, token), { status: 200, classes: [["session"], ["live"]], chain: [`horizon /accounts/${ME}`] }, `"${q}", signed in`);
+    }
+    // A public view's ?address=: the same read, against live_public.
+    for (const q of ["CAT", ""]) {
+      assertEquals(await search(`q=${q}&address=${someone}`), { status: 200, classes: [["view"], ["live_public"]], chain: [`horizon /accounts/${someone}`] }, `"${q}", ?address=`);
+    }
+    // An issuer: its listing on Horizon.
+    assertEquals(await search(`q=${EURC_ISSUER}`), { status: 200, classes: [["view"], ["live_public"]], chain: ["horizon /assets"] }, "an issuer");
+    // An exact CODE:G…: its supply, then its name looked up in the directory (Horizon's record of it): one count.
+    assertEquals(await search(`q=${EURC}`), { status: 200, classes: [["view"], ["live_public"]], chain: ["horizon /assets", "horizon /assets"] }, "an exact CODE:G…");
+    // Text with no account reads nothing of the chain, and counts nothing beyond its base class.
+    for (const q of ["CAT", ""]) assertEquals(await search(`q=${q}`), { status: 200, classes: [["view"]], chain: [] }, `"${q}", no account`);
+
+    assertEquals(readsBeforeCount, [0, 0, 0, 0, 0, 0], "each count came before its request's first read of the chain");
   });
 });
 
@@ -333,21 +371,31 @@ Deno.test("a live ceiling full or at 0 refuses only the counted requests of its 
       // copies answer, and signed-in requests read and answer.
       Deno.env.set("LITE_RATE_LIVE_PUBLIC_GLOBAL", "0");
       asked = [];
-      for (const path of [`/v1/holdings?address=${SPONSOR.publicKey()}`, `/v1/account?address=${SPONSOR.publicKey()}`, `/v1/earn/positions?address=${OTHER.publicKey()}`, `/v1/assets?q=${fresh}`]) {
+      for (
+        const path of [
+          `/v1/holdings?address=${SPONSOR.publicKey()}`,
+          `/v1/account?address=${SPONSOR.publicKey()}`,
+          `/v1/earn/positions?address=${OTHER.publicKey()}`,
+          `/v1/assets?q=${fresh}`,
+          `/v1/assets?q=CAT&address=${SPONSOR.publicKey()}`,
+          `/v1/assets?q=${EURC_ISSUER}`,
+          `/v1/assets?q=${EURC}`,
+        ]
+      ) {
         assertEquals(await outcome(await get(path)), [429, "rate_limited"], path);
       }
       assertEquals(asked, [], "nothing reached the chain");
-      for (const path of [`/v1/holdings?address=${OTHER.publicKey()}`, `/v1/assets?q=${kept}`]) assertEquals((await get(path)).status, 200, `${path}, kept`);
+      for (const path of [`/v1/holdings?address=${OTHER.publicKey()}`, `/v1/assets?q=${kept}`, "/v1/assets?q=CAT"]) assertEquals((await get(path)).status, 200, `${path}, kept`);
       for (const path of ["/v1/holdings", "/v1/account", "/v1/earn/positions"]) assertEquals((await get(path, token)).status, 200, `${path}, signed in`);
 
       // LITE_RATE_LIVE_GLOBAL=0: the signed-in side alike, My Launchpad's kept curves still answering; public reads read.
       Deno.env.delete("LITE_RATE_LIVE_PUBLIC_GLOBAL");
       Deno.env.set("LITE_RATE_LIVE_GLOBAL", "0");
       asked = [];
-      for (const path of ["/v1/holdings", "/v1/account", "/v1/earn/positions", `/v1/assets?q=${fresh}`]) {
+      for (const path of ["/v1/holdings", "/v1/account", "/v1/earn/positions", `/v1/assets?q=${fresh}`, "/v1/assets?q=CAT"]) {
         assertEquals(await outcome(await get(path, token)), [429, "rate_limited"], `${path}, signed in`);
       }
-      assertEquals(asked, [`horizon /accounts/${ME}`], "nothing but the search's own trustline read reached the chain");
+      assertEquals(asked, [], "nothing reached the chain, the search's trustline read included");
       assertEquals((await get("/v1/launchpad/me", token)).status, 200, "My Launchpad, its curves kept");
       forgetLaunchReads();
       asked = [];
@@ -380,11 +428,14 @@ Deno.test("when the counter can't answer, a read that would reach the chain is r
       assertEquals(await outcome(await get(`/v1/holdings?address=${SPONSOR.publicKey()}`)), [429, "rate_limited"], "public, read anew");
       assertEquals(await outcome(await get("/v1/holdings", token)), [429, "rate_limited"], "signed in");
       assertEquals(await outcome(await get(`/v1/assets?q=${SEP41[5]}`)), [429, "rate_limited"], "a contract to read");
+      assertEquals(await outcome(await get(`/v1/assets?q=${EURC_ISSUER}`)), [429, "rate_limited"], "an issuer to read");
+      assertEquals(await outcome(await get(`/v1/assets?q=CAT`, token)), [429, "rate_limited"], "a session's trustlines to read");
       assertEquals(asked, [], "nothing reached the chain");
+      assertEquals((await get("/v1/assets?q=CAT")).status, 200, "text with no account");
       assertEquals((await get(`/v1/holdings?address=${OTHER.publicKey()}`)).status, 200, "the public copy");
       assertEquals((await get("/v1/launchpad/me", token)).status, 200, "My Launchpad, its curves kept");
     });
     assertEquals(lines.length, 1, lines.join("\n"));
-    assert(lines[0].includes("asset search by contract, holdings, account, Earn positions and My Launchpad reads that would reach the chain"), lines[0]);
+    assert(lines[0].includes("asset search, holdings, account, Earn positions and My Launchpad reads that would reach the chain"), lines[0]);
   });
 });

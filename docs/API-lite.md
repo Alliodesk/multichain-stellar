@@ -70,8 +70,8 @@ optional in Swift.
   writes, 5 activations and 3 faucet taps. On top of those, ceilings over every caller together: sign-in (600 a minute
   on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets and metadata writes (120 each on
   testnet, 60 on mainnet), the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on
-  both networks) and five other reads when they reach the RPC or Horizon (asset search by contract, holdings, the
-  account, Earn positions and My Launchpad: 2,400 a minute signed in and 1,200 not, on both networks), each set by a
+  both networks) and five other reads when they reach the RPC or Horizon (the asset search, holdings, the account, Earn
+  positions and My Launchpad: 2,400 a minute signed in and 1,200 not, on both networks), each set by a
   `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_METADATA_`, `_STATE_`,
   `_STATE_PUBLIC_`, `_LIVE_`, `_LIVE_PUBLIC_`), where 0 closes that class (for a launch's state, that side of the route;
   for the live reads, the requests that would reach the chain). A value of one of them, or of a `LITE_MEDIA_*_PER_DAY`
@@ -88,45 +88,51 @@ optional in Swift.
   never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that is an IP literal,
   else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429 `rate_limited`. When the
   counter can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, the reads of a
-  launch's live state that simulate, and asset search by contract, holdings, the account, Earn positions and My
-  Launchpad when they would reach the chain are refused the same way; everything else (other reads, answers from what
-  the API kept, renewal and sign-out) goes through. The counter is migration 20261121000017's `lite.take_rates`, so that
+  launch's live state that simulate, and the asset search, holdings, the account, Earn positions and My Launchpad when
+  they would reach the chain are refused the same way; everything else (other reads, answers from what the API kept,
+  renewal and sign-out) goes through. The counter is migration 20261121000017's `lite.take_rates`, so that
   migration is applied before these functions are deployed: until it is, the counter can't answer, and besides sign-in
   and the routes above that cost RPC work or money, signed-in Home and Earn reads (holdings, the account, Earn
-  positions) and public reads that miss their copy answer 429 `rate_limited`. The other GETs that read the chain have no
-  ceiling over every caller, count in their base class alone and go through when the counter can't answer: the portfolio
-  (its Earn positions), an owner's launch page (its fresh curve), recipient checks, transaction status, on-chain
-  activity, and the asset search's reads for a G…, an exact `CODE:G…`, the account's trustlines and issuers'
-  `stellar.toml`. Anything that costs DyorHQ money is also limited by its own counts in Postgres (sponsorships, upload
-  budgets).
+  positions), public reads that miss their copy and asset searches that would read the chain answer 429
+  `rate_limited`. The other GETs that read the chain have no ceiling over every caller, count in their base class alone
+  and go through when the counter can't answer: the portfolio (its Earn positions), an owner's launch page (its fresh
+  curve), recipient checks, transaction status and on-chain activity. Anything that costs DyorHQ money is also limited
+  by its own counts in Postgres (sponsorships, upload budgets).
   - **Metadata writes** (`POST /v1/launches/metadata`): each writes a public JSON object (about 3 KB at most) and a
     row, outside the media budgets, so beside each account's 10 a minute they have a ceiling over every caller,
     `LITE_RATE_METADATA_GLOBAL`: 120 a minute on testnet and 60 on mainnet, sized as upload tickets are, since a launch
     writes its metadata once (again only when the user changes it or the write is retried) and takes at most one
     upload ticket beside it. Full, every write gets 429 `rate_limited` until the UTC minute ends; at 0 the route is
     closed.
-  - **Five reads that reach the RPC or Horizon** (asset search by contract, holdings, the account, Earn positions, My
+  - **Five reads that reach the RPC or Horizon** (the asset search, holdings, the account, Earn positions, My
     Launchpad). Each counts once against a ceiling over every caller, `LITE_RATE_LIVE_GLOBAL` with a session and
-    `LITE_RATE_LIVE_PUBLIC_GLOBAL` without one, just before its first read of the chain, and only when it reads the
-    chain: an answer from what the API kept counts nothing beyond its base class. Neither has a per-IP or per-account
-    limit of its own (the base class has them).
+    `LITE_RATE_LIVE_PUBLIC_GLOBAL` without one, just before its first read of the chain (the RPC, Horizon, or an
+    issuer's `stellar.toml`), and only when it reads the chain: a request answered entirely from what the API kept and
+    from its own database counts nothing beyond its base class. Neither has a per-IP or per-account limit of its own
+    (the base class has them).
     - *What counts, and the most a counted request costs.* `GET /v1/holdings`: every owner's view (Horizon's account
       read; per Blend pool the pool read anew and the account's positions; a `balance()` simulation per launch token
       held or traded, up to 500, 50 at once), and a public view only when the instance holds no 15 s copy of that
       address (Horizon's account read and the positions per pool: the public view reads no balance live).
-      `GET /v1/account`: every owner's view (Horizon's account read and up to 50 `balance()` simulations), and a
-      public view only without a 15 s copy (Horizon's read). `GET /v1/earn/positions`: every request where the network
-      has Blend pools (the account's positions per pool; the owner's view reads the pool anew too), none where it has
-      none (mainnet today). `GET /v1/launchpad/me`: a request with a created coin whose curve the instance hasn't read
-      in the last 30 s (one `get_curve` simulation per such coin, up to 200). `GET /v1/assets?q=<C…>` that the
-      registry, the listed launches and the launch index don't answer: the token's `symbol()`, `name()` and
-      `decimals()` unless the instance kept them (3 simulations), then either the `balance()` of a token contract for
-      the account (the session's, or the one a public view's `?address=` names: a fourth simulation) or a classic
-      asset's supply on Horizon (one read). Each simulation can reach the RPC twice (one held past 2 s is sent again),
-      so a counted request's worst case in RPC calls is up to twice its simulations: up to about 1,000 for an owner's
-      holdings of 500 launch tokens, 100 for an account view, 400 for My Launchpad with 200 coins, 8 for a contract
-      search with an account (6 and one Horizon read without); an account holding a few launch tokens costs a
-      handful.
+      `GET /v1/account`: every owner's view (Horizon's account read and up to 50 `balance()` simulations), and a public
+      view only without a 15 s copy (Horizon's read). `GET /v1/earn/positions`: every request where the network has
+      Blend pools (the account's positions per pool; the owner's view reads the pool anew too), none where it has none
+      (mainnet today). `GET /v1/launchpad/me`: a request with a created coin whose curve the instance hasn't read in the
+      last 30 s (one `get_curve` simulation per such coin, up to 200). `GET /v1/assets`: every search that reads the
+      chain in any way. With an account (the session's, or the one a public view's `?address=` names), every search, an
+      empty `q` included: the account's balances and trustlines on Horizon. `q` an issuer's G…: its listing (up to 3
+      pages), and past those its own word of its assets (its account and `stellar.toml`, its first and latest 200
+      operations, and up to 30 assets' supply). An exact `CODE:G…` outside the registry: its supply. A C… that the
+      registry, the listed launches and the launch index don't answer: the token's `symbol()`, `name()` and `decimals()`
+      unless the instance kept them (3 simulations), then either the `balance()` of a token contract for the account (a
+      fourth simulation) or a classic asset's supply on Horizon (one read). And the names of up to 5 classic assets the
+      directory hasn't kept, each a Horizon read and its issuer's `stellar.toml`. Each simulation can reach the RPC
+      twice (one held past 2 s is sent again), so a counted request's worst case in RPC calls is up to twice its
+      simulations: up to about 1,000 for an owner's holdings of 500 launch tokens, 100 for an account view, 400 for My
+      Launchpad with 200 coins, 8 for a contract search with an account (6 and one Horizon read without); an account
+      holding a few launch tokens costs a handful. An issuer search is the most Horizon and `stellar.toml` requests one
+      counted request makes, about 50 at most (3 listing pages, its account, toml and 2 operations pages, 30 supply
+      reads, 5 directory lookups); a text search with an account, one account read and up to 5 lookups.
     - *Why 2,400 signed in.* The phone sends its session whenever it holds one, so these are owner's views, each
       counted. Home reads the account and the holdings every 30 s while it is on screen (4 a minute); Earn reads the
       positions, the holdings and the account every 30 s (6 a minute on testnet, 4 on mainnet); a settled action reads
@@ -140,15 +146,23 @@ optional in Swift.
       RPC calls), about as much as a full `LITE_RATE_STATE_GLOBAL`, more only for accounts that hold or created
       hundreds. It is the setting to raise first when signed-in Home or Earn reads start answering 429.
     - *Why 1,200 without a session.* These are passkey accounts that hold no session (their reads never prompt: the
-      phone asks for the public view of its own address), phones signed out that keep their address, the search
-      sheet (always the public view; only a pasted C… counts) and anyone reading the API directly. Home's 30 s poll
-      misses the 15 s copy, so such a phone counts like a signed-in one; 1,200 covers about 200 of them keeping Earn
-      open or 300 keeping Home open. Full, it runs about 1,200 Horizon reads a minute, or, were every request a
-      contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up to 7,200) without.
-    - *When a ceiling is full* (or at 0, or the counter can't answer): its side's reads that would reach the chain get
-      429 `rate_limited` before anything is read, until the UTC minute ends; the other side, and answers from what the
-      API kept (a public 15 s copy, a contract's name, My Launchpad's curves), go on answering. Size both against the
-      calls above within what the API's RPC and Horizon allow, and raise them as use grows.
+      phone asks for the public view of its own address), phones signed out that keep their address, the search sheet
+      (always the public view with no account: only a pasted C…, G… or `CODE:G…` counts, never text) and anyone reading
+      the API directly. Home's 30 s poll misses the 15 s copy, so such a phone counts like a signed-in one; 1,200 covers
+      about 200 of them keeping Earn open or 300 keeping Home open. Full, it runs about 1,200 Horizon reads a minute,
+      or, were every request a contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up
+      to 7,200) without, or, were every request an issuer search past its first listing page, up to about 60,000 Horizon
+      and `stellar.toml` requests.
+    - *When a ceiling is full* (or at 0, or the counter can't answer): its side's requests that would reach the chain
+      get 429 `rate_limited` until the UTC minute ends, and a refused request reads nothing of the chain: its count
+      comes before its first read there, and every read that would count waits on it (an asset search's own database
+      reads, the launch index and the account's indexed balances, may have run beside it). The other side goes on
+      answering, and so does a request answered entirely from what the API kept: a public 15 s copy of `holdings` or
+      `account`, My Launchpad's curves read in the last 30 s, and an asset search with no account whose `q` is text, or
+      a C… that the registry, the listed launches or the launch index answer, or a token contract whose name the
+      instance kept (a classic asset's contract still reads its supply). An asset search with an account always reads
+      the account's trustlines, so it is refused like any other read of the chain. Size both against the calls above
+      within what the API's RPC and Horizon allow, and raise them as use grows.
   - **A v2 launch's live state** (`GET /v1/launches/:token/state`, contracts v2's page read) counts as a public view
     per IP without a token, or against the account's 120 with one. Its launch-wide reads (the launch, its status and
     curve, the recipient, a takeover, sharing and queued rewards: 7 RPC simulations, 8 for a stuck launch with no
@@ -469,7 +483,7 @@ do.
 
 | Account | Answer |
 |---|---|
-| Missing, `friendbot` (a testnet stack with `LITE_ACTIVATION=friendbot`) | Friendbot funds it (10,000 test XLM): the address's one claim, logged as its faucet row with Friendbot's transaction. Then the setup's `trust` plan for USDC (below). 502 `friendbot_failed` when Friendbot doesn't answer; 504 `friendbot_slow` when the account, or the transaction that funded it, doesn't show in time. |
+| Missing, `friendbot` (a testnet stack with `LITE_ACTIVATION=friendbot`) | Friendbot funds it (10,000 test XLM): the address's one claim, logged as its faucet row with Friendbot's transaction. Then the setup's `trust` plan for USDC (below). 502 `friendbot_failed` when Friendbot refuses or can't be reached; 504 `friendbot_slow` when Friendbot's round (its answer, the account showing on the ledger, Horizon's record of the funding) doesn't end within 30 s. |
 | Missing, `sponsored` (the default on every network) | An `activate` plan: DyorHQ creates the account with 0 XLM and sponsors the USDC trustline (`feePayer: sponsor`, `sponsorReason: setup`). |
 | Exists, USDC not enabled | The rest of the setup, DyorHQ's once: a `trust` plan whose step is the user's `changeTrust` inside the sponsor's sandwich, its own fee 0 for the sponsor's fee-bump (`feePayer: sponsor`, `sponsorReason: setup`, `reserveDelta: 0`). |
 | Exists, USDC enabled | `{status: "active", account}`. |
@@ -480,7 +494,9 @@ do.
 account that already existed (an imported wallet), merged in from a Friendbot-funded temporary account that pays the
 fee (`feePayer: external`). Once per address, ever: 429 `faucet_used` "You already claimed your test XLM." once the
 address has claimed, by this route or by Friendbot's activation. Two claims at once claim once; a merge the network
-refused leaves the claim to make.
+refused leaves the claim to make. A claim holds its address's lock through one Friendbot round, which ends within 30 s
+(504 `friendbot_slow` past it, 502 `friendbot_failed` when Friendbot refuses or can't be reached, nothing claimed
+either way), so a second tap waiting on that lock gets its 429 `faucet_used` rather than a database timeout.
 
 **`GET /v1/recipient/:address?asset=`** *added* → `{kind: "account" | "contract", exists, trusts}`. `trusts` is null
 where it doesn't apply (XLM, a contract). An M… address: 400 `muxed_unsupported`.
@@ -739,19 +755,25 @@ else 400 `bad_media`); `website` is https; `x` is `https://x.com/…` or
 The name and description hold no control, format or invisible character (else 400 `bad_name` for the name, "Name: no
 control or invisible characters.", and 400 `bad_arg` for the description): controls (tab included), bidirectional
 embeddings, overrides and isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark,
-tag characters, lone surrogates, line and paragraph separators; the letters and marks that draw nothing (the Hangul
-fillers U+115F, U+1160, U+3164 and U+FFA0, the blank braille pattern U+2800, the combining grapheme joiner U+034F), so
-a name of fillers alone, or a name padded with them, is refused; and a variation selector anywhere but right after a
-character of the kind it chooses forms of: U+FE0E and U+FE0F after an emoji (the digits, `#` and `*` of a keycap
-included), U+E0100–U+E01EF after an ideograph, U+FE00–U+FE0D after an ideograph, a mathematical symbol or a Myanmar,
-Phags-pa, Manichaean or Egyptian hieroglyph character, and Mongolian's U+180B–U+180D and U+180F after a Mongolian
-character, never after a mark. So one at the start, after whitespace, after another selector, or after a Latin letter
-(`Cat` U+FE0F, or U+FE00 after every letter of a name) is refused. Kept as part of what they belong to: a zero-width
-joiner inside an emoji sequence (a black cat, a technologist with a skin tone, the rainbow flag), and a selector right
-after a character it has forms of (a red heart in its picture style, U+2764 U+FE0F; a keycap, `1` U+FE0F U+20E3; an
-ideograph in a registered form, U+845B U+E0100). The description keeps its line breaks, stored as `\n` whether sent as `\n`, `\r\n`
-or `\r`. The name is composed (Unicode NFC: an `e` and a combining accent become one `é`) before its 32 UTF-8 bytes
-are counted, and is stored and compared composed.
+tag characters, lone surrogates, line and paragraph separators; every default-ignorable code point (the Khmer inherent
+vowels U+17B4 and U+17B5, the reserved U+2065 and U+FFF0–U+FFF8 among them) and the noncharacters (U+FFFF, U+FDD0 and
+the others Unicode never assigns); the letters and marks that draw nothing (the Hangul fillers U+115F, U+1160, U+3164
+and U+FFA0, the blank braille pattern U+2800, the combining grapheme joiner U+034F, the Khitan small script filler
+U+16FE4), so a name of fillers alone, or a name padded with them, is refused; and a variation selector anywhere but
+right after a character of the kind it chooses forms of: U+FE0E and U+FE0F after an emoji (after a digit, `#` or `*`
+only as a keycap, with U+20E3 right after), U+E0100–U+E01EF after an ideograph, U+FE00–U+FE0D after a character outside
+ASCII that is an ideograph, a mathematical symbol or a Myanmar, Phags-pa, Manichaean or Egyptian hieroglyph character,
+and Mongolian's U+180B–U+180D and U+180F after a Mongolian character, never after a mark. So one at the start, after
+whitespace, after another selector, after a Latin letter or any other ASCII character (`Cat` U+FE0F, U+FE00 after every
+letter of a name, `Coin1` U+FE0F with no keycap, `USD|` U+FE01 `Coin`) is refused. Which pairs Unicode registers isn't
+checked: an ideograph, a math symbol outside ASCII or a letter of those scripts may carry one selector of its range
+after each such character, and any emoji either style selector. Any other code point the server's Unicode doesn't assign
+passes, so an emoji newer than it (one the phone's keyboard already offers) isn't refused. Kept as part of what they
+belong to: a zero-width joiner inside an emoji sequence (a black cat, a technologist with a skin tone, the rainbow
+flag), and a selector right after a character it has forms of (a red heart in its picture style, U+2764 U+FE0F; a
+keycap, `1` U+FE0F U+20E3; an ideograph in a registered form, U+845B U+E0100). The description keeps its line breaks,
+stored as `\n` whether sent as `\n`, `\r\n` or `\r`. The name is composed (Unicode NFC: an `e` and a combining accent
+become one `é`) before its 32 UTF-8 bytes are counted, and is stored and compared composed.
 
 **`POST /v1/launches/build`** `{action: create | buy | sell | graduate | claim, token?, quote?, name?, symbol?, uri?,
 creatorFeeBps?, amount?, minOut?}` → `PlanView`. Create: `uri` empty or one this user's metadata call returned, ticker
@@ -821,9 +843,16 @@ shows that picture (`image` on the board and in search) only once the upload is 
 nothing is stored there yet, or Storage can't answer, the launch is listed with no image, so a file uploaded later is
 never on the board before it is checked. The check that verifies the upload sets it as the launch's image at once, on
 every network: the media job's, within about 20 minutes of the upload, or sooner the indexer's own check, each minute
-where it watches a v1 launchpad. A rejected upload never becomes an image, and its launch is no longer listed. While
-Storage can't answer, a launch already showing its verified picture keeps it. A launch on metadata
+where it watches a v1 launchpad. A launch recorded after that check, while the picture's check couldn't be read (Storage
+or its ticket down), gets it from the media job's next run (every 10 minutes, on every network, up to 100 launches a
+run). A rejected upload never becomes an image, and its launch is no longer listed. While Storage can't answer, a launch
+already showing its verified picture keeps it, a launch's event read again included. A launch on metadata
 (`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was.
+
+An upload with no ticket is the exception: one from before tickets were recorded, or one whose ticket the hourly
+housekeeping deleted a week after it settled (below), is shown without a check. A launch made on the contract directly
+with such a URI under its creator's own folder is listed with it as its image at once, whatever was, or wasn't, stored
+there: a rejected or never-stored upload whose ticket is gone included, whose image link then leads nowhere.
 
 A ticket issued more than a week ago is deleted once its check is final (verified, nothing stored by the time its URL
 expired, or rejected with its file deleted after that). The upload then counts as one with no ticket: metadata naming

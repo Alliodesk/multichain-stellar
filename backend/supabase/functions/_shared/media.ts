@@ -17,9 +17,14 @@
 //   ticket's, the size above 0 and at most the ticket's, and the first bytes that kind of file (sniffType: never SVG,
 //   HTML, XML or JSON). A match is verified for good. A launch whose URI is that picture shows it once it is verified,
 //   never before: from its recording when it was verified by then, else from the verification itself, which sets it on
-//   the listed launch (settle). A mismatch is marked rejected, taken off any launch that shows it, deleted through the
-//   Storage API, and never used. Once checked, both budgets count what was stored when that is more than the ticket
-//   declared, and the bucket's counts a verified upload at what was stored.
+//   the listed launch in the same transaction (settle), and in any case from the media job's next run, on every
+//   network, which sets it on each listed launch on a verified picture that still shows none (repairLaunchImages: a
+//   launch recorded while the check couldn't be read, say). An upload with no ticket (from before tickets were
+//   recorded, or whose ticket the hourly housekeeping deleted a week after it settled) is shown without a check. A
+//   mismatch is marked rejected, taken off any launch that shows it, deleted through the Storage API, and never used.
+//   Once checked, both budgets count what was stored when that is more than the ticket declared, and the bucket's
+//   counts a verified upload at what was stored.
+import type postgres from "postgres";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, bad } from "./http.ts";
@@ -352,12 +357,44 @@ async function rejectUpload(path: string, size: number): Promise<boolean> {
 /** A picture just verified, set as the image of each listed launch whose URI is that picture itself, made by the address
  *  that uploaded it (`uploads/<creator>/<file>`), that shows none yet: a launch made on the contract directly before
  *  its picture was stored, which the indexer listed with no image (launch_metadata.ts metadataFor). Whichever check
- *  verifies it (the media job's, the indexer's take-up, a metadata write), and on any network, a v1 launchpad or not.
- *  A launch on metadata never matches (its URI is the metadata's JSON), nor one unlisted. */
-async function showVerified(path: string): Promise<void> {
+ *  verifies it (the media job's, the indexer's take-up, a metadata write), and on any network, a v1 launchpad or not;
+ *  `q` is the verification's own transaction (settle), so the two are written together or not at all. A launch on
+ *  metadata never matches (its URI is the metadata's JSON), nor one unlisted. A launch recorded after this ran, with
+ *  no image (its check couldn't be read then), gets it from the media job's repair (repairLaunchImages). */
+async function showVerified(q: postgres.Sql | postgres.TransactionSql, path: string): Promise<void> {
   const url = publicUrl(path);
   const creator = path.split("/")[1] ?? "";
-  await sql()`update lite.launches set image_url = ${url}, updated_at = now() where uri = ${url} and creator = ${creator} and listed and image_url is null`;
+  await q`update lite.launches set image_url = ${url}, updated_at = now() where uri = ${url} and creator = ${creator} and listed and image_url is null`;
+}
+
+/** Listed launches the media job gives their verified picture per run (repairLaunchImages). */
+export const REPAIR_BATCH = 100;
+
+/** The media job's repair, on every network (a v1 launchpad or not): each listed launch whose URI is its creator's own
+ *  uploaded picture (`<media base>uploads/<creator>/<file>`), whose ticket is a verified image, and that shows no image
+ *  yet, gets that picture as its image. The verification sets it at once (showVerified), but only on a launch already
+ *  recorded then: a launch the indexer recorded afterwards while the picture's check couldn't be read (Storage or the
+ *  ticket down: launch_metadata.ts metadataFor's imageUnknown), or recorded in the moment between its facts being read
+ *  and its row written while another check verified the picture, would otherwise wait for the v1 take-up
+ *  (lite-indexer/jobs/watch.ts), which runs only where a v1 launchpad is watched. At most REPAIR_BATCH launches a run,
+ *  each found by an index (migration 18's launches_without_image, over the listed launches with no image) and its
+ *  ticket by its path (the table's key). Never a launch on metadata, an unlisted one, another creator's launch on the
+ *  picture, or a picture rejected, missing or still to check. Answers how many launches it gave an image. */
+export async function repairLaunchImages(): Promise<number> {
+  const base = mediaBase();
+  if (!base) return 0;
+  const rows = await sql()`
+    update lite.launches l set image_url = l.uri, updated_at = now()
+      from (select d.token
+              from lite.launches d
+              join lite.media_uploads u on u.path = substr(d.uri, ${base.length + 1}::int)
+             where d.listed and d.image_url is null and starts_with(d.uri, ${`${base}uploads/`})
+               and starts_with(u.path, 'uploads/' || d.creator || '/')
+               and u.status = 'verified' and u.content_type like 'image/%'
+             limit ${REPAIR_BATCH}) due
+     where l.token = due.token and l.listed and l.image_url is null
+     returning l.token`;
+  return rows.length;
 }
 
 /** An upload, by its ticket:
@@ -389,8 +426,13 @@ async function settle(path: string): Promise<{ state: UploadState; deleted: bool
     return { state: "pending", deleted: false };
   }
   if (!fitsTicket(stored, ticket)) return { state: "rejected", deleted: await rejectUpload(path, stored.size) };
-  await sql()`update lite.media_uploads set status = 'verified', actual_bytes = ${stored.size}, checked_at = now() where path = ${path} and status = 'issued'`;
-  if (UPLOAD_TYPES[String(ticket.content_type)]?.kind === "image") await showVerified(path);
+  // Verified, and the picture set on the listed launches made on it, in one transaction: a failure between the two
+  // (a dropped connection, a statement past its time limit) leaves the ticket issued, to be checked again, never
+  // verified with its launches still showing nothing.
+  await sql().begin(async (tx) => {
+    await tx`update lite.media_uploads set status = 'verified', actual_bytes = ${stored.size}, checked_at = now() where path = ${path} and status = 'issued'`;
+    if (UPLOAD_TYPES[String(ticket.content_type)]?.kind === "image") await showVerified(tx, path);
+  });
   return { state: "ok", deleted: false };
 }
 

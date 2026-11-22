@@ -28,11 +28,14 @@
 //   … new-testnet-secrets.ts --rotate-jwt
 //     Replaces LITE_JWT_SECRET in that file with a new random one as strong as a new file's (36 random bytes, 48
 //     base64url characters; the API refuses to start on one under 32 characters), the key the API signs access tokens
-//     with and keys its rate counts and sponsorship counts by; every other line stays as it was, and the file stays mode
-//     600. Prints the steps that follow (hosted-deploy.sh secrets, then functions), never the value or any part of it.
-//     Testnet only. Once the functions run with it, every access token signed before is refused and the app renews it
-//     with its refresh token (stored as a hash, not signed with this key), and the rate and daily sponsorship counts
-//     start again from zero, since their keys change with it.
+//     with and keys its per-IP and per-account rate counts and its per-IP daily sponsorship count by; every other line
+//     stays as it was, and the file stays mode 600. Prints the steps that follow (hosted-deploy.sh secrets, then
+//     functions), never the value or any part of it. Testnet only. Once the functions run with it, every access token
+//     signed before is refused and the app renews it with its refresh token (stored as a hash, not signed with this
+//     key), and those counts start again from zero, since their keys change with it. The rest keep counting: the
+//     ceilings over every caller (LITE_RATE_*_GLOBAL, kept under one fixed key) until their minute ends, and the
+//     sponsorship limits counted from lite.sponsorships by kind, address and day (each kind's daily count and fees,
+//     each address's attempts and daily limits, the sponsor's daily ceiling).
 //
 // Each SQL file is applied with `supabase db query --linked --file <file>` and then deleted; the env file goes to
 // Supabase with `supabase secrets set --project-ref <ref> --env-file .secrets/testnet-functions.env`.

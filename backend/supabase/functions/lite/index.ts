@@ -73,11 +73,11 @@ export function isViewer(route: string): boolean {
  *  (its public class alone: it answers 404 off a local stack, and its upload carries a signed token of its own). No
  *  GET route has one: six reads that reach the RPC or Horizon count against ceilings of their own in their handlers,
  *  only when the request reads the chain and before it does, so the requests answered from what the API kept never
- *  fill them: a v2 launch's live state (`state` with a session, `state_public` without one), and asset search by
- *  contract, holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts
- *  liveCount). The other GET routes that read the chain (portfolio's Earn positions, an owner's launch page, recipient
- *  checks, transaction status, on-chain activity, the asset search's other reads) count in their base class alone,
- *  and go through when the counter can't answer (docs/DESIGN-stellar-parity.md §6.18). */
+ *  fill them: a v2 launch's live state (`state` with a session, `state_public` without one), and the asset search,
+ *  holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts liveCount). The
+ *  other GET routes that read the chain (portfolio's Earn positions, an owner's launch page, recipient checks,
+ *  transaction status, on-chain activity) count in their base class alone, and go through when the counter can't
+ *  answer (docs/DESIGN-stellar-parity.md §6.18). */
 export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/auth/challenge": ["auth"],
   "POST /v1/auth/verify": ["auth"],

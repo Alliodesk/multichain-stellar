@@ -1,16 +1,16 @@
 -- Uploads checked against their ticket (migration 20261121000018; docs/DESIGN-stellar-parity.md §6.9, §6.15): the
--- migration applies twice, drops the 8-argument signature an earlier version of it created, and puts lite-media's
--- bucket settings back (only that bucket; on a stand-in storage.buckets, since CI's plain Postgres has none); anon and
--- authenticated can't call the 10-argument lite.reserve_media_upload, lite_api can (by the file's own grants); a
--- ticket's state is one of four and
--- starts 'issued'; the address's budget counts every ticket of its day at what it declared, or stored when that is
--- more, whatever became of it; the bucket-wide limits of tickets and bytes per UTC day hold over every address, record
--- nothing past them, and count each ticket at what it holds or may still hold (a missing one nothing, a verified one
--- its stored bytes, a rejected or issued one the larger of declared and stored); an address holds at most its open cap
--- of tickets whose URL may still store a file, and gets a slot back when one settles or its window passes; the limits
--- are checked open, then address, then bucket; yesterday's tickets don't count toward today's budgets; each refusal
--- names its reason and records nothing; and migration 09's 6-argument signature still answers true or false under the
--- default limits. One transaction, rolled back.
+-- migration applies twice, drops the 8-argument signature an earlier version of it created, puts lite-media's bucket
+-- settings back (only that bucket; on a stand-in storage.buckets, since CI's plain Postgres has none), and indexes the
+-- listed launches with no image by URI; anon and authenticated can't call the 10-argument lite.reserve_media_upload,
+-- lite_api can (by the file's own grants); a ticket's state is one of four and starts 'issued'; the address's budget
+-- counts every ticket of its day at what it declared, or stored when that is more, whatever became of it; the
+-- bucket-wide limits of tickets and bytes per UTC day hold over every address, record nothing past them, and count each
+-- ticket at what it holds or may still hold (a missing one nothing, a verified one its stored bytes, a rejected or
+-- issued one the larger of declared and stored); an address holds at most its open cap of tickets whose URL may still
+-- store a file, and gets a slot back when one settles or its window passes; the limits are checked open, then address,
+-- then bucket; yesterday's tickets don't count toward today's budgets; each refusal names its reason and records
+-- nothing; and migration 09's 6-argument signature still answers true or false under the default limits. One
+-- transaction, rolled back.
 begin;
 
 -- 0. A stand-in storage.buckets (created here, rolled back with the rest) whose lite-media has drifted: private, 50 MiB,
@@ -64,6 +64,10 @@ begin
   end if;
   if to_regclass('lite.media_uploads_bucket_day') is null or to_regclass('lite.media_uploads_open') is null then
     raise exception 'an index is missing';
+  end if;
+  if coalesce(pg_get_indexdef(to_regclass('lite.launches_without_image')), '')
+     not like '%ON lite.launches USING btree (uri) WHERE (listed AND (image_url IS NULL))' then
+    raise exception 'the listed launches with no image have no index by URI: %', pg_get_indexdef(to_regclass('lite.launches_without_image'));
   end if;
   if to_regprocedure('lite.reserve_media_upload(text,text,text,bigint,int,bigint,int,bigint)') is not null then
     raise exception 'the 8-argument lite.reserve_media_upload is still there';
