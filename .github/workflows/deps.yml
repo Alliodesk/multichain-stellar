@@ -1,6 +1,7 @@
 # Dependencies: the workflows pin every action, and the locked packages carry no known vulnerability.
 # - workflows: every `uses:` names a full 40-character commit SHA, with the version it stands for in a comment
-#   (Dependabot moves both together, .github/dependabot.yml), and every workflow's top-level permissions are read-only
+#   (Dependabot moves both together, .github/dependabot.yml); every job's container and service images name a digest
+#   (@sha256:…), since a tag can be moved to other contents; and every workflow's top-level permissions are read-only
 #   (a job that needs more sets its own).
 # - deno: deno audit on backend/supabase/functions/deno.lock, the packages the functions run on. It fails at moderate:
 #   the axios and follow-redirects versions this lock used to carry had moderate advisories as well as high ones.
@@ -53,14 +54,16 @@ jobs:
       # so it is read from the file's line). The top-level permissions must be read-all, {} or a mapping of read and
       # none only; a job that needs more sets its own block, as leak-guard.yml's report job does. Keys are compared
       # without case, and anything the check can't follow (a merge key, an anchor defined twice, steps that aren't a
-      # list) fails.
-      - name: Every action pinned to a commit SHA, every workflow's top-level permissions read-only
+      # list) fails. A job's `container:` (a value, or a mapping's `image:`) and each of its `services:` images must
+      # name a digest (`name:tag@sha256:…`; the tag before it is only for the reader).
+      - name: Every action pinned to a commit SHA, every image to a digest, top-level permissions read-only
         shell: ruby {0}
         run: |
           require "psych"
 
           SHA = /\A[^@\s]+@[0-9a-f]{40}\z/
           DIGEST = %r{\Adocker://[^@\s]+@sha256:[0-9a-f]{64}\z}
+          IMAGE = /\A[^@\s]+@sha256:[0-9a-f]{64}\z/
           COMMENT = /\A[\s,\]}]*#\s*\S/
           Nodes = Psych::Nodes
 
@@ -132,6 +135,25 @@ jobs:
                 job = resolve.(job)
                 next report.(job, "The job #{id} isn't a mapping.") unless job.is_a?(Nodes::Mapping)
                 values.(job, "uses").each { |u| check.(u) }
+                pinned = lambda do |n, what|
+                  next report.(n, "#{what} isn't a single value.") unless n.is_a?(Nodes::Scalar)
+                  report.(n, "#{what} (#{n.value}) isn't pinned to a digest (@sha256:...).") unless IMAGE.match?(n.value)
+                end
+                values.(job, "container").each do |c|
+                  if c.is_a?(Nodes::Mapping)
+                    values.(c, "image").each { |i| pinned.(resolve.(i), "The container image of #{id}") }
+                  else
+                    pinned.(c, "The container of #{id}")
+                  end
+                end
+                values.(job, "services").each do |services|
+                  next report.(services, "The services of #{id} aren't a mapping.") unless services.is_a?(Nodes::Mapping)
+                  pairs.(services).each do |name, service|
+                    service = resolve.(service)
+                    next pinned.(service, "The service #{name} of #{id}") unless service.is_a?(Nodes::Mapping)
+                    values.(service, "image").each { |i| pinned.(resolve.(i), "The image of service #{name} of #{id}") }
+                  end
+                end
                 values.(job, "steps").each do |steps|
                   next report.(steps, "The steps of #{id} aren't a list.") unless steps.is_a?(Nodes::Sequence)
                   steps.children.each do |step|
@@ -145,7 +167,7 @@ jobs:
           end
 
           (puts errors.uniq; exit 1) unless errors.empty?
-          puts "#{files.size} workflows: every action pinned to a commit SHA, top-level permissions read-only."
+          puts "#{files.size} workflows: every action pinned to a commit SHA, every image to a digest, top-level permissions read-only."
 
   deno:
     runs-on: ubuntu-24.04
