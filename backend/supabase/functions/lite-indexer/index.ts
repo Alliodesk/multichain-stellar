@@ -209,7 +209,8 @@ if (import.meta.main) {
   // unknown network, or a STELLAR_RPC_URL that isn't https (plain http only for a testnet RPC on this machine) or, off
   // testnet, carries a user name or password; with a LITE_MIN_BUILD that isn't a whole build number; or with a rate
   // ceiling (LITE_RATE_*_GLOBAL) or a daily media budget (LITE_MEDIA_*_PER_DAY) that isn't a whole number, or, where
-  // Postgres is sent it as an int, is above one.
+  // Postgres is sent it as an int, is above one. No job reads LITE_JWT_SECRET, the API's session key, so it isn't
+  // asked for here.
   checkEnv();
   // Wrapped, so the server's second argument (its connection info) never reaches `run`.
   Deno.serve((req) => handle(req));

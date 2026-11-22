@@ -1,5 +1,5 @@
 // Sessions without gating (docs/DESIGN-stellar-parity.md §5.9, §6.18; §12.5): a new challenge drops the address's
-// spent, expired and stale challenges, but one issued in the last minute still signs in; verify hands out a refresh
+// spent and expired challenges, but every unused one within its 5 minutes still signs in; verify hands out a refresh
 // token that starts a family; a refresh spends it and hands out its successor; presenting a spent token revokes the
 // family, its successor included; unknown, expired and revoked tokens get refresh_invalid and revoke nothing; a revoked
 // tester gets 403 and the family goes; sign-out revokes a family and answers 204 for any token and any body; the access
@@ -136,9 +136,9 @@ class Tables {
     const p = ps as any[];
     if (!this.migrated && q.includes("lite.auth_refresh")) throw new Error('relation "lite.auth_refresh" does not exist');
     switch (q) {
-      case "delete from lite.auth_nonces where address = ? and (used_at is not null or expires_at < now() or created_at < now() - interval '1 minute')":
+      case "delete from lite.auth_nonces where address = ? and (used_at is not null or expires_at < now())":
         for (const [nonce, n] of this.nonces) {
-          if (n.address === p[0] && (n.used || n.expires < now || n.created.getTime() < now.getTime() - 60_000)) this.nonces.delete(nonce);
+          if (n.address === p[0] && (n.used || n.expires < now)) this.nonces.delete(nonce);
         }
         return [];
       case "insert into lite.auth_nonces (nonce, address, message, expires_at) values (?, ?, ?, ?)":
@@ -262,7 +262,7 @@ const fixture = async (name: string) => JSON.parse(await Deno.readTextFile(new U
 
 // ------------------------------------------------------------------------------------------------ challenges
 
-Deno.test("a new challenge drops the address's spent, expired and stale challenges; one issued in the last minute still signs in", async () => {
+Deno.test("a new challenge drops the address's spent and expired challenges; an unused one within its 5 minutes, even minutes old, survives it and still signs in", async () => {
   const db = new Tables();
   const kp = Keypair.random();
   const other = Keypair.random();
@@ -272,23 +272,27 @@ Deno.test("a new challenge drops the address's spent, expired and stale challeng
     return await auth.verifyChallenge({ address: kp.publicKey(), nonce: ch.nonce, signature });
   };
   const ago = (ms: number) => new Date(Date.now() - ms);
-  // Two challenges back to back: the second leaves the first, issued within the minute, and the first still signs in.
+  // Two challenges back to back: the second leaves the first, and the first still signs in.
   const spent = await auth.createChallenge(kp.publicKey());
-  const stale = await auth.createChallenge(kp.publicKey());
+  const slow = await auth.createChallenge(kp.publicKey());
   assertEquals(db.nonces.size, 2);
   assertEquals((await verify(spent)).tester.address, kp.publicKey());
-  // Unused and issued two minutes ago, still before its expiry: it would still sign in, until a new challenge drops it.
-  db.nonces.get(stale.nonce)!.created = ago(2 * 60_000);
+  // A sign-in under way for two minutes (a slow passkey or wallet prompt), still within its 5 minutes.
+  db.nonces.get(slow.nonce)!.created = ago(2 * 60_000);
   // Issued half a minute ago and expired since.
   const expired = await auth.createChallenge(kp.publicKey());
   Object.assign(db.nonces.get(expired.nonce)!, { created: ago(30_000), expires: ago(1_000) });
-  // Another address's challenge, unused and two minutes old: someone else's sign-in is never touched.
+  // Another address's challenge, used: someone else's challenges are never touched.
   const theirs = await auth.createChallenge(other.publicKey());
-  db.nonces.get(theirs.nonce)!.created = ago(2 * 60_000);
+  db.nonces.get(theirs.nonce)!.used = true;
 
+  // Anyone may ask for a challenge for this public address: it drops the spent and the expired one, never the one
+  // still under way, which then signs in.
   const fresh = await auth.createChallenge(kp.publicKey());
-  assertEquals([...db.nonces.keys()].sort(), [fresh.nonce, theirs.nonce].sort());
-  assertEquals(await refusal(() => verify(stale)), [401, "unauthorized"]);
+  assertEquals([...db.nonces.keys()].sort(), [slow.nonce, theirs.nonce, fresh.nonce].sort());
+  assertEquals(await refusal(() => verify(spent)), [401, "unauthorized"]);
+  assertEquals(await refusal(() => verify(expired)), [401, "unauthorized"]);
+  assertEquals((await verify(slow)).tester.address, kp.publicKey());
   assertEquals((await verify(fresh)).tester.address, kp.publicKey());
 });
 

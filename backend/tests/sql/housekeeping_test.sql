@@ -34,8 +34,9 @@ begin
   raise notice 'ok: used and expired challenges go, in batches of 1000';
 end $$;
 
--- 2. A new challenge's cleanup for one address: its spent, expired and stale (unused, issued over a minute ago)
---    challenges go; one issued within the last minute stays, and so does another address's stale one.
+-- 2. A new challenge's cleanup for one address: its spent and expired challenges go; every unused one within its 5
+--    minutes stays, one issued four minutes ago included (a slow sign-in still under way), and so do another address's
+--    spent and expired ones.
 do $$
 declare
   addr constant text := 'G' || repeat('X', 55);
@@ -44,18 +45,20 @@ begin
   execute 'set local role lite_api';
   insert into lite.auth_nonces (nonce, address, message, expires_at, created_at, used_at) values
     ('x-spent', addr, 'm', now() + interval '4 minutes', now() - interval '10 seconds', now()),
-    ('x-expired', addr, 'm', now() - interval '1 second', now() - interval '30 seconds', null),
-    ('x-stale', addr, 'm', now() + interval '3 minutes', now() - interval '2 minutes', null),
+    ('x-expired', addr, 'm', now() - interval '1 second', now() - interval '5 minutes 1 second', null),
+    ('x-slow', addr, 'm', now() + interval '1 minute', now() - interval '4 minutes', null),
     ('x-recent', addr, 'm', now() + interval '4 minutes', now() - interval '10 seconds', null),
-    ('y-stale', other, 'm', now() + interval '3 minutes', now() - interval '2 minutes', null);
+    ('y-spent', other, 'm', now() + interval '3 minutes', now() - interval '2 minutes', now()),
+    ('y-expired', other, 'm', now() - interval '1 second', now() - interval '5 minutes 1 second', null);
   delete from lite.auth_nonces
-   where address = addr and (used_at is not null or expires_at < now() or created_at < now() - interval '1 minute');
-  if (select array_agg(nonce order by nonce) from lite.auth_nonces where address in (addr, other)) is distinct from array['x-recent', 'y-stale'] then
-    raise exception 'after the cleanup the challenges left are %, expected {x-recent,y-stale}',
+   where address = addr and (used_at is not null or expires_at < now());
+  if (select array_agg(nonce order by nonce) from lite.auth_nonces where address in (addr, other))
+       is distinct from array['x-recent', 'x-slow', 'y-expired', 'y-spent'] then
+    raise exception 'after the cleanup the challenges left are %, expected {x-recent,x-slow,y-expired,y-spent}',
       (select array_agg(nonce order by nonce) from lite.auth_nonces where address in (addr, other));
   end if;
   execute 'reset role';
-  raise notice 'ok: a new challenge drops the address''s spent, expired and stale ones only';
+  raise notice 'ok: a new challenge drops the address''s spent and expired ones only';
 end $$;
 
 -- 3. Swap quotes: one that expired two hours ago goes; one that expired half an hour ago, and a live one, stay.

@@ -18,6 +18,9 @@
 -- challenges by address, plans and swap quotes by expiry, and transactions by plan, which a deleted plan's `on delete
 -- set null` looks up.
 --
+-- lite_api's sessions get a statement timeout and an idle-in-transaction timeout (the last section says why each is
+-- what it is); backend/tests/sql/lite_api_timeouts_test.sql checks them.
+--
 -- The functions deployed before this migration delete only from tables that keep DELETE, and truncate only the two
 -- reset lists, so it can be applied before the functions that ship with it. Every statement can run again, but running
 -- it again after a later migration that grants lite_api DELETE or TRUNCATE on a table outside these lists takes that
@@ -130,3 +133,44 @@ create index if not exists swap_quotes_expiry on lite.swap_quotes (expires_at);
 -- A plan is deleted only when none of its transactions is pending, and deleting it sets plan_id null on the rest: both
 -- look transactions up by plan. A transaction without a plan is left out: nothing looks it up by plan.
 create index if not exists tx_log_plan on lite.tx_log (plan_id) where plan_id is not null;
+
+-- ------------------------------------------------------------------------------------------------ timeouts
+
+-- lite_api's statements have a time limit, so a slow or abusive statement can't hold one of the pool's connections
+-- without end. These are the role's own settings, which a session takes when it logs in as lite_api: the pooler opens
+-- its server connections for lite_api as lite_api (LITE_DB_URL names that role), so each of them, and every statement
+-- the functions send through it, has them. A server connection the pooler opened before this migration keeps the old
+-- defaults until the pooler replaces it. A session could still change them (SET), and nothing in the functions does;
+-- SET ROLE lite_api (as the SQL tests use) doesn't take them, only a login does.
+--
+-- statement_timeout, 60 s. Every statement the functions send is an indexed lookup, a write of a few rows, one batch of
+-- at most 1000 deletes (the hourly housekeeping), or a read an API request answers, and each takes milliseconds at
+-- today's sizes. The longest legitimate ones wait rather than work:
+-- - a testnet faucet tap or Friendbot activation waits on its address's advisory lock while another request for the
+--   same address holds it through Friendbot's round (_shared/account.ts: Friendbot's answer, then up to 20 one-second
+--   checks that the account exists and up to 6 reads of Horizon's record of the funding), half a minute or so when
+--   testnet is slow;
+-- - the indexer's truncate after a testnet reset or a new deployment (lite-indexer/jobs/reset.ts) waits for the reads
+--   in flight on those tables, each a fraction of a second.
+-- The functions' own limits are of the same order: the indexer starts no job after 45 s and the cron call gives up
+-- after 55 s (lite-indexer/index.ts), and the gateway answers an API request that has sent nothing for 150 s with 504.
+-- So 60 s: twice the slow Friendbot round, longer than the indexer's whole budget, well inside the gateway's limit. A
+-- statement past it fails with 57014 (query_canceled): its request answers 500 and its transaction rolls back; a job
+-- records the error and its next run tries again.
+--
+-- idle_in_transaction_session_timeout, 150 s. A faucet tap and a Friendbot activation keep a transaction (and their
+-- address's lock) open while Friendbot answers, and Friendbot's request has no time limit of its own. An instance that
+-- hangs there, or stops mid-transaction, would otherwise keep that transaction, its locks and the server connection
+-- until the pooler noticed. 150 s is the gateway's limit, so no request is still waiting on a transaction idle that
+-- long. When it fires, Postgres ends that session: the transaction rolls back and the pooler opens another connection.
+--
+-- Each runs again unchanged. Setting a role's defaults takes CREATEROLE with ADMIN OPTION on lite_api, or a superuser;
+-- a role without them changes nothing, and a warning names it and says who can.
+do $$
+begin
+  alter role lite_api set statement_timeout = '60s';
+  alter role lite_api set idle_in_transaction_session_timeout = '150s';
+exception when insufficient_privilege then
+  raise warning 'lite_api''s statement_timeout and idle_in_transaction_session_timeout are unchanged: % may not set them; '
+                'only a role with CREATEROLE and ADMIN OPTION on lite_api, or a superuser, can', current_user;
+end $$;

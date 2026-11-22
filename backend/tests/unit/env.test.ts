@@ -217,7 +217,7 @@ Deno.test("LITE_MIN_BUILD: a whole build number, 1 when unset; anything else ref
   }
 });
 
-Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turns TLS off for a database off this machine, an unknown network, an unsafe STELLAR_RPC_URL, or a LITE_MIN_BUILD that isn't a whole build number", async () => {
+Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turns TLS off for a database off this machine, an unknown network, an unsafe STELLAR_RPC_URL, or a LITE_MIN_BUILD that isn't a whole build number; the API checks its session key too", async () => {
   withEnv({ LITE_DB_URL: "postgresql://lite_api@127.0.0.1:55096/lite" }, () => checkEnv());
   withEnv({ LITE_DB_URL: HOSTED_DB }, () => checkEnv());
   withEnv({ LITE_DB_URL: HOSTED_DB, LITE_MIN_BUILD: "34" }, () => checkEnv());
@@ -249,13 +249,39 @@ Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turn
     assert(!e.message.includes("PW0123456789"));
   });
   withEnv({ LITE_DB_URL: "mysql://x@db.example/x" }, () => assertThrows(() => checkEnv(), Error, "LITE_DB_URL is not a postgres URL"));
-  // Both functions check them before serving: their startup block calls checkEnv() ahead of Deno.serve.
-  for (const entry of ["lite/index.ts", "lite-indexer/index.ts"]) {
+  // Both functions check them before serving: their startup block calls checkEnv ahead of Deno.serve, the API's with
+  // the session key too (it signs sessions; the indexer reads no session key).
+  for (const [entry, call] of [["lite/index.ts", "checkEnv({ sessions: true });"], ["lite-indexer/index.ts", "checkEnv();"]]) {
     const text = await Deno.readTextFile(new URL(`../../supabase/functions/${entry}`, import.meta.url));
     const start = text.slice(text.indexOf("if (import.meta.main) {"));
     assert(start.length < text.length, `${entry} has a startup block`);
-    const checked = start.indexOf("checkEnv();");
-    assert(checked > 0 && checked < start.indexOf("Deno.serve("), `${entry} calls checkEnv() before it serves`);
+    const checked = start.indexOf(call);
+    assert(checked > 0 && checked < start.indexOf("Deno.serve("), `${entry} calls ${call} before it serves`);
+  }
+});
+
+Deno.test("the API refuses to start on a missing LITE_JWT_SECRET or one under 32 characters, naming the variable but neither its value nor its length; the indexer, which reads no session key, starts without one", () => {
+  // Made up here, never a real key; compared with ===, never printed.
+  const long = "k".repeat(31) + "Z" + "q".repeat(16);
+  for (const secret of [long, "s".repeat(32)]) {
+    withEnv({ LITE_JWT_SECRET: secret, LITE_DB_URL: HOSTED_DB }, () => {
+      checkEnv({ sessions: true });
+      assert(env.jwtSecret === secret, "taken as set");
+    });
+  }
+  for (const secret of [undefined, "", "short-secret", "s".repeat(31)]) {
+    withEnv({ LITE_JWT_SECRET: secret, LITE_DB_URL: HOSTED_DB }, () => {
+      const e = assertThrows(() => checkEnv({ sessions: true }), Error, "LITE_JWT_SECRET", `${secret?.length ?? "unset"}: refused`);
+      // One of two fixed texts: the variable and the rule, never the value or its length.
+      assert(
+        e.message === "LITE_JWT_SECRET is not set" || e.message === "LITE_JWT_SECRET must be at least 32 characters",
+        "the refusal quotes neither the value nor its length",
+      );
+      // Every reader of the key refuses it the same way, not only the start.
+      assertThrows(() => env.jwtSecret, Error, "LITE_JWT_SECRET");
+      // The indexer checks only its own settings.
+      checkEnv();
+    });
   }
 });
 

@@ -151,6 +151,9 @@ function lifetime(name: string, fallback: number, min: number): number {
   return n;
 }
 
+/** The shortest LITE_JWT_SECRET taken (env.jwtSecret). */
+export const JWT_SECRET_MIN = 32;
+
 /** Lazy, so importing a module never needs secrets that its code path doesn't use (tests, scripts). */
 export const env = {
   /** LITE_NETWORK (default testnet; any other name throws), with LITE_DEPLOYMENT's contracts, LITE_ACTIVATION and
@@ -193,8 +196,15 @@ export const env = {
     if (this.network.name === "mainnet") return true;
     return read("LITE_STARTER_SWAP") === "1";
   },
+  /** The key the API signs access tokens (auth.ts) and local upload tokens (localmedia.ts) with, and keys its rate counts
+   *  (ratelimit.ts) and daily sponsorship counts (sponsor.ts) by: at least 32 characters, so that none of those is
+   *  signed or keyed with a short one. Missing or shorter throws, naming the variable but never its value or its length,
+   *  so the API refuses to start (checkEnv). backend/scripts/new-testnet-secrets.ts writes and rotates (--rotate-jwt)
+   *  one of 48 characters. */
   get jwtSecret(): string {
-    return required("LITE_JWT_SECRET");
+    const secret = required("LITE_JWT_SECRET");
+    if (secret.length < JWT_SECRET_MIN) throw new Error(`LITE_JWT_SECRET must be at least ${JWT_SECRET_MIN} characters`);
+    return secret;
   },
   /** The access token's lifetime: an hour (§5.9). LITE_JWT_TTL_S shortens it on testnet, for QA of renewal
    *  (local-stack.sh --short-sessions): at least 60 s. */
@@ -522,10 +532,12 @@ export const env = {
 };
 
 /** The settings the functions check before serving (lite and lite-indexer, when run): a missing, unsafe or malformed
- *  one throws here, naming the variable, so the function refuses to start instead of failing request by request. The
- *  database URL: the lite_api role's, a postgres URL, over TLS off this machine (env.dbUrl); the network and its RPC: a
- *  known LITE_NETWORK and deployment, and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this
- *  machine, with no user name or password off testnet (env.network); the minimum app build, a whole number
+ *  one throws here, naming the variable, so the function refuses to start instead of failing request by request. With
+ *  `sessions` (the API, lite/index.ts; the indexer reads no session key): LITE_JWT_SECRET, set and at least 32
+ *  characters (env.jwtSecret), named but never its value or length. For both: the database URL: the lite_api role's, a
+ *  postgres URL, over TLS off this machine (env.dbUrl); the network and its RPC: a known LITE_NETWORK and deployment,
+ *  and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this machine, with no user name or password
+ *  off testnet (env.network); the minimum app build, a whole number
  *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
  *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _METADATA_GLOBAL, _STATE_GLOBAL,
  *  _STATE_PUBLIC_GLOBAL, _LIVE_GLOBAL and _LIVE_PUBLIC_GLOBAL), read when a request is counted, and lite-media's daily
@@ -535,7 +547,8 @@ export const env = {
  *  fail. A rate ceiling that still can't be read when a request is counted (one changed after start) is handled there,
  *  as a counter that can't answer is (ratelimit.ts takeRates); the state ceilings are also read at the start of their
  *  route's handler (ratelimit.ts refuseIfClosed), where one that can't be read, or 0, closes its side of the route. */
-export function checkEnv(): void {
+export function checkEnv(opts: { sessions?: boolean } = {}): void {
+  if (opts.sessions) env.jwtSecret;
   env.dbUrl;
   env.network;
   env.minBuild;

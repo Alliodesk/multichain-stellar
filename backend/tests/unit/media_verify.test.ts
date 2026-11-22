@@ -7,6 +7,9 @@
 //   through the Storage API, and stays rejected when that delete fails; nothing stored is pending while its URL is
 //   valid and missing for good after; Storage that can't answer, or a body that breaks off, is 502 storage_error and
 //   changes nothing; a settled ticket answers without asking Storage, and no ticket is legacy;
+// - a picture verified, by the media job or any other check, is set as the image of each listed launch whose URI is
+//   that picture, made by its uploader, that shows none yet (one made on the contract directly before it was stored);
+//   never a rejected picture, a video, another creator's launch or an unlisted one;
 // - the media job deletes what rejected files are owed, then checks the issued tickets that are due, batch after batch
 //   (never checked first, newest first), counts what it did, puts an upload Storage can't answer for at the back of its
 //   queue so it never blocks the others, counts a file already gone as deleted, starts nothing after its deadline, and
@@ -75,6 +78,15 @@ let reserveRefusal: string | null = null;
 const reserves: { q: string; p: unknown[] }[] = [];
 /** Whether migration 18's function exists. */
 let migrated = true;
+/** lite.launches in memory: the launches whose URI is an upload, as the indexer recorded them. */
+interface Launch {
+  token: string;
+  uri: string;
+  creator: string;
+  listed: boolean;
+  image_url: string | null;
+}
+const launches: Launch[] = [];
 
 function ticket(content_type: string, size: number, ageMs: number, extra: Partial<Ticket> = {}): Ticket {
   return { content_type, bytes: size, status: "issued", created: Date.now() - ageMs, checked: null, deletedAt: null, actual_bytes: null, ...extra };
@@ -91,6 +103,7 @@ function reset(): void {
   notFoundAs400 = false;
   reserveRefusal = null;
   migrated = true;
+  launches.length = 0;
 }
 
 const SWEEP_DUE =
@@ -160,6 +173,12 @@ replaceSql(fakeSql((q, p) => {
   }
   if (q.startsWith("update lite.launch_metadata set image = null where image = ?") || q.startsWith("update lite.launches set image_url = null where image_url = ?")) {
     log.push(`${q.split(" set ")[0]} [${p.join(", ")}]`);
+    if (q.startsWith("update lite.launches")) for (const l of launches) if (l.image_url === p[0]) l.image_url = null;
+    return [];
+  }
+  if (q === "update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null") {
+    log.push(`${q.replace(/ where .*/, "")} [${p.join(", ")}]`);
+    for (const l of launches) if (l.uri === p[1] && l.creator === p[2] && l.listed && l.image_url === null) l.image_url = String(p[0]);
     return [];
   }
   if (q.startsWith("delete from lite.media_uploads where path = ?")) {
@@ -236,15 +255,61 @@ Deno.test("an upload that fits its ticket is verified with its stored size, aske
   tickets.set(path("a", "jpg"), ticket("image/jpeg", 1000, 20 * MINUTE));
   objects.set(path("a", "jpg"), { type: "image/jpeg", bytes: JPEG, size: 900 });
   assertEquals(await media.checkUpload(path("a", "jpg")), "ok");
+  const url = `${STORAGE}/storage/v1/object/public/lite-media/${path("a", "jpg")}`;
   assertEquals(log, [
     `GET ${path("a", "jpg")} bytes=0-63`,
     `update lite.media_uploads set status = 'verified', actual_bytes = ?, checked_at = now() [900, ${path("a", "jpg")}]`,
+    // Then set on any listed launch made on it that shows none yet (the next test).
+    `update lite.launches set image_url = ?, updated_at = now() [${url}, ${url}, ${ME}]`,
   ]);
   assertEquals([tickets.get(path("a", "jpg"))!.status, tickets.get(path("a", "jpg"))!.actual_bytes], ["verified", 900]);
   // A content type with parameters or in capitals is the same type.
   tickets.set(path("b"), ticket("image/png", PNG.length, 20 * MINUTE));
   objects.set(path("b"), { type: "Image/PNG; charset=binary", bytes: PNG });
   assertEquals(await media.checkUpload(path("b")), "ok");
+});
+
+Deno.test("a picture verified is set as the image of each listed launch made on it by its uploader that shows none yet, whichever check verifies it; never a rejected picture, a video, another creator's launch or an unlisted one", async () => {
+  reset();
+  const url = (p: string) => `${STORAGE}/storage/v1/object/public/lite-media/${p}`;
+  const stranger = "GBSTRANGERSTRANGERSTRANGERSTRANGERSTRANGERSTRANGERSTRAN";
+  const [late, bad, clip] = [path("late"), path("bad"), path("clip", "mp4")];
+  // Launches made on the contract directly with an upload as their URI before anything was stored there: the indexer
+  // listed its creator's with no image (launch_metadata.ts metadataFor). Someone else's launch on the same picture, and
+  // an unlisted one, are there too, as is a launch already showing its picture.
+  launches.push(
+    { token: "MINE", uri: url(late), creator: ME, listed: true, image_url: null },
+    { token: "STRANGER", uri: url(late), creator: stranger, listed: true, image_url: null },
+    { token: "UNLISTED", uri: url(late), creator: ME, listed: false, image_url: null },
+    { token: "BAD", uri: url(bad), creator: ME, listed: true, image_url: null },
+    { token: "CLIP", uri: url(clip), creator: ME, listed: true, image_url: null },
+  );
+  // Then the files land: a picture that fits its ticket, a page sent as a PNG, and a video.
+  tickets.set(late, ticket("image/png", PNG.length, 20 * MINUTE));
+  objects.set(late, { type: "image/png", bytes: PNG });
+  tickets.set(bad, ticket("image/png", 1000, 21 * MINUTE));
+  objects.set(bad, { type: "image/png", bytes: text("<!DOCTYPE html><p>Not a picture.</p>") });
+  tickets.set(clip, ticket("video/mp4", 1000, 22 * MINUTE));
+  objects.set(clip, { type: "video/mp4", bytes: new Uint8Array([0x00, 0x00, 0x00, 0x18, ...text("ftypisom")]) });
+  // The media job verifies them, whatever network it runs on (it reads no contract): the picture is set on its
+  // uploader's listed launch, and on nothing else.
+  assertEquals(await mediaJob(), { checked: 3, verified: 2, rejected: 1, missing: 0, deleted: 1, errors: 0 });
+  const images = () => Object.fromEntries(launches.map((l) => [l.token, l.image_url]));
+  assertEquals(images(), { MINE: url(late), STRANGER: null, UNLISTED: null, BAD: null, CLIP: null });
+  assertEquals(log.filter((l) => l.startsWith("update lite.launches set image_url = ?")), [
+    `update lite.launches set image_url = ?, updated_at = now() [${url(late)}, ${url(late)}, ${ME}]`,
+  ]);
+  // A later check of a verified picture writes nothing, and an image set stays.
+  log.length = 0;
+  assertEquals(await media.checkUpload(late), "ok");
+  assertEquals([log, images().MINE], [[], url(late)]);
+  // The same from any other check that verifies a picture (a take-up's, a metadata write's: checkUpload).
+  const soon = path("soon");
+  launches.push({ token: "SOON", uri: url(soon), creator: ME, listed: true, image_url: null });
+  tickets.set(soon, ticket("image/png", PNG.length, MINUTE));
+  objects.set(soon, { type: "image/png", bytes: PNG });
+  assertEquals(await media.checkUpload(soon), "ok");
+  assertEquals(images().SOON, url(soon));
 });
 
 Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch, then deleted through Storage", async () => {

@@ -2,7 +2,8 @@
 // 5→S, 8→B, after accents and Cyrillic and Greek capitals drawn like Latin ones are taken as those); the reserved list
 // is the network's own plus every registry code; create and metadata refuse a reserved-looking ticker with 400
 // look_alike_symbol, an invalid one with 400 bad_symbol, and with 400 bad_name a name over 32 UTF-8 bytes (counted once
-// it is composed, NFC) or one holding a control or invisible formatting character (an emoji's joiners aside).
+// it is composed, NFC) or one holding a control, format or invisible character (an emoji's joiners, and a variation
+// selector right after a character of the kind it chooses forms of, aside).
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv } from "../fixtures/routes/harness.ts";
 
@@ -109,7 +110,7 @@ Deno.test("names refuse control and invisible formatting characters, keep an emo
     "🐈\u200d\u200d⬛", // two joiners in a row
   ];
   for (const s of hidden) assertEquals(code(() => launchName(s)), [400, "bad_name"], JSON.stringify(s));
-  assertThrows(() => launchName("E2E\u202eCat"), ApiError, "Name: no control or invisible formatting characters.");
+  assertThrows(() => launchName("E2E\u202eCat"), ApiError, "Name: no control or invisible characters.");
   // A joiner inside an emoji sequence is part of the emoji: a black cat, a technologist with a skin tone, a rainbow flag.
   for (const s of ["🐈\u200d⬛ Cat", "👩🏽\u200d💻", "🏳\ufe0f\u200d🌈 Pride"]) assert(launchName(s) === s, JSON.stringify(s));
   // Composed: an "e" and a combining accent are stored as one "é", so 16 of them are 32 bytes (48 as typed).
@@ -119,4 +120,65 @@ Deno.test("names refuse control and invisible formatting characters, keep an emo
   // (30 bytes composed), six don't (36 composed, 18 as typed).
   assert(launchName("\u0958".repeat(5)) === "\u0915\u093c".repeat(5));
   assertThrows(() => launchName("\u0958".repeat(6)), ApiError, "at most 32 bytes");
+});
+
+Deno.test("names refuse letters and marks that draw nothing (Hangul fillers, blank braille, the combining grapheme joiner) and a variation selector that follows nothing it can vary, a Latin letter included; an emoji's, an ideograph's, a math symbol's or a Mongolian letter's own selector stays", () => {
+  const hidden = [
+    "\u3164\u3164\u3164", // Hangul fillers only: trim() keeps them, and the name would draw nothing
+    "\u115f\u1160", // the Hangul choseong and jungseong fillers
+    "USD\u115fCoin", // each filler on its own
+    "USD\u1160Coin",
+    "\uffa0\uffa0", // the halfwidth Hangul filler
+    "\u3164USD Coin\u3164", // a real name padded with fillers
+    "USD\u3164Coin", // a filler standing in for a space
+    "USD\uffa0Coin",
+    "\u2800\u2800", // blank braille only
+    "USD\u2800Coin",
+    "Cat\u034f", // the combining grapheme joiner
+    "C\u034fat",
+    "\ufe0f", // a selector alone
+    "\ufe0fCat", // at the start
+    "Cat \ufe0f", // after a space
+    "\u2764\ufe0f\ufe0f", // a second selector after the first
+    "\u2764\ufe0e\ufe0f", // a text-style selector, then an emoji-style one
+    "Cat\u200b\ufe0f", // after a zero-width space
+    "Cafe\u0301\ufe0f", // after a combining mark
+    "\u3164\ufe0f", // after a filler
+    "\u845b\udb40\udd00\udb40\udd01", // an ideograph with two ideographic selectors
+    "Cat \udb40\udd00", // an ideographic selector after a space
+    "\u1820\u180b\u180b", // a Mongolian free variation selector twice
+    // After a character it has no forms of: one invisible selector after every letter would make two names that read
+    // the same differ in bytes.
+    "Cat\ufe0f", // a picture-style selector after a Latin letter
+    "U\ufe0fS\ufe0fD\ufe0fC\ufe0f",
+    "Cat\ufe00", // the first selector after a Latin letter
+    "U\ufe00S\ufe00D\ufe00 Coin",
+    "Cat\u{e0100}", // an ideographic selector after a Latin letter
+    "a\u180b", // a Mongolian selector after a Latin letter
+    "\u2764\u180b", // a Mongolian selector after an emoji
+    "\u1000\u102d\ufe00", // after a Myanmar vowel sign (a mark), not the letter
+    "\ue000\ufe0f", // after a private-use character
+  ];
+  for (const s of hidden) assertEquals(code(() => launchName(s)), [400, "bad_name"], JSON.stringify(s));
+  assertThrows(() => launchName("\u3164\u3164"), ApiError, "Name: no control or invisible characters.");
+  // A selector right after the character it varies is how that character is written: a red heart and a sun in their
+  // picture style, a keycap, a flag joined from a selector'd emoji, an ideograph in a registered form, a Mongolian
+  // letter's variant. The emoji joiners the rule kept before stay too.
+  const kept = [
+    "\u2764\ufe0f Cat", // ❤️
+    "Sun \u2600\ufe0f", // ☀️
+    "Cat \u0031\ufe0f\u20e3", // 1️⃣
+    "\u{1f3f3}\ufe0f\u200d\u{1f308} Pride", // 🏳️‍🌈
+    "\u2764\ufe0f\u200d\u{1f525}", // ❤️‍🔥
+    "\u845b\u{e0100}\u57ce", // 葛 in its first registered form, then 城
+    "\u1820\u180b", // a Mongolian letter and its first free variation selector
+    "\u2764\ufe0e", // the text-style selector after what it varies
+    "#\ufe0f\u20e3 Club", // a keycap: the digits, # and * are emoji too
+    "A \u2229\ufe00 B", // a math symbol's registered form (an intersection with serifs)
+    "\u845b\ufe00", // an ideograph's compatibility form
+    "\u1000\ufe00", // a Myanmar letter's registered form
+    "\u{1f408}\u200d\u2b1b Cat",
+    "\u{1f469}\u{1f3fd}\u200d\u{1f4bb}",
+  ];
+  for (const s of kept) assert(launchName(s) === s.normalize("NFC"), JSON.stringify(s));
 });

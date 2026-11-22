@@ -351,12 +351,13 @@ export function handle(req: Request): Promise<Response> {
 }
 
 if (import.meta.main) {
-  // Refuses to start on a missing or unsafe setting (env.ts checkEnv): without the lite_api role's connection, rather
-  // than reaching the database another way, or with one that turns TLS off for a database off this machine; with an
-  // unknown network, or a STELLAR_RPC_URL that isn't https (plain http only for a testnet RPC on this machine) or, off
-  // testnet, carries a user name or password; with a LITE_MIN_BUILD that isn't a whole build number; or with a rate
-  // ceiling (LITE_RATE_*_GLOBAL) or a daily media budget (LITE_MEDIA_*_PER_DAY) that isn't a whole number, or, where
-  // Postgres is sent it as an int, is above one.
-  checkEnv();
+  // Refuses to start on a missing or unsafe setting (env.ts checkEnv): without a LITE_JWT_SECRET of at least 32
+  // characters, which signs every session (`sessions`); without the lite_api role's connection, rather than reaching
+  // the database another way, or with one that turns TLS off for a database off this machine; with an unknown network,
+  // or a STELLAR_RPC_URL that isn't https (plain http only for a testnet RPC on this machine) or, off testnet, carries a
+  // user name or password; with a LITE_MIN_BUILD that isn't a whole build number; or with a rate ceiling
+  // (LITE_RATE_*_GLOBAL) or a daily media budget (LITE_MEDIA_*_PER_DAY) that isn't a whole number, or, where Postgres is
+  // sent it as an int, is above one.
+  checkEnv({ sessions: true });
   Deno.serve(handle);
 }

@@ -67,14 +67,15 @@ export async function createChallenge(address: string): Promise<{ nonce: string;
   const issuedAt = new Date().toISOString();
   const message = challengeMessage(env.network.name, address, nonce, issuedAt);
   const expiresAt = new Date(Date.now() + NONCE_TTL_MS);
-  // A new challenge first drops the address's challenges that can't sign in any more (used or expired) and its unused
-  // ones issued more than a minute ago, so an address holds few at a time. One issued within the last minute stays and
-  // still signs in: addresses are public and anyone may ask for a challenge for any of them, so a request for the same
-  // address never ends a sign-in still under way. The hourly housekeeping (lite-indexer/jobs/housekeeping.ts) drops the
-  // rest once used or expired.
+  // A new challenge first drops the address's challenges that can't sign in any more: used, or past their 5 minutes
+  // (NONCE_TTL_MS). Every unused one still within its 5 minutes stays and still signs in, however long ago it was
+  // issued: addresses are public and anyone may ask for a challenge for any of them, so a request for the same address
+  // never ends a sign-in under way (a slow passkey or wallet prompt included). How many an address holds at a time is
+  // bounded by the sign-in limits (the `auth` rate class, per IP and over every caller), each living 5 minutes; the
+  // hourly housekeeping (lite-indexer/jobs/housekeeping.ts) drops the used and expired ones of every address.
   await sql()`
     delete from lite.auth_nonces
-     where address = ${address} and (used_at is not null or expires_at < now() or created_at < now() - interval '1 minute')`;
+     where address = ${address} and (used_at is not null or expires_at < now())`;
   await sql()`insert into lite.auth_nonces (nonce, address, message, expires_at) values (${nonce}, ${address}, ${message}, ${expiresAt})`;
   return { nonce, message, expiresAt: expiresAt.toISOString() };
 }
@@ -299,11 +300,11 @@ async function dropExpired(): Promise<void> {
 
 let hmacKey: CryptoKey | null = null;
 
+/** The HMAC key under LITE_JWT_SECRET, read once per instance. env.jwtSecret refuses one under 32 characters, and the
+ *  API refuses to start without one that long (checkEnv), so a short key is never used. */
 async function key(): Promise<CryptoKey> {
   if (!hmacKey) {
-    const secret = env.jwtSecret;
-    if (secret.length < 32) throw new Error("LITE_JWT_SECRET must be at least 32 characters");
-    hmacKey = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+    hmacKey = await crypto.subtle.importKey("raw", enc.encode(env.jwtSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   }
   return hmacKey;
 }

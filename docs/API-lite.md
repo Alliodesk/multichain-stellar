@@ -293,9 +293,11 @@ holdings and Portfolio have no Moments part, and `POST /v1/media/upload-url` sta
 ## 2. Auth (public)
 
 **`POST /v1/auth/challenge`** `{address: "G…"}` → `{nonce, message, expiresAt}`. The nonce is single use, lives 5
-minutes and is 16 to 64 of `A–Z a–z 0–9 _ -`. A new challenge for the same address ends that address's unused
-challenges issued more than a minute earlier (one issued within the minute still signs in), so the phone signs the
-latest one it asked for. `message` is the exact text the phone signs: at most 512 bytes, five lines joined by `\n`,
+minutes and is 16 to 64 of `A–Z a–z 0–9 _ -`. A new challenge for the same address deletes only that address's used
+and expired challenges: every unused one still within its 5 minutes signs in, however long ago it was issued, so a
+request anyone makes for a public address never ends a sign-in under way (a slow passkey or wallet prompt included).
+How many an address holds at once is bounded by the sign-in limits (§0) and the 5 minutes. The phone signs the latest
+one it asked for. `message` is the exact text the phone signs: at most 512 bytes, five lines joined by `\n`,
 nothing before, after or between them:
 
 ```
@@ -734,18 +736,27 @@ sell `{side, quoteOut, fees}`; *added* `baseFee`, `creatorFee` and `refund` (the
 `{uri}`. `imageUrl` must start with `<media base>uploads/<user>/`, and what was uploaded there must fit its ticket (§12;
 else 400 `bad_media`); `website` is https; `x` is `https://x.com/…` or
 `https://twitter.com/…`; `telegram` is `https://t.me/…`; each link at most 200 characters, the description at most 500.
-The name and description hold no control or invisible formatting character: controls (tab included), bidirectional
+The name and description hold no control, format or invisible character (else 400 `bad_name` for the name, "Name: no
+control or invisible characters.", and 400 `bad_arg` for the description): controls (tab included), bidirectional
 embeddings, overrides and isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark,
-tag characters, lone surrogates, line and paragraph separators (else 400 `bad_name` for the name, 400 `bad_arg` for the
-description). A zero-width joiner inside an emoji sequence (a black cat, a technologist with a skin tone, the rainbow
-flag) is part of the emoji and kept. The description keeps its line breaks, stored as `\n` whether sent as `\n`,
-`\r\n` or `\r`. The name is composed (Unicode NFC: an `e` and a combining accent become one `é`) before its 32 UTF-8
-bytes are counted, and is stored and compared composed.
+tag characters, lone surrogates, line and paragraph separators; the letters and marks that draw nothing (the Hangul
+fillers U+115F, U+1160, U+3164 and U+FFA0, the blank braille pattern U+2800, the combining grapheme joiner U+034F), so
+a name of fillers alone, or a name padded with them, is refused; and a variation selector anywhere but right after a
+character of the kind it chooses forms of: U+FE0E and U+FE0F after an emoji (the digits, `#` and `*` of a keycap
+included), U+E0100–U+E01EF after an ideograph, U+FE00–U+FE0D after an ideograph, a mathematical symbol or a Myanmar,
+Phags-pa, Manichaean or Egyptian hieroglyph character, and Mongolian's U+180B–U+180D and U+180F after a Mongolian
+character, never after a mark. So one at the start, after whitespace, after another selector, or after a Latin letter
+(`Cat` U+FE0F, or U+FE00 after every letter of a name) is refused. Kept as part of what they belong to: a zero-width
+joiner inside an emoji sequence (a black cat, a technologist with a skin tone, the rainbow flag), and a selector right
+after a character it has forms of (a red heart in its picture style, U+2764 U+FE0F; a keycap, `1` U+FE0F U+20E3; an
+ideograph in a registered form, U+845B U+E0100). The description keeps its line breaks, stored as `\n` whether sent as `\n`, `\r\n`
+or `\r`. The name is composed (Unicode NFC: an `e` and a combining accent become one `é`) before its 32 UTF-8 bytes
+are counted, and is stored and compared composed.
 
 **`POST /v1/launches/build`** `{action: create | buy | sell | graduate | claim, token?, quote?, name?, symbol?, uri?,
 creatorFeeBps?, amount?, minOut?}` → `PlanView`. Create: `uri` empty or one this user's metadata call returned, ticker
 of 2 to 10 ASCII letters or digits as sent (else 422 `bad_symbol`, before any other check: Soroswap reads a token's
-symbol as UTF-8), upper-cased; name at most 32 UTF-8 bytes once composed, with no control or invisible formatting
+symbol as UTF-8), upper-cased; name at most 32 UTF-8 bytes once composed, with no control, format or invisible
 character (400 `bad_name`, the metadata call's rule), a reserved-looking ticker 400 `look_alike_symbol`, creator
 fee 0–1000 bps. Buy and sell take `minOut` (the app's fixed 1%).
 
@@ -804,6 +815,15 @@ launch already showing it loses its image. An older app's launch whose URI is su
 nothing stored by the time its URL expired, is no longer listed. Metadata naming an upload with no ticket, or with
 nothing stored yet, is 400 `bad_media` too. When Storage can't answer the check: 502 `storage_error`, and nothing is
 written. A deleted file can stay in the CDN's cache for a few minutes.
+
+A launch whose URI is its creator's own upload itself (an older app's launch, or one made on the contract directly)
+shows that picture (`image` on the board and in search) only once the upload is verified against its ticket. While
+nothing is stored there yet, or Storage can't answer, the launch is listed with no image, so a file uploaded later is
+never on the board before it is checked. The check that verifies the upload sets it as the launch's image at once, on
+every network: the media job's, within about 20 minutes of the upload, or sooner the indexer's own check, each minute
+where it watches a v1 launchpad. A rejected upload never becomes an image, and its launch is no longer listed. While
+Storage can't answer, a launch already showing its verified picture keeps it. A launch on metadata
+(`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was.
 
 A ticket issued more than a week ago is deleted once its check is final (verified, nothing stored by the time its URL
 expired, or rejected with its file deleted after that). The upload then counts as one with no ticket: metadata naming

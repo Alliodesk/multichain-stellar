@@ -130,7 +130,9 @@ export function decodeClaim({ topics, data }: Decodable): Claimed {
  *  wrote it for this name and ticker (metadataFor). Listed only on its creator's own metadata or picture (metadataFor's
  *  `own`): a launch made on the shared
  *  launchpad directly with another launch's URI (the board serves them) is never listed; nor is one off this
- *  deployment's media base (onOwnMedia), or a smoke launch of the deployment. */
+ *  deployment's media base (onOwnMedia), or a smoke launch of the deployment. `imageUnknown`: the launch is on its
+ *  creator's own picture and whether that picture is verified couldn't be read, so `image` is null for now and a launch
+ *  already showing the picture keeps it (jobs/watch.ts takeUp). */
 export async function launchFacts(l: Pick<Launched, "token" | "creator" | "name" | "symbol" | "uri">, net: NetworkConfig = env.network) {
   const smoke = net.deployment?.smoke?.launches ?? [];
   const meta = await metadataFor(l.uri, l);
@@ -138,6 +140,7 @@ export async function launchFacts(l: Pick<Launched, "token" | "creator" | "name"
     listed: meta.own && onOwnMedia(l.uri) && !smoke.includes(l.token),
     lookAlike: symbolLooksReserved(l.symbol, net),
     image: meta.image,
+    imageUnknown: meta.imageUnknown,
     description: meta.description,
     links: meta.links,
   };

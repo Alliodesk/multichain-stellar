@@ -3,7 +3,8 @@
 //   its graduation and its creator's claim): launch, trade, graduate and claim_creator;
 // - what the indexer adds to a launch: listed (only on DyorHQ's own metadata, never a smoke launch, and never listed
 //   again once unlisted), look_alike, metadata joined by URI (only what its creator wrote for its name and ticker, or
-//   an image its creator uploaded, unless that image was rejected against its upload ticket or never stored);
+//   an image its creator uploaded, unless that image was rejected against its upload ticket or never stored; that
+//   image is shown only once it is verified, never while its upload is still to come or Storage can't check it);
 // - the launchpad's own refusals get their stable codes, from simulation errors recorded on testnet: a failure further
 //   down (a missing account) and another contract's get none;
 // - economics are read live from the contracts (a fake RPC), kept 5 minutes, served from the last read when RPC fails,
@@ -275,6 +276,7 @@ Deno.test("recording a launch: listed on its own metadata unless the deployment 
     listed: false,
     lookAlike: false,
     image: `${STORAGE}/storage/v1/object/public/lite-media/uploads/${CREATOR}/b4.png`,
+    imageUnknown: false,
     description: "A cat.",
     links: { website: "https://ecat.dyorhq.fun", x: null, telegram: null },
   });
@@ -293,8 +295,8 @@ Deno.test("recording a launch: listed on its own metadata unless the deployment 
   // An older app put the uploaded image itself in the URI: that is the image, when the creator uploaded it.
   const image = `${STORAGE}/storage/v1/object/public/lite-media/uploads/${CREATOR}/c1.jpg`;
   respond = () => [];
-  const notOwn = { own: false, ...none };
-  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null });
+  const notOwn = { own: false, ...none, imageUnknown: false };
+  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null, imageUnknown: false });
   assertEquals(await meta.metadataFor(image, { ...ecat, creator: ME }), notOwn);
   assertEquals(await meta.metadataFor(`${STORAGE}/storage/v1/object/public/lite-media/uploads/${ME}/../${CREATOR}/c1.jpg`, { ...ecat, creator: ME }), notOwn);
   assertEquals(await meta.metadataFor("https://elsewhere.example/cat.png", ecat), notOwn);
@@ -308,12 +310,13 @@ Deno.test("recording a launch: listed on its own metadata unless the deployment 
     assertEquals(await meta.metadataFor(image, ecat), notOwn, status);
   }
   respond = ticketed("verified");
-  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null });
+  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null, imageUnknown: false });
   // An issued ticket with nothing stored yet: its upload URL may still store the picture, so the launch stays its
-  // creator's own (an unlisting is for good; the take-up asks again). Once that URL has expired, it isn't.
+  // creator's own (an unlisting is for good; the take-up asks again), with no image until one is stored and verified.
+  // Once that URL has expired, it isn't its creator's own.
   objects.delete(picturePath);
   respond = ticketed("issued");
-  assertEquals(await meta.metadataFor(image, ecat), { own: true, image, description: null, links: null });
+  assertEquals(await meta.metadataFor(image, ecat), { own: true, image: null, description: null, links: null, imageUnknown: false });
   respond = ticketed("issued", true);
   assertEquals(await meta.metadataFor(image, ecat), notOwn);
   // An issued ticket whose stored file isn't a JPEG: deleted, and not the creator's own.
@@ -418,6 +421,74 @@ Deno.test("listed only on its creator's own metadata for its name and ticker: a 
   assertEquals(await shown({ creator: CREATOR, name: "Gig", symbol: "VHV", uri: `${base}launches/${CREATOR}/0b5c2a1e-4f7d-4c1a-9e2b-6d8f3a7c5e10.json` }), { listed: false, image: null });
   // The creator's own picture as the URI (an older app's launch): listed, with it.
   assertEquals(await shown({ creator: CREATOR, name: "Gig", symbol: "VHV", uri: picture }), { listed: true, image: picture });
+});
+
+Deno.test("a launch whose URI is its creator's own picture is listed with no image until that picture is verified against its ticket: none while nothing is stored yet or Storage can't check it, the picture once it fits, and never one rejected", async () => {
+  const base = `${STORAGE}/storage/v1/object/public/lite-media/`;
+  const [fits, page] = [`uploads/${CREATOR}/d1ce0000-0296-4ba8-a4c8-9ebd74f07d5e.png`, `uploads/${CREATOR}/d1ce0001-0296-4ba8-a4c8-9ebd74f07d5e.png`];
+  // Each ticket as the database holds it, issued and not yet expired: the check's own writes move it on, as Postgres
+  // would.
+  const tickets = new Map<string, Row>([fits, page].map((path) => [path, { content_type: "image/png", bytes: PNG.length, status: "issued", expired: false }]));
+  respond = (q, p) => {
+    const ticket = tickets.get(String(p.at(-1)));
+    if (ticket && q.startsWith("update lite.media_uploads set status = 'verified'")) ticket.status = "verified";
+    if (ticket && q.startsWith("update lite.media_uploads set status = 'rejected'")) ticket.status = "rejected";
+    return q === TICKET && ticket ? [ticket] : [];
+  };
+  const launchOn = (path: string) => ({ token: ECAT, creator: CREATOR, name: "Gig", symbol: "VHV", uri: `${base}${path}` });
+  const shown = async (path: string) => {
+    const f = await h.launchFacts(launchOn(path), TESTNET);
+    return { listed: f.listed, image: f.image };
+  };
+  objects.delete(fits);
+  objects.delete(page);
+  deleted.length = 0;
+  try {
+    // Made on the contract directly before anything was uploaded: listed, but with no image, so a file stored there
+    // later is never on the board before it is checked.
+    assertEquals(await shown(fits), { listed: true, image: null }, "nothing stored yet");
+    assertEquals(await meta.metadataFor(`${base}${fits}`, launchOn(fits)), { own: true, image: null, description: null, links: null, imageUnknown: false });
+    // Storage can't answer: the same, and the ticket isn't marked; the answer says the picture's check is unknown, so a
+    // launch already showing it keeps it (the take-up, watch.test.ts).
+    storageDown = true;
+    writes.length = 0;
+    try {
+      assertEquals(await shown(fits), { listed: true, image: null }, "Storage can't check it");
+      assertEquals(await meta.metadataFor(`${base}${fits}`, launchOn(fits)), { own: true, image: null, description: null, links: null, imageUnknown: true });
+      assertEquals((await h.launchFacts(launchOn(fits), TESTNET)).imageUnknown, true);
+    } finally {
+      storageDown = false;
+    }
+    assert(!writes.some(([q]) => q.startsWith("update lite.media_uploads set status")), "nothing marked without an answer");
+    assertEquals(tickets.get(fits)!.status, "issued");
+    // The picture lands and fits its ticket: the next check verifies it, and from then on the launch shows it. The check
+    // that verifies it sets it on the listed launch made on it that shows none yet (media.ts settle), so a launch
+    // recorded before the verification gets it too, whichever check that was.
+    const setsImage = "update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null";
+    objects.set(fits, { type: "image/png", bytes: PNG });
+    writes.length = 0;
+    assertEquals(await shown(fits), { listed: true, image: `${base}${fits}` }, "verified");
+    assertEquals(tickets.get(fits)!.status, "verified");
+    assertEquals(writes.filter(([q]) => q === setsImage), [[setsImage, [`${base}${fits}`, `${base}${fits}`, CREATOR]]], "set once, as it is verified");
+    writes.length = 0;
+    assertEquals(await shown(fits), { listed: true, image: `${base}${fits}` }, "verified, read again");
+    assertEquals(writes, [], "nothing is written for a picture already verified");
+    assertEquals(deleted, []);
+    // Another launch, listed while its upload was still to come, then a page stored there as a PNG: rejected, deleted,
+    // taken off any launch, never set on one, and the launch is neither listed nor shown with it.
+    assertEquals(await shown(page), { listed: true, image: null }, "nothing stored yet");
+    objects.set(page, { type: "image/png", bytes: new TextEncoder().encode("<!DOCTYPE html><p>Not a picture.</p>") });
+    writes.length = 0;
+    assertEquals(await shown(page), { listed: false, image: null }, "rejected");
+    assertEquals([tickets.get(page)!.status, deleted], ["rejected", [page]]);
+    assert(!writes.some(([q]) => q === setsImage), "a rejected picture is never set on a launch");
+    assert(writes.some(([q, p]) => q === "update lite.launches set image_url = null where image_url = ?" && p[0] === `${base}${page}`), "taken off any launch");
+    assertEquals(await shown(page), { listed: false, image: null }, "rejected, read again");
+  } finally {
+    objects.delete(fits);
+    objects.delete(page);
+    respond = () => [];
+  }
 });
 
 Deno.test("recording a trade, a graduation and a claim: each once, by event id", async () => {
@@ -734,13 +805,15 @@ Deno.test("metadata: written as {name, symbol, description, image, links} under 
     image,
     links: { website: "https://ecat.dyorhq.fun/", x: "https://x.com/ecat", telegram: null },
   }]);
-  // The picture fit its ticket: verified, with its stored size, before the metadata was recorded; nothing deleted.
-  assertEquals(writes[0], [
-    "update lite.media_uploads set status = 'verified', actual_bytes = ?, checked_at = now() where path = ? and status = 'issued'",
-    [PNG.length, path],
+  // The picture fit its ticket: verified, with its stored size, and set on any listed launch made on the contract
+  // directly with that picture as its URI that shows none yet (media.ts settle), before the metadata was recorded;
+  // nothing deleted.
+  assertEquals(writes.slice(0, 2), [
+    ["update lite.media_uploads set status = 'verified', actual_bytes = ?, checked_at = now() where path = ? and status = 'issued'", [PNG.length, path]],
+    ["update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null", [image, image, ME]],
   ]);
-  assert(writes[1][0].startsWith("insert into lite.launch_metadata"), writes[1][0]);
-  assertEquals(writes[1][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", "A cat that runs end-to-end tests.", image]);
+  assert(writes[2][0].startsWith("insert into lite.launch_metadata"), writes[2][0]);
+  assertEquals(writes[2][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", "A cat that runs end-to-end tests.", image]);
   assertEquals(deleted, []);
 });
 
@@ -805,7 +878,7 @@ Deno.test("metadata refuses a picture that isn't what its ticket said, and delet
   respond = () => [];
 });
 
-Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description; no control or invisible formatting characters in the name or description", async () => {
+Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description; no control or invisible characters in the name or description", async () => {
   const refused = async (input: Record<string, unknown>) => {
     const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", ...input }).catch((e) => e);
     assert(err instanceof ApiError, `${JSON.stringify(input)}: ${err}`);
@@ -834,9 +907,25 @@ Deno.test("metadata's rules: links https and to their own sites, at most 200 cha
       // A joiner beside a line break joins nothing, even with emoji on both sides of the break.
       { description: "\ud83d\udc08\n\u200d\u2b1b" },
       { description: "\ud83d\udc08\u200d\n\u2b1b" },
+      // Letters and marks that draw nothing: Hangul fillers, blank braille, the combining grapheme joiner; and a
+      // variation selector that follows nothing it can vary (after a line break, a space, another selector or a Latin
+      // letter).
+      { description: "\u3164\u3164\u3164" },
+      { description: "Buy\u3164now" },
+      { description: "Buy\u115fnow" },
+      { description: "Buy\u1160now" },
+      { description: "Buy\uffa0now" },
+      { description: "Buy now\ufe0f" },
+      { description: "a\u2800b" },
+      { description: "a\u034fb" },
+      { description: "\u2764\n\ufe0f" },
+      { description: "a \ufe0f" },
+      { description: "\u2764\ufe0f\ufe0f" },
     ]
   ) assertEquals(await refused(input), [400, "bad_arg"], JSON.stringify(input));
-  for (const name of ["E2E\u202eCat", "E2E\u200bCat", "E2E\nCat"]) assertEquals(await refused({ name }), [400, "bad_name"], JSON.stringify(name));
+  for (const name of ["E2E\u202eCat", "E2E\u200bCat", "E2E\nCat", "\u3164\u3164", "E2E\u2800Cat", "\ufe0fCat"]) {
+    assertEquals(await refused({ name }), [400, "bad_name"], JSON.stringify(name));
+  }
   for (
     const imageUrl of [
       `${STORAGE}/storage/v1/object/public/lite-media/uploads/${CREATOR}/b4.png`,
@@ -856,10 +945,11 @@ Deno.test("metadata's rules: links https and to their own sites, at most 200 cha
   await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", x: "https://twitter.com/ecat", telegram: "https://t.me/ecat", website: " ", description: "" });
   assertEquals(JSON.parse(stored[0].body).links, { website: null, x: "https://twitter.com/ecat", telegram: "https://t.me/ecat" });
   assertEquals(JSON.parse(stored[0].body).description, null);
-  // A description keeps its line breaks, each stored as "\n" however the app wrote it, and an emoji's joiners.
+  // A description keeps its line breaks, each stored as "\n" however the app wrote it, an emoji's joiners, and a
+  // variation selector right after what it varies (a red heart in its picture style, at the start of a line too).
   stored.length = 0;
-  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", description: "Line one\r\nLine two\rLine three\n\n🐈\u200d⬛ inside" });
-  assertEquals(JSON.parse(stored[0].body).description, "Line one\nLine two\nLine three\n\n🐈\u200d⬛ inside");
+  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", description: "Line one\r\nLine two\rLine three\n\n🐈\u200d⬛ inside\n\u2764\ufe0f" });
+  assertEquals(JSON.parse(stored[0].body).description, "Line one\nLine two\nLine three\n\n🐈\u200d⬛ inside\n\u2764\ufe0f");
   // The name is composed (NFC) in the JSON and in the recorded row alike, the form create compares (checkLaunchUri).
   stored.length = 0;
   writes.length = 0;

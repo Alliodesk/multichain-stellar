@@ -25,6 +25,15 @@
 //     with; every other line stays as it was, and the file stays mode 600. Deletes a .secrets/testnet-vault.sql left
 //     from before, which holds the previous value. Prints the steps that follow, never the value. Testnet only.
 //
+//   … new-testnet-secrets.ts --rotate-jwt
+//     Replaces LITE_JWT_SECRET in that file with a new random one as strong as a new file's (36 random bytes, 48
+//     base64url characters; the API refuses to start on one under 32 characters), the key the API signs access tokens
+//     with and keys its rate counts and sponsorship counts by; every other line stays as it was, and the file stays mode
+//     600. Prints the steps that follow (hosted-deploy.sh secrets, then functions), never the value or any part of it.
+//     Testnet only. Once the functions run with it, every access token signed before is refused and the app renews it
+//     with its refresh token (stored as a hash, not signed with this key), and the rate and daily sponsorship counts
+//     start again from zero, since their keys change with it.
+//
 // Each SQL file is applied with `supabase db query --linked --file <file>` and then deleted; the env file goes to
 // Supabase with `supabase secrets set --project-ref <ref> --env-file .secrets/testnet-functions.env`.
 //
@@ -139,17 +148,36 @@ if (args[0] === "--vault-sql") {
   Deno.exit(0);
 }
 
-if (args[0] === "--rotate-cron") {
+/** Replaces the one `name=` line of the testnet functions env file with `name=<value>`, the file mode 600 before the
+ *  new value is written, as --add-keeper does; every other line stays as it was. A file whose LITE_NETWORK isn't
+ *  testnet, or that holds that line other than once, is refused and left as it was. Never prints the value. */
+async function rotate(name: string, value: string): Promise<void> {
   const text = await Deno.readTextFile(envFile);
-  const value = (name: string) => text.match(new RegExp(`^${name}=(.*)$`, "m"))?.[1].trim().replace(/^["']|["']$/g, "");
-  // A mainnet cron secret is the owner's: this script only ever rotates a testnet file's.
-  if (value("LITE_NETWORK") !== "testnet") throw new Error(`${envFile}: LITE_NETWORK isn't testnet; refused, nothing changed`);
-  const line = /^LITE_CRON_SECRET=[^\r\n]*/gm;
+  const read = (n: string) => text.match(new RegExp(`^${n}=(.*)$`, "m"))?.[1].trim().replace(/^["']|["']$/g, "");
+  // A mainnet secret is the owner's: this script only ever rotates a testnet file's.
+  if (read("LITE_NETWORK") !== "testnet") throw new Error(`${envFile}: LITE_NETWORK isn't testnet; refused, nothing changed`);
+  const line = new RegExp(`^${name}=[^\\r\\n]*`, "gm");
   const lines = text.match(line)?.length ?? 0;
-  if (lines !== 1) throw new Error(`${envFile} has ${lines} LITE_CRON_SECRET lines, not one; nothing changed`);
-  // Mode 600 before the new value is written, as --add-keeper does; only that line changes.
+  if (lines !== 1) throw new Error(`${envFile} has ${lines} ${name} lines, not one; nothing changed`);
   await Deno.chmod(envFile, 0o600);
-  await Deno.writeTextFile(envFile, text.replace(line, `LITE_CRON_SECRET=${random(24)}`), { mode: 0o600 });
+  // A function as the replacement, so a "$" in the value is never read as a pattern (base64url has none).
+  await Deno.writeTextFile(envFile, text.replace(line, () => `${name}=${value}`), { mode: 0o600 });
+}
+
+if (args[0] === "--rotate-jwt") {
+  // As strong as a new file's (below): 36 random bytes, 48 base64url characters.
+  await rotate("LITE_JWT_SECRET", random(36));
+  console.log("LITE_JWT_SECRET replaced in", envFile, "(mode 600; the value isn't printed)");
+  console.log("Next, back to back (an instance already running keeps the key it read until the deploy replaces it):");
+  console.log("  backend/scripts/hosted-deploy.sh secrets, then functions; then verify");
+  console.log("  access tokens signed with the previous value are refused from then on; the app renews them with its refresh token");
+  console.log("  update the maintainers' saved copy of", envFile);
+  console.log("  local stacks need nothing: each signs with a session secret of its own (backend/scripts/local/make-local-env.ts)");
+  Deno.exit(0);
+}
+
+if (args[0] === "--rotate-cron") {
+  await rotate("LITE_CRON_SECRET", random(24));
   // hosted-deploy.sh vault writes a new testnet-vault.sql only when there is none: one left from before would put the
   // previous value back into Vault.
   const vaultSql = `${dir}/testnet-vault.sql`;
@@ -164,7 +192,7 @@ if (args[0] === "--rotate-cron") {
   Deno.exit(0);
 }
 
-if (args.length) throw new Error(`unknown argument ${args[0]}: --add-keeper, --db-role, --vault-sql or --rotate-cron`);
+if (args.length) throw new Error(`unknown argument ${args[0]}: --add-keeper, --db-role, --vault-sql, --rotate-cron or --rotate-jwt`);
 if (await exists(envFile)) throw new Error(`${envFile} exists; move it aside first (it holds the current sponsor)`);
 const sponsor = Keypair.random();
 const keeper = Keypair.random();

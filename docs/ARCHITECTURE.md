@@ -104,11 +104,13 @@ flowchart LR
    nothing else is custodial.
 4. *Contained blast radius.* Lite shares the DyorHQ Supabase project (`fmnjqrguvopusfufmirs`, DECISIONS #17) but
    keeps its own schema, functions, cron job, Vault entries and bucket, and its functions connect as `lite_api`, a
-   role that can reach only `lite.*`. The repo is separate. Lite's cron step also keeps pg_net (schema `net`,
-   project-wide, so the Pro app's roles too) to the roles that queue requests: `PUBLIC`, `anon`, `authenticated` and
-   `lite_api` lose their privileges there, while the role that applies it (`postgres`), `service_role` and
-   `supabase_functions_admin` keep `net.http_post` (migration 20261121000020; a privilege granted by the extension's
-   owner stays, and `hosted-deploy.sh verify` lists what each role can still reach).
+   role that can reach only `lite.*`. The repo is separate. Lite's cron step also tries to keep pg_net (schema `net`,
+   project-wide, so the Pro app's roles too) to the roles that queue requests: it revokes what `PUBLIC`, `anon`,
+   `authenticated` and `lite_api` hold there, while the role that applies it (`postgres`), `service_role` and
+   `supabase_functions_admin` keep `net.http_post` (migration 20261121000020). A privilege granted by the extension's
+   owner stays, which on the hosted project is most likely all of them until Supabase support revokes them: the cron
+   step reads back which of those roles still reach `net` and says so, and `hosted-deploy.sh verify` lists each
+   privilege.
 
 ### 3.1 Transaction pipeline
 
@@ -259,7 +261,8 @@ at their fixed versions, and `.github/workflows/deps.yml` runs `deno audit` and 
 change.
 
 **`lite`** is the API (router below). It holds `SPONSOR_SECRET` (the testnet sponsor and fee account) and
-`LITE_JWT_SECRET`. Every Soroban build is simulated with headroom (+25% instructions, +20% bytes, +30% resource fee),
+`LITE_JWT_SECRET` (at least 32 characters, or it refuses to start; rotated on testnet with
+`new-testnet-secrets.ts --rotate-jwt`, never typed). Every Soroban build is simulated with headroom (+25% instructions, +20% bytes, +30% resource fee),
 because state moves between simulation and execution.
 
 **`lite-indexer`** runs every minute through `pg_cron` + `pg_net`. Each call carries the moment it was made and an
@@ -277,7 +280,9 @@ All client traffic goes through `lite`. Tables have RLS enabled with **no** poli
 so PostgREST exposes nothing; the functions connect as `lite_api` (`LITE_DB_URL`), which has one policy per table and
 no access outside `lite`. Inside `lite` it may truncate only the tables a testnet reset clears and delete only from the
 tables the code deletes from; a table added later gets neither unless its migration grants it (migration
-20261121000021). Public data (launch lists) is still served only by the API.
+20261121000021). Its sessions log in with a 60 s statement timeout and a 150 s idle-in-transaction timeout (the role's
+own settings, which the pooler's server connections for it take), so no statement or forgotten transaction holds one
+of the pool's connections without end. Public data (launch lists) is still served only by the API.
 
 A database off this machine is reached over TLS only. The functions refuse to start on a `LITE_DB_URL` that turns TLS
 off for one (sslmode or ssl `disable`, `allow`, `prefer` or `false`), and their pool asks for TLS whatever the URL says:

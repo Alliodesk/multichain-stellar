@@ -230,7 +230,7 @@ Deno.test("housekeeping_test.sql runs the job's statements and createChallenge's
   const cleanup = sent.find((q) => q.startsWith("delete from lite.auth_nonces where address = ?"));
   assertEquals(
     cleanup,
-    "delete from lite.auth_nonces where address = ? and (used_at is not null or expires_at < now() or created_at < now() - interval '1 minute')",
+    "delete from lite.auth_nonces where address = ? and (used_at is not null or expires_at < now())",
   );
   const file = await Deno.readTextFile(new URL("../sql/housekeeping_test.sql", import.meta.url));
   const text = file.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");

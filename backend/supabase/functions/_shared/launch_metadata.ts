@@ -4,14 +4,16 @@
 //   that URI, and only from the address that wrote it.
 // - The indexer joins a launch to its metadata by the URI it carries on chain, under create's rule: only metadata its
 //   creator wrote for its name and ticker (a launch made on the contract directly may carry anyone's URI). A launch
-//   whose URI is an image its creator uploaded (as an older app created them) has that image and nothing else.
+//   whose URI is an image its creator uploaded (as an older app created them) has that image and nothing else, and
+//   only once that upload is verified against its ticket (metadataFor).
 // The image must be one this address uploaded through DyorHQ (media.ts): exactly uploads/<address>/<file>, so a launch
 // never shows someone else's file or one from outside our storage, and what was stored there must fit its upload
 // ticket (media.ts checkUpload: the type and size the ticket allowed, and an image's first bytes). An upload that
 // doesn't is deleted and refused, and a launch whose URI is such a picture, or one never stored before its upload URL
 // expired, isn't its creator's own. Links are https, and only to the sites they name. Names and descriptions hold no
-// control or invisible formatting character (a description's line breaks and an emoji's joiners aside), and names are
-// composed (NFC) before their bytes are counted.
+// control, format or invisible character (a description's line breaks, an emoji's joiners and a variation selector
+// right after a character of the kind it chooses forms of aside), and names are composed (NFC) before their bytes are
+// counted.
 import type { LaunchMetadataRequest, MetadataUri } from "./contract.ts";
 import { sql } from "./db.ts";
 import { bad } from "./http.ts";
@@ -36,34 +38,66 @@ const IMAGE_FILE = /^[A-Za-z0-9-]{1,64}\.(jpe?g|png|webp|gif)$/i;
 const enc = new TextEncoder();
 
 /** Characters a name or description may not hold, since they draw nothing or change how the text around them reads:
- *  controls (C0 and C1, tab and line breaks included), format characters (bidirectional embeddings, overrides and
- *  isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark, tag characters), lone
- *  surrogates, and the line and paragraph separators. A description's line breaks are taken out before the test
- *  (hasHidden), and so is a zero-width joiner inside an emoji sequence (EMOJI_JOINER). */
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
+ *  - controls (C0 and C1, tab and line breaks included), format characters (bidirectional embeddings, overrides and
+ *    isolates, zero-width spaces, joiners and non-joiners, the soft hyphen, the byte-order mark, tag characters), lone
+ *    surrogates, and the line and paragraph separators;
+ *  - letters and marks that draw nothing, which trim() leaves in place: the Hangul fillers (U+115F, U+1160, U+3164 and
+ *    the halfwidth U+FFA0), the blank braille pattern (U+2800) and the combining grapheme joiner (U+034F), so a name of
+ *    fillers alone, or a real name padded with them, is refused;
+ *  - variation selectors (U+FE00–U+FE0F, U+E0100–U+E01EF, and Mongolian's U+180B–U+180D and U+180F).
+ *  A description's line breaks are taken out before the test (hasHidden), and so are a zero-width joiner inside an
+ *  emoji sequence (EMOJI_JOINER) and a variation selector right after a character of the kind it varies (SELECTOR). */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Variation_Selector}\u034f\u115f\u1160\u3164\uffa0\u2800]/u;
 
 /** A zero-width joiner that joins two emoji into one, as in the black cat, a technologist with a skin tone or the
  *  rainbow flag: after a pictograph or a skin tone (with an optional emoji-style selector, U+FE0F), and before another
  *  pictograph. A joiner anywhere else, between letters included, is refused like every other format character. */
-const EMOJI_JOINER = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\ufe0f?)\u200d(?=\p{Extended_Pictographic})/gu;
+const EMOJI_JOINER = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\ufe0f?)\u200d(?=\p{Extended_Pictographic})/u;
 
-/** Whether `text` holds a character HIDDEN refuses, besides an emoji sequence's joiners and, when `lineBreaks`, "\n".
- *  The joiners are found in the text as written, before its line breaks are taken out: a joiner beside a line break
- *  joins nothing, so it is refused even when emoji stand on both sides of the break. */
+/** A variation selector right after a character of the kind it chooses forms of, each range after its own kind:
+ *  - U+FE0E and U+FE0F (text and picture style) after an emoji (Unicode's Emoji property: pictographs, and the digits,
+ *    # and * a keycap starts with), as in U+2764 U+FE0F, a red heart, or 1 U+FE0F U+20E3, a keycap;
+ *  - U+E0100–U+E01EF (ideographic variation sequences) after an ideograph, as in U+845B U+E0100;
+ *  - U+FE00–U+FE0D after an ideograph (its compatibility forms), a mathematical symbol (U+2229 U+FE00), or a letter of
+ *    the scripts Unicode registers such forms for: Myanmar, Phags-pa, Manichaean and Egyptian hieroglyphs;
+ *  - Mongolian's free variation selectors (U+180B–U+180D, U+180F) after a Mongolian character.
+ *  Never after a mark, though a script's own marks are of its kind: a selector is a mark, so never a second in a row,
+ *  and a Myanmar vowel sign takes none. A selector anywhere else selects nothing and draws nothing, so it is refused:
+ *  at the start, after whitespace, a control or format character (HIDDEN refuses those as well) or an invisible letter
+ *  (HIDDEN's fillers), and after a character it has no forms of, so a Latin name can't carry one invisible selector
+ *  after each letter (U+FE00 after every letter of "USD Coin"). The few other forms registered for single characters
+ *  (positioning forms of CJK punctuation, for instance) are refused too: a name never needs them. */
+const SELECTOR = new RegExp(
+  "(?<!\\p{M})(?:" + [
+    "(?<=\\p{Emoji})[\\ufe0e\\ufe0f]",
+    "(?<=\\p{Ideographic})[\\u{e0100}-\\u{e01ef}]",
+    "(?<=[\\p{Ideographic}\\p{Sm}\\p{Script=Myanmar}\\p{Script=Phags_Pa}\\p{Script=Manichaean}\\p{Script=Egyptian_Hieroglyphs}])[\\ufe00-\\ufe0d]",
+    "(?<=\\p{Script=Mongolian})[\\u180b-\\u180d\\u180f]",
+  ].join("|") + ")",
+  "u",
+);
+
+/** What hasHidden takes out before HIDDEN's test, found in one pass over the text as written: an emoji sequence's
+ *  joiners and the selectors SELECTOR keeps, and in a description its line breaks as well. */
+const KEPT = new RegExp(`${EMOJI_JOINER.source}|${SELECTOR.source}`, "gu");
+const KEPT_WITH_BREAKS = new RegExp(`${EMOJI_JOINER.source}|${SELECTOR.source}|\\n`, "gu");
+
+/** Whether `text` holds a character HIDDEN refuses, besides an emoji sequence's joiners, the selectors SELECTOR keeps
+ *  and, when `lineBreaks`, "\n". Each is found in the text as written, before anything is taken out: a joiner or a
+ *  selector beside a line break joins or varies nothing, so it is refused even when an emoji stands across the break. */
 function hasHidden(text: string, lineBreaks: boolean): boolean {
-  const t = text.replace(EMOJI_JOINER, "");
-  return HIDDEN.test(lineBreaks ? t.replace(/\n/g, "") : t);
+  return HIDDEN.test(text.replace(lineBreaks ? KEPT_WITH_BREAKS : KEPT, ""));
 }
 
 /** A launch's name, trimmed and composed (Unicode NFC, so "e" and a combining accent become "é"): 400 bad_name when it
- *  is empty, holds a control or invisible formatting character (HIDDEN; a joiner inside an emoji is fine), or is longer
- *  than 32 bytes once composed. Create (v1 and v2) and metadata both take their name through here, so when create's
- *  URI check (checkLaunchUri) compares the name metadata recorded with create's, the two match however the app
- *  spelled it. */
+ *  is empty, holds a control or invisible character (HIDDEN; a joiner inside an emoji, and a selector right after
+ *  a character of the kind it chooses forms of, are fine), or is longer than 32 bytes once composed. Create (v1 and v2) and metadata both take
+ *  their name through here, so when create's URI check (checkLaunchUri) compares the name metadata recorded with
+ *  create's, the two match however the app spelled it. */
 export function launchName(raw: unknown): string {
   const trimmed = typeof raw === "string" ? raw.trim() : "";
   if (!trimmed) throw bad("bad_name", "Name: 1–32 characters.");
-  if (hasHidden(trimmed, false)) throw bad("bad_name", "Name: no control or invisible formatting characters.");
+  if (hasHidden(trimmed, false)) throw bad("bad_name", "Name: no control or invisible characters.");
   const name = trimmed.normalize("NFC");
   if (enc.encode(name).length > NAME_MAX_BYTES) {
     throw bad("bad_name", "Name: at most 32 bytes. Accented letters and emoji count as more than one.");
@@ -137,10 +171,10 @@ export async function writeLaunchMetadata(user: string, input: Partial<LaunchMet
   const name = launchName(input.name);
   const symbol = launchSymbol(input.symbol);
   // The description keeps its line breaks, each one stored as "\n" however the app wrote it ("\r\n" or "\r"); any other
-  // control or invisible formatting character is refused (HIDDEN), before its length is counted.
+  // control or invisible character is refused (HIDDEN), before its length is counted.
   const description = optional(input.description, "description")?.replace(/\r\n?/g, "\n") ?? null;
   if (description !== null && hasHidden(description, true)) {
-    throw bad("bad_arg", "Description: no control or invisible formatting characters. Line breaks are fine.");
+    throw bad("bad_arg", "Description: no control or invisible characters. Line breaks are fine.");
   }
   if (description !== null && [...description].length > DESCRIPTION_MAX) throw bad("bad_arg", `Description: at most ${DESCRIPTION_MAX} characters.`);
   const image = optional(input.imageUrl, "imageUrl");
@@ -174,27 +208,39 @@ export async function checkLaunchUri(user: string, uri: string, name: string, sy
  *  when the launch's creator wrote it for the launch's name and ticker; for an image the creator uploaded, that image
  *  alone; nothing for any other URI (someone else's metadata or image included). `own` says which: true for the
  *  creator's own metadata or image, the only launches the board lists (lite-indexer handlers/launchpad.ts).
- *  An image URI is checked against its upload ticket (checkUpload): one rejected, or with nothing stored by the time its
- *  upload URL expired, is nothing. One with no ticket (uploaded before tickets were recorded) stays the creator's own,
- *  and so does one still waiting for its upload or that Storage can't check right now: an unlisting is for good, so only
- *  a final answer may cause one, and the indexer's take-up asks again every minute while the launch is listed.
+ *  The metadata's own image was checked against its upload ticket before the metadata was written
+ *  (writeLaunchMetadata: only a verified one), so it is shown as recorded.
+ *  An image URI (a launch made on the contract directly, or by an older app) is checked against its upload ticket
+ *  (checkUpload), and its image is shown only once that check has verified it:
+ *  - verified, or with no ticket (uploaded before tickets were recorded): the creator's own, with that image;
+ *  - still waiting for its upload (nothing stored yet, and its upload URL may still store a file): the creator's own,
+ *    so the launch stays listed (an unlisting is for good, so only a final answer may cause one), but with no image.
+ *    Whatever is stored there later is never shown before it is checked, and the check that verifies it sets it on the
+ *    listed launch (media.ts settle), whichever check that is: the media job's every 10 minutes, a later take-up's
+ *    (lite-indexer/jobs/watch.ts, every minute where a v1 launchpad is watched), on any network;
+ *  - Storage or the ticket can't be read right now: the same, with `imageUnknown` set, since whether the picture is
+ *    verified isn't known: a launch recorded now shows none, and the take-up leaves the image a listed launch already
+ *    has as it is (a verified picture never disappears for a failed read);
+ *  - rejected, or with nothing stored by the time its upload URL expired: nothing, so the launch isn't listed.
  *  A ticket the hourly housekeeping deleted reads as no ticket (lite-indexer/jobs/housekeeping.ts): it deletes one only
  *  once it is over a week old and settled for good (verified; missing; or rejected with its file deleted once its
  *  upload URL could no longer store one), so nothing is stored behind a refusal it deletes. */
 export async function metadataFor(
   uri: string,
   launch: { creator: string; name: string; symbol: string },
-): Promise<{ own: boolean; image: string | null; description: string | null; links: Links | null }> {
-  const none = { own: false, image: null, description: null, links: null };
+): Promise<{ own: boolean; image: string | null; description: string | null; links: Links | null; imageUnknown: boolean }> {
+  const none = { own: false, image: null, description: null, links: null, imageUnknown: false };
   if (uri === "") return none;
   const rows = await sql()`select address, name, symbol, image, description, links from lite.launch_metadata where uri = ${uri}`;
   if (rows.length) {
     const m = rows[0];
     if (m.address !== launch.creator || m.name !== launch.name || m.symbol !== launch.symbol) return none;
-    return { own: true, image: m.image as string | null, description: m.description as string | null, links: linksOf(m.links) };
+    return { ...none, own: true, image: m.image as string | null, description: m.description as string | null, links: linksOf(m.links) };
   }
   if (!isOwnImage(uri, launch.creator)) return none;
   const state: UploadState | "unknown" = await checkUpload(uri.slice(mediaBase().length)).catch(() => "unknown" as const);
-  const own = state === "ok" || state === "legacy" || state === "pending" || state === "unknown";
-  return own ? { ...none, own: true, image: uri } : none;
+  if (state === "ok" || state === "legacy") return { ...none, own: true, image: uri };
+  if (state === "pending") return { ...none, own: true };
+  if (state === "unknown") return { ...none, own: true, imageUnknown: true };
+  return none;
 }

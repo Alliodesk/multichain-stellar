@@ -15,9 +15,11 @@
 // - Every upload is checked against its ticket after it lands, when it is first used (a launch's metadata,
 //   launch_metadata.ts) and by the indexer's media job every 10 minutes (sweepUploads): the stored type must be the
 //   ticket's, the size above 0 and at most the ticket's, and the first bytes that kind of file (sniffType: never SVG,
-//   HTML, XML or JSON). A match is verified for good. A mismatch is marked rejected, taken off any launch that shows it,
-//   deleted through the Storage API, and never used. Once checked, both budgets count what was stored when that is more
-//   than the ticket declared, and the bucket's counts a verified upload at what was stored.
+//   HTML, XML or JSON). A match is verified for good. A launch whose URI is that picture shows it once it is verified,
+//   never before: from its recording when it was verified by then, else from the verification itself, which sets it on
+//   the listed launch (settle). A mismatch is marked rejected, taken off any launch that shows it, deleted through the
+//   Storage API, and never used. Once checked, both budgets count what was stored when that is more than the ticket
+//   declared, and the bucket's counts a verified upload at what was stored.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { ApiError, bad } from "./http.ts";
@@ -347,6 +349,17 @@ async function rejectUpload(path: string, size: number): Promise<boolean> {
   return true;
 }
 
+/** A picture just verified, set as the image of each listed launch whose URI is that picture itself, made by the address
+ *  that uploaded it (`uploads/<creator>/<file>`), that shows none yet: a launch made on the contract directly before
+ *  its picture was stored, which the indexer listed with no image (launch_metadata.ts metadataFor). Whichever check
+ *  verifies it (the media job's, the indexer's take-up, a metadata write), and on any network, a v1 launchpad or not.
+ *  A launch on metadata never matches (its URI is the metadata's JSON), nor one unlisted. */
+async function showVerified(path: string): Promise<void> {
+  const url = publicUrl(path);
+  const creator = path.split("/")[1] ?? "";
+  await sql()`update lite.launches set image_url = ${url}, updated_at = now() where uri = ${url} and creator = ${creator} and listed and image_url is null`;
+}
+
 /** An upload, by its ticket:
  *  - ok: it fits its ticket (checked once; a verified upload is never read again);
  *  - legacy: it has no ticket, as uploads from before tickets were recorded, and those whose ticket the hourly
@@ -377,6 +390,7 @@ async function settle(path: string): Promise<{ state: UploadState; deleted: bool
   }
   if (!fitsTicket(stored, ticket)) return { state: "rejected", deleted: await rejectUpload(path, stored.size) };
   await sql()`update lite.media_uploads set status = 'verified', actual_bytes = ${stored.size}, checked_at = now() where path = ${path} and status = 'issued'`;
+  if (UPLOAD_TYPES[String(ticket.content_type)]?.kind === "image") await showVerified(path);
   return { state: "ok", deleted: false };
 }
 
