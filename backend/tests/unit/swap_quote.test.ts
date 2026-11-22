@@ -12,7 +12,8 @@ import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.t
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { quote, SWAP_VENUES, VENUE_WAIT } = await import("../../supabase/functions/_shared/swap.ts");
+const { quote, buildSwap, isBuy, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS } = await import("../../supabase/functions/_shared/swap.ts");
+const { forgetReferencePrices } = await import("../../supabase/functions/_shared/refprices.ts");
 type Venue = import("../../supabase/functions/_shared/swap.ts").Venue;
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
 const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
@@ -181,11 +182,20 @@ function findPath(asked: bigint): Response {
 }
 
 /** What quote() stored, by the route it put first. */
-const stored: { best: { venue: string }; alternatives: { venue: string }[] }[] = [];
+const stored: { request: Record<string, unknown>; best: { venue: string }; alternatives: { venue: string }[] }[] = [];
+/** The reference prices the database holds (XLM and USDC in USD); none: unknown. */
+let refUsd: { XLM?: number; USDC?: number } = {};
 replaceSql(fakeSql((q, ps) => {
   if (q.startsWith("insert into lite.swap_quotes")) {
-    stored.push({ best: ps[2] as { venue: string }, alternatives: ps[3] as { venue: string }[] });
+    stored.push({ request: ps[1] as Record<string, unknown>, best: ps[2] as { venue: string }, alternatives: ps[3] as { venue: string }[] });
     return [{ id: "2a4e1f53-4f7a-4f0c-9d1e-6b0b7d9e7c11", expires_at: new Date(Date.now() + 60_000) }];
+  }
+  if (q.startsWith("select ref, usd, source")) {
+    return Object.entries(refUsd).map(([ref, usd]) => ({ ref, usd: String(usd), source: "kraken", market: "XLMUSD", change_24h: null, volume_24h_usd: null, quoted_at: new Date().toISOString() }));
+  }
+  if (q.startsWith("select request, best, alternatives, expires_at from lite.swap_quotes")) {
+    const last = stored.at(-1)!;
+    return [{ request: last.request, best: last.best, alternatives: last.alternatives, expires_at: new Date(Date.now() + 60_000) }];
   }
   throw new Error(`unexpected query: ${q}`);
 }));
@@ -462,5 +472,88 @@ Deno.test("an Aquarius chain counts only from the token sold to the token bought
     assertEquals(q.routes![0].path, [XLM_SAC, BUSDC, USDC.contract]);
   } finally {
     aquariusAnswer = null;
+  }
+});
+
+Deno.test("each route says what it sells and brings in dollars, and its total loss; an unknown price leaves them null", async () => {
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  refUsd = { XLM: 0.12, USDC: 1 };
+  forgetReferencePrices();
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    for (const r of q.routes!) {
+      assertEquals(r.valueInUsd, 6, `${r.venue}: 50 XLM at $0.12`);
+      const out = Math.round((Number(r.amountOut) / 1e7) * 100) / 100;
+      assertEquals(r.valueOutUsd, out, `${r.venue}: what it brings, at $1 a USDC`);
+      assertEquals(r.totalLossBps, Math.round((1 - out / 6) * 10_000), r.venue);
+    }
+    // 50 XLM → 15 USDC through Aquarius at mainnet prices is a gain: a negative loss.
+    assertEquals(q.routes![0].totalLossBps! < 0, true);
+    refUsd = {};
+    forgetReferencePrices();
+    const unknown = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals(unknown.routes!.map((r) => [r.valueInUsd, r.valueOutUsd, r.totalLossBps]), unknown.routes!.map(() => [null, null, null]));
+  } finally {
+    refUsd = {};
+    forgetReferencePrices();
+  }
+});
+
+Deno.test("past 5% impact the best route says the most it sells within it; within 5% it says nothing", async () => {
+  // Aquarius out of the way, so Soroswap's 100 XLM-deep pool is the best: 50 XLM moves its price about 33%.
+  aquariusDown = true;
+  const before = { ...rates };
+  rates.soroswap = 3_000_000n;
+  depths.soroswap = 100n * ONE;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    const best = q.routes![0];
+    assertEquals(best.venue, "soroswap");
+    assertEquals(best.priceImpactBps! > 500, true, `impact ${best.priceImpactBps}`);
+    const max = BigInt(best.maxAmountAtImpact!);
+    // Its impact at that amount (against the quote's small-trade rate) is within 5%; at twice that, it isn't.
+    const rateSmall = along(50n * ONE / 1_000n, rates.soroswap, depths.soroswap);
+    const at = (x: bigint) => Math.max(0, 10_000 - Number((along(x, rates.soroswap, depths.soroswap) * (50n * ONE / 1_000n) * 10_000n) / (rateSmall * x)));
+    assertEquals(at(max) <= 500, true, `${max}: ${at(max)}`);
+    assertEquals(at(max * 2n) > 500, true, `${max * 2n}: ${at(max * 2n)}`);
+    assertEquals(q.routes!.slice(1).every((r) => r.maxAmountAtImpact === null), true, "the best route's only");
+    depths.soroswap = 1_000_000n * ONE;
+    const deep = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals(deep.routes![0].maxAmountAtImpact, null, "within 5% already");
+  } finally {
+    aquariusDown = false;
+    Object.assign(rates, before);
+    depths.soroswap = null;
+  }
+});
+
+Deno.test("a buy above 15% impact is refused unless the user's override is on; a sell never is", async () => {
+  assertEquals(IMPACT_BLOCK_BPS, 1_500);
+  assertEquals([isBuy("XLM"), isBuy("USDC"), isBuy("BUSDC"), isBuy(AQUA)], [true, true, false, false], "a buy spends XLM or USDC");
+  aquariusDown = true;
+  const before = { ...rates };
+  rates.soroswap = 3_000_000n;
+  depths.soroswap = 100n * ONE;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
+    assertEquals(q.routes![0].priceImpactBps! > IMPACT_BLOCK_BPS, true);
+    const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
+    assertEquals([e.status, e.code, (e.detail as any).maxBps], [422, "price_impact_too_high", 1_500]);
+    // With the override, the block doesn't stop it (the build may fail later on this stub, never for its impact).
+    const overridden = await buildSwap(USER.publicKey(), q.quoteId, undefined, null, true).then(() => null, (err) => err);
+    assertEquals(overridden?.code === "price_impact_too_high", false, "overridden");
+    // A sell at the same impact: never refused.
+    stored.at(-1)!.request.sell = "BUSDC";
+    const sold = await buildSwap(USER.publicKey(), q.quoteId).then(() => null, (err) => err);
+    assertEquals(sold?.code === "price_impact_too_high", false, "a sell");
+    // A route stored without an impact: allowed.
+    stored.at(-1)!.request.sell = "XLM";
+    (stored.at(-1)!.best as any).priceImpactBps = null;
+    const unknown = await buildSwap(USER.publicKey(), q.quoteId).then(() => null, (err) => err);
+    assertEquals(unknown?.code === "price_impact_too_high", false, "unknown impact");
+  } finally {
+    aquariusDown = false;
+    Object.assign(rates, before);
+    depths.soroswap = null;
   }
 });

@@ -7,12 +7,14 @@
 import { Address, Asset, Operation, xdr } from "@stellar/stellar-sdk";
 import type { QuoteRoute, StarterSwapReason, SwapQuote, SwapRoute, SwapVenue } from "./contract.ts";
 import { resolveAsset, ResolvedAsset } from "./assets.ts";
-import { sql } from "./db.ts";
+import { num, sql } from "./db.ts";
 import { env } from "./env.ts";
 import { baseReserve, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
 import { ApiError, bad, notFound } from "./http.ts";
+import { priceOf } from "./launchpad.ts";
 import { assetById, contractAllowlist } from "./networks.ts";
 import { createPlan, registerBuilder, StepSpec } from "./plans.ts";
+import { referencePrices, usdOf } from "./refprices.ts";
 import { starterUsed } from "./sponsor.ts";
 import { classicAsset, classicBalances, fromStroops, horizon, invoke, newTx, requireAccount, sv, view } from "./stellar.ts";
 import { Intent } from "./verify.ts";
@@ -32,6 +34,23 @@ export interface Route {
 interface PricedRoute extends Route {
   minOut: string;
   priceImpactBps: number | null;
+  valueInUsd?: number | null;
+  valueOutUsd?: number | null;
+  totalLossBps?: number | null;
+  maxAmountAtImpact?: string | null;
+}
+
+/** Price impact, in basis points, above which /swap/build refuses a buy unless the user's override is on
+ *  (`acceptHighImpact`); a sell is never refused. The phone holds the same number (`StellarSwapImpact`). */
+export const IMPACT_BLOCK_BPS = 1_500;
+/** The impact `maxAmountAtImpact` stays within: the phone's warning starts above it. */
+export const IMPACT_HINT_BPS = 500;
+
+/** Whether a swap of `sellId` buys: it spends the network's XLM or USDC. Anything else sold (a launch coin, a pasted
+ *  token, Blend's test USDC) is a sell, which the impact block never refuses, so a holder can always get out. */
+export function isBuy(sellId: string): boolean {
+  const net = env.network;
+  return [assetById(net, "XLM")?.id, assetById(net, "USDC")?.id].includes(sellId);
 }
 
 const VENUE_NAMES: Record<Venue, string> = { sdex: "SDEX", soroswap: "Soroswap", aquarius: "Aquarius" };
@@ -229,6 +248,65 @@ function priceImpact(amountOut: string, smallOut: bigint | null, amountIn: bigin
   return Math.max(0, 10_000 - Number(ratio));
 }
 
+/** What one whole unit of `asset` is worth in US dollars, as the app shows it: a registry asset through its reference
+ *  price (mainnet prices, also on testnet), a DyorHQ launch coin as its price in its quote asset times that asset's
+ *  price. Null when unknown. */
+async function usdPerUnit(asset: ResolvedAsset, ref: Awaited<ReturnType<typeof referencePrices>>): Promise<number | null> {
+  const registry = assetById(env.network, asset.id);
+  if (registry) return usdOf(registry, ref);
+  if (asset.kind !== "launch") return null;
+  const rows = await sql()`select quote, last_price, pool_token, pool_quote, graduated, token_reserve, quote_reserve from lite.launches where token = ${asset.contract}`;
+  if (rows.length === 0) return null;
+  const quoteUsd = usdOf(assetById(env.network, rows[0].quote as string), ref);
+  const price = Number(num(priceOf(rows[0] as any)));
+  return quoteUsd === null || !Number.isFinite(price) || price <= 0 ? null : price * quoteUsd;
+}
+
+/** `units` of an asset of `decimals` at `usd` a unit; null for an unknown price. */
+function usdValue(units: string | bigint, decimals: number, usd: number | null): number | null {
+  if (usd === null) return null;
+  return Math.round((Number(BigInt(units)) / 10 ** decimals) * usd * 100) / 100;
+}
+
+/** What `route`'s venue brings for `amount` along the very same path or chain; null when it doesn't answer, or answers
+ *  along another. */
+async function sameWayOut(route: Route, sell: ResolvedAsset, buy: ResolvedAsset, amount: bigint): Promise<bigint | null> {
+  switch (route.venue) {
+    case "soroswap":
+      return await within(soroswapOut(route.path, amount));
+    case "sdex": {
+      const same = (await within(sdexRoutes(sell, buy, amount)))?.find((r) => r.path.join() === route.path.join());
+      return same ? BigInt(same.amountOut) : null;
+    }
+    case "aquarius": {
+      const found = await within(quoteAquarius(sell, buy, amount));
+      return found && found.chainXdr === route.chainXdr ? BigInt(found.amountOut) : null;
+    }
+  }
+}
+
+/** The largest of a few shares of `amountIn` (from three quarters down to 1/64) whose impact along `route` is
+ *  IMPACT_HINT_BPS or less, measured against the route's rate for a thousandth of the amount (`smallOut`), as
+ *  `priceImpact` measures it. All asked at once, within VENUE_WAIT. Null when the route's own impact is within it
+ *  already, or nothing answered. */
+async function maxAtImpact(route: Route, smallOut: bigint | null, sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint,
+  impactBps: number | null): Promise<string | null> {
+  const small = amountIn / 1_000n;
+  if (impactBps === null || impactBps <= IMPACT_HINT_BPS || !smallOut || small === 0n) return null;
+  const shares: [bigint, bigint][] = [[3n, 4n], [1n, 2n], [3n, 8n], [1n, 4n], [3n, 16n], [1n, 8n], [1n, 16n], [1n, 32n], [1n, 64n]];
+  const tries = await Promise.all(shares.map(async ([n, d]) => {
+    const amount = (amountIn * n) / d;
+    if (amount <= 0n) return null;
+    const out = await sameWayOut(route, sell, buy, amount);
+    if (out === null) return null;
+    // rate(amount) / rate(small) = (out × small) / (smallOut × amount)
+    const impact = Math.max(0, 10_000 - Number((out * small * 10_000n) / (smallOut * amount)));
+    return impact <= IMPACT_HINT_BPS ? amount : null;
+  }));
+  const fits = tries.filter((t): t is bigint => t !== null);
+  return fits.length === 0 ? null : fits.reduce((a, b) => (b > a ? b : a)).toString();
+}
+
 function minOut(amountOut: string, slippageBps: number): string {
   return ((BigInt(amountOut) * BigInt(10_000 - slippageBps)) / 10_000n).toString();
 }
@@ -285,11 +363,25 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
   const best = pickBest(routes);
   if (!best) throw new ApiError(404, "no_route", `No route from ${sell.code} to ${buy.code} right now.`);
   const ranked = [best, ...routes.filter((r) => r !== best).sort((a, b) => (BigInt(b.amountOut) > BigInt(a.amountOut) ? 1 : -1))];
-  const priced: PricedRoute[] = ranked.map((r) => ({
-    ...r,
-    minOut: minOut(r.amountOut, slippageBps),
-    priceImpactBps: priceImpact(r.amountOut, smallOut.get(r) ?? null, amountIn),
-  }));
+  // Values in dollars, as the screens show them, and for the best route only, the most it sells within the hint's
+  // impact: a price unknown, or a read that fails, leaves them null and never refuses the quote.
+  const [usdIn, usdOut] = await referencePrices()
+    .then((ref) => Promise.all([usdPerUnit(sell, ref), usdPerUnit(buy, ref)]))
+    .catch(() => [null, null] as const);
+  const valueIn = usdValue(amountIn, sell.decimals, usdIn);
+  const priced: PricedRoute[] = ranked.map((r) => {
+    const valueOut = usdValue(r.amountOut, buy.decimals, usdOut);
+    return {
+      ...r,
+      minOut: minOut(r.amountOut, slippageBps),
+      priceImpactBps: priceImpact(r.amountOut, smallOut.get(r) ?? null, amountIn),
+      valueInUsd: valueIn,
+      valueOutUsd: valueOut,
+      totalLossBps: valueIn !== null && valueOut !== null && valueIn > 0 ? Math.round((1 - valueOut / valueIn) * 10_000) : null,
+    };
+  });
+  priced[0].maxAmountAtImpact = await maxAtImpact(best, smallOut.get(best) ?? null, sell, buy, amountIn, priced[0].priceImpactBps)
+    .catch(() => null);
   const starterSwap = await starterSwapFor(user, sell, buy, account.spendable, priced[0].minOut);
   const request = { sell: sell.id, buy: buy.id, amountIn: amountIn.toString(), slippageBps };
   const [head, ...rest] = priced;
@@ -305,6 +397,10 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     priceImpactBps: r.priceImpactBps,
     path: r.path,
     best: i === 0,
+    valueInUsd: r.valueInUsd ?? null,
+    valueOutUsd: r.valueOutUsd ?? null,
+    totalLossBps: r.totalLossBps ?? null,
+    maxAmountAtImpact: r.maxAmountAtImpact ?? null,
   });
   return {
     quoteId: rows[0].id as string,
@@ -331,20 +427,27 @@ function swapLabel(venue: Venue): string {
 }
 
 /** POST /v1/swap/build: the route of `venue` (the best when absent), after a user-paid trust step when the bought asset
- *  isn't enabled. A starter swap is marked for DyorHQ to pay, with the quote's SDEX route to fall back on (§4.3), which
+ *  isn't enabled. A buy (`isBuy`) whose stored impact is above IMPACT_BLOCK_BPS is refused, 422
+ *  `price_impact_too_high`, unless `acceptHighImpact` (the user's override), which the step records; a sell, or a route
+ *  stored without an impact, is never refused. A starter swap is marked for DyorHQ to pay, with the quote's SDEX route to fall back on (§4.3), which
  *  the plan takes when the picked route's fee-bump doesn't fit and the SDEX route qualifies (plans.ts); the phone binds
  *  a starter to the lesser of the two minimums. `ip`: the request's, for the sponsor's limits. */
-export async function buildSwap(user: string, quoteId: string, venue?: Venue, ip: string | null = null) {
+export async function buildSwap(user: string, quoteId: string, venue?: Venue, ip: string | null = null, acceptHighImpact = false) {
   if (!/^[0-9a-f-]{36}$/.test(quoteId)) throw notFound("Quote");
   const rows = await sql()`select request, best, alternatives, expires_at from lite.swap_quotes where id = ${quoteId} and address = ${user}`;
   if (rows.length === 0) throw notFound("Quote");
   if ((rows[0].expires_at as Date).getTime() < Date.now() - 60_000) throw new ApiError(410, "quote_expired", "This price is out of date. Get a new quote.");
   const req = rows[0].request as { sell: string; buy: string; amountIn: string; slippageBps?: number };
-  const quoted = [rows[0].best, ...((rows[0].alternatives ?? []) as unknown[])] as (Route & { minOut?: string })[];
+  const quoted = [rows[0].best, ...((rows[0].alternatives ?? []) as unknown[])] as (Route & { minOut?: string; priceImpactBps?: number | null })[];
   // Quotes stored before every route kept its minimum carry one only for the best.
   const routes = quoted.map((r) => ({ ...r, minOut: r.minOut ?? minOut(r.amountOut, req.slippageBps ?? 100) }));
   const route = venue ? routes.find((r) => r.venue === venue) : routes[0];
   if (!route) throw bad("bad_arg", `This quote has no ${VENUE_NAMES[venue!]} route.`);
+  const impact = typeof route.priceImpactBps === "number" ? route.priceImpactBps : null;
+  const overImpact = isBuy(req.sell) && impact !== null && impact > IMPACT_BLOCK_BPS;
+  if (overImpact && !acceptHighImpact) {
+    throw new ApiError(422, "price_impact_too_high", "This swap would move the price too much. Swap a smaller amount.", { impactBps: impact, maxBps: IMPACT_BLOCK_BPS });
+  }
   // A swap always names a minimum above 0 (both verifiers refuse one of 0): an output that rounds to nothing is refused.
   if (!/^[0-9]+$/.test(String(route.minOut)) || BigInt(route.minOut) <= 0n) {
     throw bad("bad_amount", "This amount is too small to swap: the least it would bring rounds to 0.");
@@ -355,6 +458,7 @@ export async function buildSwap(user: string, quoteId: string, venue?: Venue, ip
   const steps: { label: string; spec: StepSpec }[] = [];
   if (account.enable) steps.push({ label: `Enable ${buy.code}`, spec: { kind: "trust", asset: account.enable } });
   const spec = swapSpec(req, route);
+  if (overImpact) spec.acceptedImpactBps = impact;
   const starter = await starterSwapFor(user, sell, buy, account.spendable, route.minOut);
   if (starter.eligible) {
     const sdex = starterFallback(sell.contract, route, routes);

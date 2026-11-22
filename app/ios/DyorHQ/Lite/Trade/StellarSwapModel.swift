@@ -22,7 +22,7 @@ protocol StellarSwapSource: AnyObject {
     var fees: StellarFees? { get }
     func maxAmount(asset: String, stepKind: String, newReserves: Int) -> Int64
     func swapQuote(sell: String, buy: String, amount: Int64, slippageBps: Int) async throws -> SwapQuote
-    func swapPlan(_ quote: SwapQuote, venue: String?, selling: LiteSpendAsset?, buying: LiteSpendAsset?) async throws -> PreparedAction
+    func swapPlan(_ quote: SwapQuote, venue: String?, selling: LiteSpendAsset?, buying: LiteSpendAsset?, acceptHighImpact: Bool) async throws -> PreparedAction
     func readActivity(section: String?, kind: String?, period: VolumePeriodKey?) async -> (items: [StellarActivityItem], status: LiteReadStatus)
 }
 
@@ -96,6 +96,13 @@ struct StellarSwapRoute: Equatable, Identifiable {
     /// The assets it goes through: classic assets ("native", "CODE:ISSUER") on the Stellar DEX, contracts on Soroban.
     let path: [String]
     let best: Bool
+    /// What the amount sold and the amount bought are worth in US dollars at the prices the app shows, and the loss
+    /// between them in basis points; nil where unknown.
+    var valueInUsd: Double? = nil
+    var valueOutUsd: Double? = nil
+    var totalLossBps: Int? = nil
+    /// The most this route sells at a price impact of 5% or less; nil when the amount is within it already.
+    var maxAmountAtImpact: Int64? = nil
     var id: String { venue }
 
     /// A venue's name: proper names, never translated.
@@ -109,6 +116,43 @@ struct StellarSwapRoute: Equatable, Identifiable {
     }
 }
 
+/// How a swap's price impact is met (DESIGN-stellar-native §3.7), by the route's own impact (`priceImpactBps`: the rate
+/// for the amount against the same route's rate for a thousandth of it). Below 3% nothing is said beyond the figure;
+/// from 3% the figure stands out, from 5% a warning names it and the button reads "Swap anyway", from 10% the review's
+/// Confirm is held to confirm, and above 15% a buy is blocked unless the user's override (Settings, off by default) is
+/// on. A sell (anything but the network's XLM or USDC sold) gets the warnings and the hold, never the block, so a
+/// holder can always get out. An unknown impact is said to be unknown, never zero.
+enum StellarSwapImpact: Equatable {
+    case unknown, low, notable, warning, confirm, blocked
+
+    static let notableBps = 300
+    static let warningBps = 500
+    static let confirmBps = 1_000
+    /// The server's block (`swap.ts` IMPACT_BLOCK_BPS).
+    static let blockBps = 1_500
+    /// Where the override lives: this iPhone's own setting.
+    static let overrideKey = "stellar.swap.allowHighImpact"
+
+    /// Whether selling `sell` (an asset id) is a buy: it spends the network's XLM or USDC.
+    static func isBuy(sell: String) -> Bool { sell == "XLM" || sell == "USDC" }
+
+    static func of(impactBps: Int?, isBuy: Bool, override: Bool) -> StellarSwapImpact {
+        guard let bps = impactBps else { return .unknown }
+        if bps > blockBps, isBuy, !override { return .blocked }
+        if bps >= confirmBps { return .confirm }
+        if bps >= warningBps { return .warning }
+        if bps >= notableBps { return .notable }
+        return .low
+    }
+
+    /// The review's Confirm is held, not tapped.
+    var holdsToConfirm: Bool { self == .confirm }
+    /// The screen warns, and its button says "Swap anyway".
+    var warns: Bool { self == .warning || self == .confirm }
+    /// The server would accept it only with the override: the build sends it.
+    static func needsOverride(impactBps: Int?, isBuy: Bool) -> Bool { isBuy && (impactBps ?? 0) > blockBps }
+}
+
 /// What the review sheet shows and builds, frozen when Review is tapped: the quote, the best route and its venue, and
 /// the request it answers (the amount typed, the two sides and the slippage, which the quote was checked to echo).
 /// Quotes refresh every 15 s and a Max can land late, but the sheet builds its plan once, so everything it shows and
@@ -119,6 +163,8 @@ struct StellarSwapReview: Identifiable {
     let route: StellarSwapRoute
     /// Every route of the quote the phone would sign, the best first (`StellarSwapModel.routes`).
     var routes: [StellarSwapRoute] = []
+    /// The user's override for a buy above the block was on when Review was tapped: the build asks for it.
+    var acceptHighImpact = false
     let sell: StellarSwapToken
     let buy: StellarSwapToken
     let amountIn: Int64
@@ -205,6 +251,17 @@ final class StellarSwapModel {
     private(set) var historyRange: SwapHistoryService.Window?
     private(set) var historyStatus: LiteReadStatus = .unread
     private(set) var loadingHistory = false
+
+    /// Whether this swap buys (it spends the network's XLM or USDC): only a buy is ever blocked for its impact.
+    var isBuy: Bool { StellarSwapImpact.isBuy(sell: sell) }
+
+    /// The user's override for a buy above the block (Settings, off by default), as this iPhone keeps it.
+    var allowsHighImpact: Bool { defaults.bool(forKey: StellarSwapImpact.overrideKey) }
+
+    /// How the shown route's impact is met: its tier.
+    var impact: StellarSwapImpact {
+        StellarSwapImpact.of(impactBps: shownRoute?.priceImpactBps, isBuy: isBuy, override: allowsHighImpact)
+    }
 
     init(defaults: UserDefaults = .standard, pinned: PinnedContracts = LiteGate.pinned) {
         self.defaults = defaults
@@ -501,8 +558,10 @@ final class StellarSwapModel {
     /// What the review sheet shows and builds, frozen when Review is tapped (nil without a quote for what is on screen,
     /// or while the amount can't be swapped).
     var review: StellarSwapReview? {
-        guard let quote = currentResult, let route = shownRoute, !insufficient, curveToken == nil else { return nil }
-        return StellarSwapReview(quote: quote, route: route, routes: routes, sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
+        guard let quote = currentResult, let route = shownRoute, !insufficient, curveToken == nil, impact != .blocked else { return nil }
+        return StellarSwapReview(quote: quote, route: route, routes: routes,
+                                 acceptHighImpact: allowsHighImpact && StellarSwapImpact.needsOverride(impactBps: route.priceImpactBps, isBuy: isBuy),
+                                 sell: tokenIn, buy: tokenOut, amountIn: amountIn, slippageBps: slippageBps)
     }
 
     /// The plan for `review`, through the venue it shows: the store binds the quote's amount as the spend and that route's
@@ -512,7 +571,8 @@ final class StellarSwapModel {
         guard answers(review.quote, sell: review.sell.id, buy: review.buy.id, amount: review.amountIn, slippageBps: review.slippageBps) else {
             throw PlanRunner.Failure.refused(step: tr("Swap"), reason: "the quote isn't for the amount you typed")
         }
-        return try await source.swapPlan(review.quote, venue: review.route.venue, selling: review.sell.spend, buying: review.buy.spend)
+        return try await source.swapPlan(review.quote, venue: review.route.venue, selling: review.sell.spend, buying: review.buy.spend,
+                                         acceptHighImpact: review.acceptHighImpact)
     }
 
     var payUSD: Double? { tokenIn.priceUsd.map { Self.units(amountIn, decimals: tokenIn.decimals) * $0 } }
@@ -629,8 +689,15 @@ final class StellarSwapModel {
         }
         let kept = routes.filter { venues.contains($0.venue.lowercased()) && signable(venue: $0.venue, path: $0.path, listed: listed) }
         let best = kept.first(where: \.best)?.venue ?? kept.first?.venue
-        return kept.map { route(venue: $0.venue, amountOut: $0.amountOut, minOut: $0.minOut, impact: $0.priceImpactBps, path: $0.path,
-                                best: $0.venue == best, slippageBps: quote.slippageBps) }
+        return kept.map { r in
+            var shown = route(venue: r.venue, amountOut: r.amountOut, minOut: r.minOut, impact: r.priceImpactBps, path: r.path,
+                              best: r.venue == best, slippageBps: quote.slippageBps)
+            shown.valueInUsd = r.valueInUsd
+            shown.valueOutUsd = r.valueOutUsd
+            shown.totalLossBps = r.totalLossBps
+            shown.maxAmountAtImpact = r.maxAmountAtImpact.flatMap { Int64($0) }
+            return shown
+        }
     }
 
     /// Whether the phone would sign a route, by the rule its verifier holds a swap's call to (TxVerifier): every token a

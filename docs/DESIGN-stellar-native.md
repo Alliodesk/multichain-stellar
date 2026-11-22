@@ -380,6 +380,19 @@ Moments were removed in this order, because other features leaned on Moments' fi
 - **Review.** The review builds the route the screen shows (`/v1/swap/build` with its venue) and binds its minimum, and
   the phone's verifier holds the transaction to it. The phone reads every value a venue's transaction carries, the
   executable tag (SCV_EXECUTABLE_TAG) that Aquarius's pools key storage with included.
+- **Price impact.** One measure everywhere: the route's rate for the amount against its own rate for a thousandth of it
+  (`priceImpactBps`; the pool fee cancels out). The screen shows it beside the route, and the review on a row of its
+  own, frozen with the review; when it can't be read both say it is unknown, never zero.
+  - From 3% the figure stands out. From 5% a warning under You Receive names it, and the button reads "Swap Anyway".
+  - From 10% the review's Confirm is held for 1.5 s (`HoldToConfirmButton`); VoiceOver's action asks first.
+  - Above 15% a buy (it spends the network's XLM or USDC) is blocked: no review, and the screen says how much stays
+    under 5% (`maxAmountAtImpact`). `/v1/swap/build` refuses it too, 422 `price_impact_too_high`, unless the user's
+    override is on (Trading Preferences, off by default, kept on the iPhone), which the build sends
+    (`acceptHighImpact`) and the plan's step records. A sell is never blocked, so a holder can always get out.
+- **Value.** Each route carries what it sells and brings in dollars and the loss between them (`valueInUsd`,
+  `valueOutUsd`, `totalLossBps`); You Receive shows the change ("$167.86 (−83.2%)") and the review a Value row. Dollar
+  values use mainnet prices everywhere; on testnet, where pools aren't priced like mainnet markets, Swap and its review
+  say that testnet pool prices are illustrative. The loss never drives a tier: on testnet it holds that gap.
 
 ## 4. Verification
 

@@ -458,10 +458,13 @@ public final class LiteStore {
     /// The swap `quote` prices, through `venue` (one of its routes; nil for the best). `selling` and `buying`: the two
     /// sides as the screen shows them, which the cap and the minimum are keyed by (`LiteSpendAsset`); without them, the
     /// quote's ids by the same rule (`spendAsset(id:)`).
-    public func swapPlan(_ quote: SwapQuote, venue: String? = nil, selling: LiteSpendAsset? = nil, buying: LiteSpendAsset? = nil) async throws -> PreparedAction {
+    /// `acceptHighImpact`: the user's override (Settings) for a buy above the price-impact block, which the review asked
+    /// for; the server records it on the step.
+    public func swapPlan(_ quote: SwapQuote, venue: String? = nil, selling: LiteSpendAsset? = nil, buying: LiteSpendAsset? = nil,
+                         acceptHighImpact: Bool = false) async throws -> PreparedAction {
         let cap = try limit(selling ?? spendAsset(id: quote.sell), quote.amountIn, step: tr("Swap"))
         try await ensureSession()
-        let plan = try await api.buildSwap(quoteId: quote.quoteId, venue: venue)
+        let plan = try await api.buildSwap(quoteId: quote.quoteId, venue: venue, acceptHighImpact: acceptHighImpact)
         let sell = cap.names.values.first?.code ?? code(quote.sell)
         let buy = code(quote.buy)
         let route = venue.flatMap { v in quote.routes?.first { $0.venue == v } }

@@ -54,13 +54,16 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// What the caller's screen called the assets it trades, by id and contract (Swap's two sides): they name the plan's
     /// rows for an asset the registry doesn't list (`StellarBoundRows.named`).
     var named: [String: StellarBoundRows.Name] = [:]
+    /// Set for a swap whose price impact is 10% or more: Confirm is held for `HoldToConfirmButton.duration`, not tapped,
+    /// and VoiceOver's action asks this question first.
+    var holdToConfirm: String? = nil
     @ViewBuilder var details: Details
 
     init(title: LocalizedStringResource, confirmTitle: LocalizedStringResource, build: @escaping () async throws -> PreparedAction,
          onDone: @escaping () -> Void, onEnded: ((PreparedAction, StellarPlanProgress) -> Void)? = nil,
          onCompleted: (([TxStatus]) -> Void)? = nil, onView: ((String) -> Void)? = nil,
          check: ((PreparedAction) -> LocalizedStringResource?)? = nil, receives: String? = nil, named: [String: StellarBoundRows.Name] = [:],
-         @ViewBuilder details: () -> Details) {
+         holdToConfirm: String? = nil, @ViewBuilder details: () -> Details) {
         self.title = title
         self.confirmTitle = confirmTitle
         self.build = build
@@ -71,6 +74,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         self.check = check
         self.receives = receives
         self.named = named
+        self.holdToConfirm = holdToConfirm
         self.details = details()
     }
 
@@ -196,10 +200,12 @@ struct StellarConfirmationSheet<Details: View>: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     } else {
-                        PrimaryButton(title: Text(verbatim: tr(confirmTitle)), isBusy: run.isRunning,
-                                      isDisabled: preparing || action == nil || buildError != nil || checkFailure != nil
-                                          || accountCheck != .read || shortage != nil) {
-                            Task { await confirm() }
+                        let off = preparing || action == nil || buildError != nil || checkFailure != nil || accountCheck != .read || shortage != nil
+                        let go = { Task { await confirm() } }
+                        if let holdToConfirm {
+                            HoldToConfirmButton(title: tr(confirmTitle), question: holdToConfirm, isBusy: run.isRunning, isDisabled: off) { _ = go() }
+                        } else {
+                            PrimaryButton(title: Text(verbatim: tr(confirmTitle)), isBusy: run.isRunning, isDisabled: off) { _ = go() }
                         }
                     }
                 }
@@ -811,6 +817,55 @@ struct StellarBoundRows: View {
         }
         if asset == "native" { return Name(code: "XLM") }
         return Name(code: StellarAccountID(asset)?.short ?? asset)
+    }
+}
+/// A Confirm that is held, not tapped: the fill grows while it is pressed, and it confirms once held for `duration`.
+/// VoiceOver's double tap asks `question` first, then confirms.
+struct HoldToConfirmButton: View {
+    static let duration: Double = 1.5
+    let title: String
+    let question: String
+    var isBusy = false
+    var isDisabled = false
+    let action: () -> Void
+    @State private var holding = false
+    @State private var asking = false
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(Color.brand.opacity(isDisabled ? 0.3 : 0.45))
+            GeometryReader { geo in
+                Capsule().fill(Color.brand)
+                    .frame(width: holding ? geo.size.width : 0)
+                    .animation(holding ? .linear(duration: Self.duration) : .easeOut(duration: 0.2), value: holding)
+            }
+            HStack {
+                Spacer()
+                if isBusy { ProgressView().tint(.white) } else {
+                    Text(verbatim: liteTr(LocalizedStringResource("Hold to \(title)", table: "StellarSwap", comment: "[tight] The Stellar review's button for a swap with a large price impact: it confirms only when held. The value is the button's action (Swap)")))
+                        .font(.headline).foregroundStyle(.white)
+                }
+                Spacer()
+            }
+        }
+        .frame(height: 54)
+        .clipShape(Capsule())
+        .contentShape(Capsule())
+        .onLongPressGesture(minimumDuration: Self.duration, maximumDistance: 40) {
+            guard !isDisabled, !isBusy else { return }
+            Haptics.success()
+            action()
+        } onPressingChanged: { pressing in
+            holding = pressing && !isDisabled && !isBusy
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if !isDisabled, !isBusy { asking = true } }
+        .confirmationDialog(Text(verbatim: question), isPresented: $asking, titleVisibility: .visible) {
+            Button(title) { action() }
+        }
+        .disabled(isDisabled)
     }
 }
 #endif

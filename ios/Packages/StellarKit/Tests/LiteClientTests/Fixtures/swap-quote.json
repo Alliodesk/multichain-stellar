@@ -34,7 +34,11 @@
         "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
         "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
       ],
-      "best": true
+      "best": true,
+      "valueInUsd": null,
+      "valueOutUsd": null,
+      "totalLossBps": null,
+      "maxAmountAtImpact": null
     },
     {
       "venue": "sdex",
@@ -45,7 +49,11 @@
         "native",
         "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
       ],
-      "best": false
+      "best": false,
+      "valueInUsd": null,
+      "valueOutUsd": null,
+      "totalLossBps": null,
+      "maxAmountAtImpact": null
     }
   ],
   "needsEnable": [],
