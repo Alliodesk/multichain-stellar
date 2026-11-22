@@ -2635,17 +2635,10 @@ or a spinner while it reloads (Monad :482-525).
 - **No match:** "No token matches. Paste a contract address to add any Stellar token."
 - **Debounce:** 250 ms.
 
-### 8.5 Earn tab: `StellarTradeView` (WP-21; copy of TradeView.swift:8-17)
+### 8.5 Swap and Earn tabs (replaced `StellarTradeView`)
 
-- **Body.** `switch router.stellarTradeMode { case .swap: StellarSwapView(); case .earn: StellarEarnView() }`. It
-  opens on Earn, and the mode survives tab switches.
-- **`StellarTradeModeSwitcher`** (copy of TradeModeSwitcher :22-54):
-  - a full-width underline switch, placed with `.safeAreaInset(edge: .top, spacing: 0)` in each mode's own
-    `NavigationStack`;
-  - subheadline semibold when active, regular otherwise; vertical padding 11; a 2.5 pt brand capsule underline;
-    `.background(.bar)`; Divider;
-  - `Haptics.selection()`; `.isSelected` on the active mode;
-  - labels: `TradeMode.swap.label` and `MenuItem.earnTitle`.
+- Swap and Earn are tabs of their own (DESIGN-stellar-native §2.6): `StellarSwapView`, titled Swap, and
+  `StellarEarnView`, each in its own `NavigationStack`. The earlier Earn tab, with a [Swap | Earn] switch, is gone.
 
 ### 8.6 Swap and Earn modes
 

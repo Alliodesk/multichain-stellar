@@ -43,9 +43,8 @@ struct StellarSwapView: View {
             }
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(MenuItem.earnTitle)
+            .navigationTitle(TradeMode.swap.label)
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .top, spacing: 0) { StellarTradeModeSwitcher() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { Haptics.selection(); showSlippage = true } label: {

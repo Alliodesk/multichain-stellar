@@ -327,6 +327,9 @@ struct MainTabView: View {
             case .help: GetHelpView()
             case .profile: ProfileView(presented: true)
             case .notifications: NotificationCenterView()
+            #if STELLAR_LITE
+            case .disperse: EmptyView() // Stellar's alone, presented by StellarShellView
+            #endif
             }
         }
     }

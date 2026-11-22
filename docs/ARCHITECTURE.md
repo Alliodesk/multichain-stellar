@@ -49,7 +49,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 │  Home's balance card:  [ ◉ Monad ⌄ ]  ⇄  [ ◉ Stellar ⌄ ]        │
 │                                                                 │
 │  Monad (unchanged)            Stellar (new, testnet)            │
-│  Home · Launch · Trade ·      Home · Launch · Earn · Disperse   │
+│  Home · Launch · Trade ·      Home · Swap · Earn · Launch       │
 │  Moments                      (Deposit, Withdraw, Transfer and  │
 │  perps, memecoins,            Disperse are actions on Home)     │
 │  Moments coins                                                  │
@@ -400,7 +400,7 @@ another base (see its README).
 ```
 NetworkRoot (app): the account's network, remembered per account; a new account starts on Monad
 ├── Monad: build 23's MainTabView (Home · Launch · Trade · Moments); Home's balance card starts with the chip
-└── Stellar: StellarRootView (Home · Launch · Earn · Disperse), the app's own screens under ios/DyorHQ/Lite
+└── Stellar: StellarRootView (Home · Swap · Earn · Launch; Disperse full screen from Home), the app's own screens under ios/DyorHQ/Lite
     ├── Home
     │   ├── The app's HomeHeader (menu · search · bell · avatar); search finds assets and launches
     │   ├── BalanceCard: network chip "◉ Stellar [Testnet] ⌄", total in USD at reference prices

@@ -256,10 +256,12 @@ struct StellarAppRoot: View {
     }
 }
 
-/// The signed-in app: the Stellar tabs, the covers above them (the side menu, Profile, Portfolio, Get Help, the
+/// The signed-in app: the Stellar tabs, the covers above them (the side menu, Profile, Portfolio, Disperse, Get Help, the
 /// notification center) and what the shared Stellar pieces can ask of the screens around them (`StellarActions`).
 struct StellarShellView: View {
     let lite: LiteSession
+    /// Disperse's list, kept while the shell is up, per account.
+    @State private var disperseLists = StellarDisperseLists()
     @Environment(Session.self) private var session
     @Environment(AppEnvironment.self) private var env
     @Environment(AppSettings.self) private var settings
@@ -275,6 +277,7 @@ struct StellarShellView: View {
                 case .news, .help: GetHelpView()
                 case .profile: ProfileView(presented: true)
                 case .notifications: NotificationCenterView()
+                case .disperse: StellarDisperseView(model: disperseLists.model(for: lite.address ?? ""), closes: true)
                 }
             }
             .environment(\.stellarSession, lite)

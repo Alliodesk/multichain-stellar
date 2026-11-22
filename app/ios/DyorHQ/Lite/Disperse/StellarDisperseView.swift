@@ -17,7 +17,12 @@ struct StellarDisperseView: View {
     @Environment(\.stellarSession) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var model = StellarDisperseModel()
+    @Environment(\.dismiss) private var dismiss
+    /// The list and the last run's result: the shell's, one per account (`StellarDisperseLists`), so closing the window
+    /// keeps them.
+    let model: StellarDisperseModel
+    /// Shown over the tabs: a Close button, as Portfolio has.
+    var closes = false
     @State private var draftAddress = ""
     @State private var draftAmount = ""
     @State private var draftProblem: String?
@@ -83,6 +88,14 @@ struct StellarDisperseView: View {
             }
             .navigationTitle(StellarDisperseText.title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if closes {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { Haptics.tap(); dismiss() } label: { Image(systemName: "xmark").fontWeight(.semibold) }
+                            .accessibilityLabel(Text("Close"))
+                    }
+                }
+            }
         }
     }
 

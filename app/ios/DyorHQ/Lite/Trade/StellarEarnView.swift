@@ -91,7 +91,6 @@ struct StellarEarnView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .top, spacing: 0) { StellarTradeModeSwitcher() }
             .task(id: polling) {
                 guard polling.active, let store else { return }
                 await model.poll(store: store)

@@ -48,8 +48,9 @@ final class StellarDisperseWalkthrough: XCTestCase {
         let app = Session(config: config, backend: SocialSession(config: config))
         // Send too, opened as the app opens it, a sheet: closed and opened again, it is a new view; and Swap, at the best
         // price across its venues. Each action shows its review and sends nothing until Confirm.
+        let disperse = StellarDisperseModel()
         let root = TabView {
-            Tab("Disperse", systemImage: "arrow.triangle.branch") { StellarDisperseView() }
+            Tab("Disperse", systemImage: "arrow.triangle.branch") { StellarDisperseView(model: disperse) }
             Tab("Send", systemImage: "paperplane") { WalkthroughSendLauncher() }
             Tab("Swap", systemImage: "arrow.left.arrow.right") { NavigationStack { StellarSwapView() } }
             Tab("Activity", systemImage: "clock") { NavigationStack { StellarRecentActivityView() } }

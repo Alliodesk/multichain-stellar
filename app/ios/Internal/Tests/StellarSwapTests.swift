@@ -1450,7 +1450,7 @@ final class StellarSwapTests: XCTestCase {
         }
         let view = try XCTUnwrap(sources.first { $0.name == "StellarSwapView.swift" }?.text)
         for part in ["StellarConfirmationSheet(title: \"Review Swap\", confirmTitle: \"Swap\"", "SlippageSheet(slippageBps:", "StellarSearchSheet(purpose:",
-                     "StellarTradeModeSwitcher()", "AmountField(title:", ".navigationTitle(MenuItem.earnTitle)"] {
+                     "AmountField(title:", ".navigationTitle(TradeMode.swap.label)"] {
             XCTAssertTrue(view.contains(part), part)
         }
         let model = try XCTUnwrap(sources.first { $0.name == "StellarSwapModel.swift" }?.text)

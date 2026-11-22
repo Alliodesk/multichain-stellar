@@ -238,6 +238,13 @@ Rules for every new screen:
 
 ### 2.6 The Stellar-only shell
 
+- **Tabs:** exactly Home · Swap · Earn · Launch (`StellarTab`, in that order). Swap and Earn are tabs of their own, with
+  no switch between them; every way into a swap (Home's add-funds card, a token page, a graduated coin's Buy and Sell,
+  Portfolio, Recent Activity, the side menu's Spot, a notification, onboarding) opens the Swap tab with its pair
+  (`Router.openStellarSwap`). Disperse opens full screen over the tabs, as Portfolio does (`PresentedScreen.disperse`),
+  from Home's Disperse action, the side menu, its notification and onboarding; its list is kept per account while the
+  app is signed in (`StellarDisperseLists`), so closing the window keeps it and another account never sees it.
+
 - One project: the Stellar packages join `project.yml`; `Internal/generate.py`, `check-build23.py`,
   `check-copies.py` and the `#if STELLAR_LITE` rule retire (the flag is defined for every build; the conditionals go
   when the Monad code does).
@@ -316,7 +323,8 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
 
 ### 3.5 The app
 
-- **Entry points:** the tab Moments leaves (Home · Earn · Launch · **Disperse**), and a Home action.
+- **Entry points:** a full-screen window over the tabs (§2.6), from Home's Disperse action, the side menu, its
+  notification and onboarding.
 - **Screen** (`Lite/Disperse/`): token row with balance; the list (address in grouped monospace, amount, swipe to
   remove); an add row; Paste list, Import, Export, Split equally; an issues card (invalid, duplicate with Merge,
   can't receive, own address); a footer with Total, Recipients and Balance after, and the Review button.

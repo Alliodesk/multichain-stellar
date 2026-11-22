@@ -188,11 +188,19 @@ struct SideMenuView: View {
         }
     }
 
+    /// Whether `item` opens a cover of its own (Portfolio, News, Get Help, and Stellar's Disperse) rather than a tab.
+    static func presentsScreen(_ item: MenuItem) -> Bool {
+        #if STELLAR_LITE
+        if item == .disperse { return true }
+        #endif
+        return item == .portfolio || item == .news || item == .help
+    }
+
     private func open(_ item: MenuItem) {
         Haptics.selection()
         dismiss()
         // Let the cover finish dismissing before a new one is presented, or SwiftUI drops the second presentation.
-        let delay: Duration = (item == .portfolio || item == .news || item == .help) ? .milliseconds(350) : .zero
+        let delay: Duration = Self.presentsScreen(item) ? .milliseconds(350) : .zero
         Task { @MainActor in
             try? await Task.sleep(for: delay)
             router.open(item)
