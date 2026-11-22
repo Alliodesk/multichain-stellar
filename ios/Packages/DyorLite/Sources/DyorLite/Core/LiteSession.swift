@@ -112,6 +112,8 @@ public final class LiteSession {
     public private(set) var steps: [StepRow] = []
     /// The account's figures and actions: made once the account's address is known, kept across network switches.
     public private(set) var store: LiteStore?
+    /// The store's public profiles (`LiteStore.profiles`): nil while there is no store.
+    public var profiles: ProfileStore? { store?.profiles }
     /// True while the setup transaction is being sent: the sheet's ✕ and swipe-down stay off, and `cancel()` waits.
     public private(set) var isSending = false
     public private(set) var home: HomePhase = .loading
@@ -448,9 +450,10 @@ public final class LiteSession {
     }
 
     /// Ends the Stellar session on this iPhone: the refresh token's family is revoked (best effort), the saved session
-    /// goes and the figures with it, and the next switch signs in again (silently for a seed account, one passkey
-    /// prompt for a passkey account). The Stellar key stays where the account keeps it, and the account stays set up. An
-    /// action's signing under way ends too: a step already signed goes on, and nothing more is signed.
+    /// goes and the figures with it (the own profile this iPhone saved too), and the next switch signs in again
+    /// (silently for a seed account, one passkey prompt for a passkey account). The Stellar key stays where the account
+    /// keeps it, and the account stays set up. An action's signing under way ends too: a step already signed goes on,
+    /// and nothing more is signed.
     public func signOut() async {
         generation += 1
         sessionEpoch += 1
@@ -467,6 +470,10 @@ public final class LiteSession {
         issuedAt = nil
         refreshHeld = false
         access = .publicView
+        // The own profile, the blocks and every profile read go with the store, and what this iPhone saved of them too;
+        // an answer still under way changes nothing once they are forgotten (`ProfileStore.forget()`).
+        store?.profiles.forget()
+        if let address { defaults.removeObject(forKey: ProfileStore.savedKey(address)) }
         store = nil
         steps = []
         state = .idle
@@ -478,6 +485,8 @@ public final class LiteSession {
         await api.signOut()
         if let refresh { await api.revoke(refreshToken: refresh) }
         if let address {
+            // Once more now that the session's token is gone: nothing that was under way can save the profile again.
+            defaults.removeObject(forKey: ProfileStore.savedKey(address))
             vault.erase(account: address, network: network)
             onSignOut?(address)
         }
@@ -1223,7 +1232,7 @@ public final class LiteSession {
 
     private func makeStore() {
         guard store == nil, let address else { return }
-        let store = LiteStore(env: env, backend: backend, address: address, config: config)
+        let store = LiteStore(env: env, backend: backend, address: address, config: config, defaults: defaults)
         store.session = self
         if let fees { store.adopt(fees: fees) }
         self.store = store
