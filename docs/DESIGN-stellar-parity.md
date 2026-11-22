@@ -288,7 +288,7 @@ S:app/ios/DyorHQ/Lite/
   (existing glue) AppCovers, AppNetwork, DyorHQLiteKeys, LiteMode, LiteText, MonadBridgeAdapter, NetworkChip,
                   NetworkRoot, NetworkSheet, StellarProfile, StellarRemoteFlag
   Core/      StellarRootView (tab bar, resting tabs), StellarRouting (Router extension, StellarDestination,
-             StellarTradeMode, StellarSwapRequest), StellarActivityRecorder, StellarActions (environment actions),
+             StellarSwapRequest), StellarActivityRecorder, StellarActions (environment actions),
              StellarSaved, StellarImages (LiteMediaPolicy → RemoteImageSource), StellarFormat, StellarAccountID
   Design/    StellarTokenLogo (+ StellarLogoDisc, StellarLogoMonogram), StellarArtwork (launch art),
              StellarMomentArtwork, StellarMomentStateBadge, StellarAmountField, StellarTokenBadge (+ imitation,
@@ -298,7 +298,7 @@ S:app/ios/DyorHQ/Lite/
              StellarTransferSheet (no locked sheet: decision 6)
   Home/      StellarHomeView, StellarHomeModel, StellarHomeRows, StellarAddFundsCard, StellarTokenDetailView,
              StellarSearchSheet
-  Trade/     StellarTradeView (+ StellarTradeModeSwitcher), StellarSwapView, StellarSwapModel, StellarSwapHistory,
+  Trade/     StellarSwapView, StellarSwapModel, StellarSwapHistory,
              StellarEarnView, StellarEarnModel, StellarSelectMarketSheet, StellarRateChart
   Bridge/    StellarBridgeView, StellarBridgeInReview, StellarBridgeTracker, StellarBridgePins, StellarEvmStepCheck
   Launch/    StellarLaunchpadView (board, StellarLaunchCard), StellarLaunchDetailView (+ StellarLaunchTradeRow),
@@ -389,7 +389,6 @@ shared JSON registry, so packages never edit a common file.
 | StellarLogoDisc, StellarLogoMonogram, StellarTokenLogo, StellarTokenBadge | Components.swift:65, :82, :13, :112 |
 | StellarAmountField, StellarAddressRow, StellarTransactionProgress | Components.swift:314, :371, :610 |
 | StellarConfirmationSheet | TransactionRun.swift:156 |
-| StellarTradeView, StellarTradeModeSwitcher | TradeView.swift:8, :22 |
 | StellarSwapView, StellarSwapHistory, StellarSearchSheet | SwapView.swift:7, :766, :798 |
 | StellarEarnView, StellarSelectMarketSheet | PerpTradeView.swift (header :285, ticket :482, rates :452, buttons :720, tabs :851); SelectPerpetualSheet :2148 |
 | StellarLaunchpadView, StellarLaunchCard, StellarArtwork, StellarLaunchDetailView, StellarLaunchTradeRow, StellarCreateLaunchView, StellarLaunchPreviewCard | LaunchpadView.swift:12, :346, :443, :627, :1187, :1228, :1501 |
@@ -407,7 +406,7 @@ shared JSON registry, so packages never edit a common file.
 
 | File | Change | Owner |
 |---|---|---|
-| App/Router.swift, stored-property block (:88) | Add `stellarTradeMode: StellarTradeMode = .earn`, `pendingStellar: StellarDestination?`, `stellarAvailable = false`. | WP-21 |
+| App/Router.swift, stored-property block (:88) | Add `pendingStellar: StellarDestination?`, `stellarAvailable = false`. | WP-21 |
 | App/Router.swift, `open(route:reference:)` (:254) | Before `ensureMonad()`: `if openStellar(reference: reference) { return }`. One line; the word "default" must not appear. | WP-21 |
 | App/Router.swift, `open(_ item:)` (:274) | On Stellar: `if openOnStellar(item) { return }`, which replaces the `stellarTab` branch. | WP-21 |
 | App/Router.swift, `MenuItem` extension (:403-439) | `items(for: .stellar) = [.home, .spot, .earn, .launch, .moments, .news, .portfolio, .help]`. `stellarTab`: `.spot`/`.earn` → `.earn`, `.portfolio` → nil. `subtitle(on: .stellar)` gains `.spot` and `.portfolio`, and Home's line changes (§8.13). The titles of `MenuItem.title`/`subtitle` stay at 8 `tr(` each (AppStringsTests). | WP-21 |
@@ -443,7 +442,6 @@ read whole (MomentsSpeedTests), and the body of `open(route:reference:)` (LocalN
 **Types** (`Lite/Core/StellarRouting.swift`):
 
 ```swift
-enum StellarTradeMode: String { case swap, earn }      // labels: TradeMode.swap.label, MenuItem.earnTitle
 struct StellarSwapRequest: Hashable { var sell: String?; var buy: String?; var starter = false }
 enum StellarDestination: Hashable {
   case home, swap(StellarSwapRequest), earn(market: String?), launch(token: String?), moment(id: Int?),
@@ -472,7 +470,7 @@ No Monad reference starts with `stellar:`, and a test proves `init?(reference:)`
 | Function | Behaviour |
 |---|---|
 | `ensureStellar() -> Bool` | When `stellarAvailable` (set by `NetworkRoot.follow()`: availability offered and a session object exists): sets `network = .stellar`, with no sheet and no prompt, as on a cold launch. Otherwise sets `linkNotice` ("Stellar isn't available for this account.") and returns false. |
-| `openStellar(_ destination:)` | Sets `presented = nil` and `menuOpen = false`, then sets `stellarTab`, `stellarTradeMode` and `pendingStellar`. |
+| `openStellar(_ destination:)` | Sets `presented = nil` and `menuOpen = false`, then sets `stellarTab` and `pendingStellar` (Disperse instead sets `presented = .disperse`, a cover over the tabs). |
 | `openStellar(reference:) -> Bool` | True when the reference is Stellar's. It handles the reference whether or not Stellar is available. |
 | `openStellarSwap(sell:buy:starter:)` | The single route for every Stellar swap entry: Home search pick, token page Swap, graduated launch Buy/Sell, side-menu Spot and the add-funds card. |
 | `openOnStellar(_ item: MenuItem) -> Bool` | home/launch/moments → tab. spot → Earn tab in swap mode. earn → earn mode. portfolio → `presented = .portfolio`, with no `ensureMonad`. news and help fall through to Monad's handling. |
@@ -2640,12 +2638,11 @@ or a spinner while it reloads (Monad :482-525).
 - Swap and Earn are tabs of their own (DESIGN-stellar-native §2.6): `StellarSwapView`, titled Swap, and
   `StellarEarnView`, each in its own `NavigationStack`. The earlier Earn tab, with a [Swap | Earn] switch, is gone.
 
-### 8.6 Swap and Earn modes
+### 8.6 Swap and Earn screens
 
 #### 8.6.1 Swap: `StellarSwapView` + `StellarSwapModel` (WP-34; copy of SwapView.swift:7-381)
 
-`List(.insetGrouped)`, in Monad's section order. Navigation title is the tab's name, "Earn", as Monad titles its swap
-screen "Trade". The toolbar has the slippage button (`slider.horizontal.3`), which opens `SlippageSheet` (reuse);
+`List(.insetGrouped)`, in Monad's section order. Navigation title is the tab's name, "Swap". The toolbar has the slippage button (`slider.horizontal.3`), which opens `SlippageSheet` (reuse);
 slippage is stored per address under `lite.slippage.<G>`, default 100 bps.
 
 | Section | Spec |

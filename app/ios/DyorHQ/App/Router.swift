@@ -325,7 +325,7 @@ enum MenuItem: String, CaseIterable, Identifiable {
     #if STELLAR_LITE
     /// Stellar's Earn tab, lending on Blend (`stellarItems`).
     case earn
-    /// Stellar's Disperse tab: pay many addresses in one confirmation (`stellarItems`).
+    /// Stellar's Disperse: pay many addresses in one confirmation (`stellarItems`), a full-screen cover over the tabs.
     case disperse
     #endif
     var id: String { rawValue }

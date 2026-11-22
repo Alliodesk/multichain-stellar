@@ -443,7 +443,7 @@ struct StellarTokenDetailView: View {
             } else {
                 Button("Swap \(code)", systemImage: "arrow.left.arrow.right") {
                     let pair = Self.swapPair(id)
-                    // Off this page, onto the Earn tab's Swap side with the pair set.
+                    // Off this page, onto the Swap tab with the pair set.
                     dismiss()
                     router.openStellarSwap(sell: pair.sell, buy: pair.buy)
                 }

@@ -1493,7 +1493,7 @@
       }
     },
     "Disperse isn't on this network yet" : {
-      "comment" : "The Disperse tab on Stellar, when this build has no Disperse contract to sign for on the network it uses",
+      "comment" : "Disperse on Stellar, when this build has no Disperse contract to sign for on the network it uses",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1696,7 +1696,7 @@
       }
     },
     "It opens here once its contract is live." : {
-      "comment" : "The Disperse tab on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed",
+      "comment" : "Disperse on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed",
       "localizations" : {
         "es" : {
           "stringUnit" : {

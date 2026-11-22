@@ -70,7 +70,7 @@ enum StellarReadyRouting {
         }
     }
 
-    /// What choosing `feature` opens. Swap opens the Earn tab's Swap side, set to XLM to USDC only when the account
+    /// What choosing `feature` opens. Swap opens the Swap tab, set to XLM to USDC only when the account
     /// holds XLM (`xlmBalance`, stroops), with no amount; the others open their tab.
     static func destination(for feature: OnboardingFeature, xlmBalance: Int64) -> StellarDestination {
         switch feature {

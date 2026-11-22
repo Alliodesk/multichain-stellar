@@ -191,9 +191,30 @@ final class StellarRoutingTests: XCTestCase {
         var lite = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { lite.deleteLastPathComponent() }
         let shell = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Shell/StellarAppRoot.swift"), encoding: .utf8)
-        XCTAssertTrue(shell.contains("case .disperse: StellarDisperseView(model: disperseLists.model(for: lite.address ?? \"\"), closes: true)"))
+        XCTAssertTrue(shell.contains("case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? \"\"))"))
         let home = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Home/StellarHomeView.swift"), encoding: .utf8)
         XCTAssertTrue(home.contains("router.openStellar(.disperse)"))
+    }
+
+    /// Disperse rests as Swap, Earn and Launch do until the account's figures are in: opened while the session is paused
+    /// or still opening, it says why, with Try again, or a spinner, never "Reading your wallet…" for ever; with a Close.
+    func testDisperseRestsUntilTheSessionIsReady() throws {
+        let address = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) }).address
+        let opening = LiteSession(env: LiteEnvironment(apiURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9")), pinned: .testnet, buildNumber: 1_000_000),
+                                  stellarAddress: address, keys: nil)
+        XCTAssertNotEqual(opening.home, .ready)
+        XCTAssertFalse(opening.figuresReady, "not run yet: no figures")
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let shell = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Shell/StellarAppRoot.swift"), encoding: .utf8)
+        let cover = try XCTUnwrap(shell.components(separatedBy: "struct StellarDisperseCover: View {").dropFirst().first?
+            .components(separatedBy: "\n}\n").first)
+        XCTAssertTrue(cover.contains("if session.figuresReady {\n            StellarDisperseView(model: model, closes: true)\n        } else {"))
+        XCTAssertTrue(cover.contains("StellarRestingTab(session: session)"))
+        XCTAssertTrue(cover.contains("dismiss()"), "a Close while it rests")
+        let root = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Core/StellarRootView.swift"), encoding: .utf8)
+        XCTAssertTrue(root.contains("var figuresReady: Bool { home == .ready && store != nil }"), "the tabs' own gate")
+        XCTAssertTrue(root.contains("if session.figuresReady {\n            content()"))
     }
 
     /// Disperse's list stays while its window closes and opens again, and is never another account's: an account switch

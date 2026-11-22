@@ -12,7 +12,8 @@ import XCTest
 
 @MainActor
 final class StellarDisperseWalkthrough: XCTestCase {
-    /// Shows the Disperse tab, with Send, Swap and Recent Activity beside it, for an account the test makes and funds from Friendbot,
+    /// Shows Disperse, opened full screen as the app opens it (closed and opened again, its list stays), with Send, Swap
+    /// and Recent Activity beside it, for an account the test makes and funds from Friendbot,
     /// against a Lite server on testnet-qa (TEST_RUNNER_LITE_API) from a build that pins testnet-qa. It stays up until
     /// the file TEST_RUNNER_LITE_WALKTHROUGH_STOP names exists, or 40 minutes. The simulator's pasteboard gets six
     /// lines to paste: four new accounts, one of them twice, and a line that can't be read. Skipped unless
@@ -50,7 +51,7 @@ final class StellarDisperseWalkthrough: XCTestCase {
         // price across its venues. Each action shows its review and sends nothing until Confirm.
         let disperse = StellarDisperseModel()
         let root = TabView {
-            Tab("Disperse", systemImage: "arrow.triangle.branch") { StellarDisperseView(model: disperse) }
+            Tab("Disperse", systemImage: "arrow.triangle.branch") { WalkthroughDisperseLauncher(model: disperse) }
             Tab("Send", systemImage: "paperplane") { WalkthroughSendLauncher() }
             Tab("Swap", systemImage: "arrow.left.arrow.right") { NavigationStack { StellarSwapView() } }
             Tab("Activity", systemImage: "clock") { NavigationStack { StellarRecentActivityView() } }
@@ -78,7 +79,7 @@ final class StellarDisperseWalkthrough: XCTestCase {
     /// The whole Stellar section as the app shows it once an account is set up (`StellarShellView`), for an account the
     /// test makes and funds from Friendbot, against a Lite server on testnet-qa from a build that pins testnet-qa: Home
     /// (Send, Transfer, Receive and its Enable), Launch (a creation, a coin's trades, claims and fee recipient, My
-    /// Launchpad and Claim All), Earn (Swap and Earn) and Disperse, each action through its own review. It stays up until
+    /// Launchpad and Claim All), Swap, Earn and Disperse (from Home, full screen), each action through its own review. It stays up until
     /// the file TEST_RUNNER_LITE_WALKTHROUGH_STOP names exists, or 60 minutes. Skipped unless TEST_RUNNER_LITE_WALKTHROUGH
     /// is "shell".
     func testShowTheStellarSectionUntilToldToStop() async throws {
@@ -148,6 +149,18 @@ final class StellarDisperseWalkthrough: XCTestCase {
         async let fees: Void = store.refreshFees()
         _ = await (account, fees)
         return (session, store, address)
+    }
+}
+
+/// Opens Disperse full screen, as the app's shell does, with its Close; its list stays while it closes and opens again.
+private struct WalkthroughDisperseLauncher: View {
+    let model: StellarDisperseModel
+    @State private var open = true
+
+    var body: some View {
+        Button("Open Disperse") { open = true } // not localized: the walkthrough's own control
+            .buttonStyle(.borderedProminent)
+            .fullScreenCover(isPresented: $open) { StellarDisperseView(model: model, closes: true).modifier(WalkthroughScenePhase()) }
     }
 }
 

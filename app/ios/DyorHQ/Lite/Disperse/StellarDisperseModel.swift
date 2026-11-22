@@ -1,4 +1,4 @@
-// The Disperse tab's state: the list, its token, what each recipient can receive, and what a run paid
+// Disperse's state: the list, its token, what each recipient can receive, and what a run paid
 // (docs/DESIGN-stellar-native.md §3.5). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import CoreTransferable
