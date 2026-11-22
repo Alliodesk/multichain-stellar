@@ -994,11 +994,13 @@ transaction still needs the seed under the App Lock rule, or the passkey.
 - **Periods** use the app's `VolumePeriod` raw values: `day | week | month | all`.
 - **Auth: three route classes** (decision 6; details in §6.18).
   - **public** (no token, nothing about any account): `auth/*`, `config`, `fees`, `markets*`, `prices`,
-    `economics`, `earn/markets`, `earn/history`, `local-media/*`. They read only the database, the in-isolate caches
-    and cached contract views, are cacheable (`Cache-Control: public, max-age=30`), and are covered by the
+    `economics`, `earn/markets`, `earn/history`, `local-media/*`, `handle/:handle/available` (§6.19). They read only
+    the database, the in-isolate caches and cached contract views, are cacheable (`Cache-Control: public, max-age=30`;
+    a handle's availability is `no-store`, and a token that verifies is read there, §6.19), and are covered by the
     per-IP rate limit shared by every instance (§6.18).
   - **viewer** (a session is optional): `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`, `/v1/moments/owned`,
-    `/v1/launches`, `/v1/launches/:token`, `/v1/moments`, `/v1/moments/:id`, `/v1/assets`. With a valid Bearer token:
+    `/v1/launches`, `/v1/launches/:token`, `/v1/moments`, `/v1/moments/:id`, `/v1/assets`, and public profiles,
+    `/v1/profiles` (§6.19: with a token, the accounts the caller blocked are left out). With a valid Bearer token:
     the **owner view** of the token's address, as specified in each section. With no `Authorization` header: the
     **public view** for `?address=G…` (required where the answer is about an account; 400 `address_required`
     otherwise): only on-chain facts, every DyorHQ-history field `null`, `"view": "public"`, `Cache-Control: public,
@@ -1008,7 +1010,7 @@ transaction still needs the seed under the App Lock rule, or the passkey.
   - **session** (JWT required): everything else: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
     `moments/mine`, `tx/:hash`) and every write or plan (`account/activate|trust|faucet`, `recipient`, `send`,
     `plans/*`, `tx/submit`, `swap/*`, `earn/build`, `launches/*` writes and quotes, `moments/*` writes, `media/*`,
-    `bridge/*`, `cash/*`).
+    `bridge/*`, `cash/*`, the own `profile`, `reports`, `blocks`: §6.19).
 - **New optional fields** decode older payloads in Swift (`decodeIfPresent`).
 - **Fixtures.** Every new or changed payload has a fixture in `backend/tests/fixtures/api/<name>.json` (WP-03).
   Deno tests produce the payloads from seeded data and compare them with these. Swift decodes the same files
@@ -1034,6 +1036,7 @@ transaction still needs the seed under the App Lock rule, or the passkey.
 | moments | `/v1/moments*` (static paths `owned`, `mine` registered before `:id`), `/v1/media/*`, `/v1/local-media/*` | WP-16 |
 | bridge, cash | `/v1/bridge/*`, `/v1/cash/*` | WP-17 |
 | holdings, portfolio, activity | `GET /v1/holdings`, `GET /v1/portfolio`, `GET /v1/activity` | WP-18 |
+| profile, moderation | `GET`, `POST` and `DELETE /v1/profile`, `GET /v1/profiles`, `GET /v1/handle/:handle/available`; `POST /v1/reports`, `GET` and `POST /v1/blocks`, `DELETE /v1/blocks/:address` (§6.19) | — |
 
 WP-02 creates every route module above, existing routes moved verbatim and new ones as empty `register()`
 functions. WP-02b (M0) then adds the viewer class to `index.ts`'s guard and `viewer(req)` to `routes/auth.ts`
@@ -1769,6 +1772,8 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 | 401 `unauthorized` (existing) | a Bearer token that is invalid or expired | none: the phone renews silently and retries once (§6.18) |
 | 401 `refresh_invalid` / `refresh_reused` | refresh token unknown, expired or revoked, or its session was ended / already used (the family is revoked) | none: silent sign-in (seed accounts) or the public view (passkey accounts) |
 | 400 `address_required` | a viewer route about an account called with neither a token nor `?address=` | none (a phone bug) |
+| 400 `bad_handle` / 409 `handle_taken` / 429 `handle_cooldown` | a profile handle refused by its own checks (`detail.reason` `format`, `reserved`, `blocked`), by another account's (`taken`, `held`), or changed again within a day of the last change, clear or deletion (`detail.retryAt`; §6.19) | the reason in plain words; the date it may change again |
+| 400 `bad_image` | a profile photo that isn't the user's own JPEG, PNG or WebP upload (`detail.state` `format`), or whose check didn't answer ok (`pending`, `missing`, `rejected`, `legacy`; §6.19) | the state in plain words |
 
 ### 6.14 Environment
 
@@ -1794,6 +1799,7 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 | `LITE_RATE_STATE_PUBLIC_GLOBAL` (reads of a v2 launch's live state that simulate a minute, without a session, every caller; §6.18) | 600 / 600. 0 closes the public view: every request without a session gets 429 `rate_limited` before anything is read, a view kept by the API included. Counted: every request with `?address=`, and one without whose launch-wide reads are read anew (a launch's at most 4 times a minute per isolate, however many watch it there); the same simulations per counted request as above, so full at most about 6,600 simulations a minute more, and up to twice that in RPC calls (about 13,200 a minute) when each is sent again after 2 s. Its own ceiling, so anonymous requests can't use up signed-in users' share: when it is full, only the public reads that simulate are refused. 600 covers about 200 signed-out phones each keeping a coin page open (with `?address=`, counted on every read), or, without `?address=`, about 150 coins watched at once by one isolate; with N isolates serving the API, a coin's reads are read anew up to 4 × N times a minute, so the coins covered divide by N. |
 | `LITE_RATE_LIVE_GLOBAL` (five reads that reach the RPC or Horizon a minute, with a session, every caller; §6.18) | 2400 / 2400. Counted once a request, just before its first read of the chain, never for an answer from what the API kept: every owner's view of `holdings` and `account`, every `earn/positions` where the network has Blend pools (none on mainnet today), `launchpad/me` when a created coin's curve isn't kept (30 s), and every `assets` search that reads the chain (with a session that is every search: the account's trustlines are read each time). The most one counted request costs: `holdings`, Horizon's account read, per Blend pool the pool and the account's positions, and a `balance()` simulation per launch token held or traded, up to 500 (50 at once); `account`, Horizon's read and up to 50 simulations; `launchpad/me`, a `get_curve` simulation per created coin not kept, up to 200; `assets`, the account's read on Horizon, and for a C… 3 simulations and then the account's `balance()` of a token contract (a fourth) or a classic asset's supply on Horizon, for a G… up to about 50 Horizon and `stellar.toml` requests (3 listing pages, the issuer's account, toml and 2 operations pages, 30 supply reads, 5 directory lookups). Each simulation can reach the RPC twice when it holds past 2 s (`stellar.ts` `hedged`), so up to about 1,000 RPC calls for an owner's holdings of 500 launch tokens and 8 for a contract search; an account with a few launch tokens costs a handful. Not counted here, nor against any ceiling over every caller: the other GETs that read the chain (the portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity), which count in their base class alone. The phone sends its session whenever it holds one: Home reads the account and the holdings every 30 s (4 a minute), Earn the positions, the holdings and the account every 30 s (6 a minute on testnet), a settled action those three once, a pull its screen's again, My Launchpad and Portfolio `launchpad/me` on opening and on a pull; about 15 in one person's busy minute, and an account's own 120 a minute keeps one account below 120. 2,400 covers about 160 people in such a minute at once, 400 keeping Earn open or 600 Home, or 20 accounts at their own 120: an invited beta's 40 active people ask about 600 at their busiest, a quarter of it, and 240 while they watch. Full, it lets through 2,400 such requests a minute: for accounts holding five launch tokens each, about 12,000 simulations a minute (up to about 24,000 RPC calls), about as much as a full `LITE_RATE_STATE_GLOBAL`, more only for accounts that hold or created hundreds. Full, the signed-in requests that would reach the chain get 429 `rate_limited` until the UTC minute ends, with nothing read there, while answers given entirely from what was kept still answer; 0 refuses all of those requests, and so does a counter that can't answer (migration 20261121000017 not applied). Size it against the calls above, within what the API's RPC allows; when signed-in Home or Earn reads start answering 429, it is the setting to raise first. |
 | `LITE_RATE_LIVE_PUBLIC_GLOBAL` (the same five reads without a session a minute, every caller; §6.18) | 1200 / 1200. Counted: a public view of `holdings` or `account` whose 15 s copy (per address, per isolate) the isolate doesn't hold, every public `earn/positions` where the network has Blend pools, and an `assets` search that reads the chain: every one with `?address=` (the account's trustlines), and without it a G…, an exact `CODE:G…`, or a C… as above. The public views read no launch token's balance live, so a counted holdings or account view costs at most Horizon's account read, up to 5 issuers' `stellar.toml` (kept a week) and the account's positions per pool; a contract search costs its 3 simulations and then either the `balance()` of a token contract for the account `?address=` names (a fourth, for a caller that names one; the phone's search sheet names none) or, for a classic asset's contract or without `?address=`, one Horizon read: up to 8 RPC calls with `?address=`, up to 6 and a Horizon read without. An issuer search (a G…) costs the most Horizon and `stellar.toml` requests, about 50 at most, a text search with `?address=` an account read and up to 5 directory lookups. Full, about 1,200 Horizon reads a minute, or, were every request a contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up to 7,200) without, or, were every request an issuer search past its first listing page, up to about 60,000 Horizon and `stellar.toml` requests. Who reads without a session: passkey accounts that hold none (the phone asks for the public view of its own address; Home's 30 s poll misses the 15 s copy, so each counts like a signed-in phone), phones signed out that keep their address, the search sheet (always public with no account; only a pasted C…, G… or `CODE:G…` counts, never text) and anyone reading the API directly. 1,200 covers about 200 such phones keeping Earn open or 300 keeping Home open. Its own ceiling, so anonymous traffic can't use up signed-in users' share: full, only the public requests that would reach the chain are refused, with nothing read there; 0 refuses all of them, never an answer given entirely from what was kept (a public copy, a text search with no account). |
+| `LITE_RATE_PROFILE_READ_GLOBAL` (public profile reads a minute, `GET /v1/profiles` with a session or without one, every caller; §6.19) | 3000 / 3000. 0 closes the route. Counted by the handler before its one database read (up to 50 profiles by their key, never the chain), beside each caller's base class. The phone keeps each profile 5 minutes and asks for the ones it lacks together, one request per 50 accounts within a short window, so a person browsing asks a few a minute: 3,000 covers some 300 people browsing at once. Full, or when the counter can't answer, every profile read gets 429 `rate_limited` until the UTC minute ends, and the phone shows short addresses meanwhile. |
 | `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together, a `missing` one not counted; §6.9) | 1000 / 1000 |
 | `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together, each at what it holds or may still hold; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
@@ -1815,17 +1821,17 @@ The ones Postgres is sent as an int (every `LITE_RATE_*_GLOBAL` and `LITE_MEDIA_
 Each migration gives the tables it adds RLS and `lite_api`'s one policy, revokes `PUBLIC` execute on new functions and
 grants `lite_api`. Several earlier ones did it with a loop over every lite table: 20261011000001 turns RLS on for every
 lite table, 20261013000004 gives every one `lite_api`'s policy, and 20261014000005 to 20261014000009, 20261014000012 and
-20261015000012 do both for every lite table. 20261018000014 (`moment_pool_prices`), 20261121000017 (`rate_counts`) and
-20261121000019 (`indexer_calls`) turn RLS on and create the policy on their own new tables only. The rest add no table
-and leave RLS alone (20261011000002 and 0003, 20261014000010 and 0011, 20261016000013, 20261115000015, 20261117000016,
-20261121000018, 0020 and 0021). A new migration does as 20261018000014, 20261121000017 and 20261121000019 do, never the
-loop: turning RLS on or replacing a policy alters the table, which takes its strongest lock (ACCESS EXCLUSIVE) until the
-migration commits, so a loop would hold up every read and write the running API makes on every lite table for that long.
-Since 20261121000021, default privileges give `lite_api` SELECT, INSERT and UPDATE on a new lite table and never DELETE
-or TRUNCATE: a migration grants DELETE on a table the code will delete from, and TRUNCATE and DELETE on one added to a
-reset list, and adds the table to `lite_api_privileges_test.sql`'s lists, which name what `lite_api` holds after every
-migration (`lite_api_grants.test.ts` fails otherwise). Storage changes are guarded with
-`to_regclass('storage.objects')`.
+20261015000012 do both for every lite table. 20261018000014 (`moment_pool_prices`), 20261121000017 (`rate_counts`),
+20261121000019 (`indexer_calls`) and 20261122000022 (the four profile tables) turn RLS on and create the policy on their
+own new tables only. The rest add no table and leave RLS alone (20261011000002 and 0003, 20261014000010 and 0011,
+20261016000013, 20261115000015, 20261117000016, 20261121000018, 0020 and 0021). A new migration does as 20261018000014,
+20261121000017 and 20261121000019 do, never the loop: turning RLS on or replacing a policy alters the table, which takes
+its strongest lock (ACCESS EXCLUSIVE) until the migration commits, so a loop would hold up every read and write the
+running API makes on every lite table for that long. Since 20261121000021, default privileges give `lite_api` SELECT,
+INSERT and UPDATE on a new lite table and never DELETE or TRUNCATE: a migration grants DELETE on a table the code will
+delete from, and TRUNCATE and DELETE on one added to a reset list, and adds the table to
+`lite_api_privileges_test.sql`'s lists, which name what `lite_api` holds after every migration
+(`lite_api_grants.test.ts` fails otherwise). Storage changes are guarded with `to_regclass('storage.objects')`.
 
 | File | Owner | Contents |
 |---|---|---|
@@ -1844,6 +1850,7 @@ migration (`lite_api_grants.test.ts` fails otherwise). Storage changes are guard
 | `20261121000019_lite_indexer_calls.sql` | — | Signed indexer calls answered once (§6.1): `lite.indexer_calls` (`at` bigint primary key, the unix second a call was signed for, above 0; `received_at`), an index on `received_at`. The indexer records each call's moment before it runs a job and refuses a moment recorded already; it deletes moments older than a day. `lite_api` grants (DELETE included, for that cleanup), closed to `PUBLIC`, `anon` and `authenticated`, RLS and `lite_api`'s policy on `lite.indexer_calls` only. Purely additive: until it is applied, the indexer accepts a signed call on its two-minute window alone. |
 | `20261121000020_lite_net_grants.sql` | — | pg_net kept to the roles that queue requests: `PUBLIC`, `anon`, `authenticated` and `lite_api` lose their privileges on schema `net`, its tables, views and sequences, and its functions, one object at a time; the applying role, `service_role` and `supabase_functions_admin` keep `net.http_post`, and the file raises (changing nothing) if any of them would lose it. A privilege granted by another role (the extension's owner) stays and is named in a warning with its grantor: on the hosted project, where Supabase's extension owner granted pg_net to `PUBLIC`, `anon` and `authenticated`, the revokes most likely change nothing until Supabase support revokes those grants. `hosted-deploy.sh cron` reads back, with `verify`'s own privilege query, which of `PUBLIC`, `anon`, `authenticated` and `lite_api` still reach `net` and says so (or that none does), and that the grants left are for Supabase support; `verify` lists each privilege. Skipped where schema `net` doesn't exist. Applied by `hosted-deploy.sh cron` right after 0002, never in the migrate step. 0002 schedules the indexer's signed call (the moment and its HMAC under the Vault secret `lite_cron_secret`, never the secret) and raises without pgcrypto's `extensions.hmac`. |
 | `20261121000021_lite_api_least_privilege.sql` | — | `lite_api` keeps TRUNCATE only on the tables a reset clears (`INDEXED_TABLES` and `V2_INDEXED_TABLES`, 20) and DELETE only on those and on the 12 tables something running as `lite_api` deletes from: `job_runs`, `ref_candles`, `earn_snapshots`, `ttl_checks`, `media_uploads`, `auth_refresh`, `auth_nonces`, `plans`, `swap_quotes`, `keeper_skip` (the testnet-qa e2e), `rate_counts` (`lite.take_rates`, which runs as its caller) and `indexer_calls`. The other 20 tables, Moments, bridge, `tx_log`, `testers`, `invites`, `sponsorships` among them, keep SELECT, INSERT and UPDATE only. Every role's default privileges in schema `lite` stop giving DELETE and TRUNCATE (one the applying role may not change is named in a warning). A table grant another role made stays, since only that role can revoke it, and is named in a warning with its grantor. `lite.candles` sets `search_path = lite, pg_temp`. Indexes `auth_nonces (address)`, `plans (expires_at)`, `swap_quotes (expires_at)` and `tx_log (plan_id)` where it is set, for the hourly housekeeping and a new challenge's cleanup. `lite_api`'s own settings: `statement_timeout` 60 s and `idle_in_transaction_session_timeout` 150 s (`alter role … set`), which a session takes when it logs in as `lite_api`, as the pooler's server connections for `LITE_DB_URL` do (one opened before the migration keeps the old defaults until the pooler replaces it). 60 s: every statement the functions send takes milliseconds; the longest legitimate ones are waits (a faucet tap or Friendbot activation waiting on its address's lock through another request's Friendbot round, which `account.ts` ends within 30 s, `FRIENDBOT_ROUND_MS`: Friendbot's request and each Horizon read carry a time limit, and a round that runs out answers 504 `friendbot_slow`; a reset's truncate waiting for reads in flight), the indexer's budget is 45 s and the gateway gives up on a request after 150 s. 150 s idle in a transaction: the faucet and Friendbot activation hold a transaction and a lock over Friendbot's round (30 s at most; an instance that stops mid-transaction, or one deployed before that limit, holds it longer), and no request is still waiting after the gateway's 150 s. A role that may not set them is named in a warning. The functions deployed before it delete only from tables that keep DELETE, so it is applied before them. Applied again after a later migration that grants `lite_api` DELETE or TRUNCATE, it takes that grant back, so that migration is applied again after it. Checked by `lite_api_privileges_test.sql`, `lite_api_timeouts_test.sql` and `lite_api_grants.test.ts`. |
+| `20261122000022_lite_profiles.sql` | — | Public profiles (§6.19): `lite.profiles` (`address` G… primary key; `handle`, lower case, 3 to 20 of a-z, 0-9 and _ with a letter or digit; `handle_fold`, how the handle reads, checked against it in SQL (`translate(upper(replace(handle, '_', '') collate "C"), '01L58', 'OIISB')`, set exactly when the handle is) and unique among every profile (`profiles_handle_fold`, partial, where not null); `avatar_path`, pinned to `uploads/<the row's address>/<uuid>.(jpg\|png\|webp)`; `hidden`, default false; `handle_changed_at`, `created_at`, `updated_at`); `lite.handle_holds` (`fold` primary key, `address`, `until`: a handle given up, held 14 days for that account; indexed by `address`); `lite.profile_reports` (`id` uuid, `reporter`, `reported`, `reason` spam, impersonation, offensive or other, `note` 1 to 200 characters or null, `created_at`; never oneself; indexed by `reported` with the latest first and by `reporter` and time, for the daily cap and deletion); `lite.blocks` (`blocker`, `blocked`, `created_at`; primary key both, never oneself; indexed by `blocker` with the latest first). RLS and `lite_api`'s policy on each, nothing for `PUBLIC`, `anon` or `authenticated`; `lite_api` SELECT, INSERT, UPDATE and DELETE on each (the API deletes from each: a deleted profile's rows, a hold taken back or expired, a block undone), TRUNCATE on none, and none is in a reset list, since profiles, holds, reports and blocks outlive a testnet reset. Purely additive: applied after 0017 to 0021 and before the functions that ship with it; applying 0021 again afterwards takes these DELETE grants back, so this file is then applied again. Checked by `profiles_test.sql`, `lite_api_privileges_test.sql` and `lite_api_grants.test.ts`. |
 
 Hosted order (owner, O-2): 20261011000001, 0004, 0003, 0002 (the cron, last), then 0005 to 0012 in order, before the
 cron is switched on. 0013 comes with M4.
@@ -2026,6 +2033,11 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
 | `state_public` | `launches/:token/state` without a token, when it simulates (counted by its handler; at 0, every request without one refused) | | | `LITE_RATE_STATE_PUBLIC_GLOBAL` | refused |
 | `live` | with a token: `holdings`, `account`, `earn/positions` (where there are Blend pools), `launchpad/me` and `assets`, when the request reads the chain (counted by its handler; at 0 or full, only those requests refused) | | | `LITE_RATE_LIVE_GLOBAL` | refused |
 | `live_public` | the same viewer routes without a token, when the request reads the chain (a public view without its 15 s copy, Earn positions, an `assets` search with `?address=`, a G…, an exact `CODE:G…` or a C… nothing kept answers) | | | `LITE_RATE_LIVE_PUBLIC_GLOBAL` | refused |
+| `profile` | `POST /v1/profile`, `DELETE /v1/profile` (§6.19) | | 10 | | refused |
+| `report` | `POST /v1/reports` (and at most 20 a UTC day per reporter, counted by its insert) | | 5 | | refused |
+| `block` | `POST /v1/blocks`, `DELETE /v1/blocks/:address` (a block protects the user: it goes through when the counter can't answer, and is capped at 1,000 per account) | | 30 | | through |
+| `profile_read` | `profiles`, with a token or without one (counted by its handler, before its database read) | | | `LITE_RATE_PROFILE_READ_GLOBAL` | refused |
+| `handle_check` | `handle/:handle/available` (counted by its handler, before anything is read) | 30 | | | refused |
 
 - **The IP** (`http.ts` `clientIp`): `cf-connecting-ip` when it is an IPv4 or IPv6 literal, `unknown` when it is
   anything else; without it, the right-most `X-Forwarded-For` entry when that is a literal. No other header is read.
@@ -2177,6 +2189,54 @@ who uses DyorHQ.
 | 403 `access_revoked` | The paused card with "Access to Stellar was turned off for this account." (not a lock: a server refusal). | never |
 | Offline | The token is kept; reads fail with Monad's error and Retry states over the saved figures. | never |
 | A passkey account with no session that starts an action, or taps a history part's "Sign in with your passkey" | `session.signIn()`: one passkey ceremony, used for the SEP-53 sign-in only, then dropped. An action's own per-step passkey prompts follow as usual. This happens only after the refresh token was lost (revoked, signed out, or 30 days unused). | the passkey, once |
+
+### 6.19 Public profiles (`routes/profile.ts`, `routes/moderation.ts`, `_shared/profiles.ts`, `_shared/handles.ts`)
+
+An account's public profile is a unique @handle and a photo, shown in place of its short G… address on its own
+Profile, Home and side menu, and beside its launches, trades and holdings for everyone (owner decision, 2026-11-22: a
+handle and a photo, public, kept on the Stellar API alone; no display name or bio in v1). The tables are migration
+20261122000022's (§6.15); the routes, fields, errors and limits are docs/API-lite.md §18.
+
+- **Handles** (server-side; the phone mirrors the format only and shows the server's reasons): trimmed, NFC,
+  refused with any invisible character (`launch_metadata.ts` `hasHidden`, the launches' own check), lowercased, then
+  `^[a-z0-9_]{3,20}$` with a letter or digit (400 `bad_handle`, `format`). Unique by their fold, `foldSymbol` of the
+  upper-cased handle without underscores (0→O, 1→I, L→I, 5→S, 8→B), which the migration checks against the handle and
+  indexes uniquely. Reserved (400 `bad_handle`, `reserved`): a fold equal to a reserved name's fold or containing a
+  reserved part's (dyorhq, dyor, admin, official, support, moderator). Blocked (400 `bad_handle`, `blocked`): a fold
+  containing a word of a short list of slurs and profanity, kept in the source in ROT13. These two checks also read the
+  fold wider (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G, rn→m, vv→w: `4dmin`, `mod3rator`, `st3llar`); the stored fold and its
+  uniqueness don't. Taken or held (409 `handle_taken`): another account's fold, or a fold held for another account. One
+  change a day: within 24 h of the last set, change, clear or deletion with the profile, another change (setting one
+  where there is none included) is 429 `handle_cooldown` with `detail.retryAt`; an account's first handle is never held
+  back. A handle given up (changed, cleared or deleted) is held 14 days for its owner, who may take it back; the hold
+  is also what remembers a deleted profile's last change. Each write takes a transaction lock on the account and then
+  on each fold involved, in sorted order, so two requests can't both take one fold or both pass the cooldown; the
+  unique index has the last word (a violation is 409 `taken`).
+- **Photos** go through the media pipeline (§6.9) unchanged: an upload ticket, then `checkUpload` (stored type, size
+  and first bytes) must answer ok before the path is stored (400 `bad_image` with the state otherwise; 502
+  `storage_error` when Storage can't answer). Only the user's own JPEG, PNG or WebP (`ownUpload`; no GIF). The photo
+  already stored is never checked again, since its ticket is deleted a week after it settles. A photo replaced,
+  cleared, or deleted with the profile is removed from Storage after the write (`media.ts` `deleteOwnUpload`), unless
+  one of the user's launches shows or names it; a removal that fails fails nothing. `rejectUpload` also clears a
+  profile photo on the rejected path (defensive: a stored photo is verified, and a verified upload is never rejected).
+- **Public reads.** `GET /v1/profiles` is a viewer route: up to 50 accounts by address, hidden profiles left out (the
+  owner's own aside), and with a token the accounts the caller blocked; the public answer is cached 15 s, the
+  signed-in one `no-store`. `GET /v1/handle/:handle/available` is public; a token that verifies (no database read)
+  makes the caller's own handle and holds available to it.
+- **Moderation** (App Store guideline 1.2): reports (`spam`, `impersonation`, `offensive`, `other`, an optional note
+  of 200 characters; at most 20 a UTC day per reporter, counted by the insert under the reporter's lock), which the
+  owner reads with SQL; blocks (at most 1,000 per account), whose profiles the blocker no longer gets and the phone
+  hides; and `hidden`, which the owner sets with SQL (an upsert, so it works on an account with no row) to leave a
+  profile out of every public read. A take-down sticks: a handle taken off is held for an address no key signs for,
+  and a photo removed has its upload marked rejected (the SQL is docs/API-lite.md §18's).
+- **Account deletion** (App Store 5.1.1(v)): `DELETE /v1/profile` removes the profile, the reports the account made
+  and its blocks in one transaction, then its photo. Its handle is held 14 days, as a clear holds it, so a deletion
+  neither frees a handle to another account at once nor resets the day between changes; the account's expired holds
+  go. A hidden profile's row is emptied instead of deleted, so `hidden` survives a deletion and a profile saved again.
+- **Limits** (§6.18): `profile` 10 a minute per account and `report` 5, both refused when the counter can't answer;
+  `block` 30, which goes through then; `profile_read`, a ceiling over every caller (`LITE_RATE_PROFILE_READ_GLOBAL`,
+  §6.14) beside the base class, and `handle_check`, 30 a minute per IP group, both counted by their handlers and refused
+  when the counter can't answer.
 
 ---
 

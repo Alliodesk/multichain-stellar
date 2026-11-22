@@ -316,12 +316,17 @@ they are stored in `lite.job_runs` or answered to the cron call, whose answers p
 | `anchor_transfers` | SEP-24 deposits and withdrawals | `id`, `address`, `anchor`, `kind`, `asset`, `amount`, `anchor_tx_id`, `status` |
 | `indexer_cursors` | Indexer progress | `name`, `ledger`, `cursor`, `network_id` |
 | `app_config` | Remote flags | `key`, `value` (`lite.enabled`, `min_build`) |
+| `profiles` | Public profiles: a unique @handle (unique by how it reads) and a checked photo; `hidden` set by DyorHQ | `address`, `handle`, `handle_fold`, `avatar_path`, `hidden`, `handle_changed_at` |
+| `handle_holds` | Handles given up, held 14 days for the account that gave them up | `fold`, `address`, `until` |
+| `profile_reports` | Reports of a profile, which DyorHQ reads with SQL | `reporter`, `reported`, `reason`, `note`, `created_at` |
+| `blocks` | The accounts each account blocked | `blocker`, `blocked`, `created_at` |
 
 SQL function `lite.candles(token, interval)` buckets `launch_trades` with `date_bin` for charts.
 
 ### 5.2 API endpoints (`/functions/v1/lite/v1/…`)
 
-Auth: `Authorization: Bearer <lite JWT>` on every route except `auth/*` and `config`. A JWT is issued only to an
+Auth: `Authorization: Bearer <lite JWT>` on every route except `auth/*` and `config` (and the public and viewer
+reads of docs/API-lite.md §0, `/profiles` and `/handle/{handle}/available` among them). A JWT is issued only to an
 active tester. Rate limits per address and per IP.
 
 | Method | Path | Does |
@@ -358,6 +363,11 @@ active tester. Rate limits per address and per IP.
 | POST | `/cash/track` | `{anchor, kind, anchorTxId}` → recorded for Activity |
 | GET | `/activity` | Merged: the account's transactions (user-paid and DyorHQ's), curve trades, collects, bridges, anchor transfers |
 | GET | `/prices` | Reference USD prices (mainnet XLM/USDC book), curve prices for launches |
+| GET, POST, DELETE | `/profile` | The account's own profile: `{handle?, avatarUrl?}` (left out stays, null clears; the photo an upload of its own, checked), and its deletion with its reports and blocks |
+| GET | `/profiles` | `?addresses=G…,G…` (up to 50; no session needed) → public handles and photos, hidden profiles and, with a session, blocked accounts left out |
+| GET | `/handle/{handle}/available` | Whether a handle can be had, or why not (format, reserved, blocked, taken, held); no session needed |
+| POST | `/reports` | `{address, reason, note?}`: report a profile (20 a day) |
+| GET, POST, DELETE | `/blocks`, `/blocks/{address}` | The account's blocks: list, add `{address}`, remove |
 
 ## 6. iOS
 

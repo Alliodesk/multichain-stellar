@@ -176,6 +176,9 @@ async function functionStatements(): Promise<{ deletes: Statement[]; truncates: 
   return { deletes, truncates, bodies };
 }
 
+/** Public profiles' tables (migration 20261122000022): the API deletes from each (_shared/profiles.ts). */
+const PROFILE_TABLES = ["lite.profiles", "lite.handle_holds", "lite.profile_reports", "lite.blocks"];
+
 const missingFrom = (found: Statement[], kept: Set<string>) =>
   found.filter((s) => !kept.has(s.table)).map((s) => `${s.table} (${s.where})`);
 
@@ -190,7 +193,7 @@ Deno.test("every table the functions and the e2e delete from keeps DELETE, and e
   const p = await plan();
   const { deletes, truncates } = await codeStatements();
   // The scan sees the code's deletes: the functions' and the e2e's.
-  for (const t of ["lite.auth_nonces", "lite.job_runs", "lite.indexer_calls", "lite.keeper_skip"]) {
+  for (const t of ["lite.auth_nonces", "lite.job_runs", "lite.indexer_calls", "lite.keeper_skip", ...PROFILE_TABLES]) {
     assert(deletes.some((d) => d.table === t), `no delete from ${t} found`);
   }
   const unnamed = deletes.filter((d) => !/^lite\.[a-z0-9_]+$/.test(d.table)).map((d) => `${d.table} (${d.where})`);
@@ -218,6 +221,15 @@ Deno.test("DELETE beyond the reset lists is kept only on tables something delete
     [...(await codeStatements()).deletes, ...(await functionStatements()).deletes].map((d) => d.table),
   );
   assertEquals([...p.delete].filter((t) => !p.truncate.has(t) && !deleted.has(t)), []);
+});
+
+Deno.test("public profiles' tables keep DELETE, which the API uses, and are in neither reset list, so lite_api may truncate none and a reset keeps them", async () => {
+  const p = await plan();
+  for (const t of PROFILE_TABLES) {
+    assert(p.delete.has(t), `${t} lost DELETE`);
+    assert(!p.truncate.has(t), `${t} keeps TRUNCATE`);
+    assert(!INDEXED_TABLES.includes(t) && !V2_INDEXED_TABLES.includes(t), `${t} is in a reset list`);
+  }
 });
 
 Deno.test("no later migration gives lite_api DELETE or TRUNCATE on every table, or by default", async () => {

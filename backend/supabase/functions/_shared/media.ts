@@ -1,7 +1,7 @@
 // Media for launches (docs/DESIGN-stellar-parity.md §6.9): the phone uploads each file straight to storage
 // with a one-time signed URL, and the API writes the metadata JSON itself. The bucket `lite-media` is public-read and
 // write-once (migration 09's trigger), and is written only these two ways:
-//   uploads/<address>/<uuid>.<ext>   a launch's picture, uploaded by the phone;
+//   uploads/<address>/<uuid>.<ext>   a launch's picture or a profile photo, uploaded by the phone;
 //   launches/<address>/<uuid>.json   metadata, written by the API.
 // Storage is Supabase Storage, or on a local testnet stack the API's own stand-in (localmedia.ts).
 //
@@ -24,10 +24,13 @@
 //   mismatch is marked rejected, taken off any launch that shows it, deleted through the Storage API, and never used.
 //   Once checked, both budgets count what was stored when that is more than the ticket declared, and the bucket's
 //   counts a verified upload at what was stored.
+// - A profile photo (profiles.ts) is one of the user's own uploads, stored on the profile only once its check answers
+//   ok; one replaced, cleared or deleted with the profile is deleted through the Storage API, best effort, unless a
+//   launch of the user's still shows or names it (deleteOwnUpload).
 import type postgres from "postgres";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError, bad } from "./http.ts";
+import { ApiError, bad, errorText } from "./http.ts";
 import { inspectLocal, localMediaBase, localMediaEnabled, localUploadUrl, removeLocal, signUploadToken, writeLocal } from "./localmedia.ts";
 
 /** What an upload may be, by its real content type: the file's extension and whether it is a photo or a video. The
@@ -337,13 +340,15 @@ function fitsTicket(stored: Stored, ticket: Record<string, unknown>): boolean {
 }
 
 /** An upload that doesn't fit its ticket: marked rejected first (so it can't be used whatever follows), taken off any
- *  launch that shows it, then deleted. Answers whether the delete was done: one Storage refuses leaves deleted_at
- *  empty, and the media job deletes again once CHECK_AFTER_S has passed; the upload is rejected either way. */
+ *  launch that shows it and off its uploader's profile photo, then deleted. Answers whether the delete was done: one
+ *  Storage refuses leaves deleted_at empty, and the media job deletes again once CHECK_AFTER_S has passed; the upload
+ *  is rejected either way. */
 async function rejectUpload(path: string, size: number): Promise<boolean> {
   await sql()`update lite.media_uploads set status = 'rejected', actual_bytes = ${size}, checked_at = now() where path = ${path} and status = 'issued'`;
   const url = publicUrl(path);
   await sql()`update lite.launch_metadata set image = null where image = ${url}`;
   await sql()`update lite.launches set image_url = null where image_url = ${url}`;
+  await clearProfilePhoto(path);
   try {
     await deleteStored(path);
   } catch (err) {
@@ -352,6 +357,46 @@ async function rejectUpload(path: string, size: number): Promise<boolean> {
   }
   await sql()`update lite.media_uploads set deleted_at = now() where path = ${path}`;
   return true;
+}
+
+/** A rejected upload taken off its uploader's profile photo (`uploads/<address>/<file>`: only that address's profile
+ *  can hold it, migration 22's check), found by the profile's key. Defensive: a profile stores a photo only once its
+ *  check answered ok (profiles.ts), and a verified upload is never rejected later (rejectUpload changes only a ticket
+ *  still issued), so today this finds nothing; it keeps a rejected file off every profile whatever changes. Until
+ *  migration 20261122000022 is applied there is no lite.profiles, and the media job's rejections go on without this
+ *  (42P01: the table doesn't exist). */
+async function clearProfilePhoto(path: string): Promise<void> {
+  const owner = path.split("/")[1] ?? "";
+  try {
+    await sql()`update lite.profiles set avatar_path = null, updated_at = now() where address = ${owner} and avatar_path = ${path}`;
+  } catch (err) {
+    if ((err as { code?: unknown })?.code !== "42P01") throw err;
+  }
+}
+
+/** Deletes `user`'s own picture at `path` through the Storage API, best effort: a profile photo replaced, cleared or
+ *  deleted with its profile (profiles.ts), so it doesn't stay public at its link. Only a picture in the user's own
+ *  folder (`uploads/<user>/<uuid>.<ext>`), and never one the user's profile holds again or a launch of theirs still
+ *  shows or names (a metadata's image, a launch's image or its URI: the same upload can be both a launch's picture and
+ *  the profile photo), each looked up by the user's own indexes. Its ticket stays as it is, verified, for the hourly
+ *  housekeeping. Answers whether it was deleted (nothing stored there counts as deleted); anything that fails, Storage
+ *  or the database, is logged as one line (errorText: no URL, no statement or parameter) and answers false, so the
+ *  request that replaced or cleared the photo still succeeds. */
+export async function deleteOwnUpload(path: string, user: string): Promise<boolean> {
+  if (!new RegExp(`^uploads/${user}/${UUID}\\.(${EXTENSIONS.image.join("|")})$`).test(path)) return false;
+  try {
+    const url = publicUrl(path);
+    const [row] = await sql()`
+      select exists (select 1 from lite.profiles where address = ${user} and avatar_path = ${path})
+          or exists (select 1 from lite.launch_metadata where address = ${user} and image = ${url})
+          or exists (select 1 from lite.launches where creator = ${user} and (image_url = ${url} or uri = ${url})) as used`;
+    if (row?.used !== false) return false;
+    await deleteStored(path);
+    return true;
+  } catch (err) {
+    console.warn("a replaced profile photo was left in Storage:", errorText(err));
+    return false;
+  }
 }
 
 /** A picture just verified, set as the image of each listed launch whose URI is that picture itself, made by the address

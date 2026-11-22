@@ -3,8 +3,9 @@
 // - checkUpload reads Storage's authenticated copy with a range for the first bytes, with a time limit (206; a 200 that
 //   ignores the range, of which only the first chunk is read; 416, or older Storage's 400, for an empty object; 404, or
 //   older Storage's 400, for nothing stored): a file that fits its ticket is verified with its stored size; one of
-//   another type, larger than the ticket, empty or not that kind of file is marked rejected first and then deleted
-//   through the Storage API, and stays rejected when that delete fails; nothing stored is pending while its URL is
+//   another type, larger than the ticket, empty or not that kind of file is marked rejected first, taken off any launch
+//   and off its uploader's profile photo, and then deleted through the Storage API, and stays rejected when that
+//   delete fails; nothing stored is pending while its URL is
 //   valid and missing for good after; Storage that can't answer, or a body that breaks off, is 502 storage_error and
 //   changes nothing; a settled ticket answers without asking Storage, and no ticket is legacy;
 // - a picture verified, by the media job or any other check, is set as the image of each listed launch whose URI is
@@ -193,6 +194,12 @@ const database = fakeSql((q, p) => {
   if (q.startsWith("update lite.launch_metadata set image = null where image = ?") || q.startsWith("update lite.launches set image_url = null where image_url = ?")) {
     log.push(`${q.split(" set ")[0]} [${p.join(", ")}]`);
     if (q.startsWith("update lite.launches")) for (const l of launches) if (l.image_url === p[0]) l.image_url = null;
+    return [];
+  }
+  // A rejected picture is taken off its uploader's profile photo, by the profile's key (profiles_test.sql and
+  // profiles.test.ts check the rest).
+  if (q === "update lite.profiles set avatar_path = null, updated_at = now() where address = ? and avatar_path = ?") {
+    log.push(`update lite.profiles [${p.join(", ")}]`);
     return [];
   }
   if (q === "update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null") {
@@ -463,7 +470,7 @@ Deno.test("a media job whose repair fails has still deleted what rejected files 
   assertEquals(launches[0].image_url, url(late));
 });
 
-Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch, then deleted through Storage", async () => {
+Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch and its uploader's profile photo, then deleted through Storage", async () => {
   const cases: [string, StoredObject][] = [
     ["more bytes than the ticket's", { type: "image/png", bytes: PNG, size: 30_000_000 }],
     ["another stored type", { type: "application/json", bytes: PNG }],
@@ -486,6 +493,7 @@ Deno.test("an upload that doesn't fit its ticket is marked rejected with its siz
       `update lite.media_uploads set status = 'rejected', actual_bytes = ?, checked_at = now() [${size}, ${p}]`,
       `update lite.launch_metadata [${url}]`,
       `update lite.launches [${url}]`,
+      `update lite.profiles [${ME}, ${p}]`,
       `DELETE ${p}`,
       `update lite.media_uploads set deleted_at = now() [${p}]`,
     ], what);

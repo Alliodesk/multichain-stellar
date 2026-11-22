@@ -14,7 +14,10 @@
 //   one, counted the same way by their handlers (liveCount): once a request, just before its first read that reaches
 //   the chain, and never for an answer given from what the API kept. The other GET routes that read the chain
 //   (portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity) have
-//   no ceiling over every caller: they count in their base class alone.
+//   no ceiling over every caller: they count in their base class alone. Public profiles' batched read
+//   (GET /v1/profiles) has one more such class, `profile_read`, counted by its handler before it reads the database;
+//   the handle availability check (GET /v1/handle/:handle/available) a per-IP class of its own, `handle_check`,
+//   counted the same way.
 // Over any of them: 429 rate_limited. Every bucket a request counts in goes to the database in one statement: one more
 // short statement per request, after the session check's own read of lite.testers on a session route, on the
 // isolate's pool of 3 connections (db.ts); a launch-state request that simulates, and a read counted against `live` or
@@ -41,10 +44,11 @@
 // When the counter can't answer (the database is down, or the migration isn't applied), the classes marked failClosed
 // (sign-in, quotes, plan builds, submits, upload tickets, metadata writes, claims, the launch-state requests that
 // simulate, and the asset search, holdings, account, Earn positions and My Launchpad when they would reach the chain:
-// every request that spends RPC work, a build, a write or DyorHQ's money) answer 429 rate_limited, and the rest (other
-// reads, answers from what was kept, renewal, sign-out) go through. So migration 20261121000017 is applied before these
-// functions are deployed: without it, signed-in Home and Earn reads, public ones that miss their copy, and asset
-// searches that would read the chain answer 429 as sign-in does. A warning names the cause, never an IP or an address,
+// every request that spends RPC work, a build, a write or DyorHQ's money; and public profiles' writes, reports, reads
+// and handle checks) answer 429 rate_limited, and the rest (other reads, answers from what was kept, blocks, renewal,
+// sign-out) go through. So migration 20261121000017 is applied before these functions are deployed: without it,
+// signed-in Home and Earn reads, public ones that miss their copy, and asset searches that would read the chain answer
+// 429 as sign-in does. A warning names the cause, never an IP or an address,
 // at most once a minute per isolate. A ceiling whose setting can't be read is handled the same way, except that a
 // request with no failClosed class is still counted in its other buckets, only without that ceiling; and a launch's
 // state, whose state or state_public ceiling can't be read, refuses every request on that side, a view answered from
@@ -72,7 +76,12 @@ export type RateClass =
   | "state"
   | "state_public"
   | "live"
-  | "live_public";
+  | "live_public"
+  | "profile"
+  | "report"
+  | "block"
+  | "profile_read"
+  | "handle_check";
 
 export interface RateLimits {
   /** Requests a minute per IP (ipBucket's group). */
@@ -101,7 +110,16 @@ export interface RateLimits {
  *  session and without one: only a ceiling over every caller, counted by the route's handler just before its first
  *  read that reaches the chain, never for an answer given from what was kept, so at 0 or full they refuse only the
  *  requests that would read the chain. `metadata` (POST /v1/launches/metadata, which writes a public JSON object and a
- *  row each time) has a ceiling over every caller beside its per-account limit, as upload tickets do. */
+ *  row each time) has a ceiling over every caller beside its per-account limit, as upload tickets do.
+ *  Public profiles (profiles.ts): `profile` (POST and DELETE /v1/profile: a handle or photo set, or the profile
+ *  deleted) and `report` (POST /v1/reports, which also allows at most 20 a UTC day per reporter, counted in Postgres
+ *  by its insert) are refused when the counter can't answer; `block` (POST /v1/blocks, DELETE /v1/blocks/:address)
+ *  goes through then, since a block is the user's own protection from an account and writes one small row, at most
+ *  1,000 per blocker. `profile_read` (GET /v1/profiles, with a session or without one) and `handle_check`
+ *  (GET /v1/handle/:handle/available, 30 a minute per IP group, so handles can't be listed by asking one after
+ *  another) are counted by their handlers, as `live` is, before the database is read, and refused when the counter
+ *  can't answer: `profile_read` has only its ceiling over every caller (LITE_RATE_PROFILE_READ_GLOBAL), each caller
+ *  being limited already by its base class. */
 export const RATE_CLASSES: Record<RateClass, RateLimits> = {
   public: { perIp: 300, failClosed: false },
   view: { perIp: 120, failClosed: false },
@@ -122,6 +140,11 @@ export const RATE_CLASSES: Record<RateClass, RateLimits> = {
   state_public: { global: () => env.rateStatePublicGlobal, failClosed: true },
   live: { global: () => env.rateLiveGlobal, failClosed: true },
   live_public: { global: () => env.rateLivePublicGlobal, failClosed: true },
+  profile: { perAddress: 10, failClosed: true },
+  report: { perAddress: 5, failClosed: true },
+  block: { perAddress: 30, failClosed: false },
+  profile_read: { global: () => env.rateProfileReadGlobal, failClosed: true },
+  handle_check: { perIp: 30, failClosed: true },
 };
 
 /** A class's ceiling over every caller: its key in the database. */
@@ -247,7 +270,7 @@ function warnUnavailable(err: unknown): void {
   warnedAt = now;
   const code = (err as { code?: unknown })?.code;
   const outcome =
-    "sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, asset search, holdings, account, Earn positions and My Launchpad reads that would reach the chain, and launch-state reads that simulate answer 429 rate_limited; other reads, renewal and sign-out go through";
+    "sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, profile writes, reports, profile reads, handle checks, asset search, holdings, account, Earn positions and My Launchpad reads that would reach the chain, and launch-state reads that simulate answer 429 rate_limited; other reads, blocks, renewal and sign-out go through";
   if (code === "42883") {
     console.warn(`rate counter missing: lite.take_rates doesn't exist (migration 20261121000017 isn't applied); ${outcome} until it is`);
     return;

@@ -103,8 +103,10 @@ const KEPT_WITH_BREAKS = new RegExp(`${EMOJI_JOINER.source}|${SELECTOR.source}|\
 
 /** Whether `text` holds a character HIDDEN refuses, besides an emoji sequence's joiners, the selectors SELECTOR keeps
  *  and, when `lineBreaks`, "\n". Each is found in the text as written, before anything is taken out: a joiner or a
- *  selector beside a line break joins or varies nothing, so it is refused even when an emoji stands across the break. */
-function hasHidden(text: string, lineBreaks: boolean): boolean {
+ *  selector beside a line break joins or varies nothing, so it is refused even when an emoji stands across the break.
+ *  Public profiles use it too: a handle is refused with it before its format is checked, and a report's note
+ *  (_shared/handles.ts, _shared/profiles.ts). */
+export function hasHidden(text: string, lineBreaks: boolean): boolean {
   return HIDDEN.test(text.replace(lineBreaks ? KEPT_WITH_BREAKS : KEPT, ""));
 }
 
