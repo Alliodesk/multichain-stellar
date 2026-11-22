@@ -201,7 +201,6 @@ final class StellarSessions {
         }
         let lite = LiteSession(env: LiteGate.environment,
                                stellarAddress: DyorHQLiteKeys.stellarAddress(for: owner),
-                               monad: nil,
                                keys: DyorHQLiteKeys.provider(session: app, settings: settings),
                                setupKey: setupKey,
                                resolveKeys: resolveKeys)

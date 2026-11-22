@@ -31,7 +31,7 @@ const USDC = USDC_ASSET.contractId(PASS);
 const EVIL = "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526";
 const FEES: FeeCaps = { maxFee: 30_000_000n, maxInclusionPerOp: 200_000n };
 
-const ctx = { user, sponsor, passphrase: PASS, allowedContracts: new Set([ROUTER, XLM, USDC]), feePolicy: FEES, monadDomain: 15, launchTokenWasmHash: "" };
+const ctx = { user, sponsor, passphrase: PASS, allowedContracts: new Set([ROUTER, XLM, USDC]), feePolicy: FEES, launchTokenWasmHash: "" };
 
 // ------------------------------------------------------------------------------------------------ shared vectors
 
@@ -44,8 +44,7 @@ interface Vector {
   allowed: string[];
   launchTokens: string[];
   launchTokenWasmHash: string;
-  monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }>; userCeilings?: false };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
   v2: (V2PinSource & { maxLaunchFeeStroops: string }) | null;
@@ -78,10 +77,10 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
       ...(v.feePolicy.userCaps
         ? { userCaps: Object.fromEntries(Object.entries(v.feePolicy.userCaps).map(([c, cap]) => [c, { maxFee: BigInt(cap.maxFee), maxResourceFee: BigInt(cap.maxResourceFee) }])) as any }
         : {}),
+      ...(v.feePolicy.userCeilings === false ? { userCaps: null } : {}),
     },
     roles: v.roles,
     launchTokenWasmHash: v.launchTokenWasmHash,
-    monadDomain: v.monadDomain,
     v2: v.v2 ? v2Pins(v.v2, BigInt(v.v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: v.runtime,
     disperse: v.disperse,
@@ -127,7 +126,6 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
     ["soroswap min below receive", "the minimum received is lower than quoted"],
     ["curve buy min_tokens_out below receive", "the minimum received is lower than quoted"],
     ["blend submit to another account", "the call acts for another account"],
-    ["cctp burn to another mint recipient", "the destination is not the one you confirmed"],
     ["restore with a footprint outside the allowlist", "the restore touches data outside the allowlist"],
   ];
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
@@ -272,16 +270,21 @@ Deno.test("the vectors keep the cases where a decoder or a comparison could tell
     // A trust limit is positive.
     ["trust removed", "the transaction removes a trustline"],
     ["trust with a negative limit", "the transaction removes a trustline"],
+    // A withdrawal's asset is compared with the intent's receive as written, byte for byte.
+    ["blend withdrawal under a receive that names the asset in another normalization", "the withdrawal asks for another asset than the one you confirmed"],
+    // Summed amounts past an i64 are out of range on both sides, never wrapped.
+    ["blend withdrawal whose requests together overflow", "amount out of range"],
   ];
   for (const [name, reason] of fails) assertEquals(byName.get(name), { ok: false, reason }, name);
   assertEquals(byName.get("soroban swap with a footprint ok")?.ok, true);
 });
 
-/** The authorization tree, swap routes, minimums and what the user typed into a v2 launch, with the verdict
- *  each gives (StellarCoreTests' testCoversTheBindingCases keeps the same list). */
+/** The authorization tree, swap routes, minimums, what an Earn withdrawal asks Blend for and what the user typed into a
+ *  v2 launch, with the verdict each gives (StellarCoreTests' testCoversTheBindingCases keeps the same list). */
 const BINDING_CASES: [string, string | null][] = [
-  // Only the call itself is authorized, with the user's own token spends beneath it.
+  // Only the call itself is authorized, with the user's own token spends beneath it; an allowance is never one.
   ["swap with a non-token call nested under its own authorization", "the transaction asks you to authorize a call that is not a spend of your tokens"],
+  ["swap with an approve nested under its own authorization", "the transaction asks you to authorize a call that is not a spend of your tokens"],
   ["swap with a non-token call nested under a token spend", "the transaction asks you to authorize a call that is not a spend of your tokens"],
   ["swap with a nested spend of another account's tokens", "the transaction asks you to authorize a call that is not a spend of your tokens"],
   ["swap with a nested spend with extra arguments", "the transaction asks you to authorize a call that is not a spend of your tokens"],
@@ -307,6 +310,17 @@ const BINDING_CASES: [string, string | null][] = [
   ["curve sell with no minimum", "the transaction sets no minimum received"],
   ["v2 launch initial buy with no minimum", "the transaction sets no minimum received"],
   ["path payment without a quoted minimum", "the minimum received is lower than quoted"],
+  // An Earn withdrawal asks Blend for the asset the intent receives, and its requests together for at least the minimum.
+  ["blend withdrawal of another asset than the intent receives", "the withdrawal asks for another asset than the one you confirmed"],
+  ["blend withdrawal of the asset received beside one of another asset", "the withdrawal asks for another asset than the one you confirmed"],
+  ["blend withdrawal under a receive that names the asset in another normalization", "the withdrawal asks for another asset than the one you confirmed"],
+  ["blend withdrawal whose requests together overflow", "amount out of range"],
+  ["blend withdrawal below the minimum the intent receives", "the minimum received is lower than quoted"],
+  ["blend withdrawal of one stroop", "the minimum received is lower than quoted"],
+  ["blend withdrawal of nothing", "the call's arguments are not as expected"],
+  ["blend deposit under an intent that shows a receive", "the minimum received is lower than quoted"],
+  ["blend withdrawal of everything, asking for more than the minimum ok", null],
+  ["blend withdrawal whose requests together ask for the minimum ok", null],
   // A v2 launch's recipient is intent.to (the user when absent); its exemptions, fee and sharing the ones shown.
   ["v2 launch creator fees to a third party", "the creator fees go to another address than the one you confirmed"],
   ["v2 launch creator fees to another than the confirmed recipient", "the creator fees go to another address than the one you confirmed"],
@@ -463,28 +477,29 @@ Deno.test("the sponsor appears only in an activation and a trustline: it begins 
   verifyTransaction(tx([Operation.changeTrust({ asset: USDC_ASSET })]), { ...intent, kind: "trust", ops: ["changeTrust"] }, ctx);
 });
 
-Deno.test("an approval counts as outflow in full, and only the bridge's messenger may be its spender", () => {
-  // The pinned CCTP messenger: the only spender an approval may name (TxVerifier's approve rule is the same).
-  const messenger = StrKey.encodeContract(Buffer.alloc(32, 7));
-  const pinned = { ...ctx, allowedContracts: new Set([...ctx.allowedContracts, messenger]), roles: { token: [USDC, XLM], soroswapRouter: [ROUTER], cctpTokenMessenger: [messenger] } };
-  const approve = (spender: string) => {
-    const c = call(USDC, "approve", [addr(user), addr(spender), i128(500n), nativeToScVal(100, { type: "u32" })]);
-    return Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(c), auth: [sourceAuth(inv(c))] });
-  };
-  const intent: Intent = { kind: "approve", summary: "", spend: { [USDC]: "499" }, calls: [{ contract: USDC, fn: "approve" }] };
-  assertThrows(() => verifyTransaction(tx([approve(messenger)]), intent, pinned), VerifyError, "spends more");
-  verifyTransaction(tx([approve(messenger)]), { ...intent, spend: { [USDC]: "500" } }, pinned);
-  // Another pinned contract (the router) could take the allowance in its own way.
-  assertThrows(() => verifyTransaction(tx([approve(ROUTER)]), { ...intent, spend: { [USDC]: "500" } }, pinned), VerifyError, "another contract than the bridge's");
+Deno.test("the app signs no allowance: a token's approve is refused, whatever its spender or declared spend", () => {
+  const pinned = { ...ctx, roles: { token: [USDC, XLM], soroswapRouter: [ROUTER] } };
+  const c = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), nativeToScVal(100, { type: "u32" })]);
+  const approve = Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(c), auth: [sourceAuth(inv(c))] });
+  const intent: Intent = { kind: "approve", summary: "", spend: { [USDC]: "500" }, calls: [{ contract: USDC, fn: "approve" }] };
+  assertThrows(() => verifyTransaction(tx([approve]), intent, pinned), VerifyError, "function approve is not on the allowlist");
 });
 
 Deno.test("fee caps: the network's policy applies when the context names none", () => {
   const pay = Operation.payment({ destination: friend, asset: Asset.native(), amount: "1" });
   const intent: Intent = { kind: "payment", summary: "", spend: { [XLM]: "10000000" }, ops: ["payment"], to: friend };
   const { feePolicy: _caps, ...envCtx } = ctx;
-  // Testnet's maxInclusionPerOp is 0.001 XLM (networks.ts), under the classic ceiling of 0.002 XLM.
-  verifyTransaction(withFee(tx([pay]), 10_000), intent, envCtx);
-  assertThrows(() => verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx), VerifyError, "inclusion fee is above the limit");
+  // Testnet has no user fee ceilings (networks.ts): a user's payment bidding far above mainnet's inclusion cap passes.
+  verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx);
+  verifyTransaction(withFee(tx([pay]), 50_000_000), intent, envCtx);
+  // Held to mainnet's (LITE_FEE_CEILINGS), its maxInclusionPerOp is 0.001 XLM, under the classic ceiling of 0.002 XLM.
+  Deno.env.set("LITE_FEE_CEILINGS", "mainnet");
+  try {
+    verifyTransaction(withFee(tx([pay]), 10_000), intent, envCtx);
+    assertThrows(() => verifyTransaction(withFee(tx([pay]), 10_001), intent, envCtx), VerifyError, "inclusion fee is above the limit");
+  } finally {
+    Deno.env.delete("LITE_FEE_CEILINGS");
+  }
   const tight = { ...ctx, feePolicy: { ...FEES, maxFee: 150n } };
   assertThrows(() => verifyTransaction(withFee(tx([pay]), 151), intent, tight), VerifyError, "network fee is above the limit");
 });

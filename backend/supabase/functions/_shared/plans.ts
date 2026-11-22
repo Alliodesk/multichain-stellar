@@ -11,7 +11,7 @@ import type { PlanStep as StepView, PlanView, Section, SponsorReason, StepKind, 
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
 import { assertAffordable, baseReserve, feeCeiling, inclusionFee, Need, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
-import { ApiError, bad, notFound, redactUrls } from "./http.ts";
+import { ApiError, bad, errorText, notFound, redactUrls } from "./http.ts";
 import { assetById, contractAllowlist, feeClassOfKind, NetworkConfig } from "./networks.ts";
 import { launchTokensAmong } from "./assets.ts";
 import { assertSponsorAvailable, releaseSponsorship, reserveSponsorship, settleSponsorship, sponsorshipSent, starterUsed } from "./sponsor.ts";
@@ -119,7 +119,7 @@ export function verifyContext(user: string, extra: string[] = []) {
 const STEP_KINDS: ReadonlySet<string> = new Set<StepKind>([
   "payment", "payment_token", "trust", "activate", "restore", "swap_sdex", "swap_soroswap", "swap_aquarius",
   "blend_submit_deposit", "blend_submit_withdraw", "launch_create", "launch_buy", "launch_sell", "launch_graduate",
-  "launch_claim", "token_approve", "cctp_burn", "disperse",
+  "launch_claim", "disperse",
 ]);
 
 /** Contracts v2's step kinds (DESIGN-stellar-contracts-v2 §20.3): each builder's own kind (launchpad_v2.ts
@@ -287,9 +287,10 @@ async function sponsorBid(tx: Transaction, starter: boolean): Promise<bigint> {
   return starter || bid < cap ? bid : cap;
 }
 
-/** Builds a step: the transaction, its fee checks and the verifier's. The user's own fee must fit its fee class's
- *  ceiling and, for a later step, the ceiling the plan advertised for it (422 fee_too_high or fee_above_ceiling
- *  otherwise, before anyone signs). A starter swap stays DyorHQ's only while it qualifies
+/** Builds a step: the transaction, its fee checks and the verifier's. With user fee ceilings (mainnet), the user's own
+ *  fee must fit its fee class's ceiling and, for a later step, the ceiling the plan advertised for it (422 fee_too_high
+ *  or fee_above_ceiling otherwise, before anyone signs); without them (testnet), a user-paid step is checked for what it
+ *  calls only. A starter swap stays DyorHQ's only while it qualifies
  *  and its fee-bump fits starterInnerFeeMax; when its route's doesn't fit it takes its SDEX route, the quote's own,
  *  which must qualify too, and failing that the user pays it. What DyorHQ would pay must fit its cap and its limits,
  *  the IP's included when the request's `ip` is known (otherwise the starter is the user's own swap). */
@@ -298,8 +299,9 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
   if (spec.starter && !(await starterVerdict(user, spec)).eligible) spec = { ...spec, starter: false, fallback: null };
   let made = await make(user, spec);
   if (spec.starter && !(await starterFits(made.tx))) {
-    // Its SDEX route, as the quote listed it: the phone binds a starter swap to the lesser of the two routes' minimums,
-    // which its review shows (LiteStore.swapPlan).
+    // Its SDEX route, as the quote listed it: the phone holds a starter step its review held built to the lesser of
+    // the two routes' minimums (the figure the review shows for the asset), and one built after the review to the
+    // picked route's (LiteStore.swapPlan, PlanBindings.starterMinimums).
     const fallback = spec.fallback ? { label: spec.fallback.label, spec: { ...spec.fallback.spec, starter: true } } : null;
     const alt = fallback && (await starterVerdict(user, fallback.spec)).eligible ? await make(user, fallback.spec) : null;
     if (fallback && alt && (await starterFits(alt.tx))) {
@@ -340,16 +342,19 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
     // the ceiling the plan advertised for it. Above any, nothing is built (the phone would refuse it anyway).
     // A resource fee above its class's is the transaction's own size (fee_above_ceiling); a bid above the cap is the
     // network's rate (fee_too_high, try again).
-    const cap = policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))];
-    const resourceFee = BigInt(sorobanDataOf(tx)?.resourceFee().toString() ?? "0");
-    const bidPerOp = (fee - resourceFee) / BigInt(tx.operations.length);
-    if (resourceFee > cap.maxResourceFee) throw feeAboveCeiling(fee, cap.maxFee);
-    if (bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
-    if (fee > cap.maxFee) throw feeTooHigh(fee, cap.maxFee);
-    // Above the ceiling the plan advertised, within the class's: the bid (fee_too_high), or the call's own cost now
-    // (fee_above_advertised); both may pass later.
-    if (step.ceiling && fee > BigInt(step.ceiling)) {
-      throw resourceFee > BigInt(step.ceiling) ? feeAboveAdvertised(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
+    // A network without user ceilings (testnet) checks a user-paid step for what it calls only, below.
+    const cap = policy.userCaps?.[feeClassOf(tx, contractAllowlist(env.network))];
+    if (cap) {
+      const resourceFee = BigInt(sorobanDataOf(tx)?.resourceFee().toString() ?? "0");
+      const bidPerOp = (fee - resourceFee) / BigInt(tx.operations.length);
+      if (resourceFee > cap.maxResourceFee) throw feeAboveCeiling(fee, cap.maxFee);
+      if (bidPerOp > policy.maxInclusionPerOp) throw feeTooHigh(fee, cap.maxFee);
+      if (fee > cap.maxFee) throw feeTooHigh(fee, cap.maxFee);
+      // Above the ceiling the plan advertised, within the class's: the bid (fee_too_high), or the call's own cost now
+      // (fee_above_advertised); both may pass later.
+      if (step.ceiling && fee > BigInt(step.ceiling)) {
+        throw resourceFee > BigInt(step.ceiling) ? feeAboveAdvertised(fee, BigInt(step.ceiling)) : feeTooHigh(fee, BigInt(step.ceiling));
+      }
     }
   }
   // Nobody signs here: the step goes out unsigned, and the sponsor signs only in submitStep, after its sponsorship is
@@ -362,10 +367,11 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
     const checked = verifyFeePayer(tx, intent, payer, ctx);
     if ((payer.sponsorReason ?? "user") !== checked) throw new VerifyError(`the step's payer is ${checked}, not ${payer.sponsorReason ?? "user"}`);
   } catch (err) {
-    // A builder produced something the phone would refuse: never hand it out.
-    console.error("self-check failed", spec.kind, err);
+    // A builder produced something the phone would refuse: never hand it out. Logged as one line (errorText, URLs
+    // stripped); the reason answered is the verifier's own text, or the message of anything else that was thrown.
+    console.error("self-check failed", spec.kind, errorText(err, 500, true));
     throw new ApiError(500, "self_check_failed", "We built a transaction that didn't pass our own checks. Nothing was sent.", {
-      reason: err instanceof VerifyError ? err.message : String(err),
+      reason: err instanceof VerifyError ? err.message : errorText(err, 200),
     });
   }
   return {
@@ -419,7 +425,7 @@ async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string 
     try {
       restore = await build(user, pending);
     } catch (refused) {
-      console.warn("restore step refused", step.spec.kind, String((refused as Error).message ?? refused).slice(0, 200));
+      console.warn("restore step refused", step.spec.kind, errorText(refused, 200));
       throw err;
     }
     // The step waits, unbuilt: whatever an earlier build left (an envelope, its fee) no longer stands, but the ceiling
@@ -428,7 +434,7 @@ async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string 
     const kind = stepKindOf(step.spec);
     const cls = kind ? feeClassOfKind(kind) : null;
     const ceiling = step.ceiling ??
-      (cls && kind !== "activate" && !bumped(step.spec) ? env.network.feePolicy.userCaps[cls].maxFee.toString() : undefined);
+      (cls && kind !== "activate" && !bumped(step.spec) && env.network.feePolicy.userCaps ? env.network.feePolicy.userCaps[cls].maxFee.toString() : undefined);
     const waiting: PlanStep = { id: step.id, label: step.label, spec: step.spec, status: "pending", ...(ceiling ? { ceiling } : {}) };
     return [...steps.slice(0, idx), restore, waiting, ...steps.slice(idx + 1)];
   }
@@ -622,8 +628,9 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   if (sponsored && !own && tx.fee !== "0") throw new ApiError(409, "stale_step", "This isn't the transaction we prepared. Nothing was sent.");
   if (!sponsored && tx.fee === "0") throw new ApiError(409, "stale_step", "This was prepared under an earlier fee rule. Nothing was sent. Try again.");
   // The most it may declare: the user's own within its fee class's ceiling (what it calls), anything within maxFee.
-  const feeCap = sponsored ? policy.maxFee : policy.userCaps[feeClassOf(tx, contractAllowlist(env.network))].maxFee;
-  if (BigInt(tx.fee) > feeCap) throw feeTooHigh(BigInt(tx.fee), feeCap);
+  // Without user ceilings (testnet) a user-paid step has no fee cap here.
+  const feeCap = sponsored ? policy.maxFee : policy.userCaps?.[feeClassOf(tx, contractAllowlist(env.network))].maxFee ?? null;
+  if (feeCap !== null && BigInt(tx.fee) > feeCap) throw feeTooHigh(BigInt(tx.fee), feeCap);
   try {
     verifyTransaction(tx, step.intent, verifyContext(user, await launchTokensIn(step.intent, tx)));
   } catch (err) {
@@ -663,7 +670,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   } catch (err) {
     if (!(err instanceof SendUnconfirmed)) {
       if (sponsorship) await releaseSponsorship(sponsorship);
-      plan.steps[idx] = { ...step, status: "failed", error: (err as Error).message };
+      plan.steps[idx] = { ...step, status: "failed", error: errorText(err, 300) };
       await savePlan(planId, plan.steps);
       throw step.sponsorReason === "starter_swap" ? await starterRefusal(user, step, err) : err;
     }
@@ -685,7 +692,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
     plan.steps[idx] = { ...step, status: "submitted", txHash: hash };
     await savePlan(planId, plan.steps);
   } catch (err) {
-    console.error("submit: sent, bookkeeping failed", hash, redactUrls((err as Error).message ?? String(err)).slice(0, 300));
+    console.error("submit: sent, bookkeeping failed", hash, errorText(err, 300));
   }
   return { hash, status: "pending" };
 }
@@ -706,14 +713,44 @@ export interface LoggedTx {
   result?: { amountOut?: string | null } | null;
 }
 
-/** Status of a logged transaction; settles its log row, plan step and sponsorship when it lands. */
+/** Told, in this isolate, of each settled step trackTx answers (success or failed, whoever settled it), with the intent
+ *  it was built with (null when the log has none) and when it was settled, in ms: now when this answer settled it, else
+ *  when its log row was last updated (the settle, by the indexer or an earlier answer). */
+export type SettledListener = (intent: Intent | null, settledAt: number) => void;
+const settledListeners: SettledListener[] = [];
+
+/** Adds a listener for the settled steps trackTx answers: the API drops what this isolate kept of a v2 launch's reads
+ *  from before one of that launch's steps settled (lite/index.ts). A listener that throws is logged and changes no
+ *  answer. */
+export function onStepSettled(listener: SettledListener): void {
+  settledListeners.push(listener);
+}
+
+/** Status of a logged transaction; settles its log row, plan step and sponsorship when it lands. A settled answer
+ *  (success or failed) tells the settled listeners (onStepSettled), each time it is given. */
 export async function trackTx(user: string, hash: string): Promise<TxStatus> {
   if (!/^[0-9a-f]{64}$/.test(hash)) throw notFound("Transaction");
   const rows = await sql()`
-    select hash, status, plan_id, step_id, step_kind, fee_payer, ledger, error, fee_charged, result
+    select hash, status, plan_id, step_id, step_kind, fee_payer, ledger, error, fee_charged, result, intent, updated_at
       from lite.tx_log where hash = ${hash} and address = ${user}`;
   if (rows.length === 0) throw notFound("Transaction");
-  const row = rows[0] as unknown as LoggedTx;
+  const row = rows[0] as unknown as LoggedTx & { intent?: Intent | null; updated_at?: Date | string | null };
+  const answer = await trackedStatus(row, hash);
+  if (answer.status !== "pending") {
+    const settledAt = row.status === "pending" ? Date.now() : new Date(row.updated_at ?? 0).getTime();
+    for (const listener of settledListeners) {
+      try {
+        listener(row.intent ?? null, settledAt);
+      } catch (err) {
+        console.warn("settled listener failed:", errorText(err, 200));
+      }
+    }
+  }
+  return answer;
+}
+
+/** trackTx's answer for its logged row: from the log once it is settled, else as RPC has it now. */
+async function trackedStatus(row: LoggedTx, hash: string): Promise<TxStatus> {
   if (row.status !== "pending") {
     // The indexer may have settled it first (jobs/settle.ts). A success still answers with its return value (a new
     // launch token), which only RPC keeps; if RPC no longer has it, the settled row stands.
@@ -843,7 +880,7 @@ function pathPaymentOut(resultXdr: string | undefined): string | null {
 
 /** The section a step counts in (§6.11): a swap is `launch` when either side is a launch token, otherwise `spot`; a
  *  send and a dispersal are spot; setup, trustlines, the faucet and restores are `account`; Earn and launches their own;
- *  allowances and bridging `bridge`. */
+ *  the Stellar USDC bridge's old steps `bridge` (it is removed; their rows stay). */
 export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, launchTokens: Set<string>): Section | null {
   const k = intent.kind;
   if (k === "swap") {

@@ -39,6 +39,10 @@ export default async function disperse(t: E2E): Promise<string> {
   const usdcAsset = new Asset(usdc.classic.split(":")[0], usdc.classic.split(":")[1]);
   const fresh = (n: number) => Array.from({ length: n }, () => Keypair.random());
   const contractAddress = () => StrKey.encodeContract(Buffer.from(crypto.getRandomValues(new Uint8Array(32))));
+  // Contracts that exist and that a dispersal may pay: for XLM, USDC's token contract; for USDC, XLM's. Never the asset's
+  // own contract or Disperse itself (recipient_lost).
+  const xlmContract = t.config.assets.find((a: any) => a.id === "XLM").contract as string;
+  const usdcContract = usdc.contract as string;
 
   /** What the plan's steps did on chain, batch by batch. */
   async function measure(statuses: any[]): Promise<Measured[]> {

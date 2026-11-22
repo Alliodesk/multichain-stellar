@@ -445,14 +445,15 @@ final class V2RuntimeContractTests: XCTestCase {
 
     func testTheCheckSplitsV1AndV2AndDropsTheRest() throws {
         let pinned = PinnedContracts(
-            network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: Self.hash(0xc7), roles: [:], setupAsset: "",
+            network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: Self.hash(0xc7), roles: [:], setupAsset: "", feePolicy: .standard,
             runtimeWasmHashes: ["launchTokenV2": Self.hash(0xa1)]
         )
         let read = ["CV1": Self.hash(0xc7), "CTOKEN": Self.hash(0xa1), "CUPPER": Self.hash(0xa1).uppercased(), "COTHER": Self.hash(0xee)]
         let split = PlanRunner.runtimeContracts(read, pinned: pinned)
         XCTAssertEqual(split.launchTokens, ["CV1"])
         XCTAssertEqual(split.v2, ["CTOKEN": Self.hash(0xa1), "CUPPER": Self.hash(0xa1)])
-        let v1Only = PinnedContracts(network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: Self.hash(0xc7), roles: [:], setupAsset: "")
+        let v1Only = PinnedContracts(network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: Self.hash(0xc7), roles: [:], setupAsset: "",
+                                     feePolicy: .standard)
         XCTAssertEqual(PlanRunner.runtimeContracts(read, pinned: v1Only).v2, [:])
     }
 
@@ -464,7 +465,7 @@ final class V2RuntimeContractTests: XCTestCase {
         let (pad, v1, other, sac, missing) = (Self.contract(1), Self.contract(2), Self.contract(5), Self.contract(6), Self.contract(7))
         let (token, forged, elsewhere) = (Self.contract(10), Self.contract(11), Self.contract(12))
         let pinned = PinnedContracts(
-            network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: Self.hash(0xc7), roles: ["launchpadV2": [pad]], setupAsset: "",
+            network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: Self.hash(0xc7), roles: ["launchpadV2": [pad]], setupAsset: "", feePolicy: .standard,
             runtimeWasmHashes: ["launchTokenV2": Self.hash(0xa1)]
         )
         let code: [String: [UInt8]?] = [v1: Self.bytes(0xc7), other: Self.bytes(0xee), sac: nil, pad: Self.bytes(0x01)]
@@ -487,7 +488,8 @@ final class V2RuntimeContractTests: XCTestCase {
         XCTAssertEqual(launchTokens, [v1])
 
         V2Stub.rpc(entries)
-        let nothingPinned = PinnedContracts(network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: "", roles: [:], setupAsset: "")
+        let nothingPinned = PinnedContracts(network: .testnet, sponsor: Self.account(9), launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                            feePolicy: .standard)
         let unpinned = try await inspector.wasmHashes(among: [v1, token], pinned: nothingPinned)
         XCTAssertEqual(unpinned, [:])
         XCTAssertEqual(V2Stub.requests().count, 0)
@@ -779,7 +781,6 @@ struct V2Vector: Decodable {
     /// The pinned contracts by role, which decide what each may be called with.
     let roles: [String: [String]]
     let launchTokenWasmHash: String
-    let monadDomain: UInt32
     let feePolicy: Fees
     let v2: V2?
     let runtime: [String: String]?
@@ -816,7 +817,7 @@ struct V2Vector: Decodable {
             )
         )
         return PinnedContracts(
-            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees, monadDomain: monadDomain,
+            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees,
             runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
         )
     }
@@ -1754,6 +1755,6 @@ final class V2RecipientBindingTests: XCTestCase {
         let harvest = try call("v2 harvest ok")
         XCTAssertEqual(TxVerifier(user: "", pinned: harvest.pinned).feeClass(harvest.tx), .launchHarvest)
         XCTAssertEqual(FeeClass.of(stepKind: "launch_v2_harvest"), .launchHarvest)
-        XCTAssertLessThan(PinnedContracts.testnet.feePolicy.cap(.launchHarvest).maxFee, PinnedContracts.testnet.feePolicy.cap(.launchGraduate).maxFee)
+        XCTAssertLessThan(FeePolicy.mainnetCeilings.cap(.launchHarvest).maxFee, FeePolicy.mainnetCeilings.cap(.launchGraduate).maxFee)
     }
 }

@@ -314,7 +314,8 @@ final class LiteHelpersTests: XCTestCase {
     // MARK: - StellarFeeSummary
 
     /// A verifier vector's transaction (StellarKit's shared vectors) as a built plan step.
-    private static func vector(_ name: String) throws -> (step: String, pinned: PinnedContracts) {
+    /// `roles`: the pins name each contract's role, as the vector's do (a router's swap is then of the swap class).
+    private static func vector(_ name: String, roles: Bool = false) throws -> (step: String, pinned: PinnedContracts) {
         var url = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { url.deleteLastPathComponent() }
         url.appendPathComponent("StellarKit/Tests/StellarCoreTests/Vectors/verifier.json")
@@ -327,7 +328,8 @@ final class LiteHelpersTests: XCTestCase {
         json["sponsorReason"] = step["sponsorReason"]
         let policy = v["feePolicy"] as! [String: String]
         let pinned = PinnedContracts(network: .testnet, sponsor: v["sponsor"] as! String, launchTokenWasmHash: v["launchTokenWasmHash"] as! String,
-                                     roles: ["all": v["allowed"] as! [String]], setupAsset: "",
+                                     roles: (roles ? v["roles"] as? [String: [String]] ?? [:] : [:]).merging(["all": v["allowed"] as! [String]]) { $1 },
+                                     setupAsset: "",
                                      feePolicy: FeePolicy(maxFee: Int64(policy["maxFee"]!)!, maxInclusionFeePerOp: Int64(policy["maxInclusionPerOp"]!)!))
         return (String(data: try JSONSerialization.data(withJSONObject: json), encoding: .utf8)!, pinned)
     }
@@ -364,9 +366,9 @@ final class LiteHelpersTests: XCTestCase {
         let intent = try XCTUnwrap(trustJSON["intent"] as? [String: Any])
         let spec = try XCTUnwrap((intent["trust"] as? [String])?.first)
         let usdc = try XCTUnwrap(LiteStore.assetContract(spec, network: .testnet))
-        let user = "GAQKCKSB3YEAQDIBZAVHMAL5PBFCPWIA52TKIUXYIBNSJRQIDVHQB4SF"
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6" // the vectors' user
         let friend = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
-        let send = #"{"id":"s1","label":"Send","status":"built","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}"#
+        let send = #"{"id":"s1","label":"Send","status":"built","xdr":"\#(TestEnvelope.payment(from: user, to: friend, stroops: 10_000_000))","intent":{"kind":"payment","summary":"Send 1 XLM","spend":{"XLM":"10000000"},"to":"\#(friend)"},"stepKind":"payment","maxFee":"100","feePayer":"user","reserveDelta":0}"#
         func plan(_ steps: [String]) throws -> PlanView {
             try decode(PlanView.self, #"{"planId":"p","kind":"payment","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
         }
@@ -401,8 +403,8 @@ final class LiteHelpersTests: XCTestCase {
         func plan(_ steps: [String]) throws -> PlanView {
             try decode(PlanView.self, #"{"planId":"p","kind":"k","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
         }
-        let shape = LiteStore.sendShape(.classic("native"), to: friend)
-        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops)
+        let shape = LiteStore.sendShape(.classic("native"), to: friend, from: user, network: .testnet)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops, calls: shape.calls)
         XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([pay]), bindings: send, user: user, pinned: pinned))
         let deposit = PlanBindings(classes: [.earnDeposit, .restore], ops: [])
         for (action, bindings) in [("send", send), ("deposit", deposit)] {
@@ -437,21 +439,139 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([restore, pay]), bindings: send, user: user, pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "restore ok", reason: PlanBindings.notThisAction))
         }
+        // A restore that brings back nothing, or names data it only reads, serves no step.
+        for name in ["restore with an empty footprint", "restore of data it only reads"] {
+            let (bad, _) = try Self.vector(name)
+            XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([bad, served]), bindings: token, user: user, pinned: pinned), name) { error in
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: name, reason: PlanBindings.restoreServesNothing), name)
+            }
+        }
+    }
+
+    /// The review never shows a figure that stands in front of the minimum enforced: a step not built yet with an
+    /// intent of its own, or a second step naming an asset to receive that another names, is refused before the review.
+    func testTheReviewRefusesAnUnbuiltIntentAndAnAssetReceivedTwice() throws {
+        let (path, pinned) = try Self.vector("path payment ok")
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(path.utf8)) as? [String: Any])
+        let intent = try XCTUnwrap(json["intent"] as? [String: Any])
+        let usdc = try XCTUnwrap((intent["receive"] as? [String: Any])?.keys.first)
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"swap","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let sdex = PlanBindings(minimums: [usdc: 1], classes: [.classic], ops: [.changeTrust, .pathPaymentStrictSend])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([path]), bindings: sdex, user: user, pinned: pinned))
+        // An unbuilt SDEX swap whose intent names 100: the review would show 100 while the run held the step to the bound.
+        let unbuilt = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_sdex","maxFee":"20000","feePayer":"user","intent":{"kind":"swap","summary":"","spend":{},"receive":{"\#(usdc)":"100"}}}"#
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([unbuilt]), bindings: sdex, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Swap", reason: PlanBindings.unbuiltIntent))
+        }
+        // Two built steps naming the same asset (no starter): refused.
+        let second = path.replacingOccurrences(of: #""id":"path payment ok""#, with: #""id":"second""#)
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([path, second]), bindings: sdex, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "path payment ok", reason: PlanBindings.receivedTwice))
+        }
+    }
+
+    /// The review's half of the starter binding: a fee-0 starter swap the review holds built is held to the starter's
+    /// minimum (the lesser figure), only in a plan bound as a starter; a user-paid swap built for the review is held to
+    /// the picked route's.
+    func testTheReviewHoldsABuiltStarterToTheStartersMinimumAndAUsersSwapToThePickedOne() throws {
+        let (starter, pinned) = try Self.vector("starter swap with a fee of 0", roles: true)
+        let (userPaid, _) = try Self.vector("swap within cap", roles: true)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let usdc = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" // both bring 1 base unit
+        func plan(_ step: String) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"swap","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(step)]}"#)
+        }
+        let bound = PlanBindings(minimums: [usdc: 2], classes: [.classic, .swap, .restore], ops: [.changeTrust], starterMinimums: [usdc: 1])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan(starter), bindings: bound, user: user, pinned: pinned), "the starter, at the starter's minimum")
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(userPaid), bindings: bound, user: user, pinned: pinned), "the user's swap below the picked") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .minimumNotConfirmed(step: "swap within cap"))
+        }
+        var unbound = bound
+        unbound.starterMinimums = nil
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(starter), bindings: unbound, user: user, pinned: pinned), "no starter bound") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .minimumNotConfirmed(step: "starter swap with a fee of 0"))
+        }
+    }
+
+    /// A starter can't stand behind a decoy: a built fee-0 starter swap at the starter's figure, beside a built step that
+    /// names more of the same asset to receive (the picked route's figure, which the review would show in front of the
+    /// starter's lesser one), is refused before the review, whichever of the two comes first.
+    func testTheReviewRefusesABuiltStarterBesideADecoyNamingMoreOfTheSameAsset() throws {
+        let (starter, pinned) = try Self.vector("starter swap with a fee of 0", roles: true)
+        let (userPaid, _) = try Self.vector("swap within cap", roles: true)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let usdc = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA" // the starter brings 1 base unit
+        func plan(_ steps: [String]) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"swap","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#)
+        }
+        let bound = PlanBindings(minimums: [usdc: 2], classes: [.classic, .swap, .restore], ops: [.changeTrust], starterMinimums: [usdc: 1])
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan([starter]), bindings: bound, user: user, pinned: pinned), "the starter alone, at its figure")
+        // The decoy: a user-paid swap, built, naming 2 of the same asset.
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(userPaid.utf8)) as? [String: Any])
+        var intent = try XCTUnwrap(json["intent"] as? [String: Any])
+        intent["receive"] = [usdc: "2"]
+        json["intent"] = intent
+        json["id"] = "decoy"
+        json["label"] = "Decoy"
+        let decoy = try XCTUnwrap(String(data: try JSONSerialization.data(withJSONObject: json), encoding: .utf8))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([starter, decoy]), bindings: bound, user: user, pinned: pinned), "the decoy after") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Decoy", reason: PlanBindings.receivedTwice))
+        }
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan([decoy, starter]), bindings: bound, user: user, pinned: pinned), "the decoy first") { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "starter swap with a fee of 0", reason: PlanBindings.receivedTwice))
+        }
+    }
+
+    /// A token send is the token's own transfer, from the user to the address typed (`PlanBindings.calls`): a plan whose
+    /// built step is the token's approve, the friend named as its destination, is refused before the review.
+    func testATokenSendBuiltAsAnApproveIsRefusedBeforeTheReview() throws {
+        let (transfer, pinned) = try Self.vector("SAC transfer ok")
+        let (approve, _) = try Self.vector("an approve is refused")
+        let transferJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(transfer.utf8)) as? [String: Any])
+        let intent = try XCTUnwrap(transferJSON["intent"] as? [String: Any])
+        let friend = try XCTUnwrap(intent["to"] as? String)
+        let usdc = try XCTUnwrap((intent["spend"] as? [String: Any])?.keys.first)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        func plan(_ step: String) throws -> PlanView {
+            try decode(PlanView.self, #"{"planId":"p","kind":"send","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(step)]}"#)
+        }
+        let shape = LiteStore.sendShape(.token(contract: usdc, code: "USDC", decimals: 7), to: friend, from: user, network: .testnet)
+        let send = PlanBindings(destination: .confirmed(to: friend, memo: nil), classes: shape.classes, ops: shape.ops, calls: shape.calls)
+        XCTAssertNoThrow(try LiteStore.checkBuilt(try plan(transfer), bindings: send, user: user, pinned: pinned))
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan(approve), bindings: send, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "an approve is refused", reason: PlanBindings.notThisAction))
+        }
+        // The transfer made twice, in two steps: each bound call is made once, so the second is refused.
+        let again = transfer.replacingOccurrences(of: #""id":"SAC transfer ok""#, with: #""id":"again""#)
+            .replacingOccurrences(of: #""label":"SAC transfer ok""#, with: #""label":"again""#)
+        XCTAssertNotEqual(again, transfer)
+        XCTAssertThrowsError(try LiteStore.checkBuilt(try plan("\(transfer),\(again)"), bindings: send, user: user, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "again", reason: PlanBindings.notThisAction))
+        }
     }
 
     /// What a send's steps may be, from what is sent and where (plans.ts `stepKindOf`): a classic asset to an account is
     /// a classic payment with no restore; a token, or anything to a contract, is the token's transfer, with a restore.
-    func testASendsStepsFollowWhatItSendsAndWhere() {
+    func testASendsStepsFollowWhatItSendsAndWhere() throws {
         let account = "GCFIRY65OQE7DFP5KLNS2PF2LVZMUZYJX4OZIEQ36N2IQANUB5XVYOJR"
         let contract = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
-        let classic = LiteStore.sendShape(.classic("native"), to: account)
+        let user = "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6"
+        let classic = LiteStore.sendShape(.classic("native"), to: account, from: user, network: .testnet)
         XCTAssertEqual(classic.classes, [.classic])
         XCTAssertEqual(classic.ops, [.payment, .createAccount])
-        for (asset, to) in [(LiteSpendAsset.classic("native"), contract), (.token(contract: contract, code: "ECAT", decimals: 7), account)] {
-            let token = LiteStore.sendShape(asset, to: to)
-            XCTAssertEqual(token.classes, [.token, .restore])
-            XCTAssertEqual(token.ops, [])
+        XCTAssertNil(classic.calls, "a classic payment calls no contract")
+        let xlm = try XCTUnwrap(LiteStore.assetContract("native", network: .testnet))
+        for (asset, to, token) in [(LiteSpendAsset.classic("native"), contract, xlm), (.token(contract: contract, code: "ECAT", decimals: 7), account, contract)] {
+            let shape = LiteStore.sendShape(asset, to: to, from: user, network: .testnet)
+            XCTAssertEqual(shape.classes, [.token, .restore])
+            XCTAssertEqual(shape.ops, [])
+            XCTAssertEqual(shape.calls, [PlanBindings.Call(role: "token", fn: "transfer", args: [0: user, 1: to], contract: token, required: true)],
+                           "the token's own transfer, from the user to the address typed, and only it")
         }
+        XCTAssertEqual(LiteStore.sendShape(nil, to: account, from: user, network: .testnet).calls, [], "a token the phone can't name binds no call")
     }
 
     func testTheNetworkFeeRowSaysWhatThePhoneWorkedOut() throws {
@@ -517,6 +637,21 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(try LiteSession.confirmed(priced, plan: built, by: shown, pinned: pinned), priced)
         XCTAssertThrowsError(try LiteSession.confirmed(priced, plan: built, by: try fees([unbuilt(99)], pinned: pinned), pinned: pinned)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .feeAboveConfirmed(step: "user-paid trust ok"))
+        }
+    }
+
+    /// A setup shown as DyorHQ's to pay stays DyorHQ's: a step the server now says the user pays is refused before
+    /// anything is signed, as a change of payer (the same on every network), never as a fee that went up.
+    func testASetupShownAsDyorHQsWithAStepOfTheUsersIsRefusedAsAChangeOfPayer() throws {
+        let pinned = PinnedContracts.testnet
+        let trust = { (payer: String, fee: Int) in
+            #"{"id":"trust","label":"Enable USDC","status":"pending","stepKind":"trust","maxFee":"\#(fee)","feePayer":"\#(payer)","sponsorReason":"setup","reserveDelta":1}"#
+        }
+        let shown = try fees([trust("sponsor", 0)], pinned: pinned)
+        XCTAssertTrue(shown.paidByDyorHQ)
+        let plan = try decode(PlanView.self, #"{"planId":"p","kind":"activate","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(trust("user", 1_000))]}"#)
+        XCTAssertThrowsError(try LiteSession.confirmed(try PlanFees(plan: plan, pinned: pinned), plan: plan, by: shown, pinned: pinned)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .payerNotConfirmed(step: "Enable USDC"))
         }
     }
 
@@ -644,8 +779,17 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("trust.missing", ["assetCode": "USDC"], status: 422), "Enable USDC first.")
         XCTAssertEqual(copy("trust.missing", status: 422), "Enable this token first.", "XLM needs no trustline: never \"Enable XLM first.\"")
         XCTAssertEqual(copy("trust.missing", ["asset": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"], status: 422), "Enable CDLZ…CYSC first.")
-        XCTAssertEqual(copy("upload_budget", status: 429), "You've uploaded a lot today. Try again tomorrow.")
-        XCTAssertEqual(copy("bridge_relay_limit", status: 429), "You've bridged in many times today. Try again tomorrow.")
+        // An upload's budget, by the limit it reached (detail.reason): the account's own day keeps the daily words, and so
+        // does a reason this build doesn't know or none (an older server sends none).
+        let daily = "You've uploaded a lot today. Try again tomorrow."
+        XCTAssertEqual(copy("upload_budget", ["reason": "address"], status: 429), daily, "the account's own daily budget")
+        XCTAssertEqual(copy("upload_budget", ["reason": "open"], status: 429), "Your earlier uploads haven't finished yet. Try again later.",
+                       "uploads not settled yet: never tomorrow, and never minutes (a link never used frees its place about 2 hours on)")
+        XCTAssertEqual(copy("upload_budget", ["reason": "bucket"], status: 429), "DyorHQ's uploads are full for everyone today. Try again later or tomorrow.",
+                       "every user's uploads are full: never the user's doing")
+        XCTAssertEqual(copy("upload_budget", status: 429), daily, "no reason: an older server")
+        XCTAssertEqual(copy("upload_budget", ["reason": "something_new"], status: 429), daily, "a reason this build doesn't know")
+        XCTAssertEqual(copy("upload_budget", ["reason": ""], status: 429), daily, "an empty reason")
         XCTAssertEqual(copy("tx_rejected", ["code": "op_no_destination"], status: 422), "the server's words", "Stellar's other refusals: the server's words")
         XCTAssertEqual(copy("refresh_reused", status: 401), "Sign in on Stellar to continue.")
         XCTAssertEqual(copy("something_new"), "the server's words")
@@ -654,6 +798,9 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.decoding("the sign-in challenge")), "The sign-in didn't pass this iPhone's checks. Nothing was signed.")
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.feeAboveConfirmed(step: "Swap")),
                        "Not signed: the network fee for Swap went up since you confirmed. Nothing was sent.")
+        // A change of payer has its own words: on testnet no fee is held to the review's, so "went up" would be untrue.
+        XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.payerNotConfirmed(step: "Swap")),
+                       "Not signed: who pays the network fee for Swap isn't who you confirmed. Nothing was sent.")
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.overLimit(asset: "C")), "Not signed: this would spend more than you confirmed. Nothing was sent.")
         XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.refused(step: "Swap", reason: "The memo is not the one you confirmed.")),
                        "Not signed: Swap didn't pass the checks (The memo is not the one you confirmed.). Nothing was sent.")
@@ -715,10 +862,12 @@ final class LiteHelpersTests: XCTestCase {
                 XCTAssertEqual(LiteErrorText.describe(error), unusual, "\(name): \(error)")
             }
         }
-        // A step not built yet, whose ceiling is above the pinned cap.
-        XCTAssertThrowsError(try fees([#"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"40000000"}"#], pinned: .testnet)) { error in
+        // A step not built yet, whose ceiling is above the pinned cap (where the network has ceilings: mainnet's pins).
+        let unbuilt = #"{"id":"u","label":"Swap","status":"pending","stepKind":"swap_soroswap","maxFee":"40000000"}"#
+        XCTAssertThrowsError(try fees([unbuilt], pinned: LiteStoreTests.mainnetPins)) { error in
             XCTAssertEqual(LiteErrorText.describe(error), unusual)
         }
+        XCTAssertNoThrow(try fees([unbuilt], pinned: .testnet), "testnet has no user fee ceilings")
         // Any other check keeps its own words: a resource fee out of range, and a step DyorHQ is said to pay that
         // declares a fee of the user's own (the server's word against the transaction's).
         for name in ["resource fee above fee", "setup flag on a user's transaction"] {
@@ -737,6 +886,10 @@ final class LiteHelpersTests: XCTestCase {
         }
         LiteL10n.locale = Locale(identifier: "fr_FR")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_xlm_for_fee", message: "x")), "Pas assez de XLM pour les frais de réseau.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 429, code: "upload_budget", message: "x", detail: ["reason": "open"])),
+                       "Vos téléversements précédents ne sont pas encore terminés. Réessayez plus tard.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 429, code: "upload_budget", message: "x", detail: ["reason": "bucket"])),
+                       "La limite de téléversements de DyorHQ est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain.")
         LiteL10n.locale = Locale(identifier: "es_ES")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_xlm", message: "x", detail: ["minBalance": "15000000"])),
                        "No hay suficiente XLM. 1,5 XLM se quedan en tu cuenta.")

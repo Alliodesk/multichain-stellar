@@ -101,12 +101,20 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     `        setupAsset: "${setupAsset}",`,
     `        feePolicy: FeePolicy(`,
     `            maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${grouped(fees.maxInclusionPerOp)},`,
-    "            caps: [",
-    ...FEE_CLASSES.map((c) => `                .${c}: FeeCap(maxFee: ${grouped(fees.userCaps[c].maxFee)}, maxResourceFee: ${grouped(fees.userCaps[c].maxResourceFee)}),`),
-    "            ],",
-    `            planMaxFee: ${grouped(fees.planMaxFee)},`,
+    // A network without user fee ceilings (userCaps null: testnet) pins none: the phone checks a user-paid step for what
+    // it calls only (FeePolicy.userCeilings false).
+    ...(fees.userCaps
+      ? [
+        "            caps: [",
+        ...FEE_CLASSES.map((c) => `                .${c}: FeeCap(maxFee: ${grouped(fees.userCaps![c].maxFee)}, maxResourceFee: ${grouped(fees.userCaps![c].maxResourceFee)}),`),
+        "            ],",
+        `            planMaxFee: ${grouped(fees.planMaxFee ?? 0n)},`,
+      ]
+      : []),
     `            activationMaxFee: ${grouped(fees.activationMaxFee)},`,
-    `            starterThreshold: ${grouped(fees.starterThreshold)}`,
+    `            starterThreshold: ${grouped(fees.starterThreshold)},`,
+    `            baseReserve: ${grouped(fees.baseReserve)}${fees.userCaps ? "" : ","}`,
+    ...(fees.userCaps ? [] : ["            userCeilings: false"]),
     "        ),",
     `        rpcURL: URL(string: "${net.phoneRpcUrl}")!${v2 ? "," : ""}`,
   ];

@@ -126,7 +126,7 @@ final class StellarSignInTests: XCTestCase {
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "Friendbot made the account outside DyorHQ")
         let owner = OwnerPrompts()
         let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, owner: owner.check, phrase: { _ in "" }))
-        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar, monad: nil,
+        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar,
                                   keys: keys)
         await session.run()
         XCTAssertEqual(session.state, .waiting(.setUp), "steps: \(session.steps)")
@@ -170,7 +170,7 @@ final class StellarSignInTests: XCTestCase {
         let stellar = try XCTUnwrap(DyorHQLiteKeys.stellarAddress(for: evm))
         let owner = OwnerPrompts()
         let keys = try XCTUnwrap(DyorHQLiteKeys.make(method: .imported, stellar: stellar, owner: owner.check, phrase: { _ in "" }))
-        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar, monad: nil,
+        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: stellar,
                                   keys: keys)
         await session.run()
         await session.setUp(invite: nil)
@@ -243,7 +243,7 @@ final class StellarSignInTests: XCTestCase {
         print("WP-56 imported wallet \(stellar)")
 
         // Setup: the silent sign-in, then the account step waits for its tap, priced and with Friendbot's amount.
-        let session = LiteSession(env: env, stellarAddress: stellar, monad: nil, keys: try keys())
+        let session = LiteSession(env: env, stellarAddress: stellar, keys: try keys())
         XCTAssertEqual(session.plan(), .setup([.signIn, .setUp]))
         await session.run()
         XCTAssertEqual(session.state, .waiting(.setUp), "steps: \(session.steps)")
@@ -290,7 +290,7 @@ final class StellarSignInTests: XCTestCase {
         }
 
         // A relaunch: another session for the account, ready at once from what this iPhone kept, its session included.
-        let relaunched = LiteSession(env: env, stellarAddress: stellar, monad: nil, keys: try keys())
+        let relaunched = LiteSession(env: env, stellarAddress: stellar, keys: try keys())
         XCTAssertEqual(relaunched.plan(), .instant)
         await relaunched.resumeAtLaunch()
         XCTAssertEqual(relaunched.state, .ready)
@@ -327,7 +327,7 @@ final class StellarSignInTests: XCTestCase {
             UserDefaults.standard.removeObject(forKey: key)
         }
         XCTAssertEqual(DyorHQLiteKeys.stellarAddress(for: evm), stellar)
-        let reinstalled = LiteSession(env: env, stellarAddress: DyorHQLiteKeys.stellarAddress(for: evm), monad: nil, keys: try keys())
+        let reinstalled = LiteSession(env: env, stellarAddress: DyorHQLiteKeys.stellarAddress(for: evm), keys: try keys())
         XCTAssertEqual(reinstalled.plan(), .setup([.signIn, .setUp]))
         await reinstalled.run()
         XCTAssertEqual(reinstalled.state, .ready, "steps: \(reinstalled.steps)")
@@ -345,7 +345,7 @@ final class StellarSignInTests: XCTestCase {
         // switch ends with no tap and nothing spent.
         LiteKeyBootstrap.didImport(privateKey: privateKey, evm: evm)
         XCTAssertEqual(DyorHQLiteKeys.stellarAddress(for: evm), stellar)
-        let again = LiteSession(env: env, stellarAddress: stellar, monad: nil, keys: try keys())
+        let again = LiteSession(env: env, stellarAddress: stellar, keys: try keys())
         XCTAssertEqual(again.plan(), .setup([.signIn, .setUp]))
         await again.run()
         XCTAssertEqual(again.state, .ready, "steps: \(again.steps)")

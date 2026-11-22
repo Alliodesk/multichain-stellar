@@ -17,6 +17,7 @@ import { Address, Keypair, Operation, rpc, SorobanDataBuilder, Transaction, Tran
 import { sql, tableExists } from "./db.ts";
 import { env } from "./env.ts";
 import { keeperBid } from "./fees.ts";
+import { errorText } from "./http.ts";
 import { NetworkConfig, TtlPolicy } from "./networks.ts";
 import { keeper, keeperSend, prepare, rpcServer, sendSigned, waitForTx, withInclusionBid } from "./stellar.ts";
 
@@ -317,7 +318,7 @@ export async function v2UpkeepEntries(net: NetworkConfig = env.network, soroswap
   let code = soroswap ?? null;
   if (soroswap === undefined) {
     code = await soroswapCode(net.contracts.soroswapFactory).catch((err) => {
-      console.warn("ttl: the Soroswap factory's code wasn't read", String((err as Error).message ?? err).slice(0, 160));
+      console.warn("ttl: the Soroswap factory's code wasn't read", errorText(err, 160));
       return null;
     });
   }
@@ -471,7 +472,7 @@ async function sendEach<G extends { entries: Keyed[] }>(
       sent = await send(g, entries);
       if (!sent) console.warn(`ttl: ${what} didn't apply`, entries.map((e) => e.label).join(", "));
     } catch (err) {
-      console.warn(`ttl: ${what} failed`, entries.map((e) => e.label).join(", "), String((err as Error).message ?? err).slice(0, 200));
+      console.warn(`ttl: ${what} failed`, entries.map((e) => e.label).join(", "), errorText(err, 200));
     }
     if (!sent) {
       inARow++;

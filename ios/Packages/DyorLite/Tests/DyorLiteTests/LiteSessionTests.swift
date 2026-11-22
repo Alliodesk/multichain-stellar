@@ -37,13 +37,13 @@ final class LiteSessionTests: XCTestCase {
 
     /// A seed account's session (its seed is on this iPhone): `passcode` says whether this iPhone can check its owner.
     private func seedSession(passcode: Bool = true) -> LiteSession {
-        LiteSession(env: env, stellarAddress: seedAddress, monad: nil, keys: TestAccount.seedKeys(passcode: passcode, tally: tally), setupKey: nil,
+        LiteSession(env: env, stellarAddress: seedAddress, keys: TestAccount.seedKeys(passcode: passcode, tally: tally), setupKey: nil,
                     backend: backend, vault: vault, defaults: defaults)
     }
 
     /// A passkey account's session: its address known once set up on this iPhone, nil before its first ceremony.
     private func passkeySession(known: Bool = false, ceremonyFails: Error? = nil) -> LiteSession {
-        LiteSession(env: env, stellarAddress: known ? TestAccount.passkeyAddress : nil, monad: nil,
+        LiteSession(env: env, stellarAddress: known ? TestAccount.passkeyAddress : nil,
                     keys: known ? TestAccount.passkeyKeys(tally: tally) : nil, setupKey: TestAccount.setupKey(tally: tally, failing: ceremonyFails),
                     backend: backend, vault: vault, defaults: defaults)
     }
@@ -100,6 +100,48 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertFalse(s.holdsSigner, "no key is held")
     }
 
+    /// The setup's signing runs off the main actor, like an action's: a setup whose run reaches its signature before the
+    /// main actor hears the app came back reads the background clock itself, so past the grace nothing is signed, though
+    /// neither the grace's timer nor the return ran. A seed account, and a passkey account with a saved session.
+    func testASeedSetupThatResumesBeforeTheReturnIsHeardSignsNothingPastTheGrace() async throws {
+        try await setupResumesPastTheGrace(passkey: false)
+    }
+
+    func testAPasskeySetupThatResumesBeforeTheReturnIsHeardSignsNothingPastTheGrace() async throws {
+        try await setupResumesPastTheGrace(passkey: true)
+    }
+
+    private func setupResumesPastTheGrace(passkey: Bool) async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let s: LiteSession
+        if passkey {
+            activate(TestAccount.passkeyAddress)
+            defaults.removeObject(forKey: LiteSession.activatedKey(TestAccount.passkeyAddress))
+            vault.save(server.issueSession(), account: TestAccount.passkeyAddress, network: "testnet")
+            s = passkeySession(known: true)
+        } else {
+            s = seedSession()
+        }
+        await s.run()
+        XCTAssertEqual(s.state, .waiting(.setUp), "\(s.steps)")
+        s.backgroundGrace = .seconds(30)
+        let start = Date()
+        s.now = { start }
+        backend.stepPause = 0.6
+        let setUp = Task { await s.setUp() }
+        await waitUntil { self.backend.plans.count == 1 }
+        s.appDidEnterBackground()
+        // Ten minutes away, by the clock; neither the 30 s timer nor appDidBecomeActive has run.
+        s.now = { start.addingTimeInterval(600) }
+        await setUp.value
+        XCTAssertEqual(s.state, .failed(.setUp, .cancelled), "\(s.steps)")
+        XCTAssertEqual(backend.signatures, 0, "nothing was signed after ten minutes away")
+        XCTAssertFalse(s.holdsSigner)
+    }
+
     /// The setup's run, and a passkey account's key with it, ends right after its last signature: no signer is handed
     /// out after it, while the run is still reading the transaction's outcome and before the account read.
     func testASetupsRunEndsRightAfterItsLastSignature() async throws {
@@ -111,7 +153,7 @@ final class LiteSessionTests: XCTestCase {
         defaults.removeObject(forKey: LiteSession.activatedKey(TestAccount.passkeyAddress))
         vault.save(server.issueSession(), account: TestAccount.passkeyAddress, network: "testnet")
         let log = EventLog()
-        let s = LiteSession(env: env, stellarAddress: TestAccount.passkeyAddress, monad: nil,
+        let s = LiteSession(env: env, stellarAddress: TestAccount.passkeyAddress,
                             keys: EndLoggingKeys(inner: TestAccount.passkeyKeys(tally: tally), log: log), setupKey: TestAccount.setupKey(tally: tally),
                             backend: backend, vault: vault, defaults: defaults)
         await s.run()
@@ -412,7 +454,7 @@ final class LiteSessionTests: XCTestCase {
 
     func testACeremonyForAnotherAccountIsRefused() async throws {
         let other = try StellarSigner(seed: Array(repeating: 9, count: 32))
-        let s = LiteSession(env: env, stellarAddress: TestAccount.passkeyAddress, monad: nil, keys: nil,
+        let s = LiteSession(env: env, stellarAddress: TestAccount.passkeyAddress, keys: nil,
                             setupKey: { _ in .init(keys: WatchOnlyKeyProvider(address: other.address), signer: other) },
                             backend: backend, vault: vault, defaults: defaults)
         await s.run()

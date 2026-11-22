@@ -450,19 +450,6 @@ public actor LiteAPI {
         guard (200..<300).contains(response.statusCode) else { throw LiteAPIError.server(status: response.statusCode, code: "upload_failed", message: "The upload didn't finish. Try again.") }
     }
 
-    /// `amount`: in the sending side's base units (6 decimals on Monad, 7 on Stellar).
-    public func bridgeQuote(toStellar: Bool, amount: String) async throws -> StellarBridgeQuote {
-        try await request("POST", "bridge/quote", body: ["direction": toStellar ? "monad_to_stellar" : "stellar_to_monad", "amount": amount])
-    }
-
-    public func bridgeStart(toStellar: Bool, amount: String, monadAddress: String) async throws -> BridgeStart {
-        try await request("POST", "bridge/start", body: ["direction": toStellar ? "monad_to_stellar" : "stellar_to_monad", "amount": amount, "monadAddress": monadAddress])
-    }
-
-    public func bridgeSource(id: String, txHash: String) async throws -> AnyJSON { try await request("POST", "bridge/\(Self.segment(id))/source", body: ["txHash": txHash]) }
-    public func bridgeClaimed(id: String, txHash: String) async throws -> AnyJSON { try await request("POST", "bridge/\(Self.segment(id))/claimed", body: ["txHash": txHash]) }
-    public func bridgeStatus(id: String) async throws -> BridgeStatus { try await request("GET", "bridge/\(Self.segment(id))") }
-
     /// Every filter is optional: `section` ("spot", "earn", "launch", …), `kind` ("launch_buy", …), `market` (a token
     /// or an Earn market).
     public func activity(section: String? = nil, kind: String? = nil, period: VolumePeriodKey? = nil, market: String? = nil, limit: Int? = nil) async throws -> [StellarActivityItem] {

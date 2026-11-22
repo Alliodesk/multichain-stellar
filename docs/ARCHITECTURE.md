@@ -1,7 +1,7 @@
 # DyorHQ Multichain: Stellar Lite + Monad Pro
 
 Status: design v1, 2026-10-11. Scope: Stellar **testnet**, internal testers only, until the Metropolis hackathon
-ends and access is granted on purpose. Owner: Jay. Repo: `DyorHQ/multichain-stellar` (private).
+ends and access is granted on purpose. Owner: Jay. Repo: `DyorHQ/multichain-stellar` (public).
 
 ## 1. Kill Critics: can DyorHQ go multichain on Stellar?
 
@@ -18,7 +18,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 | Launchpad | Soroban bonding curve that graduates into Soroswap with locked LP | Ready (our contracts) | Same economics as Monad: 1B supply, 1% fee, 10x launch-to-graduation FDV, anti-snipe schedule |
 | Moments | **None on Stellar** | Removed (2026-11) | **OpenSea does not support Stellar** and no marketplace indexes Soroban NFTs. Moments were built in-app on Stellar first, then taken out of the Stellar side (API, indexer, phone and app): Moments stay on Monad. See §4.3 |
 | (none) | **Disperse**: pay many addresses in one confirmation | Ready (our contract) | One Soroban call pays up to 50 recipients; a longer list (up to 100) goes as one transaction after another, confirmed once. DESIGN-stellar-native.md §3 |
-| Bridge | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
+| Bridge (removed from the Stellar app for now by commit 4df139ef; its code is in that commit's parent) | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
 | Cash in/out | SEP-24 anchors | Ready | testanchor.stellar.org (testnet). MoneyGram needs allowlisting; Africa: Link (NGN), ClickPesa (KES); no GHS rail found |
 
 **The critic's best shots, answered**
@@ -104,7 +104,13 @@ flowchart LR
    nothing else is custodial.
 4. *Contained blast radius.* Lite shares the DyorHQ Supabase project (`fmnjqrguvopusfufmirs`, DECISIONS #17) but
    keeps its own schema, functions, cron job, Vault entries and bucket, and its functions connect as `lite_api`, a
-   role that can reach only `lite.*`. The repo is separate.
+   role that can reach only `lite.*`. The repo is separate. Lite's cron step also tries to keep pg_net (schema `net`,
+   project-wide, so the Pro app's roles too) to the roles that queue requests: it revokes what `PUBLIC`, `anon`,
+   `authenticated` and `lite_api` hold there, while the role that applies it (`postgres`), `service_role` and
+   `supabase_functions_admin` keep `net.http_post` (migration 20261121000020). A privilege granted by the extension's
+   owner stays, which on the hosted project is most likely all of them until Supabase support revokes them: the cron
+   step reads back which of those roles still reach `net` and says so, and `hosted-deploy.sh verify` lists each
+   privilege.
 
 ### 3.1 Transaction pipeline
 
@@ -245,14 +251,23 @@ swap):
 ## 5. Backend
 
 Supabase project DyorHQ (`fmnjqrguvopusfufmirs`), shared with the Pro app (DECISIONS #17). There are two Edge
-Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.3 (the LTS line, the same major Blend's SDK uses) and
-`npm:@blend-capital/blend-sdk` 3.3.
+Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.4.1 (the 16.x LTS line) and `npm:@blend-capital/blend-sdk`
+3.3.1. Blend's SDK pins its own Stellar SDK (16.3.0); the overrides in `backend/supabase/functions/package.json` resolve
+it onto the same 16.4.1, so `deno.lock`, which every local and CI run uses, holds one Stellar SDK and one axios
+(deno.json's `"nodeModulesDir": "none"` keeps Deno resolving from its cache with a package.json beside it; whether the
+hosted deploy bundles from the lock is not yet verified, VERIFICATION.md). CI runs deno against `deno.lock` with
+`--frozen`, `backend/tests/unit/dependencies.test.ts` keeps the override on deno.json's pin and the HTTP client packages
+at their fixed versions, and `.github/workflows/deps.yml` runs `deno audit` and `cargo audit` weekly and on every lock
+change.
 
 **`lite`** is the API (router below). It holds `SPONSOR_SECRET` (the testnet sponsor and fee account) and
-`LITE_JWT_SECRET`. Every Soroban build is simulated with headroom (+25% instructions, +20% bytes, +30% resource fee),
+`LITE_JWT_SECRET` (at least 32 characters, or it refuses to start; rotated on testnet with
+`new-testnet-secrets.ts --rotate-jwt`, never typed). Every Soroban build is simulated with headroom (+25% instructions, +20% bytes, +30% resource fee),
 because state moves between simulation and execution.
 
-**`lite-indexer`** runs every minute through `pg_cron` + `pg_net`. Each run does five things:
+**`lite-indexer`** runs every minute through `pg_cron` + `pg_net`. Each call carries the moment it was made and an
+HMAC of that moment under the cron secret, never the secret itself, and the indexer answers it once, within two
+minutes of that moment; any other request gets 403. Each run does five things:
 
 1. Pages `getEvents` for the launchpad's contracts from the last cursor until the cursor reaches the latest
    ledger. RPC keeps about 7 days; if the cursor is older, the run restarts from the retention window.
@@ -263,7 +278,25 @@ because state moves between simulation and execution.
 
 All client traffic goes through `lite`. Tables have RLS enabled with **no** policies for `anon` or `authenticated`,
 so PostgREST exposes nothing; the functions connect as `lite_api` (`LITE_DB_URL`), which has one policy per table and
-no access outside `lite`. Public data (launch lists) is still served only by the API.
+no access outside `lite`. Inside `lite` it may truncate only the tables a testnet reset clears and delete only from the
+tables the code deletes from; a table added later gets neither unless its migration grants it (migration
+20261121000021). Its sessions log in with a 60 s statement timeout and a 150 s idle-in-transaction timeout (the role's
+own settings, which the pooler's server connections for it take), so no statement or forgotten transaction holds one
+of the pool's connections without end. Public data (launch lists) is still served only by the API.
+
+A database off this machine is reached over TLS only. The functions refuse to start on a `LITE_DB_URL` that turns TLS
+off for one (sslmode or ssl `disable`, `allow`, `prefer` or `false`), and their pool asks for TLS whatever the URL says:
+encrypted, with the server's certificate checked only when the URL asks for it (`sslmode=verify-full` or `verify-ca`,
+or `sslrootcert=system`). A database on this machine (a local stack's Postgres, on 127.0.0.1, as the URL's only host)
+is reached as its URL says; a URL listing several hosts counts as off this machine. The owner's scripts and the e2e
+runs that open a pool of their own do the same, and `new-testnet-secrets.ts --db-role` writes the URL with
+`sslmode=require`.
+
+Errors are logged without URLs, and never with a database error's statement or parameters. An unhandled error is
+logged as one line, its stack with every URL but its frames' own replaced by `<url>`, never as the error object;
+warnings name only the error's message, URLs replaced; and the indexer's job results have every URL replaced before
+they are stored in `lite.job_runs` or answered to the cron call, whose answers pg_net keeps
+(docs/DESIGN-stellar-parity.md §6.1).
 
 ### 5.1 Database schema (`lite` schema)
 
@@ -313,7 +346,7 @@ active tester. Rate limits per address and per IP.
 | GET | `/launches/{token}` | Detail, curve state, trades, `?candles=1m|5m|1h` |
 | POST | `/launches/{token}/quote` | `{side, amount}` → curve quote for this buyer (snipe tax included) |
 | POST | `/launches/build` | `{action: create|buy|sell|graduate|claim, …}` → plan |
-| POST | `/media/upload-url` | `{contentType, bytes}` → signed upload URL + public URL (images ≤ 5 MB) |
+| POST | `/media/upload-url` | `{contentType, bytes}` → signed upload URL + public URL (images ≤ 25 MB) |
 | POST | `/disperse/check` | `{asset, recipients}` → whether each address exists and can receive the asset |
 | POST | `/disperse` | `{asset, payouts: [{to, amount}]}` → plan, one step per 50 payouts |
 | POST | `/bridge/quote` | `{direction, amount}` → route (CCTP testnet / 1Click mainnet), fee, time |
@@ -354,9 +387,8 @@ internal project, where Stellar is a network next to Monad, picked from a chip o
 - the email or imported account, through a stored seed behind Face ID;
 - watch-only.
 
-It also takes an optional `LiteMonadBridge`, the account's Monad wallet, which signs the Monad side. The host app draws
-part of the Stellar screens through `LiteChrome`: its Home header, the network chip and the locked card's unlock.
-`LiteStyle` passes its colours, so DyorHQ's Brand purple is the only accent.
+The host app draws part of the Stellar screens through `LiteChrome`: its Home header, the network chip and the locked
+card's unlock. `LiteStyle` passes its colours, so DyorHQ's Brand purple is the only accent.
 
 **`LiteHarness`** (XcodeGen app) runs Lite alone for internal testing with its own test phrase.
 
@@ -409,9 +441,11 @@ Profile (app): Network section (the chip, the chain, Stellar account → LiteAcc
 | Supabase | DyorHQ project, schema `lite` | Revisit (DECISIONS #17): the sponsor then holds real XLM |
 
 Testnet needs no RPC account or key: SDF's public RPC, Horizon and Friendbot are free. The backend uses RPC and Horizon;
-the phone only reads RPC (`getLedgerEntries`) to check a launch token's code before it signs. It takes the URL from
-`/v1/config`, which returns `STELLAR_RPC_URL` when that is set. So on mainnet, a provider URL with a key in it would
-reach every phone: use a keyless endpoint for the phone, or proxy its one read through the API.
+the phone only reads RPC (`getLedgerEntries`) to check a launch token's code before it signs, and only from the URL
+pinned in the app. `/v1/config` answers the network's keyless public RPC (`networks.ts` `phoneRpcUrl`), empty where the
+network has none yet, and never the API's own `STELLAR_RPC_URL`. That one may be a provider's URL with a key in it: it
+must be https (plain http only for a testnet RPC on this machine) and, off testnet, carry no user name or password, or
+the functions refuse to start.
 
 ## 8. Security model
 
@@ -423,7 +457,7 @@ reach every phone: use a keyless endpoint for the phone, or proxy its one read t
 | Pre-graduation pool manipulation | `launch-token` transfer lock; graduation deposits directly into the pair |
 | Admin abuse | Admin can't move curve funds, LP or fees; treasury is immutable per deployment |
 | Key exfiltration | Keychain `WhenUnlockedThisDeviceOnly`, privacy cover, App Lock / passkey before signing, no key in logs or backend |
-| Leaks into public repos | This repo is private; CLAUDE.md rules apply (no secrets, no internal findings in public repos) |
+| Leaks into public repos | This repository is public, so its visibility protects nothing: nothing secret is committed (keys and env files never enter the repository), and code, comments, docs, tests and commit messages describe behaviour only, never internal labels or working notes (CLAUDE.md rules). The leak guard checks every commit and push: the local hooks (`scripts/dev/install-hooks.sh`) and the `leak-guard` workflow refuse forbidden paths (env files, keys, internal documents) and secrets, by value and by pattern (gitleaks included), in changes and commit messages |
 | A bug in Lite's SQL reaches the Pro app's data (shared project) | Lite's functions connect as `lite_api`, which can reach only `lite.*`. Not covered: a compromised Lite function or npm dependency still sees the project-wide secrets (DECISIONS #17) |
 
 ## 9. Testing and verification

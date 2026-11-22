@@ -10,7 +10,7 @@ public enum StellarFeeDefaults {
         "blend_submit_deposit": 750_000, "blend_submit_withdraw": 500_000,
         "launch_create": 2_500_000, "launch_buy": 500_000, "launch_sell": 500_000, "launch_graduate": 2_750_000,
         "launch_claim": 500_000,
-        "token_approve": 300_000, "cctp_burn": 500_000, "disperse": 500_000,
+        "disperse": 500_000,
         "launch_v2_create": 2_500_000, "launch_v2_buy": 500_000, "launch_v2_sell": 500_000, "launch_v2_refund": 500_000,
         "launch_v2_graduate": 2_750_000, "launch_v2_graduate_fallback": 2_750_000, "launch_v2_mark_stuck": 500_000,
         "launch_v2_rescue": 500_000, "launch_v2_claim": 500_000, "launch_v2_claim_owed": 500_000, "launch_v2_claim_rewards": 500_000,
@@ -63,6 +63,18 @@ public struct StellarFeeSummary: Equatable, Sendable {
 
     /// Stroops as XLM, for the app's number style ("0.0154 XLM": `NumberStyle.number(xlm, maximumFractionDigits: 7)`).
     public static func xlm(_ stroops: Int64) -> Double { Double(stroops) / 10_000_000 }
+
+    /// About what the user's own steps will cost together, in stroops, where the network has no fee ceilings (the
+    /// review's "Network fee, about X XLM" on testnet): a built step at its own fee, one not built yet at its kind's
+    /// current estimate (GET /v1/fees, else the shipped defaults, else the server's figure for it). DyorHQ's steps
+    /// count nothing.
+    public static func estimatedTotal(_ fees: PlanFees, estimates: StellarFees?) -> Int64 {
+        fees.steps.filter { $0.payer == .user }.reduce(Int64(0)) { total, step in
+            let each = step.built ? step.maxFee : step.stepKind.flatMap { estimates?.estimate($0) ?? StellarFeeDefaults.estimate($0) } ?? step.maxFee
+            let (sum, overflow) = total.addingReportingOverflow(max(0, each))
+            return overflow ? .max : sum
+        }
+    }
 }
 
 /// A change or a rate as the API sends it, a fraction (0.0123), as the percent the app's figures take (1.23 for

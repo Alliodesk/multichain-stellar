@@ -93,7 +93,7 @@ final class StellarReviewConfirmTests: XCTestCase {
             signs.add()
             return seed
         }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: server.environment, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.environment, stellarAddress: address, keys: keys)
         addTeardownBlock { withExtendedLifetime(session) {} }
         await session.resumeAtLaunch()
         let store = try XCTUnwrap(session.store)
@@ -204,7 +204,7 @@ final class StellarReviewConfirmTests: XCTestCase {
                 throw LiteAPIError.decoding("the claim")
             }
             return action
-        }, estimate: { _ in nil }, onClaimed: { _ in }, onDone: {})
+        }, estimate: { _ in nil }, keepBack: { _ in nil }, holdsFees: store.feeCeilings, onClaimed: { _ in }, onDone: {})
             .environment(\.stellarSession, session)
             .environment(app)
             .environment(settings)

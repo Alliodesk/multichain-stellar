@@ -24,13 +24,13 @@ final class PlanFeesTests: XCTestCase {
 
     func testTheServersPlanFixtureAddsUpAsItsOwnFigures() throws {
         // A built trust step the user pays (its own fee, and its reserve on their balance) and a swap the server hasn't
-        // built yet, at its ceiling (a later swap's: its class's, since its route decides its size).
+        // built yet, at its ceiling (testnet has no user fee ceilings: twice its estimate, 0.1 XLM).
         let plan = try ApiFixtures.decode("plan", as: PlanView.self)
         let fees = try PlanFees(plan: plan, pinned: .testnet)
         XCTAssertEqual(fees.step("s1"), PlanFees.Step(id: "s1", stepKind: "trust", maxFee: 10_000, built: true, payer: .user, reserveDelta: 1))
-        XCTAssertEqual(fees.step("s2"), PlanFees.Step(id: "s2", stepKind: "swap_soroswap", maxFee: 1_240_000, built: false, payer: .user, reserveDelta: 0))
+        XCTAssertEqual(fees.step("s2"), PlanFees.Step(id: "s2", stepKind: "swap_soroswap", maxFee: 1_000_000, built: false, payer: .user, reserveDelta: 0))
         XCTAssertEqual(String(fees.userMax), plan.fees?.userMax)
-        XCTAssertEqual(fees.userMax, 1_250_000)
+        XCTAssertEqual(fees.userMax, 1_010_000)
         XCTAssertEqual(fees.newReserves, plan.fees?.newReserves)
         XCTAssertEqual(fees.unbuiltUserSteps, 1)
         XCTAssertFalse(fees.sponsorVerified)
@@ -162,33 +162,69 @@ final class PlanFeesTests: XCTestCase {
     }
 
     func testAPlansUserFeesTogetherStayWithinThePinnedTotal() throws {
-        // Testnet's pins: 12,000,000 stroops for one plan's user-paid steps (one approval signs them all).
-        let total = PinnedContracts.testnet.feePolicy.planMaxFee
+        // Mainnet's pins: 12,000,000 stroops for one plan's user-paid steps (one approval signs them all).
+        let total = PinnedContracts.mainnetCeilings.feePolicy.planMaxFee
         XCTAssertEqual(total, 12_000_000)
         // Twelve swaps of 1,000,000 each (within a swap's class ceiling): the total exactly, and a stroop more refused.
         let fits = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "swap_soroswap", maxFee: "1000000") })
-        XCTAssertEqual(try PlanFees(plan: fits, pinned: .testnet).userMax, total)
+        XCTAssertEqual(try PlanFees(plan: fits, pinned: .mainnetCeilings).userMax, total)
         let over = TestPlan.view((1...12).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "swap_soroswap", maxFee: $0 == 12 ? "1000001" : "1000000") })
-        XCTAssertThrowsError(try PlanFees(plan: over, pinned: .testnet)) { error in
+        XCTAssertThrowsError(try PlanFees(plan: over, pinned: .mainnetCeilings)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Batch 1", reason: PlanFees.planAboveCap))
         }
+        // Testnet has no user fee ceilings: the same plan is priced, whatever its total, even under a policy that states
+        // one.
+        XCTAssertFalse(PinnedContracts.testnet.feePolicy.userCeilings)
+        XCTAssertEqual(try PlanFees(plan: over, pinned: .testnet).userMax, total + 1)
+        let t = PinnedContracts.testnet
+        let stated = PinnedContracts(network: t.network, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles, setupAsset: t.setupAsset,
+                                     feePolicy: FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, planMaxFee: 1_000_000, userCeilings: false))
+        XCTAssertEqual(try PlanFees(plan: over, pinned: stated).userMax, total + 1)
+    }
+
+    /// Mainnet-style pins built with mainnet's policy hold user fee ceilings, a ceiling for every fee class and a plan
+    /// total, and a plan above that total is refused on them. That pins can't be built without naming a policy (so none
+    /// falls back to testnet's, which has no user fee ceilings) is the compiler's to refuse, which no test here can
+    /// observe: v2_errors.test.ts reads PinnedContracts' declaration and fails if feePolicy gets a default.
+    func testMainnetStylePinsBuiltWithMainnetsPolicyHoldUserFeeCeilings() throws {
+        let mainnet = PinnedContracts(network: .mainnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                      feePolicy: .mainnetCeilings, rpcURL: try XCTUnwrap(URL(string: "https://rpc.mainnet.example/soroban")))
+        XCTAssertTrue(mainnet.feePolicy.userCeilings)
+        XCTAssertEqual(Set(mainnet.feePolicy.caps.keys), Set(FeeClass.allCases))
+        XCTAssertEqual(mainnet.feePolicy.planMaxFee, 12_000_000)
+        XCTAssertTrue(PinnedContracts.mainnetCeilings.feePolicy.userCeilings)
+        let over = TestPlan.view((1...13).map { TestPlan.step("s\($0)", "Batch \($0)", stepKind: "swap_soroswap", maxFee: "1000000") })
+        XCTAssertThrowsError(try PlanFees(plan: over, pinned: mainnet)) { error in
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Batch 1", reason: PlanFees.planAboveCap))
+        }
+        // A policy written out without saying otherwise holds the ceilings; only testnet's says it has none.
+        XCTAssertTrue(FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000).userCeilings)
+        XCTAssertFalse(PinnedContracts.testnet.feePolicy.userCeilings)
     }
 
     func testAnUnbuiltUserStepIsBoundByTheHighestClassCeiling() throws {
-        // Before it is built, its kind's class ceiling bounds it (a launch's creation: 5,000,000 on testnet), and its
-        // transaction's own class once built. The highest ceiling is a graduation's.
-        XCTAssertEqual(PinnedContracts.testnet.feePolicy.maxUserFee, 5_480_000)
+        // With ceilings (mainnet), before it is built its kind's class ceiling bounds it (a launch's creation:
+        // 5,000,000), and its transaction's own class once built. The highest ceiling is a graduation's.
+        let mainnet = PinnedContracts.mainnetCeilings
+        XCTAssertEqual(mainnet.feePolicy.maxUserFee, 5_480_000)
         let at = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5000000")])
-        XCTAssertEqual(try PlanFees(plan: at, pinned: .testnet).maxFee("s1"), 5_000_000)
+        XCTAssertEqual(try PlanFees(plan: at, pinned: mainnet).maxFee("s1"), 5_000_000)
         let over = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "5000001")])
-        XCTAssertThrowsError(try PlanFees(plan: over, pinned: .testnet)) { error in
+        XCTAssertThrowsError(try PlanFees(plan: over, pinned: mainnet)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Launch", reason: "The network fee is above the limit."))
         }
         // A built classic payment above the classic ceiling (20,000), though far under the highest.
         let classic = TestPlan.view([TestPlan.step("s1", "Send", xdr: payment(fee: 20_001, payments: 3), intent: paymentIntent)])
-        XCTAssertThrowsError(try PlanFees(plan: classic, pinned: .testnet)) { error in
+        XCTAssertThrowsError(try PlanFees(plan: classic, pinned: mainnet)) { error in
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Send", reason: "The network fee is above the limit."))
         }
+        // Testnet has no user fee ceilings: both are priced at their own figures, and a kind it doesn't know is still
+        // refused (what a step calls is checked everywhere).
+        XCTAssertEqual(try PlanFees(plan: over, pinned: .testnet).maxFee("s1"), 5_000_001)
+        let far = TestPlan.view([TestPlan.step("s1", "Launch", stepKind: "launch_v2_create", maxFee: "40000000")])
+        XCTAssertEqual(try PlanFees(plan: far, pinned: .testnet).maxFee("s1"), 40_000_000, "above maxFee too: nothing bounds a user step's fee")
+        XCTAssertEqual(try PlanFees(plan: classic, pinned: .testnet).maxFee("s1"), 20_001)
+        XCTAssertThrowsError(try PlanFees(plan: TestPlan.view([TestPlan.step("s1", "Mystery", stepKind: "launch_mystery", maxFee: "100")]), pinned: .testnet))
     }
 
     func testAStepMarkedAsSponsoredThatDeclaresAFeeIsRefused() {

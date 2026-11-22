@@ -7,7 +7,7 @@
 // is sent, a user-paid step is sent as signed and logged as the user's, and an activation reserves its sponsorship,
 // releases it when RPC refused the transaction and keeps it when RPC didn't confirm it.
 import { Account, Address, Asset, Contract, FeeBumpTransaction, Keypair, nativeToScVal, Operation, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertFalse, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import { fakeSql, OTHER, setTestEnv, SPONSOR, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
@@ -20,11 +20,25 @@ const { refusalError, settleSponsorship } = await import("../../supabase/functio
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
 const { starterFallback } = await import("../../supabase/functions/_shared/swap.ts");
-const { TESTNET, STEP_KIND_CLASSES, feeClassOfKind } = await import("../../supabase/functions/_shared/networks.ts");
+const { CALL_CLASSES, MAINNET, TESTNET, STEP_KIND_CLASSES, feeClassOfKind } = await import("../../supabase/functions/_shared/networks.ts");
 type StarterInput = import("../../supabase/functions/_shared/fees.ts").StarterInput;
 
 const PASS = TESTNET.passphrase;
-const POLICY = TESTNET.feePolicy;
+/** Testnet's policy with mainnet's user fee ceilings: what the ceiling tests run under (`withCeilings`), since testnet
+ *  itself has none. */
+const POLICY = { ...TESTNET.feePolicy, userCaps: MAINNET.feePolicy.userCaps!, planMaxFee: MAINNET.feePolicy.planMaxFee! };
+/** Runs `test` with user-paid steps held to mainnet's fee ceilings on testnet (LITE_FEE_CEILINGS), the path mainnet
+ *  takes; env vars are the process's, so it is set for this test only. */
+function withCeilings(test: () => Promise<void> | void): () => Promise<void> {
+  return async () => {
+    Deno.env.set("LITE_FEE_CEILINGS", "mainnet");
+    try {
+      await test();
+    } finally {
+      Deno.env.delete("LITE_FEE_CEILINGS");
+    }
+  };
+}
 const ONE = 10_000_000n;
 const USDC = TESTNET.assets.find((a) => a.id === "USDC")!;
 
@@ -300,8 +314,8 @@ Deno.test("estimates: history's p90 × 5/4, the defaults without it, never above
   const none = fees.estimatesFrom([], POLICY.maxFee);
   assertEquals([none.estimates.trust, none.estimates.launch_create, none.estimates.launch_buy, none.updatedAt], [10_000n, 2_500_000n, fees.DEFAULT_ESTIMATES.launch_buy, null]);
   assert(Object.values(none.basis).every((b) => b === "default"));
-  // v1's 16 kinds, a dispersal's batch and contracts v2's 15.
-  assertEquals(Object.keys(none.estimates).length, 32);
+  // v1's 14 kinds, a dispersal's batch and contracts v2's 15.
+  assertEquals(Object.keys(none.estimates).length, 30);
   assertEquals(none.estimates.disperse, 500_000n);
   const at = (s: string) => new Date(`2026-10-14T${s}.000Z`);
   const est = fees.estimatesFrom([
@@ -328,7 +342,7 @@ function bids(p90: string, account?: string) {
   };
 }
 
-Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their estimate and today's bid, and half again, within their class ceiling", async () => {
+Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their estimate and today's bid, and half again, within their class ceiling", withCeilings(async () => {
   replaceSql(fakeSql((q) => {
     if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [{ step_kind: "trust", p90: "8000", latest: new Date("2026-10-14T09:40:00Z") }];
     throw new Error(`unexpected query: ${q}`);
@@ -352,7 +366,6 @@ Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their es
   assertEquals(await fees.feeCeiling("swap_soroswap"), POLICY.userCaps.swap.maxFee);
   assertEquals(await fees.feeCeiling("swap_aquarius"), POLICY.userCaps.aquarius.maxFee);
   assertEquals(await fees.feeCeiling("payment_token"), POLICY.userCaps.token.maxResourceFee / 2n + 100n);
-  assertEquals(await fees.feeCeiling("cctp_burn"), POLICY.userCaps.bridge.maxFee, "its estimate's, capped by its class's");
   // A Disperse batch: at least its share of its class's ceiling by payout count; a full batch's is the whole ceiling.
   bids("100");
   const cap = POLICY.userCaps.disperse.maxFee;
@@ -363,7 +376,7 @@ Deno.test("feeCeiling: an activation's is the sponsor's cap; others are their es
   const higher = (500_000n + 100n) * 3n / 2n > (cap + batch - 1n) / batch ? (500_000n + 100n) * 3n / 2n : (cap + batch - 1n) / batch;
   assertEquals(one, higher < cap ? higher : cap);
   fees.resetInclusionFees();
-});
+}));
 
 Deno.test("every step kind the server prices has exactly one class, and a kind the table doesn't list has none", async () => {
   // The kinds the server builds: each one estimated, and the sponsor's activation (TxVerifier's FeeClass.stepKinds is the
@@ -377,6 +390,16 @@ Deno.test("every step kind the server prices has exactly one class, and a kind t
   bids("100");
   await assertRejects(() => fees.feeCeiling("launch_mystery" as never), Error, "no fee class");
   fees.resetInclusionFees();
+});
+
+Deno.test("the fee measurement samples a token's transfers only: an approval, which no call rule signs, never takes a transfer's place", async () => {
+  // No role is called with approve (the verifiers refuse it at any depth), so measure-fees.ts would refuse every
+  // approval it fetched; it neither scans a token's approve events nor ranks an approval ahead of a transfer.
+  assertFalse(Object.values(CALL_CLASSES).some((fns) => Object.hasOwn(fns, "approve")), "no role takes approve");
+  const source = await Deno.readTextFile(new URL("../../scripts/measure-fees.ts", import.meta.url));
+  assertFalse(source.includes('symbolTopic("approve")'), "no approve events scanned");
+  assertFalse(/eventKind\(e\) === "approve"/.test(source), "no approval ranked");
+  assert(source.includes('[[symbolTopic("transfer"), "*", "*", "*"]]'), "a token's transfers are what it scans");
 });
 
 Deno.test("a starter swap falls back on the quote's SDEX route only for the network's USDC sold for XLM, the swap the phone binds as one", () => {
@@ -490,7 +513,7 @@ function sendAnswer(hash: string, error?: "txBadSeq") {
   return { status: "ERROR", hash, errorResultXdr: result.toXDR("base64"), latestLedger: 5_200_000, latestLedgerCloseTime: "0" };
 }
 
-Deno.test("a fee above its class ceiling is 422 fee_too_high when the step is built, before anything is stored", async () => {
+Deno.test("a fee above its class ceiling is 422 fee_too_high when the step is built, before anything is stored", withCeilings(async () => {
   rpc = (method) => {
     if (method === "getFeeStats") return { sorobanInclusionFee: { p90: "100" }, inclusionFee: { p90: "100" }, latestLedger: 1 };
     throw new Error(`unexpected RPC ${method}`);
@@ -503,9 +526,9 @@ Deno.test("a fee above its class ceiling is 422 fee_too_high when the step is bu
   // no surge explains: fee_above_ceiling, with its own words, not "try again in a minute".
   assertEquals([e.status, e.code, e.detail], [422, "fee_above_ceiling", { fee: "40000100", max: String(POLICY.userCaps.token.maxFee) }]);
   assert(!e.message.includes("Try again"), e.message);
-});
+}));
 
-Deno.test("a signed step whose fee is above its class ceiling is 422 fee_too_high, and nothing is sent", async () => {
+Deno.test("a signed step whose fee is above its class ceiling is 422 fee_too_high, and nothing is sent", withCeilings(async () => {
   const user = USER.publicKey();
   const tx = costlyTransfer(user, 40_000_000n);
   const planId = crypto.randomUUID();
@@ -516,6 +539,36 @@ Deno.test("a signed step whose fee is above its class ceiling is 422 fee_too_hig
   tx.sign(USER);
   const e = await assertRejects(() => submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1"), ApiError);
   assertEquals([e.status, e.code, e.detail], [422, "fee_too_high", { fee: "40000100", max: String(POLICY.userCaps.token.maxFee) }]);
+}));
+
+Deno.test("testnet has no user fee ceilings: a later step is advertised at twice its estimate, and a signed step far above mainnet's class ceiling is sent", async () => {
+  replaceSql(fakeSql((q) => {
+    if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [{ step_kind: "trust", p90: "8000", latest: new Date("2026-10-14T09:40:00Z") }];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  bids("5000");
+  // Twice the estimate, what the phone's Max keeps back, whatever the bid; the sponsor's activation keeps its own cap.
+  assertEquals(await fees.feeCeiling("trust"), 2n * 10_000n);
+  assertEquals(await fees.feeCeiling("launch_create"), 2n * 2_500_000n);
+  assertEquals(await fees.feeCeiling("swap_soroswap"), 2n * (await fees.feeEstimates()).estimates.swap_soroswap);
+  assertEquals(await fees.feeCeiling("activate"), TESTNET.feePolicy.activationMaxFee);
+  // 4 XLM of resource fee, far above mainnet's token ceiling: nothing refuses it for its fee, so it goes to the network.
+  const user = USER.publicKey();
+  const tx = costlyTransfer(user, 40_000_000n);
+  const planId = crypto.randomUUID();
+  planDb(planId, builtStep(tx, COSTLY_INTENT, { stepKind: "payment_token", feePayer: "user", sponsorReason: null }));
+  const asked: string[] = [];
+  rpc = (method) => {
+    asked.push(method);
+    throw new Error("the network is reached");
+  };
+  tx.sign(USER);
+  try {
+    await submitStep(user, planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.1");
+  } catch (e) {
+    assert(!(e instanceof ApiError && (e.code === "fee_too_high" || e.code === "self_check_failed")), `refused: ${(e as Error).message}`);
+  }
+  assert(asked.includes("sendTransaction"), `sent: ${asked.join(", ")}`);
 });
 
 /** A payment of 1 XLM to OTHER from `user`, at `fee`. */
@@ -751,7 +804,7 @@ Deno.test("an account's setup trustline is DyorHQ's, once: its reserve and fee a
   assertEquals(signedBy(fb.hash(), fb.signatures, user), false, "the user never signs the fee-bump");
 });
 
-Deno.test("a user-paid step at exactly its class ceiling is built; one stroop of bid above the inclusion cap is 422 fee_too_high", async () => {
+Deno.test("a user-paid step at exactly its class ceiling is built; one stroop of bid above the inclusion cap is 422 fee_too_high", withCeilings(async () => {
   // A token transfer declaring the token class's whole resource fee: with the network's p90 at the inclusion cap (10,000)
   // its fee is the class ceiling exactly; one stroop more of bid is refused before anything is stored.
   const cap = POLICY.userCaps.token;
@@ -784,7 +837,7 @@ Deno.test("a user-paid step at exactly its class ceiling is built; one stroop of
     }
   }
   fees.resetInclusionFees();
-});
+}));
 
 /** DyorHQ's setup of `user`: the sponsor's transaction, as the activate builder makes it. */
 function setupTx(user: string): Transaction {
@@ -832,6 +885,27 @@ Deno.test("an account's setup reserves its sponsorship first, and releases it wh
   assertEquals(saved[0].status, "failed");
 });
 
+Deno.test("a step that fails before it is sent is stored as failed with its error's message, URLs stripped", async () => {
+  // The plan, its steps' errors included, is answered to the phone: a database or RPC error's URL never is.
+  const user = Keypair.random();
+  const tx = setupTx(user.publicKey());
+  const planId = crypto.randomUUID();
+  const seen = planDb(planId, builtStep(tx, SETUP_INTENT, { stepKind: "activate", feePayer: "sponsor", sponsorReason: "setup" }), (q) => {
+    if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) {
+      throw new Error("connect ECONNREFUSED (postgres://lite_api:not-a-password@db.example.test:5432/postgres)");
+    }
+    return null;
+  });
+  rpc = (method) => {
+    throw new Error(`unexpected RPC ${method}`);
+  };
+  tx.sign(user);
+  await assertRejects(() => submitStep(user.publicKey(), planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.2"), Error, "ECONNREFUSED");
+  const saved = seen.filter((s) => s.q.startsWith("update lite.plans set steps")).at(-1)!.ps[0] as { status: string; error?: string }[];
+  assertEquals([saved[0].status, saved[0].error], ["failed", "connect ECONNREFUSED (<url>"]);
+  assertEquals(seen.some((s) => s.q.startsWith("insert into lite.tx_log")), false);
+});
+
 Deno.test("a sponsorship DyorHQ can't give is refused before anything is sent: 429 sponsor_limit", async () => {
   const user = Keypair.random();
   const tx = setupTx(user.publicKey());
@@ -857,6 +931,8 @@ Deno.test("the IP a sponsorship counts against: Cloudflare's, else the right-mos
   assertEquals(ip({ "x-forwarded-for": "198.51.100.9,203.0.113.7 , " }), "203.0.113.7");
   assertEquals(ip({ "x-forwarded-for": "203.0.113.7" }), "203.0.113.7");
   assertEquals([ip({ "cf-connecting-ip": " " }), ip({})], ["unknown", "unknown"]);
+  // A cf-connecting-ip that isn't an IP literal is nobody's: never the X-Forwarded-For entry in its place.
+  assertEquals(ip({ "cf-connecting-ip": "not-an-ip", "x-forwarded-for": "198.51.100.9" }), "unknown");
 });
 
 Deno.test("a setup RPC didn't confirm may land all the same: it counts as sent, and keeps its sponsorship until it settles", async () => {
@@ -1057,7 +1133,7 @@ Deno.test("a starter swap DyorHQ won't pay now (a limit refuses it) is built as 
   }
 });
 
-Deno.test("an SDEX route out under starterMinXlmOut isn't a starter swap: the step stays the user's, refused for its fee", async () => {
+Deno.test("an SDEX route out under starterMinXlmOut isn't a starter swap: the step stays the user's, refused for its fee", withCeilings(async () => {
   const user = Keypair.random().publicKey();
   starterNetwork(user);
   try {
@@ -1069,7 +1145,7 @@ Deno.test("an SDEX route out under starterMinXlmOut isn't a starter swap: the st
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
   }
-});
+}));
 
 // ------------------------------------------------------------------------------------------------ restores
 
@@ -1090,7 +1166,7 @@ registerBuilder("test_archived", () => Promise.reject(new NeedsRestore(preamble(
 // A step of a real kind (launch_claim; launchpad.ts, whose builder isn't loaded here) whose simulation finds archived data.
 registerBuilder("launch_claim", () => Promise.reject(new NeedsRestore(preamble(archived))));
 
-Deno.test("a simulation that finds archived data puts a user-paid restore step before the step, which waits to be built", async () => {
+Deno.test("a simulation that finds archived data puts a user-paid restore step before the step, which waits to be built", withCeilings(async () => {
   const user = USER.publicKey();
   horizonAccounts.set(user, horizonAccount(user, { xlm: "10000.0000000" }));
   rpc = (method) => {
@@ -1167,7 +1243,7 @@ Deno.test("a simulation that finds archived data puts a user-paid restore step b
   archived = [STRANGER];
   const e = await assertRejects(() => createPlan(user, "test", [{ label: "Swap", spec: { kind: "test_archived" } }]), ApiError);
   assertEquals([e.status, e.code], [409, "needs_restore"]);
-});
+}));
 
 // ------------------------------------------------------------------------------------------------ protocol upkeep
 
@@ -1241,7 +1317,7 @@ Deno.test("what the keeper keeps alive: the deployment's instances and code, eac
   assertEquals(key("quote launchpad USDC"), ttl.quoteKey(pad, USDC.contract).toXDR("base64"));
 });
 
-Deno.test("an upkeep run: checks the oldest first, extends the low entries from the keeper's account with prepare()'s headroom, logs it, records each check", async () => {
+Deno.test("an upkeep run: checks the oldest first, extends the low entries from the keeper's account with prepare()'s headroom, logs it, records each check", withCeilings(async () => {
   const latest = 1_000_000;
   const low = ttl.instanceKey(ROUTER);
   const fine = ttl.instanceKey(TESTNET.contracts.launchpad!);
@@ -1315,7 +1391,7 @@ Deno.test("an upkeep run: checks the oldest first, extends the low entries from 
     [latest + 30 * 17_280, null, latest - 1, latest + 20 * 17_280],
   ]);
   assertEquals(seen.find((s) => s.q.startsWith("delete from lite.ttl_checks"))!.ps, [[f, l, g, x]]);
-});
+}));
 
 Deno.test("a plan whose steps share an id is never shown: the phone finds each step by its id", () => {
   assertEquals(uniqueStepIds([{ id: "s1" }, { id: "s1r" }, { id: "s2" }]), true);
@@ -1346,7 +1422,7 @@ registerBuilder("disperse", (u, spec) => {
   return Promise.resolve({ tx, intent: { kind: "payment", summary: "", spend: { [XLM_SAC]: total.toString() }, calls: [{ contract: XLM_SAC, fn: "transfer" }], to: OTHER.publicKey() } });
 });
 
-Deno.test("Max keeps back what the server counts: an XLM swap behind an Enable step, and an XLM dispersal of full batches, each accepted at the phone's Max", async () => {
+Deno.test("Max keeps back what the server counts: an XLM swap behind an Enable step, and an XLM dispersal of full batches, each accepted at the phone's Max", withCeilings(async () => {
   noHistory();
   const user = Keypair.random().publicKey();
   bids("100", user);
@@ -1385,9 +1461,9 @@ Deno.test("Max keeps back what the server counts: an XLM swap behind an Enable s
   const dispersal = await createPlan(user, "disperse", batches(spendable - keepBatches));
   assertEquals(dispersal.steps.slice(1).map((s) => s.maxFee), [served.disperse, served.disperse]);
   fees.resetInclusionFees();
-});
+}));
 
-Deno.test("a later step's advertised ceiling follows today's bid, so a surge doesn't refuse it after the steps before it went out", async () => {
+Deno.test("a later step's advertised ceiling follows today's bid, so a surge doesn't refuse it after the steps before it went out", withCeilings(async () => {
   noHistory();
   const user = Keypair.random().publicKey();
   horizonAccounts.set(user, horizonAccount(user, { xlm: "100.0000000" }));
@@ -1402,9 +1478,9 @@ Deno.test("a later step's advertised ceiling follows today's bid, so a surge doe
     assert(BigInt(plan.steps[1].maxFee!) >= BigInt(p90), "a classic step at today's bid fits its ceiling");
   }
   fees.resetInclusionFees();
-});
+}));
 
-Deno.test("a later step built above the ceiling the plan advertised is 422 before anything is stored: fee_too_high for the bid, fee_above_advertised for its own size, both of which may pass later", async () => {
+Deno.test("a later step built above the ceiling the plan advertised is 422 before anything is stored: fee_too_high for the bid, fee_above_advertised for its own size, both of which may pass later", withCeilings(async () => {
   const user = USER.publicKey();
   registerBuilder("test_later", (u, spec) => {
     const tx = new TransactionBuilder(new Account(u, "22096910953218048"), { fee: "100", networkPassphrase: PASS })
@@ -1445,7 +1521,7 @@ Deno.test("a later step built above the ceiling the plan advertised is 422 befor
   const short = await assertRejects(() => buildStep(user, MAX_PLAN, "s2"), ApiError);
   assertEquals([short.status, short.code, (short.detail as { action?: string }).action], [409, "not_enough_xlm_for_fee", "swap"]);
   fees.resetInclusionFees();
-});
+}));
 
 Deno.test("the card's starter state asks what the build would: a Soroswap swap's fee within the starter's cap, and the request's IP", async () => {
   const { accountView } = await import("../../supabase/functions/_shared/account.ts");

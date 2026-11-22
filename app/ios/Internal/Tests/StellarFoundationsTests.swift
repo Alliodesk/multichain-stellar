@@ -46,7 +46,8 @@ final class StellarFoundationsTests: XCTestCase {
     /// The pins of a network whose sponsor is the fixture's source, so its setup (`activate`) is one DyorHQ pays.
     private func sponsorPins() throws -> PinnedContracts {
         let source = try TransactionEnvelope(base64: Self.trustXDR).transaction.source
-        return PinnedContracts(network: .testnet, sponsor: source, launchTokenWasmHash: "", roles: [:], setupAsset: "")
+        return PinnedContracts(network: .testnet, sponsor: source, launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                               feePolicy: PinnedContracts.testnet.feePolicy)
     }
 
     func testOneBuiltStepReadsUpToItsFee() throws {
@@ -63,6 +64,42 @@ final class StellarFoundationsTests: XCTestCase {
     func testAPlanWithNothingBuiltIsPricedAsEachStepIsSigned() throws {
         let summary = StellarFeeSummary(try fees([step("s1", kind: "swap_soroswap", built: false)]))
         XCTAssertEqual(StellarFormat.feeSummary(summary), "Priced as each step is signed")
+    }
+
+    /// Testnet has no fee ceilings: the review's "Network fee" row says about what the user's steps will cost together,
+    /// a built step at its own fee and one not built yet at its estimate, and still "Paid by DyorHQ" for what the phone
+    /// checked DyorHQ pays.
+    func testWithoutCeilingsTheFeeRowSaysAboutWhatTheStepsCost() throws {
+        let plan = try fees([step("s1", kind: "trust", built: true), step("s2", kind: "swap_soroswap", built: false)])
+        let quoted = try estimates(["swap_soroswap": "700000"])
+        let total = StellarFeeSummary.estimatedTotal(plan, estimates: quoted)
+        XCTAssertEqual(total, 10_000 + 700_000)
+        XCTAssertEqual(StellarFormat.feeEstimate(StellarFeeSummary(plan), stroops: total), "About 0.071 XLM")
+        // Before /v1/fees is read, the shipped default (0.05 XLM for a Soroswap swap).
+        XCTAssertEqual(StellarFeeSummary.estimatedTotal(plan, estimates: nil), 10_000 + 500_000)
+        let setup = try fees([step("s1", kind: "activate", built: true, intentKind: "activate")], pinned: sponsorPins())
+        XCTAssertEqual(StellarFormat.feeEstimate(StellarFeeSummary(setup), stroops: StellarFeeSummary.estimatedTotal(setup, estimates: nil)), StellarFormat.sponsoredFee)
+    }
+
+    /// The review chooses between its two fee wordings from the pins this build signs with, never from the session's
+    /// store: a review drawn again with no store (a sign-out under an open sheet) keeps testnet's wording on a testnet
+    /// build, where falling back to mainnet's would promise a fee check that doesn't happen there. The fee row and the
+    /// main footer both read it.
+    func testTheReviewsFeeWordingFollowsTheBuildsPinsEvenWithNoStore() throws {
+        XCTAssertFalse(StellarReviewFees.ceilings(.testnet), "testnet's pins carry no user fee ceilings")
+        let ceilinged = PinnedContracts(network: .mainnet, sponsor: "", launchTokenWasmHash: "", roles: [:], setupAsset: "",
+                                        feePolicy: FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, planMaxFee: 12_000_000))
+        XCTAssertTrue(StellarReviewFees.ceilings(ceilinged), "a network with user fee ceilings")
+        XCTAssertEqual(StellarReviewFees.ceilings(), LiteGate.pinned.feePolicy.userCeilings, "this build's own pins")
+        XCTAssertFalse(StellarReviewFees.ceilings(), "this build pins testnet: its review never says the fee is checked")
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarFoundationsTests.swift → Tests → Internal → ios
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains("private var ceilings: Bool { StellarReviewFees.ceilings() }"), "the sheet reads the build's pins")
+        XCTAssertFalse(sheet.contains("feeCeilings"), "never the store's figure, which a review can outlive")
+        XCTAssertFalse(sheet.contains("let ceilings ="), "no figure of the fee section's own")
+        XCTAssertEqual(sheet.components(separatedBy: "if ceilings {").count - 1, 2, "the main footer and the fee row")
     }
 
     func testDyorHQPaysOnlyWhatThePhoneChecked() throws {
@@ -216,17 +253,20 @@ final class StellarFoundationsTests: XCTestCase {
         return try JSONDecoder().decode(StellarFees.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
-    private func shortage(_ plan: PlanFees, limits: [String: Int64] = [:], spendable: Int64, estimates: StellarFees? = nil) -> StellarXLMShortage? {
-        StellarXLMShortage.of(fees: plan, limits: limits, position: position(spendable: spendable), estimates: estimates, isXLM: { $0 == "XLM" })
+    private func shortage(_ plan: PlanFees, limits: [String: Int64] = [:], spendable: Int64, estimates: StellarFees? = nil,
+                          policy: FeePolicy = .standard) -> StellarXLMShortage? {
+        StellarXLMShortage.of(fees: LiteStore.feeKeepBack(plan, policy: policy, estimates: estimates), newReserves: plan.newReserves, limits: limits,
+                              position: position(spendable: spendable), isXLM: { $0 == "XLM" })
     }
 
     func testThePreflightCountsFeesXLMSpentAndNewReserves() throws {
-        // A built step's own fee (0.001 XLM) and its trustline's reserve, a step not built yet at its estimate, and the XLM
-        // the plan spends; another asset's spend isn't XLM.
+        // A built step's own fee (0.001 XLM) and its trustline's reserve, a step not built yet at twice its estimate
+        // (testnet has no fee ceilings: the figure Max keeps back too, LiteStore.feeKeepBack), and the XLM the plan
+        // spends; another asset's spend isn't XLM.
         let plan = try fees([step("s1", kind: "trust", built: true, reserveDelta: 1), step("s2", kind: "swap_soroswap", built: false)])
         let limits: [String: Int64] = ["XLM": 20_000_000, "USDC": 99_000_000]
         let quoted = try estimates(["swap_soroswap": "700000"])
-        let payable: Int64 = 10_000 + 700_000 + 20_000_000
+        let payable: Int64 = 10_000 + 2 * 700_000 + 20_000_000
         let need = payable + 5_000_000
         XCTAssertNil(shortage(plan, limits: limits, spendable: need, estimates: quoted), "exactly enough")
 
@@ -239,7 +279,11 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertEqual(fee.need, need)
 
         // Before `/v1/fees` is read, the shipped defaults price the step not built yet (0.05 XLM for a Soroswap swap).
-        XCTAssertEqual(shortage(plan, limits: limits, spendable: 0)?.need, 10_000 + 500_000 + 20_000_000 + 5_000_000)
+        XCTAssertEqual(shortage(plan, limits: limits, spendable: 0)?.need, 10_000 + 2 * 500_000 + 20_000_000 + 5_000_000)
+        // Where the network has fee ceilings (a mainnet policy), a step not built yet counts its class's ceiling.
+        let mainnet = FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, caps: [.swap: FeeCap(maxFee: 1_240_000, maxResourceFee: 1_230_000)],
+                                planMaxFee: 12_000_000)
+        XCTAssertEqual(shortage(plan, limits: limits, spendable: 0, estimates: quoted, policy: mainnet)?.need, 10_000 + 1_240_000 + 20_000_000 + 5_000_000)
         // A kind with no estimate anywhere counts its ceiling, within its class's (an activation's kind is classic: 20,000).
         let unestimated = try fees([step("s1", kind: "activate", built: false, maxFee: "15000")])
         XCTAssertEqual(shortage(unestimated, spendable: 0)?.need, 15_000)
@@ -443,7 +487,7 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertNotNil(name.split(separator: "-").last.flatMap { $0.count == 8 ? UInt32($0, radix: 16) : nil }, name)
         // A redeploy's contracts: another folder, so the old deployment's figures never show.
         let redeployed = PinnedContracts(network: .testnet, sponsor: PinnedContracts.testnet.sponsor, launchTokenWasmHash: "",
-                                         roles: ["launchpad": [contract]], setupAsset: "")
+                                         roles: ["launchpad": [contract]], setupAsset: "", feePolicy: PinnedContracts.testnet.feePolicy)
         XCTAssertNotEqual(StellarSaved.folderName(pinned: redeployed), name)
         XCTAssertEqual(StellarSaved.folderName(pinned: .testnet), name, "the same pins, the same folder")
     }

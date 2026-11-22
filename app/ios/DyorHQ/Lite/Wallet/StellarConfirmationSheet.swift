@@ -10,12 +10,19 @@ import SwiftUI
 /// plan is built by an async closure (`LiteStore`'s `…Plan` calls: verified and priced on the phone), so the sheet shows
 /// "Preparing transaction" first, then the review, the Confirm button, and live progress.
 ///
-/// The review shows what the transaction is bound to, from the plan itself (§5.2): every amount the user pays ("You pay",
-/// or "You pay at most" where the contract may take less), the minimum it must bring back ("Minimum"), the account it
-/// pays (`intent.to`, unless the plan may pay only the user's own) and its memo. The caller's `details` add what the
-/// plan can't say (a route, a rate); Swap's review puts them in Monad's order instead (`receives`). Then each asset the
-/// plan enables and its reserve, any archived data it restores, the most its network fees can come to (or, when the
-/// phone checked it, that DyorHQ pays), and whether the account's XLM covers it all.
+/// The review shows what the phone holds the transaction to before it signs (§5.2), from the plan's limits and the
+/// user's own form (`StellarBoundRows`): every amount the user pays ("You pay", or "You pay at most" where the contract
+/// may take less) and the least it must bring back as the phone enforces it ("Minimum": the form's own minimum, under
+/// the asset the form chose, or for a new coin the name the form gave it), never a figure, or an asset, that only a
+/// step's intent claims. Then the account it pays, unless the plan may pay only the user's own: the address the user
+/// typed or confirmed, which every step is held to, with its memo; or, for a change the contract already holds
+/// (applying a pending fee recipient change, `PlanBindings.Destination.unchecked`), the address the step's intent
+/// names, which the transaction doesn't carry and so nothing holds the step to.
+/// The caller's `details` add what the plan can't say (a route, a rate); Swap's review puts them in Monad's order
+/// instead (`receives`). Then each asset the plan enables and its reserve, any archived data it restores, its network
+/// fees, and whether the account's XLM covers it all. The fees follow this build's pins (`StellarReviewFees`): with fee
+/// ceilings (mainnet) the most they can come to, each checked again before it is signed; without them (testnet) about
+/// what they will cost, with no most to state; either way "Paid by DyorHQ" where the phone checked that DyorHQ pays.
 ///
 /// Signing follows Monad's Confirm (decision 6): Confirm runs the plan (`LiteStore.run`), whose key provider asks for Face
 /// ID or the passcode once, only while App Lock applies, for a seed account, and for the passkey once per signed step for
@@ -90,6 +97,10 @@ struct StellarConfirmationSheet<Details: View>: View {
 
     private var store: LiteStore? { stellar?.store }
     private var isPasskey: Bool { session.isPasskeyAccount }
+    /// Whether the review describes fee ceilings: from the pins this build signs with (`StellarReviewFees.ceilings`),
+    /// never from the session's store, which a review can outlive (a sign-out under an open sheet), so a testnet review
+    /// never falls back to mainnet's "checked again" wording.
+    private var ceilings: Bool { StellarReviewFees.ceilings() }
 
     /// The caller's guard, on the plan built.
     private var checkFailure: LocalizedStringResource? { action.flatMap { check?($0) } }
@@ -98,8 +109,8 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// the plan, and until then (Confirm stays off meanwhile).
     private var shortage: StellarXLMShortage? {
         guard accountCheck == .read, let action, let store, let position = store.account?.xlm.flatMap({ XLMReserve($0) }) else { return nil }
-        return StellarXLMShortage.of(fees: action.fees, limits: action.limits, position: position, estimates: store.fees,
-                                     isXLM: { Self.isXLM($0, store: store) })
+        return StellarXLMShortage.of(fees: store.feeKeepBack(action.fees), newReserves: action.fees.newReserves, limits: action.limits,
+                                     position: position, isXLM: { Self.isXLM($0, store: store) })
     }
 
     var body: some View {
@@ -121,7 +132,12 @@ struct StellarConfirmationSheet<Details: View>: View {
                     if StellarChain.isTestnet { StellarNetworkLine() }
                 } footer: {
                     if action != nil, !run.isDone {
-                        Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
+                        if ceilings {
+                            Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
+                        } else {
+                            // No fee ceilings (testnet): say what the phone checks, and that the fee isn't among it.
+                            Paragraph(LocalizedStringResource("Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarReview", comment: "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there"))
+                        }
                     }
                 }
                 if let action, !run.isDone {
@@ -283,14 +299,23 @@ struct StellarConfirmationSheet<Details: View>: View {
         }
     }
 
-    /// The most the plan's network fees can come to, or that DyorHQ pays, as the phone checked it (§4.3, §4.6).
+    /// The most the plan's network fees can come to, or that DyorHQ pays, as the phone checked it (§4.3, §4.6). Where the
+    /// build's network has no fee ceilings (testnet's pins), about what they will cost instead, with no "most" to state.
     @ViewBuilder private func feeSection(_ action: PreparedAction) -> some View {
         let summary = StellarFeeSummary(action.fees)
         Section {
-            DetailRow(Text("Max network fee"), Text(verbatim: StellarFormat.feeSummary(summary)))
+            if ceilings {
+                DetailRow(Text("Max network fee"), Text(verbatim: StellarFormat.feeSummary(summary)))
+            } else {
+                DetailRow(Text("Network fee", tableName: "StellarReview", comment: "The Stellar review, on testnet: the row with about what the network fees will cost"),
+                          Text(verbatim: StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))))
+            }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                if summary.value != .paidByDyorHQ {
+                if !ceilings, summary.value != .paidByDyorHQ {
+                    Paragraph(LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there"))
+                }
+                if ceilings, summary.value != .paidByDyorHQ {
                     Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
                 }
                 switch summary.sponsorReason {
@@ -478,6 +503,16 @@ struct StellarConfirmationSheet<Details: View>: View {
     }
 }
 
+/// The fee rules the review describes: those of the pins this build signs with (`LiteGate.pinned`), which never change
+/// while the app runs, rather than the session's store, which a review can outlive.
+enum StellarReviewFees {
+    /// Whether `pinned`'s network holds the user's own fees to ceilings (`FeePolicy.userCeilings`: mainnet's pins do,
+    /// testnet's don't). With them the review shows "Max network fee", the most the fees can come to, and says each is
+    /// checked again before it is signed and refused if unusually high; without them, "Network fee", about what they
+    /// cost, that nothing caps them, and that the phone doesn't check the fee there.
+    static func ceilings(_ pinned: PinnedContracts = LiteGate.pinned) -> Bool { pinned.feePolicy.userCeilings }
+}
+
 extension StellarFormat {
     /// The Max network fee row's value when the phone checked that DyorHQ pays every step of the plan (§4.3): written
     /// only here, with the review's sponsored rows.
@@ -582,18 +617,12 @@ struct StellarXLMShortage: Equatable {
     /// What the account keeps to stay open.
     let minBalance: Int64
 
-    /// Nil when `position` covers a plan's `fees` and the XLM among its `limits` (`PreparedAction`'s): a built step counts
-    /// its own fee, an unbuilt one its estimate (`estimates`, or the shipped defaults), and DyorHQ's verified steps nothing.
-    static func of(fees plan: PlanFees, limits: [String: Int64], position: XLMReserve, estimates: StellarFees?,
-                   isXLM: (String) -> Bool) -> StellarXLMShortage? {
-        var fees: Int64 = 0
-        for step in plan.steps where step.payer == .user {
-            let estimate = step.stepKind.flatMap { estimates?.estimate($0) ?? StellarFeeDefaults.estimate($0) }
-            fees = sum(fees, step.built ? step.maxFee : estimate ?? step.maxFee)
-        }
+    /// Nil when `position` covers a plan's network fees (`fees`: what they keep back, `LiteStore.feeKeepBack(_:)`, the
+    /// figure Max keeps too), the XLM among its `limits` (`PreparedAction`'s) and the `newReserves` it adds.
+    static func of(fees: Int64, newReserves: Int, limits: [String: Int64], position: XLMReserve, isXLM: (String) -> Bool) -> StellarXLMShortage? {
         let spent = limits.filter { isXLM($0.key) }.values.reduce(Int64(0)) { sum($0, max(0, $1)) }
-        let payable = sum(fees, spent)
-        let need = sum(payable, position.reserves(plan.newReserves))
+        let payable = sum(max(0, fees), spent)
+        let need = sum(payable, position.reserves(newReserves))
         guard position.spendable < need else { return nil }
         return StellarXLMShortage(fee: position.spendable < payable, need: need, spendable: position.spendable, minBalance: position.minBalance)
     }
@@ -604,8 +633,15 @@ struct StellarXLMShortage: Equatable {
     }
 }
 
-/// The review's rows that come from the plan itself, as the phone checks it before signing (§5.2): what the user pays,
-/// the least it must bring back, the account it pays and its memo. Never a display string the server chose.
+/// The review's rows from the plan and the user's own form (§5.2): what the user pays (the plan's limits), the least it
+/// must bring back, the account it pays and its memo. Each figure is the least the phone enforces, from the user's own
+/// form (`PlanBindings`), never a figure only a step's intent claims; and a minimum is named by the asset the form
+/// bound it to, or by what the form called a coin that has no contract yet, never by an asset only an intent names.
+/// "To" is the address the user typed or confirmed (`.confirmed`), which every step is held to, as its memo is. The
+/// one exception is a change the contract already holds (applying a pending fee recipient change, `.unchecked`): there
+/// "To" is the address the step's intent names, which the transaction doesn't carry, so nothing holds the step to it,
+/// and that review shows beside it the proposed recipient its own screen read. An asset is called what the registry,
+/// else the review's screen, else a step's intent calls it (`name`).
 struct StellarBoundRows: View {
     /// The plan's rows, in the order they show.
     enum Part { case spends, minimums, destination }
@@ -619,7 +655,8 @@ struct StellarBoundRows: View {
     /// What the review's own screen called an asset, by its id and the contract the phone derives from it (Swap's two
     /// sides, as Monad's review names both by symbol): it names a row for an asset the registry doesn't list (a DyorHQ
     /// coin, a pasted asset, or Blend's test USDC, which the registry holds unlisted under Circle's code) before anything
-    /// a step's intent says, and reads its units at the decimals that screen used.
+    /// a step's intent says, and reads its units at the decimals that screen used. Under `PlanBindings.anyAsset`: the
+    /// coin a minimum bound for whatever a step brings is for (Create's new coin, by its ticker), which names that row.
     var named: [String: Name] = [:]
 
     /// An asset as a row names it: its code, and the decimals its units are read at.
@@ -638,8 +675,8 @@ struct StellarBoundRows: View {
             }
         }
         if parts.contains(.minimums) {
-            ForEach(minimums, id: \.asset) { minimum in
-                DetailRow(minimumReceived ? Text("Minimum received") : Text("Minimum"), Text(verbatim: amount(minimum)))
+            ForEach(Self.minimumRows(action.bindings, store: store, named: named, intents: intents, spent: action.spendNames), id: \.asset) { minimum in
+                DetailRow(minimumReceived ? Text("Minimum received") : Text("Minimum"), Text(verbatim: minimum.text))
             }
         }
         if parts.contains(.destination) { destination }
@@ -648,22 +685,11 @@ struct StellarBoundRows: View {
     /// The account the plan pays and its memo. No "To" for a plan the run holds to the user's own account (`.own`, as a
     /// swap's): every step may pay only the user, so there is no other address to check.
     @ViewBuilder private var destination: some View {
-        if let to = Self.recipient(action.bindings, intents: intents) {
+        if let to = Self.recipientAddress(action.bindings, intents: intents) {
             // The whole address the transaction pays, never a short form: a look-alike address can share its first and
             // last characters, so the user checks every one (§5.2). Monospaced, selectable, read out character by character.
             LabeledContent {
-                if let address = StellarAccountID(to) {
-                    StellarAddressText(address, whole: true).foregroundStyle(.secondary)
-                } else {
-                    // A Monad address (a bridge's): shown as it is, whole.
-                    Text(verbatim: to)
-                        .font(.body.monospaced())
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(Text(verbatim: to))
-                        .speechSpellsOutCharacters()
-                }
+                StellarAddressText(to, whole: true).foregroundStyle(.secondary)
             } label: {
                 Text("To")
             }
@@ -681,6 +707,12 @@ struct StellarBoundRows: View {
     static func recipient(_ bindings: PlanBindings, intents: [Intent]) -> String? {
         guard bindings.destination != .own else { return nil }
         return intents.lazy.compactMap(\.to).first
+    }
+
+    /// `recipient` as the "To" row shows it: a G… or C… address whose checksum holds, the only kind a Stellar transaction
+    /// pays and the only kind a form confirms. Anything else is no address of a Stellar payment, and is never shown as one.
+    static func recipientAddress(_ bindings: PlanBindings, intents: [Intent]) -> StellarAccountID? {
+        recipient(bindings, intents: intents).flatMap(StellarAccountID.init)
     }
 
     private var intents: [Intent] { action.plan.steps.compactMap(\.intent) }
@@ -703,27 +735,61 @@ struct StellarBoundRows: View {
         }
     }
 
-    private var minimums: [Line] {
-        Self.minimums(action.bindings, intents: intents).sorted { $0.key < $1.key }.map { Line(asset: $0.key, units: $0.value) }
-    }
-
-    /// The least each asset must bring back: from the last step that names it (`intent.receive`), else the least the run
-    /// holds it to (`PlanBindings.minimums`, what the screen showed), for a step that is built only once the ones before
-    /// it confirm (a swap after the Enable step it needs).
-    static func minimums(_ bindings: PlanBindings, intents: [Intent]) -> [String: Int64] {
-        var found = bindings.minimums.filter { $0.key != PlanBindings.anyAsset && $0.value > 0 }
-        for intent in intents {
-            for (asset, text) in intent.receive ?? [:] { if let units = Int64(text), units > 0 { found[asset] = units } }
+    /// The least each asset must bring back, as the phone enforces it, from the user's own form alone: the minimum the
+    /// form computed (`PlanBindings.minimums`), or where the plan is bound as a starter the lesser figure a starter step
+    /// the review held built is held to (`PlanBindings.starterMinimums`). A minimum for whatever a step brings
+    /// (`PlanBindings.anyAsset`: a launch's developer buy, of a coin that has no contract until it is launched) stays
+    /// under that key: the run holds whatever a step receives to it, and nothing binds the asset a step's intent keys
+    /// it by, so its row is named from the form (`anyAssetAmount`). No step's intent is read here: a step can't show more
+    /// than the run holds it to, nor name the asset a minimum is for.
+    static func minimums(_ bindings: PlanBindings) -> [String: Int64] {
+        var found: [String: Int64] = [:]
+        for (asset, least) in bindings.minimums where least > 0 {
+            found[asset] = bindings.starterMinimums?[asset].map { min($0, least) } ?? least
         }
         return found
     }
 
+    /// A minimum row: the asset it is for (`PlanBindings.anyAsset` for whatever a step brings), and its figure as the
+    /// review writes it.
+    struct MinimumRow: Equatable {
+        let asset: String
+        let text: String
+    }
+
+    /// The review's minimum rows, in a steady order: each the least the phone enforces (`minimums`, from the user's form
+    /// alone), named as the plan's spends are (`amount(_:of:…)`), so a minimum bound for whatever a step brings is named
+    /// from the review's screen alone. `spent`: `PreparedAction.spendNames`.
+    static func minimumRows(_ bindings: PlanBindings, store: LiteStore?, named: [String: Name], intents: [Intent],
+                            spent: [String: LiteSpendName]) -> [MinimumRow] {
+        minimums(bindings).sorted { $0.key < $1.key }.map { asset, units in
+            MinimumRow(asset: asset, text: amount(units, of: asset, store: store, named: named, intents: intents, spent: spent))
+        }
+    }
+
     private func amount(_ line: Line) -> String {
-        // What the plan may spend is named, and read at the decimals it was signed at, from what the screen showed: never
-        // from the server's config (`PreparedAction.spendNames`).
-        if let spent = action.spendNames[line.asset] { return StellarFormat.amount(line.units, code: spent.code, decimals: spent.decimals) }
-        let name = Self.name(line.asset, store: store, named: named, intents: intents)
-        return StellarFormat.amount(line.units, code: name.code, decimals: name.decimals)
+        Self.amount(line.units, of: line.asset, store: store, named: named, intents: intents, spent: action.spendNames)
+    }
+
+    /// An amount of `asset` as a row writes it. A minimum bound for whatever a step brings is named from the review's
+    /// screen alone (`anyAssetAmount`), never from a step's intent. What the plan may spend is named, and read at the
+    /// decimals it was signed at, from what the screen showed (`spent`, `PreparedAction.spendNames`): never from the
+    /// server's config. Any other asset as `name` names it.
+    static func amount(_ units: Int64, of asset: String, store: LiteStore?, named: [String: Name], intents: [Intent],
+                       spent: [String: LiteSpendName]) -> String {
+        if asset == PlanBindings.anyAsset { return anyAssetAmount(units, named: named) }
+        if let shown = spent[asset] { return StellarFormat.amount(units, code: shown.code, decimals: shown.decimals) }
+        let name = Self.name(asset, store: store, named: named, intents: intents)
+        return StellarFormat.amount(units, code: name.code, decimals: name.decimals)
+    }
+
+    /// A minimum bound for whatever a step brings (`PlanBindings.anyAsset`), as its row writes it: under the coin the
+    /// review's screen named (`named[PlanBindings.anyAsset]`: Create's new coin, by the ticker the form launches it with),
+    /// read at that screen's decimals; with no coin named, the figure alone. Never under an asset a step's intent names:
+    /// the verifiers hold the call's minimum to the figure, whatever asset the intent keys it by.
+    static func anyAssetAmount(_ units: Int64, named: [String: Name]) -> String {
+        guard let coin = named[PlanBindings.anyAsset] else { return StellarFormat.units(units) }
+        return StellarFormat.amount(units, code: coin.code, decimals: coin.decimals)
     }
 
     /// An asset's name: the registry's code (for an asset it holds unlisted, the screen's name first), else what the

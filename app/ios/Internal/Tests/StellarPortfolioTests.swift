@@ -175,7 +175,7 @@ final class StellarPortfolioTests: XCTestCase {
             prompts.add()
             throw LiteSession.Failure.cancelled
         }
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: keys, setupKey: { _ in
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys, setupKey: { _ in
             prompts.add()
             return LiteSession.UnlockResult(keys: keys, signer: signer)
         })
@@ -226,7 +226,7 @@ final class StellarPortfolioTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(address))
         defer { server.stop(); Self.forget(address) }
         // An account set up on another iPhone, read in the public view: no key, no session, nothing that asks for one.
-        let session = LiteSession(env: server.env, stellarAddress: address, monad: nil, keys: nil)
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: nil)
         await session.resumeAtLaunch()
         let store = try XCTUnwrap(session.store)
         let model = self.model(temporarySaved(), stellar: address)

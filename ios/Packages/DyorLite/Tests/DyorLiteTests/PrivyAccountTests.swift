@@ -49,7 +49,7 @@ final class PrivyAccountTests: XCTestCase {
 
     /// A Privy account's session before its first switch: no address, no provider, the host's lookup.
     private func session(resolve: @escaping @Sendable () async throws -> LiteKeyProvider) -> LiteSession {
-        LiteSession(env: env, stellarAddress: nil, monad: nil, keys: nil, setupKey: nil, resolveKeys: resolve,
+        LiteSession(env: env, stellarAddress: nil, keys: nil, setupKey: nil, resolveKeys: resolve,
                     backend: backend, vault: vault, defaults: defaults)
     }
 
@@ -137,7 +137,7 @@ final class PrivyAccountTests: XCTestCase {
     }
 
     func testAWalletForAnotherAddressThanTheOneKeptIsRefused() async throws {
-        let s = LiteSession(env: env, stellarAddress: TestAccount.seedSigner.address, monad: nil, keys: nil, setupKey: nil,
+        let s = LiteSession(env: env, stellarAddress: TestAccount.seedSigner.address, keys: nil, setupKey: nil,
                             resolveKeys: { [wallet = provider()] in wallet }, backend: backend, vault: vault, defaults: defaults)
         await s.run()
         XCTAssertEqual(s.state, .failed(.signIn, .server(tr("Privy didn't confirm this Stellar wallet as yours, so DyorHQ won't use it. Nothing was signed."))))

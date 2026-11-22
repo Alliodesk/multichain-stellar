@@ -7,7 +7,8 @@
 // decoded (the inner transaction of a fee-bump) and classed by verify.ts feeClassOf, exactly as the verifiers class it,
 // with the roles of contractAllowlist for every deployment on the network. Only a transaction whose one call the
 // verifiers' call table takes is counted: the role's own functions (CALL_CLASSES), a Blend submit only of deposits and
-// withdrawals, a restore; anything else (an executor called directly, a router's add_liquidity, an unpinned contract) is
+// withdrawals, a router swap only along a route both verifiers take (routeListed: every token it goes through pinned but
+// the ends), a restore; anything else (an executor called directly, a router's add_liquidity, an unpinned contract) is
 // kept in --json with the reason, and not counted. Per class it reports the declared resource fee
 // (sorobanData.resourceFee): n, date range, p90 and max, and the largest simulated legitimate case from
 // backend/scripts/fee-simulations.<network>.json, and applies the rule:
@@ -31,7 +32,7 @@
 // - Stellar Expert's public API (api.stellar.expert/explorer/<network>): the history of each DyorHQ contract in the
 //   roles (launchpad, launchpadV2, lpLocker, disperse).
 // - The network's phone RPC (networks.ts phoneRpcUrl, the keyless one the app pins): getEvents over its retention
-//   window for the Soroswap and Aquarius routers, the Blend pools, the CCTP token messenger and the pinned token SACs,
+//   window for the Soroswap and Aquarius routers, the Blend pools and the pinned token SACs,
 //   then getTransaction for a capped sample (third parties, and DyorHQ's users among them); getFeeStats.
 //
 // Testnet (about 6 minutes; the RPC sample stops at the --minutes budget):
@@ -80,7 +81,7 @@ const MAX_SPONSOR_TXS = 5_000;
 /** Classes whose call moves a token: an archived balance it touches is restored inline, in the same transaction. */
 const TOKEN_TOUCHING: ReadonlySet<FeeClass> = new Set([
   "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate", "launchHarvest", "launchClaim",
-  "disperse", "bridge",
+  "disperse",
 ]);
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 /** Blend's request types the verifiers take: Supply and Withdraw (verify.ts BLEND_SUPPLY, BLEND_WITHDRAW). */
@@ -397,6 +398,49 @@ function refusal(tx: Transaction, call: ReturnType<typeof callOf>, own: boolean)
   if (takes.includes("blendPool")) {
     const types = blendRequestTypes(call.args);
     if (!types || !types.length || types.some((t) => !BLEND_TAKEN.has(t))) return "blendPool.submit with requests other than deposits and withdrawals";
+  }
+  // A router swap only along a route the verifiers take (verify.ts routeListed): every token it goes through pinned,
+  // but the token sold and the token bought, which a user's intent names. A third party's route through other tokens
+  // is one the app could never sign, so it decides no ceiling.
+  if (takes.includes("soroswapRouter") || takes.includes("aquariusRouter")) {
+    const route = routeOf(call);
+    if (!route) return `${call.fn} whose route can't be read`;
+    const listed = new Set(Object.values(ROLES).flat());
+    const off = route.tokens.find((t) => !listed.has(t) && t !== route.sold && t !== route.bought);
+    if (off) return `${call.fn} through a token the verifiers don't list (${off})`;
+  }
+  return null;
+}
+
+/** A router swap's route as the verifiers read it: Soroswap's path, or Aquarius's token in and each hop's pair and token
+ *  out; the token sold is the first, the token bought the last hop's. Null for any other call, or one it can't read. */
+function routeOf(call: { fn: string; args: xdr.ScVal[] }): { tokens: string[]; sold: string; bought: string } | null {
+  const address = (v: unknown): string | null => (typeof v === "string" && /^[GC][A-Z2-7]{55}$/.test(v) ? v : null);
+  try {
+    if (call.fn === "swap_exact_tokens_for_tokens" && call.args.length === 5) {
+      const path = (scValToNative(call.args[2]) as unknown[]).map(address);
+      if (!path.length || path.some((t) => t === null)) return null;
+      const tokens = path as string[];
+      return { tokens, sold: tokens[0], bought: tokens[tokens.length - 1] };
+    }
+    if (call.fn === "swap_chained" && call.args.length === 5) {
+      const tokenIn = address(scValToNative(call.args[2]));
+      const chain = call.args[1].vec();
+      if (!tokenIn || !chain?.length) return null;
+      const tokens = [tokenIn];
+      let bought: string | null = null;
+      for (const h of chain) {
+        const hop = h.vec();
+        if (!hop || hop.length !== 3) return null;
+        const pair = (scValToNative(hop[0]) as unknown[]).map(address);
+        bought = address(scValToNative(hop[2]));
+        if (pair.some((t) => t === null) || !bought) return null;
+        tokens.push(...(pair as string[]), bought);
+      }
+      return { tokens, sold: tokenIn, bought: bought! };
+    }
+  } catch {
+    return null;
   }
   return null;
 }
@@ -831,12 +875,12 @@ async function collectThirdParties(fromLedger: number): Promise<{ stats: TargetS
   await one("RPC: Blend pools", "blendPool", c.blendPools.map((p) => p.id), ["earnDeposit", "earnWithdraw"], SAMPLE, () => (e) =>
     /^(supply|withdraw|supply_collateral|withdraw_collateral)$/.test(eventKind(e)) ? 0 : null);
 
-  await one("RPC: CCTP token messenger", "cctpTokenMessenger", c.cctp ? [c.cctp.tokenMessengerMinter] : [], ["bridge"], Math.ceil(SAMPLE * 0.75), () => (e) =>
-    /deposit_?for_?burn/i.test(eventKind(e)) ? 0 : null);
 
   // The token SACs: a classic payment emits the same transfer event as a contract call, and the XLM SAC's events are far
-  // too many to scan, so each SAC is read in slices across the window, transfers and approvals only.
-  const topics = [[symbolTopic("transfer"), "*", "*", "*"], [symbolTopic("approve"), "*", "*", "*"]];
+  // too many to scan, so each SAC is read in slices across the window, transfers only. An approval is no sample: the app
+  // signs none (CALL_CLASSES takes no token approve), so every transaction it would bring is refused and takes the
+  // place of a transfer.
+  const topics = [[symbolTopic("transfer"), "*", "*", "*"]];
   for (const asset of NETWORK.assets) {
     const name = `RPC: ${asset.id} token`;
     if (deadline()) {
@@ -852,7 +896,7 @@ async function collectThirdParties(fromLedger: number): Promise<{ stats: TargetS
         const at = Math.max(start + Math.floor(((latest - start) * i) / slices), await scanStart(fromLedger));
         events.push(...await scanEvents([asset.contract], at, { topics, maxPages: 1, limit: 1_000 }));
       }
-      const cands = candidatesOf(events, (e) => (eventKind(e) === "approve" ? 0 : 1));
+      const cands = candidatesOf(events, () => 0);
       const s = await fetchSample(name, "token", cands, Math.ceil(SAMPLE * 0.4), Math.ceil(SAMPLE * 0.3), ["token"]);
       stats.push({ ...s, events: events.length });
     } catch (e) {
@@ -983,7 +1027,7 @@ function resultsOf(counted: Row[], sims: SimCase[], inclusion: bigint): ClassRes
     return {
       cls, n: mine.length, nOwn: own.length, from: dates[0] ?? null, to: dates.at(-1) ?? null, p90, max,
       maxHash: max === null ? null : mine.find((r) => BigInt(r.resourceFee ?? "0") === max)!.hash, ownP90: percentile(own, 90), sim,
-      restore, historyTerm, simTerm, restoreTerm, cap, decidedBy, current: NETWORK.feePolicy.userCaps[cls],
+      restore, historyTerm, simTerm, restoreTerm, cap, decidedBy, current: (NETWORK.feePolicy.userCaps ?? networkByName("mainnet").feePolicy.userCaps!)[cls],
     };
   });
 }

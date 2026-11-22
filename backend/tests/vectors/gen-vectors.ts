@@ -34,6 +34,7 @@ import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, NetworkConfig, STEP_KIND_
 import { DEFAULT_ESTIMATES } from "../../supabase/functions/_shared/fees.ts";
 import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
+import { tlsOption } from "../../supabase/functions/_shared/db.ts";
 
 const PASS = TESTNET.passphrase;
 const out = new URL("../../../ios/Packages/StellarKit/Tests/StellarCoreTests/Vectors/", import.meta.url).pathname;
@@ -48,7 +49,6 @@ const FEES: FeeCaps = {
 /** FEES' whole-fee cap and inclusion bid cap per operation, as numbers for the boundary vectors. */
 const FEE_CAP = Number(FEES.maxFee);
 const BID_CAP = Number(FEES.maxInclusionPerOp);
-const MONAD_DOMAIN = TESTNET.bridge.monad!.domain;
 const WASM = TESTNET.deployment!.launchTokenWasmHash;
 
 interface Step {
@@ -72,8 +72,7 @@ interface Vector {
   /** Launch tokens the phone verified on chain (their WASM is the pinned one). */
   launchTokens: string[];
   launchTokenWasmHash: string;
-  monadDomain: number;
-  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
+  feePolicy: { maxFee: string; maxInclusionPerOp: string; activationMaxFee?: string; userCeilings?: false; userCaps?: Record<string, { maxFee: string; maxResourceFee: string }> };
   /** The pinned contracts by role, which decide a transaction's fee class. */
   roles: Record<string, string[]>;
   /** v2's pins; null where v2 isn't deployed. */
@@ -210,6 +209,8 @@ function policyJson(p: FeeCaps): Vector["feePolicy"] {
     ...(p.userCaps
       ? { userCaps: Object.fromEntries(Object.entries(p.userCaps).map(([c, cap]) => [c, { maxFee: cap.maxFee.toString(), maxResourceFee: cap.maxResourceFee.toString() }])) }
       : {}),
+    // No user fee ceilings at all (testnet's policy): FeePolicy.userCeilings false on the phone.
+    ...(p.userCaps === null ? { userCeilings: false } : {}),
   };
 }
 
@@ -226,7 +227,6 @@ function judge(j: Judged): Vector {
     feePolicy: j.feePolicy ?? FEES,
     roles: j.pins.roles,
     launchTokenWasmHash: WASM,
-    monadDomain: MONAD_DOMAIN,
     v2: v2 ? v2Pins(v2, BigInt(v2.maxLaunchFeeStroops)) : null,
     runtimeContracts: runtime,
     disperse: j.pins.disperse,
@@ -256,7 +256,6 @@ function judge(j: Judged): Vector {
     allowed: j.pins.allowed,
     launchTokens,
     launchTokenWasmHash: WASM,
-    monadDomain: MONAD_DOMAIN,
     feePolicy: policyJson(j.feePolicy ?? FEES),
     roles: j.pins.roles,
     v2,
@@ -275,7 +274,8 @@ const vectors: Vector[] = [];
 // ------------------------------------------------------------------------------------------------ real transactions
 const dbUrl = Deno.env.get("LITE_DB_URL");
 if (dbUrl && !syntheticOnly) {
-  const db = postgres(dbUrl, { onnotice: () => {} });
+  // Over TLS unless the database is on this machine, as the functions' own pool (db.ts tlsOption).
+  const db = postgres(dbUrl, { onnotice: () => {}, ...tlsOption(dbUrl) });
   const sponsor = Deno.env.get("SPONSOR_PUBLIC")!;
   const live = pinsOf(withDeployment(TESTNET, Deno.env.get("LITE_DEPLOYMENT") ?? "testnet"));
   const launches = (await db`select token from lite.launches`).map((r) => r.token as string);
@@ -307,7 +307,6 @@ const ROUTER = c.soroswapRouter;
 const AQUARIUS = c.aquariusRouter!;
 const LAUNCHPAD = c.launchpad!;
 const POOL = c.blendPools[0].id;
-const MESSENGER = c.cctp!.tokenMessengerMinter;
 const XLM = Asset.native().contractId(PASS);
 const USDC_ASSET = new Asset("USDC", "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5");
 const USDC = USDC_ASSET.contractId(PASS);
@@ -317,7 +316,6 @@ const EVIL = new Contract("CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC
 const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 0x22));
 /** A Soroswap pair: a contract a swap's footprint names, and nobody pins. */
 const PAIR = StrKey.encodeContract(Buffer.alloc(32, 0x33));
-const MONAD_USER = "0x" + "12".repeat(20);
 const NOW = 1_800_000_000;
 
 function tx(ops: xdr.Operation[], o: { source?: string | MuxedAccount; maxTime?: number; fee?: string; memo?: Memo; soroban?: xdr.SorobanTransactionData } = {}) {
@@ -360,11 +358,12 @@ const str = (s: string) => nativeToScVal(s, { type: "string" });
 const invoke = (ic: xdr.InvokeContractArgs, subs: xdr.SorobanAuthorizedInvocation[] = [], extra: xdr.SorobanAuthorizationEntry[] = []) =>
   Operation.invokeHostFunction({ func: xdr.HostFunction.hostFunctionTypeInvokeContract(ic), auth: [src(inv(ic, subs)), ...extra] });
 const pull = (token: string, to: string, amount: bigint) => inv(call(token, "transfer", [addr(user), addr(to), i128(amount)]));
-/** A Blend submit's requests (Request { address, amount, request_type }): 0 a deposit, 1 a withdrawal, 4 a borrow. */
-const blendRequests = (...requests: [number, bigint][]) =>
-  xdr.ScVal.scvVec(requests.map(([type, amount]) =>
+/** A Blend submit's requests (Request { address, amount, request_type }): 0 a deposit, 1 a withdrawal, 4 a borrow; of
+ *  USDC unless a request names another asset. */
+const blendRequests = (...requests: [number, bigint, string?][]) =>
+  xdr.ScVal.scvVec(requests.map(([type, amount, asset = USDC]) =>
     xdr.ScVal.scvMap([
-      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("address"), val: addr(USDC) }),
+      new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("address"), val: addr(asset) }),
       new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("amount"), val: i128(amount) }),
       new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol("request_type"), val: u32(type) }),
     ])
@@ -443,10 +442,12 @@ const CLASS_FEES: FeeCaps = {
     launchHarvest: { maxFee: 1_105_000n, maxResourceFee: 1_100_000n },
     launchClaim: { maxFee: 355_000n, maxResourceFee: 350_000n },
     disperse: { maxFee: 2_005_000n, maxResourceFee: 2_000_000n },
-    bridge: { maxFee: 905_000n, maxResourceFee: 900_000n },
     restore: { maxFee: 1_705_000n, maxResourceFee: 1_700_000n },
   },
 };
+
+/** Testnet's policy: no user fee ceilings (userCaps null), the sponsor's caps as FEES'. */
+const NO_CEILINGS: FeeCaps = { ...FEES, userCaps: null };
 
 /** The same transaction declaring another resource fee (its Soroban data) and another fee. */
 function withResourceFee(t: Transaction, resourceFee: bigint, fee: bigint): Transaction {
@@ -683,6 +684,32 @@ const syn: Synthetic[] = [
   // Each call rule applies only to the role it was written for (CALL_CLASSES): a token's function on a router or the
   // launchpad's on a token is refused, whatever the intent names, and Blend's submit only deposits or withdraws.
   ["blend withdrawal ok", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([1, 50n])]))]), callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC]: "50" } })],
+  // A withdrawal asks Blend for what the review shows: the asset the intent receives, and at least its minimum (a
+  // withdrawal of everything asks for more, and Blend pays it up to the supply).
+  ...(() => {
+    const withdraw = (...requests: [number, bigint, string?][]) => tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests(...requests)]))]);
+    const intent = callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC]: "50" } });
+    return [
+      ["blend withdrawal of another asset than the intent receives", withdraw([1, 50n, XLM]), intent],
+      ["blend withdrawal below the minimum the intent receives", withdraw([1, 49n]), intent],
+      ["blend withdrawal of one stroop", withdraw([1, 1n]), intent],
+      ["blend withdrawal of nothing", withdraw([1, 0n]), intent],
+      ["blend withdrawal of everything, asking for more than the minimum ok", withdraw([1, 51n]), intent],
+      ["blend withdrawal whose requests together ask for the minimum ok", withdraw([1, 20n], [1, 30n]), intent],
+      ["blend withdrawal of the asset received beside one of another asset", withdraw([1, 50n], [1, 50n, XLM]), intent],
+      // Each request fits what the verifiers read; the two together don't, and both refuse that as out of range
+      // rather than let the sum wrap or trap.
+      ["blend withdrawal whose requests together overflow", withdraw([1, 2n ** 63n - 1n], [1, 2n ** 63n - 1n]), intent],
+      // The asset is compared as written, byte for byte: a receive that names USDC with a Kelvin sign (U+212A) for its
+      // K, which Unicode counts as the same text, is another asset than the USDC the request asks for.
+      [
+        "blend withdrawal under a receive that names the asset in another normalization",
+        withdraw([1, 50n]),
+        callIntent("earn_withdraw", POOL, "submit", {}, { receive: { [USDC.replace("K", "K")]: "50" } }),
+      ],
+      ["blend deposit under an intent that shows a receive", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n])]), [pull(USDC, POOL, 50n)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" }, { receive: { [USDC]: "50" } })],
+    ] as Synthetic[];
+  })(),
   ["blend borrow", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([4, 50n])]))]), callIntent("earn_deposit", POOL, "submit")],
   ["blend deposit beside a borrow", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n], [4, 50n])]), [pull(USDC, POOL, 50n)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
   ["blend submit with no request", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), xdr.ScVal.scvVec([])]))]), callIntent("earn_deposit", POOL, "submit")],
@@ -696,34 +723,14 @@ const syn: Synthetic[] = [
   ["launchpad graduate ok", tx([invoke(call(LAUNCHPAD, "graduate", [addr(TOKEN)]))]), callIntent("launch_graduate", LAUNCHPAD, "graduate")],
   [
     "approve on a launch token",
-    tx([invoke(call(TOKEN, "approve", [addr(user), addr(MESSENGER), i128(100n), u32(1000)]))]),
+    tx([invoke(call(TOKEN, "approve", [addr(user), addr(ROUTER), i128(100n), u32(1000)]))]),
     callIntent("approve", TOKEN, "approve", { [TOKEN]: "100" }),
     { launchTokens: [TOKEN] },
   ],
   ["a launch token's claim on a pinned token", tx([invoke(call(USDC, "claim", [addr(user)]))]), callIntent("launch_claim", USDC, "claim")],
   ["a launch token's claim on a v1 launch token", tx([invoke(call(TOKEN, "claim", [addr(user)]))]), callIntent("launch_claim", TOKEN, "claim"), { launchTokens: [TOKEN] }],
-  ...(() => {
-    const burn = (domain: number, recipient: string) =>
-      call(MESSENGER, "deposit_for_burn", [
-        addr(user),
-        i128(70n),
-        u32(domain),
-        xdr.ScVal.scvBytes(Buffer.concat([Buffer.alloc(12), Buffer.from(recipient.slice(2), "hex")])),
-        addr(USDC),
-        xdr.ScVal.scvBytes(Buffer.alloc(32)),
-        i128(0n),
-        u32(2000),
-      ]);
-    const intent = callIntent("bridge_out", MESSENGER, "deposit_for_burn", { [USDC]: "70" }, { to: MONAD_USER });
-    const approve = (spender: string) => call(USDC, "approve", [addr(user), addr(spender), i128(70n), u32(100)]);
-    return [
-      ["cctp burn ok", tx([invoke(burn(MONAD_DOMAIN, MONAD_USER), [pull(USDC, MESSENGER, 70n)])]), intent],
-      ["cctp burn to another mint recipient", tx([invoke(burn(MONAD_DOMAIN, "0x" + "34".repeat(20)), [pull(USDC, MESSENGER, 70n)])]), intent],
-      ["cctp burn to another domain", tx([invoke(burn(MONAD_DOMAIN + 1, MONAD_USER), [pull(USDC, MESSENGER, 70n)])]), intent],
-      ["cctp approve ok", tx([invoke(approve(MESSENGER))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
-      ["approve for an unpinned spender", tx([invoke(approve(EVIL))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
-    ] as Synthetic[];
-  })(),
+  // The app signs no allowance: a token's approve is refused outright, whatever its spender and its declared spend.
+  ["an approve is refused", tx([invoke(call(USDC, "approve", [addr(user), addr(ROUTER), i128(70n), u32(100)]))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
   ["function without a rule", tx([invoke(call(ROUTER, "add_liquidity", [addr(user)]))]), callIntent("swap", ROUTER, "add_liquidity")],
 
   // Where a decoder or a comparison could tell the verifiers apart: an authorization is of the call itself only byte for
@@ -760,6 +767,17 @@ const syn: Synthetic[] = [
   ],
   ["restore with a footprint outside the allowlist", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD), balanceKey(EVIL)]) }), restoreIntent()],
   ["restore of another WASM", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [codeKey("cd".repeat(32))]) }), restoreIntent()],
+  // A restore brings back data, all of it written: one with no data restores nothing, and data read only can't be
+  // restored, so neither serves a step (PlanBindings.Check.transaction refuses both too).
+  ["restore with an empty footprint", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, []) }), restoreIntent()],
+  [
+    "restore of data it only reads",
+    tx([Operation.restoreFootprint({})], {
+      soroban: new SorobanDataBuilder().setResourceFee(50_000).setReadOnly([instanceKey(LAUNCHPAD)]).setReadWrite([balanceKey(TOKEN)]).build(),
+    }),
+    restoreIntent(),
+    { launchTokens: [TOKEN] },
+  ],
   ["restore outside its own intent", tx([Operation.restoreFootprint({})], { soroban: resources(50_000, [instanceKey(LAUNCHPAD)]) }), restoreIntent("swap")],
   // A restore step is the restore alone: a server that answers one with a trustline of its choosing (which would hold
   // the user's own reserve) is refused, whatever its intent lists.
@@ -832,6 +850,13 @@ const syn: Synthetic[] = [
   // A user-paid transaction's ceiling is its fee class's, read from what it calls (DESIGN-stellar-native §2.4): the
   // router is a swap, a SAC a token call, no contract a classic transaction. CLASS_FEES' ceilings, both sides of each.
   ["user-paid swap at its class ceiling ok", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_000) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
+  // Without user fee ceilings (testnet's policy, userCaps null), a user-paid step is checked for what it calls only:
+  // far above every ceiling and FEES' whole-fee and inclusion caps, it passes; its resource fee must still fit its own
+  // fee, and a step DyorHQ pays is still held to maxFee.
+  ["user-paid swap far above every ceiling, with no user ceilings ok", withFee(tx([swapOp(100n, 100n)], { soroban: resources(40_000_000) }), 45_000_000), swapIntent(100n), { ...USER, feePolicy: NO_CEILINGS }],
+  ["user-paid payment bidding above the inclusion cap, with no user ceilings ok", withFee(tx([pay("5")]), 2_000_000), payIntent("50000000"), { ...USER, feePolicy: NO_CEILINGS }],
+  ["user-paid swap whose resource fee is above its own fee, with no user ceilings", withFee(tx([swapOp(100n, 100n)], { soroban: resources(1_000_001) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: NO_CEILINGS }],
+  ["starter swap with a resource fee above maxFee, with no user ceilings", withFee(tx([swapOp(100n, 100n)], { soroban: resources(Number(FEES.maxFee) + 1) }), 0), swapIntent(100n), { ...STARTER, feePolicy: NO_CEILINGS }],
   ["user-paid swap above its class ceiling", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_000) }), 1_000_001), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
   ["user-paid swap whose resource fee is above its class's", withFee(tx([swapOp(100n, 100n)], { soroban: resources(995_001) }), 1_000_000), swapIntent(100n), { ...USER, feePolicy: CLASS_FEES }],
   [
@@ -851,14 +876,6 @@ const syn: Synthetic[] = [
   ["a starter swap at fee 0 isn't held to the swap ceiling", withFee(tx([swapOp(100n, 100n)], { soroban: resources(5_000_000) }), 0), swapIntent(100n), { ...STARTER, feePolicy: CLASS_FEES }],
   ["setup flag on a user's transaction with a fee of 0", withFee(tx([pay("1")]), 0), payIntent("10000000"), { step: { feePayer: "sponsor", sponsorReason: "setup" } }],
 ];
-{
-  const ic = call(USDC, "approve", [addr(user), addr(MESSENGER), i128(500n), u32(100)]);
-  syn.push(["approve counts in full", tx([invoke(ic)]), callIntent("approve", USDC, "approve", { [USDC]: "499" })]);
-  syn.push(["approve within cap", tx([invoke(ic)]), callIntent("approve", USDC, "approve", { [USDC]: "500" })]);
-  // The bridge's messenger is the only spender: another pinned contract (the router) is refused.
-  const router = call(USDC, "approve", [addr(user), addr(ROUTER), i128(500n), u32(100)]);
-  syn.push(["approve for a pinned contract other than the bridge", tx([invoke(router)]), callIntent("approve", USDC, "approve", { [USDC]: "500" })]);
-}
 
 // The authorization tree holds only the call itself and the user's own token spends beneath it: a nested call that is
 // not a spend (a Blend withdrawal to a third party), a second root (any call, a token transfer to the confirmed
@@ -885,6 +902,13 @@ const syn: Synthetic[] = [
     ["swap with a nested spend of another account's tokens", tx([invoke(swapCall(100n), [pull(XLM, ROUTER, 100n), inv(call(USDC, "transfer", [addr(third), addr(friend), i128(5n)]))])]), swapIntent(100n)],
     ["swap with a nested spend with extra arguments", tx([invoke(swapCall(100n), [inv(call(XLM, "transfer", [addr(user), addr(ROUTER), i128(100n), u32(1)]))])]), swapIntent(100n)],
     ["blend submit with a nested withdrawal", tx([invoke(call(POOL, "submit", [addr(user), addr(user), addr(user), blendRequests([0, 50n])]), [pull(USDC, POOL, 50n), inv(withdraw)])]), callIntent("earn_deposit", POOL, "submit", { [USDC]: "50" })],
+    // An allowance is never a spend, at any depth: an approve beneath a swap's own authorization is refused even where
+    // the intent declares enough to cover it (an exact-out swap's slack).
+    [
+      "swap with an approve nested under its own authorization",
+      tx([invoke(swapCall(100n), [pull(XLM, ROUTER, 100n), inv(call(XLM, "approve", [addr(user), addr(EVIL), i128(50n), u32(100)]))])]),
+      swapIntent(150n),
+    ],
     // Every token a swap's route runs is listed; the token sold and the token bought may be the user's own choice.
     ["soroswap through an unlisted middle token", tx([invoke(pathSwap([XLM, UNLISTED, USDC]), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n)],
     ["soroswap through a listed middle token ok", tx([invoke(pathSwap([XLM, USDC, USDC]), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n)],
@@ -1165,11 +1189,10 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
 
 // Every fee class's ceiling, both sides, read from what each transaction calls (the role and the function): a launch's
 // trade apart from its creation and graduation, a Blend withdrawal apart from a deposit, a launch token's call as a
-// token's, and each of v1's launchpad, launchpad v2, the lp-locker, Aquarius, CCTP and a restore.
+// token's, and each of v1's launchpad, launchpad v2, the lp-locker, Aquarius and a restore.
 {
   const bases: [string, keyof NonNullable<FeeCaps["userCaps"]>][] = [
     ["launch token transfer ok", "token"],
-    ["cctp approve ok", "token"],
     ["aquarius swap ok", "aquarius"],
     ["blend submit ok", "earnDeposit"],
     ["blend withdrawal ok", "earnWithdraw"],
@@ -1185,7 +1208,6 @@ const SYNTHETIC = pinsOf(withDeploymentV2(TESTNET, V2_FIXTURE));
     ["v2 claim owed ok", "launchClaim"],
     ["v2 claim rewards ok", "launchClaim"],
     ["a v2 launch token's claim ok", "launchClaim"],
-    ["cctp burn ok", "bridge"],
     ["restore ok", "restore"],
   ];
   for (const [name, cls] of bases) {

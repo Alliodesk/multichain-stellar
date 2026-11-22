@@ -24,15 +24,28 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "./db.ts";
-import { env } from "./env.ts";
-import { ApiError } from "./http.ts";
+import { env, isLoopbackHost } from "./env.ts";
+import { ApiError, errorText } from "./http.ts";
 import { NetworkConfig } from "./networks.ts";
 
 let rpcClient: rpc.Server | null = null;
 let horizonClient: Horizon.Server | null = null;
 
+/** Whether the RPC client may speak plain http to `url`: only to an RPC on this machine (isLoopbackHost: a local
+ *  stack's, a test's stand-in), never to one elsewhere, whose requests and any key in its URL would cross the network
+ *  in the clear. A URL that doesn't parse is never allowed http. The SDK's client then refuses any http URL itself, so
+ *  an RPC off this machine is reached over https or not at all. Used by the API's RPC client and Blend's (earn.ts). */
+export function rpcAllowsHttp(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" && isLoopbackHost(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function rpcServer(net: NetworkConfig = env.network): rpc.Server {
-  if (!rpcClient) rpcClient = new rpc.Server(net.rpcUrl, { allowHttp: net.rpcUrl.startsWith("http://") });
+  if (!rpcClient) rpcClient = new rpc.Server(net.rpcUrl, { allowHttp: rpcAllowsHttp(net.rpcUrl) });
   return rpcClient;
 }
 
@@ -97,7 +110,7 @@ export function sponsor(): Keypair {
 }
 
 let keeperKp: Keypair | null = null;
-/** Signs protocol upkeep (graduation, TTL, the CCTP relay); never part of a user's transaction. Testnet falls back to
+/** Signs protocol upkeep (graduation, TTL); never part of a user's transaction. Testnet falls back to
  *  the sponsor (env.keeperSecret). */
 export function keeper(): Keypair {
   if (!keeperKp) keeperKp = Keypair.fromSecret(env.keeperSecret);
@@ -629,7 +642,7 @@ export async function keeperSend(job: KeeperJob, tx: Transaction, detail: Record
                   values (${hash}, ${job}, ${k.publicKey()}, ${tx.fee}, ${sql().json(detail as any)}) on conflict (hash) do nothing`;
     }
   } catch (err) {
-    console.warn("keeper_log: not recorded", job, hash, String((err as Error).message ?? err).slice(0, 120));
+    console.warn("keeper_log: not recorded", job, hash, errorText(err, 120));
   }
   return hash;
 }

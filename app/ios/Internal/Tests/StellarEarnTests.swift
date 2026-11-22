@@ -433,7 +433,7 @@ final class StellarEarnTests: XCTestCase {
         let keys = seed.map { seed in
             GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
         }
-        let session = LiteSession(env: server.environment, stellarAddress: address, monad: nil, keys: keys)
+        let session = LiteSession(env: server.environment, stellarAddress: address, keys: keys)
         // The store holds its session weakly: the test holds it until it ends.
         addTeardownBlock { withExtendedLifetime(session) {} }
         await session.resumeAtLaunch()
@@ -681,7 +681,7 @@ final class StellarEarnTests: XCTestCase {
             UserDefaults.standard.removeObject(forKey: signedOut)
         }
         let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: address, monad: nil,
+        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: address,
                                   keys: keys)
         await session.run()
         await session.setUp(invite: nil)

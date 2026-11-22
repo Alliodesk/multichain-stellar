@@ -47,11 +47,10 @@ export type FeeClass =
   | "launchHarvest"
   | "launchClaim"
   | "disperse"
-  | "bridge"
   | "restore";
 export const FEE_CLASSES: readonly FeeClass[] = [
   "classic", "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate",
-  "launchHarvest", "launchClaim", "disperse", "bridge", "restore",
+  "launchHarvest", "launchClaim", "disperse", "restore",
 ];
 
 /** The functions each role's contracts may be called with, and each call's fee class (TxVerifier.callClasses is the
@@ -61,7 +60,7 @@ export const FEE_CLASSES: readonly FeeClass[] = [
  *  their pinned WASM hash (`launchTokenV2`). The executors (execSoroswap, execAquarius) are never called directly: they
  *  have no functions here. A Blend `submit` that only withdraws is `earnWithdraw` (feeClassOf reads its requests). */
 export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
-  token: { transfer: "token", approve: "token" },
+  token: { transfer: "token" },
   launchToken: { transfer: "token" },
   launchTokenV2: { transfer: "token", claim: "launchClaim" },
   soroswapRouter: { swap_exact_tokens_for_tokens: "swap" },
@@ -85,7 +84,6 @@ export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
   },
   lpLocker: { harvest: "launchHarvest" },
   disperse: { disperse: "disperse" },
-  cctpTokenMessenger: { deposit_for_burn: "bridge" },
 };
 
 /** The roles that exist only once v2 is pinned: without v2's pins, a contract of one of them is no call target. */
@@ -100,7 +98,6 @@ export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
   activate: "classic",
   swap_sdex: "classic",
   payment_token: "token",
-  token_approve: "token",
   swap_soroswap: "swap",
   swap_aquarius: "aquarius",
   blend_submit_deposit: "earnDeposit",
@@ -126,7 +123,6 @@ export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
   launch_v2_recipient_cancel: "launchClaim",
   launch_v2_recipient_execute: "launchClaim",
   disperse: "disperse",
-  cctp_burn: "bridge",
   restore: "restore",
 };
 
@@ -142,52 +138,61 @@ export interface FeeCap {
   maxResourceFee: bigint;
 }
 
-/** Testnet's ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"):
+/** The ceilings for a user-paid transaction, by what it calls (DESIGN-stellar-native §2.4, "Fee ceilings"): mainnet's,
+ *  copied from testnet's measurement until mainnet is measured before release. Testnet has no user fee ceilings
+ *  (TESTNET.feePolicy.userCaps null). The rule:
  *  the resource fee at max(2 × the p90 of the declared resource fee of successful transactions since protocol 30,
  *  2 × the worst legitimate case), rounded up to the next 10,000, where the worst legitimate case is the largest
  *  simulated or recorded case or the largest counted transaction of the class that restored archived data inline; the
  *  fee at that plus one operation's inclusion cap (maxInclusionPerOp, 50 × the sampled p99). Measured 2026-11-18 on
- *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); proposed to the owner. */
-const TESTNET_USER_CAPS: Record<FeeClass, FeeCap> = {
+ *  testnet by backend/scripts/measure-fees.ts (protocol 30 since ledger 5,540,313); re-measured on mainnet before release. */
+const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // Two operations at the inclusion cap.
   classic: { maxFee: 20_000n, maxResourceFee: 0n },
   // 2 × a token transfer that restored an archived balance inline: 904,620 (recorded simulation, 2026-10-15).
   token: { maxFee: 1_820_000n, maxResourceFee: 1_810_000n },
   // 2 × a swap that restored four archived entries inline: 612,410 (third party, 2026-11). The p90 is 222,893.
   swap: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
-  // 2 × p90 1,772,702 (n 32, third parties, 2026-11-18; Aquarius isn't routed on testnet, so nothing is simulated).
-  aquarius: { maxFee: 3_560_000n, maxResourceFee: 3_550_000n },
-  // 2 × p90 724,580 (n 18; a first deposit simulated 719,342).
-  earnDeposit: { maxFee: 1_460_000n, maxResourceFee: 1_450_000n },
-  // 2 × a withdrawal, 70,157 (simulated and the p90 alike).
-  earnWithdraw: { maxFee: 160_000n, maxResourceFee: 150_000n },
+  // 2 × p90 54,038 (n 2, 2026-11-17): only swaps along a route both verifiers take (routeListed) count; a third
+  // party's chain through unlisted tokens decides nothing. Too few to be sure (Aquarius isn't routed on testnet, and no
+  // swap that restored archived pool data inline is measured): an Aquarius swap that has to restore data is refused
+  // until one is.
+  aquarius: { maxFee: 120_000n, maxResourceFee: 110_000n },
+  // 2 × p90 729,815 (n 17; a first deposit simulated 719,342).
+  earnDeposit: { maxFee: 1_470_000n, maxResourceFee: 1_460_000n },
+  // 2 × a withdrawal from a position archived two weeks, 936,867 (simulated 2026-11-18): restored inline and bumped to
+  // 120 days by Blend. A fresh withdrawal is 70,157; Blend's smallest bump (about 23 days, at 97 days left) 224,067.
+  earnWithdraw: { maxFee: 1_890_000n, maxResourceFee: 1_880_000n },
   // 2 × a launch, 2,491,277 (simulated).
   launchCreate: { maxFee: 5_000_000n, maxResourceFee: 4_990_000n },
-  // 2 × a buy, 451,607 (simulated); refunds and sales are below it.
-  launchTrade: { maxFee: 920_000n, maxResourceFee: 910_000n },
+  // 2 × a sale on a launch whose data is all archived, 2,387,829 (simulated 2026-11-18): seven entries restored inline,
+  // one created; a buy there is the same. On fresh state a buy is 451,607.
+  launchTrade: { maxFee: 4_790_000n, maxResourceFee: 4_780_000n },
   // 2 × a graduation, 2,730,292 (simulated).
   launchGraduate: { maxFee: 5_480_000n, maxResourceFee: 5_470_000n },
   // 2 × p90 542,903 (n 5, lp-locker harvests): a pool fee collection, apart from the graduations it was classed with.
   launchHarvest: { maxFee: 1_100_000n, maxResourceFee: 1_090_000n },
-  // 2 × p90 121,918 (n 12).
-  launchClaim: { maxFee: 260_000n, maxResourceFee: 250_000n },
-  // 2 × p90 288,202 (n 19): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
+  // 2 × a fee recipient change on a launch with 0.37 days left on its entries, 1,640,277 (simulated 2026-11-18):
+  // bumped to 30 days, CreatorOwed created. Claiming its fees there is 1,520,953; on fresh state the p90 is 121,918.
+  launchClaim: { maxFee: 3_300_000n, maxResourceFee: 3_290_000n },
+  // 2 × p90 288,236 (n 25): batches of 50 to accounts (G…), whose balances can't be archived. A payout to a contract
   // (C…) that restores or creates its balance costs about 146,000 more (simulated): two such payouts sit within about
-  // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling): the exception
-  // the owner decides (smaller batches, or a higher ceiling).
+  // 2.4% of the ceiling, and a batch with three or more is refused before signing (fee_above_ceiling) where the ceiling
+  // applies (mainnet): smaller batches for contract recipients, or a higher ceiling, would lift it.
   disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
-  // 2 × a CCTP burn that restored the messenger's entry inline: 157,582 (DyorHQ's, 2026-11).
-  bridge: { maxFee: 330_000n, maxResourceFee: 320_000n },
   // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
 };
 /** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but
  *  never ten steps at the largest class ceiling. */
-const TESTNET_PLAN_MAX_FEE = 12_000_000n;
+const MAINNET_PLAN_MAX_FEE = 12_000_000n;
 
 /** Network fees, in stroops (§4.2; DESIGN-stellar-native §2.4). The app pins maxFee, maxInclusionPerOp, the class
  *  ceilings (userCaps) and planMaxFee too (gen-pinned.ts): a cap the server served couldn't bound the server. The user
- *  pays every step's fee within them; DyorHQ pays only a setup and a mainnet starter swap. */
+ *  pays every step's fee, within them where the network has them; DyorHQ pays only a setup and a mainnet starter swap.
+ *  A network without user ceilings (userCaps null: testnet) checks a user-paid step for what it calls, never for its
+ *  fee: no class ceiling, no plan total, no inclusion cap on the user's bid, no advertised ceiling. The sponsor's own
+ *  limits (maxFee on a sponsored step, activationMaxFee, starterInnerFeeMax) hold everywhere. */
 export interface FeePolicy {
   /** The most one transaction may declare (tx.fee). */
   maxFee: bigint;
@@ -199,15 +204,21 @@ export interface FeePolicy {
   activationMaxFee: bigint;
   /** Spendable XLM below which the starter swap is offered, where activation is sponsored. */
   starterThreshold: bigint;
+  /** The network's base reserve (stroops), pinned in the app: what the phone counts an account's reserves at when it
+   *  reads the account's own entry through its pinned RPC to tell a starter swap (LiteStore.isStarterSwap). The server
+   *  reads the ledger's own. */
+  baseReserve: bigint;
   /** The least XLM a starter swap must deliver. */
   starterMinXlmOut: bigint;
   /** Spendable XLM below which the app shows the add-funds card. */
   fundingFloor: bigint;
   /** A user-paid transaction's ceilings by what it calls (DESIGN-stellar-native §2.4): its whole fee and its resource
-   *  fee, near the legitimate worst case of that kind of call. Pinned in the app. */
-  userCaps: Record<FeeClass, FeeCap>;
-  /** The most one plan's user-paid steps may declare together: one approval signs them all. Pinned in the app. */
-  planMaxFee: bigint;
+   *  fee, near the legitimate worst case of that kind of call. Pinned in the app. Null: the network has no user fee
+   *  ceilings (testnet), and maxInclusionPerOp doesn't bound a user's bid either. */
+  userCaps: Record<FeeClass, FeeCap> | null;
+  /** The most one plan's user-paid steps may declare together: one approval signs them all. Pinned in the app. Null
+   *  with userCaps. */
+  planMaxFee: bigint | null;
 }
 
 /** Rent upkeep by the keeper (§4.8b). */
@@ -240,8 +251,11 @@ export interface Limits {
 export interface NetworkConfig {
   name: NetworkName;
   passphrase: string;
+  /** The API's own RPC: this one, or STELLAR_RPC_URL when that is set (env.network), which can be a provider's URL
+   *  carrying its key. Never published. */
   rpcUrl: string;
-  /** The keyless RPC the app is pinned to (gen-pinned.ts); config's rpcUrl never replaces it on the phone (§5.5). */
+  /** The keyless public RPC the app is pinned to (gen-pinned.ts), and what /v1/config answers as rpcUrl (empty while
+   *  it is null); config's rpcUrl never replaces it on the phone (§5.5). */
   phoneRpcUrl: string | null;
   horizonUrl: string;
   friendbotUrl: string | null;
@@ -289,18 +303,10 @@ export interface NetworkConfig {
     soroswapFactory: string;
     aquariusRouter: string | null;
     blendPools: { id: string; name: string }[];
-    cctp: { tokenMessengerMinter: string; messageTransmitter: string; forwarder: string; domain: number } | null;
   };
   apis: {
     aquarius: string | null;
     soroswap: string;
-    iris: string | null;
-    oneClick: string | null;
-  };
-  bridge: {
-    /** Monad side of the bridge for this network. */
-    monad: { chainId: number; rpcUrl: string; domain: number; usdc: string; tokenMessenger: string; messageTransmitter: string } | null;
-    routes: ("cctp" | "oneclick")[];
   };
 }
 
@@ -339,20 +345,22 @@ export const TESTNET: NetworkConfig = {
   explorer: "https://stellar.expert/explorer/testnet",
   activation: "sponsored",
   faucet: { amount: "10000" },
-  // Measured on testnet 2026-11-17 (DESIGN-stellar-native §2.4, "Fee ceilings"). The starter values apply only where a
-  // starter swap is sponsored (mainnet).
+  // The starter values apply only where a starter swap is sponsored (mainnet).
   feePolicy: {
-    // The most any transaction may declare: the largest class ceiling, with room for the sponsor's own setup.
+    // The most any transaction may declare where the network has user ceilings, and here the most a sponsored step's
+    // resource fee may be.
     maxFee: 6_000_000n,
     // getFeeStats sampled 2026-11-17 (Soroban and classic inclusion p90 100, p99 200): 50 × p99.
     maxInclusionPerOp: 10_000n,
     starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
     starterThreshold: 500_000n,
+    baseReserve: 5_000_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
-    userCaps: TESTNET_USER_CAPS,
-    planMaxFee: TESTNET_PLAN_MAX_FEE,
+    // No user fee ceilings on testnet: a user-paid step is checked for what it calls, never for its fee.
+    userCaps: null,
+    planMaxFee: null,
   },
   ttlPolicy: { thresholdDays: 10, extendToDays: 30, perRun: 400, idleDays: 90 },
   limits: LIMITS,
@@ -397,29 +405,10 @@ export const TESTNET: NetworkConfig = {
     soroswapFactory: "CDP3HMUH6SMS3S7NPGNDJLULCOXXEPSHY4JKUKMBNQMATHDHWXRRJTBY",
     aquariusRouter: "CBCFTQSPDBAIZ6R6PJQKSQWKNKWH2QIV3I4J72SHWBIK3ADRRAM5A6GD",
     blendPools: [{ id: "CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF", name: "Blend TestnetV2" }],
-    cctp: {
-      tokenMessengerMinter: "CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP",
-      messageTransmitter: "CBJ6MTCKKZG73PMDZCJMSFRD7DQEMI4FKDH7CGDSV4W6FHCRBCQAVVJY",
-      forwarder: "CA66Q2WFBND6V4UEB7RD4SAXSVIWMD6RA4X3U32ELVFGXV5PJK4T4VSZ",
-      domain: 27,
-    },
   },
   apis: {
     aquarius: "https://amm-api-testnet.aqua.network/api/external/v2",
     soroswap: "https://api.soroswap.finance",
-    iris: "https://iris-api-sandbox.circle.com",
-    oneClick: null, // NEAR Intents has no testnet
-  },
-  bridge: {
-    monad: {
-      chainId: 10143,
-      rpcUrl: "https://testnet-rpc.monad.xyz",
-      domain: 15,
-      usdc: "0x534b2f3A21130d7a60830c2Df862319e593943A3",
-      tokenMessenger: "0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA",
-      messageTransmitter: "0xE737e5cEBEEBa77EFE34D4aa090756590b1CE275",
-    },
-    routes: ["cctp"],
   },
 };
 
@@ -429,8 +418,8 @@ const MAINNET_USDC = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75";
 export const MAINNET: NetworkConfig = {
   name: "mainnet",
   passphrase: "Public Global Stellar Network ; September 2015",
-  rpcUrl: "", // a provider URL, set with STELLAR_RPC_URL
-  phoneRpcUrl: null, // a keyless public endpoint, chosen with the mainnet program
+  rpcUrl: "", // a provider URL, set with STELLAR_RPC_URL: https, with no user name or password
+  phoneRpcUrl: null, // a keyless public endpoint, chosen with the mainnet program; until then /v1/config answers ""
   horizonUrl: "https://horizon.stellar.org",
   friendbotUrl: null,
   explorer: "https://stellar.expert/explorer/public",
@@ -444,10 +433,11 @@ export const MAINNET: NetworkConfig = {
     starterInnerFeeMax: 1_000_000n,
     activationMaxFee: 100_000n,
     starterThreshold: 500_000n,
+    baseReserve: 5_000_000n,
     starterMinXlmOut: 10_000_000n,
     fundingFloor: 1_000_000n,
-    userCaps: TESTNET_USER_CAPS,
-    planMaxFee: TESTNET_PLAN_MAX_FEE,
+    userCaps: MAINNET_USER_CAPS,
+    planMaxFee: MAINNET_PLAN_MAX_FEE,
   },
   // Re-measure: mainnet rent is about 44 XLM a month for today's contracts.
   ttlPolicy: { thresholdDays: 30, extendToDays: 150, perRun: 400, idleDays: 90 },
@@ -479,10 +469,8 @@ export const MAINNET: NetworkConfig = {
     soroswapFactory: "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2",
     aquariusRouter: "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK",
     blendPools: [],
-    cctp: null,
   },
-  apis: { aquarius: "https://amm-api.aqua.network/api/external/v2", soroswap: "https://api.soroswap.finance", iris: "https://iris-api.circle.com", oneClick: "https://1click.chaindefuser.com" },
-  bridge: { monad: null, routes: ["oneclick"] },
+  apis: { aquarius: "https://amm-api.aqua.network/api/external/v2", soroswap: "https://api.soroswap.finance" },
 };
 
 /** LITE_NETWORK's network. Anything but "testnet" or "mainnet" throws: a typo must not quietly mean testnet. */
@@ -532,7 +520,6 @@ export function contractAllowlist(net: NetworkConfig): Record<string, string[]> 
     soroswapRouter: [c.soroswapRouter],
     aquariusRouter: c.aquariusRouter ? [c.aquariusRouter] : [],
     blendPool: c.blendPools.map((p) => p.id),
-    cctpTokenMessenger: c.cctp ? [c.cctp.tokenMessengerMinter] : [],
     token: tokens,
   };
 }

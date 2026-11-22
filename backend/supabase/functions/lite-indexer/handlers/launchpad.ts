@@ -130,7 +130,10 @@ export function decodeClaim({ topics, data }: Decodable): Claimed {
  *  wrote it for this name and ticker (metadataFor). Listed only on its creator's own metadata or picture (metadataFor's
  *  `own`): a launch made on the shared
  *  launchpad directly with another launch's URI (the board serves them) is never listed; nor is one off this
- *  deployment's media base (onOwnMedia), or a smoke launch of the deployment. */
+ *  deployment's media base (onOwnMedia), or a smoke launch of the deployment. `imageUnknown`: the launch is on its
+ *  creator's own picture and whether that picture is verified couldn't be read, so `image` is null for now and a launch
+ *  already showing the picture keeps it (recordLaunch's row read again, jobs/watch.ts takeUp); one recorded now with no
+ *  image gets it from the media job once the picture is verified (_shared/media.ts repairLaunchImages). */
 export async function launchFacts(l: Pick<Launched, "token" | "creator" | "name" | "symbol" | "uri">, net: NetworkConfig = env.network) {
   const smoke = net.deployment?.smoke?.launches ?? [];
   const meta = await metadataFor(l.uri, l);
@@ -138,6 +141,7 @@ export async function launchFacts(l: Pick<Launched, "token" | "creator" | "name"
     listed: meta.own && onOwnMedia(l.uri) && !smoke.includes(l.token),
     lookAlike: symbolLooksReserved(l.symbol, net),
     image: meta.image,
+    imageUnknown: meta.imageUnknown,
     description: meta.description,
     links: meta.links,
   };
@@ -182,6 +186,11 @@ export async function watchContract(q: postgres.Sql, contract: string, role: "to
 
 // ------------------------------------------------------------------------------------------------ recording
 
+/** A launch's row, from its event and launchFacts. A row read again (the event read twice, or a cursor moved back) is
+ *  updated with the facts read now: an unlisting is kept, fee terms already read are kept, and so is the image the row
+ *  shows when the picture's check can't be read right now (launchFacts' imageUnknown), so a verified picture never
+ *  disappears for one failed read; any other answer sets the image it gives (none while the upload is still to
+ *  come). */
 async function recordLaunch(l: Launched, ledger: number, ts: Date): Promise<void> {
   const [facts, terms] = await Promise.all([launchFacts(l), launchTerms(l.token)]);
   await sql().begin(async (tx) => {
@@ -193,7 +202,8 @@ async function recordLaunch(l: Launched, ledger: number, ts: Date): Promise<void
               ${l.phantom.toString()}, ${l.threshold.toString()}, ${l.creatorFeeBps}, ${l.phantom.toString()}, ${l.supply.toString()},
               ${ledger}, ${ts}, ${terms?.feeBps ?? null}, ${terms?.protocolShareBps ?? null}, ${facts.listed}, ${facts.lookAlike},
               ${facts.image}, ${facts.description}, ${facts.links === null ? null : tx.json(facts.links)})
-      on conflict (token) do update set listed = lite.launches.listed and excluded.listed, look_alike = excluded.look_alike, image_url = excluded.image_url,
+      on conflict (token) do update set listed = lite.launches.listed and excluded.listed, look_alike = excluded.look_alike,
+        image_url = case when ${facts.imageUnknown}::boolean then lite.launches.image_url else excluded.image_url end,
         description = excluded.description, links = excluded.links,
         fee_bps = coalesce(lite.launches.fee_bps, excluded.fee_bps),
         protocol_share_bps = coalesce(lite.launches.protocol_share_bps, excluded.protocol_share_bps)`;

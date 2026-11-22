@@ -100,8 +100,15 @@ public enum LiteErrorText {
         case "trust.missing":
             guard let code = assetCode(detail) else { return tr("Enable this token first.") }
             return tr("Enable \(code) first.")
-        case "upload_budget": return tr("You've uploaded a lot today. Try again tomorrow.")
-        case "bridge_relay_limit": return tr("You've bridged in many times today. Try again tomorrow.")
+        // Which limit the upload reached (`detail.reason`). `open`: the account's earlier uploads haven't settled yet; each
+        // frees its place once the server checks it (minutes for a stored file) or once its link expires (about 2 hours
+        // for one that never arrived), so "later", never minutes. `bucket`: every user's uploads are full for the day,
+        // never the user's doing. The account's own daily budget (`address`), a reason this build doesn't know, or none
+        // (an older server sends none) keep the daily words.
+        case "upload_budget":
+            if detail["reason"] == "open" { return tr("Your earlier uploads haven't finished yet. Try again later.") }
+            if detail["reason"] == "bucket" { return tr("DyorHQ's uploads are full for everyone today. Try again later or tomorrow.") }
+            return tr("You've uploaded a lot today. Try again tomorrow.")
         case "access_revoked": return LiteSession.Failure.accessRevoked.errorDescription ?? message
         case "rate_limited": return LiteSession.Failure.rateLimited.errorDescription ?? message
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message
@@ -117,6 +124,9 @@ public enum LiteErrorText {
         case let .refused(step, reason): return tr("Not signed: \(step) didn't pass the checks (\(reason)). Nothing was sent.")
         case .overLimit: return tr("Not signed: this would spend more than you confirmed. Nothing was sent.")
         case let .feeAboveConfirmed(step): return tr("Not signed: the network fee for \(step) went up since you confirmed. Nothing was sent.")
+        // A change of payer, on any network (a step confirmed as DyorHQ's, built as the user's own): its own words, since
+        // on testnet the run never holds a step's fee to the review's, and "went up" isn't what happened.
+        case let .payerNotConfirmed(step): return tr("Not signed: who pays the network fee for \(step) isn't who you confirmed. Nothing was sent.")
         // Stellar's result code once it applied the transaction (Horizon's names, WP-10's `TxStatus.error`): an operation's
         // code exists only then.
         case let .failedOnChain(step, _, code?): return resultCode(code) ?? tr("\(step) failed on the network (\(code)).")

@@ -1,6 +1,6 @@
 # DyorHQ multichain: Stellar Lite
 
-**Private and internal.** Lite is the Stellar side of DyorHQ: a simpler mode inside the same app, next to Pro on
+**Internal.** Lite is the Stellar side of DyorHQ: a simpler mode inside the same app, next to Pro on
 Monad. In Lite you save, earn, swap, launch coins, collect Moments, and move cash in and out.
 
 Access is limited to internal testers. Each tester gets a single-use invite, joins the internal TestFlight group, and

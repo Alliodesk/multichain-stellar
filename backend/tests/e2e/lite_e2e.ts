@@ -8,12 +8,13 @@
 // those (default: all). A phase with no checks yet is reported as skipped.
 import { Keypair, Transaction, TransactionBuilder } from "@stellar/stellar-sdk";
 import postgres from "postgres";
+import { tlsOption } from "../../supabase/functions/_shared/db.ts";
 import { verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import activity from "./phases/activity.ts";
 import auth from "./phases/auth.ts";
-import bridge from "./phases/bridge.ts";
 import disperse from "./phases/disperse.ts";
 import earn from "./phases/earn.ts";
+import edge from "./phases/edge.ts";
 import fees from "./phases/fees.ts";
 import holdings from "./phases/holdings.ts";
 import launch from "./phases/launch.ts";
@@ -54,12 +55,13 @@ export const PHASES: [string, Phase][] = [
   ["swap", swap],
   ["earn", earn],
   ["launch", launch],
-  ["bridge", bridge],
   ["markets", markets],
   ["prices", prices],
   ["holdings", holdings],
   ["portfolio", portfolio],
   ["activity", activity],
+  // Last: against a hosted API it uses up this machine's sign-ins for the minute.
+  ["edge", edge],
 ];
 
 const API = Deno.env.get("LITE_API") ?? "http://127.0.0.1:8000/lite";
@@ -85,9 +87,12 @@ if (unknown.length) {
   Deno.exit(2);
 }
 
+// Over TLS unless the database is on this machine, as the functions' own pool (db.ts tlsOption).
+const DB_URL = dbUrl();
+
 const t: E2E = {
   API,
-  db: postgres(dbUrl(), { onnotice: () => {} }),
+  db: postgres(DB_URL, { onnotice: () => {}, ...tlsOption(DB_URL) }),
   user: Keypair.random(),
   ONE: 10_000_000n,
   token: "",

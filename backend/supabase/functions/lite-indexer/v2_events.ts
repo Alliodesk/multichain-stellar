@@ -17,6 +17,7 @@ import type postgres from "postgres";
 import type { rpc } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "../_shared/db.ts";
 import { env } from "../_shared/env.ts";
+import { errorText } from "../_shared/http.ts";
 import { ratio, SOROSWAP_POOL_FEE_BPS } from "../_shared/launchpad.ts";
 import type { NetworkConfig } from "../_shared/networks.ts";
 import { native, rpcServer, sv, view, xdr } from "../_shared/stellar.ts";
@@ -808,7 +809,7 @@ async function readStream(st: Stream, start: string | null, latest: number): Pro
     } catch (err) {
       // A cursor older than RPC's retention (~7 days) is refused: again from what RPC keeps.
       if (round === 0 && req.cursor) {
-        console.warn(`${st.cursor}: cursor refused, restarting from the retention window`, String((err as Error).message).slice(0, 120));
+        console.warn(`${st.cursor}: cursor refused, restarting from the retention window`, errorText(err, 120));
         req = await fromStart();
         res = await rpcServer().getEvents(req);
       } else {
@@ -1098,7 +1099,7 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
     } catch (err) {
       failed++;
       lastError = err;
-      console.warn(`watch_v2: group ${g.id} not read this run`, String((err as Error).message ?? err).slice(0, 200));
+      console.warn(`watch_v2: group ${g.id} not read this run`, errorText(err, 200));
     }
   }
   if (failed > 0 && failed === tried) throw lastError;

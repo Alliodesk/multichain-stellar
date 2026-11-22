@@ -12,7 +12,6 @@
   "launchHarvest",
   "launchClaim",
   "disperse",
-  "bridge",
   "restore"
  ],
  "callClasses": {
@@ -21,9 +20,6 @@
   },
   "blendPool": {
    "submit": "earnDeposit"
-  },
-  "cctpTokenMessenger": {
-   "deposit_for_burn": "bridge"
   },
   "disperse": {
    "disperse": "disperse"
@@ -64,7 +60,6 @@
    "swap_exact_tokens_for_tokens": "swap"
   },
   "token": {
-   "approve": "token",
    "transfer": "token"
   }
  },
@@ -79,7 +74,6 @@
   "activate": "classic",
   "blend_submit_deposit": "earnDeposit",
   "blend_submit_withdraw": "earnWithdraw",
-  "cctp_burn": "bridge",
   "disperse": "disperse",
   "launch_buy": "launchTrade",
   "launch_claim": "launchClaim",
@@ -107,13 +101,11 @@
   "swap_aquarius": "aquarius",
   "swap_sdex": "classic",
   "swap_soroswap": "swap",
-  "token_approve": "token",
   "trust": "classic"
  },
  "defaultEstimates": {
   "blend_submit_deposit": "750000",
   "blend_submit_withdraw": "500000",
-  "cctp_burn": "500000",
   "disperse": "500000",
   "launch_buy": "500000",
   "launch_claim": "500000",
@@ -141,7 +133,6 @@
   "swap_aquarius": "500000",
   "swap_sdex": "10000",
   "swap_soroswap": "500000",
-  "token_approve": "300000",
   "trust": "10000"
  }
 }

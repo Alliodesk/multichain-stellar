@@ -132,7 +132,7 @@ final class KeyProviderTests: XCTestCase {
     @MainActor
     func testLimitsMapAssetIdsToContracts() throws {
         let env = LiteEnvironment(apiURL: URL(string: "https://example.invalid/lite")!, buildNumber: 1)
-        let store = LiteStore(env: env, backend: TestBackend(api: LiteAPI(baseURL: env.apiURL)), address: address, monad: nil, config: nil)
+        let store = LiteStore(env: env, backend: TestBackend(api: LiteAPI(baseURL: env.apiURL)), address: address, config: nil)
         // A coin's contract is capped by that contract, named as the screen named it.
         let coin = StrKey.contractID([UInt8](repeating: 41, count: 32))
         XCTAssertEqual(try store.limit(.token(contract: coin, code: "ECAT", decimals: 7), "10", step: "Send").limits, [coin: 10])
@@ -166,15 +166,5 @@ final class KeyProviderTests: XCTestCase {
         XCTAssertEqual(settled.section, .spot)
         XCTAssertEqual(settled.reference, "stellar:swap")
         XCTAssertEqual(settled.at, at)
-    }
-
-    /// A Monad wallet written before previews prices nothing: the bridge review shows no Monad fee.
-    func testAMonadBridgeWithoutPreviewsPricesNothing() async throws {
-        struct OldBridge: LiteMonadBridge {
-            let monadAddress = "0x0000000000000000000000000000000000000001"
-            func send(_ steps: [EvmStep]) async throws -> String { "0x" }
-        }
-        let preview = try await OldBridge().preview([])
-        XCTAssertNil(preview)
     }
 }

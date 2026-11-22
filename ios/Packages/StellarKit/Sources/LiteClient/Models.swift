@@ -37,12 +37,6 @@ public struct LiteConfig: Codable, Equatable, Sendable {
         public let maintenance: Bool?
     }
 
-    public struct Bridge: Codable, Equatable, Sendable {
-        public struct Monad: Codable, Equatable, Sendable { public let chainId: Int; public let usdc: String }
-        public let routes: [String]
-        public let monad: Monad?
-    }
-
     /// The contracts this API serves. The app's pins win wherever they overlap.
     public struct Deployment: Codable, Equatable, Sendable {
         public let id: String
@@ -93,7 +87,6 @@ public struct LiteConfig: Codable, Equatable, Sendable {
     public let assets: [AssetInfo]
     public let contracts: Contracts
     public let allowlist: [String: [String]]
-    public let bridge: Bridge
     public let flags: Flags
     public let minBuild: Int
     public let deployment: Deployment?
@@ -543,39 +536,6 @@ public struct StellarPrices: Codable, Equatable, Sendable {
     public let usd: [String: Double]
     public let reference: String
     public let at: String?
-}
-
-public struct EvmStep: Codable, Equatable, Sendable {
-    public let kind: String
-    public let chainId: Int
-    public let label: String
-    public let to: String
-    public let data: String
-    public let value: String
-}
-
-public struct BridgeTransfer: Codable, Equatable, Sendable {
-    public let id: String
-    public let status: String
-    public let direction: String
-}
-
-public struct BridgeStart: Codable, Equatable, Sendable {
-    public let transfer: BridgeTransfer
-    public let plan: PlanView?
-    public let evmSteps: [EvmStep]?
-}
-
-public struct BridgeStatus: Codable, Equatable, Sendable {
-    public let id: String
-    public let direction: String
-    public let status: String
-    public let amount: String
-    public let recipient: String
-    public let sourceTx: String?
-    public let destTx: String?
-    public let error: String?
-    public let claim: EvmStep?
 }
 
 public struct UploadTicket: Codable, Equatable, Sendable {

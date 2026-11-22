@@ -31,13 +31,14 @@ private final class FakeSwapSource: StellarSwapSource {
     struct Built: Error {}
     struct NoRoute: Error {}
 
-    /// As `LiteStore.maxAmount`: XLM's `XLMReserve.maxSend`, keeping each step at its kind's pinned class ceiling (an
-    /// Enable step's for each new reserve) and the new reserves, which the user pays.
+    /// As `LiteStore.maxAmount`: XLM's `XLMReserve.maxSend`, keeping what the step's fees keep back
+    /// (`LiteStore.feeKeepBack`: on testnet twice each transaction's estimate, here the shipped defaults; an Enable step's
+    /// for each new reserve) and the new reserves, which the user pays.
     func maxAmount(asset: String, stepKind: String, newReserves: Int) -> Int64 {
         maxAsked.append((stepKind, newReserves))
         guard let position = account?.xlm, let reserve = XLMReserve(position) else { return 0 }
-        let ceiling = { (kind: String) in FeeClass.of(stepKind: kind).map { PinnedContracts.testnet.feePolicy.cap($0).maxFee } ?? 0 }
-        return reserve.maxSend(keeping: ceiling(stepKind) + ceiling("trust") * Int64(newReserves), newReserves: newReserves)
+        let kinds = [stepKind] + Array(repeating: "trust", count: newReserves)
+        return reserve.maxSend(keeping: LiteStore.feeKeepBack(stepKinds: kinds, policy: PinnedContracts.testnet.feePolicy, estimates: nil), newReserves: newReserves)
     }
 
     func swapQuote(sell: String, buy: String, amount: Int64, slippageBps: Int) async throws -> SwapQuote {
@@ -507,13 +508,13 @@ final class StellarSwapTests: XCTestCase {
     func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
         let source = FakeSwapSource()
         let model = try model(source)
-        // 10,000 XLM with USDC enabled: 1.5 XLM is kept, and the swap step's pinned class ceiling (0.124 XLM), the most
-        // the server may ever count for it, which the user pays (docs/DESIGN-stellar-native.md §2.4).
+        // 10,000 XLM with USDC enabled: 1.5 XLM is kept, and what the swap's fee keeps back (twice its estimate, 0.1 XLM:
+        // testnet has no fee ceilings), which the user pays (docs/DESIGN-stellar-native.md §2.4).
         model.applyMax()
         XCTAssertEqual(Set(source.maxAsked.map(\.stepKind)), Set(StellarSwapModel.swapStepKinds))
         XCTAssertEqual(source.maxAsked.map(\.newReserves), [0, 0], "USDC is enabled: nothing to hold back for it")
-        XCTAssertEqual(model.maxIn, 99_983_760_000, "9,998.5 XLM spendable (§4.5), less 0.124 XLM: the step's class ceiling")
-        XCTAssertEqual(model.amountText, "9998.37")
+        XCTAssertEqual(model.maxIn, 99_984_000_000, "9,998.5 XLM spendable (§4.5), less 0.1 XLM: twice the swap's estimate")
+        XCTAssertEqual(model.amountText, "9998.4")
         XCTAssertFalse(model.insufficient)
         XCTAssertEqual(model.actionTitle, tr("Review Swap"))
         XCTAssertEqual(model.lockedXLM, 15_000_000, "1.5 XLM locked, under the balance")
@@ -534,7 +535,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(reserve, 5_000_000)
         let max = try XCTUnwrap(model.maxIn)
         XCTAssertEqual(source.maxAsked.last?.newReserves, 1)
-        XCTAssertEqual(max, 99_978_740_000, "the swap's and the Enable's class ceilings and the trustline's 0.5 XLM reserve are the user's")
+        XCTAssertEqual(max, 99_978_980_000, "twice the swap's and the Enable's estimates and the trustline's 0.5 XLM reserve are the user's")
         let position = try XCTUnwrap(model.xlmReserve)
         XCTAssertGreaterThanOrEqual(position.balance - max, position.minBalance, "the account keeps its minimum balance")
 
@@ -576,7 +577,7 @@ final class StellarSwapTests: XCTestCase {
         source.account = account
         XCTAssertTrue(model.needsEnable, "EURC isn't enabled: its trustline is part of the review")
         model.applyMax()
-        XCTAssertEqual(model.maxIn, 99_978_740_000, "what's spendable, less the steps' class ceilings and the trustline's reserve, all the user's")
+        XCTAssertEqual(model.maxIn, 99_978_980_000, "what's spendable, less what the steps' fees keep back and the trustline's reserve, all the user's")
         XCTAssertEqual(source.maxAsked.last?.newReserves, 1)
 
         // The quote for that amount says EURC is enabled in the review too: the Max filled still fits.
@@ -612,7 +613,7 @@ final class StellarSwapTests: XCTestCase {
         model.applyPercent(50)
         XCTAssertEqual(model.amountText, "4999.25", "half of 9,998.5 spendable XLM, never of the balance")
         model.applyPercent(100)
-        XCTAssertEqual(model.amountText, "9998.37", "100% is Max")
+        XCTAssertEqual(model.amountText, "9998.4", "100% is Max")
         model.select("USDC", for: .pay)
         model.applyPercent(25)
         XCTAssertEqual(model.amountText, "6.25")
@@ -1177,7 +1178,7 @@ final class StellarSwapTests: XCTestCase {
             XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200, "Friendbot")
         }
         let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed }, ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
-        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: address, monad: nil,
+        let session = LiteSession(env: LiteEnvironment(apiURL: base, pinned: .testnet, buildNumber: 1_000_000), stellarAddress: address,
                                   keys: keys)
         await session.run()
         XCTAssertEqual(session.state, .waiting(.setUp))
@@ -1270,25 +1271,94 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(StellarBoundRows.recipient(PlanBindings(destination: .unchecked), intents: [send]), friend)
     }
 
-    /// A swap that enables the asset it buys has its swap step built only once the Enable step confirmed, so the review had
-    /// no swap intent to read and showed no "Minimum received", which Monad's review always shows, though the run holds the
-    /// swap to the minimum the quotes footer showed. The review shows that bound minimum until the step that names its own
-    /// is built, then that one; never a minimum the run doesn't hold any step to.
-    func testTheReviewShowsTheBoundMinimumOfASwapBuiltAfterItsEnableStep() throws {
+    /// The review's "To" row draws only a G… or C… address whose checksum holds, whole: the only kind a Stellar transaction
+    /// pays and the only kind a form confirms. Anything else a step's intent names (a 0x… hex address, a mistyped key) is
+    /// never drawn as the address the plan pays, and the sheet keeps no other way to draw one.
+    func testTheReviewsToRowShowsOnlyACheckedStellarAddress() throws {
+        let friend = "GDQNY3PBOJOKYZSRMK2S7LHHGWZIUISD4QORETLMXEWXBI7KFZZMKTL3"
+        let hex = "0x52908400098527886E0F7030069857D2E4169EE7"
+        func send(to: String) throws -> Intent {
+            try decode(Intent.self, """
+                {"kind": "payment", "summary": "Send 5 USDC", "spend": {"\(usdcContract)": "50000000"}, "to": "\(to)"}
+                """)
+        }
+        XCTAssertEqual(StellarBoundRows.recipientAddress(PlanBindings(destination: .confirmed(to: friend, memo: nil)), intents: [try send(to: friend)]),
+                       StellarAccountID(friend), "the address typed, checked")
+        XCTAssertEqual(StellarBoundRows.recipient(PlanBindings(destination: .unchecked), intents: [try send(to: hex)]), hex, "what the intent names")
+        XCTAssertNil(StellarBoundRows.recipientAddress(PlanBindings(destination: .unchecked), intents: [try send(to: hex)]), "never drawn as an address")
+        XCTAssertNil(StellarBoundRows.recipientAddress(PlanBindings(destination: .unchecked), intents: [try send(to: String(friend.dropLast()) + "4")]),
+                     "a key whose checksum fails")
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains("if let to = Self.recipientAddress(action.bindings, intents: intents) {"), "the To row reads the checked address")
+        XCTAssertFalse(sheet.contains("Text(verbatim: to)"), "no fallback that draws any other string as the address")
+        XCTAssertFalse(sheet.contains("a bridge's"), "nothing on Stellar pays a bridge's address")
+    }
+
+    /// The review's "Minimum received" is the least the phone enforces for the asset, from the user's form alone, whatever
+    /// the steps' intents claim: the bound minimum the quotes footer showed, built or not, or for a plan bound as a starter
+    /// the lesser starter figure a built starter step is held to. A step's own higher figure is never shown: the run
+    /// doesn't hold every step to it.
+    func testTheReviewShowsTheLeastMinimumThePhoneEnforces() throws {
         let me = FakeSwapSource().address
         let trust = try decode(Intent.self, """
             {"kind": "trust", "summary": "Enable EURC", "spend": {}, "trust": ["\(eurcClassic)"], "to": "\(me)"}
             """)
-        let bindings = PlanBindings(minimums: [eurcContract: 891_000_000])
-        XCTAssertEqual(StellarBoundRows.minimums(bindings, intents: [trust]), [eurcContract: 891_000_000], "the swap isn't built yet: its bound minimum")
         let swap = try decode(Intent.self, """
             {"kind": "swap", "summary": "Swap 10 XLM for at least 89.1000005 EURC", "spend": {"\(xlmContract)": "100000000"},
              "receive": {"\(eurcContract)": "891000005"}, "to": "\(me)"}
             """)
-        XCTAssertEqual(StellarBoundRows.minimums(bindings, intents: [trust, swap]), [eurcContract: 891_000_005], "once built, the step's own")
-        XCTAssertEqual(StellarBoundRows.minimums(PlanBindings(minimums: [PlanBindings.anyAsset: 5]), intents: [trust]), [:],
-                       "a minimum for whatever a step brings names no asset to show")
-        XCTAssertEqual(StellarBoundRows.minimums(.none, intents: [trust]), [:])
+        let eurc: [String: StellarBoundRows.Name] = [eurcContract: StellarBoundRows.Name(code: "EURC")]
+        let bindings = PlanBindings(minimums: [eurcContract: 891_000_000])
+        XCTAssertEqual(StellarBoundRows.minimums(bindings), [eurcContract: 891_000_000], "the bound minimum, built or not")
+        XCTAssertEqual(StellarBoundRows.minimumRows(bindings, store: nil, named: eurc, intents: [trust], spent: [:]),
+                       [StellarBoundRows.MinimumRow(asset: eurcContract, text: StellarFormat.amount(891_000_000, code: "EURC"))], "the swap isn't built yet")
+        XCTAssertEqual(StellarBoundRows.minimumRows(bindings, store: nil, named: eurc, intents: [trust, swap], spent: [:]).map(\.text),
+                       [StellarFormat.amount(891_000_000, code: "EURC")], "built, still the minimum enforced, never the step's higher figure")
+        var starter = bindings
+        starter.starterMinimums = [eurcContract: 1]
+        XCTAssertEqual(StellarBoundRows.minimums(starter), [eurcContract: 1],
+                       "bound as a starter: the starter's lesser figure, which a built starter step is held to")
+        XCTAssertEqual(StellarBoundRows.minimums(.none), [:])
+        XCTAssertEqual(StellarBoundRows.minimumRows(.none, store: nil, named: eurc, intents: [trust, swap], spent: [:]), [], "a form that binds no minimum shows none")
+    }
+
+    /// A launch's developer buy is bound for whatever the create brings (`PlanBindings.anyAsset`: the coin has no contract
+    /// until it is launched). The run holds what the step receives to the figure, but nothing ties the asset a step's
+    /// intent keys it by to the call, so the review's "Minimum" names the coin the form launches (Create's ticker), or
+    /// shows the figure alone: never the asset an intent names, even a listed one, nor that asset's figure. It comes from
+    /// the form, so it shows before any step is built as well as after.
+    func testAMinimumForWhateverACreateBringsNamesTheFormsCoinNeverAnIntentsAsset() throws {
+        let me = FakeSwapSource().address
+        // A create whose intent keys its developer buy's minimum by USDC's contract, at a higher figure than the form's.
+        let create = try decode(Intent.self, """
+            {"kind": "launch_create", "summary": "Launch ECAT", "spend": {"\(xlmContract)": "1000000000"},
+             "receive": {"\(usdcContract)": "5000000000"}, "to": "\(me)", "display": {"token": "\(usdcContract)", "symbol": "USDC"}}
+            """)
+        let any = PlanBindings(minimums: [PlanBindings.anyAsset: 4_000_000_000])
+        XCTAssertEqual(StellarBoundRows.minimums(any), [PlanBindings.anyAsset: 4_000_000_000], "the form's figure, under no asset a step names")
+        let launched = StellarCreateLaunchView.reviewNames(ticker: "ECAT")
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: launched, intents: [], spent: [:]),
+                       [StellarBoundRows.MinimumRow(asset: PlanBindings.anyAsset, text: StellarFormat.amount(4_000_000_000, code: "ECAT"))],
+                       "shown whenever the form binds it, before any step is built")
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: launched, intents: [create], spent: [:]),
+                       [StellarBoundRows.MinimumRow(asset: PlanBindings.anyAsset, text: StellarFormat.amount(4_000_000_000, code: "ECAT"))],
+                       "the coin Create launches, by its ticker")
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: [:], intents: [create], spent: [:]).map(\.text),
+                       [StellarFormat.units(4_000_000_000)], "no coin named: the figure alone")
+        // Even where the screen names the asset the intent keys it by, the row never takes that name.
+        let usdc: [String: StellarBoundRows.Name] = [usdcContract: StellarBoundRows.Name(code: "USDC")]
+        let texts = StellarBoundRows.minimumRows(any, store: nil, named: usdc, intents: [create], spent: [:]).map(\.text)
+        XCTAssertEqual(texts, [StellarFormat.units(4_000_000_000)])
+        XCTAssertFalse(texts.contains { $0.contains("USDC") })
+
+        // Create's review hands the sheet the coin it launches.
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let screen = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Launch/StellarCreateLaunchView.swift"), encoding: .utf8)
+        XCTAssertTrue(screen.contains("named: Self.reviewNames(ticker: ticker)"), "the review names the developer buy's minimum by the ticker")
     }
 
     /// Monad's review rows in Monad's order (§8.6.1, SwapView.swift's SwapConfirmation): You pay, You receive, Minimum

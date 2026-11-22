@@ -431,11 +431,12 @@ Deno.test("100 payouts of XLM are two steps of 50: the first built, the second b
   assertEquals(said(first).payouts, crowd.slice(0, 50));
   assertEquals(said(first).authorized, [50]);
   assert(a.body.steps[1].xdr === undefined && a.body.steps[1].intent === undefined, "a later batch is built when the one before it confirmed");
-  // The built batch at its own fee, the later full one at the Disperse class's ceiling (which bounds any batch) until it
-  // is built.
-  const cap = TESTNET.feePolicy.userCaps.disperse.maxFee;
-  assertEquals([first.maxFee, a.body.steps[1].maxFee], [said(first).tx.fee, cap.toString()]);
-  assertEquals([a.body.fees.userMax, a.body.fees.sponsored], [(BigInt(first.maxFee) + cap).toString(), false]);
+  // The built batch at its own fee, the later full one at its ceiling until it is built: testnet has no user fee
+  // ceilings, so at twice its kind's estimate (the default 500,000), what the phone's Max keeps back for it.
+  // (fees.test.ts covers a batch's share of its class's ceiling, the mainnet path.)
+  const twice = (2n * 500_000n).toString();
+  assertEquals([first.maxFee, a.body.steps[1].maxFee], [said(first).tx.fee, twice]);
+  assertEquals([a.body.fees.userMax, a.body.fees.sponsored], [(BigInt(first.maxFee) + BigInt(twice)).toString(), false]);
   assertEquals(ledger.simulations, 1, "only the first batch is simulated");
 });
 

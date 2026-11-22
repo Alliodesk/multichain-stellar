@@ -90,9 +90,9 @@ final class LiteSessionJourneyTests: XCTestCase {
         #endif
         let shared = MemoryVault()
         func makeSession() -> LiteSession {
-            if keychain { return LiteSession(env: env, stellarAddress: address, monad: nil, keys: keys) }
+            if keychain { return LiteSession(env: env, stellarAddress: address, keys: keys) }
             let api = LiteAPI(baseURL: env.apiURL, network: "testnet")
-            return LiteSession(env: env, stellarAddress: address, monad: nil, keys: keys, setupKey: nil,
+            return LiteSession(env: env, stellarAddress: address, keys: keys, setupKey: nil,
                                backend: LiveBackend(api: api, pinned: env.pinned), vault: shared, defaults: .standard)
         }
         if !keychain { print("LiteSessionJourneyTests: no Keychain in this test runner; the sessions share an in-memory vault") }

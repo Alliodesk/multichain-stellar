@@ -13,6 +13,7 @@ import { baseReserve, feeEstimates, firstFunding, positionOf, starterSwapOffered
 import { ApiError, bad } from "./http.ts";
 import { AssetInfo, assetById } from "./networks.ts";
 import { createPlan, registerBuilder } from "./plans.ts";
+import type { LiveCount } from "./ratelimit.ts";
 import { assertSponsorAvailable, sponsorRefusal } from "./sponsor.ts";
 import { imitates } from "./symbols.ts";
 import {
@@ -203,10 +204,46 @@ function friendbotTx(record: unknown): FriendbotTx | null {
   return { hash: r.hash, ledger: typeof r.ledger === "number" ? r.ledger : null, maxFee: stroops(r.max_fee), feeCharged: stroops(r.fee_charged) };
 }
 
-/** A Horizon resource (`path` under the network's Horizon), or null when Horizon doesn't have it or doesn't answer. */
-async function horizonRecord(path: string): Promise<unknown> {
+/** How long one Friendbot round may take, from Friendbot's answer through the account checks to Horizon's record of the
+ *  funding (friendbotFund), and, for the faucet, the temporary account's read after it: the whole time a faucet tap or
+ *  a Friendbot activation holds its address's lock (testnetFaucet, activate). A second tap, or an activation racing a
+ *  tap, waits on that lock in a statement, and lite_api's statement_timeout (60 s, migration 21) would cancel that wait
+ *  past 60 s with a 500; a round of at most 30 s, and the few short statements around it, keeps the wait to about half
+ *  of that, so the second request gets its own answer (429 faucet_used, or its own round). 30 s also covers testnet's
+ *  slow days: Friendbot answers in about 5 s (it waits for its transaction's ledger), 10 to 20 s when testnet is slow,
+ *  and Horizon lists the transaction a few seconds after RPC shows the account. A round that runs out answers 504
+ *  friendbot_slow ("try again in a minute"), never a 500. */
+export const FRIENDBOT_ROUND_MS = 30_000;
+
+/** The longest one read of Horizon's record of the funding may take within the round: a read that hangs is given up
+ *  in time to ask again. */
+const HORIZON_READ_MS = 5_000;
+
+/** How long is left of a round that ends at `until`, in ms (0 once it has passed). */
+const left = (until: number) => Math.max(0, until - Date.now());
+
+/** Whether `err` is a fetch or body read cut off by its AbortSignal.timeout. */
+const timedOut = (err: unknown) => ["TimeoutError", "AbortError"].includes(String((err as { name?: unknown })?.name));
+
+/** `read`, or 504 friendbot_slow once the round ending at `until` has passed first (the read itself is left to finish
+ *  on its own): for the RPC's account reads, whose client has no time limit of its own. */
+async function within<T>(until: number, read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(friendbotSlow()), left(until));
+  });
   try {
-    const res = await fetch(`${env.network.horizonUrl}${path}`);
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A Horizon resource (`path` under the network's Horizon), or null when Horizon doesn't have it or doesn't answer
+ *  within HORIZON_READ_MS, or before the round ending at `until` ends, whichever comes first. */
+async function horizonRecord(path: string, until: number): Promise<unknown> {
+  try {
+    const res = await fetch(`${env.network.horizonUrl}${path}`, { signal: AbortSignal.timeout(Math.min(HORIZON_READ_MS, left(until))) });
     if (!res.ok) {
       await res.body?.cancel();
       return null;
@@ -221,19 +258,31 @@ async function horizonRecord(path: string): Promise<unknown> {
  *  few seconds after RPC shows the account they created. */
 const HORIZON_TRIES = 6;
 
-/** Asks testnet's Friendbot to fund `address` with its grant (networks.ts faucet.amount) and waits until the account
- *  is on the ledger: Friendbot's transaction, or null only when Friendbot found the account already funded, so funded
- *  it no further. A funding is never answered without its transaction (fundingTx). */
-export async function friendbotFund(address: string): Promise<FriendbotTx | null> {
+/** Asks testnet's Friendbot to fund `address` with its grant (networks.ts faucet.amount) and waits until the account is
+ *  on the ledger: Friendbot's transaction, or null only when Friendbot found the account already funded, so funded it
+ *  no further. A funding is never answered without its transaction (fundingTx). The whole round ends by `until`
+ *  (FRIENDBOT_ROUND_MS from now unless the caller's round began earlier): Friendbot's request and each Horizon read
+ *  carry an AbortSignal.timeout within it, and the account checks stop at it. Past it: 504 friendbot_slow (Friendbot
+ *  may still fund the account, as when it answers late). Friendbot unreachable: 502 friendbot_failed, as when it
+ *  refuses. */
+export async function friendbotFund(address: string, until: number = Date.now() + FRIENDBOT_ROUND_MS): Promise<FriendbotTx | null> {
   const url = env.network.friendbotUrl;
   if (!url) throw new ApiError(400, "no_friendbot", "Friendbot only exists on testnet.");
-  const res = await fetch(`${url}?addr=${encodeURIComponent(address)}`);
-  const body = await res.text();
+  let res: Response;
+  let body: string;
+  try {
+    res = await fetch(`${url}?addr=${encodeURIComponent(address)}`, { signal: AbortSignal.timeout(left(until)) });
+    body = await res.text();
+  } catch (err) {
+    if (timedOut(err)) throw friendbotSlow();
+    throw new ApiError(502, "friendbot_failed", "Testnet Friendbot didn't answer. Try again.");
+  }
   if (!res.ok && !/already funded|createAccountAlreadyExist/.test(body)) {
     throw new ApiError(502, "friendbot_failed", "Testnet Friendbot didn't answer. Try again.", { status: res.status });
   }
   for (let i = 0; i < 20; i++) {
-    if (await loadAccount(address)) return res.ok ? await fundingTx(address, body) : null;
+    if (await within(until, loadAccount(address))) return res.ok ? await fundingTx(address, body, until) : null;
+    if (left(until) <= 1_000) break;
     await new Promise((r) => setTimeout(r, 1_000));
   }
   throw friendbotSlow();
@@ -245,9 +294,10 @@ function friendbotSlow(): ApiError {
 
 /** The transaction Friendbot funded `address` with, from its answer (`body`): Friendbot answers with Horizon's record
  *  of it; when that lacks the fees, Horizon's record of the hash gives them, and when it names no transaction, the
- *  account's first one on Horizon is Friendbot's. Horizon is asked again while it doesn't list it yet. A funding that
- *  nothing names is refused (504 friendbot_slow), so a caller never takes it for no funding at all. */
-async function fundingTx(address: string, body: string): Promise<FriendbotTx> {
+ *  account's first one on Horizon is Friendbot's. Horizon is asked again while it doesn't list it yet, until the round
+ *  ends (`until`). A funding that nothing names is refused (504 friendbot_slow), so a caller never takes it for no
+ *  funding at all. */
+async function fundingTx(address: string, body: string, until: number): Promise<FriendbotTx> {
   let answer: unknown = null;
   try {
     answer = JSON.parse(body);
@@ -257,10 +307,14 @@ async function fundingTx(address: string, body: string): Promise<FriendbotTx> {
   const answered = friendbotTx(answer);
   if (answered?.maxFee) return answered;
   for (let k = 0; k < HORIZON_TRIES; k++) {
-    if (k > 0) await new Promise((r) => setTimeout(r, 1_000));
+    if (k > 0) {
+      if (left(until) <= 1_000) break;
+      await new Promise((r) => setTimeout(r, 1_000));
+    }
     const record = answered
-      ? await horizonRecord(`/transactions/${answered.hash}`)
-      : ((await horizonRecord(`/accounts/${address}/transactions?order=asc&limit=1`)) as { _embedded?: { records?: unknown[] } } | null)?._embedded?.records?.[0];
+      ? await horizonRecord(`/transactions/${answered.hash}`, until)
+      : ((await horizonRecord(`/accounts/${address}/transactions?order=asc&limit=1`, until)) as { _embedded?: { records?: unknown[] } } | null)?._embedded
+        ?.records?.[0];
     const found = friendbotTx(record);
     if (found) return found;
   }
@@ -287,10 +341,12 @@ export async function activate(user: string, ip: string): Promise<ActivationResu
       return await createPlan(user, "activate", [{ label: "Create your account", spec: { kind: "activate", usdc: usdc.classic } }]);
     }
     // Friendbot's grant is the address's one claim: funded and logged under the faucet's per-address lock, so a faucet
-    // tap racing this activation finds the claim once it gets the lock, and never claims a second grant.
+    // tap racing this activation finds the claim once it gets the lock, and never claims a second grant. The lock is
+    // held for one Friendbot round at most (FRIENDBOT_ROUND_MS), so the tap's wait for it stays inside lite_api's
+    // statement_timeout.
     await sql().begin(async (q) => {
       await q`select pg_advisory_xact_lock(hashtextextended(${`lite.faucet:${user}`}, 0))`;
-      const funded = await friendbotFund(user);
+      const funded = await friendbotFund(user, Date.now() + FRIENDBOT_ROUND_MS);
       if (funded) await logFaucet(q, user, funded.hash, { status: "success", ledger: funded.ledger, maxFee: funded.maxFee ?? "0", feeCharged: funded.feeCharged });
     });
     acct = await classicBalances(user);
@@ -345,8 +401,12 @@ async function logFaucet(q: postgres.Sql | postgres.TransactionSql, user: string
  *  Friendbot's activation. Friendbot funds a temporary account, which merges into the user's; that account pays the
  *  fee (`external` in the log). Everything up to the claim's row runs under a lock per address (the one activation
  *  takes too): the claim is checked, Friendbot funds the temporary account and the claim is logged before the merge is
- *  sent, so two taps at once ask Friendbot once and claim once; a merge that fails releases the claim. */
-export async function testnetFaucet(user: string): Promise<{ hash: string }> {
+ *  sent, so two taps at once ask Friendbot once and claim once; a merge that fails releases the claim. The lock is held
+ *  for one Friendbot round at most (FRIENDBOT_ROUND_MS: Friendbot's answer, the account checks, the temporary account's
+ *  read), so a second tap waiting on it gets its 429 faucet_used inside lite_api's statement_timeout, never a 500; a
+ *  round that runs out is 504 friendbot_slow, with nothing claimed. `roundMs` is that round's length (the route's
+ *  default; tests shorten it). */
+export async function testnetFaucet(user: string, roundMs: number = FRIENDBOT_ROUND_MS): Promise<{ hash: string }> {
   if (!env.network.faucet) throw new ApiError(400, "testnet_only", "The faucet is testnet-only.");
   if (await faucetClaimed(user)) throw faucetUsed();
   await requireAccount(user);
@@ -354,8 +414,9 @@ export async function testnetFaucet(user: string): Promise<{ hash: string }> {
   const claim = await sql().begin(async (q) => {
     await q`select pg_advisory_xact_lock(hashtextextended(${`lite.faucet:${user}`}, 0))`;
     if (await faucetClaimed(user, q)) return null;
-    await friendbotFund(temp.publicKey());
-    const tempAcct = (await loadAccount(temp.publicKey()))!;
+    const until = Date.now() + roundMs;
+    await friendbotFund(temp.publicKey(), until);
+    const tempAcct = (await within(until, loadAccount(temp.publicKey())))!;
     const tx = new TransactionBuilder(tempAcct, { fee: "1000", networkPassphrase: env.network.passphrase })
       .addOperation(Operation.accountMerge({ destination: user }))
       .setTimeout(60)
@@ -495,15 +556,24 @@ export async function accountView(address: string, scope: View = "owner", ip: st
 const PUBLIC_TTL_MS = 15_000;
 const publicViews = new Map<string, { at: number; view: AccountView }>();
 
-/** The public view of `address`, kept 15 s per address (§6.4): it answers every account alike, member or not. */
-export async function publicAccountView(address: string): Promise<AccountView> {
+/** The public view of `address`, kept 15 s per address (§6.4): it answers every account alike, member or not.
+ *  `opts.count` (the route's: ratelimit.ts liveCount) is called when this isolate holds no copy young enough, before
+ *  Horizon is asked, and never for an answer from the copy; what it throws (429 rate_limited) ends the call with
+ *  nothing read. */
+export async function publicAccountView(address: string, opts: { count?: LiveCount } = {}): Promise<AccountView> {
   const now = Date.now();
   const hit = publicViews.get(address);
   if (hit && now - hit.at < PUBLIC_TTL_MS) return hit.view;
+  await opts.count?.();
   const v = await accountView(address, "public");
   if (publicViews.size >= 1_000) publicViews.clear();
   publicViews.set(address, { at: now, view: v });
   return v;
+}
+
+/** Drops the public views kept (tests). */
+export function forgetPublicAccounts(): void {
+  publicViews.clear();
 }
 
 export function needsTrustline(balances: { asset: string; enabled: boolean; classic: string | null }[], assetId: string): string | null {

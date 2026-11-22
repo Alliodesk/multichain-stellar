@@ -6,7 +6,7 @@
 import type { Fees, FirstFunding, StarterSwapReason, StepKind, XlmPosition } from "./contract.ts";
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError } from "./http.ts";
+import { ApiError, errorText } from "./http.ts";
 import { FeePolicy, feeClassOfKind } from "./networks.ts";
 import { ClassicAccount, fromStroops, horizon, rpcServer } from "./stellar.ts";
 
@@ -29,8 +29,6 @@ export const DEFAULT_ESTIMATES: Readonly<Record<EstimatedKind, bigint>> = {
   launch_sell: 500_000n,
   launch_graduate: 2_750_000n,
   launch_claim: 500_000n,
-  token_approve: 300_000n,
-  cctp_burn: 500_000n,
   // One batch of up to 50 payouts through the Disperse contract: 0.029 XLM declared for 50 on testnet (2026-11-15).
   disperse: 500_000n,
   // Contracts v2, as their v1 counterparts where there is one. Creating a launch deploys a contract, as a v1 launch
@@ -61,8 +59,9 @@ export const ESTIMATED_KINDS = Object.keys(DEFAULT_ESTIMATES) as EstimatedKind[]
 const MIN_BID = 100n;
 
 /** The bid per operation (DESIGN-stellar-native §2.4): the network's p90 of recent ledgers' bids, at least the
- *  minimum, and never capped here. A bid above what the app accepts (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone
- *  signs (plans.ts: 422 fee_too_high), rather than sent too low to be included. Null when the network didn't say. */
+ *  minimum, and never capped here. With user fee ceilings (mainnet), a bid above what the app accepts
+ *  (maxInclusionPerOp, the step's fee class ceiling) is refused before anyone signs (plans.ts: 422 fee_too_high), rather
+ *  than sent too low to be included; without them (testnet), nothing refuses it. Null when the network didn't say. */
 export function inclusionBid(p90: unknown): bigint | null {
   if (typeof p90 !== "string" || !/^[0-9]{1,18}$/.test(p90)) return null;
   const bid = BigInt(p90);
@@ -89,7 +88,7 @@ export async function inclusionFee(kind: "classic" | "soroban"): Promise<bigint>
       if (classic === null || soroban === null) throw new Error("getFeeStats gave no p90");
       stats = { at: now, classic, soroban };
     } catch (err) {
-      console.warn("fees: getFeeStats failed, keeping the last bids", String((err as Error)?.message ?? err).slice(0, 120));
+      console.warn("fees: getFeeStats failed, keeping the last bids", errorText(err, 120));
       if (!stats) throw new ApiError(502, "rpc_unavailable", "Stellar's network isn't answering right now. Nothing was sent. Try again in a minute.");
     }
   }
@@ -97,8 +96,9 @@ export async function inclusionFee(kind: "classic" | "soroban"): Promise<bigint>
 }
 
 /** The bid of a keeper's transaction (TTL upkeep, graduations, v2's keeper jobs), per operation: the network's p90,
- *  never above the inclusion cap. A user's step above the cap is refused (plans.ts); a keeper's is bid at the cap and
- *  waits for the surge to pass, so a surge never makes the keeper's key (the sponsor's, on testnet) pay any rate. */
+ *  never above the inclusion cap. With user fee ceilings (mainnet), a user's step above the cap is refused (plans.ts); a
+ *  keeper's, on every network, is bid at the cap and waits for the surge to pass, so a surge never makes the keeper's
+ *  key (the sponsor's, on testnet) pay any rate. */
 export async function keeperBid(): Promise<bigint> {
   const bid = await inclusionFee("soroban");
   const cap = env.network.feePolicy.maxInclusionPerOp;
@@ -122,7 +122,7 @@ export async function ledgerFees(): Promise<{ baseReserve: bigint; baseFee: bigi
       const l = page.records[0];
       ledger = { at: now, baseReserve: BigInt(l.base_reserve_in_stroops), baseFee: BigInt(l.base_fee_in_stroops) };
     } catch (err) {
-      console.warn("fees: the latest ledger couldn't be read", String((err as Error)?.message ?? err).slice(0, 120));
+      console.warn("fees: the latest ledger couldn't be read", errorText(err, 120));
       if (!ledger) return { ...PROTOCOL_FEES };
     }
   }
@@ -175,7 +175,7 @@ export async function feeEstimates(): Promise<FeeEstimates> {
        group by step_kind`;
     value = estimatesFrom(rows.map((r) => ({ stepKind: String(r.step_kind), p90: BigInt(String(r.p90)), latest: new Date(r.latest as Date) })), maxFee);
   } catch (err) {
-    console.warn("fees: no fee history, estimating with the defaults", String((err as Error)?.message ?? err).slice(0, 120));
+    console.warn("fees: no fee history, estimating with the defaults", errorText(err, 120));
     return estimatesFrom([], maxFee);
   }
   estimated = { at: now, value };
@@ -201,6 +201,10 @@ export async function feeCeiling(kind: StepKind, payouts?: number): Promise<bigi
   const cls = feeClassOfKind(kind);
   // Every kind the server builds has a class (STEP_KIND_CLASSES is exact): one without is a bug, never classed.
   if (!cls) throw new Error(`no fee class for step kind ${kind}`);
+  // Without user ceilings (testnet): twice the kind's current estimate, what the phone's Max and review keep back for
+  // it (LiteStore.feeKeepBack), so the plan's affordability counts what they do; nothing refuses the built step for
+  // its fee.
+  if (!policy.userCaps) return 2n * (await feeEstimates()).estimates[kind];
   const cap = policy.userCaps[cls].maxFee;
   if (HEAVY_CLASSES.has(cls)) return cap;
   const bid = await inclusionFee(cls === "classic" ? "classic" : "soroban");
