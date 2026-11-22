@@ -357,9 +357,10 @@ public final class LiteSession {
     /// An account set up on this iPhone may be gone from the ledger: testnet resets remove every account. Once per
     /// launch, for a session that is ready from this iPhone's note and hasn't read the account yet, one read: when the
     /// server says the account doesn't exist (a definite answer, never an error or a timeout), the note goes and the
-    /// session goes back to `.idle`, so the host runs the setup again. True when that happened.
+    /// session goes back to `.idle`, so the host runs the setup again. True when that happened. Never for a session that
+    /// can't set an account up (a watched address: nothing signs, and its note means only "nothing to set up").
     public func forgetSetUpIfGone() async -> Bool {
-        guard !ledgerChecked, ledgerStart == .unknown, state == .ready, let address, isActivated(address) else { return false }
+        guard canSetUp, !ledgerChecked, ledgerStart == .unknown, state == .ready, let address, isActivated(address) else { return false }
         ledgerChecked = true
         let gen = generation
         guard let account = try? await api.account(timeout: Self.readTimeout), gen == generation, state == .ready,
@@ -900,6 +901,10 @@ public final class LiteSession {
     var canRenewSilently: Bool { refreshHeld || signsInSilently }
 
     private var signsInSilently: Bool { keys?.signsInSilently ?? false }
+
+    /// Whether this session can set an account up: a key that signs, a passkey ceremony, or a Privy wallet to find. A
+    /// watched address has none of them.
+    private var canSetUp: Bool { (keys?.canSign ?? false) || setupKey != nil || resolveKeys != nil }
 
     /// How long before its access token ends the session renews: 10 minutes, or half the token's lifetime when it lasts
     /// less than 20 (QA's 120-second tokens, §6.14), so that a fresh token is never due at once. A token a past launch

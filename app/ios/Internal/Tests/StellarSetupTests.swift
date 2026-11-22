@@ -516,7 +516,13 @@ final class StellarSetupTests: XCTestCase {
         // The tabs check, once per launch, that the account is still on the ledger (a testnet reset).
         let root = Self.squeezed(try Self.source("DyorHQ/Lite/Shell/StellarAppRoot.swift"))
         XCTAssertTrue(root.contains("StellarShellView(lite: lite) .transition(shellTransition) .zIndex(Self.screenLayer)"))
-        XCTAssertTrue(root.contains(".task { if await lite.forgetSetUpIfGone() { onboarding.setUpGone() } }"))
+        XCTAssertTrue(root.contains(".task { guard Self.checksLedgerAtLaunch(session.account) else { return } if await lite.forgetSetUpIfGone() { onboarding.setUpGone() } }"))
+        // Never for a watched address: it has no setup, and one not funded yet isn't on the ledger at all.
+        for method: Session.Method in [.apple, .google, .email, .passkey, .emailPassword, .imported, .meraPasskey, .watchOnly] {
+            let account = Session.Account(address: try XCTUnwrap(Address(data: Data(repeating: 9, count: 20))), method: method, label: nil)
+            XCTAssertEqual(StellarAppRoot.checksLedgerAtLaunch(account), method != .watchOnly, "\(method)")
+        }
+        XCTAssertFalse(StellarAppRoot.checksLedgerAtLaunch(nil))
         let accounts = Self.squeezed(try Self.source("DyorHQ/Lite/Account/StellarAccounts.swift"))
         XCTAssertTrue(accounts.contains("if signInKind(account.method) == .ceremony {"), "a ceremony only for DyorHQ passkey accounts")
         XCTAssertTrue(accounts.contains("if signInKind(account.method) == .privy {"), "Privy's wallet resolved for Privy accounts")

@@ -448,6 +448,27 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(backend.plans, [], "nothing written by the check or the read")
     }
 
+    /// A watched address is never set up, whatever the ledger says: a session with no key that signs, no passkey and no
+    /// Privy wallet never runs the check. Watching an address that isn't on the ledger (one not funded yet, or any after
+    /// a reset) keeps its note and stays ready.
+    func testAWatchedAddressNeverGoesBackToSetup() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        activate(seedAddress)
+        let watched = LiteSession(env: env, stellarAddress: seedAddress, monad: nil, keys: WatchOnlyKeyProvider(address: seedAddress),
+                                  setupKey: nil, backend: backend, vault: vault, defaults: defaults)
+        await watched.resumeAtLaunch()
+        XCTAssertEqual(watched.state, .ready, "ready from its note")
+        let readsBefore = server.paths.filter { $0.hasSuffix("/v1/account") }.count
+        let forgot = await watched.forgetSetUpIfGone()
+        XCTAssertFalse(forgot)
+        XCTAssertEqual(watched.state, .ready)
+        XCTAssertTrue(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)), "the note is kept")
+        XCTAssertEqual(server.paths.filter { $0.hasSuffix("/v1/account") }.count, readsBefore, "not even read")
+    }
+
     func testAnEndedSessionRenewsWithItsRefreshTokenFirst() async throws {
         activate(seedAddress)
         let saved = server.issueSession(lifetime: -3600)

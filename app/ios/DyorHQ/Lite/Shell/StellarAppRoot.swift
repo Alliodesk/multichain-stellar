@@ -42,8 +42,12 @@ struct StellarAppRoot: View {
                         .transition(shellTransition)
                         .zIndex(Self.screenLayer)
                         // Once per launch: an account set up on this iPhone that the ledger no longer has (a testnet
-                        // reset) goes back to onboarding for its setup. Only a definite "not on the ledger" does this.
-                        .task { if await lite.forgetSetUpIfGone() { onboarding.setUpGone() } }
+                        // reset) goes back to onboarding for its setup. Only a definite "not on the ledger" does this,
+                        // and never for a watched address, which has no setup.
+                        .task {
+                            guard Self.checksLedgerAtLaunch(session.account) else { return }
+                            if await lite.forgetSetUpIfGone() { onboarding.setUpGone() }
+                        }
                 }
             case .blocked(let blocked):
                 StellarBlockedView(blocked: blocked)
@@ -185,6 +189,13 @@ struct StellarAppRoot: View {
                            shellShown: Bool) -> Bool {
         guard StellarLiveSession.holds(lite) else { return shellShown }
         return !onboarding.shows(for: account)
+    }
+
+    /// Whether the tabs check at launch that `account` is still on the ledger: every account that can be set up; never a
+    /// watched address (nothing to set up, and one not funded yet isn't on the ledger at all).
+    static func checksLedgerAtLaunch(_ account: Session.Account?) -> Bool {
+        guard let account else { return false }
+        return StellarSessions.signInKind(account.method) != .watch
     }
 
     /// Onboarding comes on from leading after the Blocked screen's Sign out, as going back; otherwise it fades in.
