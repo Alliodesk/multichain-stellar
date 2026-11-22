@@ -146,7 +146,9 @@ final class StellarOnboardingEmailCodeTests: XCTestCase {
     func testTheEmailDoorOpensItsOwnScreen() throws {
         let landing = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Landing/StellarLandingView.swift"))
         XCTAssertTrue(landing.contains("case .email: push(.emailCode)"))
-        XCTAssertTrue(landing.contains("case .emailCode: StellarEmailCodeView(model: model)"))
+        XCTAssertTrue(landing.contains("case .emailCode: StellarEmailCodeView(model: model) { address in // In place of Continue with email, so Back returns to Landing. path = [.emailPassword(prefilled: address)] }"))
+        XCTAssertTrue(landing.contains("case .emailPassword(let address): StellarEmailSignInView(model: model, email: address)"),
+                      "an older account's sign-in opens with the address filled in")
         XCTAssertTrue(landing.contains("case .email: StellarEmailSignInView(model: model)"), "More options' row keeps its screen")
         XCTAssertTrue(landing.contains("case .email: OnboardingCopy.text(OnboardingCopy.continueWithEmail)"))
         XCTAssertTrue(landing.contains("guard busy == nil, path.isEmpty else { return } // A door's error card goes with it, as it goes when More options opens. withAnimation(OnboardingMotion.settle(reduceMotion)) { issue = nil } path.append(route)"),
@@ -203,6 +205,51 @@ final class StellarOnboardingEmailCodeTests: XCTestCase {
         XCTAssertNil(model.emailCodeResendAt("ada@example.com", now: sent.addingTimeInterval(10)), "a spent code frees it")
     }
 
+    // MARK: - An older email-and-password account
+
+    /// The check's answer within its time: true or false as given; a failure, or no answer within the limit, is nil, and
+    /// the code is sent as before the check existed.
+    func testTheOlderAccountCheckFallsBackToSendingTheCode() async {
+        let yes = await StellarEmailCodeView.olderAccountCheck { true }
+        XCTAssertEqual(yes, true)
+        let no = await StellarEmailCodeView.olderAccountCheck { false }
+        XCTAssertEqual(no, false)
+        struct Refused: Error {}
+        let failed = await StellarEmailCodeView.olderAccountCheck { throw Refused() }
+        XCTAssertNil(failed, "a refusal or failure sends the code")
+        let started = ContinuousClock.now
+        let slow = await StellarEmailCodeView.olderAccountCheck(limit: .milliseconds(200)) {
+            try await Task.sleep(for: .seconds(5))
+            return true
+        }
+        XCTAssertNil(slow, "too slow: the code is sent")
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(2), "the wait ends at the limit, not the answer")
+    }
+
+    /// Before the first code, the screen asks; a yes sends no code and shows the notice and its button, which opens the
+    /// email-and-password sign-in prefilled; another address takes the notice away. "Send a new code" and the way back
+    /// to a code already sent never ask.
+    func testAnOlderAccountIsPointedToItsSignIn() throws {
+        let view = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Forms/StellarEmailCodeView.swift"))
+        let send = try Self.slice(view, from: "private func sendCode(firstTime: Bool) async {", to: "/// Checks the code with Privy")
+        let shortcut = try XCTUnwrap(send.range(of: "if firstTime, let until = model.emailCodeResendAt(mail) {"))
+        let check = try XCTUnwrap(send.range(of: "if firstTime { // An older email-and-password account for this address: point there, send no code."))
+        let sending = try XCTUnwrap(send.range(of: "try await session.sendEmailCode(to: mail)"))
+        XCTAssertLessThan(shortcut.lowerBound, check.lowerBound, "a code already sent is gone back to without asking")
+        XCTAssertLessThan(check.lowerBound, sending.lowerBound, "asked before any code goes out")
+        XCTAssertTrue(send.contains("if await Self.olderAccountCheck({ try await client.olderEmailAccount(email: mail) }) == true { showOlderAccount(mail) return }"))
+        XCTAssertTrue(send.contains("if firstTime, olderAccount == mail { showOlderAccount(mail) return }"), "asked once per address")
+        XCTAssertTrue(view.contains("if let found = olderAccount, found == trimmedEmail {"))
+        XCTAssertTrue(view.contains("OnboardingLinkButton(Text(Self.useEmailAndPassword), alignment: .leading) { openEmailAndPassword(found) }"))
+        XCTAssertTrue(view.contains(".onChange(of: email) { _, _ in if let found = olderAccount, found != trimmedEmail {"))
+        XCTAssertTrue(view.contains("OnboardingAnnounce.urgent(liteTr(Self.olderAccountFound)) requestFocus(.olderAccount)"))
+        let signIn = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Forms/StellarEmailSignInView.swift"))
+        XCTAssertTrue(signIn.contains("init(model: StellarOnboardingModel, email: String = \"\") { self.model = model _email = State(initialValue: email) }"))
+        let client = Self.squeezed(try Self.source("DyorKit/Sources/DyorKit/Services/Supabase/SupabaseClient.swift"))
+        XCTAssertTrue(client.contains("path: \"functions/v1/email-account-check\""))
+        XCTAssertTrue(client.contains("[\"e\": String(EmailWallet.emailHash(email).hexString.dropFirst(2))]"), "only the hash goes out")
+    }
+
     // MARK: - Words
 
     /// Every sentence the email door adds is in the catalog, with a comment, in every language the app ships, as the app's
@@ -214,6 +261,8 @@ final class StellarOnboardingEmailCodeTests: XCTestCase {
                     "Email sign-in isn't available right now. Try again later, or choose another way.",
                     "Couldn't sign in with email. Try again, or choose another way.",
                     "Signed in with email and password", "On a new iPhone, continue with the same email.",
+                    // An older email-and-password account.
+                    "This email has an account with a password.", "Use Email and password",
                     // The passkey door's choice and hint.
                     "Continue with a passkey", "Create a new account", "Use a passkey from another device",
                     "Uses your DyorHQ passkey on this iPhone, or makes a new one."]

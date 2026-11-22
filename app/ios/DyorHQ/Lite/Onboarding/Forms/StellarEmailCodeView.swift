@@ -16,6 +16,7 @@ struct StellarEmailCodeView: View {
     let model: StellarOnboardingModel
 
     @Environment(Session.self) private var session
+    @Environment(AppEnvironment.self) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -48,8 +49,14 @@ struct StellarEmailCodeView: View {
     @State private var focusRequest: FocusRequest?
     @State private var focusSerial = 0
 
-    init(model: StellarOnboardingModel) {
+    /// Opens the email-and-password sign-in with this address filled in (an older account holds it).
+    let openEmailAndPassword: (String) -> Void
+    /// The address an older email-and-password account was found for: the screen points there and sends no code.
+    @State private var olderAccount: String?
+
+    init(model: StellarOnboardingModel, openEmailAndPassword: @escaping (String) -> Void) {
         self.model = model
+        self.openEmailAndPassword = openEmailAndPassword
     }
 
     /// The email, or the code it was sent.
@@ -59,7 +66,7 @@ struct StellarEmailCodeView: View {
 
     /// Where VoiceOver can be sent.
     private enum A11yTarget: Hashable {
-        case emailTitle, codeTitle, error
+        case emailTitle, codeTitle, error, olderAccount
     }
 
     /// A focus move asked for: made once, after its wait.
@@ -71,13 +78,15 @@ struct StellarEmailCodeView: View {
             case emailTitle
             /// VoiceOver moves to the error once its announcement is under way.
             case error
+            /// VoiceOver moves to "This email has an account with a password." once its announcement is under way.
+            case olderAccount
         }
 
         let target: Target
         let serial: Int
 
         var wait: Duration {
-            target == .error ? OnboardingTiming.focusAfterAnnounce : OnboardingTiming.screenSettled
+            target == .error || target == .olderAccount ? OnboardingTiming.focusAfterAnnounce : OnboardingTiming.screenSettled
         }
     }
 
@@ -134,6 +143,8 @@ struct StellarEmailCodeView: View {
                 a11yFocus = .emailTitle
             case .error:
                 a11yFocus = .error
+            case .olderAccount:
+                a11yFocus = .olderAccount
             }
         }
     }
@@ -170,6 +181,7 @@ struct StellarEmailCodeView: View {
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: plays, fromLeading: true, 4)
             errorSlot
+            olderAccountSlot
             // At AX3 and larger the dock drops its 'Next:' line, and the screen shows it here.
             if !OnboardingDock<EmptyView, EmptyView>.showsNextLine(typeSize) {
                 Paragraph(StellarEmailCopy.next)
@@ -179,6 +191,30 @@ struct StellarEmailCodeView: View {
             }
         }
         .onAppear { entered = .email }
+        // Another address: what was found for the last one no longer applies.
+        .onChange(of: email) { _, _ in
+            if let found = olderAccount, found != trimmedEmail {
+                withAnimation(OnboardingMotion.settle(reduceMotion)) { olderAccount = nil }
+            }
+        }
+    }
+
+    /// The address has an older email-and-password account: say so, and the way to it.
+    @ViewBuilder private var olderAccountSlot: some View {
+        if let found = olderAccount, found == trimmedEmail {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Paragraph(Self.olderAccountFound)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(OnboardingColor.textPrimary)
+                    .accessibilityFocused($a11yFocus, equals: .olderAccount)
+                OnboardingLinkButton(Text(Self.useEmailAndPassword), alignment: .leading) {
+                    openEmailAndPassword(found)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Space.base)
+            .transition(.onboardingRise(Space.tight, reduceMotion: reduceMotion))
+        }
     }
 
     private var emailField: some View {
@@ -365,10 +401,23 @@ struct StellarEmailCodeView: View {
             enterCode()
             return
         }
+        if firstTime, olderAccount == mail {
+            showOlderAccount(mail)
+            return
+        }
         sending = true
         defer { sending = false }
         clearIssue()
         emailFocused = false
+        if firstTime {
+            // An older email-and-password account for this address: point there, send no code. Not known within 3 s
+            // (refused, failed, offline, not deployed yet): the code goes out as it did before the check.
+            let client = env.social.client
+            if await Self.olderAccountCheck({ try await client.olderEmailAccount(email: mail) }) == true {
+                showOlderAccount(mail)
+                return
+            }
+        }
         do {
             try await session.sendEmailCode(to: mail)
             model.noteEmailCodeSent(to: mail)
@@ -448,6 +497,27 @@ struct StellarEmailCodeView: View {
         requestFocus(.error)
     }
 
+    private func showOlderAccount(_ mail: String) {
+        withAnimation(OnboardingMotion.settle(reduceMotion)) { olderAccount = mail }
+        OnboardingAnnounce.urgent(liteTr(Self.olderAccountFound))
+        requestFocus(.olderAccount)
+    }
+
+    /// Whether the address has an older email-and-password account (`email-account-check`), or nil when that isn't known
+    /// within `limit`: a refusal, a failure, no connection or the time running out. nil sends the code as before.
+    static func olderAccountCheck(limit: Duration = .seconds(3), _ ask: @escaping @Sendable () async throws -> Bool) async -> Bool? {
+        await withTaskGroup(of: Bool?.self) { group in
+            group.addTask { try? await ask() }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
     private func clearIssue() {
         if a11yFocus == .error { a11yFocus = nil }
         withAnimation(OnboardingMotion.settle(reduceMotion)) { issue = nil }
@@ -476,6 +546,14 @@ struct StellarEmailCodeView: View {
 
     private static var subtitle: LocalizedStringResource {
         LocalizedStringResource("A 6-digit code goes to your email. No password.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: under the title. The address typed gets a 6-digit code (from DyorHQ's sign-in service) that signs up or signs in; there is no password to make or remember")
+    }
+
+    static var olderAccountFound: LocalizedStringResource {
+        LocalizedStringResource("This email has an account with a password.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: shown under the email field instead of sending a code, when the address belongs to an account made with an email and a password in an earlier version of DyorHQ. The button under it opens that sign-in. DyorHQ is never translated")
+    }
+
+    static var useEmailAndPassword: LocalizedStringResource {
+        LocalizedStringResource("Use Email and password", table: "StellarOnboarding", comment: "Onboarding, Continue with email: the button under 'This email has an account with a password.' It opens the Email and password sign-in (the More options row of that name, its title as that row shows it) with the address filled in")
     }
 
     private static var olderAccountNote: LocalizedStringResource {

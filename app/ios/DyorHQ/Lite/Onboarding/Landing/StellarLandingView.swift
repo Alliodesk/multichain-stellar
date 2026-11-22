@@ -124,7 +124,12 @@ struct StellarLandingView: View {
         case .importWallet: StellarImportView(model: model)
         case .watch: StellarWatchView()
         case .email: StellarEmailSignInView(model: model)
-        case .emailCode: StellarEmailCodeView(model: model)
+        case .emailCode:
+            StellarEmailCodeView(model: model) { address in
+                // In place of Continue with email, so Back returns to Landing.
+                path = [.emailPassword(prefilled: address)]
+            }
+        case .emailPassword(let address): StellarEmailSignInView(model: model, email: address)
         }
     }
 

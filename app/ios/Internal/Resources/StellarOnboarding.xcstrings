@@ -4614,6 +4614,35 @@
         }
       }
     },
+    "This email has an account with a password." : {
+      "comment" : "Onboarding, Continue with email: shown under the email field instead of sending a code, when the address belongs to an account made with an email and a password in an earlier version of DyorHQ. The button under it opens that sign-in. DyorHQ is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este correo tiene una cuenta con contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse e-mail a un compte avec mot de passe."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 이메일에는 비밀번호로 만든 계정이 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该邮箱已有一个设置了密码的账户。"
+          }
+        }
+      }
+    },
     "This iPhone can't sign for this account yet. Sign out, then sign in again the same way." : {
       "comment" : "Onboarding, Setting up: an error when the account's signing key isn't on this iPhone; the button under it is Sign out",
       "localizations" : {
@@ -4842,6 +4871,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已启用 USDC。"
+          }
+        }
+      }
+    },
+    "Use Email and password" : {
+      "comment" : "Onboarding, Continue with email: the button under 'This email has an account with a password.' It opens the Email and password sign-in (the More options row of that name, its title as that row shows it) with the address filled in",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Correo y contraseña"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser E-mail et mot de passe"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이메일 및 비밀번호 사용하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用邮箱和密码"
           }
         }
       }

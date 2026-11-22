@@ -116,5 +116,8 @@ enum StellarOnboardingRoute: Hashable {
     case importWallet, watch, email
     /// "Continue with email": a code emailed to the address signs up or signs in (Landing's email door).
     case emailCode
+    /// The email-and-password sign-in, its address filled in: Continue with email found that the address has an older
+    /// email-and-password account and the person chose to use it.
+    case emailPassword(prefilled: String)
 }
 #endif

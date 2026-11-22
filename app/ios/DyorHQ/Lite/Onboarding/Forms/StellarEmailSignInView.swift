@@ -66,8 +66,10 @@ struct StellarEmailSignInView: View {
     @State private var focusRequest: FocusRequest?
     @State private var focusSerial = 0
 
-    init(model: StellarOnboardingModel) {
+    /// `email`: the address to start with (Continue with email found it has an account here), else empty.
+    init(model: StellarOnboardingModel, email: String = "") {
         self.model = model
+        _email = State(initialValue: email)
     }
 
     /// The form (email and password), or the code the form asked for.
