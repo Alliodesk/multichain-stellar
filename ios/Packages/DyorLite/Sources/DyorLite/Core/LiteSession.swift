@@ -107,6 +107,17 @@ public final class LiteSession {
     // MARK: - What the host reads
 
     public private(set) var state: State = .idle
+    /// How the run's first read found the account, before anything was written: set up already, on the ledger without
+    /// USDC, or not on it yet; `unknown` until a run has read it. Set by the session's first read, kept by every later
+    /// read and run in the same sign-in (so a Continue after a cancel, which runs again, still knows this account was
+    /// new), and cleared by `signOut()`. The host decides from it whether the account needs its setup
+    /// screens at all: a returning account goes straight to its app, wherever it signs in again.
+    public private(set) var ledgerStart: LedgerStart = .unknown
+
+    /// The account as the run first found it (`ledgerStart`).
+    public enum LedgerStart: Equatable, Sendable {
+        case unknown, setUp, existsWithoutUSDC, missing
+    }
     /// The setup run's checklist: `plan()`'s steps, each with its status.
     public private(set) var steps: [StepRow] = []
     /// The account's figures and actions: made once the account's address is known, kept across network switches.
@@ -430,6 +441,7 @@ public final class LiteSession {
         access = .publicView
         store = nil
         steps = []
+        ledgerStart = .unknown
         state = .idle
         home = .loading
         // That renewal ends before the API's session goes, so whatever it rotated or signed in goes with it.
@@ -746,6 +758,8 @@ public final class LiteSession {
         do {
             let account = try await api.account(timeout: Self.readTimeout)
             guard gen == generation else { return nil }
+            // The run's first read, before any write (both callers read before they activate): how it found the account.
+            if ledgerStart == .unknown { ledgerStart = Self.ledgerStart(of: account) }
             makeStore()
             store?.adopt(account: account)
             return account
@@ -1114,6 +1128,11 @@ public final class LiteSession {
 
     nonisolated static func isSetUp(_ account: AccountView) -> Bool {
         account.exists && (account.balances.first { $0.asset == "USDC" }?.enabled ?? false)
+    }
+
+    /// How `account` reads before its setup: set up, on the ledger without USDC, or not on it.
+    nonisolated static func ledgerStart(of account: AccountView) -> LedgerStart {
+        isSetUp(account) ? .setUp : (account.exists ? .existsWithoutUSDC : .missing)
     }
 
     private func makeStore() {

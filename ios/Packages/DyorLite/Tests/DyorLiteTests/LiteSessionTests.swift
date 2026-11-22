@@ -237,6 +237,88 @@ final class LiteSessionTests: XCTestCase {
 
     // MARK: - Passkey accounts' setup
 
+    // MARK: - How the run first found the account
+
+    /// The run's first read says how the account stood before anything was written (the host sends a returning
+    /// account straight to its app): set up already, on the ledger without USDC, or not on it. Nothing is written by
+    /// the read, and no later read changes it.
+    func testTheFirstReadSaysHowTheAccountStoodBeforeAnyWrite() async throws {
+        XCTAssertEqual(seedSession().ledgerStart, .unknown)
+        // Set up already (a sign-in after Sign out, a reinstall, a second iPhone): ready, nothing written.
+        server.update {
+            $0.exists = true
+            $0.usdc = true
+        }
+        let returning = seedSession()
+        await returning.run()
+        XCTAssertEqual(returning.state, .ready)
+        XCTAssertEqual(returning.ledgerStart, .setUp)
+        XCTAssertEqual(backend.plans, [], "nothing written for a set-up account")
+
+        // On the ledger without USDC: the run waits for its setup (the trustline alone), nothing written yet.
+        server.update { $0.usdc = false }
+        let noUSDC = seedSession()
+        await noUSDC.run()
+        XCTAssertEqual(noUSDC.state, .waiting(.setUp))
+        XCTAssertEqual(noUSDC.ledgerStart, .existsWithoutUSDC)
+        XCTAssertEqual(backend.plans, [])
+
+        // Not on the ledger: the run waits for the setup; the setup doesn't change what the first read found.
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let fresh = seedSession(appLock: false)
+        await fresh.run()
+        XCTAssertEqual(fresh.state, .waiting(.setUp))
+        XCTAssertEqual(fresh.ledgerStart, .missing)
+        XCTAssertEqual(backend.plans, [], "the read writes nothing")
+        await fresh.setUp()
+        XCTAssertEqual(fresh.state, .ready)
+        XCTAssertEqual(fresh.ledgerStart, .missing, "kept from the first read")
+        // A later run in the same sign-in (Continue after a cancel runs again) reads the account it just set up, and
+        // still knows it was new.
+        await fresh.run()
+        XCTAssertEqual(fresh.state, .ready)
+        XCTAssertEqual(fresh.ledgerStart, .missing, "kept across runs until a sign-out")
+
+        // Sign out clears it; the next run reads again.
+        await fresh.signOut()
+        XCTAssertEqual(fresh.ledgerStart, .unknown)
+        await fresh.run()
+        XCTAssertEqual(fresh.ledgerStart, .setUp, "read again: set up now")
+    }
+
+    /// A passkey account's first setup waits before it can sign in, so the first read happens inside the setup, after its
+    /// sign-in and before its activation: a returning account is found set up and nothing is written; a new one is
+    /// found missing (were it read after the activation, it would read set up).
+    func testAPasskeyRunReadsTheAccountBeforeItsActivation() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let fresh = passkeySession()
+        await fresh.run()
+        XCTAssertEqual(fresh.state, .waiting(.setUp))
+        XCTAssertEqual(fresh.ledgerStart, .unknown, "not read before the ceremony")
+        await fresh.setUp(invite: nil)
+        XCTAssertEqual(fresh.state, .ready)
+        XCTAssertEqual(fresh.ledgerStart, .missing, "read before the activation wrote")
+        XCTAssertEqual(backend.plans, ["setup"])
+
+        server.update {
+            $0.exists = true
+            $0.usdc = true
+        }
+        let returning = passkeySession()
+        await returning.run()
+        await returning.setUp(invite: nil)
+        XCTAssertEqual(returning.state, .ready)
+        XCTAssertEqual(returning.ledgerStart, .setUp)
+        XCTAssertEqual(backend.plans, ["setup"], "nothing more written for the returning account")
+        XCTAssertEqual(tally("ceremony"), 2, "one ceremony each")
+    }
+
     func testAPasskeySetupIsOneCeremonyFromSignInToEnable() async throws {
         server.update {
             $0.exists = false

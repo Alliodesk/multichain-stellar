@@ -25,6 +25,7 @@ final class StellarOnboardingSetupTests: XCTestCase {
         let canClaimTestXLM = false
         let testXLMAmount: String? = nil
         let address: String? = nil
+        let ledgerStart: LiteSession.LedgerStart = .unknown
 
         init(_ state: LiteSession.State) {
             self.state = state
@@ -57,6 +58,8 @@ final class StellarOnboardingSetupTests: XCTestCase {
         private(set) var calls: [String] = []
 
         /// A session in `state` whose last read found the account set up, or not (`setUp`).
+        var ledgerStart: LiteSession.LedgerStart = .unknown
+
         init(_ state: LiteSession.State, setUp: Bool = false) {
             self.state = state
             accountExists = setUp
@@ -383,7 +386,7 @@ final class StellarOnboardingSetupTests: XCTestCase {
         let steps = Self.squeezed(try Self.source("DyorHQ/Lite/Onboarding/Steps/StellarOnboardingSteps.swift"))
         XCTAssertTrue(steps.contains("isRunning: { Self.stillWorking(step: liveStep, session: lite, method: method) }"))
         XCTAssertTrue(steps.contains("StallKey(epoch: setup.runEpoch, readingAccount: Self.readingAccount(lite, method: method))"))
-        XCTAssertTrue(steps.contains("model.setUpFinished(canClaim: Self.offersFirstTask(lite))"))
+        XCTAssertTrue(steps.contains("model.setUpFinished(canClaim: Self.offersFirstTask(lite), returning: Self.wasOnTheLedger(lite))"))
     }
 
     // MARK: - The next step

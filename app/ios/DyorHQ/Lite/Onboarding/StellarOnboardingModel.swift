@@ -34,6 +34,8 @@ protocol StellarSetupDriving: AnyObject {
     func claimTestXLM() async throws
     /// Reads the account again (the server's view of the ledger).
     func readAccount() async
+    /// How the run's first read found the account, before anything was written (`LiteSession.ledgerStart`).
+    var ledgerStart: LiteSession.LedgerStart { get }
 }
 
 extension LiteSession: StellarSetupDriving {
@@ -111,8 +113,13 @@ final class StellarOnboardingModel {
     /// Whether onboarding shows for `account`: while it isn't set up on this iPhone, and after its setup until the user
     /// enters the app.
     func shows(for account: Session.Account) -> Bool {
-        holding == account.address || !StellarSessions.isSetUp(account)
+        _ = letGo // observed: `returned(owner:)` changes it, so the root resolves again
+        return holding == account.address || !StellarSessions.isSetUp(account)
     }
+
+    /// Bumped when onboarding lets a returning account go. The setup's flag lives in UserDefaults, which SwiftUI doesn't
+    /// observe, and `holding` is often nil already, so `shows(for:)` reads this to make the root draw again.
+    private(set) var letGo = 0
 
     /// The step to show for `owner`, the account signed in: its own step while onboarding holds it or it just entered
     /// (Ready, while the screen fades), else Setting up. Never a step recorded for another account.
@@ -135,11 +142,27 @@ final class StellarOnboardingModel {
         testXLMReceived = false
     }
 
-    /// The setup finished: the first task when it is offered (`canClaim`), else Ready. Once, from Setting up.
-    func setUpFinished(canClaim: Bool) {
+    /// The setup finished: the first task when it is offered (`canClaim`), else Ready. Once, from Setting up. A
+    /// `returning` account (on the ledger before this setup: it only needed USDC, or its read came late) goes
+    /// straight to its app instead, with no first task and no Ready.
+    func setUpFinished(canClaim: Bool, returning: Bool = false) {
         guard phase == .settingUp else { return }
+        if returning {
+            finish()
+            return
+        }
         testXLMOffered = canClaim
         phase = canClaim ? .firstTask : .ready
+    }
+
+    /// A returning account (set up on the ledger already, found so before any of its setup showed): straight to its
+    /// app, with no Setting up, first task or Ready. The root reads the setup's flag from UserDefaults, which SwiftUI
+    /// doesn't observe, so this changes observed state for it to draw again.
+    func returned(owner: Address) {
+        holding = nil
+        enteredOwner = owner
+        connected = nil
+        letGo &+= 1
     }
 
     /// The first task is done: Ready.
@@ -274,6 +297,78 @@ final class StellarOnboardingModel {
             if enteredOwner != nil { filled.insert(total) }
             let skipped: Set<Int> = testnet && (!testXLMOffered || notReceived) ? [2] : []
             return OnboardingTrack.Model(total: total, current: total, filled: filled, skipped: skipped)
+        }
+    }
+
+    // MARK: - Returning accounts
+
+    /// Where a signed-in account goes, from how the run first found it on the ledger (`start`) and the run's `state`
+    /// (the owner's decision, 2026-11-22: returning users go straight to Home, wherever they sign in again).
+    enum Route: Equatable {
+        /// Not read yet: Landing's spinner, or the launch wordmark, waits.
+        case wait
+        /// A passkey account's first setup on this iPhone waits before it can sign in and read: its setup runs now (the
+        /// sign-in tap was the consent), and inside it the read comes before any write.
+        case passkeyRead
+        /// Set up on the ledger already: straight to Home. No Setting up, no first task, no "What do you want to try
+        /// first?".
+        case home
+        /// The setup screens. `returning`: on the ledger already without USDC, so only USDC's step runs, then Home.
+        case steps(returning: Bool)
+    }
+
+    static func route(start: LiteSession.LedgerStart, state: LiteSession.State) -> Route {
+        let stopped: Bool
+        switch state {
+        case .failed, .unavailable: stopped = true
+        default: stopped = false
+        }
+        switch start {
+        case .setUp: return state == .ready ? .home : (stopped ? .steps(returning: true) : .wait)
+        case .existsWithoutUSDC: return .steps(returning: true)
+        case .missing: return .steps(returning: false)
+        case .unknown:
+            switch state {
+            // Set up on this iPhone already (nothing left to read).
+            case .ready: return .home
+            // Only a passkey account's first setup waits here unread; a seed or Privy account reads first.
+            case .waiting(.setUp): return .passkeyRead
+            // The invite, a failure or a paused service: the steps, whose screens say what to do (Try again, Sign out).
+            case .waiting, .failed, .unavailable: return .steps(returning: false)
+            case .idle, .running: return .wait
+            }
+        }
+    }
+
+    /// Reads the signed-in account before any of its setup shows, and says where it goes. It starts the session's run,
+    /// which signs in and reads and then waits: it never writes for a seed or Privy account (their setup waits for
+    /// `drive`, once Setting up is on screen). A passkey account's first setup can only read inside its setup, which
+    /// runs at once and reads first. A run that failed before (a failed or paused one) goes to the steps, whose Try again
+    /// reads again. Polls every `poll`; after `limit` with nothing read (a slow network), the steps,
+    /// which go on with the same run and still send a returning account home once it is read. nil when the task was
+    /// cancelled (the target changed).
+    static func decide(_ session: StellarSetupDriving, poll: Duration = OnboardingTiming.systemUIPoll,
+                       limit: Duration = OnboardingTiming.stall) async -> Route? {
+        // Only a run that hasn't started is started here. A failed one goes to the steps at once (`route`), whose Try
+        // again starts it over.
+        if session.state == .idle { Task { await session.run() } }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: limit)
+        var setUpStarted = false
+        while true {
+            switch route(start: session.ledgerStart, state: session.state) {
+            case .wait:
+                break
+            case .passkeyRead:
+                if !setUpStarted {
+                    setUpStarted = true
+                    Task { await session.setUp(invite: nil) }
+                }
+            case let decided:
+                return decided
+            }
+            if clock.now >= deadline { return .steps(returning: false) }
+            guard await OnboardingTiming.pause(poll) else { return nil }
         }
     }
 

@@ -42,6 +42,7 @@ final class StellarOnboardingStepsTests: XCTestCase {
         var onCancelled: (() -> Void)?
         private(set) var claims = 0
         private(set) var readCount = 0
+        var ledgerStart: LiteSession.LedgerStart = .unknown
 
         func run() async {}
         func setUp(invite code: String?) async {}
