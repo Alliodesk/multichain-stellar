@@ -2209,20 +2209,53 @@ handle and a photo, public, kept on the Stellar API alone; no display name or bi
   `^[a-z0-9_]{3,20}$` with a letter or digit (400 `bad_handle`, `format`). Unique by their fold, `foldSymbol` of the
   upper-cased handle without underscores (0→O, 1→I, L→I, 5→S, 8→B), which the migration checks against the handle and
   indexes uniquely. Reserved (400 `bad_handle`, `reserved`): a fold equal to a reserved name's fold or containing a
-  reserved part's (dyorhq, dyor, admin, official, support, moderator). The names include compounds that read as the
-  platform's or the network's own accounts or notices (stellarhq, stellarfoundation, sdf, securityteam, helpdesk,
-  modteam, systemnotice, noreply and the like, `handles.ts` `RESERVED_NAMES`), matched whole: "stellar" is no part, so
-  `stellarfan` passes. Blocked (400 `bad_handle`, `blocked`): a fold containing a word of a short list of slurs and
-  profanity, kept in the source in ROT13. These two checks also read the fold wider: with the other digits as letters
-  (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G), so every digit reads as a letter, and each name and word (folded and read the same
-  way, so letters alone) is matched against that reading letter by letter, its M also as RN, its W as VV and its D as
-  CI (how the fold leaves cl, c1 and ci), each compiled into one pattern (`handles.ts` `lookAlikes`): `4dmin`,
-  `mod3rator`, `st3llar`, `clyorhq`. A pair counts as one letter only where the name has that letter, so it never eats
-  a letter of the name beside it (rewriting the whole handle first, `clyor_news` would read CIYOMEWS and hide its dyor;
-  `rnoderatornyc` needs the RN at its start read as M and the one at its end left alone), and a name that holds such a
-  pair as letters of its own is found as written and with its other letters as pairs (`0ffici4l`, `st3llarnetwork`,
-  `stellarnetvvork`). Over an English word list this refuses no word the earlier whole-handle readings passed. The
-  stored fold and its uniqueness read none of this. Taken or held (409 `handle_taken`): another account's fold, or a
+  reserved part's (dyorhq, dyor, admin, official, support, moderator, and moderador for moderator in Spanish and
+  Portuguese). The names include compounds that read as the platform's or the network's own accounts or notices
+  (stellarhq, stellarfoundation, sdf, securityteam, helpdesk, modteam, systemnotice, noreply and the like, `handles.ts`
+  `RESERVED_NAMES`), and offical, oficial and suport (official and support misspelt or in Spanish and Portuguese), all
+  matched whole: "stellar" is no part, so `stellarfan` passes, and offical, oficial and suport as parts would refuse a
+  name run into a word (`koffi_caleb`, `kofi_claire`, `katsu_port`). Blocked (400 `bad_handle`, `blocked`): a fold
+  containing a word of a short list of slurs and profanity, kept in the source in ROT13. These two checks also read
+  the handle wider (`handles.ts` `readings`): with the other digits as letters (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G), so
+  every digit reads as a letter, save a year from 1900 to 2099 the handle ends with (exactly four digits once its
+  underscores are removed): read as letters, such a year spelt a blocked word after hundreds of first names and
+  surnames and thousands of words (`allen_1994`). A handle that ends with one is read twice, and refused when either
+  reading is: with the year's four digits kept as digits, and with its first digit read as a letter and the other
+  three kept, so a name or word whose last letter is written as that digit is still found (`officia1999`,
+  `officia1_999`, and a blocked word whose last d is written c1 or whose last z is written 2, that digit the year's
+  first). The year's other three digits are never read as letters, and a reserved name, matched whole, is no more
+  found in a handle that runs on into a year than in one that runs on into other digits (`ap1999` and `oficia1999`
+  pass, as `api_999` and `oficial_1999` do). Each name and word (folded and read the same way, so letters alone) is
+  matched against each reading letter by letter, its M also as RN or NN, its W as VV, its D as CI (how the fold leaves
+  cl, c1 and ci) and its Q as G (how 9 reads), each compiled into one pattern (`handles.ts` `lookAlikes`): `4dmin`,
+  `mod3rator`, `st3llar`, `clyorhq`, `adnnin`, `stellarh9`. A name or word longer than four letters (`SHORT`) also has
+  its own RN and VV match M and W (`stellametwork`); a shorter one keeps its pairs, since read as one letter they would
+  leave three letters that many words hold. Its own CI is not read as D, nor is OI (ol, o1, oi): both refused ordinary
+  handles (`kofi_daily`, `holy_order`, `cool_york`) more often than they caught a look-alike. Runs: each letter of a
+  reserved name of five letters or more (`NAME_RUNS_FROM`), matched whole, and of a reserved part of six or more
+  (`PART_RUNS_FROM`: dyorhq, official, support, moderator, moderador) also matches a run of itself (`stelllarhq`,
+  `offiicial`, `suppport`, `moderattor`); a blocked word, the parts admin and dyor, and a shorter name count their
+  letters exactly, since a run is how ordinary names and words run together are spelt, and a short word found through
+  one sits inside them (`techlink`, `phil_tiller` and `class_holler` would hold a blocked word read so, and
+  `brad_milner` and `conrad_milling` admin). A pair counts as one letter only where the name has that letter, so it
+  never eats a letter of the name beside it (rewriting the whole handle first, `clyor_news` would read CIYOMEWS and hide
+  its dyor; `rnoderatornyc` needs the RN at its start read as M and the one at its end left alone), and a name that
+  holds such a pair as letters of its own is found as written and with its other letters as pairs (`0ffici4l`,
+  `st3llarnetwork`, `stellarnetvvork`). Known to pass, left to reports and moderation (**Moderation** below): a blocked
+  word, dyor, or admin inside a longer handle, with a letter doubled (`dyoor`, `the_admiin`); a name with a letter
+  dropped or changed (`stelarhq`, `stellerhq`); d written ol (`olyorhq`); official, support and moderator misspelt or in
+  other languages but for moderador anywhere and offical, oficial and suport whole (`the_offical`, `suporte`,
+  `soporte`); a reserved name, matched whole, followed by a year or other digits (`oficial_1999`); and a word whose last
+  two letters or more are written as the digits of a year the handle ends with. Against the plain letter-by-letter rule
+  (M as RN, W as VV, D as CI, every digit a letter, no runs), over an English word list, proper names, two-word phrases,
+  a million random two-word handles, nearly five million compounds of first names, surnames and common handle words, and
+  names and words followed by 1 to 99, 01 to 09 or any year from 1900 to 2099, each joined plainly and with `_`, it
+  refuses nothing new but three look-alikes read through a run (`suuport`, `everyone3`, `everyone33`), and lets through
+  only what the year refused: 359 names and 19,318 words followed by a year from 1970 to 2030 (718 and 38,636 from 1900
+  to 2099), none of which the reading with the year's first digit as a letter refuses again. Over words and names run
+  into one another across offical, matching it whole lets through the 3,560 handles the part refused (`koffi_caleb`,
+  `koffical`) and still refuses its look-alikes (`offi_cal`, `officall`). The stored fold and its uniqueness read none
+  of this. Taken or held (409 `handle_taken`): another account's fold, or a
   fold held for another account. One change a day: within 24 h of the
   last set, change, clear or deletion with the profile, another change (setting one where there is none included) is 429
   `handle_cooldown` with `detail.retryAt`; an account's first handle is never held back. A handle given up (changed,

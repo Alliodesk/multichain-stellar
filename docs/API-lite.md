@@ -1109,23 +1109,40 @@ is; `null` clears it; other fields are ignored. A body that changes nothing writ
   with its underscores removed, 0 read as O, 1 and L as I, 5 as S and 8 as B, so `alice1`, `a_l_i_c_e_1` and `AL1CE1`
   are one handle. Refused as `reserved` (400 `bad_handle`): a fold equal to the fold of dyorhq, dyor, admin,
   administrator, support, stellar, official, moderator, mod, help, team, staff, security, system, root, api, null,
-  undefined or everyone, or of a compound that reads as the platform's or the network's own account or notice
+  undefined or everyone, of a compound that reads as the platform's or the network's own account or notice
   (stellarhq, stellarorg, stellarfoundation, stellarteam, stellardev, stellarmod, stellarstaff, stellarhelp,
   stellarsecurity, stellarnetwork, sdf, sdfteam, teamdyor, securityteam, securityalert, securitynotice, helpdesk,
-  helpcenter, helpteam, modteam, staffteam, staffhelp, systemnotice, systemalert, noreply, donotreply), or containing
-  that of dyorhq, dyor, admin, official, support or moderator (so `dy0rhq`, `the_admin`, `dyorhq_support` and
-  `stellar_hq` are reserved). The compounds are matched whole, never as parts: `stellarfan` and `stellar_jo` are
-  ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a word of a short list of slurs and
-  profanity. These two checks also read the fold with the other digits people write for letters (2 as Z, 3 as E, 4 as
-  A, 6 and 9 as G, 7 as T), and match each name and word against it letter by letter, where a name's m is also found
-  as `rn`, its w as `vv` and its d as `cl` (`c1` and `ci` too, since the fold reads L and 1 as I). A pair is read as
-  one letter only where the name has that letter, so it never eats a letter of the name beside it, and a name that
-  holds such a pair as letters of its own (official's ci, stellarnetwork's rn) is found as written too. So `4dmin`,
-  `mod3rator`, `st3llar`, `clyorhq`, `rnoclerator`, `clyor_news` and `stellarnetvvork` are reserved too, while `clara`,
-  `cyclist`, `social`, `modern` and `corn` stay ordinary handles; the fold itself, which makes a handle unique, doesn't
-  read them so (`b4` and `ba` are two handles). Refused as `taken` (409 `handle_taken`): another account's handle has
-  the same fold. Refused as `held` (409 `handle_taken`): the fold is held for another account (below). Setting the
-  same handle again changes nothing.
+  helpcenter, helpteam, modteam, staffteam, staffhelp, systemnotice, systemalert, noreply, donotreply), or of offical,
+  oficial or suport (official and support misspelt, or in Spanish and Portuguese); or containing that of dyorhq, dyor,
+  admin, official, support or moderator, or of moderador (moderator in Spanish and Portuguese). So `dy0rhq`,
+  `the_admin`, `dyorhq_support`, `stellar_hq`, `offical`, `oficial` and `stellar_moderador` are reserved. The
+  compounds, offical, oficial and suport are matched whole, never as parts: `stellarfan`, `stellar_jo`, `koffi_caleb`,
+  `kofi_claire` and `katsu_port` are ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a
+  word of a short list of slurs and profanity. These two checks also read the handle with the other digits people
+  write for letters (2 as Z, 3 as E, 4 as A, 6 and 9 as G, 7 as T), save a year from 1900 to 2099 the handle ends with
+  (exactly four digits once its underscores are removed, as in `kevin_1994`): the handle is read once with the year's
+  four digits kept as digits, and once with its first digit read as a letter and the other three kept, and is refused
+  when either reading is (so `officia1999` and `officia1_999`, official with its l written as the 1 of the year, are
+  reserved, while `kevin_1994` passes). They match each name and word against a reading letter by letter, where a
+  name's m is also found as `rn` or `nn`, its w as `vv`, its d as `cl` (`c1` and `ci` too, since the fold reads L and
+  1 as I) and its q as `g` (or 9). A name or word of five letters or more also takes its own rn and vv as the m and w
+  they are drawn like. A reserved name of five letters or more, matched whole, and a reserved part of six or more
+  (dyorhq, official, support, moderator, moderador) also take a run of each of their letters; a blocked word, the
+  parts admin and dyor, and a shorter name count their letters exactly, since a short word found through a run sits
+  inside ordinary names and words run together (`techlink`, `phil_tiller`, `brad_milner`). A pair is read as one
+  letter only where the name has that letter, so it never eats a letter of the name beside it, and a name that holds
+  such a pair as letters of its own (official's ci, stellarnetwork's rn) is found as written too. So `4dmin`,
+  `mod3rator`, `st3llar`, `clyorhq`, `rnoclerator`, `clyor_news`, `stellarnetvvork`, `adnnin`, `stellarh9`,
+  `stellametwork`, `stelllarhq`, `offiicial`, `suppport` and `moderattor` are reserved too, while `clara`, `cyclist`,
+  `social`, `modern`, `corn`, `dinner`, `gold`, `holy_order`, `kofi_daily` and `allen_1994` stay ordinary handles. Known
+  to pass, and left to reports and moderation: a blocked word, dyor, or admin inside a longer handle, with a letter
+  doubled (`dyoor`, `the_admiin`); a name with a letter dropped or changed (`stelarhq`, `stellerhq`); d written `ol`
+  (`olyorhq`); official, support and moderator misspelt or in other languages, but for moderador anywhere and offical,
+  oficial and suport whole (`the_offical` and `suporte` pass); a reserved name, matched whole, followed by a year or
+  other digits (`oficial_1999`); and a word whose last two letters or more are written as the digits of a year the
+  handle ends with. The fold itself, which makes a handle unique, reads none of this (`b4` and `ba` are two handles).
+  Refused as `taken` (409 `handle_taken`): another account's handle has the same fold. Refused as `held` (409
+  `handle_taken`): the fold is held for another account (below). Setting the same handle again changes nothing.
 - **Changes.** An account's handle changes at most once a day: within 24 hours of the last time it was set, changed,
   cleared or deleted with the profile, another change (a clear, or setting a handle where there is none, included) is
   429 `handle_cooldown` with `detail.retryAt`, and the whole request writes nothing. The first handle an account ever
