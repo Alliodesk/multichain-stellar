@@ -384,8 +384,8 @@ Moments were removed in this order, because other features leaned on Moments' fi
 - **Price impact.** One measure everywhere (`priceImpactBps`): the route's rate for the amount against the spot rate of
   its own way. Only the route's own way sets it, never another pool, chain or venue: a thin pool priced better
   elsewhere never makes a deep route read high, nor a deep one elsewhere a thin route read low.
-  - A Stellar DEX direct pair: its order book's best offer, asked in the same round. A route that beats it (through
-    the pair's liquidity pool) is unknown; no book, unknown.
+  - A Stellar DEX direct pair: its best offer, the better of its order book's lowest ask and its liquidity pool's
+    reserves less the pool's fee, both asked in the same round. A route that beats it is unknown; neither, unknown.
   - Anything else: the route's own small trades (a thousandth, a hundredth and a tenth of the amount), the two
     smallest that bring 100 base units or more (read at the middle of the venue's rounding; 0 or no answer is
     unknown, and the route's own are never dropped), extrapolated to a trade of size zero along a constant-product

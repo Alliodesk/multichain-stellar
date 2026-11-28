@@ -228,24 +228,32 @@ function probeAmounts(amountIn: bigint): bigint[] {
   return PROBE_SHARES.map((d) => amountIn / d);
 }
 
-/** The best rate the Stellar DEX's order book offers for selling `sell` for `buy`, in base units of `buy` a base unit of
- *  `sell`: its lowest ask among the offers selling `buy` for `sell` (Horizon's price is `sell` a `buy`, so the rate is
- *  its inverse). Both are classic assets, of 7 decimals. Null without an offer. */
+/** The best rate the Stellar DEX offers at size zero for selling `sell` for `buy` directly, in base units of `buy` a
+ *  base unit of `sell` (both classic, of 7 decimals): the better of its order book's lowest ask among the offers selling
+ *  `buy` for `sell` (Horizon's price is `sell` a `buy`, so the rate is its inverse) and the pair's liquidity pool (its
+ *  reserves' ratio less its fee), as a path payment takes the better of the two. Null with neither. */
 async function sdexBookSpot(sell: ResolvedAsset, buy: ResolvedAsset): Promise<Spot | null> {
   if (!sell.classic || !buy.classic) return null;
-  try {
-    const book = await horizon().orderbook(classicAsset(buy.classic), classicAsset(sell.classic)).call();
-    const best = (book.asks ?? [])[0] as { price_r?: { n: number; d: number } } | undefined;
+  const [sellAsset, buyAsset] = [classicAsset(sell.classic), classicAsset(buy.classic)];
+  const book = horizon().orderbook(buyAsset, sellAsset).call().then((b) => {
+    const best = (b.asks ?? [])[0] as { price_r?: { n: number; d: number } } | undefined;
     const [n, d] = [Number(best?.price_r?.n), Number(best?.price_r?.d)];
-    if (!(n > 0) || !(d > 0)) return null;
-    return { rate: d / n, high: d / n };
-  } catch {
-    return null;
-  }
+    return n > 0 && d > 0 ? d / n : null;
+  }).catch(() => null);
+  const pool = horizon().liquidityPools().forAssets(sellAsset, buyAsset).call().then((p) => {
+    const found = (p.records ?? [])[0] as { fee_bp?: number; reserves?: { asset: string; amount: string }[] } | undefined;
+    const reserve = (asset: string) => Number(found?.reserves?.find((r) => r.asset === asset)?.amount);
+    const [inR, outR] = [reserve(sell.classic!), reserve(buy.classic!)];
+    return inR > 0 && outR > 0 ? (outR / inR) * (1 - Number(found?.fee_bp ?? 30) / 10_000) : null;
+  }).catch(() => null);
+  const rates = (await Promise.all([book, pool])).filter((r): r is number => r !== null && r > 0);
+  if (rates.length === 0) return null;
+  const rate = Math.max(...rates);
+  return { rate, high: rate };
 }
 
 /** The Stellar DEX: Horizon's best path for the amount; for each small trade, that same path's output when Horizon
- *  still finds it; and the pair's order book (`sdexBookSpot`). */
+ *  still finds it; and the pair's spot, its order book's and its liquidity pool's (`sdexBookSpot`). */
 async function askSdex(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, smalls: bigint[]): Promise<Answer | null> {
   const [full, book, ...little] = await Promise.all([
     within(sdexRoutes(sell, buy, amountIn)),
@@ -345,15 +353,15 @@ export function priceImpact(amountOut: string | bigint, amountIn: bigint, spot: 
   return Math.max(0, Math.round((1 - rate / spot.rate) * 10_000));
 }
 
-/** The spot rate each route is measured against, from its own way only: a Stellar DEX direct pair's order book (a
- *  route that beats its best offer, through the pair's liquidity pool, is unknown), else its own small trades
- *  (`spotOf`). Another pool, chain or venue never sets it, so a thin pool priced better elsewhere
+/** The spot rate each route is measured against, from its own way only: a Stellar DEX direct pair's best offer, its
+ *  order book's or its liquidity pool's (a route that beats it is unknown), else its own small trades (`spotOf`). Another pool, chain or venue never sets it, so a thin pool priced better elsewhere
  *  never makes a deep route read high, nor a deep one elsewhere a thin route read low. Null: unknown, which the phone
  *  holds to a 1.5 s confirm and never blocks. */
 export function references(amountIn: bigint, answers: Answer[]): Map<Route, Spot | null> {
   const smalls = probeAmounts(amountIn);
   return new Map(answers.map((a) => {
-    // A direct pair's spot is its book's: a curve through two of a book's trades overshoots its top. No book, unknown.
+    // A direct pair's spot is its book's and pool's: a curve through two of a book's trades overshoots its top. Neither,
+    // unknown.
     const direct = a.route.venue === "sdex" && a.route.path.length === 2;
     if (direct) return [a.route, a.book ?? null];
     const points = a.own.flatMap((out, k) => (out !== null && out > 0n ? [{ size: smalls[k], out }] : []));

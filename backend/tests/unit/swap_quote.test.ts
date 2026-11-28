@@ -43,6 +43,8 @@ const depths: { sdex: bigint | null; soroswap: bigint | null; aquarius: bigint |
 /** A second Stellar DEX path, through EURC, that Horizon finds besides the direct one: its rate and depth, and the least
  *  it finds it for (in XLM base units; 0: any amount). */
 let sdexViaEurc: { rate: bigint; depth: bigint; from?: bigint } | null = null;
+/** The Stellar DEX's XLM/USDC liquidity pool, when set: its reserves in base units. */
+let sdexPool: { xlm: bigint; usdc: bigint } | null = null;
 /** The order books Horizon was asked for, and whether it answers with no offer. */
 const orderBookAsked: string[] = [];
 let sdexBookDown = false;
@@ -155,6 +157,11 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/ledgers") {
     return Response.json({ _embedded: { records: [{ base_reserve_in_stroops: 5_000_000, base_fee_in_stroops: 100 }] }, _links: {} });
+  }
+  if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/liquidity_pools") {
+    // The pair's liquidity pool, when set: its reserves (XLM, USDC) and fee.
+    const records = sdexPool ? [{ fee_bp: 30, reserves: [{ asset: "native", amount: asUnits(sdexPool.xlm) }, { asset: USDC.classic!, amount: asUnits(sdexPool.usdc) }] }] : [];
+    return Response.json({ _links: {}, _embedded: { records } });
   }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/order_book") {
     // The offers selling USDC for XLM: the direct book's top, its price in XLM a USDC. Set sdexBookDown to answer none.
@@ -1087,5 +1094,23 @@ Deno.test("a route's own order book is read from its top: levels it takes itself
     assertEquals((await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError)).code, "price_impact_too_high");
   } finally {
     sdexBook = null;
+  }
+});
+
+Deno.test("a direct pair whose liquidity pool beats its book is read from the pool", async () => {
+  // The book's top at 0.17; the pair's pool 2,000 XLM to 360 USDC (0.18, 0.17946 after its 0.3% fee). A path payment
+  // takes the pool's better rate: measured against the book's top it would beat it, and be unknown.
+  sdexPool = { xlm: 2_000n * ONE, usdc: 360n * ONE };
+  const before = { ...rates };
+  try {
+    const amountIn = 10n * ONE;
+    const spot = 0.18 * 0.997;
+    // The direct path brings what the pool's spot gives, less 2% (the test's book stands in for the path's answer).
+    rates.sdex = BigInt(Math.round(spot * 0.98 * 1e7));
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
+    near(q.routes![0].priceImpactBps, 200, 3, "against the pool's spot");
+  } finally {
+    Object.assign(rates, before);
+    sdexPool = null;
   }
 });

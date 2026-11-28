@@ -598,7 +598,7 @@ export interface QuoteRoute {
   amountOut: Units;
   minOut: Units;
   /** The route's rate for the amount against the spot rate of its own way, never another pool's, chain's or venue's:
-   *  a Stellar DEX direct pair's order book (its best offer); else its own small trades (a thousandth, a hundredth or
+   *  a Stellar DEX direct pair's best offer (its order book's or its liquidity pool's); else its own small trades (a thousandth, a hundredth or
    *  a tenth of the amount, each bringing 100 base units or more), the two smallest extrapolated to size zero along a
    *  constant-product curve, a pool's trade for the amount a second point when only one is usable. Null when unknown
    *  (too few of its own, no book, a trade of under 100 base units, or a route that beats its book): never refused,
