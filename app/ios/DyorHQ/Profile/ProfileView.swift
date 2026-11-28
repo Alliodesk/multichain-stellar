@@ -164,6 +164,13 @@ struct ProfileView: View {
             .navigationTitle(tr("Profile"))
             .navigationBarTitleDisplayMode(presented ? .inline : .large)
             .foregroundStyle(.primary)
+            #if STELLAR_LITE
+            .navigationDestination(for: StellarDestination.self) { destination in
+                switch destination {
+                case .blockedAccounts: StellarBlockedAccountsView()
+                }
+            }
+            #endif
             .toolbar {
                 if presented {
                     ToolbarItem(placement: .topBarLeading) {
@@ -334,13 +341,21 @@ extension ProfileView {
         }
     }
 
+    /// The screens Profile pushes by value (`navigationDestination(for:)` on its list), so that one stays open while its
+    /// row goes: Blocked Accounts' row leaves Profile when the server turns out to have no profiles while the screen is
+    /// open (its own refresh, or an unblock, answered 404), and the screen must stay to say why.
+    enum StellarDestination: Hashable {
+        case blockedAccounts
+    }
+
     /// Profile › Settings › Blocked Accounts: the accounts this account blocked, each with Unblock
-    /// (`StellarBlockedAccountsView`). Listed only where blocks can change (`StellarBlockedAccountsView.listed`): an
-    /// account that signs, with its Stellar session's profiles, on a server that has them; hidden before profiles are
-    /// there, and for a watched address.
+    /// (`StellarBlockedAccountsView`). Listed where blocks can change or are there to see
+    /// (`StellarBlockedAccountsView.listed`): an account that signs, with its Stellar session's profiles, on a server
+    /// that has them or with accounts blocked; hidden for a server without profiles when nothing is blocked, and for a
+    /// watched address. Pushed by value (`StellarDestination`): the screen open doesn't close when its row goes.
     @ViewBuilder private var blockedAccountsRow: some View {
         if StellarBlockedAccountsView.listed(account: session.account, session: stellarSession) {
-            NavigationLink { StellarBlockedAccountsView() } label: {
+            NavigationLink(value: StellarDestination.blockedAccounts) {
                 SettingsRow(resource: StellarBlockedAccountsView.title, symbol: "hand.raised", tint: .accent)
             }
         }

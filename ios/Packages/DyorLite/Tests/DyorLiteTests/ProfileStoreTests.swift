@@ -832,25 +832,40 @@ final class ProfileStoreTests: XCTestCase {
 
     /// A server without profiles yet answers a profile action 404 `no_route` with its technical message: the store
     /// throws its own words in its place ("This isn't available yet."), for the moderation words too, and profiles turn
-    /// unavailable. The same code from Swap's quote keeps the server's message ("No route from XLM to USDC right now."),
-    /// everywhere `LiteErrorText` words it.
+    /// unavailable, whichever action met it: a save of the handle or the photo, a photo removed, the availability check,
+    /// a block, an unblock or a report. The same code from Swap's quote keeps the server's message ("No route from XLM
+    /// to USDC right now."), everywhere `LiteErrorText` words it.
     func testAProfileRouteTheServerLacksIsWordedByTheStore() async throws {
         let swap = LiteAPIError.server(status: 404, code: "no_route", message: "No route from XLM to USDC right now.")
         XCTAssertEqual(LiteErrorText.describe(swap), "No route from XLM to USDC right now.", "Swap's message, as the server sent it")
         XCTAssertEqual(swap.localizedDescription, "No route from XLM to USDC right now.")
 
+        // A photo to remove: one the profile doesn't have sends nothing.
+        routes.update { $0.profiles[self.owner] = .init(avatarUrl: "https://cdn.test/uploads/\(self.owner)/a.jpg") }
         let (_, store) = try await ready()
         let profiles = store.profiles
         XCTAssertTrue(profiles.isAvailable)
-        routes.update { $0.deployed = false }
         let other = Self.others(1)[0]
+        let blocked = Self.others(1, from: 150)[0]
         let actions: [(String, () async throws -> Void)] = [
             ("save", { try await profiles.save(handle: "joy") }),
+            ("photo", { try await profiles.setAvatar(jpeg: Data([0xFF, 0xD8, 0xFF])) }),
+            ("remove photo", { try await profiles.removeAvatar() }),
             ("availability", { _ = try await profiles.handleAvailability("joy_b") }),
             ("block", { try await profiles.block(other) }),
+            ("unblock", { try await profiles.unblock(blocked) }),
             ("report", { try await profiles.report(other, reason: .spam) }),
         ]
         for (name, action) in actions {
+            // Each action meets the 404 with profiles available, so each one turns them unavailable itself.
+            routes.update { $0.deployed = true }
+            await profiles.refresh()
+            XCTAssertTrue(profiles.isAvailable, name)
+            if name == "unblock" {
+                try await profiles.block(blocked)
+                XCTAssertTrue(profiles.blocked.contains(blocked))
+            }
+            routes.update { $0.deployed = false }
             do {
                 try await action()
                 XCTFail("\(name): went through on a server without profiles")
@@ -864,6 +879,7 @@ final class ProfileStoreTests: XCTestCase {
             XCTAssertFalse(profiles.isAvailable, name)
         }
         XCTAssertFalse(profiles.blocked.contains(other), "the block refused: shown again")
+        XCTAssertTrue(profiles.blocked.contains(blocked), "the unblock refused: hidden again")
         XCTAssertEqual(ProfileStore.notYetAvailable, .server(status: 404, code: "no_route", message: "This isn't available yet. Try again later."))
     }
 }

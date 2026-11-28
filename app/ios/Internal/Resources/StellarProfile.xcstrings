@@ -1716,6 +1716,35 @@
         }
       }
     },
+    "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact %@." : {
+      "comment" : "Delete Account on Stellar, under What is deleted, when this iPhone can't reach the account's public profile on DyorHQ's Stellar service (Stellar isn't set up or signed in for the account on this iPhone): the profile (its @handle and photo) stays after the deletion, and DyorHQ's support team can remove it on request. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este iPhone no puede acceder a tu perfil público de Stellar (su nombre de usuario y su foto), así que no se elimina con tu cuenta. El soporte de DyorHQ puede eliminarlo: contacta con %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet iPhone ne peut pas accéder à votre profil Stellar public (son pseudo et sa photo) : il n'est donc pas supprimé avec votre compte. L'assistance DyorHQ peut le supprimer : contactez %@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서는 공개 Stellar 프로필(사용자 이름과 사진)에 접근할 수 없어 계정과 함께 삭제되지 않아요. DyorHQ 지원팀이 삭제해 드릴 수 있으니 %@에 문의하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 iPhone 无法访问你的公开 Stellar 个人资料（用户名和照片），因此它不会随你的账户一起删除。DyorHQ 支持团队可以将其删除：请联系 %@。"
+          }
+        }
+      }
+    },
     "This is a Privy wallet on Stellar, secured by your %@ sign-in. The same sign-in opens it on any device. DyorHQ never holds your keys." : {
       "comment" : "Profile › Manage Wallets on Stellar, under This Wallet, for an account whose keys Privy holds. %@ is the sign-in method (Apple, Google, Email, Passkey (Privy)). Privy, Stellar and DyorHQ are never translated",
       "localizations" : {
@@ -2241,6 +2270,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的用户名和照片是公开的：大家会在 DyorHQ 上你的发币和交易旁看到它们。"
+          }
+        }
+      }
+    },
+    "Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first." : {
+      "comment" : "Edit Profile on Stellar, at the top when the account isn't set up on Stellar on this iPhone, or was signed out of Stellar on it: why Save Profile and the photo buttons are off, and what to do (set up Stellar, or sign in to it again, on this iPhone). Stellar is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podrás cambiar tu nombre de usuario y tu foto cuando Stellar esté configurado para tu cuenta en este iPhone. Si cerraste sesión en Stellar aquí, vuelve a iniciar sesión primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez changer votre pseudo et votre photo une fois Stellar configuré pour votre compte sur cet iPhone. Si vous vous êtes déconnecté de Stellar ici, reconnectez-vous d'abord."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서 계정에 Stellar를 설정하면 사용자 이름과 사진을 바꿀 수 있어요. 여기서 Stellar에서 로그아웃했다면 먼저 다시 로그인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在此 iPhone 上为你的账户设置 Stellar 后，即可更改用户名和照片。如果你在这里退出了 Stellar，请先重新登录。"
           }
         }
       }

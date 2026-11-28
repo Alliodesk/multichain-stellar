@@ -1,6 +1,7 @@
 import DyorKit
 #if STELLAR_LITE
 import DyorLite
+import PrivySDK
 import StellarKit
 #endif
 import SwiftUI
@@ -123,6 +124,34 @@ enum AccountDeletion {
     /// The `error` field of an Edge Function's JSON answer.
     private static func serverError(_ body: String) -> String? {
         (try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])?["error"] as? String
+    }
+
+    /// What Delete Account says when the deletion stopped with `error`: nil when a prompt was only closed (nothing was
+    /// deleted, and the form stays as it was), else the words to show under the button.
+    ///
+    /// A passkey account's server step runs inside `Mera.AccountDeletion.run`, which wraps whatever stopped it in
+    /// `ServerDataNotDeleted` with words of its own. The error under it is looked at first: a prompt closed there (the
+    /// Stellar sign-in's passkey, when the account's public Stellar profile is deleted first) is a cancellation as it is
+    /// for every other account, and the Stellar profile's own words (`StellarProfileNotDeleted`: no connection, or try
+    /// again in a few minutes) show as they do for every other account. Any other server failure keeps Mera's words.
+    static func failureMessage(_ error: Error) -> String? {
+        let cause = (error as? Mera.AccountDeletion.ServerDataNotDeleted)?.underlying ?? error
+        if isCancellation(cause) { return nil }
+        #if STELLAR_LITE
+        if cause is StellarProfileNotDeleted { return describe(cause) }
+        #endif
+        return describe(error)
+    }
+
+    /// Whether `error` only means a prompt was closed, or the sign-in it was for ended: `isUserCancellation` (a task
+    /// cancelled, the passkey sheet closed), and on Stellar the Stellar session's own `.cancelled` (its passkey prompt
+    /// closed, or a sign-in that Sign out of Stellar ended).
+    static func isCancellation(_ error: Error) -> Bool {
+        if isUserCancellation(error) { return true }
+        #if STELLAR_LITE
+        if (error as? LiteSession.Failure) == .cancelled { return true }
+        #endif
+        return false
     }
 
     /// A passkey (Mera) account's deletion, which removes the passkey too (MERA-PLAN §8), in the order
@@ -260,13 +289,13 @@ extension AccountDeletion {
     ///   to do from this iPhone.
     /// - Only a transient failure stops the deletion, with nothing deleted and words that end in trying again
     ///   (`StellarProfileNotDeleted`): no connection or a request that timed out, a server error (5xx), or too many
-    ///   requests (429).
+    ///   requests (429), from DyorHQ's Stellar service or from Privy, which a Privy account's silent sign-in goes
+    ///   through (`transientStop`).
     /// - A passkey prompt closed (or the sign-in it was for ended) stops the deletion as itself, and the form stays as
     ///   it was.
     @MainActor
     static func deleteStellarProfile(_ lite: LiteSession?, account: Session.Account?, setUpHere: Bool) async throws {
-        guard let account, account.canSign, account.stellar != nil else { return }
-        guard let lite, lite.canSign, setUpHere else { return }
+        guard let lite, stellarProfileLine(account: account, lite: lite, setUpHere: setUpHere) == .deleted else { return }
         do {
             if lite.profiles == nil { try await lite.signIn() }
             guard let profiles = lite.profiles else { return }
@@ -276,24 +305,92 @@ extension AccountDeletion {
         }
     }
 
+    /// What Delete Account says of the account's public Stellar profile (`stellarProfileLine`).
+    enum StellarProfileLine: Equatable {
+        /// Listed under What is deleted: this iPhone reaches the profile, and the deletion asks DyorHQ's Stellar service
+        /// to delete it first (`deleteStellarProfile`).
+        case deleted
+        /// Said under the list instead: this iPhone can't reach the profile, so the deletion goes on without it, and
+        /// DyorHQ support can remove it on request (`stellarProfileUnreachable`).
+        case unreachable
+    }
+
+    /// Which line Delete Account shows for the public Stellar profile of `account`, on the conditions
+    /// `deleteStellarProfile` deletes it on, so the list never promises what the deletion won't do:
+    /// - none for a watched address, whose profile is its owner's, or an account with no Stellar address on this
+    ///   iPhone, which never used Stellar here;
+    /// - `.deleted` where the account's Stellar session (`lite`) can sign and the account is set up on this iPhone
+    ///   (`setUpHere`; a session signed out of Stellar here signs in again first);
+    /// - `.unreachable` otherwise: no Stellar session kept for the account, a key that can't sign here, or an account
+    ///   not set up on this iPhone.
+    @MainActor
+    static func stellarProfileLine(account: Session.Account?, lite: LiteSession?, setUpHere: Bool) -> StellarProfileLine? {
+        guard let account, account.canSign, account.stellar != nil else { return nil }
+        guard let lite, lite.canSign, setUpHere else { return .unreachable }
+        return .deleted
+    }
+
+    /// Delete Account's words, under What is deleted, for a public Stellar profile this iPhone can't reach
+    /// (`StellarProfileLine.unreachable`): it isn't deleted from here, and DyorHQ support can remove it.
+    static var stellarProfileUnreachable: LocalizedStringResource {
+        LocalizedStringResource("This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).", table: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted, when this iPhone can't reach the account's public profile on DyorHQ's Stellar service (Stellar isn't set up or signed in for the account on this iPhone): the profile (its @handle and photo) stays after the deletion, and DyorHQ's support team can remove it on request. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated")
+    }
+
     /// What stops the deletion when deleting the Stellar profile failed with `error`: the cancellation itself for a
-    /// passkey prompt closed (`isUserCancellation`, or the Stellar sign-in's own `.cancelled`); `StellarProfileNotDeleted`
-    /// for a failure a moment's wait can fix (no connection, a timeout, 5xx, 429); nil, and the deletion goes on, for
-    /// every definitive answer (401, any 403, any 404, any other 4xx, a key that can't sign here, an answer this build
-    /// can't read).
+    /// passkey prompt closed (`isCancellation`: `isUserCancellation`, or the Stellar sign-in's own `.cancelled`);
+    /// `StellarProfileNotDeleted` for a failure a moment's wait can fix (`transientStop`: no connection, a timeout, 5xx,
+    /// 429, from DyorHQ's Stellar service or from Privy on the way); nil, and the deletion goes on, for every definitive
+    /// answer (401, any 403, any 404, any other 4xx, a key that can't sign here, an answer this build can't read).
     static func stellarProfileStop(_ error: Error) -> Error? {
-        if isUserCancellation(error) || (error as? LiteSession.Failure) == .cancelled { return error }
+        if isCancellation(error) { return error }
+        return transientStop(error)
+    }
+
+    /// `StellarProfileNotDeleted` when `error` is a failure a moment's wait can fix, else nil:
+    /// - from DyorHQ's Stellar service: no connection (`LiteAPIError.transport`, the session's `.offline`), a server
+    ///   error or too many requests (5xx or 429, the session's `.rateLimited`);
+    /// - from Privy, which a Privy account's silent Stellar sign-in (Apple, Google, email, Privy passkey) signs through:
+    ///   Privy's wallet API unreachable (`PrivyAPIError.transport`) or answering 429 or 5xx (`.unavailable`); the Privy
+    ///   SDK behind it (the access token's refresh, the authorization signature) answering 429 or 5xx (`ApiError`), or
+    ///   its wallet call timing out;
+    /// - URL loading's own errors (a timeout, a lost connection).
+    /// An error wrapped in another (the Privy SDK's authentication failure, or `NSUnderlyingErrorKey`) is looked
+    /// through, a few levels deep.
+    private static func transientStop(_ error: Error, depth: Int = 0) -> StellarProfileNotDeleted? {
         switch error {
         case LiteAPIError.transport, LiteSession.Failure.offline, PrivyAPIError.transport:
-            return StellarProfileNotDeleted.connection
-        case let LiteAPIError.server(status, _, _, _) where status == 429 || (500...599).contains(status):
-            return StellarProfileNotDeleted.busy
-        case LiteSession.Failure.rateLimited:
-            return StellarProfileNotDeleted.busy
+            return .connection
+        case let LiteAPIError.server(status, _, _, _) where isBusy(status):
+            return .busy
+        case LiteSession.Failure.rateLimited, PrivyAPIError.unavailable:
+            return .busy
+        case let PrivySDK.ApiError.apiError(status, _, _) where isBusy(status):
+            return .busy
+        case let PrivySDK.ApiError.networkError(status, _) where isBusy(status):
+            return .busy
         default:
-            // A timeout or a lost connection the API didn't wrap.
-            return (error as NSError).domain == NSURLErrorDomain ? StellarProfileNotDeleted.connection : nil
+            break
         }
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain { return .connection }
+        guard depth < 8 else { return nil }
+        if let privy = error as? PrivyError {
+            switch privy.errorCode {
+            case .embeddedWalletFailure(reason: .timeout):
+                return .connection
+            case .authenticationFailure(reason: .failureDuringAuthentication(let underlying)):
+                return transientStop(underlying, depth: depth + 1)
+            default:
+                return nil
+            }
+        }
+        if let underlying = ns.userInfo[NSUnderlyingErrorKey] as? Error { return transientStop(underlying, depth: depth + 1) }
+        return nil
+    }
+
+    /// An HTTP status that says to wait: too many requests, or a server error.
+    private static func isBusy(_ status: Int) -> Bool {
+        status == 429 || (500...599).contains(status)
     }
 }
 #endif
@@ -329,6 +426,15 @@ struct DeleteAccountView: View {
         if isPasskey { return exported || acknowledged }
         return acknowledged || !session.canSign
     }
+    #if STELLAR_LITE
+    /// What the lists say of the account's public Stellar profile: deleted, or out of this iPhone's reach, on the
+    /// conditions the deletion itself goes by (`AccountDeletion.stellarProfileLine`); nil where it says nothing.
+    private var stellarProfileLine: AccountDeletion.StellarProfileLine? {
+        guard let account = session.account else { return nil }
+        return AccountDeletion.stellarProfileLine(account: account, lite: StellarLiveSession.session(owner: account.address),
+                                                  setUpHere: StellarSessions.isSetUp(account))
+    }
+    #endif
 
     var body: some View {
         NavigationStack {
@@ -343,8 +449,8 @@ struct DeleteAccountView: View {
                     if method == .emailPassword { Label("The Privy account that verified your email, unless it's also another way into DyorHQ", systemImage: "key") }
                     if isPasskey { Label("Your passkey: DyorHQ asks your passkey app to remove it", systemImage: "person.badge.key") }
                     #if STELLAR_LITE
-                    // Listed for the accounts whose deletion deletes it (`AccountDeletion.deleteStellarProfile`).
-                    if session.canSign, session.account?.stellar != nil {
+                    // Listed only where the deletion deletes it: this iPhone reaches it (`AccountDeletion.stellarProfileLine`).
+                    if stellarProfileLine == .deleted {
                         Label {
                             Text("Your public Stellar profile: its handle and photo, and the reports and blocks you made", tableName: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted: the account's public profile on DyorHQ's Stellar service (its @handle and photo), with the reports it sent and the accounts it blocked. Stellar is never translated")
                         } icon: {
@@ -357,6 +463,10 @@ struct DeleteAccountView: View {
                     Text("What is deleted")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
+                        #if STELLAR_LITE
+                        // In place of the line above, where this iPhone can't reach the profile: it stays, and says who can remove it.
+                        if stellarProfileLine == .unreachable { Paragraph(AccountDeletion.stellarProfileUnreachable) }
+                        #endif
                         Paragraph("Transactions, tokens and Moments you created stay on the Monad blockchain — nothing can remove them — and images you published for coins or Moments stay online because those tokens point to them.")
                         LearnMoreLink(.exportSignOutDelete)
                     }
@@ -488,10 +598,10 @@ struct DeleteAccountView: View {
                     try await AccountDeletion.run(session: session, social: social, env: env)
                 }
                 dismiss()
-            } catch where isUserCancellation(error) {
-                // The passkey prompt was closed: nothing was deleted, and the form stays as it was.
             } catch {
-                self.error = describe(error)
+                // A prompt closed (the passkey's, or the Stellar sign-in's) says nothing: nothing was deleted, and the
+                // form stays as it was. A passkey account's server step is looked through to what stopped it.
+                self.error = AccountDeletion.failureMessage(error)
             }
         }
         deleting = false

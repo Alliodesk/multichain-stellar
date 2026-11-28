@@ -21,6 +21,9 @@ import SwiftUI
 /// - Until DyorHQ's server has profiles (`ProfileStore.isAvailable` false after a 404), Save and the photo picker are
 ///   off, and the note at the top says why: profiles aren't on DyorHQ yet, so nothing can be saved. Every screen shows
 ///   the short Stellar address meanwhile.
+/// - Where the account's Stellar session has no profiles at all (Stellar isn't set up for the account on this iPhone,
+///   or it signed out of Stellar here), they are off too, and the note says that instead: set up or sign in to Stellar
+///   on this iPhone first. It goes once the session has its store (`StellarEditProfileModel.unavailable`).
 ///
 /// Nothing here is signed on chain, so there is no review: each change is saved as it is asked for.
 struct StellarEditProfileView: View {
@@ -36,10 +39,10 @@ struct StellarEditProfileView: View {
     var body: some View {
         let identity = StellarIdentity(address: profiles?.owner, profiles: profiles)
         List {
-            if !available {
+            if let unavailable = StellarEditProfileModel.unavailable(profiles) {
                 Section {
                     Label {
-                        Paragraph(StellarEditProfileModel.unavailableNote)
+                        Paragraph(unavailable.note)
                     } icon: {
                         Image(systemName: "info.circle").foregroundStyle(.secondary)
                     }
@@ -408,6 +411,29 @@ final class StellarEditProfileModel {
     /// Whether the screen says DyorHQ hid the profile from everyone else.
     static func showsHiddenNote(_ own: StellarProfile?) -> Bool { own?.hidden == true }
 
+    /// Why nothing can be saved here, as the note at the top of the screen says it.
+    enum Unavailable: Equatable {
+        /// The account's Stellar session has no profiles: Stellar isn't set up for the account on this iPhone, or it
+        /// signed out of Stellar here (`LiteSession.profiles` nil).
+        case notOnThisIPhone
+        /// DyorHQ's server has no profiles yet (`ProfileStore.isAvailable` false).
+        case notYet
+
+        var note: LocalizedStringResource {
+            switch self {
+            case .notOnThisIPhone: StellarEditProfileModel.notSetUpNote
+            case .notYet: StellarEditProfileModel.unavailableNote
+            }
+        }
+    }
+
+    /// Why the screen can't save, from `profiles` (the account's Stellar session's): no profiles at all, a server
+    /// without them, or nil when it can.
+    static func unavailable(_ profiles: ProfileStore?) -> Unavailable? {
+        guard let profiles else { return .notOnThisIPhone }
+        return profiles.isAvailable ? nil : .notYet
+    }
+
     /// "You can change your handle again after …", in the app's language.
     static func cooldownNote(_ date: Date) -> String {
         let when = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: LiteL10n.locale))
@@ -423,6 +449,7 @@ final class StellarEditProfileModel {
     static let availableNote = LocalizedStringResource("This handle is available.", table: "StellarProfile", comment: "Edit Profile on Stellar, under the @handle field: no other account has the handle typed and it is allowed, so it can be saved")
     static let publicNote = LocalizedStringResource("Your handle and photo are public: people see them beside your launches and trades on DyorHQ.", table: "StellarProfile", comment: "Edit Profile on Stellar, under Save Profile: who sees the account's handle and photo. DyorHQ is never translated")
     static let unavailableNote = LocalizedStringResource("Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place.", table: "StellarProfile", comment: "Edit Profile on Stellar, at the top while DyorHQ's server doesn't offer profiles yet: why Save Profile and the photo buttons are off (nothing can be saved until profiles are there), and that the account's shortened Stellar address (GABC…WXYZ) shows wherever a handle would. DyorHQ and Stellar are never translated")
+    static let notSetUpNote = LocalizedStringResource("Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first.", table: "StellarProfile", comment: "Edit Profile on Stellar, at the top when the account isn't set up on Stellar on this iPhone, or was signed out of Stellar on it: why Save Profile and the photo buttons are off, and what to do (set up Stellar, or sign in to it again, on this iPhone). Stellar is never translated")
     static let onceADayNote = LocalizedStringResource("You can change your handle once a day.", table: "StellarProfile", comment: "Edit Profile on Stellar, under the @handle field once the handle typed can be saved: after a change (a clear included), the handle can't change again for 24 hours")
     static let clearTitle = LocalizedStringResource("Clear your handle?", table: "StellarProfile", comment: "Edit Profile on Stellar: the title of the confirmation asked when the user saves with the @handle field emptied, which removes the account's public handle")
     static let clearMessage = LocalizedStringResource("Your short Stellar address will show in its place, and you can't set a handle again for a day.", table: "StellarProfile", comment: "Edit Profile on Stellar, in the confirmation before the account's public @handle is cleared: its shortened Stellar address (GABC…WXYZ) shows wherever the handle did, and no new handle can be set for 24 hours. Stellar is never translated")

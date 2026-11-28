@@ -12,9 +12,11 @@ import SwiftUI
 /// account's handle and photo show again everywhere before the server answers (`ProfileStore.unblock`); a refusal brings
 /// the row back and says why. With nothing blocked, the screen says so and what blocking does.
 ///
-/// Profile lists the screen only where blocks can change (`listed(account:session:)`): an account that signs, with its
-/// Stellar session's profiles, on a server that has them. If the server turns out to have no profiles while the screen is
-/// open (`ProfileStore.isAvailable` false), the screen says why the list can't change, and Unblock is off.
+/// Profile lists the screen where blocks can change or are there to see (`listed(account:session:)`): an account that
+/// signs, with its Stellar session's profiles, on a server that has them, or with accounts blocked. If the server turns
+/// out to have no profiles while the screen is open (`ProfileStore.isAvailable` false: its own refresh, or an unblock,
+/// answered 404), the screen stays, says why the list can't change, and Unblock is off: Profile pushes it by value
+/// (`ProfileView.StellarDestination`), so it doesn't depend on its row staying listed.
 struct StellarBlockedAccountsView: View {
     @Environment(\.stellarSession) private var session
     @State private var model = StellarBlockedAccountsModel()
@@ -40,7 +42,7 @@ struct StellarBlockedAccountsView: View {
                     ContentUnavailableView {
                         Label { Text(Self.emptyTitle) } icon: { Image(systemName: "hand.raised") }
                     } description: {
-                        Text(Self.emptyMessage)
+                        Paragraph(Self.emptyMessage)
                     }
                     .listRowBackground(Color.clear)
                 } footer: {
@@ -114,12 +116,14 @@ struct StellarBlockedAccountsView: View {
     }
 
     /// Whether Profile lists Blocked Accounts: an account that signs (a watched address has no profile of its own and
-    /// blocks nothing), with its Stellar session's profiles, on a server that has them. Hidden otherwise: before
-    /// profiles are on the server, no block can change.
+    /// blocks nothing), with its Stellar session's profiles, on a server that has them, or with accounts blocked (saved
+    /// on this iPhone, or kept after an unblock the server couldn't take), which the screen shows with its note on why
+    /// they can't change for now. Hidden for a server without profiles when nothing is blocked: there is nothing to see
+    /// or change.
     @MainActor
     static func listed(account: Session.Account?, session: LiteSession?) -> Bool {
         guard let account, account.canSign, let session, session.canSign, let profiles = session.profiles else { return false }
-        return profiles.isAvailable
+        return profiles.isAvailable || !profiles.blocked.isEmpty
     }
 
     static let title = LocalizedStringResource("Blocked Accounts", table: "StellarProfile", comment: "Profile on Stellar: the row, and the title of the screen it opens, that lists the accounts the user blocked; a blocked account's public handle and photo are hidden from the user everywhere in the app")
