@@ -268,9 +268,13 @@ struct StellarAddFundsCard: View {
                 qrCode
                 VStack(alignment: .leading, spacing: 10) {
                     addressButton
-                    HStack(spacing: 8) {
-                        copyButton("Copy")
-                        ShareLink(item: address.checksummed) { Label("Share", systemImage: "square.and.arrow.up") }
+                    // Copy and Share side by side when both labels fit on one line, else one under the other, so a
+                    // label never wraps (an iPhone SE, the longer translations). At the largest text sizes, where
+                    // neither fits, a label may wrap rather than run past the card.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { copyButton.fixedSize(); shareButton.fixedSize() }
+                        VStack(alignment: .leading, spacing: 8) { copyButton.fixedSize(); shareButton.fixedSize() }
+                        VStack(alignment: .leading, spacing: 8) { copyButton; shareButton }
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
@@ -383,11 +387,23 @@ struct StellarAddFundsCard: View {
         .accessibilityHint(revealed ? "Shows the short address" : "Shows the full address")
     }
 
-    private func copyButton(_ title: LocalizedStringKey) -> some View {
-        Button(copied ? "Copied" : title, systemImage: copied ? "checkmark" : "doc.on.doc") {
+    /// Copy, which reads Copied for two seconds. It is as wide as the wider of the two, so the row never changes when it
+    /// flips.
+    private var copyButton: some View {
+        Button {
             UIPasteboard.general.string = address.checksummed
             copied = true
+        } label: {
+            ZStack {
+                Label("Copy", systemImage: "doc.on.doc").hidden().accessibilityHidden(true)
+                Label("Copied", systemImage: "checkmark").hidden().accessibilityHidden(true)
+                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+            }
         }
+    }
+
+    private var shareButton: some View {
+        ShareLink(item: address.checksummed) { Label("Share", systemImage: "square.and.arrow.up") }
     }
 
     // MARK: Funds arrived

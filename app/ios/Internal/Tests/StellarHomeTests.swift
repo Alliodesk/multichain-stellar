@@ -534,6 +534,27 @@ final class StellarHomeTests: XCTestCase {
         }
     }
 
+    /// The add-funds card's Copy and Share labels never wrap ("Cop / y" on an iPhone SE): side by side at their own width
+    /// when both fit, else one under the other; only at the largest text sizes may a label wrap. Copy is as wide as
+    /// Copied, so the row doesn't change when it flips.
+    func testAddFundsCopyAndShareLabelsNeverWrap() throws {
+        let card = try XCTUnwrap(Dictionary(uniqueKeysWithValues: try homeSources().map { ($0.name, $0.text) })["StellarAddFundsCard.swift"])
+        let start = try XCTUnwrap(card.range(of: "private func addFunds(_ offer: StellarFunding.Offer) -> some View {"))
+        let end = try XCTUnwrap(card.range(of: "Watching for your deposit", range: start.upperBound..<card.endIndex))
+        let section = String(card[start.upperBound..<end.lowerBound])
+        let fits = try XCTUnwrap(section.range(of: "ViewThatFits(in: .horizontal) {"), "the buttons choose a layout that fits")
+        let choices = String(section[fits.upperBound...])
+        let row = try XCTUnwrap(choices.range(of: "HStack(spacing: 8) { copyButton.fixedSize(); shareButton.fixedSize() }"), "first: side by side, unwrapped")
+        let stacked = try XCTUnwrap(choices.range(of: "VStack(alignment: .leading, spacing: 8) { copyButton.fixedSize(); shareButton.fixedSize() }"), "then: one under the other, unwrapped")
+        let last = try XCTUnwrap(choices.range(of: "VStack(alignment: .leading, spacing: 8) { copyButton; shareButton }"), "last: may wrap rather than leave the card")
+        XCTAssertTrue(row.upperBound <= stacked.lowerBound && stacked.upperBound <= last.lowerBound, "in that order")
+        XCTAssertFalse(card.contains("copyButton(\""), "one Copy button, no title argument")
+        let copy = try XCTUnwrap(card.range(of: "private var copyButton: some View {"))
+        let body = String(card[copy.upperBound...].prefix(600))
+        XCTAssertTrue(body.contains(#"Label("Copy", systemImage: "doc.on.doc").hidden()"#), "Copy reserves its own width")
+        XCTAssertTrue(body.contains(#"Label("Copied", systemImage: "checkmark").hidden()"#), "and Copied's")
+    }
+
     /// Stellar has no Bridge for now (owner, 2026-10-16): Home's actions are Monad's but the Bridge, Deposit, Withdraw and
     /// Transfer, in Monad's row (equal widths, its spacing), and nothing on Home, the add-funds card included, opens a
     /// bridge. Monad's Home keeps its Bridge.
