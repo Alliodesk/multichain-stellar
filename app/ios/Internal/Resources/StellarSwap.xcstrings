@@ -146,6 +146,35 @@
         }
       }
     },
+    "If it goes out through the Stellar DEX instead, you get about %@ less than its price for a small amount." : {
+      "comment" : "Swap on Stellar, under what the swap brings, for a free first swap that may go out through the Stellar DEX instead of the venue shown, when that route's price impact is 5% or more. The value is a percentage",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si se envía por Stellar DEX, recibes alrededor de un %@ menos que su precio para una cantidad pequeña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S'il passe plutôt par Stellar DEX, vous recevez environ %@ de moins que son prix pour un petit montant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대신 Stellar DEX로 보내지면 소액 기준 가격보다 약 %@ 적게 받습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果改经 Stellar DEX 发送，你收到的会比小额交易的价格少约 %@。"
+          }
+        }
+      }
+    },
     "Lets a buy go through when it would move the price more than %@. It still asks you to hold to confirm. Selling is never blocked." : {
       "comment" : "Trading Preferences on Stellar, under the high price impact switch. The value is a percentage (15%)",
       "localizations" : {

@@ -416,9 +416,14 @@ final class StellarSwapTests: XCTestCase {
         let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
         XCTAssertTrue(view.contains("Text(verbatim: StellarSwapWords.impact(route.priceImpactBps))"), "the screen's row, unknown included")
         XCTAssertFalse(view.contains("if let impact = route.priceImpactBps {"), "never left out when unknown")
-        XCTAssertTrue(view.contains("DetailRow(Text(verbatim: StellarSwapWords.impactLabel), Text(verbatim: StellarSwapWords.impactFigure(review.route.priceImpactBps)))"))
-        XCTAssertTrue(view.contains("holdToConfirm: tier.holdsToConfirm ? StellarSwapWords.holdQuestion(review.holdImpactBps) : nil"))
-        XCTAssertTrue(view.contains("let tier = StellarSwapImpact.of(impactBps: review.holdImpactBps,"), "held to the stricter route's impact")
+        XCTAssertTrue(view.contains("DetailRow(Text(verbatim: StellarSwapWords.impactLabel), Text(verbatim: StellarSwapWords.impactFigure(impactBps)))"),
+                      "the figure the hold names")
+        XCTAssertTrue(view.contains("holdToConfirm: holds ? StellarSwapWords.holdQuestion(impactBps) : nil"))
+        XCTAssertTrue(view.contains("let impactBps = review.reviewImpactBps(builtVenue: StellarSwapReview.builtVenue(built, pinned: LiteGate.pinned))"),
+                      "the stricter route's until built, then the built one's")
+        XCTAssertTrue(view.contains("let tier = StellarSwapImpact.of(impactBps: impactBps,"))
+        XCTAssertTrue(view.contains("let holds = tier.holdsToConfirm || tier == .blocked"), "a route past the block is held, never sent on a tap")
+        XCTAssertTrue(view.contains("you get about \\(NumberStyle.basisPoints(model.impactBps ?? 0)) less"), "the screen's warning names the figure its tier reads")
         XCTAssertEqual(view.components(separatedBy: "StellarSwapWords.testnetNote").count - 1, 2, "under You Receive and on the review")
         XCTAssertTrue(view.contains("PrimaryButton(title: StellarSwapWords.action(model)"))
         var lite = URL(fileURLWithPath: #filePath)
@@ -481,9 +486,27 @@ final class StellarSwapTests: XCTestCase {
         var past = try review(["soroswap": 1_200, "sdex": 2_000], starter: true)
         XCTAssertEqual(past.holdImpactBps, 1_200, "no override: the fallback is dropped")
         XCTAssertTrue(StellarSwapImpact.of(impactBps: past.holdImpactBps, isBuy: true, override: past.acceptHighImpact).holdsToConfirm, "12%: held")
+        XCTAssertNil(past.countedFallback, "a fallback the server drops never counts")
         past.acceptHighImpact = true
         XCTAssertEqual(past.holdImpactBps, 2_000)
+        XCTAssertEqual(past.countedFallback?.venue, "sdex")
         XCTAssertTrue(StellarSwapImpact.of(impactBps: past.holdImpactBps, isBuy: true, override: true).holdsToConfirm)
+
+        // The review's one figure: the stricter until the swap step is built, then the built route's own.
+        let starter = try review(["soroswap": 200, "sdex": 1_200], starter: true)
+        XCTAssertEqual(starter.reviewImpactBps(builtVenue: nil), 1_200, "not built: the stricter of the two")
+        XCTAssertEqual(starter.reviewImpactBps(builtVenue: "soroswap"), 200, "built as reviewed: its own")
+        XCTAssertEqual(starter.reviewImpactBps(builtVenue: "sdex"), 1_200, "built as the fallback: the fallback's")
+        // The quote said no starter, but the server built the Stellar DEX route after all: the built route's figure.
+        let unflagged = try review(["soroswap": 200, "sdex": 1_200], starter: false)
+        XCTAssertNil(unflagged.countedFallback)
+        XCTAssertEqual(unflagged.reviewImpactBps(builtVenue: nil), 200)
+        XCTAssertEqual(unflagged.reviewImpactBps(builtVenue: "sdex"), 1_200, "held to what goes out")
+        XCTAssertEqual(unflagged.reviewImpactBps(builtVenue: "aquarius"), 200, "a venue the quote has no route for: the stricter known")
+        let unknownFallback = try review(["soroswap": 200], starter: true)
+        XCTAssertNil(unknownFallback.reviewImpactBps(builtVenue: "sdex"), "built as a route whose impact is unknown: Unknown, never the picked route's")
+        XCTAssertEqual(StellarSwapReview.stricter(nil, 300), 300)
+        XCTAssertNil(StellarSwapReview.stricter(nil, nil))
     }
 
     /// The model asks the build for the override when only a starter's fallback is past the block, and only with it on.
@@ -503,11 +526,36 @@ final class StellarSwapTests: XCTestCase {
         await quoteOnce(model)
         let off = try XCTUnwrap(model.review)
         XCTAssertEqual([off.acceptHighImpact ? 1 : 0, off.holdImpactBps ?? -1], [0, 200], "off: the fallback is dropped, nothing held")
+        XCTAssertEqual([model.impactBps ?? -1], [200], "the screen's tier: the dropped fallback doesn't count")
+        XCTAssertEqual(model.impact, .low)
         defaults.set(true, forKey: StellarSwapImpact.overrideKey)
         model.readSettings()
         let on = try XCTUnwrap(model.review)
         XCTAssertTrue(on.acceptHighImpact, "on: asked, so the fallback stays")
         XCTAssertEqual(on.holdImpactBps, 2_000)
+        XCTAssertEqual(model.impactBps, 2_000, "the screen's tier counts the fallback")
+        XCTAssertEqual(model.impact, .confirm, "past the block with the override: held")
+    }
+
+    /// The screen's warning counts a starter's fallback within the block: picked 2%, fallback 12%.
+    func testTheScreensWarningCountsAStartersFallback() async throws {
+        let source = FakeSwapSource()
+        source.quotes = [try quote([("soroswap", 1_890_000_000, 1_871_100_000), ("sdex", 1_880_000_000, 1_861_200_000)], impacts: ["soroswap": 200, "sdex": 1_200],
+                                   sell: "USDC", buy: "XLM", starter: true)]
+        source.account = try account(usdc: 1_000_000_000)
+        let model = try model(source)
+        model.sell = "USDC"
+        model.buy = "XLM"
+        model.amountText = "10"
+        await quoteOnce(model)
+        XCTAssertEqual(model.impactBps, 1_200)
+        XCTAssertEqual(model.impact, .confirm, "12%: the warning and the hold")
+        XCTAssertEqual(StellarSwapWords.action(model), "Swap Anyway")
+        XCTAssertEqual(model.review?.reviewImpactBps(builtVenue: nil), 1_200, "the review says the same before it is built")
+        let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
+        XCTAssertTrue(view.contains("let own = StellarSwapImpact.of(impactBps: route.priceImpactBps, isBuy: model.isBuy, override: model.allowsHighImpact)"),
+                      "the route's own figure, coloured by its own tier")
+        XCTAssertTrue(view.contains("if model.impactBps != route.priceImpactBps {"), "the note names the fallback when the warning is its")
     }
 
     /// VoiceOver's action on Hold to Swap asks first and sends nothing; only the question's own button confirms, once.
@@ -1597,7 +1645,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(sheet.contains("minimumReceived ? Text(\"Minimum received\") : Text(\"Minimum\")"), "Monad's label for the bound minimum")
         let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
         let receives = try XCTUnwrap(view.range(of: "receives: shown.route.map { StellarFormat.amount($0.amountOut, code: review.buy.code, decimals: review.buy.decimals) } ?? \"—\","))
-        let confirmation = try XCTUnwrap(view.range(of: "holdToConfirm: tier.holdsToConfirm ? StellarSwapWords.holdQuestion(review.holdImpactBps) : nil) {", range: receives.upperBound..<view.endIndex))
+        let confirmation = try XCTUnwrap(view.range(of: "holdToConfirm: holds ? StellarSwapWords.holdQuestion(impactBps) : nil) {", range: receives.upperBound..<view.endIndex))
         let rest = view[confirmation.upperBound...]
         let venue = try XCTUnwrap(rest.range(of: "DetailRow(\"Venue\""))
         let route = try XCTUnwrap(rest.range(of: "DetailRow(\"Route\""))

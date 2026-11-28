@@ -172,20 +172,49 @@ struct StellarSwapReview: Identifiable {
 
     /// The quote's Stellar DEX route a starter swap may go out as instead (its fallback, DESIGN-stellar-native §2.4);
     /// nil for any other swap.
-    var starterFallback: StellarSwapRoute? {
+    var starterFallback: StellarSwapRoute? { Self.starterFallback(quote: quote, route: route, routes: routes) }
+
+    static func starterFallback(quote: SwapQuote, route: StellarSwapRoute, routes: [StellarSwapRoute]) -> StellarSwapRoute? {
         guard quote.starterSwap?.eligible == true, route.venue.lowercased() != "sdex" else { return nil }
         return routes.first { $0.venue.lowercased() == "sdex" }
     }
 
-    /// The impact the review holds Confirm to: the stricter of the routes the plan may take, an unknown one never
-    /// standing in for a known one. That is the route's own, and a starter's fallback too, unless it is a buy's past the
-    /// block without the override, which the server drops (swap.ts starterFallbackStep).
-    var holdImpactBps: Int? {
-        guard let sdex = starterFallback,
-              acceptHighImpact || !StellarSwapImpact.needsOverride(impactBps: sdex.priceImpactBps, isBuy: StellarSwapImpact.isBuy(sell: sell.id))
-        else { return route.priceImpactBps }
-        return [route.priceImpactBps, sdex.priceImpactBps].compactMap { $0 }.max()
+    /// A starter's fallback the plan may take: not a buy's past the block without the override, which the server drops
+    /// (swap.ts starterFallbackStep).
+    var countedFallback: StellarSwapRoute? {
+        Self.countedFallback(quote: quote, route: route, routes: routes, isBuy: StellarSwapImpact.isBuy(sell: sell.id), override: acceptHighImpact)
     }
+
+    static func countedFallback(quote: SwapQuote, route: StellarSwapRoute, routes: [StellarSwapRoute], isBuy: Bool, override: Bool) -> StellarSwapRoute? {
+        guard let sdex = starterFallback(quote: quote, route: route, routes: routes),
+              override || !StellarSwapImpact.needsOverride(impactBps: sdex.priceImpactBps, isBuy: isBuy) else { return nil }
+        return sdex
+    }
+
+    /// The stricter of the routes the plan may take (the route's own and a counted fallback), an unknown one never
+    /// standing in for a known one.
+    var holdImpactBps: Int? { Self.stricter(route.priceImpactBps, countedFallback?.priceImpactBps) }
+
+    /// The impact the review shows, names and holds Confirm to: before the plan's swap step is built, `holdImpactBps`;
+    /// once built (`builtVenue`, read from the transaction), the impact of the route it takes: the reviewed one, or a
+    /// starter's fallback, which the server may take whatever the quote said.
+    func reviewImpactBps(builtVenue: String?) -> Int? {
+        guard let builtVenue else { return holdImpactBps }
+        if builtVenue == route.venue.lowercased() { return route.priceImpactBps }
+        // The built route's own figure, unknown included; the stricter known only when the quote has no route for it.
+        if let taken = routes.first(where: { $0.venue.lowercased() == builtVenue }) { return taken.priceImpactBps }
+        return holdImpactBps
+    }
+
+    /// The venue whose code the plan's swap step runs once it is built, read from the transaction itself
+    /// (`PlanRunner.feeClass`), never from the server's label; nil before.
+    static func builtVenue(_ plan: PlanView?, pinned: PinnedContracts) -> String? {
+        guard let step = plan?.steps.last(where: { $0.stepKind?.hasPrefix("swap_") == true }) else { return nil }
+        return PlanRunner.feeClass(of: step, pinned: pinned).flatMap(venue(of:))
+    }
+
+    /// The larger of two impacts, an unknown one never standing in for a known one.
+    static func stricter(_ a: Int?, _ b: Int?) -> Int? { [a, b].compactMap { $0 }.max() }
 
     /// The venue the review's Venue, Route and You receive rows name, and its route from the quote. It is the reviewed
     /// route, unless the plan's swap step, once built, calls another venue: a mainnet starter swap whose own fee-bump
@@ -193,9 +222,7 @@ struct StellarSwapReview: Identifiable {
     /// that venue, read from the transaction itself (`PlanRunner.feeClass`), never from the server's label, with its
     /// route from the same quote, or none when the quote has none for it.
     func shown(built plan: PlanView?, pinned: PinnedContracts) -> (venue: String, route: StellarSwapRoute?) {
-        guard let step = plan?.steps.last(where: { $0.stepKind?.hasPrefix("swap_") == true }),
-              let venue = PlanRunner.feeClass(of: step, pinned: pinned).flatMap(Self.venue(of:)),
-              venue != route.venue.lowercased() else { return (route.venue, route) }
+        guard let venue = Self.builtVenue(plan, pinned: pinned), venue != route.venue.lowercased() else { return (route.venue, route) }
         return (venue, routes.first { $0.venue.lowercased() == venue })
     }
 
@@ -285,7 +312,15 @@ final class StellarSwapModel {
 
     /// How the shown route's impact is met: its tier.
     var impact: StellarSwapImpact {
-        StellarSwapImpact.of(impactBps: shownRoute?.priceImpactBps, isBuy: isBuy, override: allowsHighImpact)
+        StellarSwapImpact.of(impactBps: impactBps, isBuy: isBuy, override: allowsHighImpact)
+    }
+
+    /// The impact the screen's tier reads: the shown route's, and a starter's fallback's when the plan may take it
+    /// (`StellarSwapReview.countedFallback`), the stricter.
+    var impactBps: Int? {
+        guard let route = shownRoute, let quote = currentResult else { return shownRoute?.priceImpactBps }
+        let fallback = StellarSwapReview.countedFallback(quote: quote, route: route, routes: routes, isBuy: isBuy, override: allowsHighImpact)
+        return StellarSwapReview.stricter(route.priceImpactBps, fallback?.priceImpactBps)
     }
 
     init(defaults: UserDefaults = .standard, pinned: PinnedContracts = LiteGate.pinned) {

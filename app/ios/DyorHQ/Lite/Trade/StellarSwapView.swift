@@ -292,10 +292,12 @@ struct StellarSwapView: View {
                         Text(verbatim: model.pathText(route)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     }
                     Spacer()
-                    // Already its size, at most 100% (`StellarSwapModel.impactMagnitude`); never read as 0 when unknown.
+                    // Already its size, at most 100% (`StellarSwapModel.impactMagnitude`); never read as 0 when unknown. The
+                    // route's own figure, coloured by its own tier: a starter's fallback is the note's to name.
+                    let own = StellarSwapImpact.of(impactBps: route.priceImpactBps, isBuy: model.isBuy, override: model.allowsHighImpact)
                     Text(verbatim: StellarSwapWords.impact(route.priceImpactBps))
-                        .font(.footnote.weight(model.impact == .low || model.impact == .unknown ? .regular : .semibold))
-                        .foregroundStyle(model.impact == .low || model.impact == .unknown ? Color.secondary : Color.attention)
+                        .font(.footnote.weight(own == .low || own == .unknown ? .regular : .semibold))
+                        .foregroundStyle(own == .low || own == .unknown ? Color.secondary : Color.attention)
                     if model.quoting { ProgressView().controlSize(.mini) }
                 }
                 .accessibilityElement(children: .combine)
@@ -385,9 +387,13 @@ private struct StellarSwapConfirmation: View {
 
     var body: some View {
         let shown = review.shown(built: built, pinned: LiteGate.pinned)
-        // Held to the stricter of the picked route and a starter's fallback (`holdImpactBps`).
-        let tier = StellarSwapImpact.of(impactBps: review.holdImpactBps, isBuy: StellarSwapImpact.isBuy(sell: review.sell.id),
+        // One figure for the row, the hold and its question: the stricter of the routes the plan may take until its swap
+        // step is built, then the route it takes (`reviewImpactBps`).
+        let impactBps = review.reviewImpactBps(builtVenue: StellarSwapReview.builtVenue(built, pinned: LiteGate.pinned))
+        let tier = StellarSwapImpact.of(impactBps: impactBps, isBuy: StellarSwapImpact.isBuy(sell: review.sell.id),
                                         override: review.acceptHighImpact)
+        // A route past the block here is one the server built all the same: it is held, never sent on a tap.
+        let holds = tier.holdsToConfirm || tier == .blocked
         StellarConfirmationSheet(title: "Review Swap", confirmTitle: "Swap", build: { @MainActor in
                                      let action = try await build()
                                      built = action.plan
@@ -395,12 +401,12 @@ private struct StellarSwapConfirmation: View {
                                  }, onDone: onDone, onCompleted: { _ in onCompleted() },
                                  receives: shown.route.map { StellarFormat.amount($0.amountOut, code: review.buy.code, decimals: review.buy.decimals) } ?? "—",
                                  named: review.named,
-                                 holdToConfirm: tier.holdsToConfirm ? StellarSwapWords.holdQuestion(review.holdImpactBps) : nil) {
+                                 holdToConfirm: holds ? StellarSwapWords.holdQuestion(impactBps) : nil) {
             DetailRow("Venue", verbatim: StellarSwapRoute.name(shown.venue))
             DetailRow("Route", verbatim: shown.route.map(pathText) ?? "—")
             DetailRow("Slippage", NumberStyle.basisPoints(review.slippageBps))
             // Frozen with the review: a requote never moves it after Review was tapped.
-            DetailRow(Text(verbatim: StellarSwapWords.impactLabel), Text(verbatim: StellarSwapWords.impactFigure(review.route.priceImpactBps)))
+            DetailRow(Text(verbatim: StellarSwapWords.impactLabel), Text(verbatim: StellarSwapWords.impactFigure(impactBps)))
             if let valueIn = review.route.valueInUsd, let valueOut = review.route.valueOutUsd {
                 DetailRow("Value", verbatim: StellarSwapWords.valueRow(valueIn, valueOut, lossBps: review.route.totalLossBps))
             }
@@ -482,7 +488,12 @@ private struct StellarSwapImpactNote: View {
                 }
             case .warning, .confirm:
                 Label {
-                    Paragraph(LocalizedStringResource("This pool is thin: you get about \(NumberStyle.basisPoints(route.priceImpactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, when its price impact is 5% or more. The value is a percentage"))
+                    if model.impactBps != route.priceImpactBps {
+                        // The warning is a starter's fallback's, not the route shown.
+                        Paragraph(LocalizedStringResource("If it goes out through the Stellar DEX instead, you get about \(NumberStyle.basisPoints(model.impactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, for a free first swap that may go out through the Stellar DEX instead of the venue shown, when that route's price impact is 5% or more. The value is a percentage"))
+                    } else {
+                        Paragraph(LocalizedStringResource("This pool is thin: you get about \(NumberStyle.basisPoints(model.impactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, when its price impact is 5% or more. The value is a percentage"))
+                    }
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
                 }

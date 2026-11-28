@@ -381,13 +381,16 @@ Moments were removed in this order, because other features leaned on Moments' fi
 - **Review.** The review builds the route the screen shows (`/v1/swap/build` with its venue) and binds its minimum, and
   the phone's verifier holds the transaction to it. The phone reads every value a venue's transaction carries, the
   executable tag (SCV_EXECUTABLE_TAG) that Aquarius's pools key storage with included.
-- **Price impact.** One measure everywhere: the route's rate for the amount against the market rate, the best rate any
-  venue gives a small trade (a thousandth, a hundredth or a tenth of the amount) along a way both verifiers would sign
-  (`priceImpactBps`). So a route through several pools, or a venue that gives less than another, reads its whole cost;
-  for a token of few decimals the best of the three rates is the nearest, and rounding only ever reads it low, so the
-  block is a floor. A route that beats the rate read (its own small trade went another way) is unknown, never 0. The
-  screen shows it beside the route, and the review on a row of its own, frozen with the review; when it can't be read
-  both say it is unknown, never zero.
+- **Price impact.** One measure everywhere: the route's rate for the amount against its own path's or chain's best
+  rate for a small trade (a thousandth, a hundredth or a tenth of the amount; `priceImpactBps`), so a thin pool priced
+  better elsewhere never makes a deep route read high. Where the route's own thousandth and hundredth are unknown
+  (find-path answered them along another chain; a tenth alone carries the trade's own impact), the market rate stands in: the best any venue gives a small trade along a way both
+  verifiers would sign. For a token of few decimals the best of the three rates is the nearest, and rounding only ever
+  reads it low: the figure is a lower bound, no worse than unknown, and past the block it is refused. A route that
+  beats the market rate read is unknown, never 0. The thousandth counts only within what a pool's curve allows above
+  the hundredth, so a few units of a mispriced offer never set the rate. The hint (`maxAmountAtImpact`) aims at 4.9%,
+  so the amount it names reads under 5% quoted again. The screen shows the impact beside the route, and the review on
+  a row of its own, frozen with the review; when it can't be read both say it is unknown, never zero.
   - From 3% the figure stands out. From 5% a warning under You Receive names it, and the button reads "Swap Anyway".
   - From 10% the review's Confirm is held for 1.5 s (`HoldToConfirmButton`: the brand's full fill, a darker fill
     sweeping across while held, the neutral fill when disabled); VoiceOver's action asks first.
@@ -395,7 +398,9 @@ Moments were removed in this order, because other features leaned on Moments' fi
     under 5% (`maxAmountAtImpact`). `/v1/swap/build` refuses it too, 422 `price_impact_too_high`, unless the user's
     override is on (Trading Preferences, off by default, kept on the iPhone), which the build sends
     (`acceptHighImpact`) and the plan's step and its log row record (`acceptedImpactBps`). A starter swap's SDEX
-    fallback is held to the same block, and the review to the stricter of the two impacts. A sell is never blocked,
+    fallback is held to the same block. The screen's tier counts the fallback the plan may take; the review's Price
+    impact row, its hold and its question name the stricter of the two until the swap step is built, then the built
+    route's own. A sell is never blocked,
     so a holder can always get out. The phone words the 422 itself, in the user's language, with its two figures.
 - **Value.** Each route carries what it sells and brings in dollars and the loss between them (`valueInUsd`,
   `valueOutUsd`, `totalLossBps`); You Receive shows the change ("$167.86 (−83.2%)") and the review a Value row. Dollar
