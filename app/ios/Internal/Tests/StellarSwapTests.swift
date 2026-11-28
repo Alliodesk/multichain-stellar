@@ -343,6 +343,8 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual([I.isBuy(sell: "XLM"), I.isBuy(sell: "USDC"), I.isBuy(sell: "BUSDC"), I.isBuy(sell: coin)], [true, true, false, false])
         XCTAssertTrue(I.confirm.holdsToConfirm)
         XCTAssertFalse(I.warning.holdsToConfirm)
+        XCTAssertEqual([I.unknown.holdsToConfirm, I.unknown.warns], [true, true], "unknown: warned and held, never a single tap")
+        XCTAssertEqual(I.of(impactBps: nil, isBuy: false, override: false), .unknown, "a sell too")
         XCTAssertEqual([I.blockBps, I.confirmBps, I.warningBps, I.notableBps], [1_500, 1_000, 500, 300])
         // Never read as zero.
         XCTAssertEqual(StellarSwapWords.impact(nil), "Price impact unknown")
@@ -446,6 +448,33 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(StellarSwapImpact.overrideKey, LiteStore.highImpactOverrideKey, "the store checks the same setting before it sends")
     }
 
+    /// A buy whose impact the server couldn't read: never blocked, but warned ("Swap Anyway", the note) and held on the
+    /// review, with its own question; the override is never asked for. A sell the same.
+    func testAnUnknownImpactIsWarnedAndHeldNeverBlocked() async throws {
+        let source = FakeSwapSource()
+        source.quotes = [try quote([("soroswap", 18_900_000, 18_711_000)], impacts: [:])]
+        let model = try model(source)
+        model.amountText = "10"
+        await quoteOnce(model)
+        XCTAssertTrue(model.isBuy)
+        XCTAssertNil(model.shownRoute?.priceImpactBps)
+        XCTAssertEqual(model.impact, .unknown)
+        XCTAssertEqual(StellarSwapWords.action(model), "Swap Anyway")
+        let review = try XCTUnwrap(model.review, "never blocked")
+        XCTAssertFalse(review.acceptHighImpact)
+        let tier = StellarSwapImpact.of(impactBps: review.reviewImpactBps(builtVenue: nil), isBuy: true, override: review.acceptHighImpact)
+        XCTAssertTrue(tier.holdsToConfirm, "held")
+        XCTAssertEqual(StellarSwapWords.holdQuestion(nil), "This swap's price impact couldn't be read. Swap anyway?")
+        _ = try? await model.plan(for: review)
+        XCTAssertEqual(source.acceptedHighImpact, [false])
+        // The screen's note and the review's warning, and the row in the warning's colour.
+        let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
+        XCTAssertTrue(view.contains("case .unknown:\n                Label {\n                    Paragraph(StellarSwapWords.unknownWarning)"))
+        XCTAssertTrue(view.contains("if impactBps == nil {"), "the review warns too")
+        XCTAssertTrue(view.contains(".foregroundStyle(own == .low ? Color.secondary : Color.attention)"), "unknown in the warning's colour")
+        XCTAssertEqual(String(localized: StellarSwapWords.unknownWarning), "We couldn't read this swap's price impact. Check what you receive before you swap.")
+    }
+
     /// A sell at 24% (EURC for USDC: neither XLM nor USDC spent): never blocked, so it has a review, held to confirm,
     /// and never asks for the override.
     func testASellAboveTheBlockIsReviewedAndHeldWithoutTheOverride() async throws {
@@ -482,7 +511,10 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(try review(["soroswap": 200, "sdex": 1_200], starter: true).holdImpactBps, 1_200, "the fallback's 12%: held")
         XCTAssertEqual(try review(["soroswap": 200, "sdex": 1_200], starter: false).holdImpactBps, 200, "no fallback: its own")
         XCTAssertEqual(try review(["soroswap": 1_100, "sdex": 300], starter: true).holdImpactBps, 1_100)
-        XCTAssertEqual(try review(["sdex": 400], starter: true).holdImpactBps, 400, "an unknown one never stands in")
+        XCTAssertNil(try review(["sdex": 400], starter: true).holdImpactBps, "the picked route unknown: unknown, warned and held")
+        XCTAssertNil(try review(["soroswap": 400], starter: true).holdImpactBps, "the fallback unknown: the same")
+        XCTAssertEqual(try review(["sdex": 1_200], starter: true).holdImpactBps, 1_200, "a known one held anyway keeps its figure")
+        XCTAssertEqual(try review(["sdex": 400], starter: false).holdImpactBps, nil, "no fallback: its own unknown")
         // The fallback past the block: with the override it goes out too, so the review holds to it; without it the server
         // drops the fallback, so the review holds to the picked route alone, never "blocked" with no hold at all.
         var past = try review(["soroswap": 1_200, "sdex": 2_000], starter: true)
@@ -507,8 +539,13 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(unflagged.reviewImpactBps(builtVenue: "aquarius"), 200, "a venue the quote has no route for: the stricter known")
         let unknownFallback = try review(["soroswap": 200], starter: true)
         XCTAssertNil(unknownFallback.reviewImpactBps(builtVenue: "sdex"), "built as a route whose impact is unknown: Unknown, never the picked route's")
-        XCTAssertEqual(StellarSwapReview.stricter(nil, 300), 300)
-        XCTAssertNil(StellarSwapReview.stricter(nil, nil))
+        XCTAssertNil(StellarSwapReview.stricter([nil, 300]), "unknown is stricter than a known figure under 10%")
+        XCTAssertNil(StellarSwapReview.stricter([999, nil]))
+        XCTAssertEqual(StellarSwapReview.stricter([nil, 1_000]), 1_000, "from 10% the figure, held either way")
+        XCTAssertEqual(StellarSwapReview.stricter([300, 1_600]), 1_600)
+        XCTAssertEqual(StellarSwapReview.stricter([300]), 300)
+        XCTAssertNil(StellarSwapReview.stricter([nil]))
+        XCTAssertNil(StellarSwapReview.stricter([nil, nil]))
     }
 
     /// The model asks the build for the override when only a starter's fallback is past the block, and only with it on.
@@ -558,6 +595,28 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(view.contains("let own = StellarSwapImpact.of(impactBps: route.priceImpactBps, isBuy: model.isBuy, override: model.allowsHighImpact)"),
                       "the route's own figure, coloured by its own tier")
         XCTAssertTrue(view.contains("if model.impactBps != route.priceImpactBps {"), "the note names the fallback when the warning is its")
+    }
+
+    /// A starter whose picked route or counted fallback has an unknown impact: the screen warns ("Swap Anyway", the
+    /// note) and the review holds, whatever the other route's figure under 10%.
+    func testAStartersUnknownRouteIsWarnedAndHeldOverAKnownLowOne() async throws {
+        for impacts in [["sdex": 400], ["soroswap": 200]] {
+            let source = FakeSwapSource()
+            source.quotes = [try quote([("soroswap", 1_890_000_000, 1_871_100_000), ("sdex", 1_880_000_000, 1_861_200_000)], impacts: impacts,
+                                       sell: "USDC", buy: "XLM", starter: true)]
+            source.account = try account(usdc: 1_000_000_000)
+            let model = try model(source)
+            model.sell = "USDC"
+            model.buy = "XLM"
+            model.amountText = "10"
+            await quoteOnce(model)
+            XCTAssertNil(model.impactBps, "\(impacts)")
+            XCTAssertEqual(model.impact, .unknown, "\(impacts)")
+            XCTAssertEqual(StellarSwapWords.action(model), "Swap Anyway", "\(impacts)")
+            let review = try XCTUnwrap(model.review, "never blocked: \(impacts)")
+            XCTAssertNil(review.reviewImpactBps(builtVenue: nil), "\(impacts)")
+            XCTAssertTrue(StellarSwapImpact.of(impactBps: review.reviewImpactBps(builtVenue: nil), isBuy: true, override: false).holdsToConfirm, "\(impacts)")
+        }
     }
 
     /// VoiceOver's action on Hold to Swap asks first and sends nothing; only the question's own button confirms, once.

@@ -350,7 +350,7 @@
       }
     },
     "Swap Anyway" : {
-      "comment" : "[tight] Swap on Stellar, the button that opens the review when the swap moves the price a lot (5% or more)",
+      "comment" : "[tight] Swap on Stellar, the button that opens the review when the swap moves the price a lot (5% or more) or its price impact couldn't be read",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -523,6 +523,35 @@
         }
       }
     },
+    "This swap's price impact couldn't be read. Swap anyway?" : {
+      "comment" : "The Stellar swap review, asked before a swap whose price impact couldn't be read is sent",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el impacto en el precio de este intercambio. ¿Intercambiar de todos modos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'impact sur le prix de cet échange n'a pas pu être lu. Échanger quand même ?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 스왑의 가격 영향을 읽지 못했어요. 그래도 스왑할까요?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取此次兑换的价格影响。仍要兑换吗？"
+          }
+        }
+      }
+    },
     "Unknown" : {
       "comment" : "[tight] The Stellar swap review's Price impact row, when the impact couldn't be read",
       "localizations" : {
@@ -577,6 +606,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多 %1$@ 时变动低于 %2$@。"
+          }
+        }
+      }
+    },
+    "We couldn't read this swap's price impact. Check what you receive before you swap." : {
+      "comment" : "Swap on Stellar, under what the swap brings and on its review, when the swap's price impact couldn't be read: a warning",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos leer el impacto en el precio de este intercambio. Revisa lo que recibes antes de intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n'avons pas pu lire l'impact sur le prix de cet échange. Vérifiez ce que vous recevez avant d'échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 스왑의 가격 영향을 읽지 못했어요. 스왑하기 전에 받을 금액을 확인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取此次兑换的价格影响。兑换前请核对你将收到的数量。"
           }
         }
       }

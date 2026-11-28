@@ -117,11 +117,12 @@ struct StellarSwapRoute: Equatable, Identifiable {
 }
 
 /// How a swap's price impact is met (DESIGN-stellar-native §3.7), by the route's own impact (`priceImpactBps`: the rate
-/// for the amount against the market rate, the best any venue gives a small trade). Below 3% nothing is said beyond the figure;
+/// for the amount against its own way's spot rate). Below 3% nothing is said beyond the figure;
 /// from 3% the figure stands out, from 5% a warning names it and the button reads "Swap anyway", from 10% the review's
 /// Confirm is held to confirm, and above 15% a buy is blocked unless the user's override (Settings, off by default) is
 /// on. A sell (anything but the network's XLM or USDC sold) gets the warnings and the hold, never the block, so a
-/// holder can always get out. An unknown impact is said to be unknown, never zero.
+/// holder can always get out. An unknown impact is said to be unknown, never zero, and is met as the hold is: a warning
+/// and a held Confirm, buy or sell, never the block, so a swap the server can't measure is never a single tap.
 enum StellarSwapImpact: Equatable {
     case unknown, low, notable, warning, confirm, blocked
 
@@ -145,10 +146,10 @@ enum StellarSwapImpact: Equatable {
         return .low
     }
 
-    /// The review's Confirm is held, not tapped.
-    var holdsToConfirm: Bool { self == .confirm }
-    /// The screen warns, and its button says "Swap anyway".
-    var warns: Bool { self == .warning || self == .confirm }
+    /// The review's Confirm is held, not tapped: from 10%, and when the impact is unknown.
+    var holdsToConfirm: Bool { self == .confirm || self == .unknown }
+    /// The screen warns, and its button says "Swap anyway": from 5%, and when the impact is unknown.
+    var warns: Bool { self == .warning || self == .confirm || self == .unknown }
     /// The server would accept it only with the override: the build sends it.
     static func needsOverride(impactBps: Int?, isBuy: Bool) -> Bool { isBuy && (impactBps ?? 0) > blockBps }
 }
@@ -191,9 +192,8 @@ struct StellarSwapReview: Identifiable {
         return sdex
     }
 
-    /// The stricter of the routes the plan may take (the route's own and a counted fallback), an unknown one never
-    /// standing in for a known one.
-    var holdImpactBps: Int? { Self.stricter(route.priceImpactBps, countedFallback?.priceImpactBps) }
+    /// The stricter of the routes the plan may take (the route's own and a counted fallback, `stricter`).
+    var holdImpactBps: Int? { Self.stricter(route, fallback: countedFallback) }
 
     /// The impact the review shows, names and holds Confirm to: before the plan's swap step is built, `holdImpactBps`;
     /// once built (`builtVenue`, read from the transaction), the impact of the route it takes: the reviewed one, or a
@@ -201,7 +201,7 @@ struct StellarSwapReview: Identifiable {
     func reviewImpactBps(builtVenue: String?) -> Int? {
         guard let builtVenue else { return holdImpactBps }
         if builtVenue == route.venue.lowercased() { return route.priceImpactBps }
-        // The built route's own figure, unknown included; the stricter known only when the quote has no route for it.
+        // The built route's own figure, unknown included; the stricter when the quote has no route for it.
         if let taken = routes.first(where: { $0.venue.lowercased() == builtVenue }) { return taken.priceImpactBps }
         return holdImpactBps
     }
@@ -213,8 +213,19 @@ struct StellarSwapReview: Identifiable {
         return PlanRunner.feeClass(of: step, pinned: pinned).flatMap(venue(of:))
     }
 
-    /// The larger of two impacts, an unknown one never standing in for a known one.
-    static func stricter(_ a: Int?, _ b: Int?) -> Int? { [a, b].compactMap { $0 }.max() }
+    /// The stricter impact of a route and the fallback the plan may take instead, if any (`stricter(_:)`).
+    static func stricter(_ route: StellarSwapRoute, fallback: StellarSwapRoute?) -> Int? {
+        stricter(fallback.map { [route.priceImpactBps, $0.priceImpactBps] } ?? [route.priceImpactBps])
+    }
+
+    /// The stricter of the impacts of the routes the plan may take, nil for unknown. An unknown one is stricter than a
+    /// known one under the confirm tier, since it warns and holds too; a known one from there on is kept, since it
+    /// holds as well and names its figure (and a buy's past the block still blocks).
+    static func stricter(_ impacts: [Int?]) -> Int? {
+        let known = impacts.compactMap { $0 }
+        guard let top = known.max() else { return nil }
+        return known.count < impacts.count && top < StellarSwapImpact.confirmBps ? nil : top
+    }
 
     /// The venue the review's Venue, Route and You receive rows name, and its route from the quote. It is the reviewed
     /// route, unless the plan's swap step, once built, calls another venue: a mainnet starter swap whose own fee-bump
@@ -320,7 +331,7 @@ final class StellarSwapModel {
     var impactBps: Int? {
         guard let route = shownRoute, let quote = currentResult else { return shownRoute?.priceImpactBps }
         let fallback = StellarSwapReview.countedFallback(quote: quote, route: route, routes: routes, isBuy: isBuy, override: allowsHighImpact)
-        return StellarSwapReview.stricter(route.priceImpactBps, fallback?.priceImpactBps)
+        return StellarSwapReview.stricter(route, fallback: fallback)
     }
 
     init(defaults: UserDefaults = .standard, pinned: PinnedContracts = LiteGate.pinned) {

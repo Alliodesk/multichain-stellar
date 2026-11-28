@@ -296,8 +296,8 @@ struct StellarSwapView: View {
                     // route's own figure, coloured by its own tier: a starter's fallback is the note's to name.
                     let own = StellarSwapImpact.of(impactBps: route.priceImpactBps, isBuy: model.isBuy, override: model.allowsHighImpact)
                     Text(verbatim: StellarSwapWords.impact(route.priceImpactBps))
-                        .font(.footnote.weight(own == .low || own == .unknown ? .regular : .semibold))
-                        .foregroundStyle(own == .low || own == .unknown ? Color.secondary : Color.attention)
+                        .font(.footnote.weight(own == .low ? .regular : .semibold))
+                        .foregroundStyle(own == .low ? Color.secondary : Color.attention)
                     if model.quoting { ProgressView().controlSize(.mini) }
                 }
                 .accessibilityElement(children: .combine)
@@ -409,6 +409,14 @@ private struct StellarSwapConfirmation: View {
             // From the quote reviewed, never a requote: the stricter of the routes the plan may take until its swap step is
             // built, then the built route's (`reviewImpactBps`).
             DetailRow(Text(verbatim: StellarSwapWords.impactLabel), Text(verbatim: StellarSwapWords.impactFigure(impactBps)))
+            if impactBps == nil {
+                // Unknown: a warning here too, and Confirm is held (`holdsToConfirm`).
+                Label {
+                    Paragraph(StellarSwapWords.unknownWarning).font(.footnote)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
+                }
+            }
             // The route that goes out: the built one once built (a starter's fallback), as You receive is.
             if let valueIn = valued.valueInUsd, let valueOut = valued.valueOutUsd {
                 DetailRow("Value", verbatim: StellarSwapWords.valueRow(valueIn, valueOut, lossBps: valued.totalLossBps))
@@ -450,27 +458,35 @@ enum StellarSwapWords {
         "\(PriceFormat.usdValue(valueIn)) → \(valueLine(valueOut, lossBps: lossBps))"
     }
 
+    /// Under You Receive and on the review when the impact couldn't be read: a warning, with the review's Confirm held.
+    static var unknownWarning: LocalizedStringResource {
+        LocalizedStringResource("We couldn't read this swap's price impact. Check what you receive before you swap.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings and on its review, when the swap's price impact couldn't be read: a warning")
+    }
+
     static var testnetNote: LocalizedStringResource {
         LocalizedStringResource("Testnet pool prices are illustrative. Dollar values use mainnet prices.", table: "StellarSwap", comment: "Swap on Stellar testnet, under what the swap brings and on its review: testnet pools aren't priced like mainnet markets, and the dollar figures use mainnet prices")
     }
 
-    /// The button under the amounts: "Swap Anyway" once the impact warns, "Price Impact Too High" when a buy is blocked.
+    /// The button under the amounts: "Swap Anyway" once the impact warns or is unknown, "Price Impact Too High" when a buy is blocked.
     @MainActor
     static func action(_ model: StellarSwapModel) -> String {
         guard model.amountIn > 0, !model.insufficient, model.shownRoute != nil else { return model.actionTitle }
         switch model.impact {
         case .blocked:
             return liteTr(LocalizedStringResource("Price Impact Too High", table: "StellarSwap", comment: "[tight] Swap on Stellar, the button when a buy would move the price more than the app allows: it is off"))
-        case .warning, .confirm:
-            return liteTr(LocalizedStringResource("Swap Anyway", table: "StellarSwap", comment: "[tight] Swap on Stellar, the button that opens the review when the swap moves the price a lot (5% or more)"))
-        case .unknown, .low, .notable:
+        case .warning, .confirm, .unknown:
+            return liteTr(LocalizedStringResource("Swap Anyway", table: "StellarSwap", comment: "[tight] Swap on Stellar, the button that opens the review when the swap moves the price a lot (5% or more) or its price impact couldn't be read"))
+        case .low, .notable:
             return model.actionTitle
         }
     }
 
     /// What the review asks before a hold-to-confirm swap is sent through VoiceOver's action.
     static func holdQuestion(_ bps: Int?) -> String {
-        liteTr(LocalizedStringResource("This swap moves the price \(NumberStyle.basisPoints(bps ?? 0)). Swap anyway?", table: "StellarSwap", comment: "The Stellar swap review, asked before a swap with a large price impact (10% or more) is sent. The value is a percentage"))
+        guard let bps else {
+            return liteTr(LocalizedStringResource("This swap's price impact couldn't be read. Swap anyway?", table: "StellarSwap", comment: "The Stellar swap review, asked before a swap whose price impact couldn't be read is sent"))
+        }
+        return liteTr(LocalizedStringResource("This swap moves the price \(NumberStyle.basisPoints(bps)). Swap anyway?", table: "StellarSwap", comment: "The Stellar swap review, asked before a swap with a large price impact (10% or more) is sent. The value is a percentage"))
     }
 }
 
@@ -500,7 +516,13 @@ private struct StellarSwapImpactNote: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
                 }
-            case .unknown, .low, .notable:
+            case .unknown:
+                Label {
+                    Paragraph(StellarSwapWords.unknownWarning)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
+                }
+            case .low, .notable:
                 EmptyView()
             }
             if StellarChain.isTestnet {
