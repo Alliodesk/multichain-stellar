@@ -110,6 +110,9 @@ Deno.test("a removal is built only for LP the account still holds and minimums t
   const min = { token: lessSlippage(est.token, 100), quote: lessSlippage(est.quote, 100) };
   assertEquals(checkRemoval(held, held, min.token, min.quote, r0), { est, bps: 10_000 });
   assertEquals(checkRemoval(held / 4n, held, 1n, 1n, r0).bps, 2_500);
+  // Half of an odd balance, as the phone takes it (rounded down), is still 50%; all but a unit is never 100%.
+  assertEquals(checkRemoval((held + 1n) / 2n, held + 1n, 1n, 1n, r0).bps, 5_000);
+  assertEquals(checkRemoval(held - 1n, held, 1n, 1n, r0).bps, 9_999);
   assertEquals(checkRemoval(1n, held, 0n, 0n, { token: r0.token, quote: r0.quote, total: 1n }).bps, 1, "a sliver reads as at least 1 bp");
   // More LP than the account holds now (it moved since the phone read it), or none at all.
   assertEquals(refusal(() => checkRemoval(held + 1n, held, min.token, min.quote, r0)), {
