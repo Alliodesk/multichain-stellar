@@ -10,7 +10,9 @@
 //   whose live balance is 0 left out; the public view reads the indexed ones only, with no balance() call, and is kept
 //   15 s. Its one read over RPC is Earn's: what the account supplies to each Blend pool, an on-chain fact §6.5 keeps;
 //   a look-alike (anyone can send a launch token to any account) says so, with the ticker it reads as;
-// - exists: Horizon's answer, or RPC's when Horizon can't read the account, and a 502 when neither can tell.
+// - exists: Horizon's answer, or RPC's when Horizon can't read the account, and a 502 when neither can tell;
+// - liquidity: the account's launch liquidity, read with Earn (failing it fails Earn), valued at its pool's price and
+//   counted in Earn's total, with no 24-hour change of its own.
 import { Address, Keypair, nativeToScVal, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { fakeSql, OTHER, type Row, setTestEnv, USER } from "../fixtures/routes/harness.ts";
@@ -20,7 +22,8 @@ const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
 const { replacePools } = await import("../../supabase/functions/_shared/earn.ts");
 const { forgetReferencePrices } = await import("../../supabase/functions/_shared/refprices.ts");
-const { forgetPublicHoldings, holdings, LIVE_READS, publicHoldings } = await import("../../supabase/functions/_shared/holdings.ts");
+const { forgetPublicHoldings, holdings, liquidityChange, LIVE_READS, publicHoldings } = await import("../../supabase/functions/_shared/holdings.ts");
+const { forgetPublicReserves } = await import("../../supabase/functions/_shared/liquidity.ts");
 const { env } = await import("../../supabase/functions/_shared/env.ts");
 
 const PASS = TESTNET.passphrase;
@@ -67,12 +70,33 @@ const world = {
   /** Blend's pools read for what the account supplies (each an RPC read in Blend's SDK, which the stand-in replaces). */
   poolReads: 0,
   queries: 0,
+  /** The account holds 1% of a launch's pool (LP_ROW), and the indexer's read of it fails. */
+  lp: false,
+  lpDown: false,
+};
+
+/** The launch whose pool the account adds to, its Soroswap pair, and the pool: 200M of the coin against 4,000 XLM, 9M
+ *  LP; the account's 1% of it withdraws 2M of the coin and 40 XLM, 80 XLM at the pool's price, $16 at $0.20. */
+const LP_TOKEN = contract(200, 99);
+const PAIR = contract(201, 1);
+const POOL_RESERVES = { token: 2_000_000_000_000_000n, quote: 40_000_000_000n, total: 9_000_000_000_000n, lp: 90_000_000_000n };
+const LP_ROW: Row = {
+  pair: PAIR,
+  token: LP_TOKEN,
+  lp: "90000000000",
+  principal: "89000000000",
+  dt: "19000000000000",
+  dq: "380000000",
+  basis_known: true,
+  symbol: "POOL",
+  quote: XLM.contract,
 };
 
 function reset(): void {
-  Object.assign(world, { horizonDown: false, rpcDown: false, missing: false, poolsDown: false, launchesDown: false, launches: 1, lookAlike: false, manyReads: false, rpcCalls: 0, inFlight: 0, mostInFlight: 0, poolReads: 0, queries: 0 });
+  Object.assign(world, { horizonDown: false, rpcDown: false, missing: false, poolsDown: false, launchesDown: false, launches: 1, lookAlike: false, manyReads: false, rpcCalls: 0, inFlight: 0, mostInFlight: 0, poolReads: 0, queries: 0, lp: false, lpDown: false });
   forgetReferencePrices();
   forgetPublicHoldings();
+  forgetPublicReserves();
 }
 
 const trustline = (asset: string, balance: string) => {
@@ -93,6 +117,14 @@ function balanceRead(params: { transaction: string }) {
   const tx = TransactionBuilder.fromXDR(params.transaction, PASS) as Transaction;
   const call = (tx.operations[0] as any).func.invokeContract();
   const contract = Address.fromScAddress(call.contractAddress()).toString();
+  if (contract === PAIR) {
+    const i128 = (v: bigint) => nativeToScVal(v, { type: "i128" });
+    const fn = call.functionName().toString();
+    if (fn === "get_reserves") return answer(xdr.ScVal.scvVec([i128(POOL_RESERVES.token), i128(POOL_RESERVES.quote)]));
+    if (fn === "token_0") return answer(new Address(LP_TOKEN).toScVal());
+    if (fn === "total_supply") return answer(i128(POOL_RESERVES.total));
+    return answer(i128(POOL_RESERVES.lp));
+  }
   const n = Array.from({ length: world.launches }, (_, i) => i).find((i) => token(i) === contract);
   if (n === undefined || (world.manyReads && n % 10 === 9)) return { latestLedger: 1, error: "HostError: Error(Storage, MissingValue)" };
   return answer(nativeToScVal(world.manyReads && n === 1 ? 0n : 10_000_000_000n, { type: "i128" }));
@@ -221,6 +253,14 @@ replaceSql(fakeSql((q) => {
     return Array.from({ length: world.launches }, (_, i) => launchRow(i));
   }
   if (q.startsWith("select token, side, quote_amount, token_amount from (")) return [];
+  if (q.startsWith("select l.*, lite.token_price_at(l.token, ?) as price_24h from lite.launches l where l.token = any(")) {
+    // The pooled coin's launch: graduated, 0.00002 XLM now and 0.000016 a day ago (+25%).
+    return [{ ...launchRow(0), token: LP_TOKEN, symbol: "POOL", completed: true, graduated: true, pair: PAIR, last_price: "0.00002", price_24h: "0.000016" }];
+  }
+  if (q.startsWith("select p.pair, p.token, p.lp::text as lp,")) {
+    if (world.lpDown) throw new Error("the liquidity read failed");
+    return world.lp ? [LP_ROW] : [];
+  }
   throw new Error(`unexpected query: ${q}`);
 }));
 
@@ -275,6 +315,59 @@ Deno.test("totals.total is null and complete false when any part fails; the othe
     assertEquals(read, { spot: part !== "spot", earn: part !== "earn", launch: part !== "launch" }, part);
     for (const other of ["spot", "earn", "launch"] as const) if (other !== part) assertEquals(h.parts[other], "ok", `${part}: ${other}`);
   }
+});
+
+Deno.test("liquidity: read with Earn, valued at its pool's price, counted in Earn's total, with no 24-hour change", async () => {
+  reset();
+  const before = await holdings(ME, "owner", NOW);
+  assertEquals(before.liquidity, []);
+  reset();
+  world.lp = true;
+  const h = await holdings(ME, "owner", NOW);
+  assertEquals(h.liquidity?.length, 1);
+  const p = h.liquidity![0];
+  assertEquals([p.token, p.symbol, p.quote, p.pair, p.lp, p.shareBps], [LP_TOKEN, "POOL", "XLM", PAIR, "90000000000", 100]);
+  assertEquals([p.tokenAmount, p.quoteAmount, p.valueUsd, p.basisKnown, p.pending], ["20000000000000", "400000000", 16, true, false]);
+  // 80 XLM, both sides at the pool's price: 40 XLM, and 2M of the coin at 4,000 / 200M XLM.
+  assertEquals(h.totals, { spot: 23, earn: 26, launch: 5, total: 54, complete: true });
+  // Its day: √((1 + 25%)(1 + 5%)) − 1, the coin's and XLM's changes, on its $16, beside the rest's (worked out in the
+  // totals test above).
+  const c = Math.sqrt(1.25 * 1.05) - 1;
+  assertEquals(liquidityChange(0.25, 0.05), c);
+  const moved = (20 * 0.05) / 1.05 + (10 * 0.05) / 1.05 + (5 * 0.25) / 1.25 + (16 * c) / (1 + c);
+  assertEquals(h.change24h, { usd: Math.round(moved * 100) / 100, pct: Math.round((moved / (54 - moved)) * 1e4) / 1e4, complete: false });
+  assertEquals(p.reserves, { token: String(POOL_RESERVES.token), quote: String(POOL_RESERVES.quote), totalLp: String(POOL_RESERVES.total) });
+  assert(p.feesEarned !== null, "the owner's view has the basis");
+  // Its read failing fails Earn, Blend's positions with it, as any part's read does.
+  reset();
+  world.lp = true;
+  world.lpDown = true;
+  const failed = await quietly(() => holdings(ME, "owner", NOW));
+  assertEquals([failed.parts.earn, failed.totals.earn, failed.earn, failed.liquidity], ["failed", null, [], []]);
+});
+
+Deno.test("a liquidity position's change is unknown without both its coins' changes", () => {
+  assertEquals(liquidityChange(null, 0.05), null);
+  assertEquals(liquidityChange(0.25, null), null);
+  assertEquals(liquidityChange(-1, 0), null, "a coin worth nothing has no change to speak of");
+  assertEquals(liquidityChange(0, 0), 0);
+  assertEquals(Math.round(liquidityChange(3, 0)! * 1e6) / 1e6, 1, "the coin ×4, the position ×2");
+});
+
+Deno.test("liquidity's public view: the indexed LP, each pool read at most once a minute, and no cost basis", async () => {
+  reset();
+  world.lp = true;
+  const h = await publicHoldings(ME, NOW);
+  const p = h.liquidity![0];
+  assertEquals([p.lp, p.valueUsd, p.feesEarned, p.vsHoldQuote, p.pending], ["90000000000", 16, null, null, false]);
+  assertEquals(h.totals.earn, 26);
+  // Three reads of the pool (reserves, token_0, supply) and no balance() of the account's LP.
+  assertEquals(world.rpcCalls, 3);
+  // Another view within the minute (past holdings' own 15 s copy) reads the pool from this isolate's copy.
+  await publicHoldings(ME, NOW + 30_000);
+  assertEquals(world.rpcCalls, 3);
+  await publicHoldings(ME, NOW + 61_000);
+  assertEquals(world.rpcCalls, 6);
 });
 
 Deno.test("exists: when Horizon can't read the account, RPC says whether it does; when neither can, 502, never false", async () => {

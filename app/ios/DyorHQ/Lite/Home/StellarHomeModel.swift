@@ -63,6 +63,9 @@ final class StellarHomeModel {
     private(set) var spot: [StellarHoldings.SpotHolding] = []
     /// Earn's positions: read in this session only, never saved.
     private(set) var earn: [EarnPosition] = []
+    /// Earn's launch liquidity, as its Blend positions: read in this session only, never saved; counted in Earn's total
+    /// by the server.
+    private(set) var liquidity: [StellarLiquidityPosition] = []
     private(set) var launch: [StellarHoldings.LaunchHolding] = []
     /// Each part's value in dollars, as the server totals it; a part with no total isn't in it.
     private(set) var values: [Part: Double] = [:]
@@ -146,7 +149,7 @@ final class StellarHomeModel {
     var changeAmount: Double { total == nil ? 0 : change?.usd ?? 0 }
 
     /// Whether the account holds anything at all in a part read: the allocation ring shows for it at $0.
-    var hasHoldings: Bool { !holdings.isEmpty || !earn.isEmpty || !launch.isEmpty }
+    var hasHoldings: Bool { !holdings.isEmpty || !earn.isEmpty || !liquidity.isEmpty || !launch.isEmpty }
 
     /// When the oldest part still showing what was saved was read: Home says it ("Updated 3 min ago") until every part on
     /// screen was read in this session, and then this is nil.
@@ -219,7 +222,7 @@ final class StellarHomeModel {
     }
 
     private func clear() {
-        spot = []; earn = []; launch = []; values = [:]; change = nil
+        spot = []; earn = []; liquidity = []; launch = []; values = [:]; change = nil
         reads = HomeReadState(); updatedAt = nil; savedVolumes = [:]
         readAt = [:]; liveVolumes = [:]
     }
@@ -403,6 +406,8 @@ final class StellarHomeModel {
             value = holdings.totals.spot
         case .perps:
             if earn != holdings.earn { earn = holdings.earn }
+            let lp = holdings.liquidity ?? []
+            if liquidity != lp { liquidity = lp }
             value = holdings.totals.earn
         case .launch:
             if launch != holdings.launch { launch = holdings.launch }

@@ -39,6 +39,27 @@ final class LaunchLiquidityTests: XCTestCase {
         XCTAssertEqual(LiquidityMath.lessSlippage(99, bps: 100), 98)
     }
 
+    func testMaxTakesTheSideThatRunsOutFirstAndNeverMoreThanEitherBalance() throws {
+        // Plenty of the quote: the coin runs out first, and the quote follows it.
+        let coinBound = try XCTUnwrap(LiquidityMath.maxAdd(tokenBalance: 1_000_000_000_000, quoteBalance: 1_000_000_000, reserves: pool))
+        XCTAssertEqual(coinBound.token, 1_000_000_000_000)
+        XCTAssertEqual(coinBound.quote, 20_900_272)
+        // Plenty of the coin: the quote runs out first.
+        let quoteBound = try XCTUnwrap(LiquidityMath.maxAdd(tokenBalance: 10_000_000_000_000_000, quoteBalance: 123_456_789, reserves: pool))
+        XCTAssertEqual(quoteBound.token, 5_906_946_341_402)
+        XCTAssertLessThanOrEqual(quoteBound.quote, 123_456_789)
+        XCTAssertNil(LiquidityMath.maxAdd(tokenBalance: 0, quoteBalance: 123_456_789, reserves: pool), "no coin: nothing to add")
+    }
+
+    func testARemovalIsPricedWithItsMinimumsAndRefusedWhenASidePaysNothing() throws {
+        let r = try XCTUnwrap(LiquidityMath.removal(held: 1_000_000_000, bps: 2_500, slippageBps: 100, reserves: pool))
+        XCTAssertEqual(r.lp, 250_000_000)
+        XCTAssertEqual(r.paid.token, try XCTUnwrap(LiquidityMath.removal(lp: 250_000_000, reserves: pool)).token)
+        XCTAssertEqual(r.minToken, LiquidityMath.lessSlippage(r.paid.token, bps: 100))
+        XCTAssertEqual(r.minQuote, LiquidityMath.lessSlippage(r.paid.quote, bps: 100))
+        XCTAssertNil(LiquidityMath.removal(held: 1, bps: 10_000, slippageBps: 100, reserves: pool), "one LP unit pays no quote")
+    }
+
     func testTheMultiplyDivideHoldsItsProductAt128BitsAndRefusesWhatDoesntFit() {
         XCTAssertEqual(LiquidityMath.mulDiv(Int64.max, 2, 4), Int64.max / 2)
         XCTAssertNil(LiquidityMath.mulDiv(Int64.max, 2, 1))

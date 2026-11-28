@@ -55,6 +55,11 @@ struct StellarLaunchDetailView: View {
     @State private var quoteError: String?
     @State private var review: Review?
     @State private var changingRecipient = false
+    /// Launch liquidity (docs/DESIGN-launch-liquidity.md §5): the pool and the viewer's position, read with the page's own
+    /// parts while liquidity is open, and the sheet its section opens.
+    @State private var liquidity = StellarLiquidityReads()
+    @State private var liquiditySheet: StellarLiquiditySheet?
+    @State private var liquidityRetries = 0
 
     /// `launch`: the coin's board row, which the page shows until its own read lands.
     init(token: String, launch: StellarLaunch? = nil) {
@@ -97,6 +102,8 @@ struct StellarLaunchDetailView: View {
     private var coin: StellarLaunch? { detail?.launch ?? row }
     private var symbol: String { Self.ticker(row: coin?.symbol, state: state?.symbol) }
     private var canAct: Bool { Self.canAct(canSign: session?.canSign ?? false, symbol: symbol) }
+    /// Whether anyone may add to the coin's pool: it graduated to Soroswap, as launchpad v2's state says.
+    private var liquidityOpen: Bool { phase == .graduated && state?.status.actions.addLiquidity == true }
 
     /// The coin's ticker: its row's, or while the row is unread (a slow page read, a link to a new coin), launchpad v2's,
     /// as the launchpad holds it. Empty while neither is read.
@@ -253,6 +260,13 @@ struct StellarLaunchDetailView: View {
             case .graduating?, .delayed?, .graduated?: graduationSection
             case nil: EmptyView()
             }
+            // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.1): anyone may add to the pool once the coin graduated to
+            // Soroswap, as launchpad v2's state says.
+            if liquidityOpen {
+                StellarLaunchLiquiditySection(symbol: symbol, quoteCode: quoteCode, reads: liquidity, canAct: canAct, sheet: $liquiditySheet) {
+                    liquidityRetries += 1
+                }
+            }
             if tokenBalance > 0 { holdingsSection }
             if let rewards = state?.rewards, rewards.sharing { rewardsSection(rewards) }
             feesSection
@@ -278,11 +292,20 @@ struct StellarLaunchDetailView: View {
                 { await readPage(store) },
             ])
         }
+        // Launch liquidity's pool and position, with the page's other parts and as often, while liquidity is open.
+        .task(id: "\(liquidityOpen)-\(reloads)-\(liquidityRetries)-\(store.map { String(describing: ObjectIdentifier($0)) } ?? "")-\(scenePhase == .active)") {
+            guard liquidityOpen, scenePhase == .active, let store else { return }
+            await Self.follow(every: Self.refresh) { await liquidity.read(store, token: token) }
+        }
         // A new coin's page reads it again until its row exists (`awaitingRow`).
         .task(id: "\(awaitingRow)-\(reloads)") { await waitForRow() }
         // The launch's state too: an amount typed before it was read is quoted once it is.
         .task(id: "\(tradeSide)-\(amountUnits)-\(reloads)-\(stateRead)") { await requote() }
         .sheet(item: $review) { review in confirmation(review) }
+        .sheet(item: $liquiditySheet) { sheet in
+            StellarLiquiditySheetView(sheet: sheet, reads: liquidity, token: token, symbol: symbol, quoteID: quoteID, quoteCode: quoteCode,
+                                      present: { liquiditySheet = $0 }) { reloads += 1 }
+        }
         .sheet(isPresented: $changingRecipient) {
             if let launches, let state {
                 StellarRecipientChangeSheet(launches: launches, token: token, symbol: symbol, state: state) { reloads += 1 }
@@ -514,7 +537,7 @@ struct StellarLaunchDetailView: View {
                     router.openStellarSwap(sell: "XLM", buy: quoteID)
                 } label: {
                     Label {
-                        Text("Get \(quoteCode)", tableName: "StellarLaunch", comment: "Button under a Stellar coin's curve ticket when the account holds less of the coin's quote asset than the buy: opens Swap to buy it. The value is the asset's code (USDC), never translated")
+                        Text("Get \(quoteCode)", tableName: "StellarLaunch", comment: "Button that opens Swap to buy what an action lacks: under a Stellar coin's curve ticket, the coin's quote asset; under an add of liquidity, the coin or its quote asset. The value is the asset's code (USDC) or the coin's ticker, never translated")
                     } icon: {
                         Image(systemName: "arrow.left.arrow.right")
                     }
@@ -527,9 +550,16 @@ struct StellarLaunchDetailView: View {
         } header: {
             Text(buysOpen ? "Trade on the Curve" : "Sell on the Curve")
         } footer: {
-            if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
-            else if store?.account != nil {
-                Paragraph("Balance: \(StellarFormat.units(tokenBalance, compact: true)) \(symbol) · \(StellarFormat.units(quoteBalance)) \(quoteCode)")
+            VStack(alignment: .leading, spacing: 6) {
+                if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
+                else if store?.account != nil {
+                    Paragraph("Balance: \(StellarFormat.units(tokenBalance, compact: true)) \(symbol) · \(StellarFormat.units(quoteBalance)) \(quoteCode)")
+                }
+                // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.1): the coin can't sit in any pool before it
+                // graduates (its transfer lock), so the curve says when the Liquidity section opens.
+                if buysOpen, !isRetired, !symbol.isEmpty {
+                    Paragraph(LocalizedStringResource("Liquidity opens when \(symbol) graduates.", table: "StellarLaunch", comment: "Under a Stellar coin's curve ticket: anyone can add liquidity to the coin's pool once it graduates, not before. The value is the coin's ticker"))
+                }
             }
         }
         .onChange(of: buysOpen, initial: true) { _, open in if !open { side = .sell } }

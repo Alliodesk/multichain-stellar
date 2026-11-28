@@ -820,7 +820,10 @@ public struct PlanRunner: Sendable {
     /// calls the intent names, and for a restore the contracts whose data it brings back (§4.9). Any other step's
     /// footprint plays no part in the checks, so it costs no RPC lookup and an RPC that's down can't stop it.
     static func launchTokenCandidates(_ tx: Transaction, intent: Intent) -> [String] {
-        let calls = (intent.calls ?? []).map(\.contract)
+        // Launch liquidity calls Soroswap's router, never the coin: the coin is an argument the verifier's pool rule must
+        // know to be a launch token (docs/DESIGN-launch-liquidity.md §4.1), so it is read on chain too, as the server's
+        // plans.ts launchTokensIn reads it.
+        let calls = (intent.calls ?? []).map(\.contract) + [intent.liquidity?.token].compactMap { $0 }
         guard intent.kind == "restore", tx.operations.contains(where: { $0.body == .restoreFootprint }) else { return calls }
         return calls + (tx.footprint?.contracts ?? [])
     }

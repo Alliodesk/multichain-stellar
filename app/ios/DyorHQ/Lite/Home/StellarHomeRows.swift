@@ -519,4 +519,40 @@ struct StellarEarnPositionRow: View {
     }
 }
 
+/// A launch-liquidity row in My Holdings' Earn tab: the pool (the coin against its quote), the account's share of it,
+/// and what the position would withdraw now in dollars, the coin at the pool's price, as the server values it in Earn's
+/// total. It opens the coin's Launch page, whose Liquidity section manages it (docs/DESIGN-launch-liquidity.md §5.4).
+struct StellarLiquidityPositionRow: View {
+    let position: StellarLiquidityPosition
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(verbatim: "\(position.symbol)/\(position.quote)").font(.subheadline.weight(.semibold))
+                    Text("Liquidity", tableName: "StellarHome", comment: "[tight] Stellar Home, My Holdings' Earn tab: a chip on a row that is the account's liquidity in a launch coin's pool, not a Blend loan")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Color.brand.opacity(0.15), in: Capsule())
+                        .foregroundStyle(Color.brand)
+                }
+                Text("\(StellarLaunchLiquiditySection.share(position.shareBps)) of the pool", tableName: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab, under a liquidity position: the account's share of the pool. The value is a percentage (1.25%)")
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 1) {
+                if let value = position.valueUsd {
+                    Text(PriceFormat.usdValue(value)).font(.subheadline.weight(.medium)).monospacedDigit()
+                } else {
+                    Text(verbatim: "—").font(.subheadline.weight(.medium)).foregroundStyle(.tertiary)
+                }
+                Text("Value", tableName: "StellarHome", comment: "[tight] Stellar Home, My Holdings' Earn tab: under what a liquidity position would withdraw now, in dollars").font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
 #endif

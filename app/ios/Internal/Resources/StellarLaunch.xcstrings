@@ -1,6 +1,35 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ in the pool doesn't earn holder rewards." : {
+      "comment" : "Liquidity explainer: coins added to a launch pool stop earning holder rewards. The value is the coin's ticker",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los %@ en el pool no ganan recompensas para holders."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les %@ dans le pool ne gagnent pas de récompenses de détenteur."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "풀에 있는 %@는 홀더 보상을 받지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "池中的 %@ 不赚取持有者奖励。"
+          }
+        }
+      }
+    },
     "%@ pool fee, collected hourly in %@ and %@: %@ to Alliodesk, %@ to holders or the creator. Alliodesk keeps its %@ and never sells it automatically." : {
       "comment" : "A graduated Stellar coin: what happens to its pool's fees. Values in order: the pool fee (0.3%), the quote asset (XLM), the coin's ticker, Alliodesk's share (50%), the holders' or creator's share (50%), the coin's ticker. Alliodesk is never translated",
       "localizations" : {
@@ -36,6 +65,244 @@
         }
       }
     },
+    "%@ price ×%@" : {
+      "comment" : "[tight] A row of the impermanent-loss table: the coin's price changed by this factor. Values: the coin's ticker, the factor (0.1, 2, …)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ price ×%2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio de %1$@ ×%2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix de %1$@ ×%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 가격 ×%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 价格 ×%2$@"
+          }
+        }
+      }
+    },
+    "Add %@ liquidity" : {
+      "comment" : "Title of the add-liquidity sheet and its review. The value is the coin's ticker",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir liquidez a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter de la liquidité à %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 유동성 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为 %@ 添加流动性"
+          }
+        }
+      }
+    },
+    "Add Liquidity" : {
+      "comment" : "[tight] Confirm button of the add-liquidity review",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加流动性"
+          }
+        }
+      }
+    },
+    "Add liquidity" : {
+      "comment" : "[tight] Button on a graduated coin's page: add to its pool",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter de la liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加流动性"
+          }
+        }
+      }
+    },
+    "Added by users" : {
+      "comment" : "[tight] The part of a launch pool's liquidity that people added and can take out",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadida por usuarios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutée par les utilisateurs"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 추가분"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户添加"
+          }
+        }
+      }
+    },
+    "Adding liquidity" : {
+      "comment" : "[tight] Title of the liquidity explainer shown before the first add",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter de la liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 추가하기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加流动性"
+          }
+        }
+      }
+    },
+    "Amount" : {
+      "comment" : "[tight] Remove liquidity: how much of the position",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cantidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금액"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金额"
+          }
+        }
+      }
+    },
+    "Anyone can add liquidity to this pool and earn its fee. Alliodesk takes no share of what your liquidity earns." : {
+      "comment" : "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the section above says). Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquiera puede añadir liquidez a este pool y ganar su comisión. Alliodesk no se queda con nada de lo que gana tu liquidez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout le monde peut ajouter de la liquidité à ce pool et gagner ses frais. Alliodesk ne prend rien sur ce que rapporte votre liquidité."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누구나 이 풀에 유동성을 추가하고 수수료를 받을 수 있어요. Alliodesk는 내 유동성이 버는 수익에서 아무것도 가져가지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任何人都可以向此资金池添加流动性并赚取其手续费。Alliodesk 不从你的流动性所赚取的收益中收取任何份额。"
+          }
+        }
+      }
+    },
     "Apply Change" : {
       "comment" : "Button and review title on a Stellar coin's page: carry out a proposed change of its fee recipient, now that its waiting time is over",
       "localizations" : {
@@ -61,6 +328,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "执行变更"
+          }
+        }
+      }
+    },
+    "Available: %@ %@ · %@ %@" : {
+      "comment" : "Add liquidity: what the account can add (for XLM, what is left once the network fee and minimum balance are kept back). Values: the coin's amount, its ticker, the quote's amount, its code",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Available: %1$@ %2$@ · %3$@ %4$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible: %1$@ %2$@ · %3$@ %4$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible : %1$@ %2$@ · %3$@ %4$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 가능: %1$@ %2$@ · %3$@ %4$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用：%1$@ %2$@ · %3$@ %4$@"
           }
         }
       }
@@ -119,6 +421,644 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "领取欠付费用"
+          }
+        }
+      }
+    },
+    "Compared with holding" : {
+      "comment" : "[tight] Header of the table of what a price change does to a pool position against holding the same coins",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frente a mantener"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par rapport à la détention"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보유 대비"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与持有相比"
+          }
+        }
+      }
+    },
+    "Est. fee APR (24 h)" : {
+      "comment" : "[tight] A launch pool's estimated yearly yield from its trading fees, earned by liquidity providers, from the last 24 hours' volume",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APR de comisiones est. (24 h)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APR des frais est. (24 h)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예상 수수료 APR (24시간)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预计手续费年化 (24 小时)"
+          }
+        }
+      }
+    },
+    "Every trade in this pool pays a 0.3% fee. It stays in the pool, so each share grows with it, and you receive your part when you remove your liquidity." : {
+      "comment" : "Liquidity explainer: how a launch pool's fee is earned",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada operación en este pool paga una comisión del 0,3 %. Se queda en el pool, así que cada parte crece con ella, y recibes la tuya al retirar tu liquidez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque échange dans ce pool paie des frais de 0,3 %. Ils restent dans le pool, donc chaque part grandit avec eux, et vous recevez la vôtre en retirant votre liquidité."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 풀의 모든 거래는 0.3% 수수료를 내요. 수수료는 풀에 남아 각 지분이 함께 커지고, 유동성을 제거할 때 내 몫을 받아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此资金池中的每笔交易都支付 0.3% 的手续费。手续费留在池中，每份额随之增长，你在移除流动性时领取你的部分。"
+          }
+        }
+      }
+    },
+    "Fees earned" : {
+      "comment" : "[tight] The fees the user's liquidity in a launch pool has earned",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comisiones ganadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frais gagnés"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받은 수수료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已赚手续费"
+          }
+        }
+      }
+    },
+    "Fees may or may not make up for this. You can remove your liquidity at any time." : {
+      "comment" : "Liquidity explainer: under the impermanent-loss table",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las comisiones pueden compensarlo o no. Puedes retirar tu liquidez en cualquier momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les frais peuvent compenser cela, ou non. Vous pouvez retirer votre liquidité à tout moment."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수수료가 이를 메울 수도, 못 메울 수도 있어요. 유동성은 언제든 제거할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手续费不一定能弥补这一点。你可以随时移除流动性。"
+          }
+        }
+      }
+    },
+    "Got it" : {
+      "comment" : "[tight] Closes the liquidity explainer and opens the add sheet",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compris"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알겠어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
+    "Liquidity" : {
+      "comment" : "[tight] Header of a graduated coin's pool section",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流动性"
+          }
+        }
+      }
+    },
+    "Liquidity opens when %@ graduates." : {
+      "comment" : "Under a Stellar coin's curve ticket: anyone can add liquidity to the coin's pool once it graduates, not before. The value is the coin's ticker",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liquidez se abre cuando %@ se gradúe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liquidité ouvre quand %@ sera gradué."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@가 졸업하면 유동성이 열려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 毕业后开放流动性。"
+          }
+        }
+      }
+    },
+    "Locked forever" : {
+      "comment" : "[tight] The part of a launch pool's liquidity that is locked forever (the curve's)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueada para siempre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouillée pour toujours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영구 잠김"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久锁定"
+          }
+        }
+      }
+    },
+    "Not enough %@ (the network fee and minimum balance stay)." : {
+      "comment" : "Add liquidity: the account can spend less XLM than the add takes, once the network fee and Stellar's minimum balance are kept back. The value is XLM, never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tienes suficiente %@ (la comisión de red y el saldo mínimo se quedan)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de %@ (les frais de réseau et le solde minimum restent)."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이 부족해요 (네트워크 수수료와 최소 잔액은 남아요)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不足（网络费和最低余额需保留）。"
+          }
+        }
+      }
+    },
+    "Not enough %@." : {
+      "comment" : "Add liquidity: the account holds less than the add takes of the coin, or of its quote asset when that isn't XLM. The value is the coin's ticker or the asset's code (USDC), never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tienes suficiente %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de %@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@이(가) 부족해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不足。"
+          }
+        }
+      }
+    },
+    "Not known" : {
+      "comment" : "[tight] Fees earned on liquidity that came from another account",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inconnu"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알 수 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未知"
+          }
+        }
+      }
+    },
+    "Pool" : {
+      "comment" : "[tight] Review row: the pool liquidity goes into or comes out of",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pool"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "풀"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "资金池"
+          }
+        }
+      }
+    },
+    "Pool share after" : {
+      "comment" : "[tight] Add liquidity: the user's share of the pool once the add lands",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parte del pool después"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part du pool après"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "추가 후 풀 지분"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加后的池份额"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "comment" : "[tight] Confirm button of the remove-liquidity review",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
+    "Remove %@ liquidity" : {
+      "comment" : "Title of the remove-liquidity sheet and its review. The value is the coin's ticker",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar liquidez de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer la liquidité de %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 유동성 제거"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 %@ 流动性"
+          }
+        }
+      }
+    },
+    "Remove liquidity" : {
+      "comment" : "[tight] Button on a graduated coin's page: take the user's own liquidity out of its pool",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer la liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 제거"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除流动性"
+          }
+        }
+      }
+    },
+    "Review" : {
+      "comment" : "[tight] Add or remove liquidity: opens the review",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검토"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看"
+          }
+        }
+      }
+    },
+    "Slippage" : {
+      "comment" : "[tight] Remove liquidity: the most the price may move against the user",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deslizamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slippage"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "슬리피지"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滑点"
+          }
+        }
+      }
+    },
+    "That's too little: the pool's ratio leaves nothing on one side." : {
+      "comment" : "Add liquidity: the amount typed rounds to nothing on one side",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es muy poco: la proporción del pool no deja nada en un lado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est trop peu : le ratio du pool ne laisse rien d'un côté."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "너무 적어요: 풀 비율상 한쪽이 0이 돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数额太小：按资金池比例，一侧为零。"
+          }
+        }
+      }
+    },
+    "The pool couldn't be read." : {
+      "comment" : "A launch pool's read failed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el pool."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pool n'a pas pu être lu."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "풀을 읽지 못했어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取资金池。"
+          }
+        }
+      }
+    },
+    "The review prices your add again and shows the exact amounts you add. If the price moves before they land, nothing is added, only the network fee is paid, and you can try again." : {
+      "comment" : "Add liquidity: the review re-prices the add, which then goes through at exactly the reviewed amounts or not at all (a failed add still pays Stellar's network fee)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La revisión vuelve a calcular el precio y muestra las cantidades exactas que añades. Si el precio cambia antes de que se confirmen, no se añade nada, solo se paga la comisión de red y puedes volver a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vérification recalcule le prix et affiche les montants exacts que vous ajoutez. Si le prix bouge avant leur confirmation, rien n'est ajouté, seuls les frais de réseau sont payés, et vous pouvez réessayer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검토 화면에서 가격을 다시 계산해 추가할 정확한 금액을 보여줘요. 반영되기 전에 가격이 움직이면 아무것도 추가되지 않고 네트워크 수수료만 내며, 다시 시도할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认页面会重新计算价格，并显示你将添加的确切金额。如果在完成前价格变动，则不会添加任何内容，只支付网络费，你可以重试。"
           }
         }
       }
@@ -449,7 +1389,7 @@
       }
     },
     "Get %@" : {
-      "comment" : "Button under a Stellar coin's curve ticket when the account holds less of the coin's quote asset than the buy: opens Swap to buy it. The value is the asset's code (USDC), never translated",
+      "comment" : "Button that opens Swap to buy what an action lacks: under a Stellar coin's curve ticket, the coin's quote asset; under an add of liquidity, the coin or its quote asset. The value is the asset's code (USDC) or the coin's ticker, never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1881,6 +2821,35 @@
         }
       }
     },
+    "Updating…" : {
+      "comment" : "[tight] Fees earned while the indexer hasn't read the user's latest add or removal",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 중…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新中…"
+          }
+        }
+      }
+    },
     "Veto" : {
       "comment" : "[tight] Button on a Stellar coin's page, for its fee recipient: refuse a proposed change of the account that receives its creator fees",
       "localizations" : {
@@ -2192,6 +3161,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你（仅网络费用）"
+          }
+        }
+      }
+    },
+    "You receive (est.)" : {
+      "comment" : "[tight] Remove liquidity: what the removal would bring back now, fees included",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibes (est.)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous recevez (est.)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받는 금액 (예상)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你将收到（估算）"
+          }
+        }
+      }
+    },
+    "Your liquidity" : {
+      "comment" : "[tight] What the user's liquidity in a launch pool would withdraw now, fees included",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 유동성"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的流动性"
+          }
+        }
+      }
+    },
+    "Your share" : {
+      "comment" : "[tight] The user's share of a launch pool",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu parte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre part"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내 지분"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的份额"
           }
         }
       }

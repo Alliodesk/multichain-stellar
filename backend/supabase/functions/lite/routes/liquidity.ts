@@ -1,8 +1,17 @@
 // Launch liquidity (docs/DESIGN-launch-liquidity.md §4): a graduated launch's pool (a viewer route: no session needed,
 // §6.0), and the plans that add to it and take the account's own liquidity back out, through Soroswap's router
 // (session routes). DyorHQ takes no share of either.
-import { amountArg, bad, clientIp, intArg, json, readJson, Router } from "../../_shared/http.ts";
-import { launchLiquidity, LiquidityAddInput, liquidityAddPlan, liquidityPositions, liquidityQuote, liquidityRemovePlan } from "../../_shared/liquidity.ts";
+import { amountArg, bad, clientIp, json, readJson, Router } from "../../_shared/http.ts";
+import {
+  launchLiquidity,
+  LiquidityAddInput,
+  liquidityAddPlan,
+  liquidityPositions,
+  liquidityQuote,
+  LiquidityQuoteInput,
+  liquidityRemovePlan,
+  LiquidityRemoveInput,
+} from "../../_shared/liquidity.ts";
 import { liveCount } from "../../_shared/ratelimit.ts";
 import { isContractId } from "../../_shared/stellar.ts";
 import { accountViewer, user, viewer } from "./auth.ts";
@@ -21,9 +30,24 @@ function launchToken(v: unknown): string {
   return v;
 }
 
-function addInput(b: Record<string, unknown>): LiquidityAddInput {
+function quoteInput(b: Record<string, unknown>): LiquidityQuoteInput {
   if (b.side !== "token" && b.side !== "quote") throw bad("bad_side", "side is token or quote.");
   return { token: launchToken(b.token), side: b.side, amount: amountArg(b.amount, "amount") };
+}
+
+/** An add as the phone priced it: both exact amounts. */
+function addInput(b: Record<string, unknown>): LiquidityAddInput {
+  return { token: launchToken(b.token), tokenAmount: amountArg(b.tokenAmount, "tokenAmount"), quoteAmount: amountArg(b.quoteAmount, "quoteAmount") };
+}
+
+/** A removal as the phone priced it: the exact LP and both minimums. */
+function removeInput(b: Record<string, unknown>): LiquidityRemoveInput {
+  return {
+    token: launchToken(b.token),
+    lp: amountArg(b.lp, "lp"),
+    minToken: amountArg(b.minToken, "minToken"),
+    minQuote: amountArg(b.minQuote, "minQuote"),
+  };
 }
 
 export function register(router: Router): void {
@@ -42,13 +66,13 @@ export function register(router: Router): void {
     const v = await accountViewer(req);
     await liveCount(v.scope === "owner", clientIp(req))();
     const token = url.searchParams.get("token");
-    const view = await liquidityPositions(v.address, token === null ? null : launchToken(token));
+    const view = await liquidityPositions(v.address, token === null ? null : launchToken(token), { scope: v.scope });
     return v.scope === "public" ? json(view, 200, PUBLIC_VIEW) : json(view);
   });
 
   router.on("POST /v1/liquidity/quote", async ({ req }) => {
     const u = await user(req);
-    return json(await liquidityQuote(u, addInput(await body(req))));
+    return json(await liquidityQuote(u, quoteInput(await body(req))));
   });
 
   router.on("POST /v1/liquidity/add", async ({ req }) => {
@@ -58,9 +82,6 @@ export function register(router: Router): void {
 
   router.on("POST /v1/liquidity/remove", async ({ req }) => {
     const u = await user(req);
-    const b = await body(req);
-    return json(
-      await liquidityRemovePlan(u, { token: launchToken(b.token), bps: intArg(b.bps, "bps", 1, 10_000), slippageBps: intArg(b.slippageBps, "slippageBps", 1, 1_000) }, clientIp(req)),
-    );
+    return json(await liquidityRemovePlan(u, removeInput(await body(req)), clientIp(req)));
   });
 }

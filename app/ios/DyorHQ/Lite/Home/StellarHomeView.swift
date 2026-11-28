@@ -565,7 +565,7 @@ struct StellarHomeView: View {
                 savedUnreadRow(.spot)
             case .earn:
                 // The positions are never saved (only Earn's total is): "none" only once they were read in this session.
-                if model.earn.isEmpty {
+                if model.earn.isEmpty && model.liquidity.isEmpty {
                     if model.reads.isRead(.perps) {
                         holdingsEmpty(LocalizedStringResource("No Earn positions", table: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab when the account lends nothing"),
                                       LocalizedStringResource("Supply XLM or USDC on the Earn tab to start earning.", table: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab when the account lends nothing: how to start. XLM and USDC are never translated"))
@@ -577,7 +577,14 @@ struct StellarHomeView: View {
                         ForEach(Array(model.earn.enumerated()), id: \.element.id) { index, position in
                             Button { router.openStellar(.earn(market: position.id)) } label: { StellarEarnPositionRow(position: position) }
                                 .buttonStyle(.plain)
-                            if index < model.earn.count - 1 { Divider().padding(.leading, 44) }
+                            if index < model.earn.count - 1 || !model.liquidity.isEmpty { Divider().padding(.leading, 44) }
+                        }
+                        // Launch liquidity, after the loans: each opens its coin's Launch page, whose Liquidity section
+                        // manages it.
+                        ForEach(Array(model.liquidity.enumerated()), id: \.element.id) { index, position in
+                            Button { router.openStellar(.launch(token: position.token)) } label: { StellarLiquidityPositionRow(position: position) }
+                                .buttonStyle(.plain)
+                            if index < model.liquidity.count - 1 { Divider().padding(.leading, 44) }
                         }
                     }
                 }

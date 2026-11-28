@@ -190,6 +190,7 @@ export type ErrorCode =
   | "pool_moved"
   | "pool_unknown"
   | "nothing_to_remove"
+  | "position_changed"
   | "amount_too_small"
   | "bad_token"
   | "bad_side"
@@ -622,11 +623,19 @@ export interface LaunchLiquidity {
   } | null;
 }
 
-/** An add of liquidity, by the amount typed on either side: the other follows the pool's ratio (§4.3). */
-export interface LiquidityAddRequest {
+/** A quote for an add, by the amount typed on either side: the other follows the pool's ratio (§4.3). */
+export interface LiquidityQuoteRequest {
   token: ContractAddress;
   side: "token" | "quote";
   amount: Units;
+}
+
+/** An add of exactly these two amounts, as the phone priced them from its own read of the pool (§4.3): built only when
+ *  they fit the pool now, else 409 pool_moved. */
+export interface LiquidityAddRequest {
+  token: ContractAddress;
+  tokenAmount: Units;
+  quoteAmount: Units;
 }
 
 /** Exactly what an add takes now, the LP it mints and the account's share once it lands. */
@@ -662,17 +671,25 @@ export interface LiquidityPosition {
   basisKnown: boolean;
   /** The live LP isn't yet what the indexer recorded: an add or a removal it hasn't read yet. */
   pending: boolean;
+  /** What it would withdraw now, the coin at the pool's price, in USD; null without the quote's price. */
+  valueUsd: Usd;
+  /** The pool as this answer read it (live for the owner; at most a minute old in the public view): the phone prices a
+   *  removal from these. */
+  reserves: { token: Units; quote: Units; totalLp: Units };
 }
 
 export interface LiquidityPositions {
   positions: LiquidityPosition[];
 }
 
-/** A removal of `bps` of the account's LP (10,000: all of it), at its estimate less `slippageBps` (§4.4). */
+/** A removal of exactly `lp` for at least these minimums, as the phone priced it from its own read of the position and
+ *  the pool (§4.4): built only while the account holds that LP (else 409 position_changed) and the pool pays at least
+ *  the minimums (else 409 pool_moved, `detail.action` "remove"). */
 export interface LiquidityRemoveRequest {
   token: ContractAddress;
-  bps: number;
-  slippageBps: number;
+  lp: Units;
+  minToken: Units;
+  minQuote: Units;
 }
 
 export interface SwapQuoteRequest {
@@ -995,6 +1012,9 @@ export interface Holdings {
   xlm: XlmPosition | null;
   spot: SpotHolding[];
   earn: EarnPosition[];
+  /** Added: the account's launch liquidity (GET /v1/liquidity/positions' rows), part of Earn: read with Blend's
+   *  positions, counted in totals.earn, and failed with them. */
+  liquidity?: LiquidityPosition[];
   launch: LaunchHolding[];
   /** A part is null, and complete false, when it couldn't be read. */
   totals: { spot: Usd; earn: Usd; launch: Usd; total: Usd; complete: boolean };
@@ -1529,7 +1549,7 @@ export interface Routes {
   "GET /v1/launches/:token/liquidity": { auth: "viewer"; query: ViewerQuery; response: LaunchLiquidity };
   /** The account's liquidity positions; with ?token=, that launch's pool's alone, read live even before it is indexed. */
   "GET /v1/liquidity/positions": { auth: "viewer"; query: { token?: ContractAddress } & ViewerQuery; response: LiquidityPositions };
-  "POST /v1/liquidity/quote": { auth: "session"; body: LiquidityAddRequest; response: LiquidityQuote };
+  "POST /v1/liquidity/quote": { auth: "session"; body: LiquidityQuoteRequest; response: LiquidityQuote };
   "POST /v1/liquidity/add": { auth: "session"; body: LiquidityAddRequest; response: PlanView };
   "POST /v1/liquidity/remove": { auth: "session"; body: LiquidityRemoveRequest; response: PlanView };
   "GET /v1/activity": {

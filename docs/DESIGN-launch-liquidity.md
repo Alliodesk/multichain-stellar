@@ -1,6 +1,7 @@
 # Launch liquidity: anyone can add to a graduated launch's pool
 
-**Status:** design, 2026-11-28. Developer document. Nothing in it is built.
+**Status:** built, 2026-11-28, on `native/launch-liquidity`: L1–L6 (contracts' tests, backend, verifiers, the app); L7
+(the journeys and the fee measurements) open. Developer document.
 
 A graduated launch trades in a Soroswap pair. Today only the launch's locked LP is in that pair. This design lets any
 user add their own liquidity to it from the launch page, see the position, and take it out again, the way Monday
@@ -25,7 +26,7 @@ this repository:
 | Authorization | Both call `to.require_auth()`. Beneath `add_liquidity`: `token_a.transfer(to, pair, amount_a)` and `token_b.transfer(to, pair, amount_b)`, **amounts computed from the reserves at execution**. Beneath `remove_liquidity`: `pair.transfer(to, pair, liquidity)` |
 | Pair address | Deterministic: the contract the factory deploys with salt `sha256(xdr(token_0) ‖ xdr(token_1))`, tokens sorted (`soroswap_library::pair_for`) |
 | Soroswap protocol fee | A factory switch (`fees_enabled`, `fee_to`), **off on both networks** (`DESIGN-stellar-contracts-v2.md`, venue table). If Soroswap turned it on, one sixth of the fee growth would be minted to `fee_to` as LP at the next deposit or withdrawal, and LPs would keep 0.25% of the 0.3%. Soroswap's switch, not DyorHQ's |
-| What an add can't absorb | The user signs the exact transfer amounts. If the pool trades between the build and the transaction's inclusion, the router computes other amounts, the signature no longer matches and the transaction fails: **an add goes through at exactly the reviewed amounts, or nothing moves**. A removal signs only the LP it sends, so it goes through at any price above its minimums |
+| What an add can't absorb | The user signs the exact transfer amounts. If the pool trades between the build and the transaction's inclusion, the router computes other amounts, the signature no longer matches and the transaction fails: **an add goes through at exactly the reviewed amounts, or no tokens move** (the network fee is still paid). A removal signs only the LP it sends, so it goes through at any price above its minimums |
 | One contract call per Soroban transaction | An add is one transaction; "swap half, then add" would be two |
 | Launch token transfer lock | Until graduation only the launchpad and the launch's executors can move the token (`contracts/launch-token-v2/src/lock.rs`), so no pool can hold it before then |
 | Graduation | `exec-soroswap` seeds a fresh pair and refuses one that already has LP (`PoolNotEmpty`); the LP goes to `lp-locker` forever; with holder sharing on, the pool is excluded from holder rewards in the same transaction (`DESIGN-stellar-contracts-v2.md` §5.5) |
@@ -37,13 +38,13 @@ this repository:
 
 | | Monday Trade | DyorHQ (this design) |
 |---|---|---|
-| Where | A pool's Liquidity panel | The launch page's Liquidity card, and Portfolio |
+| Where | A pool's Liquidity panel | The launch page's Liquidity section, and Home's Earn holdings |
 | Price range | Min and max | Full range: nothing to set |
 | In or out of range | Shown; out of range earns nothing | Always earning while the pool trades |
 | Deposit | Both tokens in range, one token out of range | Both tokens, at the pool's ratio; enter one, the other follows |
 | Fees | Collected with Claim Fee | Added to the position as they are earned; paid out with any removal |
 | Add to a position | Add, same range | Add |
-| Remove | 25 / 50 / 70 / 100% or custom | 25 / 50 / 75 / 100% or a slider |
+| Remove | 25 / 50 / 70 / 100% or custom | 25 / 50 / 75 / 100% |
 | Impermanent loss | Explained on a docs page | Explained before the first deposit, with the table of §2.3 |
 
 Liquidity is offered only for a launch that has **graduated to Soroswap**. On the curve the card reads "Liquidity
@@ -135,34 +136,54 @@ Paths are under `backend/supabase/functions/` unless they say otherwise.
   are base units: the app values them with the launch page's prices.
 - **New** `GET /v1/liquidity/positions[?token=]` (a viewer route about an account): `{positions: [{token, symbol, quote,
   pair, lp, shareBps, tokenAmount, quoteAmount, feesEarned: {token, quote} | null, vsHoldQuote | null, basisKnown,
-  pending}]}`. The LP is read live (`pair.balance`); the cost basis comes from §4.6; `pending` while the live LP isn't
-  yet what the indexer recorded. With `?token=` it answers that pool alone, live, even before the indexer has seen it.
-  A route of its own rather than a part of `/v1/holdings`, so the holdings answer, its fixtures and the phone's model
-  stay as they are; Home and Portfolio read it beside the holdings.
+  pending, valueUsd, reserves}]}`, the 50 most recently changed. For the owner the LP is read live (`pair.balance`);
+  the cost basis comes from §4.6; `pending` while the live LP isn't yet what the indexer recorded; `valueUsd` what it
+  would withdraw now, the coin at the pool's price (about twice its quote side), in the quote's USD; `reserves` the
+  pool it was valued with, which the phone prices a removal from. Positions are read at most 8 at once. The public view
+  (a watched account) reads no balance: its indexed LP, each pool at most a minute old (shared by every caller), and
+  no cost basis (`feesEarned` and `vsHoldQuote` null), as holdings' public view leaves DyorHQ's history out. With `?token=` it answers that pool alone, live, even before the indexer
+  has seen it.
+- **`GET /v1/holdings`** gains `liquidity` (the same rows, the account's indexed positions) as part of Earn: read with
+  Blend's positions, failed with them, and counted in `totals.earn`, so Home's figures need nothing new. A position's
+  24-hour change is worked out from its two coins': valued at the pool's price it moves as √(coin's USD price × quote's
+  USD price), so 1 + c = √((1 + c_coin)(1 + c_quote)) (fees aside). Without either change it is left out of
+  `change24h`'s figures, as an unpriced holding is.
 
 ### 4.3 Adding
 
 - `POST /v1/liquidity/quote {token, side: "token" | "quote", amount}` → `{tokenAmount, quoteAmount, lpEstimate,
   shareAfterBps, reserves}`. The other side is the router's own figure, `floor(amount · r_other / r_side)`. Nothing is
-  stored: the build re-reads.
-- `POST /v1/liquidity/add` (same body) → a plan of one step `lp_add`. Refused with 422 `liquidity_closed` unless
-  `actions.addLiquidity`, `amount_too_small` when either side rounds to 0, 409 `not_enough_balance` for the launch
-  token or a quote other than XLM, and by the plan's affordability check for XLM. An amount typed in the quote buys
-  the most launch tokens it can, and the quote taken is the router's figure for those, never more than typed.
+  stored. The app prices adds itself (below); the quote stays for other clients.
+- **The phone prices the add.** When the review opens, the phone reads the pool (`GET /v1/launches/:token/liquidity`)
+  and works out the exact pair itself (`LiquidityMath`: the amount typed and the router's figure for the other side,
+  or Max: the side that runs out first against both balances). It sends both amounts.
+- `POST /v1/liquidity/add {token, tokenAmount, quoteAmount}` → a plan of one step `lp_add`, built only when the two
+  amounts still fit the pool (`checkAddFits`: the router's quote for `tokenAmount` is `quoteAmount`), else 409
+  `pool_moved` (`detail.action` "add"). Also refused with 422 `liquidity_closed` unless `actions.addLiquidity`,
+  `amount_too_small` when either side is 0, 409 `not_enough_balance` for the launch token or a quote other than XLM,
+  and by the plan's affordability check for XLM. So the plan can't differ from what the phone binds because the pool
+  traded between the phone's read and the build: it is refused with words, and trying again prices it afresh.
 - **Builder:** `invoke(router, "add_liquidity", [token, quote, a, b, a, b, user, now + 600])`, so **desired =
-  minimum**. When the step is built at confirmation, a pool that moved since the review makes the simulation fail
-  with the router's `InsufficientAAmount`/`InsufficientBAmount` (already named in `_shared/v2_errors.ts`); after
-  signing, a move makes the network refuse the signature. Both surface as `pool_moved` (§5.2).
+  minimum**. The step is built when the review opens, and signed as built when the user confirms. A pool that moves
+  during the build makes the simulation fail with the router's `InsufficientAAmount`/`InsufficientBAmount` (also
+  `pool_moved`). One that moves after it, while the review is open or before inclusion, makes the add fail on chain
+  (`function_trapped`): nothing is added, the network fee is paid, and the app says so (§5.2).
 - **Intent:** `kind: "lp_add"`, `spend {token: a, quote: b}`, `calls [{contract: router, fn: "add_liquidity"}]`,
-  `liquidity {pair, token, quote, tokenAmount: a, quoteAmount: b}`, and display fields (symbol, quote code, share
-  after).
+  `liquidity {pair, token, quote, tokenAmount: a, quoteAmount: b}`, and display fields (symbol, quote code, venue).
 
 ### 4.4 Removing
 
-- `POST /v1/liquidity/remove {token, bps: 1…10000, slippageBps: 1…1000}` → a plan of one step `lp_remove`. The LP is
-  read live: `bps = 10000` takes the whole balance, otherwise `floor(balance · bps / 10000)`; 0 is 422
-  `nothing_to_remove`. Each side's estimate is `floor(lp · r / T)` and its minimum `estimate · (10000 − slippageBps)
-  / 10000`, as swaps compute `minOut`.
+- **The phone prices the removal.** When the review opens, the phone reads the position and its pool live
+  (`GET /v1/liquidity/positions?token=`, whose rows carry the `reserves` they were valued with) and works out the LP
+  (`bps = 10000` the whole balance, otherwise `floor(balance · bps / 10000)`), each side's estimate `floor(lp · r /
+  T)` and its minimum `estimate · (10000 − slippageBps) / 10000`, as swaps compute `minOut`, with the swap's saved
+  slippage. It sends the LP and both minimums.
+- `POST /v1/liquidity/remove {token, lp, minToken, minQuote}` → a plan of one step `lp_remove` of exactly those,
+  built only while they still hold (`checkRemoval`): 422 `nothing_to_remove` with no LP, 409 `position_changed` when
+  the account holds less LP than that now, 422 `amount_too_small` when a side would pay nothing, 409 `pool_moved`
+  (`detail.action` "remove") when the pool now pays less than a minimum. The display's share removed is worked out
+  from the LP held. A 100% removal takes the balance the phone read; LP that arrives between the read and the build
+  stays.
 - **Builder:** `invoke(router, "remove_liquidity", [token, quote, lp, minToken, minQuote, user, now + 600])`.
 - **Intent:** `kind: "lp_remove"`, `spend {pair: lp}`, `receive {token: minToken, quote: minQuote}`, `calls
   [{contract: router, fn: "remove_liquidity"}]`, `liquidity {pair, token, quote}`, display fields (share removed,
@@ -249,49 +270,64 @@ and the pool fee). A **Liquidity** block joins it, shown when the launch state's
 (§4.2), which the server sets only for a launch graduated to Soroswap:
 
 - **Pool:** fee 0.3%; est. fee APR (last 24 h); depth as **Locked forever** (the locker's share) and **Added by
-  users** (the rest), each in both tokens and USD.
-- **Your liquidity**, when the account holds LP: share of the pool, value, fees earned. Buttons **Add liquidity**
-  and **Manage**.
-- The footer keeps "The curve's liquidity is locked forever in a Soroswap pool" and the harvest copy, and adds: "Anyone
-  can add liquidity to this pool and earn its fee. DyorHQ takes no share of it."
-- On the curve, `ticketSection` gets one line: "Liquidity opens when SYM graduates."
-
-Add liquidity and Manage open `StellarLaunchLiquidityView` (§5.2, §5.3), which holds both reviews, each in the
-existing `StellarConfirmationSheet`. `StellarReviewConfirmTests` lists the new file with 2 sheets; the launch page's
-count stays 11.
+  users** (the rest), each in both tokens.
+- **Your liquidity**, when the account holds LP: your share ("<0.01%" for a sliver), what it would withdraw now in
+  both tokens, and fees earned ("Updating…" while the indexer hasn't read the latest add or removal, "Not known" for LP
+  that came from another account, "—" for a watched account, whose public view has no cost basis). Buttons **Add
+  liquidity** and **Remove liquidity**, for an account that can sign.
+- The section's footer: "Anyone can add liquidity to this pool and earn its fee. DyorHQ takes no share of what your
+  liquidity earns." (The graduated footer above it keeps the locked liquidity's fee split, DyorHQ's share included.)
+- On the curve, the ticket's footer gets one line: "Liquidity opens when SYM graduates."
+- **Reads:** the page reads the pool and the viewer's position (`StellarLiquidityReads`) with its own parts: at once,
+  then every 20 s while the app is active, and on Retry, a pull to refresh or a settled action. The viewer is any
+  account in view: the owner's position live, a watched account's indexed one.
+- **Sheets:** the page's List presents the explainer, the add and the removal (`StellarLiquiditySheet`); a Section's
+  rows come and go as it scrolls, so none of them hosts one. Each review is the existing `StellarConfirmationSheet`.
+  `StellarReviewConfirmTests` lists the new file with 2 sheets; the launch page's count stays 11.
 
 ### 5.2 Add liquidity (`Lite/Launch/StellarLaunchLiquidityView.swift`)
 
 - **First time only:** an explainer sheet: how fees are earned, the table of §2.3, holder rewards (when the launch
   shares fees with holders), and that the position can be removed at any time. "Got it" is remembered per account.
-- **Two linked amount fields** (`StellarAmountField`), SYM and the quote, each with its balance and Max. Typing one
-  fills the other at the pool's ratio; Max takes the side that runs out first, keeping back the fee
-  (`store.maxAmount(asset:stepKind: "lp_add")`). Not enough of one side: "Get SYM" or "Get XLM" opens Swap with that
-  asset to buy, as the curve ticket's "Get %@" does.
+- **Two linked amount fields** (`StellarAmountField`), SYM and the quote, each with Max, and what the account can add
+  under them ("Available: …": for XLM, what is left once the fee and the minimum balance are kept back,
+  `store.maxAmount(asset:stepKind: "lp_add")`). Typing one fills the other at the pool's ratio. Max fills both with
+  the side that runs out first, and the review prices Max again against both balances, so a price move since can't
+  take more than either; with nothing of one side, Max fills the pressed field and the shortfall says what is missing.
+  Not enough of the coin: "Get SYM" opens Swap to buy it; not enough of a quote other than XLM: "Get USDC", as the
+  curve ticket offers it. Not enough XLM reads "Not enough XLM (the network fee and minimum balance stay)."
 - **Rows:** pool share after; est. fee APR; "SYM in the pool doesn't earn holder rewards" when sharing is on.
 - **No slippage setting.** An add goes through at exactly the reviewed amounts or not at all (facts table), so the
-  sheet says "You add exactly these amounts. If the price moves first, nothing is added and you can try again."
-- **Review** rows: You add (both tokens, exact), Pool (SYM/XLM on Soroswap), Share after, network fee.
-- **Pool moved:** a failed add shows "The pool's price moved before your liquidity was added. Nothing left your
-  wallet." and **Try again**, which builds a fresh plan at the new ratio and asks for a new confirmation. The plan
-  is built only when the user confirms (as every plan is), so the window is about one ledger.
+  sheet says "The review prices your add again and shows the exact amounts you add. If the price moves before they
+  land, nothing is added, only the network fee is paid, and you can try again."
+- **Review** rows: Pool (SYM/XLM · Soroswap), then the shared rows: what you pay (both tokens, exact, as the review
+  priced them) and the network fee. The share after is the sheet's estimate; the review doesn't repeat it, since it
+  prices the add again.
+- **While the sheet is open** it follows the page's reads of the pool (every 20 s), so its linked amounts, shortfall
+  and share use the pool as last read.
+- **Pool moved:** before anything is signed (the build), "The pool's price moved before your liquidity was added.
+  Nothing was sent. Try again for the new price."; closing the review and tapping Review again prices it afresh. After
+  the signature (`function_trapped` on chain), "…Only the network fee was paid. Try again for the new price."
 
-### 5.3 Manage and remove
+### 5.3 The position and removing
 
-- **Position view** (from the launch page's Manage, from Portfolio and from Home's holdings): status "Earning fees"
-  (always, the pool is full range); pool share; your SYM and quote now; **fees earned**; **compared with holding**;
-  Add and Remove. When the server marks the cost basis unknown (LP received from another account), fees earned and
-  the comparison read "Not known for LP that came from another account".
-- **Remove:** chips 25 / 50 / 75 / 100% and a slider; you receive (estimated, fees included) both tokens; minimums
-  from the slippage, which is the swap's saved per-account setting, range and `SlippageSheet` (`StellarSwapModel`,
-  default 1%); Review with You send (the LP share), You receive at least (both tokens) and the network fee. 100%
-  removes the whole LP balance read at build time (as Earn's `WholePosition`).
+- **The position** is the launch page's Liquidity section (§5.1), opened from there or from Home's Earn holdings.
+- **Remove:** a segmented 25 / 50 / 75 / 100%; you receive (estimated, fees included) both tokens; the slippage, which
+  is the swap's saved per-account setting, range and `SlippageSheet` (`StellarSwapModel`, default 1%). The review
+  prices it again from the position and pool read then (§4.4) and shows Pool, then the shared rows: what you pay (the
+  LP, "SYM/XLM LP"), the minimum of each token (the coin by its ticker) and the network fee. A pool that moved past the
+  minimums, or a position that changed, is refused before anything is signed, with words, and closing the review and
+  tapping Review again prices it afresh (Review stays off for a removal that would pay nothing on a side); a move after the signature fails it on chain ("…Only the network fee was paid. Review again for a new
+  price.").
 
 ### 5.4 Holdings, Activity, notifications
 
-- **Home and Portfolio:** a Liquidity row per position (`GET /v1/liquidity/positions`) in the Earn group
-  (`StellarHoldingCategory.earn`, `StellarPortfolioModel.Section.earn`), valued at the pool's reserves and counted in
-  the totals; it opens the position view.
+- **Home:** a Liquidity row per position (holdings' `liquidity`, §4.2) in My Holdings' Earn tab, after the Blend
+  loans: the pool, the account's share and its value, counted in Earn's total by the server; it opens the coin's Launch
+  page, whose Liquidity section is the position view. Portfolio's My Holdings lists tokens only (Blend positions aren't
+  in it either), so it gains no row. Adds and removals are in section `earn`: they show in Activity under Earn, and
+  Portfolio's Earn network fees include theirs, while its Earn trades, volume and P&L stay Blend's (`portfolio.ts`
+  counts `earn_deposit` and `earn_withdraw` only; counting liquidity there is §9's).
 - **Activity** is the server's (`/v1/activity`, titles in §4.7); DyorLite's `StellarActivityPresenter` words the two
   new kinds ("Added 1,000 XLM and 52,400 SYM to SYM/XLM", "Removed 50% of SYM/XLM: 512 XLM and 26,900 SYM"). Section
   `earn`, so `StellarActivityRecorder` and its exhaustive switch need no new case. Settled adds and removals notify
@@ -299,8 +335,8 @@ count stays 11.
 
 ### 5.5 Strings
 
-New keys in `StellarLaunch`, `StellarReview`, `StellarHome`, `StellarPortfolio` and `StellarProfile`, in all five
-languages (en, es, fr, zh-Hans, ko). Chips and stats are `[tight]`; Soroswap, XLM, USDC and the coin's symbol are
+New keys in `StellarLaunch`, `StellarHome` and DyorLite's `Localizable` (titles, activity, errors), in all five
+languages (en, es, fr, zh-Hans, ko), with the catalogs' own terms (fr "slippage", "gradué"; ko "홀더 보상"). Chips and stats are `[tight]`; Soroswap, XLM, USDC and the coin's symbol are
 never translated. `check-lite-strings.py` and `scripts/dev/check-strings.py --enforce` must pass.
 
 ## 6. Security
@@ -316,7 +352,7 @@ What the design holds to, and where:
 - **The phone signs nothing it didn't review.** An add's authorization holds exactly the two reviewed transfers into
   the derived pair; a removal's exactly the reviewed LP. Any other node, destination or amount is refused before
   signing.
-- **An add can't be sandwiched.** A trade that moves the pool before inclusion makes the add fail, and nothing moves
+- **An add can't be sandwiched.** A trade that moves the pool before inclusion makes the add fail, and no tokens move (only the network fee is paid)
   (facts table). A removal is held to its minimums.
 - **Before graduation nothing can happen.** The server refuses, and if it didn't, the token's transfer lock would make
   the transaction fail.
@@ -324,7 +360,11 @@ What the design holds to, and where:
 - **Spend caps** on the phone cover both sides of an add and the LP of a removal (§4.7).
 
 **Mainnet gates:** the `lpAdd` and `lpRemove` ceilings measured on mainnet; `soroswapFactory` in the mainnet pins;
-pair events read without a v1 launchpad (§4.6); §3's test passing.
+pair events read without a v1 launchpad (§4.6); §3's test passing; and **the add's pool tied to the launch on chain**.
+Today the phone checks that the pair is the factory's for the launch token and *a* pinned quote, with the quote from
+the server's launch data. A server could name another pinned quote, whose pair anyone can create and price, so before
+signing an add the phone must read the launch's own quote (or its graduated pair) from launchpad v2 on the pinned RPC
+and refuse any other.
 
 ## 7. Verification
 
@@ -334,13 +374,16 @@ pair events read without a v1 launchpad (§4.6); §3's test passing.
 3. **Parity:** the shared vectors equal on both sides (StellarCoreTests and `verify.test.ts`): one accepted add and
    removal, and one refusal per rule of §4.5. Pair-derivation vectors: every testnet launch pool's id, derived, equals
    `lite.launches.pair`.
-4. **DyorLite:** `LiquidityMath` (the other side's amount, share after, removal estimates and minimums, fees earned,
-   compared with holding) on vectors shared with the backend helper.
-5. **App:** `StellarLiquidityTests`; `StellarReviewConfirmTests` with the new screen; both string checks.
+4. **DyorLite:** `LiquidityMath` (the other side's amount, Max against both balances, a removal's LP, estimates and
+   minimums, impermanent loss) against figures the backend's helpers give for the same pool. Fees earned and the
+   comparison with holding are the server's (§4.6).
+5. **App:** `StellarReviewConfirmTests` with the new screen; both string checks. DyorLite's `LiteStoreTests` check that
+   an add (typed and Max) and a removal are priced from a fresh read and send exactly the figures they bind.
 6. **Journey** on a fresh local stack and the simulator: create and graduate a QA launch; account B adds liquidity;
-   account C swaps back and forth; B's position shows fees earned and the comparison; B removes 50%, then 100%; Home,
-   Portfolio and Activity show each step. Pool moved: a swap lands between B's review and confirmation, the add
-   fails with nothing spent, and Try again succeeds.
+   account C swaps back and forth; B's position shows fees earned; B removes 50%, then 100%; the launch page, Home's
+   Earn holdings and Activity show each step. Pool moved: a swap lands between B's sheet and the review's build (the
+   review says nothing was sent, and reviewing again succeeds), and one lands between the build and the confirmation
+   (the add fails on chain with only the fee paid).
 7. **testnet-qa:** the same journey on a graduated QA launch, with the fees of both classes measured. Testnet resets
    on 2026-12-16, which wipes every pool: a journey after that date needs a new graduated launch.
 
@@ -369,3 +412,7 @@ L1, L2 and L4 can run side by side: they touch different files.
   contracts under outside audit (read 2026-11-28). A range position there would be a second pool beside the locked
   Soroswap pair, which the swap router already routes across.
 - **Earn lists pools.** The Earn tab could list graduated pools by fee APR beside Blend.
+- **More on the position.** Its value in dollars, "compared with holding" (the server already sends `vsHoldQuote`) and
+  depth in dollars.
+- **Portfolio counts liquidity.** Portfolio's Earn volume and P&L could count adds, removals and fees earned beside
+  Blend's deposits and withdrawals.

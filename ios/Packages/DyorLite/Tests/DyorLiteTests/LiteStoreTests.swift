@@ -501,6 +501,54 @@ final class LiteStoreTests: XCTestCase {
                        "its quote asset, XLM, from the page")
     }
 
+    // MARK: - Launch liquidity
+
+    /// Launch liquidity is priced on the phone from a read of the pool made as the review builds, and the request carries
+    /// exactly the figures the plan is then bound to (docs/DESIGN-launch-liquidity.md §4.3, §4.4): a pool that traded
+    /// since the sheet read it can't make the server's plan differ from the phone's bindings.
+    func testLiquidityIsPricedOnThePhoneFromAFreshReadAndTheRequestCarriesTheBoundFigures() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        let token = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
+        let xlm = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+        let pair = "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD"
+        // The pool as the review reads it: not what any sheet saw before.
+        let reserves = LiquidityReserves(token: 2_069_138_080_000_000, quote: 43_245_550_000, total: 9_459_000_000_000)
+        let pool = #"{"open":true,"token":"\#(token)","pair":"\#(pair)","quote":"XLM","pool":{"tokenReserve":"\#(reserves.token)","quoteReserve":"\#(reserves.quote)","totalLp":"\#(reserves.total)","lockedLp":"9000000000000","usersLp":"458999999000","feeBps":30,"volume24hQuote":"0","feeApr24hBps":0,"holderSharing":false}}"#
+        let position = #"{"positions":[{"token":"\#(token)","symbol":"ECAT","quote":"XLM","pair":"\#(pair)","lp":"1000000000","shareBps":1,"tokenAmount":"0","quoteAmount":"0","feesEarned":null,"vsHoldQuote":null,"basisKnown":true,"pending":false,"valueUsd":null,"reserves":{"token":"\#(reserves.token)","quote":"\#(reserves.quote)","totalLp":"\#(reserves.total)"}}]}"#
+        let fake: FakeLite = server
+        StubServer.handle(host: fake.host) { request in
+            switch (request.method, request.path) {
+            case ("GET", "/v1/launches/\(token)"): return (200, FakeLite.fixture("launch"))
+            case ("GET", "/v1/launches/\(token)/liquidity"): return (200, Data(pool.utf8))
+            case ("GET", "/v1/liquidity/positions"): return (200, Data(position.utf8))
+            case ("POST", "/v1/liquidity/add"): return (200, Data(FakeLite.plan(id: "lpa", steps: [("s1", "lp_add", "Add liquidity", 500_000)]).utf8))
+            case ("POST", "/v1/liquidity/remove"): return (200, Data(FakeLite.plan(id: "lpr", steps: [("s1", "lp_remove", "Remove liquidity", 500_000)]).utf8))
+            default: return fake.answer(request)
+            }
+        }
+        func call(_ path: String) -> [String: String] { fake.seen.last { $0.path == path }?.json ?? [:] }
+
+        // Typed in the coin: the router's quote for it at the pool read now.
+        let typed = try await store.liquidityAddPlan(token: token, symbol: "ECAT", add: .typed(.token, 1_000_000_000_000))
+        let priced = try XCTUnwrap(LiquidityMath.addAmounts(side: .token, amount: 1_000_000_000_000, reserves: reserves))
+        XCTAssertEqual(call("/v1/liquidity/add"), ["token": token, "tokenAmount": String(priced.token), "quoteAmount": String(priced.quote)])
+        XCTAssertEqual(typed.bindings.calls, [PlanBindings.Call(role: "soroswapRouter", fn: "add_liquidity", args: [0: token, 1: xlm, 6: store.address ?? ""],
+                                                                 amounts: [2: priced.token, 3: priced.quote, 4: priced.token, 5: priced.quote], required: true)])
+        // Max: the side that runs out first at the pool read now, never more than either balance.
+        _ = try await store.liquidityAddPlan(token: token, symbol: "ECAT", add: .max(tokenBalance: 10_000_000_000_000_000, quoteBalance: 123_456_789))
+        let max = try XCTUnwrap(LiquidityMath.maxAdd(tokenBalance: 10_000_000_000_000_000, quoteBalance: 123_456_789, reserves: reserves))
+        XCTAssertEqual(call("/v1/liquidity/add"), ["token": token, "tokenAmount": String(max.token), "quoteAmount": String(max.quote)])
+        XCTAssertLessThanOrEqual(max.quote, 123_456_789)
+
+        // A removal of half the position read now, at 1% slippage: its LP and minimums, sent and bound.
+        let removal = try await store.liquidityRemovePlan(token: token, bps: 5_000, slippageBps: 100)
+        let expected = try XCTUnwrap(LiquidityMath.removal(held: 1_000_000_000, bps: 5_000, slippageBps: 100, reserves: reserves))
+        XCTAssertEqual(call("/v1/liquidity/remove"), ["token": token, "lp": String(expected.lp), "minToken": String(expected.minToken),
+                                                      "minQuote": String(expected.minQuote)])
+        XCTAssertEqual(removal.bindings.minimums, [token: expected.minToken, xlm: expected.minQuote])
+        XCTAssertEqual(removal.bindings.calls?.first?.amounts, [2: expected.lp])
+    }
+
     // MARK: - What a plan may spend
 
     /// A config whose EURC entry names the contract of another asset the account holds (USDC's), the server's own plans

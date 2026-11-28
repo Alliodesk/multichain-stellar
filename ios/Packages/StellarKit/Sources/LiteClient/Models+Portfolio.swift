@@ -75,6 +75,9 @@ public struct StellarHoldings: Codable, Equatable, Sendable {
     public let xlm: StellarXLMPosition?
     public let spot: [SpotHolding]
     public let earn: [EarnPosition]
+    /// The account's launch liquidity, part of Earn: read with Blend's positions and counted in `totals.earn`. Nil from
+    /// older servers.
+    public let liquidity: [StellarLiquidityPosition]?
     public let launch: [LaunchHolding]
     public let totals: Totals
     public let change24h: Change
