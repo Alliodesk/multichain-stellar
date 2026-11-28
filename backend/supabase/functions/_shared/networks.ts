@@ -187,9 +187,11 @@ const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
   // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
-  // Provisional: the swap class's ceilings (the router, the pair and two token transfers, as a swap), until
-  // measure-fees.ts measures adds and removals of launch liquidity (docs/DESIGN-launch-liquidity.md §4.7).
-  lpAdd: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
+  // 2 × a first add of launch liquidity, which writes the account's LP balance: 853,597 (recorded, testnet-qa,
+  // 2026-11-28, lite_e2e_v2's liquidity journey). Re-measured on mainnet before release.
+  lpAdd: { maxFee: 1_720_000n, maxResourceFee: 1_710_000n },
+  // A removal measured 84,778 (same journey): 2 × that would be 170,000. The swap class's ceilings are kept until
+  // mainnet's measure, so a removal whose token balance must be restored inline still fits.
   lpRemove: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
 };
 /** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but
