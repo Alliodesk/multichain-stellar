@@ -422,6 +422,8 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(view.contains("let impactBps = review.reviewImpactBps(builtVenue: StellarSwapReview.builtVenue(built, pinned: LiteGate.pinned))"),
                       "the stricter route's until built, then the built one's")
         XCTAssertTrue(view.contains("let tier = StellarSwapImpact.of(impactBps: impactBps,"))
+        XCTAssertTrue(view.contains("let valued = shown.route ?? review.route"), "the Value row follows the built route, as You receive does")
+        XCTAssertTrue(view.contains("valueRow(valueIn, valueOut, lossBps: valued.totalLossBps)"))
         XCTAssertTrue(view.contains("let holds = tier.holdsToConfirm || tier == .blocked"), "a route past the block is held, never sent on a tap")
         XCTAssertTrue(view.contains("you get about \\(NumberStyle.basisPoints(model.impactBps ?? 0)) less"), "the screen's warning names the figure its tier reads")
         XCTAssertEqual(view.components(separatedBy: "StellarSwapWords.testnetNote").count - 1, 2, "under You Receive and on the review")

@@ -152,7 +152,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si se envía por Stellar DEX, recibes alrededor de un %@ menos que su precio para una cantidad pequeña."
+            "value" : "Si en su lugar se envía por Stellar DEX, recibes alrededor de un %@ menos que su precio para una cantidad pequeña."
           }
         },
         "fr" : {

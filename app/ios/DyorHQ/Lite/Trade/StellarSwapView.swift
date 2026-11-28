@@ -387,6 +387,7 @@ private struct StellarSwapConfirmation: View {
 
     var body: some View {
         let shown = review.shown(built: built, pinned: LiteGate.pinned)
+        let valued = shown.route ?? review.route
         // One figure for the row, the hold and its question: the stricter of the routes the plan may take until its swap
         // step is built, then the route it takes (`reviewImpactBps`).
         let impactBps = review.reviewImpactBps(builtVenue: StellarSwapReview.builtVenue(built, pinned: LiteGate.pinned))
@@ -405,10 +406,12 @@ private struct StellarSwapConfirmation: View {
             DetailRow("Venue", verbatim: StellarSwapRoute.name(shown.venue))
             DetailRow("Route", verbatim: shown.route.map(pathText) ?? "—")
             DetailRow("Slippage", NumberStyle.basisPoints(review.slippageBps))
-            // Frozen with the review: a requote never moves it after Review was tapped.
+            // From the quote reviewed, never a requote: the stricter of the routes the plan may take until its swap step is
+            // built, then the built route's (`reviewImpactBps`).
             DetailRow(Text(verbatim: StellarSwapWords.impactLabel), Text(verbatim: StellarSwapWords.impactFigure(impactBps)))
-            if let valueIn = review.route.valueInUsd, let valueOut = review.route.valueOutUsd {
-                DetailRow("Value", verbatim: StellarSwapWords.valueRow(valueIn, valueOut, lossBps: review.route.totalLossBps))
+            // The route that goes out: the built one once built (a starter's fallback), as You receive is.
+            if let valueIn = valued.valueInUsd, let valueOut = valued.valueOutUsd {
+                DetailRow("Value", verbatim: StellarSwapWords.valueRow(valueIn, valueOut, lossBps: valued.totalLossBps))
             }
             if StellarChain.isTestnet {
                 Paragraph(StellarSwapWords.testnetNote).font(.footnote).foregroundStyle(.secondary)
