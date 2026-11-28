@@ -116,8 +116,9 @@ public enum LiteErrorText {
         case "handle_taken": return handle(detail["reason"].flatMap(ProfileStore.HandleReason.init(rawValue:)) ?? .taken)
         case "handle_cooldown": return handleCooldown(detail["retryAt"])
         case "bad_image": return badImage(detail["state"])
-        // A route this server doesn't have yet (one deployed before it): never its technical message.
-        case "no_route": return tr("This isn't available yet. Try again later.")
+        // `no_route` has no words of its own here: Swap's quote sends it with a message worth showing ("No route from XLM
+        // to USDC right now."), so it falls to the server's message below. A profile route a server deployed before
+        // profiles doesn't have is worded by `ProfileStore` itself (`ProfileStore.notYetAvailable`).
         case "access_revoked": return LiteSession.Failure.accessRevoked.errorDescription ?? message
         case "rate_limited": return LiteSession.Failure.rateLimited.errorDescription ?? message
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message

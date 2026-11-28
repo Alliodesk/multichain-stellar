@@ -825,7 +825,46 @@ final class ProfileStoreTests: XCTestCase {
         let note = LiteAPIError.server(status: 400, code: "bad_arg", message: "server words", detail: ["reason": "note"])
         XCTAssertEqual(LiteErrorText.describe(note, moderating: .report), "Keep the note to 200 characters or fewer, with no invisible characters.")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.transport("offline"), moderating: .block), "No connection. Check your network and try again.")
-        XCTAssertEqual(text("no_route", status: 404), "This isn't available yet. Try again later.", "never the route's technical message")
+        // `no_route` has no words of its own: Swap's quote sends it with a message worth showing. A profile route a server
+        // doesn't have yet is worded by the store (`testAProfileRouteTheServerLacksIsWordedByTheStore`).
+        XCTAssertEqual(text("no_route", status: 404), "server words")
+    }
+
+    /// A server without profiles yet answers a profile action 404 `no_route` with its technical message: the store
+    /// throws its own words in its place ("This isn't available yet."), for the moderation words too, and profiles turn
+    /// unavailable. The same code from Swap's quote keeps the server's message ("No route from XLM to USDC right now."),
+    /// everywhere `LiteErrorText` words it.
+    func testAProfileRouteTheServerLacksIsWordedByTheStore() async throws {
+        let swap = LiteAPIError.server(status: 404, code: "no_route", message: "No route from XLM to USDC right now.")
+        XCTAssertEqual(LiteErrorText.describe(swap), "No route from XLM to USDC right now.", "Swap's message, as the server sent it")
+        XCTAssertEqual(swap.localizedDescription, "No route from XLM to USDC right now.")
+
+        let (_, store) = try await ready()
+        let profiles = store.profiles
+        XCTAssertTrue(profiles.isAvailable)
+        routes.update { $0.deployed = false }
+        let other = Self.others(1)[0]
+        let actions: [(String, () async throws -> Void)] = [
+            ("save", { try await profiles.save(handle: "joy") }),
+            ("availability", { _ = try await profiles.handleAvailability("joy_b") }),
+            ("block", { try await profiles.block(other) }),
+            ("report", { try await profiles.report(other, reason: .spam) }),
+        ]
+        for (name, action) in actions {
+            do {
+                try await action()
+                XCTFail("\(name): went through on a server without profiles")
+            } catch let error as LiteAPIError {
+                XCTAssertEqual(error.code, "no_route", name)
+                XCTAssertEqual(LiteErrorText.describe(error), "This isn't available yet. Try again later.", name)
+                XCTAssertEqual(error.localizedDescription, "This isn't available yet. Try again later.", name)
+                XCTAssertEqual(LiteErrorText.describe(error, moderating: .block), "This isn't available yet. Try again later.", name)
+                XCTAssertFalse(LiteErrorText.describe(error).contains("Refused"), "\(name): never the route's technical message")
+            }
+            XCTAssertFalse(profiles.isAvailable, name)
+        }
+        XCTAssertFalse(profiles.blocked.contains(other), "the block refused: shown again")
+        XCTAssertEqual(ProfileStore.notYetAvailable, .server(status: 404, code: "no_route", message: "This isn't available yet. Try again later."))
     }
 }
 

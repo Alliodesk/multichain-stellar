@@ -18,8 +18,9 @@ import SwiftUI
 ///   saves it; an empty field clears it, once the user confirms. It changes once a day once set, which the field says
 ///   before a change is saved; until it may change again the field is read-only and says when.
 /// - A profile DyorHQ hid from everyone else says so here; its owner still sees it everywhere.
-/// - Until DyorHQ's server has profiles (`ProfileStore.isAvailable` false after a 404), the screen says so, and Save and
-///   the photo picker are off; every screen shows the short Stellar address meanwhile.
+/// - Until DyorHQ's server has profiles (`ProfileStore.isAvailable` false after a 404), Save and the photo picker are
+///   off, and the note at the top says why: profiles aren't on DyorHQ yet, so nothing can be saved. Every screen shows
+///   the short Stellar address meanwhile.
 ///
 /// Nothing here is signed on chain, so there is no review: each change is saved as it is asked for.
 struct StellarEditProfileView: View {
@@ -421,7 +422,7 @@ final class StellarEditProfileModel {
     static let checking = LocalizedStringResource("Checking availability…", table: "StellarProfile", comment: "Edit Profile on Stellar, under the @handle field while DyorHQ checks whether the handle typed is free")
     static let availableNote = LocalizedStringResource("This handle is available.", table: "StellarProfile", comment: "Edit Profile on Stellar, under the @handle field: no other account has the handle typed and it is allowed, so it can be saved")
     static let publicNote = LocalizedStringResource("Your handle and photo are public: people see them beside your launches and trades on DyorHQ.", table: "StellarProfile", comment: "Edit Profile on Stellar, under Save Profile: who sees the account's handle and photo. DyorHQ is never translated")
-    static let unavailableNote = LocalizedStringResource("Profiles aren't available yet. Your short Stellar address shows in their place for now.", table: "StellarProfile", comment: "Edit Profile on Stellar, when DyorHQ's server doesn't offer profiles yet: nothing can be saved, and the account's shortened Stellar address (GABC…WXYZ) shows wherever a handle would. Stellar is never translated")
+    static let unavailableNote = LocalizedStringResource("Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place.", table: "StellarProfile", comment: "Edit Profile on Stellar, at the top while DyorHQ's server doesn't offer profiles yet: why Save Profile and the photo buttons are off (nothing can be saved until profiles are there), and that the account's shortened Stellar address (GABC…WXYZ) shows wherever a handle would. DyorHQ and Stellar are never translated")
     static let onceADayNote = LocalizedStringResource("You can change your handle once a day.", table: "StellarProfile", comment: "Edit Profile on Stellar, under the @handle field once the handle typed can be saved: after a change (a clear included), the handle can't change again for 24 hours")
     static let clearTitle = LocalizedStringResource("Clear your handle?", table: "StellarProfile", comment: "Edit Profile on Stellar: the title of the confirmation asked when the user saves with the @handle field emptied, which removes the account's public handle")
     static let clearMessage = LocalizedStringResource("Your short Stellar address will show in its place, and you can't set a handle again for a day.", table: "StellarProfile", comment: "Edit Profile on Stellar, in the confirmation before the account's public @handle is cleared: its shortened Stellar address (GABC…WXYZ) shows wherever the handle did, and no new handle can be set for 24 hours. Stellar is never translated")

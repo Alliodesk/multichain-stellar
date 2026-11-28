@@ -97,7 +97,12 @@ struct SideMenuView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        #if STELLAR_LITE
+        // "Profile, @handle", else "Profile, GABC…WXYZ": the account's public name, never its email.
+        .accessibilityLabel(Text(verbatim: identity.profileButtonLabel))
+        #else
         .accessibilityLabel("Profile")
+        #endif
     }
 
     private var footer: some View {

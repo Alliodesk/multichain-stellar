@@ -1594,7 +1594,12 @@ struct HomeHeader: View {
                 }
             }
             .buttonStyle(.plain)
+            #if STELLAR_LITE
+            // "Profile, @handle", else "Profile, GABC…WXYZ": the account's public name, never its email.
+            .accessibilityLabel(Text(verbatim: StellarIdentity.signedIn(session.account, session: stellar).profileButtonLabel))
+            #else
             .accessibilityLabel("Profile")
+            #endif
         }
         .padding(.horizontal, 16)
         .padding(.top, 4)

@@ -94,6 +94,35 @@
         }
       }
     },
+    "Blocked Accounts" : {
+      "comment" : "Profile on Stellar: the row, and the title of the screen it opens, that lists the accounts the user blocked; a blocked account's public handle and photo are hidden from the user everywhere in the app",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuentas bloqueadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comptes bloqués"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차단한 계정"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已屏蔽的账户"
+          }
+        }
+      }
+    },
     "Blocked. You won't see this account's handle or photo." : {
       "comment" : "A short confirmation after the user blocked another account: its public handle and photo are hidden from the user everywhere in the app",
       "localizations" : {
@@ -582,60 +611,89 @@
         }
       }
     },
-    "Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again." : {
-      "comment" : "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach the account's public Stellar profile (its handle and photo) to delete it first, for example while the account isn't signed in on Stellar here. DyorHQ and Stellar are never translated",
+    "No Blocked Accounts" : {
+      "comment" : "[tight] Profile › Blocked Accounts on Stellar, when the user hasn't blocked any account: the title of the empty screen",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se eliminó nada: ahora mismo no se puede acceder a tu perfil de Stellar desde este iPhone. Vuelve a abrir DyorHQ, inicia sesión si te lo pide e inténtalo de nuevo."
+            "value" : "No hay cuentas bloqueadas"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été supprimé : votre profil Stellar est inaccessible depuis cet iPhone pour le moment. Rouvrez DyorHQ, connectez-vous si l'app vous le demande, puis réessayez."
+            "value" : "Aucun compte bloqué"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아무것도 삭제되지 않았어요. 지금은 이 iPhone에서 Stellar 프로필에 접근할 수 없어요. DyorHQ를 다시 열고, 요청하면 로그인한 다음 다시 시도하세요."
+            "value" : "차단한 계정 없음"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未删除任何内容：目前无法从这部 iPhone 访问你的 Stellar 个人资料。请重新打开 DyorHQ，如有提示请登录，然后再试一次。"
+            "value" : "没有已屏蔽的账户"
           }
         }
       }
     },
-    "Nothing was deleted: your Stellar profile couldn't be deleted (%@). Try again in a few minutes." : {
-      "comment" : "Delete Account on Stellar: the deletion stopped before anything was deleted, because the account's public Stellar profile (its handle and photo) couldn't be removed. The value is why, in the app's words. Stellar is never translated",
+    "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again." : {
+      "comment" : "Delete Account on Stellar: the deletion stopped before anything was deleted, because DyorHQ's Stellar service couldn't delete the account's public Stellar profile (its handle and photo) just now: it is busy or briefly down. DyorHQ and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se eliminó nada: no se pudo eliminar tu perfil de Stellar (%@). Inténtalo de nuevo en unos minutos."
+            "value" : "No se eliminó nada: DyorHQ no pudo eliminar tu perfil de Stellar en este momento. Espera unos minutos y vuelve a intentarlo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été supprimé : votre profil Stellar n'a pas pu être supprimé (%@). Réessayez dans quelques minutes."
+            "value" : "Rien n'a été supprimé : DyorHQ n'a pas pu supprimer votre profil Stellar pour le moment. Patientez quelques minutes, puis réessayez."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아무것도 삭제되지 않았어요. Stellar 프로필을 삭제하지 못했어요(%@). 몇 분 후에 다시 시도하세요."
+            "value" : "아무것도 삭제되지 않았어요. DyorHQ가 지금은 Stellar 프로필을 삭제하지 못했어요. 몇 분 기다린 다음 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未删除任何内容：无法删除你的 Stellar 个人资料（%@）。请过几分钟再试。"
+            "value" : "未删除任何内容：DyorHQ 暂时无法删除你的 Stellar 个人资料。请等几分钟，然后再试一次。"
+          }
+        }
+      }
+    },
+    "Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again." : {
+      "comment" : "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach DyorHQ's Stellar service (offline, or the request timed out) to delete the account's public Stellar profile (its handle and photo) first. Stellar is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se eliminó nada: no se pudo eliminar tu perfil de Stellar porque no hay conexión. Revisa tu red y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été supprimé : votre profil Stellar n'a pas pu être supprimé faute de connexion. Vérifiez votre réseau, puis réessayez."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아무것도 삭제되지 않았어요. 연결되지 않아 Stellar 프로필을 삭제하지 못했어요. 네트워크를 확인한 다음 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未删除任何内容：没有网络连接，无法删除你的 Stellar 个人资料。请检查网络，然后再试一次。"
           }
         }
       }
@@ -861,31 +919,89 @@
         }
       }
     },
-    "Profiles aren't available yet. Your short Stellar address shows in their place for now." : {
-      "comment" : "Edit Profile on Stellar, when DyorHQ's server doesn't offer profiles yet: nothing can be saved, and the account's shortened Stellar address (GABC…WXYZ) shows wherever a handle would. Stellar is never translated",
+    "Profile, %@" : {
+      "comment" : "VoiceOver: the button that opens Profile (Home's photo at the top right, the side menu's first row), read with the account's public name. The value is its @handle (@walker_one), else its shortened Stellar address (GABC…WXYZ), never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los perfiles aún no están disponibles. Por ahora se muestra tu dirección corta de Stellar en su lugar."
+            "value" : "Perfil, %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les profils ne sont pas encore disponibles. Votre adresse Stellar abrégée s'affiche à leur place pour l'instant."
+            "value" : "Profil, %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "프로필은 아직 사용할 수 없어요. 지금은 대신 짧은 Stellar 주소가 표시돼요."
+            "value" : "프로필, %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "个人资料功能暂不可用。目前会显示你的 Stellar 短地址。"
+            "value" : "个人资料，%@"
+          }
+        }
+      }
+    },
+    "Profiles aren't available on DyorHQ right now, so these blocks can't change. Try again later." : {
+      "comment" : "Profile › Blocked Accounts on Stellar, when DyorHQ's server doesn't offer profiles (yet, or for now): the accounts the user blocked can't be unblocked until it does. DyorHQ is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los perfiles no están disponibles en DyorHQ en este momento, así que estos bloqueos no se pueden cambiar. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les profils ne sont pas disponibles sur DyorHQ pour le moment : ces blocages ne peuvent donc pas être modifiés. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 DyorHQ에서 프로필을 사용할 수 없어 이 차단을 변경할 수 없어요. 나중에 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 目前无法使用个人资料，因此无法更改这些屏蔽。请稍后再试。"
+          }
+        }
+      }
+    },
+    "Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place." : {
+      "comment" : "Edit Profile on Stellar, at the top while DyorHQ's server doesn't offer profiles yet: why Save Profile and the photo buttons are off (nothing can be saved until profiles are there), and that the account's shortened Stellar address (GABC…WXYZ) shows wherever a handle would. DyorHQ and Stellar are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los perfiles aún no están disponibles en DyorHQ, así que por ahora no se pueden guardar tu nombre de usuario ni tu foto. En su lugar se muestra tu dirección corta de Stellar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les profils ne sont pas encore disponibles sur DyorHQ : votre pseudo et votre photo ne peuvent donc pas être enregistrés pour l'instant. Votre adresse Stellar abrégée s'affiche à leur place."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ에서 아직 프로필을 사용할 수 없어 지금은 사용자 이름과 사진을 저장할 수 없어요. 대신 짧은 Stellar 주소가 표시돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 暂不支持个人资料，因此目前无法保存你的用户名和照片。会改为显示你的 Stellar 短地址。"
           }
         }
       }
@@ -1815,6 +1931,35 @@
         }
       }
     },
+    "When you block an account from its menu, its handle and photo stay hidden from you, and it shows here so you can unblock it." : {
+      "comment" : "Profile › Blocked Accounts on Stellar, under No Blocked Accounts: an account is blocked from the ••• or long-press menu on its row (a coin's creator, a trade, an activity row); its public handle and photo are then hidden from the user, and it is listed here, where it can be unblocked",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando bloqueas una cuenta desde su menú, su nombre de usuario y su foto quedan ocultos para ti, y aparece aquí para que puedas desbloquearla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand vous bloquez un compte depuis son menu, son pseudo et sa photo vous sont masqués, et il apparaît ici pour que vous puissiez le débloquer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메뉴에서 계정을 차단하면 그 계정의 사용자 이름과 사진이 보이지 않고, 여기에 표시되어 차단을 해제할 수 있어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从账户的菜单中屏蔽它后，你将看不到它的用户名和照片，它会显示在这里，方便你取消屏蔽。"
+          }
+        }
+      }
+    },
     "Why are you reporting this profile?" : {
       "comment" : "Report Profile: the header over the four reasons to choose from",
       "localizations" : {
@@ -1933,6 +2078,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用户名每天只能更改一次。"
+          }
+        }
+      }
+    },
+    "You don't see these accounts' handles or photos anywhere in DyorHQ. Unblock an account to see them again." : {
+      "comment" : "Profile › Blocked Accounts on Stellar, under the list of blocked accounts (each shown by its shortened Stellar address): their public handles and photos are hidden from the user throughout the app; unblocking one shows them again. DyorHQ is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No ves los nombres de usuario ni las fotos de estas cuentas en ningún lugar de DyorHQ. Desbloquea una cuenta para volver a verlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne voyez les pseudos et les photos de ces comptes nulle part dans DyorHQ. Débloquez un compte pour les revoir."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 어디에서도 이 계정들의 사용자 이름과 사진이 보이지 않아요. 다시 보려면 계정의 차단을 해제하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在 DyorHQ 中任何地方都看不到这些账户的用户名和照片。取消屏蔽某个账户即可再次看到。"
           }
         }
       }

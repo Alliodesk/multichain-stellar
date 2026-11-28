@@ -72,6 +72,7 @@ struct ProfileView: View {
 
                 Section("Settings") {
                     #if STELLAR_LITE
+                    blockedAccountsRow
                     #else
                     NavigationLink { SocialProfileView() } label: {
                         HStack {
@@ -330,6 +331,18 @@ extension ProfileView {
     @ViewBuilder private func addressRow(_ account: Session.Account) -> some View {
         if let wallet = stellarWallet(account) {
             StellarAddressRow(title: "Address", address: wallet)
+        }
+    }
+
+    /// Profile › Settings › Blocked Accounts: the accounts this account blocked, each with Unblock
+    /// (`StellarBlockedAccountsView`). Listed only where blocks can change (`StellarBlockedAccountsView.listed`): an
+    /// account that signs, with its Stellar session's profiles, on a server that has them; hidden before profiles are
+    /// there, and for a watched address.
+    @ViewBuilder private var blockedAccountsRow: some View {
+        if StellarBlockedAccountsView.listed(account: session.account, session: stellarSession) {
+            NavigationLink { StellarBlockedAccountsView() } label: {
+                SettingsRow(resource: StellarBlockedAccountsView.title, symbol: "hand.raised", tint: .accent)
+            }
         }
     }
 

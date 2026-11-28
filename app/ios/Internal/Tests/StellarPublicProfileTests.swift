@@ -2,9 +2,11 @@
 // Profile, Home, the side menu and My Launchpad is its @handle, else its short Stellar address, never its email; Edit
 // Profile checks a handle as it is typed and says why one can't be had in plain words, turns Save off where it can't
 // save (a server without profiles, a handle that can't change yet), asks before a handle is cleared and says when DyorHQ
-// hid the profile; another account's row (a creator, a trade, an activity row) names it by its handle and offers Report
-// and Block, never the account's own; account deletion deletes the Stellar profile before anything else, and stops when
-// this iPhone can't reach it; and the new text is in all five languages.
+// hid the profile; another account's row (a creator on a launch's or a token's page, a trade, an activity row) names it by
+// its handle and offers Report and Block, never the account's own; Profile › Blocked Accounts lists the accounts blocked,
+// each with Unblock; Home's avatar and the side menu's row read the handle to VoiceOver; sign-out forgets the profile
+// saved on this iPhone; account deletion deletes the Stellar profile before anything else, and only a failure a moment's
+// wait can fix stops it, never a refusal; and the new text is in all five languages.
 @testable import DyorHQ
 import DyorKit
 import DyorLite
@@ -286,7 +288,9 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertNil(EditForm.changeableAt(StellarProfile(address: address, handle: "joy"), now: now))
         XCTAssertNil(EditForm.changeableAt(nil, now: now))
         XCTAssertTrue(EditForm.cooldownNote(until).hasPrefix("You can change your handle again after "))
-        XCTAssertEqual(liteTr(EditForm.unavailableNote), "Profiles aren't available yet. Your short Stellar address shows in their place for now.")
+        XCTAssertEqual(liteTr(EditForm.unavailableNote),
+                       "Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place.",
+                       "the note says why Save and the photo are off")
     }
 
     /// The handle is checked with the server once the typing stops, for the latest text only; one the phone's own format
@@ -411,7 +415,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertTrue(editor.contains("await model.save(profiles, clearConfirmed: true)"), "the dialog's Clear Handle")
     }
 
-    /// A server without profiles: the editor's Save and photo picker are off, with the note saying so.
+    /// A server without profiles: the editor's Save and photo picker are off, with the note at the top saying why.
     func testAServerWithoutProfilesTurnsSaveAndThePhotoPickerOff() async throws {
         let server = IdentityServer()
         defer { server.stop() }
@@ -523,6 +527,147 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertEqual(server.reports, ["\(other) impersonation"])
     }
 
+    /// A launch coin's token page names its creator by its public profile, as the launch page does, with Report, and
+    /// Block or Unblock, on someone else's coin: the row is `StellarProfileRow`, and the page offers moderation.
+    func testTheTokenPageOffersReportAndBlockForTheCreator() throws {
+        let token = try Self.source("DyorHQ/Lite/Home/StellarTokenDetailView.swift")
+        XCTAssertTrue(token.contains("StellarProfileRow(title: \"Creator\", address: creator)"), "the creator by its handle and photo")
+        XCTAssertFalse(token.contains("StellarAddressRow(title: \"Creator\""), "never the bare address row, which offers neither")
+        XCTAssertTrue(token.contains(".stellarModeration()"), "the page offers moderation")
+    }
+
+    /// Every screen that draws another account's handle or photo offers Report, and Block or Unblock, for it: a screen
+    /// with a creator's row (`StellarProfileRow`) or activity rows offers moderation (`stellarModeration()`), and a row
+    /// that names another account by its profile (`StellarProfileName`, `StellarIdentity(address:)`) carries the menu.
+    /// Only the screens that show the signed-in account's own identity are left out.
+    func testEveryScreenThatShowsAnotherAccountsProfileOffersReportAndBlock() throws {
+        let root = Self.ios.appendingPathComponent("DyorHQ")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL])
+            .filter { $0.pathExtension == "swift" }
+        // Where the views that draw a profile are defined, with their own menus.
+        let definitions: Set = ["StellarIdentity.swift", "StellarModeration.swift"]
+        // The signed-in account's own identity only.
+        let own: Set = ["ProfileView.swift", "StellarEditProfileView.swift", "StellarLaunchpadProfileView.swift"]
+        var checked: [String] = []
+        for file in files where !definitions.contains(file.lastPathComponent) {
+            let text = Self.stellarCode(try String(contentsOf: file, encoding: .utf8))
+            let name = file.lastPathComponent
+            if text.contains("StellarProfileRow(") || text.contains("StellarActivityRow(item:") {
+                XCTAssertTrue(text.contains(".stellarModeration()"), "\(name): rows that name other accounts, on a screen without moderation")
+                checked.append(name)
+            }
+            if !own.contains(name), text.contains("StellarProfileName(address:") || text.contains("StellarIdentity(address:") {
+                XCTAssertTrue(text.contains(".stellarModerationMenu(for:") || text.contains("StellarModerationItems(address:"),
+                              "\(name): another account's handle or photo without Report and Block")
+                checked.append(name)
+            }
+        }
+        for screen in ["StellarTokenDetailView.swift", "StellarLaunchDetailView.swift", "StellarActivityRow.swift", "StellarRecentActivityView.swift",
+                       "StellarEarnView.swift", "StellarLaunchpadProfileView.swift"] {
+            XCTAssertTrue(checked.contains(screen), "\(screen) checked")
+        }
+    }
+
+    // MARK: - Blocked accounts
+
+    /// Profile › Blocked Accounts lists the accounts blocked by their short addresses (a blocked account's handle and
+    /// photo stay hidden), each with Unblock as a swipe action and a button; an unblock takes its row away at once and
+    /// says so. Profile lists the screen only where blocks can change: an account that signs, with its session's
+    /// profiles, on a server that has them; an unblock there sends nothing otherwise.
+    func testBlockedAccountsListsEachBlockWithUnblock() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let other = try newAddress()
+        server.configure { $0.publicProfiles = [other: ["address": other, "handle": "bob"]] }
+        let (session, address) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        XCTAssertTrue(StellarBlockedAccountsView.listed(account: try account(address), session: session))
+        XCTAssertEqual(StellarBlockedAccountsView.rows(profiles.blocked), [], "nothing blocked: the empty screen")
+
+        try await profiles.block(other)
+        XCTAssertEqual(StellarBlockedAccountsView.rows(profiles.blocked), [other])
+        XCTAssertEqual(StellarIdentity(address: other, profiles: profiles).name, "\(other.prefix(4))…\(other.suffix(4))",
+                       "by its short address: a blocked account's handle stays hidden")
+
+        let model = StellarBlockedAccountsModel()
+        await model.unblock(other, profiles)
+        XCTAssertEqual(StellarBlockedAccountsView.rows(profiles.blocked), [], "its row goes")
+        XCTAssertTrue(server.requests.contains("DELETE /v1/blocks/\(other)"))
+        XCTAssertEqual(model.notice, "Unblocked.")
+        XCTAssertNil(model.error)
+        XCTAssertTrue(model.unblocking.isEmpty)
+        let first = try newAddress()
+        let second = try newAddress()
+        XCTAssertEqual(StellarBlockedAccountsView.rows([first, second]), [first, second].sorted(), "a stable order")
+
+        // Not listed: a watched address, no Stellar session, nobody signed in, a server without profiles.
+        XCTAssertFalse(StellarBlockedAccountsView.listed(account: try account(address, method: .watchOnly), session: session))
+        XCTAssertFalse(StellarBlockedAccountsView.listed(account: try account(address), session: nil))
+        XCTAssertFalse(StellarBlockedAccountsView.listed(account: nil, session: session))
+        let missing = IdentityServer()
+        defer { missing.stop() }
+        missing.configure { $0.profilesMissing = true }
+        let (old, oldAddress) = try await signedIn(on: missing)
+        await old.profiles?.refresh()
+        XCTAssertFalse(StellarBlockedAccountsView.listed(account: try account(oldAddress), session: old))
+        let asked = missing.requests.count
+        await StellarBlockedAccountsModel().unblock(other, old.profiles)
+        XCTAssertEqual(missing.requests.count, asked, "nothing sent while profiles aren't there")
+
+        let profile = try Self.source("DyorHQ/Profile/ProfileView.swift")
+        XCTAssertTrue(profile.contains("if StellarBlockedAccountsView.listed(account: session.account, session: stellarSession) {"))
+        XCTAssertTrue(profile.contains("NavigationLink { StellarBlockedAccountsView() }"), "Profile › Blocked Accounts")
+        let screen = try Self.source("DyorHQ/Lite/Profile/StellarBlockedAccountsView.swift")
+        XCTAssertTrue(screen.contains(".swipeActions(edge: .trailing, allowsFullSwipe: true)"), "Unblock as a swipe action")
+        XCTAssertTrue(screen.contains("try await profiles.unblock(address)"))
+        XCTAssertTrue(screen.contains("ContentUnavailableView"), "the empty screen")
+        XCTAssertTrue(screen.contains("Paragraph(Self.unavailableNote)"), "why the list can't change without profiles")
+        XCTAssertEqual(liteTr(StellarBlockedAccountsView.emptyTitle), "No Blocked Accounts")
+    }
+
+    // MARK: - VoiceOver and sign-out
+
+    /// VoiceOver reads Home's avatar and the side menu's profile row as "Profile, @handle", else "Profile, GABC…WXYZ":
+    /// never the email; "Profile" alone before the account has a Stellar wallet.
+    func testTheProfileButtonsReadTheHandleToVoiceOver() throws {
+        let address = try newAddress()
+        let short = "\(address.prefix(4))…\(address.suffix(4))"
+        XCTAssertEqual(StellarIdentity(address: address, handle: "walker_one", avatar: nil).profileButtonLabel, "Profile, @walker_one")
+        XCTAssertEqual(StellarIdentity(address: address, handle: nil, avatar: nil).profileButtonLabel, "Profile, \(short)")
+        XCTAssertEqual(StellarIdentity(address: nil, handle: nil, avatar: nil).profileButtonLabel, "Profile")
+        let account = Session.Account(address: try XCTUnwrap(Address(data: Data(repeating: 7, count: 20))), method: .google,
+                                      label: "pat.lee@example.com", stellar: address)
+        XCTAssertEqual(StellarIdentity.signedIn(account, session: nil).profileButtonLabel, "Profile, \(short)", "never the email")
+
+        let home = try Self.source("DyorHQ/Home/HomeView.swift")
+        let header = Self.stellarCode(try XCTUnwrap(home.components(separatedBy: "struct HomeHeader: View {").last?.components(separatedBy: "\n}\n").first))
+        XCTAssertTrue(header.contains(".accessibilityLabel(Text(verbatim: StellarIdentity.signedIn(session.account, session: stellar).profileButtonLabel))"))
+        XCTAssertFalse(header.contains(".accessibilityLabel(\"Profile\")"), "not the bare word in the Stellar build")
+        let menu = Self.stellarCode(try Self.source("DyorHQ/Menu/SideMenuView.swift"))
+        XCTAssertTrue(menu.contains(".accessibilityLabel(Text(verbatim: identity.profileButtonLabel))"))
+        XCTAssertFalse(menu.contains(".accessibilityLabel(\"Profile\")"))
+    }
+
+    /// Sign-out and erasing this device (`DyorHQLiteKeys.forget`) remove the profile and the blocks `ProfileStore` saved
+    /// on this iPhone for the account's Stellar address, with the account's other notes.
+    func testSignOutForgetsTheProfileSavedOnThisIPhone() throws {
+        let evm = try XCTUnwrap(Address(data: Data((0..<20).map { _ in UInt8.random(in: 0...255) })))
+        let stellar = try newAddress()
+        let defaults = UserDefaults.standard
+        addTeardownBlock {
+            for key in [ProfileStore.savedKey(stellar), LiteSession.activatedKey(stellar)] { UserDefaults.standard.removeObject(forKey: key) }
+        }
+        DyorHQLiteKeys.store(stellar, for: evm)
+        defaults.set(try JSONEncoder().encode(["profile": ["address": stellar, "handle": "joy"]]), forKey: ProfileStore.savedKey(stellar))
+        defaults.set(true, forKey: LiteSession.activatedKey(stellar))
+        XCTAssertEqual(DyorHQLiteKeys.stellarAddress(for: evm), stellar)
+
+        DyorHQLiteKeys.forget(evm: evm)
+        XCTAssertNil(defaults.object(forKey: ProfileStore.savedKey(stellar)), "the saved profile and blocks go")
+        XCTAssertNil(defaults.object(forKey: LiteSession.activatedKey(stellar)))
+        XCTAssertNil(DyorHQLiteKeys.stellarAddress(for: evm))
+    }
+
     // MARK: - Account deletion
 
     func testAccountDeletionDeletesTheStellarProfile() async throws {
@@ -547,11 +692,11 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertEqual(server.requests.count, asked)
     }
 
-    /// An account with a Stellar address whose profile this iPhone can't reach stops the deletion with nothing deleted,
-    /// rather than going on and leaving its handle and photo public with no account left to remove them: no Stellar
-    /// session kept for it, a session whose key can't sign here, or an account not set up on this iPhone (whose store,
-    /// through which the profile is reached, is made only there). Nothing is asked of the server.
-    func testAProfileThisIPhoneCantReachStopsTheDeletion() async throws {
+    /// An account with a Stellar address whose profile this iPhone can't reach lets the deletion go on, asking nothing:
+    /// no Stellar session kept for it, a session whose key can't sign here, or an account not set up on this iPhone
+    /// (whose store, through which the profile is reached, is made only there). Deleting the account is never blocked
+    /// by its Stellar profile.
+    func testAProfileThisIPhoneCantReachLetsTheDeletionGoOn() async throws {
         let server = IdentityServer()
         defer { server.stop() }
         let (session, address) = try await signedIn(on: server)
@@ -561,14 +706,11 @@ final class StellarPublicProfileTests: XCTestCase {
         for (name, lite, setUpHere) in [("no session", nil, true), ("a key that can't sign", keyless, true), ("not set up here", session, false)] as [(String, LiteSession?, Bool)] {
             do {
                 try await AccountDeletion.deleteStellarProfile(lite, account: try account(address), setUpHere: setUpHere)
-                XCTFail("\(name): the deletion stops")
-            } catch let error as AccountDeletion.StellarProfileNotDeleted {
-                XCTAssertEqual(error, .unreachable, name)
+            } catch {
+                XCTFail("\(name): the deletion goes on, but it stopped: \(error.localizedDescription)")
             }
         }
         XCTAssertEqual(server.requests.count, asked, "nothing asked")
-        XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted.unreachable.localizedDescription,
-                       "Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again.")
     }
 
     /// Signed out of Stellar on this iPhone (a session with no store), an account set up here signs in again, which
@@ -587,24 +729,109 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertNotNil(session.profiles, "the store, made by the sign-in")
     }
 
-    func testAServerWithoutProfilesCountsAsDeletedAndAnyOtherFailureStopsTheDeletion() async throws {
+    /// A tester whose access to Stellar was turned off is refused everything with 403 `access_revoked`, the profile's
+    /// deletion included: the account's deletion goes on, since asking again would get the same answer.
+    func testRevokedStellarAccessLetsTheDeletionGoOn() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.deleteRefusal = (403, "access_revoked") }
+        let (session, address) = try await signedIn(on: server)
+        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        XCTAssertTrue(server.requests.contains("DELETE /v1/profile"), "asked, and refused")
+    }
+
+    /// The session refused (401) and not renewed: the deletion goes on.
+    func testARefusedSessionLetsTheDeletionGoOn() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.deleteRefusal = (401, "unauthorized") }
+        let (session, address) = try await signedIn(on: server)
+        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        XCTAssertTrue(server.requests.contains("DELETE /v1/profile"))
+    }
+
+    /// Every other definitive answer lets the deletion go on too: another 403, a profile already gone (404 `not_found`),
+    /// another refusal (400), and a server without profiles at all (every profile route 404 `no_route`).
+    func testAnyOtherRefusalLetsTheDeletionGoOn() async throws {
+        for (status, code) in [(403, "forbidden"), (404, "not_found"), (400, "bad_arg"), (409, "conflict")] {
+            let server = IdentityServer()
+            defer { server.stop() }
+            server.configure { $0.deleteRefusal = (status, code) }
+            let (session, address) = try await signedIn(on: server)
+            try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+            XCTAssertTrue(server.requests.contains("DELETE /v1/profile"), "\(status) \(code): asked")
+        }
         let missing = IdentityServer()
         defer { missing.stop() }
         missing.configure { $0.profilesMissing = true }
         let (old, oldAddress) = try await signedIn(on: missing)
         try await AccountDeletion.deleteStellarProfile(old, account: try account(oldAddress), setUpHere: true)
         XCTAssertTrue(missing.requests.contains("DELETE /v1/profile"), "asked, and its 404 counts as done")
+    }
 
-        let failing = IdentityServer()
-        defer { failing.stop() }
-        failing.configure { $0.deleteStatus = 500 }
-        let (session, address) = try await signedIn(on: failing)
+    /// No connection when the profile is to be deleted: the deletion stops with nothing deleted, and says to try again,
+    /// since the profile can still be deleted once the connection is back.
+    func testNoConnectionStopsTheDeletionUntilTriedAgain() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.deleteRefusal = (IdentityServer.connectionLost, "") }
+        let (session, address) = try await signedIn(on: server)
         do {
             try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
-            XCTFail("a failure stops the deletion")
+            XCTFail("no connection stops the deletion")
         } catch let error as AccountDeletion.StellarProfileNotDeleted {
-            XCTAssertTrue(error.localizedDescription.hasPrefix("Nothing was deleted: your Stellar profile couldn't be deleted ("), error.localizedDescription)
+            XCTAssertEqual(error, .connection)
+            XCTAssertEqual(error.localizedDescription,
+                           "Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again.")
         }
+        XCTAssertTrue(server.requests.contains("DELETE /v1/profile"))
+    }
+
+    /// A server error (5xx) or too many requests (429) stops the deletion too, with nothing deleted, to be tried again in
+    /// a few minutes.
+    func testAServerErrorOrTooManyRequestsStopsTheDeletion() async throws {
+        for (status, code) in [(500, "internal"), (503, "unavailable"), (429, "rate_limited")] {
+            let server = IdentityServer()
+            defer { server.stop() }
+            server.configure { $0.deleteRefusal = (status, code) }
+            let (session, address) = try await signedIn(on: server)
+            do {
+                try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+                XCTFail("\(status): the deletion stops")
+            } catch let error as AccountDeletion.StellarProfileNotDeleted {
+                XCTAssertEqual(error, .busy, "\(status)")
+                XCTAssertTrue(error.localizedDescription.hasSuffix("Wait a few minutes, then try again."), error.localizedDescription)
+            }
+        }
+    }
+
+    /// What stops the deletion, failure by failure: a closed passkey prompt as itself; no connection, a timeout, a server
+    /// error and too many requests as `StellarProfileNotDeleted`; every definitive answer, nothing.
+    func testOnlyAFailureAMomentsWaitCanFixStopsTheDeletion() {
+        typealias Stop = AccountDeletion.StellarProfileNotDeleted
+        func stop(_ error: Error) -> Stop? { AccountDeletion.stellarProfileStop(error) as? Stop }
+        XCTAssertEqual(stop(LiteAPIError.transport("offline")), .connection)
+        XCTAssertEqual(stop(URLError(.timedOut)), .connection, "a timeout")
+        XCTAssertEqual(stop(URLError(.notConnectedToInternet)), .connection)
+        XCTAssertEqual(stop(LiteSession.Failure.offline), .connection)
+        XCTAssertEqual(stop(PrivyAPIError.transport("offline")), .connection)
+        for status in [500, 502, 503, 504, 429] {
+            XCTAssertEqual(stop(LiteAPIError.server(status: status, code: "x", message: "")), .busy, "\(status)")
+        }
+        XCTAssertEqual(stop(LiteSession.Failure.rateLimited), .busy)
+        for (name, error) in [("401", LiteAPIError.server(status: 401, code: "unauthorized", message: "")),
+                              ("403 access_revoked", LiteAPIError.server(status: 403, code: "access_revoked", message: "")),
+                              ("403", LiteAPIError.server(status: 403, code: "forbidden", message: "")),
+                              ("404", LiteAPIError.server(status: 404, code: "not_found", message: "")),
+                              ("400", LiteAPIError.server(status: 400, code: "bad_arg", message: "")),
+                              ("not signed in", LiteAPIError.notSignedIn), ("unreadable", LiteAPIError.decoding("the profile")),
+                              ("access revoked", LiteSession.Failure.accessRevoked), ("no key here", LiteSession.Failure.keyNotOnDevice)] as [(String, Error)] {
+            XCTAssertNil(AccountDeletion.stellarProfileStop(error), "\(name): the deletion goes on")
+        }
+        // A closed passkey prompt stops it as itself.
+        XCTAssertEqual(AccountDeletion.stellarProfileStop(LiteSession.Failure.cancelled) as? LiteSession.Failure, .cancelled)
+        XCTAssertTrue(AccountDeletion.stellarProfileStop(PasskeyCeremony.Failure.cancelled) is PasskeyCeremony.Failure)
+        XCTAssertTrue(AccountDeletion.stellarProfileStop(CancellationError()) is CancellationError)
     }
 
     /// The Stellar profile is the first thing deleted, before the server rows, the Privy account and this device, for
@@ -630,16 +857,20 @@ final class StellarPublicProfileTests: XCTestCase {
     func testTheProfileTextIsInAllFiveLanguages() throws {
         let keys = ["Edit", "Edit Profile", "Handle", "Remove Photo", "Photo removed.", "Profile saved.", "Checking availability…",
                     "This handle is available.", "Your handle and photo are public: people see them beside your launches and trades on DyorHQ.",
-                    "Profiles aren't available yet. Your short Stellar address shows in their place for now.",
+                    "Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place.",
                     "DyorHQ has hidden your profile from other people. You still see it here.", "You can change your handle again after %@.",
                     "Report", "Block", "Unblock", "Report or block this account", "Report Profile", "Why are you reporting this profile?",
                     "Spam or scam", "Pretending to be someone else", "Offensive or abusive", "Something else", "Add a note (optional)",
                     "Send Report", "Thanks. DyorHQ will review this profile.", "Blocked. You won't see this account's handle or photo.",
                     "Unblocked.", "Your public Stellar profile: its handle and photo, and the reports and blocks you made",
-                    "Nothing was deleted: your Stellar profile couldn't be deleted (%@). Try again in a few minutes.",
-                    "Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again.",
+                    "Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again.",
+                    "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.",
                     "You can change your handle once a day.", "Clear your handle?", "Clear Handle",
-                    "Your short Stellar address will show in its place, and you can't set a handle again for a day."]
+                    "Your short Stellar address will show in its place, and you can't set a handle again for a day.",
+                    "Blocked Accounts", "No Blocked Accounts",
+                    "When you block an account from its menu, its handle and photo stay hidden from you, and it shows here so you can unblock it.",
+                    "You don't see these accounts' handles or photos anywhere in DyorHQ. Unblock an account to see them again.",
+                    "Profiles aren't available on DyorHQ right now, so these blocks can't change. Try again later.", "Profile, %@"]
         let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: Self.ios.appendingPathComponent("Internal/Resources/StellarProfile.xcstrings"))) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
         for key in keys {
@@ -659,8 +890,9 @@ final class StellarPublicProfileTests: XCTestCase {
         }
         // The English as the screens show it.
         XCTAssertEqual(liteTr(StellarModeration.block.done), "Blocked. You won't see this account's handle or photo.")
-        XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted(why: "No connection.").localizedDescription,
-                       "Nothing was deleted: your Stellar profile couldn't be deleted (No connection.). Try again in a few minutes.")
+        XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted.busy.localizedDescription,
+                       "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.")
+        XCTAssertEqual(liteTr(StellarBlockedAccountsView.title), "Blocked Accounts")
     }
 
     // MARK: - Sources
@@ -711,7 +943,8 @@ final class IdentityServer: @unchecked Sendable {
         var avatarUrl: String?
         var hidden = false
         var changeableAt: String?
-        var deleteStatus = 204
+        /// The account's profile deletion refused with this status and code (`connectionLost`: no answer at all).
+        var deleteRefusal: (status: Int, code: String)?
         var publicProfiles: [String: [String: Any]] = [:]
         /// A handle's answer: (available, reason); any other handle is available.
         var availability: [String: (Bool, String?)] = [:]
@@ -721,6 +954,9 @@ final class IdentityServer: @unchecked Sendable {
         var blocked: [String] = []
         var reports: [String] = []
     }
+
+    /// A status no server sends: `IdentityStub` answers it as a lost connection (`URLError.notConnectedToInternet`).
+    static let connectionLost = 0
 
     let host = "lite-\(UUID().uuidString.lowercased()).stellar-identity.test"
     private let lock = NSLock()
@@ -782,7 +1018,7 @@ final class IdentityServer: @unchecked Sendable {
             if body.keys.contains("avatarUrl") { state.avatarUrl = body["avatarUrl"] as? String }
             return (200, ownProfile())
         case ("DELETE", "/v1/profile"):
-            guard state.deleteStatus == 204 else { return Self.error(state.deleteStatus, "internal", "Something went wrong.") }
+            if let refusal = state.deleteRefusal { return Self.error(refusal.status, refusal.code, "Refused.") }
             state.handle = nil
             state.avatarUrl = nil
             state.blocked = []
@@ -897,6 +1133,10 @@ final class IdentityStub: URLProtocol {
             return
         }
         let (status, body) = handler(seen)
+        guard status != IdentityServer.connectionLost else {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["content-type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)

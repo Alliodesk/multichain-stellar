@@ -18,7 +18,8 @@ import StellarKit
 ///   server left it out of a read or not.
 /// - A read that started before a change made here (a save, a block, an unblock) never undoes it when it lands later.
 /// - Until the server has profiles (a profile route answers 404, as one deployed before them does), `isAvailable` is
-///   false: every address shows as its short form and the screens hide editing. The next `refresh()` asks again.
+///   false: every address shows as its short form and the screens hide editing. The next `refresh()` asks again. An
+///   action that meets such a 404 throws `notYetAvailable`, worded here rather than as the route's message.
 ///
 /// The name shown for an address is `@handle`, else the short address ("GABC…WXYZ"): never an email
 /// (`displayName(for:)`).
@@ -342,7 +343,7 @@ public final class ProfileStore {
     /// upload path as image/jpeg, then saved as the profile's `avatarUrl`. Right after the upload the server may not see
     /// the file yet (400 `bad_image`, `detail.state` "pending"): the save is tried once more after a short wait.
     public func setAvatar(jpeg: Data) async throws {
-        guard isAvailable else { throw Self.refusal(404, "no_route") }
+        guard isAvailable else { throw Self.notYetAvailable }
         guard let store else { throw LiteAPIError.notSignedIn }
         try await store.ensureSession()
         let url = try await store.upload(jpeg, contentType: "image/jpeg")
@@ -392,8 +393,7 @@ public final class ProfileStore {
             isAvailable = true
             status = .read
         } catch {
-            if !retired, Self.isMissingRoute(error) { isAvailable = false }
-            throw error
+            throw thrown(error)
         }
     }
 
@@ -412,14 +412,11 @@ public final class ProfileStore {
             end(address)
         } catch {
             end(address)
-            if !retired {
-                if added {
-                    blocked.remove(address)
-                    remember()
-                }
-                if Self.isMissingRoute(error) { isAvailable = false }
+            if !retired, added {
+                blocked.remove(address)
+                remember()
             }
-            throw error
+            throw thrown(error)
         }
     }
 
@@ -439,14 +436,11 @@ public final class ProfileStore {
             // Not blocked on the server: unblocked already.
         } catch {
             end(address)
-            if !retired {
-                if removed {
-                    blocked.insert(address)
-                    remember()
-                }
-                if Self.isMissingRoute(error) { isAvailable = false }
+            if !retired, removed {
+                blocked.insert(address)
+                remember()
             }
-            throw error
+            throw thrown(error)
         }
         end(address)
         guard !retired else { return }
@@ -470,8 +464,7 @@ public final class ProfileStore {
         do {
             try await api.report(address: address, reason: reason, note: note)
         } catch {
-            if !retired, Self.isMissingRoute(error) { isAvailable = false }
-            throw error
+            throw thrown(error)
         }
     }
 
@@ -486,8 +479,7 @@ public final class ProfileStore {
             let answer = try await api.handleAvailable(handle)
             return answer.available ? .available : .unavailable(answer.reason.flatMap(HandleReason.init(rawValue:)))
         } catch {
-            if !retired, Self.isMissingRoute(error) { isAvailable = false }
-            throw error
+            throw thrown(error)
         }
     }
 
@@ -613,6 +605,23 @@ public final class ProfileStore {
     nonisolated static func isMissingRoute(_ error: Error) -> Bool {
         guard case let .server(404, code, _, _)? = error as? LiteAPIError else { return false }
         return code != "not_found"
+    }
+
+    /// What a profile action throws on a server without profiles yet (`isMissingRoute`), and Edit Profile's photo while
+    /// profiles are unavailable: 404 `no_route` with this package's own words as its message ("This isn't available yet.
+    /// Try again later."), so `localizedDescription` and `LiteErrorText.describe(_:)` show them, never the route's
+    /// technical message. `LiteErrorText` gives `no_route` no words of its own, since Swap's quote sends that code with a
+    /// message worth showing ("No route from XLM to USDC right now."): profiles word it here, for their routes only.
+    public nonisolated static var notYetAvailable: LiteAPIError {
+        .server(status: 404, code: "no_route", message: tr("This isn't available yet. Try again later."), detail: nil)
+    }
+
+    /// `error` as a profile action throws it: a server without profiles yet (`isMissingRoute`) as `notYetAvailable`,
+    /// profiles unavailable from then on (`isAvailable`; not after Sign out of Stellar); any other as it is.
+    private func thrown(_ error: Error) -> Error {
+        guard Self.isMissingRoute(error) else { return error }
+        if !retired { isAvailable = false }
+        return Self.notYetAvailable
     }
 
     /// A refusal the phone makes itself, as the server would answer it, with the words the screens show as its message,

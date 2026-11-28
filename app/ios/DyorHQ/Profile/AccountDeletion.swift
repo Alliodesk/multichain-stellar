@@ -1,6 +1,7 @@
 import DyorKit
 #if STELLAR_LITE
 import DyorLite
+import StellarKit
 #endif
 import SwiftUI
 
@@ -57,7 +58,7 @@ enum AccountDeletion {
             // the last 15 minutes, and a failure here leaves everything as it was.
             let privyToken = try await session.privyAccessToken(fresh: true)
             #if STELLAR_LITE
-            // The account's public Stellar profile first: a failure stops here with nothing deleted.
+            // The account's public Stellar profile first: a transient failure stops here with nothing deleted.
             try await deleteStellarProfile(StellarLiveSession.session(owner: account.address), account: account,
                                            setUpHere: StellarSessions.isSetUp(account))
             #endif
@@ -191,7 +192,7 @@ enum AccountDeletion {
         }
         await social.settle()
         #if STELLAR_LITE
-        // The account's public Stellar profile first: a failure stops here with nothing deleted.
+        // The account's public Stellar profile first: a transient failure stops here with nothing deleted.
         try await deleteStellarProfile(StellarLiveSession.session(owner: address), account: session.account,
                                        setUpHere: session.account.map { StellarSessions.isSetUp($0) } ?? false)
         #endif
@@ -217,50 +218,81 @@ enum AccountDeletion {
 #if STELLAR_LITE
 
 extension AccountDeletion {
-    /// The deletion stopped before anything was deleted: the account's public Stellar profile couldn't be. `why` is in
-    /// the app's language already (`LiteErrorText`); nil when this iPhone can't reach the profile at all (`unreachable`).
+    /// The deletion stopped before anything was deleted: the account's public Stellar profile couldn't be deleted just
+    /// now, for a reason a moment's wait can fix. Every other failure lets the deletion go on (`stellarProfileStop`).
     struct StellarProfileNotDeleted: LocalizedError, Equatable {
-        let why: String?
+        enum Reason: Equatable {
+            /// This iPhone couldn't reach DyorHQ's Stellar service: no connection, or a request that timed out.
+            case connection
+            /// DyorHQ's Stellar service couldn't answer just now: a server error (5xx) or too many requests (429).
+            case busy
+        }
 
-        /// The profile can't be reached from this iPhone: no Stellar session is kept for the account, its key can't sign
-        /// here, it isn't set up on this iPhone, or its store wasn't made.
-        static let unreachable = StellarProfileNotDeleted(why: nil)
+        let reason: Reason
+
+        static let connection = StellarProfileNotDeleted(reason: .connection)
+        static let busy = StellarProfileNotDeleted(reason: .busy)
 
         var errorDescription: String? {
-            guard let why else {
-                return liteTr(LocalizedStringResource("Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach the account's public Stellar profile (its handle and photo) to delete it first, for example while the account isn't signed in on Stellar here. DyorHQ and Stellar are never translated"))
+            switch reason {
+            case .connection:
+                return liteTr(LocalizedStringResource("Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach DyorHQ's Stellar service (offline, or the request timed out) to delete the account's public Stellar profile (its handle and photo) first. Stellar is never translated"))
+            case .busy:
+                return liteTr(LocalizedStringResource("Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because DyorHQ's Stellar service couldn't delete the account's public Stellar profile (its handle and photo) just now: it is busy or briefly down. DyorHQ and Stellar are never translated"))
             }
-            return liteTr(LocalizedStringResource("Nothing was deleted: your Stellar profile couldn't be deleted (\(why)). Try again in a few minutes.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because the account's public Stellar profile (its handle and photo) couldn't be removed. The value is why, in the app's words. Stellar is never translated"))
         }
     }
 
     /// The public Stellar profile of `account` on DyorHQ's Stellar service (its handle, its photo, the reports it made
     /// and the accounts it blocked), deleted before anything else of the account goes (`ProfileStore.deleteProfile`,
-    /// through the account's Stellar session `lite`).
+    /// through the account's Stellar session `lite`). Deleting the account is never blocked by it: only a failure a
+    /// moment's wait can fix stops the deletion, and everything else lets it go on.
     ///
-    /// Only two accounts skip it, asking nothing: a watched address, whose profile is its owner's and never this
-    /// account's, and an account with no Stellar address on this iPhone, which never used Stellar here. For any other,
-    /// a profile this iPhone can't reach stops the deletion with nothing deleted (`StellarProfileNotDeleted.unreachable`),
-    /// since the handle and photo would stay public with no account left to remove them: no Stellar session kept for the
-    /// account, a key that can't sign here, or an account not set up on this iPhone (`setUpHere`; the store through
-    /// which the profile is reached is made only there). A session with no store (signed out of Stellar on this
-    /// iPhone) signs in again first, which makes it. A server without profiles yet answers 404, which counts as done.
-    /// Any other failure stops the deletion with nothing deleted and says why (`StellarProfileNotDeleted`); a passkey
-    /// prompt closed stops it as itself, and the form stays as it was.
+    /// - Skipped, asking nothing: a watched address, whose profile is its owner's and never this account's, and an
+    ///   account with no Stellar address on this iPhone, which never used Stellar here.
+    /// - Skipped too, and the deletion goes on, when this iPhone can't reach the profile: no Stellar session kept for the
+    ///   account, a key that can't sign here, an account not set up on this iPhone (`setUpHere`; the store through which
+    ///   the profile is reached is made only there), or no store even after signing in. A session with no store (signed
+    ///   out of Stellar on this iPhone) signs in again first, which makes it.
+    /// - A definitive answer lets the deletion go on, since asking again would get the same one: the session refused
+    ///   (401, `notSignedIn`), access to Stellar turned off for the account (403 `access_revoked`, or any other 403), a
+    ///   server without profiles or a profile already gone (any 404), or any other refusal (4xx). There is nothing more
+    ///   to do from this iPhone.
+    /// - Only a transient failure stops the deletion, with nothing deleted and words that end in trying again
+    ///   (`StellarProfileNotDeleted`): no connection or a request that timed out, a server error (5xx), or too many
+    ///   requests (429).
+    /// - A passkey prompt closed (or the sign-in it was for ended) stops the deletion as itself, and the form stays as
+    ///   it was.
     @MainActor
     static func deleteStellarProfile(_ lite: LiteSession?, account: Session.Account?, setUpHere: Bool) async throws {
         guard let account, account.canSign, account.stellar != nil else { return }
-        guard let lite, lite.canSign, setUpHere else { throw StellarProfileNotDeleted.unreachable }
+        guard let lite, lite.canSign, setUpHere else { return }
         do {
             if lite.profiles == nil { try await lite.signIn() }
-            guard let profiles = lite.profiles else { throw StellarProfileNotDeleted.unreachable }
+            guard let profiles = lite.profiles else { return }
             try await profiles.deleteProfile()
-        } catch let error as StellarProfileNotDeleted {
-            throw error
-        } catch where isUserCancellation(error) {
-            throw error
         } catch {
-            throw StellarProfileNotDeleted(why: LiteErrorText.describe(error))
+            if let stop = stellarProfileStop(error) { throw stop }
+        }
+    }
+
+    /// What stops the deletion when deleting the Stellar profile failed with `error`: the cancellation itself for a
+    /// passkey prompt closed (`isUserCancellation`, or the Stellar sign-in's own `.cancelled`); `StellarProfileNotDeleted`
+    /// for a failure a moment's wait can fix (no connection, a timeout, 5xx, 429); nil, and the deletion goes on, for
+    /// every definitive answer (401, any 403, any 404, any other 4xx, a key that can't sign here, an answer this build
+    /// can't read).
+    static func stellarProfileStop(_ error: Error) -> Error? {
+        if isUserCancellation(error) || (error as? LiteSession.Failure) == .cancelled { return error }
+        switch error {
+        case LiteAPIError.transport, LiteSession.Failure.offline, PrivyAPIError.transport:
+            return StellarProfileNotDeleted.connection
+        case let LiteAPIError.server(status, _, _, _) where status == 429 || (500...599).contains(status):
+            return StellarProfileNotDeleted.busy
+        case LiteSession.Failure.rateLimited:
+            return StellarProfileNotDeleted.busy
+        default:
+            // A timeout or a lost connection the API didn't wrap.
+            return (error as NSError).domain == NSURLErrorDomain ? StellarProfileNotDeleted.connection : nil
         }
     }
 }

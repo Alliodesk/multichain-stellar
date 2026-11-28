@@ -53,6 +53,14 @@ struct StellarIdentity: Equatable {
         return StellarIdentity(address: wallet?.checksummed, profiles: session?.profiles)
     }
 
+    /// VoiceOver's label for a button that opens Profile (Home's avatar, the side menu's first row), which shows only a
+    /// photo or the account's name: "Profile, @handle", else "Profile, GABC…WXYZ"; "Profile" alone before the account has
+    /// a Stellar wallet. Never the sign-in's email or name.
+    var profileButtonLabel: String {
+        guard !name.isEmpty else { return tr("Profile") }
+        return liteTr(LocalizedStringResource("Profile, \(name)", table: "StellarProfile", comment: "VoiceOver: the button that opens Profile (Home's photo at the top right, the side menu's first row), read with the account's public name. The value is its @handle (@walker_one), else its shortened Stellar address (GABC…WXYZ), never translated"))
+    }
+
     /// "GABC…WXYZ", as Profile shows a Stellar address.
     static func short(_ address: String) -> String {
         StellarAccountID(address)?.short ?? address.stellarShort
