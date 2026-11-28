@@ -67,16 +67,17 @@ optional in Swift.
   per route class. Per IP: 300 requests across the public routes, and within that 20 on `auth/challenge` and
   `auth/verify` together, 30 on `auth/refresh` and 20 on `auth/signout`; 120 for public views; 30 activations and 30
   faucet taps. Per account: 120 requests in all, and within that 60 quotes (`swap/quote`, `launches/:token/quote`,
-  `launches/preview`, `disperse/check`), 60 plan builds (`plans/*/build`, `swap/build`, `launches/build`, `earn/build`,
-  `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
+  `launches/preview`, `disperse/check`, `liquidity/quote`), 60 plan builds (`plans/*/build`, `swap/build`,
+  `launches/build`, `earn/build`, `send`, `account/trust`, `disperse`, `liquidity/add`, `liquidity/remove`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
   writes, 5 activations, 3 faucet taps, 10 profile writes (`POST` and `DELETE /v1/profile`), 5 reports and 30 blocks
   (`POST /v1/blocks`, `DELETE /v1/blocks/:address`); per IP, 30 handle availability checks and, without a token, 60
   public profile reads (`GET /v1/profiles`, besides the 120 for public views). On top of those, ceilings
   over every caller together: sign-in (600 a minute
   on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets and metadata writes (120 each on
   testnet, 60 on mainnet), the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on
-  both networks) and five other reads when they reach the RPC or Horizon (the asset search, holdings, the account, Earn
-  positions and My Launchpad: 2,400 a minute signed in and 1,200 not, on both networks) and public profile reads
+  both networks) and seven other reads when they reach the RPC or Horizon (the asset search, holdings, the account, Earn
+  positions, My Launchpad, a launch's pool and an account's launch liquidity: 2,400 a minute signed in and 1,200 not, on
+  both networks) and public profile reads
   (`GET /v1/profiles`: 3,000 a minute on both networks, with a session or without one), each set by a
   `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_METADATA_`, `_STATE_`,
   `_STATE_PUBLIC_`, `_LIVE_`, `_LIVE_PUBLIC_`, `_PROFILE_READ_`), where 0 closes that class (for a launch's state, that side of the route;
@@ -111,8 +112,9 @@ optional in Swift.
     writes its metadata once (again only when the user changes it or the write is retried) and takes at most one
     upload ticket beside it. Full, every write gets 429 `rate_limited` until the UTC minute ends; at 0 the route is
     closed.
-  - **Five reads that reach the RPC or Horizon** (the asset search, holdings, the account, Earn positions, My
-    Launchpad). Each counts once against a ceiling over every caller, `LITE_RATE_LIVE_GLOBAL` with a session and
+  - **Seven reads that reach the RPC or Horizon** (the asset search, holdings, the account, Earn positions, My
+    Launchpad, and launch liquidity's `GET /v1/launches/:token/liquidity` and `GET /v1/liquidity/positions`, which count
+    every request). Each counts once against a ceiling over every caller, `LITE_RATE_LIVE_GLOBAL` with a session and
     `LITE_RATE_LIVE_PUBLIC_GLOBAL` without one, just before its first read of the chain (the RPC, Horizon, or an
     issuer's `stellar.toml`), and only when it reads the chain: a request answered entirely from what the API kept and
     from its own database counts nothing beyond its base class. Neither has a per-IP or per-account limit of its own

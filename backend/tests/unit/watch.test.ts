@@ -368,16 +368,20 @@ function groupRows(groups: { id: number; start: number; cursor?: string; members
   );
 }
 
-/** The watch job's database with these groups and nothing to take up or group: answers its reads, keeps its writes.
- *  `pairsWatched`: whether a pair is in lite.watch_contracts (asked only without a v1 launchpad). */
-function watchDatabase(rows: Row[], pairsWatched = true) {
+/** The watch job's database with these groups and nothing to take up or group: answers its reads, keeps its writes
+ *  (the take-up's reads among them, so a test can tell whether it ran). `watched`: whether lite.watch_contracts holds
+ *  anything (asked only without a v1 launchpad). */
+function watchDatabase(rows: Row[], watched = true) {
   const writes: [string, unknown[]][] = [];
   replaceSql(fakeSql((q, p) => {
-    if (q.startsWith("select exists (select 1 from lite.watch_contracts where role = 'pair')")) {
+    if (q.startsWith("select exists (select 1 from lite.watch_contracts) as watched")) {
       writes.push([q, p]);
-      return [{ watched: pairsWatched }];
+      return [{ watched }];
     }
-    if (q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name, symbol, uri, image_url from lite.launches")) return [];
+    if (q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name, symbol, uri, image_url from lite.launches")) {
+      writes.push([q, p]);
+      return [];
+    }
     if (q.startsWith("select contract, from_ledger from lite.watch_contracts")) return [];
     if (q.startsWith("select g.id, g.start_ledger")) return rows;
     if (q.startsWith("select lite.record_lp_event(")) {
@@ -786,17 +790,24 @@ Deno.test("launch liquidity: a deposit's cost basis is its √k value, with the 
 
 // ------------------------------------------------------------------------------------------------ without a v1 launchpad
 
-Deno.test("without a v1 launchpad, nothing is read until a v2 pair is watched; then its events are, launch liquidity included, and nothing is taken up", async () => {
+Deno.test("without a v1 launchpad, nothing is read until v2 hands a contract over; then a launch token's and a pair's events are, launch liquidity included, and nothing is taken up", async () => {
   const network = Deno.env.get("LITE_NETWORK");
   Deno.env.set("LITE_NETWORK", "mainnet");
   try {
     const { env } = await import("../../supabase/functions/_shared/env.ts");
     assertEquals(env.network.contracts.launchpad, null);
-    // No pair handed over yet: the run asks only that, and reads nothing.
+    // Nothing handed over yet: the run asks only that, and reads nothing.
     let writes = watchDatabase([], false);
     rpcCalls.length = 0;
-    assertEquals(await w.watchContracts(), { skipped: "no v1 launchpad and no pair watched on this network" });
+    assertEquals(await w.watchContracts(), { skipped: "no v1 launchpad and nothing watched on this network" });
     assertEquals([writes.length, rpcCalls.length], [1, 0]);
+
+    // A v2 launch token handed over at its launch, no pair yet: its transfers are read.
+    writes = watchDatabase(groupRows([{ id: 3, start: 1_000, members: [{ contract: OLD_A, from: 1_000 }] }]));
+    rpcAnswer = slidingChain(1_000, [transferAt(OLD_A, 1_100)]);
+    const tokens = await w.watchContracts() as { events: number; takenUp: number };
+    assertEquals([tokens.events, tokens.takenUp], [1, 0]);
+    assertEquals(writes.filter(([q]) => q.startsWith("select lite.record_token_event(")).length, 1);
 
     // A graduated v2 launch's pair, handed over at its graduation: its LP token's transfer between two accounts.
     const OTHER = "GBUQWP3BOUZX34TOND2QV7QQ7K7VJTG6VSE7WMLBTMDJLLAW7YKGU6EP";
@@ -830,9 +841,12 @@ Deno.test("without a v1 launchpad, nothing is read until a v2 pair is watched; t
     };
     const report = await w.watchContracts() as { events: number; takenUp: number; failed: number };
     assertEquals([report.events, report.takenUp, report.failed], [1, 0, 0]);
-    // Both sides of the transfer recorded as positions' moves; no take-up query was asked (watchDatabase refuses any).
+    // Both sides of the transfer recorded as positions' moves.
     const lp = writes.filter(([q]) => q.startsWith("select lite.record_lp_event(")).map(([, p]) => [p[0], p[3], p[4], p[5]]);
     assertEquals(lp, [[`${lpTransfer.id}:out`, TRADER, "transfer_out", "9"], [`${lpTransfer.id}:in`, OTHER, "transfer_in", "9"]]);
+    // No v1 take-up ran, in either run: none of its reads was asked.
+    const takeUp = writes.filter(([q]) => q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name, symbol, uri, image_url"));
+    assertEquals(takeUp, []);
   } finally {
     if (network === undefined) Deno.env.delete("LITE_NETWORK");
     else Deno.env.set("LITE_NETWORK", network);

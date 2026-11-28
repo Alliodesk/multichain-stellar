@@ -78,10 +78,11 @@ export function isViewer(route: string): boolean {
  *  against theirs (§6.19). Every route whose method isn't GET has an entry here, and one added without an entry
  *  fails router.test.ts; the one exception that test names is the local stack's PUT /v1/local-media/upload/:token
  *  (its public class alone: it answers 404 off a local stack, and its upload carries a signed token of its own). No
- *  GET route has one: six reads that reach the RPC or Horizon count against ceilings of their own in their handlers,
- *  only when the request reads the chain and before it does, so the requests answered from what the API kept never
- *  fill them: a v2 launch's live state (`state` with a session, `state_public` without one), and the asset search,
- *  holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts liveCount). Two
+ *  GET route has one: eight reads that reach the RPC or Horizon count against ceilings of their own in their handlers,
+ *  before they read the chain: a v2 launch's live state (`state` with a session, `state_public` without one), and the
+ *  asset search, holdings, the account, Earn positions and My Launchpad, only when the request reads the chain, so
+ *  the requests answered from what the API kept never fill them, and a launch's pool and an account's launch
+ *  liquidity, on every request (`live` and `live_public`: ratelimit.ts liveCount). Two
  *  public profile reads count in their handlers too, before the database is read: GET /v1/profiles against
  *  `profile_read`'s ceiling over every caller (and, without a token, `profile_read_public`, per IP), and
  *  GET /v1/handle/:handle/available against `handle_check`, per IP. The

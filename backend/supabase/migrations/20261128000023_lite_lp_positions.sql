@@ -6,8 +6,10 @@
 -- pair's live reserves (_shared/liquidity.ts). The locker's LP, the pair's own and DyorHQ's contracts' are never a
 -- position.
 --
--- Purely additive: the functions that read these tables answer without positions until it is applied. No begin/commit:
--- the local stack applies every migration in one transaction, and every statement can run again.
+-- Additive, and applied before the functions that ship with it: until it is, the indexer's first LP event in a pair stops
+-- that pair's watch group (lite.record_lp_event is missing), and GET /v1/liquidity/positions and holdings' Earn part
+-- fail (docs/DESIGN-stellar-parity.md's migration table). No begin/commit: the local stack applies every migration in
+-- one transaction, and every statement can run again.
 
 -- Every LP event of an account in a launch's pair, once (its event id): what the position view lists, and what makes
 -- record_lp_event apply each event to the position once.

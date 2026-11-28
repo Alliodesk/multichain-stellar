@@ -1,7 +1,8 @@
 # Launch liquidity: anyone can add to a graduated launch's pool
 
-**Status:** built, 2026-11-28, on `native/launch-liquidity`: L1–L6 (contracts' tests, backend, verifiers, the app); L7
-(the journeys and the fee measurements) open. Developer document.
+**Status:** built, 2026-11-28, on `native/launch-liquidity`, for build 35: L1–L6 (contracts' tests, backend,
+verifiers, the app) and L7's testnet-qa journey and testnet fee cases (§7.7). Open: the simulator walk of §7.6, and
+the mainnet gates of §6 (the ceilings re-measured with aged-state cases). Developer document.
 
 A graduated launch trades in a Soroswap pair. Today only the launch's locked LP is in that pair. This design lets any
 user add their own liquidity to it from the launch page, see the position, and take it out again, the way Monday
@@ -240,16 +241,18 @@ Soroswap keeps no per-LP fee record, so the indexer keeps each position's cost b
   (`contracts/lp-locker/src/harvest.rs`; `harvestRound` in `_shared/launchpad_v2.ts`), moved into one helper both use.
 - **Compared with holding:** the position's value now (both sides at the pool price, in the quote) against
   `deposited_token · price + deposited_quote`, fees included. Shown only when `basis_known`.
-- **Networks without a v1 launchpad** (testnet-qa, mainnet): v2 hands each graduated Soroswap pair to `jobs/watch.ts`,
-  which reads the watched pairs there too and skips only the v1 take-up (nothing to read until a pair is handed over).
+- **Networks without a v1 launchpad** (testnet-qa, mainnet): v2 hands each launch token (at its launch) and each
+  graduated Soroswap pair to `jobs/watch.ts`, which reads them there too and skips only the v1 take-up (nothing to read
+  until something is handed over).
 
 ### 4.7 Fees, limits and plumbing
 
 - **Fees:** user-paid, like every step after setup (`payerOf`). `DEFAULT_ESTIMATES` (`_shared/fees.ts`) and DyorLite's
-  `StellarFees.swift` get `lp_add` and `lp_remove`. `MAINNET_USER_CAPS` gets `lpAdd` and `lpRemove` rows from
-  `backend/scripts/measure-fees.ts`, which refuses `add_liquidity` today: classify both functions, add the classes to
-  `TOKEN_TOUCHING`, add cases to `fee-simulations.testnet.json`, then run `gen-pinned` and `gen-vectors`. Testnet's
-  ceilings stay off.
+  `StellarFees.swift` have `lp_add` and `lp_remove`. `measure-fees.ts` classes `add_liquidity` and `remove_liquidity`
+  only into a launch pool with a pinned quote, and both classes are `TOKEN_TOUCHING`. `fee-simulations.testnet.json`
+  holds the journey's recorded first add (853,597) and half removal (84,778). `MAINNET_USER_CAPS`: lpAdd 1,710,000 /
+  1,720,000 (2 × the first add); lpRemove keeps the swap class's 1,230,000 / 1,240,000, above 2 × its measure, as an
+  exception until an aged-state removal is recorded (a mainnet gate, §6). Testnet's ceilings stay off.
 - **`_shared/plans.ts`:** `STEP_KINDS`; `specXlmSpend` counts an `lp_add`'s XLM side; `outcomeOf` reads the router's
   tuples (`(a, b, liquidity)` and `(a, b)`); `sectionOf` puts `lp_add` and `lp_remove` in `earn`.
 - **Routes:** `lite/routes/liquidity.ts`, registered in `lite/index.ts` (`MODULES`, and `ROUTE_RATES` for the three
@@ -363,7 +366,11 @@ What the design holds to, and where:
 - **The locked liquidity stays whole.** §3's argument and test.
 - **Spend caps** on the phone cover both sides of an add and the LP of a removal (§4.7).
 
-**Mainnet gates:** the `lpAdd` and `lpRemove` ceilings measured on mainnet, and `soroswapFactory` in the mainnet pins.
+**Mainnet gates:** `soroswapFactory` in the mainnet pins, and the `lpAdd` and `lpRemove` ceilings re-measured on
+mainnet **with aged-state cases**: an add and a removal with the account's LP balance archived, and one with its coin
+balance archived too, simulated under protocol 30 as the other classes' aged-state cases were and recorded in the
+simulations file, so the ceilings cover an inline restore. A removal measured fresh (84,778) would set lpRemove at
+170,000, too low to remove a position held past its entry's life; never paste a ceiling below the aged-state case.
 
 ## 7. Verification
 
