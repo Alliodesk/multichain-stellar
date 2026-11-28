@@ -408,7 +408,7 @@ export function termsOf(t: any): LaunchTermsJson {
 }
 
 /** A launch's record (§5.3): what never changes about it. */
-interface LaunchRecord {
+export interface LaunchRecord {
   token: string;
   creator: string;
   quote: string;
@@ -709,8 +709,18 @@ export interface LaunchStatusV2 {
   /** Refund mode (Rescued): the fixed rate, in quote per whole token, for every holder in any order (O2). */
   refund: { quote: string; supply: string; refunded: string; rate: string } | null;
   failure: GraduationFailure | null;
-  /** What a plan may do now: the time-gated ones open at the times above. */
-  actions: { buy: boolean; sell: boolean; graduate: boolean; graduateFallback: boolean; markStuck: boolean; rescue: boolean; refund: boolean };
+  /** What a plan may do now: the time-gated ones open at the times above. addLiquidity: anyone may add to the launch's
+   *  own pool, once it graduated to Soroswap (docs/DESIGN-launch-liquidity.md §4.2). */
+  actions: {
+    buy: boolean;
+    sell: boolean;
+    graduate: boolean;
+    graduateFallback: boolean;
+    markStuck: boolean;
+    rescue: boolean;
+    refund: boolean;
+    addLiquidity: boolean;
+  };
 }
 
 export interface LaunchStateV2 {
@@ -817,6 +827,7 @@ function statusOf(token: string, s: any, launch: LaunchRecord, curve: CurveState
   const fallbackAt = Number(s.fallback_at);
   const rescued = phase === "rescued";
   const refundSupply = big(s.refund_supply);
+  const graduatedVenue = curve.graduatedVenue === null ? null : [launch.venue, launch.fallback].find((v) => v.id === curve.graduatedVenue) ?? null;
   return {
     token,
     phase,
@@ -832,7 +843,7 @@ function statusOf(token: string, s: any, launch: LaunchRecord, curve: CurveState
     venueLocked: launch.venueLocked,
     fallbackAllowed: curve.fallbackAllowed,
     pool: curve.pool,
-    graduatedVenue: curve.graduatedVenue === null ? null : [launch.venue, launch.fallback].find((v) => v.id === curve.graduatedVenue) ?? null,
+    graduatedVenue,
     refund: rescued && refundSupply > 0n
       ? { quote: String(s.refund_quote), supply: refundSupply.toString(), refunded: curve.refunded.toString(), rate: ratio(big(s.refund_quote), refundSupply) }
       : null,
@@ -845,6 +856,7 @@ function statusOf(token: string, s: any, launch: LaunchRecord, curve: CurveState
       markStuck: completed && !stuck && Number(s.mark_stuck_at) > 0 && now >= Number(s.mark_stuck_at),
       rescue: stuck && Number(s.rescue_public_at) > 0 && now >= Number(s.rescue_public_at),
       refund: rescued,
+      addLiquidity: phase === "graduated" && curve.pool !== null && graduatedVenue?.kind === "Soroswap",
     },
   };
 }
@@ -1416,7 +1428,7 @@ export async function launchPreviewV2(user: string, input: Partial<LaunchV2Build
 
 // ------------------------------------------------------------------------------------------------ harvests (V7)
 
-const isqrt = (n: bigint): bigint => {
+export const isqrt = (n: bigint): bigint => {
   if (n < 2n) return n;
   let x = 1n << BigInt(Math.ceil(n.toString(2).length / 2));
   for (;;) {
@@ -1543,6 +1555,17 @@ async function lockedPosition(locker: string, pool: string, token: string): Prom
     },
     nextAt: Number(pos.last_harvest) + interval,
   };
+}
+
+/** A launch's locked position in its own Soroswap pool, with the pool's reserves and LP supply (launch liquidity:
+ *  docs/DESIGN-launch-liquidity.md §4.2); null when the locker holds none there. */
+export async function lockedPositionOf(pool: string, token: string): Promise<PoolPosition | null> {
+  return (await lockedPosition(deployed(env.network).locker, pool, token))?.position ?? null;
+}
+
+/** A v2 launch as launchpad-v2 records it: its quote, ticker, venues and holder sharing. */
+export async function launchRecordV2(token: string): Promise<LaunchRecord> {
+  return await launchOf(deployed(env.network).pad, token);
 }
 
 // ------------------------------------------------------------------------------------------------ plans

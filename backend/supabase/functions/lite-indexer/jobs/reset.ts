@@ -17,6 +17,9 @@ export const INDEXED_TABLES = [
   "lite.watch_contracts",
   "lite.watch_groups",
   "lite.indexer_cursors",
+  // Launch liquidity's positions, from the same pairs' events (migration 22).
+  "lite.lp_events",
+  "lite.lp_positions",
 ];
 
 /** Testnet clears for either reason. Mainnet never clears for a ledger "going backwards", which there can only be an

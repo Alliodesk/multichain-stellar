@@ -300,6 +300,7 @@ const SPONSOR = /sponsor: "(G[A-Z2-7]{55})"/.exec(Deno.readTextFileSync(`${ROOT}
 const V1_ROLES = [
   "launchpad",
   "soroswapRouter",
+  "soroswapFactory",
   "aquariusRouter",
   "blendPool",
   "token",

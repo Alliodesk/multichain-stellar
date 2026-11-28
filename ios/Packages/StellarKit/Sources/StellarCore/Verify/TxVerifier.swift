@@ -28,6 +28,27 @@ public struct Intent: Codable, Equatable, Sendable {
     /// A dispersal's recipients as the user confirmed them, in order: the call's list and the transfers the user
     /// authorizes must be exactly these. Absent from every other intent.
     public let payouts: [Payout]?
+    /// A launch pool's outside liquidity (docs/DESIGN-launch-liquidity.md §4.3, §4.4): the call's tokens, the pair the
+    /// phone derives from them and the transfers the user authorizes into it must be exactly these. Absent from every
+    /// other intent.
+    public let liquidity: Liquidity?
+
+    /// The pair, the launch token and its quote, in the call's order, and an add's exact amount of each (base units as
+    /// decimal strings).
+    public struct Liquidity: Codable, Equatable, Sendable {
+        public let pair: String
+        public let token: String
+        public let quote: String
+        public let tokenAmount: String?
+        public let quoteAmount: String?
+        public init(pair: String, token: String, quote: String, tokenAmount: String? = nil, quoteAmount: String? = nil) {
+            self.pair = pair
+            self.token = token
+            self.quote = quote
+            self.tokenAmount = tokenAmount
+            self.quoteAmount = quoteAmount
+        }
+    }
 
     /// One recipient of a dispersal: its address (G… or C…) and what it receives, in base units as a decimal string.
     public struct Payout: Codable, Equatable, Sendable {
@@ -50,7 +71,7 @@ public struct Intent: Codable, Equatable, Sendable {
         }
     }
 
-    public init(kind: String, summary: String, spend: [String: String], receive: [String: String]? = nil, calls: [Call]? = nil, ops: [String]? = nil, trust: [String]? = nil, display: [String: StellarJSON]? = nil, to: String? = nil, memo: Memo? = nil, payouts: [Payout]? = nil) {
+    public init(kind: String, summary: String, spend: [String: String], receive: [String: String]? = nil, calls: [Call]? = nil, ops: [String]? = nil, trust: [String]? = nil, display: [String: StellarJSON]? = nil, to: String? = nil, memo: Memo? = nil, payouts: [Payout]? = nil, liquidity: Liquidity? = nil) {
         self.kind = kind
         self.summary = summary
         self.spend = spend
@@ -62,6 +83,7 @@ public struct Intent: Codable, Equatable, Sendable {
         self.to = to
         self.memo = memo
         self.payouts = payouts
+        self.liquidity = liquidity
     }
 }
 
@@ -230,6 +252,19 @@ public struct TxVerifier {
     static let trustLimit = "A trustline's limit must be the maximum."
     /// A fee of 0 on a trustline that isn't exactly the sponsor's sandwich around one changeTrust (`feePayer`).
     static let setupShape = "A setup trustline must be the sponsor's sandwich around one changeTrust."
+    /// Launch liquidity (docs/DESIGN-launch-liquidity.md §4.5); verify.ts's LP_* reasons. An add's LP, or a removal's
+    /// tokens, go to another account than the user's.
+    static let lpTo = "The liquidity goes to another account."
+    /// The pool's tokens are not a launch token and a token this app pins, in the order the review shows them.
+    static let lpTokens = "The pool is not a launch coin's pool with a token this app lists."
+    /// The pair the tokens name is not the launch's own Soroswap pair, as the pinned factory derives it.
+    static let lpPool = "The pool is not the launch's own Soroswap pool."
+    /// An add's or a removal's amounts are not the ones the review shows.
+    static let lpAmounts = "The amounts are not the ones you confirmed."
+    /// An add whose minimum is not its amount: it would go through at another ratio than the one reviewed.
+    static let lpExact = "An add must take exactly the amounts shown."
+    /// Beneath the call, anything but exactly the transfers into the pool the review shows.
+    static let lpAuth = "The transaction doesn't authorize exactly the transfers into the pool you confirmed."
 
     public init(
         user: String,
@@ -838,8 +873,67 @@ extension TxVerifier {
                 try arity(1)
                 try actsForUser(0)
                 try spendsNothing()
+            case "add_liquidity":
+                // Soroswap router add_liquidity(token_a, token_b, amount_a_desired, amount_b_desired, amount_a_min,
+                // amount_b_min, to, deadline) (docs/DESIGN-launch-liquidity.md §4.5): exactly the reviewed amounts of a
+                // launch token and its quote into their own pair, or nothing (desired = minimum), the LP to the user,
+                // and exactly those two transfers authorized.
+                try arity(8)
+                guard args[6].addressString == user else { throw fail(TxVerifier.lpTo) }
+                let pool = try launchPool()
+                guard let a = args[2].amount, let b = args[3].amount, a > 0, b > 0 else { throw fail(TxVerifier.arguments) }
+                guard args[4].amount == a, args[5].amount == b else { throw fail(TxVerifier.lpExact) }
+                guard let lq = intent.liquidity, lq.tokenAmount.flatMap(TxVerifier.units) == a,
+                      lq.quoteAmount.flatMap(TxVerifier.units) == b else {
+                    throw fail(TxVerifier.lpAmounts)
+                }
+                try exactTransfers([(pool.token, pool.pair, a), (pool.quote, pool.pair, b)], TxVerifier.lpAuth)
+            case "remove_liquidity":
+                // Soroswap router remove_liquidity(token_a, token_b, liquidity, amount_a_min, amount_b_min, to,
+                // deadline): the reviewed LP of the launch's own pair back into it, both tokens to the user at the
+                // reviewed minimums at least, and exactly that one LP transfer authorized.
+                try arity(7)
+                guard args[5].addressString == user else { throw fail(TxVerifier.lpTo) }
+                let pool = try launchPool()
+                guard let lp = args[2].amount, lp > 0 else { throw fail(TxVerifier.arguments) }
+                guard intent.spend[pool.pair].flatMap(TxVerifier.units) == lp else { throw fail(TxVerifier.lpAmounts) }
+                try atLeast(args[3].amount, TxVerifier.minimum(intent, for: pool.token))
+                try atLeast(args[4].amount, TxVerifier.minimum(intent, for: pool.quote))
+                try exactTransfers([(pool.pair, pool.pair, lp)], TxVerifier.lpAuth)
             default:
                 throw fail("Function \(call.function) is not on the allowlist.")
+            }
+        }
+
+        /// A launch pool's tokens, as an add or a removal names them (arguments 0 and 1): the intent's launch token and
+        /// its quote, in that order; the token a launch token v2 (its pinned WASM), the quote a pinned token; and their
+        /// pair, as the pinned factory derives it, the intent's. verify.ts's `launchPool` is the same.
+        func launchPool() throws -> (token: String, quote: String, pair: String) {
+            guard let lq = intent.liquidity, let token = args[0].addressString, let quote = args[1].addressString else {
+                throw fail(TxVerifier.arguments)
+            }
+            guard token == lq.token, quote == lq.quote else { throw fail(TxVerifier.lpTokens) }
+            let v2 = V2Pins(verifier.pinned)
+            guard verifier.roles(of: token, v2: v2).contains("launchTokenV2"), verifier.roles(of: quote, v2: v2).contains("token") else {
+                throw fail(TxVerifier.lpTokens)
+            }
+            guard let factory = verifier.pinned.contracts("soroswapFactory").first,
+                  let pair = SoroswapPair.id(factory: factory, token, quote, network: verifier.pinned.network), pair == lq.pair else {
+                throw fail(TxVerifier.lpPool)
+            }
+            return (token, quote, pair)
+        }
+
+        /// The call's own authorization, once, and beneath it exactly `want`'s transfers from the user, in order, each
+        /// with nothing beneath it: else `reason`. verify.ts's `exactTransfers` is the same.
+        func exactTransfers(_ want: [(token: String, to: String, amount: Int64)], _ reason: String) throws {
+            let own = auth.filter { $0.rootInvocation.function == .contractFn(call) }
+            guard own.count == 1, own[0].rootInvocation.subInvocations.count == want.count else { throw fail(reason) }
+            for (sub, w) in zip(own[0].rootInvocation.subInvocations, want) {
+                guard case let .contractFn(c) = sub.function, sub.subInvocations.isEmpty, c.contract.string == w.token, c.function == "transfer",
+                      c.args.count == 3, c.args[0].addressString == user, c.args[1].addressString == w.to, c.args[2].amount == w.amount else {
+                    throw fail(reason)
+                }
             }
         }
 
@@ -1074,6 +1168,33 @@ extension TxVerifier {
 /// Lowercase hex.
 func hex(_ bytes: [UInt8]) -> String {
     bytes.map { String(format: "%02x", $0) }.joined()
+}
+
+/// Soroswap pair ids (docs/DESIGN-launch-liquidity.md §4.1): the contract the factory deploys with salt
+/// sha256(xdr(ScVal token_0) ‖ xdr(ScVal token_1)), the tokens sorted as Soroban orders contract addresses (by their ids'
+/// bytes): Soroswap's own `pair_for`, so the pool a review names is checked, never taken from the server. verify.ts's
+/// `soroswapPair` is the same.
+public enum SoroswapPair {
+    /// The pair of `a` and `b` that `factory` deploys; nil when any of them isn't a contract id (C…).
+    public static func id(factory: String, _ a: String, _ b: String, network: StellarNetwork) -> String? {
+        guard let f = try? StrKey.decode(.contract, factory), let x = try? StrKey.decode(.contract, a),
+              let y = try? StrKey.decode(.contract, b), f.count == 32, x.count == 32, y.count == 32 else { return nil }
+        let (t0, t1) = x.lexicographicallyPrecedes(y) ? (x, y) : (y, x)
+        var salt = XDRWriter()
+        for t in [t0, t1] {
+            salt.uint32(18) // SCV_ADDRESS
+            salt.uint32(1) // SC_ADDRESS_TYPE_CONTRACT
+            salt.raw(t)
+        }
+        var w = XDRWriter()
+        w.uint32(8) // HashIDPreimage: ENVELOPE_TYPE_CONTRACT_ID
+        w.raw(network.networkID)
+        w.uint32(0) // CONTRACT_ID_PREIMAGE_FROM_ADDRESS
+        w.uint32(1) // SC_ADDRESS_TYPE_CONTRACT
+        w.raw(f)
+        w.raw(Array(SHA256Bridge.hash(salt.bytes)))
+        return StrKey.contractID(Array(SHA256Bridge.hash(w.bytes)))
+    }
 }
 
 /// Deterministic Stellar Asset Contract ids: sha256(HashIDPreimage{ENVELOPE_TYPE_CONTRACT_ID, networkID, fromAsset}).

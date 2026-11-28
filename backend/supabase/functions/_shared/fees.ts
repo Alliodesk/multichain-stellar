@@ -49,6 +49,9 @@ export const DEFAULT_ESTIMATES: Readonly<Record<EstimatedKind, bigint>> = {
   launch_v2_recipient_transfer: 500_000n,
   launch_v2_recipient_cancel: 500_000n,
   launch_v2_recipient_execute: 500_000n,
+  // A launch pool's outside liquidity, as a swap until measured: the router, the pair and two token transfers.
+  lp_add: 500_000n,
+  lp_remove: 500_000n,
 };
 
 export const ESTIMATED_KINDS = Object.keys(DEFAULT_ESTIMATES) as EstimatedKind[];

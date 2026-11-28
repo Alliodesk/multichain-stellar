@@ -47,10 +47,12 @@ export type FeeClass =
   | "launchHarvest"
   | "launchClaim"
   | "disperse"
-  | "restore";
+  | "restore"
+  | "lpAdd"
+  | "lpRemove";
 export const FEE_CLASSES: readonly FeeClass[] = [
   "classic", "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate",
-  "launchHarvest", "launchClaim", "disperse", "restore",
+  "launchHarvest", "launchClaim", "disperse", "restore", "lpAdd", "lpRemove",
 ];
 
 /** The functions each role's contracts may be called with, and each call's fee class (TxVerifier.callClasses is the
@@ -63,7 +65,8 @@ export const CALL_CLASSES: Record<string, Record<string, FeeClass>> = {
   token: { transfer: "token" },
   launchToken: { transfer: "token" },
   launchTokenV2: { transfer: "token", claim: "launchClaim" },
-  soroswapRouter: { swap_exact_tokens_for_tokens: "swap" },
+  // add_liquidity and remove_liquidity: a launch pool's outside liquidity (docs/DESIGN-launch-liquidity.md §4.5).
+  soroswapRouter: { swap_exact_tokens_for_tokens: "swap", add_liquidity: "lpAdd", remove_liquidity: "lpRemove" },
   aquariusRouter: { swap_chained: "aquarius" },
   blendPool: { submit: "earnDeposit" },
   launchpad: { launch: "launchCreate", buy: "launchTrade", sell: "launchTrade", graduate: "launchGraduate", claim_creator_fees: "launchClaim" },
@@ -124,6 +127,8 @@ export const STEP_KIND_CLASSES: Readonly<Record<StepKind, FeeClass>> = {
   launch_v2_recipient_execute: "launchClaim",
   disperse: "disperse",
   restore: "restore",
+  lp_add: "lpAdd",
+  lp_remove: "lpRemove",
 };
 
 /** The class a step kind's transaction calls (STEP_KIND_CLASSES); null for a kind the table doesn't list, which no
@@ -182,6 +187,10 @@ const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   disperse: { maxFee: 590_000n, maxResourceFee: 580_000n },
   // Not measured: no restore since protocol 30, none simulated. The earlier ceiling is kept.
   restore: { maxFee: 1_010_000n, maxResourceFee: 1_000_000n },
+  // Provisional: the swap class's ceilings (the router, the pair and two token transfers, as a swap), until
+  // measure-fees.ts measures adds and removals of launch liquidity (docs/DESIGN-launch-liquidity.md §4.7).
+  lpAdd: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
+  lpRemove: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
 };
 /** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but
  *  never ten steps at the largest class ceiling. */
@@ -518,6 +527,8 @@ export function contractAllowlist(net: NetworkConfig): Record<string, string[]> 
     ...Object.fromEntries(v2),
     disperse: c.disperse ? [c.disperse] : [],
     soroswapRouter: [c.soroswapRouter],
+    // Never called: the phone derives a launch pool's pair from it (docs/DESIGN-launch-liquidity.md §4.1).
+    soroswapFactory: [c.soroswapFactory],
     aquariusRouter: c.aquariusRouter ? [c.aquariusRouter] : [],
     blendPool: c.blendPools.map((p) => p.id),
     token: tokens,

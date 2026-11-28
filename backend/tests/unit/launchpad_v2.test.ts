@@ -1201,7 +1201,7 @@ Deno.test("status: the times, a recorded failure named, the actions open now", a
     at(since + 2_592_000),
   ]);
   assertEquals(s.failure, { origin: 3, code: 10_304, name: "LiquidityTooLow", contract: "exec-soroswap", source: "recorded" });
-  assertEquals(s.actions, { buy: false, sell: false, graduate: true, graduateFallback: true, markStuck: false, rescue: false, refund: false });
+  assertEquals(s.actions, { buy: false, sell: false, graduate: true, graduateFallback: true, markStuck: false, rescue: false, refund: false, addLiquidity: false });
   assertEquals([s.venue.name, s.fallback.name, s.refund], ["Soroswap", "Soroswap", null]);
   assert(!calls.includes("graduate"), "a recorded failure needs no simulation");
 });

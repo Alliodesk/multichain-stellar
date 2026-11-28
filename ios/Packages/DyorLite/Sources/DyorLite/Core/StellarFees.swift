@@ -16,6 +16,7 @@ public enum StellarFeeDefaults {
         "launch_v2_rescue": 500_000, "launch_v2_claim": 500_000, "launch_v2_claim_owed": 500_000, "launch_v2_claim_rewards": 500_000,
         "launch_v2_harvest": 2_500_000, "launch_v2_recipient_transfer": 500_000, "launch_v2_recipient_cancel": 500_000,
         "launch_v2_recipient_execute": 500_000,
+        "lp_add": 500_000, "lp_remove": 500_000,
     ]
 
     public static func estimate(_ stepKind: String) -> Int64? { estimates[stepKind] }

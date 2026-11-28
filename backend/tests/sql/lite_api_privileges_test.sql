@@ -20,7 +20,7 @@ declare
     'lite.token_balances', 'lite.watch_contracts', 'lite.watch_groups', 'lite.indexer_cursors',
     'lite.v2_events', 'lite.launch_rewards', 'lite.reward_releases', 'lite.locker_positions', 'lite.harvests',
     'lite.refunds', 'lite.creator_owed', 'lite.pool_candidates', 'lite.keeper_alerts', 'lite.watch_v2_contracts',
-    'lite.watch_v2_groups'];
+    'lite.watch_v2_groups', 'lite.lp_events', 'lite.lp_positions'];
   delete_keep constant text[] := truncate_keep || array[
     'lite.job_runs', 'lite.ref_candles', 'lite.earn_snapshots', 'lite.ttl_checks', 'lite.media_uploads',
     'lite.auth_refresh', 'lite.auth_nonces', 'lite.plans', 'lite.swap_quotes', 'lite.keeper_skip', 'lite.rate_counts',

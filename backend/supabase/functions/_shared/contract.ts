@@ -83,7 +83,10 @@ export type StepKind =
   | "launch_v2_harvest"
   | "launch_v2_recipient_transfer"
   | "launch_v2_recipient_cancel"
-  | "launch_v2_recipient_execute";
+  | "launch_v2_recipient_execute"
+  // added: a launch pool's outside liquidity (DESIGN-launch-liquidity §4.3, §4.4), through Soroswap's router
+  | "lp_add"
+  | "lp_remove";
 
 // ------------------------------------------------------------------------------------------------ errors
 
@@ -178,7 +181,17 @@ export type ErrorCode =
   | "not_available"
   | "insufficient_xlm"
   | "bad_venue"
-  | "terms_unpinned";
+  | "terms_unpinned"
+  // launch liquidity (DESIGN-launch-liquidity §4)
+  | "liquidity_closed"
+  | "pool_moved"
+  | "pool_unknown"
+  | "nothing_to_remove"
+  | "amount_too_small"
+  | "bad_token"
+  | "bad_side"
+  | "bad_bps"
+  | "bad_slippage";
 
 /** A contract's own refusal, named in `simulation_failed`'s detail. Stable across contract versions, and always
  *  `<area>.<reason>`: an ErrorCode never holds a dot, so the two can't be confused. */
@@ -576,6 +589,88 @@ export interface TxStatus {
 }
 
 // ------------------------------------------------------------------------------------------------ swap
+
+// ------------------------------------------------------------------------------------------------ launch liquidity
+
+/** A graduated launch's pool (DESIGN-launch-liquidity §4.2): closed (`open` false, the rest null) until the launch
+ *  graduates to Soroswap. Amounts are base units; the app values them with the launch page's prices. */
+export interface LaunchLiquidity {
+  open: boolean;
+  token: ContractAddress;
+  pair: ContractAddress | null;
+  /** The quote's registry id (XLM, USDC). */
+  quote: AssetId | null;
+  pool: {
+    tokenReserve: Units;
+    quoteReserve: Units;
+    totalLp: Units;
+    /** The launch's LP, locked for ever in the lp-locker. */
+    lockedLp: Units;
+    /** Everything else but the 1,000 the pair keeps: what users added. */
+    usersLp: Units;
+    /** Soroswap's fee on every swap's input, which the pool's LPs share. */
+    feeBps: number;
+    /** The quote traded in the pool over the last 24 hours. */
+    volume24hQuote: Units;
+    /** feeBps × the day's volume × 365 / the pool's value in the quote: an estimate, in basis points a year. */
+    feeApr24hBps: number;
+    /** Whether the launch shares fees with its holders: tokens in the pool earn none of them. */
+    holderSharing: boolean;
+  } | null;
+}
+
+/** An add of liquidity, by the amount typed on either side: the other follows the pool's ratio (§4.3). */
+export interface LiquidityAddRequest {
+  token: ContractAddress;
+  side: "token" | "quote";
+  amount: Units;
+}
+
+/** Exactly what an add takes now, the LP it mints and the account's share once it lands. */
+export interface LiquidityQuote {
+  token: ContractAddress;
+  quote: AssetId;
+  pair: ContractAddress;
+  tokenAmount: Units;
+  quoteAmount: Units;
+  lpEstimate: Units;
+  shareAfterBps: number;
+  reserves: { token: Units; quote: Units; totalLp: Units };
+}
+
+/** An account's liquidity in a launch's pool (DESIGN-launch-liquidity §4.6): its LP, read live, what it would withdraw
+ *  now, and while the indexer knows its cost basis, the fees it earned and how it compares with holding. */
+export interface LiquidityPosition {
+  token: ContractAddress;
+  symbol: string;
+  /** The quote's registry id (XLM, USDC). */
+  quote: AssetId;
+  pair: ContractAddress;
+  lp: Units;
+  shareBps: number;
+  /** What the LP would withdraw now, fees included. */
+  tokenAmount: Units;
+  quoteAmount: Units;
+  /** Null while the basis isn't known (LP that came from another account) or the indexer is behind (`pending`). */
+  feesEarned: { token: Units; quote: Units } | null;
+  /** The position's value now less holding what was deposited, both at the pool's price, in the quote's base units
+   *  (signed: "-12345" below holding); null as feesEarned. */
+  vsHoldQuote: string | null;
+  basisKnown: boolean;
+  /** The live LP isn't yet what the indexer recorded: an add or a removal it hasn't read yet. */
+  pending: boolean;
+}
+
+export interface LiquidityPositions {
+  positions: LiquidityPosition[];
+}
+
+/** A removal of `bps` of the account's LP (10,000: all of it), at its estimate less `slippageBps` (§4.4). */
+export interface LiquidityRemoveRequest {
+  token: ContractAddress;
+  bps: number;
+  slippageBps: number;
+}
 
 export interface SwapQuoteRequest {
   sell: AssetId;
@@ -1250,6 +1345,13 @@ export interface Routes {
   "POST /v1/launches/preview": { auth: "session"; body: Partial<LaunchV2BuildInput>; response: LaunchPreviewV2 };
   /** Contracts v2: a launch's live status, recipient, creator fees and holder rewards; `you` is the viewer's. */
   "GET /v1/launches/:token/state": { auth: "viewer"; query: ViewerQuery; response: LaunchStateV2 };
+  /** Launch liquidity (DESIGN-launch-liquidity §4.2): a graduated launch's pool, its depth locked and added by users. */
+  "GET /v1/launches/:token/liquidity": { auth: "viewer"; query: ViewerQuery; response: LaunchLiquidity };
+  /** The account's liquidity positions; with ?token=, that launch's pool's alone, read live even before it is indexed. */
+  "GET /v1/liquidity/positions": { auth: "viewer"; query: { token?: ContractAddress } & ViewerQuery; response: LiquidityPositions };
+  "POST /v1/liquidity/quote": { auth: "session"; body: LiquidityAddRequest; response: LiquidityQuote };
+  "POST /v1/liquidity/add": { auth: "session"; body: LiquidityAddRequest; response: PlanView };
+  "POST /v1/liquidity/remove": { auth: "session"; body: LiquidityRemoveRequest; response: PlanView };
   "GET /v1/activity": {
     auth: "session";
     query: { section?: Section; kind?: string; period?: Period; market?: string; limit?: number };
@@ -1300,6 +1402,8 @@ export type ViewerClassIsExact = Holds<
     | "GET /v1/launches/:token"
     | "GET /v1/assets"
     | "GET /v1/launches/:token/state"
+    | "GET /v1/launches/:token/liquidity"
+    | "GET /v1/liquidity/positions"
   >
 >;
 export type UploadClassIsExact = Holds<Same<RoutesOf<"upload">, "PUT /v1/local-media/upload/:token">>;

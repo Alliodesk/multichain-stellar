@@ -65,6 +65,12 @@ const ROUTES: [string, string, boolean][] = [
   ["POST /v1/launches/metadata", "/v1/launches/metadata", false],
   ["GET /v1/economics", "/v1/economics", true],
   ["GET /v1/launchpad/me", "/v1/launchpad/me", false],
+  // Launch liquidity (docs/DESIGN-launch-liquidity.md §4): a pool's depth (a viewer route), and its plans.
+  ["GET /v1/launches/:token/liquidity", `/v1/launches/${TOKEN}/liquidity`, false],
+  ["GET /v1/liquidity/positions", "/v1/liquidity/positions", false],
+  ["POST /v1/liquidity/quote", "/v1/liquidity/quote", false],
+  ["POST /v1/liquidity/add", "/v1/liquidity/add", false],
+  ["POST /v1/liquidity/remove", "/v1/liquidity/remove", false],
   ["GET /v1/earn/markets", "/v1/earn/markets", true],
   ["GET /v1/earn/positions", "/v1/earn/positions", false],
   ["POST /v1/earn/build", "/v1/earn/build", false],
@@ -83,9 +89,9 @@ const ROUTES: [string, string, boolean][] = [
 /** Viewer routes whose handlers serve the public view (§6.0) of the account ?address= names: 400 address_required
  *  without it. Earn's positions read Blend's pools, which the route harness can't reach: earn.test.ts covers their
  *  public view with a stand-in. */
-const PUBLIC_VIEWS = ["GET /v1/account", "GET /v1/holdings", "GET /v1/earn/positions"];
+const PUBLIC_VIEWS = ["GET /v1/account", "GET /v1/holdings", "GET /v1/earn/positions", "GET /v1/liquidity/positions"];
 /** The public views the route harness itself can serve. */
-const HARNESS_PUBLIC_VIEWS = PUBLIC_VIEWS.filter((spec) => spec !== "GET /v1/earn/positions");
+const HARNESS_PUBLIC_VIEWS = PUBLIC_VIEWS.filter((spec) => spec !== "GET /v1/earn/positions" && spec !== "GET /v1/liquidity/positions");
 
 /** Viewer routes whose handlers serve the public view (§6.0) and need no ?address=: what each answers with neither a
  *  token nor ?address= (the route harness has no launch at TOKEN; the asset search with no q lists the registry; a v2
@@ -95,6 +101,7 @@ const PUBLIC_BOARDS: Record<string, number> = {
   "GET /v1/launches": 200,
   "GET /v1/launches/:token": 404,
   "GET /v1/launches/:token/state": 500,
+  "GET /v1/launches/:token/liquidity": 500,
 };
 
 /** Registered in their final place, answering 501 until written. */
@@ -402,6 +409,9 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       "POST /v1/account/trust",
       "POST /v1/disperse",
       "POST /v1/disperse/check",
+      "POST /v1/liquidity/quote",
+      "POST /v1/liquidity/add",
+      "POST /v1/liquidity/remove",
       "POST /v1/tx/submit",
       "POST /v1/media/upload-url",
       "POST /v1/launches/metadata",
