@@ -8,8 +8,9 @@
 // with the roles of contractAllowlist for every deployment on the network. Only a transaction whose one call the
 // verifiers' call table takes is counted: the role's own functions (CALL_CLASSES), a Blend submit only of deposits and
 // withdrawals, a router swap only along a route both verifiers take (routeListed: every token it goes through pinned but
-// the ends), a restore; anything else (an executor called directly, a router's add_liquidity, an unpinned contract) is
-// kept in --json with the reason, and not counted. Per class it reports the declared resource fee
+// the ends), a router's add_liquidity or remove_liquidity only of a launch pool (a pinned quote, from DyorHQ's own
+// sources: docs/DESIGN-launch-liquidity.md §4.7), a restore; anything else (an executor called directly, a third party's
+// liquidity in another pool, an unpinned contract) is kept in --json with the reason, and not counted. Per class it reports the declared resource fee
 // (sorobanData.resourceFee): n, date range, p90 and max, and the largest simulated legitimate case from
 // backend/scripts/fee-simulations.<network>.json, and applies the rule:
 //   ceiling resource fee = max(2 × p90 of the history, 2 × the worst legitimate case), rounded up to the next 10,000,
@@ -81,7 +82,7 @@ const MAX_SPONSOR_TXS = 5_000;
 /** Classes whose call moves a token: an archived balance it touches is restored inline, in the same transaction. */
 const TOKEN_TOUCHING: ReadonlySet<FeeClass> = new Set([
   "token", "swap", "aquarius", "earnDeposit", "earnWithdraw", "launchCreate", "launchTrade", "launchGraduate", "launchHarvest", "launchClaim",
-  "disperse",
+  "disperse", "lpAdd", "lpRemove",
 ]);
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
 /** Blend's request types the verifiers take: Supply and Withdraw (verify.ts BLEND_SUPPLY, BLEND_WITHDRAW). */
@@ -398,6 +399,19 @@ function refusal(tx: Transaction, call: ReturnType<typeof callOf>, own: boolean)
   if (takes.includes("blendPool")) {
     const types = blendRequestTypes(call.args);
     if (!types || !types.length || types.some((t) => !BLEND_TAKEN.has(t))) return "blendPool.submit with requests other than deposits and withdrawals";
+  }
+  // A router's liquidity call only of a launch pool the verifiers take (verify.ts launchPool): a pinned quote, from
+  // DyorHQ's own sources, whose launch tokens' transfers cost what the app's will; a third party's pool of other tokens
+  // prices other token code.
+  if (takes.includes("soroswapRouter") && (call.fn === "add_liquidity" || call.fn === "remove_liquidity")) {
+    let quote: unknown = null;
+    try {
+      quote = call.args.length >= 2 ? scValToNative(call.args[1]) : null;
+    } catch {
+      quote = null;
+    }
+    const listed = new Set(Object.values(ROLES).flat());
+    return own && typeof quote === "string" && listed.has(quote) ? null : `${call.fn} outside a launch pool from DyorHQ's own sources`;
   }
   // A router swap only along a route the verifiers take (verify.ts routeListed): every token it goes through pinned,
   // but the token sold and the token bought, which a user's intent names. A third party's route through other tokens

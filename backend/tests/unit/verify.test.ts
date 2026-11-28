@@ -18,6 +18,7 @@ import {
   VerifyContext,
   verifyTransaction,
   VerifyError,
+  soroswapPair,
 } from "../../supabase/functions/_shared/verify.ts";
 
 const PASS = "Test SDF Network ; September 2015";
@@ -340,7 +341,48 @@ const BINDING_CASES: [string, string | null][] = [
   // Once v2 is pinned, a new launch is v2's: v1's launch, which binds none of the above, is refused.
   ["v1 launch create with v2 pinned", "this generation no longer takes new launches"],
   ["launch create ok without v2 pins", null],
+  // Launch liquidity (docs/DESIGN-launch-liquidity.md §4.5): a v2 launch token and a pinned quote, into the pair the
+  // pinned factory derives, exactly as reviewed, with exactly the transfers into it authorized.
+  ["add liquidity ok", null],
+  ["add liquidity in a USDC pool ok", null],
+  ["remove liquidity ok", null],
+  ["remove liquidity above the minimums ok", null],
+  ["add liquidity minting the LP to another account", "the liquidity goes to another account"],
+  ["remove liquidity to another account", "the liquidity goes to another account"],
+  ["add liquidity with the tokens in the other order", "the pool is not a launch coin's pool with a token this app lists"],
+  ["add liquidity of a token that isn't a launch token", "the pool is not a launch coin's pool with a token this app lists"],
+  ["add liquidity of a launch token whose WASM isn't pinned", "the pool is not a launch coin's pool with a token this app lists"],
+  ["add liquidity against a quote nobody pins", "the pool is not a launch coin's pool with a token this app lists"],
+  ["add liquidity where v2 isn't pinned", "the pool is not a launch coin's pool with a token this app lists"],
+  ["add liquidity into another pair than the launch's", "the pool is not the launch's own Soroswap pool"],
+  ["add liquidity where no Soroswap factory is pinned", "the pool is not the launch's own Soroswap pool"],
+  ["remove liquidity from another pair than the launch's", "the pool is not the launch's own Soroswap pool"],
+  ["add liquidity whose minimum is below its amount", "an add must take exactly the amounts shown"],
+  ["add liquidity of other amounts than confirmed", "the amounts are not the ones you confirmed"],
+  ["add liquidity without the confirmed amounts", "the amounts are not the ones you confirmed"],
+  ["remove liquidity of another amount than confirmed", "the amounts are not the ones you confirmed"],
+  ["remove liquidity below a minimum", "the minimum received is lower than quoted"],
+  ["remove liquidity without a minimum", "the transaction sets no minimum received"],
+  ["add liquidity whose authorization pays another address", "the transaction doesn't authorize exactly the transfers into the pool you confirmed"],
+  ["add liquidity whose authorization has the transfers in another order", "the transaction doesn't authorize exactly the transfers into the pool you confirmed"],
+  ["add liquidity whose authorization nests a transfer under a transfer", "the transaction doesn't authorize exactly the transfers into the pool you confirmed"],
+  ["remove liquidity whose authorization sends the LP elsewhere", "the transaction doesn't authorize exactly the transfers into the pool you confirmed"],
 ];
+
+Deno.test("a launch pool's pair is derived as Soroswap's factory deploys it, from either order of its tokens", () => {
+  // Live testnet pairs, read from the factory on 2026-11-28 (gen-vectors.ts writes the same ones to keys.json).
+  const factory = TESTNET.contracts.soroswapFactory;
+  const live: [string, string, string][] = [
+    ["CAC5YS4LZQSUYAFSUCMKSSIBX6R5U427R77OSFT47T5477GCNRQH2YDI", "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "CBSI5NG3MZLMIDKXFKXRTC3SPS7JVTVYMBNI3ODXJF646R6CSRFIBHJS"],
+    ["CBGHC6QYWTTXILFOMFYAJVZL7RLVLKLE2GEHHGOAOQJXIBVUVLFZ5Q4H", "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "CA6VQX7EYKBFEWOTV7LCGONDO2SGVJH3PEEQOE64E63OPSCRZ5HVDD3A"],
+    ["CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "CCFB2LNCAN23V7ECUHO7JFKVGR2BG6GAPF2EN6463NWRMK3CPP3IRSQG", "CDKAI6UAW3ZGZZDS2SINLQE4YW3SIHUJAVPBDO4GWZZRUIRN2WWHAMMQ"],
+  ];
+  for (const [t0, t1, pair] of live) {
+    assertEquals(soroswapPair(factory, t0, t1, PASS), pair);
+    assertEquals(soroswapPair(factory, t1, t0, PASS), pair);
+  }
+  assert(soroswapPair(factory, live[0][0], live[0][1], "Public Global Stellar Network ; September 2015") !== live[0][2], "another network, another pair");
+});
 
 Deno.test("the vectors cover the authorization tree, swap routes, minimums and what the user typed, with the verdict each gives", () => {
   const byName = new Map(vectors.map((v) => [v.name, v.expect]));

@@ -32,7 +32,7 @@ import postgres from "postgres";
 import { DURATION_SETS_V2, parseDeploymentV2 } from "../../supabase/functions/_shared/deployments/index.ts";
 import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, NetworkConfig, STEP_KIND_CLASSES, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
 import { DEFAULT_ESTIMATES } from "../../supabase/functions/_shared/fees.ts";
-import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
+import { FeeCaps, Intent, runtimeWasmHashOf, soroswapPair, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
 import { tlsOption } from "../../supabase/functions/_shared/db.ts";
 
@@ -449,6 +449,8 @@ const CLASS_FEES: FeeCaps = {
     launchClaim: { maxFee: 355_000n, maxResourceFee: 350_000n },
     disperse: { maxFee: 2_005_000n, maxResourceFee: 2_000_000n },
     restore: { maxFee: 1_705_000n, maxResourceFee: 1_700_000n },
+    lpAdd: { maxFee: 1_255_000n, maxResourceFee: 1_250_000n },
+    lpRemove: { maxFee: 655_000n, maxResourceFee: 650_000n },
   },
 };
 
@@ -749,7 +751,7 @@ const syn: Synthetic[] = [
   ["a launch token's claim on a v1 launch token", tx([invoke(call(TOKEN, "claim", [addr(user)]))]), callIntent("launch_claim", TOKEN, "claim"), { launchTokens: [TOKEN] }],
   // The app signs no allowance: a token's approve is refused outright, whatever its spender and its declared spend.
   ["an approve is refused", tx([invoke(call(USDC, "approve", [addr(user), addr(ROUTER), i128(70n), u32(100)]))]), callIntent("approve", USDC, "approve", { [USDC]: "70" })],
-  ["function without a rule", tx([invoke(call(ROUTER, "add_liquidity", [addr(user)]))]), callIntent("swap", ROUTER, "add_liquidity")],
+  ["function without a rule", tx([invoke(call(ROUTER, "swap_tokens_for_exact_tokens", [addr(user)]))]), callIntent("swap", ROUTER, "swap_tokens_for_exact_tokens")],
 
   // Where a decoder or a comparison could tell the verifiers apart: an authorization is of the call itself only byte for
   // byte (a twin root that differs only in a string's Unicode normalization or an error's code holds a transfer to
@@ -1395,6 +1397,133 @@ for (const [name, t, intent, extra] of syn) {
   for (const [name, t, intent] of cases) vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: SYNTHETIC, now: NOW, listedClassic: LISTED }));
 }
 
+// ------------------------------------------------------------------------------------------------ launch liquidity
+// docs/DESIGN-launch-liquidity.md §4.5, against the fixture's pins: add_liquidity and remove_liquidity on the pinned
+// Soroswap router, of a v2 launch token (by its pinned runtime WASM) and a pinned quote, into the pair the pinned
+// factory derives; an add exactly as reviewed (desired = minimum) with exactly its two transfers into the pair, a
+// removal of the reviewed LP with exactly that one transfer, at the reviewed minimums at least.
+{
+  const TOKEN2 = fixed(0x47);
+  const RUNTIME = { runtime: { [TOKEN2]: V2_FIXTURE.runtimeWasmHashes.launchTokenV2 } };
+  const FACTORY = SYNTHETIC.roles.soroswapFactory[0];
+  const LPAIR = soroswapPair(FACTORY, TOKEN2, XLM, PASS);
+  const USDC_PAIR = soroswapPair(FACTORY, TOKEN2, USDC, PASS);
+  const A = 1_000_000_000n;
+  const B = 50_000_000n;
+  const LP = 7_000_000n;
+  const MIN_T = 900_000_000n;
+  const MIN_Q = 45_000_000n;
+  const DEADLINE = u64(BigInt(NOW + 600));
+  type AddArgs = { contract?: string; token?: string; quote?: string; a?: bigint; b?: bigint; aMin?: bigint; bMin?: bigint; to?: string; more?: xdr.ScVal[] };
+  const addCall = (o: AddArgs = {}) =>
+    call(o.contract ?? ROUTER, "add_liquidity", [
+      addr(o.token ?? TOKEN2),
+      addr(o.quote ?? XLM),
+      i128(o.a ?? A),
+      i128(o.b ?? B),
+      i128(o.aMin ?? o.a ?? A),
+      i128(o.bMin ?? o.b ?? B),
+      addr(o.to ?? user),
+      DEADLINE,
+      ...(o.more ?? []),
+    ]);
+  const addTx = (ic = addCall(), subs = [pull(TOKEN2, LPAIR, A), pull(XLM, LPAIR, B)]) => tx([invoke(ic, subs)]);
+  const addIntent = (o: { spend?: Record<string, string>; liquidity?: Intent["liquidity"] | null; contract?: string } = {}): Intent => ({
+    ...callIntent("lp_add", o.contract ?? ROUTER, "add_liquidity", o.spend ?? { [TOKEN2]: A.toString(), [XLM]: B.toString() }),
+    ...(o.liquidity === null ? {} : { liquidity: o.liquidity ?? { pair: LPAIR, token: TOKEN2, quote: XLM, tokenAmount: A.toString(), quoteAmount: B.toString() } }),
+  });
+  type RemoveArgs = { token?: string; quote?: string; lp?: bigint; minT?: bigint; minQ?: bigint; to?: string };
+  const removeCall = (o: RemoveArgs = {}) =>
+    call(ROUTER, "remove_liquidity", [addr(o.token ?? TOKEN2), addr(o.quote ?? XLM), i128(o.lp ?? LP), i128(o.minT ?? MIN_T), i128(o.minQ ?? MIN_Q), addr(o.to ?? user), DEADLINE]);
+  const removeTx = (ic = removeCall(), subs = [pull(LPAIR, LPAIR, LP)]) => tx([invoke(ic, subs)]);
+  const removeIntent = (o: { spend?: Record<string, string>; receive?: Record<string, string>; pair?: string } = {}): Intent => ({
+    ...callIntent("lp_remove", ROUTER, "remove_liquidity", o.spend ?? { [o.pair ?? LPAIR]: LP.toString() }, {
+      receive: o.receive ?? { [TOKEN2]: MIN_T.toString(), [XLM]: MIN_Q.toString() },
+    }),
+    liquidity: { pair: o.pair ?? LPAIR, token: TOKEN2, quote: XLM },
+  });
+  const noFactory: Pins = (() => {
+    const { soroswapFactory: _, ...roles } = SYNTHETIC.roles;
+    return { ...SYNTHETIC, roles, allowed: Object.values(roles).flat() };
+  })();
+  const unknownWasm = { runtime: { [TOKEN2]: "ee".repeat(32) } };
+  const cases: Synthetic[] = [
+    ["add liquidity ok", addTx(), addIntent()],
+    [
+      "add liquidity in a USDC pool ok",
+      addTx(addCall({ quote: USDC }), [pull(TOKEN2, USDC_PAIR, A), pull(USDC, USDC_PAIR, B)]),
+      addIntent({ spend: { [TOKEN2]: A.toString(), [USDC]: B.toString() }, liquidity: { pair: USDC_PAIR, token: TOKEN2, quote: USDC, tokenAmount: A.toString(), quoteAmount: B.toString() } }),
+    ],
+    ["add liquidity minting the LP to another account", addTx(addCall({ to: third })), addIntent()],
+    ["add liquidity with the tokens in the other order", addTx(addCall({ token: XLM, quote: TOKEN2, a: B, b: A }), [pull(XLM, LPAIR, B), pull(TOKEN2, LPAIR, A)]), addIntent()],
+    [
+      "add liquidity of a token that isn't a launch token",
+      addTx(addCall({ token: USDC }), [pull(USDC, soroswapPair(FACTORY, USDC, XLM, PASS), A), pull(XLM, soroswapPair(FACTORY, USDC, XLM, PASS), B)]),
+      addIntent({
+        spend: { [USDC]: A.toString(), [XLM]: B.toString() },
+        liquidity: { pair: soroswapPair(FACTORY, USDC, XLM, PASS), token: USDC, quote: XLM, tokenAmount: A.toString(), quoteAmount: B.toString() },
+      }),
+    ],
+    ["add liquidity of a launch token whose WASM isn't pinned", addTx(), addIntent(), unknownWasm],
+    [
+      "add liquidity against a quote nobody pins",
+      addTx(addCall({ quote: EVIL }), [pull(TOKEN2, soroswapPair(FACTORY, TOKEN2, EVIL, PASS), A), pull(EVIL, soroswapPair(FACTORY, TOKEN2, EVIL, PASS), B)]),
+      addIntent({
+        spend: { [TOKEN2]: A.toString(), [EVIL]: B.toString() },
+        liquidity: { pair: soroswapPair(FACTORY, TOKEN2, EVIL, PASS), token: TOKEN2, quote: EVIL, tokenAmount: A.toString(), quoteAmount: B.toString() },
+      }),
+    ],
+    [
+      "add liquidity into another pair than the launch's",
+      addTx(addCall(), [pull(TOKEN2, PAIR, A), pull(XLM, PAIR, B)]),
+      addIntent({ liquidity: { pair: PAIR, token: TOKEN2, quote: XLM, tokenAmount: A.toString(), quoteAmount: B.toString() } }),
+    ],
+    ["add liquidity where no Soroswap factory is pinned", addTx(), addIntent(), { pins: noFactory }],
+    ["add liquidity whose minimum is below its amount", addTx(addCall({ aMin: A - 1n })), addIntent()],
+    ["add liquidity whose quote minimum is 0", addTx(addCall({ bMin: 0n })), addIntent()],
+    [
+      "add liquidity of other amounts than confirmed",
+      addTx(addCall({ a: A + 1n }), [pull(TOKEN2, LPAIR, A + 1n), pull(XLM, LPAIR, B)]),
+      addIntent({ spend: { [TOKEN2]: (A + 1n).toString(), [XLM]: B.toString() } }),
+    ],
+    ["add liquidity without the confirmed amounts", addTx(), addIntent({ liquidity: { pair: LPAIR, token: TOKEN2, quote: XLM } })],
+    ["add liquidity without a liquidity intent", addTx(), addIntent({ liquidity: null })],
+    ["add liquidity of a zero amount", addTx(addCall({ b: 0n }), [pull(TOKEN2, LPAIR, A)]), addIntent({ liquidity: { pair: LPAIR, token: TOKEN2, quote: XLM, tokenAmount: A.toString(), quoteAmount: "0" } })],
+    ["add liquidity with an extra argument", addTx(addCall({ more: [u32(1)] })), addIntent()],
+    ["add liquidity whose authorization pays another address", addTx(addCall(), [pull(TOKEN2, LPAIR, A), pull(XLM, EVIL, B)]), addIntent()],
+    ["add liquidity whose authorization moves another amount", addTx(addCall(), [pull(TOKEN2, LPAIR, A), pull(XLM, LPAIR, B - 1n)]), addIntent()],
+    ["add liquidity whose authorization has a transfer more", addTx(addCall(), [pull(TOKEN2, LPAIR, A), pull(XLM, LPAIR, B), pull(XLM, LPAIR, 1n)]), addIntent({ spend: { [TOKEN2]: A.toString(), [XLM]: (B + 1n).toString() } })],
+    ["add liquidity whose authorization has a transfer fewer", addTx(addCall(), [pull(TOKEN2, LPAIR, A)]), addIntent()],
+    ["add liquidity whose authorization has the transfers in another order", addTx(addCall(), [pull(XLM, LPAIR, B), pull(TOKEN2, LPAIR, A)]), addIntent()],
+    [
+      "add liquidity whose authorization nests a transfer under a transfer",
+      addTx(addCall(), [inv(call(TOKEN2, "transfer", [addr(user), addr(LPAIR), i128(A)]), [pull(XLM, LPAIR, B)])]),
+      addIntent(),
+    ],
+    ["add liquidity above the declared spend", addTx(), addIntent({ spend: { [TOKEN2]: (A - 1n).toString(), [XLM]: B.toString() } })],
+    ["add liquidity the intent doesn't name", addTx(), { ...addIntent(), calls: [{ contract: ROUTER, fn: "swap_exact_tokens_for_tokens" }] }],
+    ["add liquidity through a contract nobody pins", addTx(addCall({ contract: EVIL })), addIntent({ contract: EVIL })],
+    ["remove liquidity ok", removeTx(), removeIntent()],
+    ["remove liquidity above the minimums ok", removeTx(removeCall({ minT: MIN_T + 5n, minQ: MIN_Q + 5n })), removeIntent()],
+    ["remove liquidity to another account", removeTx(removeCall({ to: third })), removeIntent()],
+    ["remove liquidity of another amount than confirmed", removeTx(removeCall({ lp: LP - 1n }), [pull(LPAIR, LPAIR, LP - 1n)]), removeIntent()],
+    ["remove liquidity below a minimum", removeTx(removeCall({ minT: MIN_T - 1n })), removeIntent()],
+    ["remove liquidity without a minimum", removeTx(removeCall({ minQ: 0n })), removeIntent()],
+    ["remove liquidity from another pair than the launch's", removeTx(removeCall(), [pull(PAIR, PAIR, LP)]), removeIntent({ pair: PAIR })],
+    ["remove liquidity whose authorization sends the LP elsewhere", removeTx(removeCall(), [pull(LPAIR, EVIL, LP)]), removeIntent()],
+    ["remove liquidity whose authorization moves a token", removeTx(removeCall(), [pull(XLM, LPAIR, LP)]), removeIntent({ spend: { [LPAIR]: LP.toString(), [XLM]: LP.toString() } })],
+    ["remove liquidity whose authorization has a transfer more", removeTx(removeCall(), [pull(LPAIR, LPAIR, LP), pull(TOKEN2, LPAIR, 1n)]), removeIntent({ spend: { [LPAIR]: LP.toString(), [TOKEN2]: "1" } })],
+    ["remove liquidity of a token that isn't a launch token", removeTx(removeCall({ token: USDC })), removeIntent()],
+    ["add liquidity where v2 isn't pinned", addTx(), addIntent(), { v1Only: true }],
+  ];
+  cases.push(...atTheCeiling(["add liquidity ok", addTx(), addIntent()], "lpAdd"));
+  cases.push(...atTheCeiling(["remove liquidity ok", removeTx(), removeIntent()], "lpRemove"));
+  for (const [name, t, intent, extra] of cases) {
+    const { v1Only, ...rest } = extra ?? {};
+    vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: v1Only ? { ...SYNTHETIC, v2: null } : SYNTHETIC, now: NOW, ...RUNTIME, ...rest }));
+  }
+}
+
 await Deno.mkdir(out, { recursive: true });
 await Deno.writeTextFile(`${out}verifier.json`, JSON.stringify(vectors, null, 1) + "\n");
 
@@ -1456,6 +1585,13 @@ const keys = {
     { mnemonic: "illness spike retreat truth genius clock brain pass fit cave bargain toe", index: 0, address: "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6", secret: "SBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN" },
   ],
   sep53: { secret: userKp.secret(), message: msg, signature: sep53 },
+  // Soroswap pair ids (docs/DESIGN-launch-liquidity.md §4.1): live testnet pairs, read from the factory on 2026-11-28
+  // (all_pairs, token_0, token_1), and each derived from either order of its tokens.
+  soroswapPairs: [
+    { network: "testnet", factory: c.soroswapFactory, token0: "CAC5YS4LZQSUYAFSUCMKSSIBX6R5U427R77OSFT47T5477GCNRQH2YDI", token1: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", pair: "CBSI5NG3MZLMIDKXFKXRTC3SPS7JVTVYMBNI3ODXJF646R6CSRFIBHJS" },
+    { network: "testnet", factory: c.soroswapFactory, token0: "CBGHC6QYWTTXILFOMFYAJVZL7RLVLKLE2GEHHGOAOQJXIBVUVLFZ5Q4H", token1: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", pair: "CA6VQX7EYKBFEWOTV7LCGONDO2SGVJH3PEEQOE64E63OPSCRZ5HVDD3A" },
+    { network: "testnet", factory: c.soroswapFactory, token0: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", token1: "CCFB2LNCAN23V7ECUHO7JFKVGR2BG6GAPF2EN6463NWRMK3CPP3IRSQG", pair: "CDKAI6UAW3ZGZZDS2SINLQE4YW3SIHUJAVPBDO4GWZZRUIRN2WWHAMMQ" },
+  ],
   sac: [
     { asset: "native", network: "testnet", id: XLM },
     { asset: `USDC:${USDC_ASSET.getIssuer()}`, network: "testnet", id: USDC },

@@ -296,6 +296,11 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/launches/build` | session | `LaunchBuildRequest` | `PlanView` | `plan` | WP-14 |
 | `GET /v1/economics` *added* | public | | `Economics` | `economics` | WP-14 |
 | `GET /v1/launchpad/me` *added* | session | | `MyLaunchpad` | `launchpad-me` | WP-14 |
+| `GET /v1/launches/:token/liquidity[?address=]` *added* | viewer | | `LaunchLiquidity` | — | launch liquidity |
+| `GET /v1/liquidity/positions[?token=&address=]` *added* | viewer | | `LiquidityPositions` | — | launch liquidity |
+| `POST /v1/liquidity/quote` *added* | session | `{token, side, amount}` | `LiquidityQuote` | — | launch liquidity |
+| `POST /v1/liquidity/add` *added* | session | `{token, side, amount}` | `PlanView` | — | launch liquidity |
+| `POST /v1/liquidity/remove` *added* | session | `{token, bps, slippageBps}` | `PlanView` | — | launch liquidity |
 | `POST /v1/media/upload-url` | session | `{contentType, bytes}` | `UploadTicket` | `media-upload-url` | WP-16 |
 | `PUT /v1/local-media/upload/:token` *added*, local stack | signed token | the file's bytes | 204, no body | — (not JSON) | WP-16 |
 | `GET /v1/local-media/lite-media/<path>` *added*, local stack | public | | the file's bytes (`MediaBytes`) | — (not JSON) | WP-16 |
@@ -862,6 +867,42 @@ deployed. The admin is never exposed.
 `unclaimed` is the curve's `creator_fees`, read live and cached 30 s. A quote asset's `received` counts the creator fees
 claimed on the launches created and the fees launchpad-v2 owed the user from before a recipient change and paid it.
 
+**Launch liquidity** *added* (docs/DESIGN-launch-liquidity.md §4): once a launch graduates to Soroswap, anyone may add
+to its pair and take their own liquidity back out, through Soroswap's router. DyorHQ takes no share. A v2 launch's
+`state.status.actions.addLiquidity` says when it is open.
+
+- **`GET /v1/launches/:token/liquidity`** (viewer; counts once against the live-read ceiling) → `LaunchLiquidity`:
+  `{open, token, pair, quote, pool}`; closed (`open` false, the rest null) until the launch graduates to Soroswap.
+
+  ```jsonc
+  { "open": true, "token": "C…", "pair": "C…", "quote": "XLM",
+    "pool": { "tokenReserve", "quoteReserve", "totalLp",
+              "lockedLp",        // the launch's LP, locked for ever in the lp-locker
+              "usersLp",         // everything else but the 1,000 the pair keeps
+              "feeBps": 30, "volume24hQuote", "feeApr24hBps",   // fee × the day's volume × 365 / (2 × quoteReserve)
+              "holderSharing" } }
+  ```
+
+- **`GET /v1/liquidity/positions[?token=]`** (viewer, about an account: 400 `address_required` with neither a token nor
+  `?address=`; counts once against the live-read ceiling) → `{positions: LiquidityPosition[]}`: the account's positions
+  as the indexer recorded them (`lite.lp_positions`, from the pairs' deposit, withdraw and LP transfer events), each
+  valued live: `lp` (read from the pair), `shareBps`, `tokenAmount`/`quoteAmount` (what it would withdraw now, fees
+  included), and while its cost basis is known and the indexer has caught up (`basisKnown`, `pending` false)
+  `feesEarned {token, quote}` (its √k value above its basis) and `vsHoldQuote` (its value now less holding what it
+  deposited, signed, in the quote's base units); null otherwise. With `?token=`, that pool alone, read live even
+  before the indexer has seen the account's LP (`pending` true).
+- **`POST /v1/liquidity/quote`** `{token, side: "token" | "quote", amount}` → `LiquidityQuote`: exactly what an add
+  takes now (`tokenAmount`, `quoteAmount`: the launch token's amount, typed or the most the typed quote buys, and the
+  router's quote for it, never more than typed), `lpEstimate`, `shareAfterBps` (the account's LP so far included) and
+  the reserves. Nothing is kept.
+- **`POST /v1/liquidity/add`** (same body) → a plan of one `lp_add` step: the router's `add_liquidity` with desired =
+  minimum, so it adds exactly the reviewed amounts or nothing. Its intent carries `liquidity {pair, token, quote,
+  tokenAmount, quoteAmount}`. A pool that moved before the build: 409 `pool_moved`.
+- **`POST /v1/liquidity/remove`** `{token, bps: 1–10000, slippageBps: 1–1000}` → a plan of one `lp_remove` step:
+  `bps` of the account's LP (10,000: all of it) through `remove_liquidity`, at least each side's estimate less the
+  slippage. Its intent spends the pair's LP and receives both tokens' minimums; `display` has `bps`, `estToken`,
+  `estQuote`.
+
 ---
 
 ## 12. Media
@@ -1051,7 +1092,12 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 400 `muxed_unsupported` | an M… recipient | Muxed (M…) addresses aren't supported. Use the G… address and the memo you were given. |
 | 409 `recipient_missing` | a non-XLM send to a missing account | This account doesn't exist yet, so it can't receive %@. |
 | 409 `recipient_no_trust` | the recipient hasn't enabled the asset | This account hasn't enabled %@, so it can't receive it. |
-| 409 `not_enough_balance` | a dispersal's total above the balance of its asset (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
+| 409 `not_enough_balance` | a dispersal's total above the balance of its asset, or an add of liquidity above the launch token's or a non-XLM quote's balance (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
+| 422 `liquidity_closed` | liquidity asked of a launch that hasn't graduated to Soroswap | Liquidity opens when %@ graduates. |
+| 409 `pool_moved` | an add whose pool traded between the review and the build | The pool's price moved before your liquidity was added. Nothing left your wallet. |
+| 422 `amount_too_small` | an add or a removal that would leave nothing on one side | That's too little: the pool's ratio leaves nothing on one side. |
+| 422 `nothing_to_remove` | a removal from an account with no LP in the pool | the server's message (the phone offers Remove only with a position) |
+| 502 `pool_unknown` | the launch's pool isn't the pair Soroswap's factory names for it | the server's message |
 | 409 `recipient_no_contract` | a dispersal to a C… address with no contract (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 400 `recipient_lost` | a dispersal to the token's own contract or to Disperse itself (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 422 `too_few_payouts` | fewer than `limits.disperseMin` payouts (`detail.min`) | the server's message (the phone keeps Review off until the list has 2) |

@@ -17,7 +17,7 @@ public struct StellarNetwork: Equatable, Hashable, Sendable {
 /// buy isn't held to its creation's ceiling, nor a Blend withdrawal to a deposit's. verify.ts `FeeClass` is the same list.
 public enum FeeClass: String, CaseIterable, Hashable, Sendable {
     case classic, token, swap, aquarius, earnDeposit, earnWithdraw, launchCreate, launchTrade, launchGraduate, launchHarvest, launchClaim,
-         disperse, restore
+         disperse, restore, lpAdd, lpRemove
 
     /// The functions each role's contracts may be called with, and each call's class (verify.ts `CALL_CLASSES` is the same
     /// table): a rule applies only to the role it was written for. The roles are the pins', and two the app recognises
@@ -28,7 +28,8 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
         "token": ["transfer": .token],
         "launchToken": ["transfer": .token],
         "launchTokenV2": ["transfer": .token, "claim": .launchClaim],
-        "soroswapRouter": ["swap_exact_tokens_for_tokens": .swap],
+        // add_liquidity and remove_liquidity: a launch pool's outside liquidity (docs/DESIGN-launch-liquidity.md §4.5).
+        "soroswapRouter": ["swap_exact_tokens_for_tokens": .swap, "add_liquidity": .lpAdd, "remove_liquidity": .lpRemove],
         "aquariusRouter": ["swap_chained": .aquarius],
         "blendPool": ["submit": .earnDeposit],
         "launchpad": ["launch": .launchCreate, "buy": .launchTrade, "sell": .launchTrade, "graduate": .launchGraduate, "claim_creator_fees": .launchClaim],
@@ -61,6 +62,7 @@ public enum FeeClass: String, CaseIterable, Hashable, Sendable {
         "launch_v2_claim_owed": .launchClaim, "launch_v2_claim_rewards": .launchClaim, "launch_v2_recipient_transfer": .launchClaim,
         "launch_v2_recipient_cancel": .launchClaim, "launch_v2_recipient_execute": .launchClaim,
         "disperse": .disperse, "restore": .restore,
+        "lp_add": .lpAdd, "lp_remove": .lpRemove,
     ]
 
     /// The class a step kind's transaction calls (`stepKinds`): what an unbuilt step will be, by the server's word,

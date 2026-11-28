@@ -30,6 +30,8 @@ extension FeePolicy {
             .launchClaim: FeeCap(maxFee: 3_300_000, maxResourceFee: 3_290_000),
             .disperse: FeeCap(maxFee: 590_000, maxResourceFee: 580_000),
             .restore: FeeCap(maxFee: 1_010_000, maxResourceFee: 1_000_000),
+            .lpAdd: FeeCap(maxFee: 1_240_000, maxResourceFee: 1_230_000),
+            .lpRemove: FeeCap(maxFee: 1_240_000, maxResourceFee: 1_230_000),
         ], planMaxFee: 12_000_000, activationMaxFee: t.activationMaxFee, starterThreshold: t.starterThreshold, baseReserve: t.baseReserve)
     }
 }

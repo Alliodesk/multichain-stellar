@@ -202,7 +202,7 @@ declare
   t text;
 begin
   truncate lite.launch_trades, lite.launches, lite.pool_swaps, lite.creator_claims, lite.token_events, lite.token_balances,
-    lite.watch_contracts, lite.watch_groups, lite.indexer_cursors;
+    lite.watch_contracts, lite.watch_groups, lite.indexer_cursors, lite.lp_events, lite.lp_positions;
   truncate lite.v2_events, lite.launch_rewards, lite.reward_releases, lite.locker_positions, lite.harvests, lite.refunds,
     lite.creator_owed, lite.pool_candidates, lite.keeper_alerts, lite.watch_v2_contracts, lite.watch_v2_groups;
   select (select count(*) from lite.launches) + (select count(*) from lite.launch_rewards) into n;

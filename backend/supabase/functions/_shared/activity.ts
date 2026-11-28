@@ -301,6 +301,32 @@ function txWords(r: Row, intent: Partial<Intent>, out: bigint | null, n: Names):
         usd: n.value(asset, spend?.amount ?? null),
       };
     }
+    case "lp_add":
+    case "lp_remove": {
+      // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.4): an add's exact amounts of both sides; a removal's
+      // estimate as reviewed, with the quote it paid once settled.
+      const lq = intent.liquidity;
+      const token = lq ? n.of(lq.token) : null;
+      const quote = lq ? n.of(lq.quote) : null;
+      const symbol = token?.code ?? text(d.symbol) ?? "";
+      const code = quote?.code ?? text(d.quoteCode) ?? "";
+      const add = kind === "lp_add";
+      const tokenAmount = add ? units(lq?.tokenAmount) : units(d.estToken);
+      const quoteAmount = add ? units(lq?.quoteAmount) : out ?? units(d.estQuote);
+      const both = tokenAmount !== null && quoteAmount !== null
+        ? `${amountText(quoteAmount, quote?.decimals)} ${code} and ${amountText(tokenAmount, token?.decimals)} ${symbol}`
+        : null;
+      const usdQuote = n.value(quote, quoteAmount);
+      const usdToken = n.value(token, tokenAmount);
+      return {
+        ref: lq ? { token: lq.token } : null,
+        symbol: symbol || null,
+        name: token?.name ?? null,
+        title: `${add ? "Added" : "Removed"} ${symbol}/${code} liquidity`,
+        subtitle: both,
+        usd: usdQuote === null || usdToken === null ? null : usdAmount(Number(usdQuote) + Number(usdToken)),
+      };
+    }
     case "earn_deposit":
     case "earn_withdraw": {
       const deposit = kind === "earn_deposit";

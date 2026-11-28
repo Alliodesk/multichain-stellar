@@ -12,7 +12,9 @@
   "launchHarvest",
   "launchClaim",
   "disperse",
-  "restore"
+  "restore",
+  "lpAdd",
+  "lpRemove"
  ],
  "callClasses": {
   "aquariusRouter": {
@@ -57,6 +59,8 @@
    "harvest": "launchHarvest"
   },
   "soroswapRouter": {
+   "add_liquidity": "lpAdd",
+   "remove_liquidity": "lpRemove",
    "swap_exact_tokens_for_tokens": "swap"
   },
   "token": {
@@ -96,6 +100,8 @@
   "launch_v2_rescue": "launchClaim",
   "launch_v2_sell": "launchTrade",
   "limit_order": "classic",
+  "lp_add": "lpAdd",
+  "lp_remove": "lpRemove",
   "payment": "classic",
   "payment_token": "token",
   "restore": "restore",
@@ -129,6 +135,8 @@
   "launch_v2_rescue": "500000",
   "launch_v2_sell": "500000",
   "limit_order": "10000",
+  "lp_add": "500000",
+  "lp_remove": "500000",
   "payment": "10000",
   "payment_token": "300000",
   "restore": "500000",

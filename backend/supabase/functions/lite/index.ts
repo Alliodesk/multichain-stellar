@@ -41,6 +41,7 @@ import * as earn from "./routes/earn.ts";
 import * as fees from "./routes/fees.ts";
 import * as holdings from "./routes/holdings.ts";
 import * as launches from "./routes/launches.ts";
+import * as liquidity from "./routes/liquidity.ts";
 import * as markets from "./routes/markets.ts";
 import * as orders from "./routes/orders.ts";
 import * as media from "./routes/media.ts";
@@ -59,7 +60,7 @@ const PUBLIC =
 /** Reads whose session is optional (§6.0, §6.18): with a token, the owner's view; with no Authorization header, the
  *  public view of ?address= (routes/auth.ts viewer()). The reads of on-chain facts, a v2 launch's state among them, and
  *  public profiles by address (§6.19), whose answer with a token leaves out the accounts the caller blocked. */
-const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|launches(\/:token(\/state)?)?|assets|profiles)$/;
+const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|liquidity\/positions|launches(\/:token(\/state|\/liquidity)?)?|assets|profiles)$/;
 
 export function isPublic(route: string): boolean {
   return PUBLIC.test(route);
@@ -107,6 +108,9 @@ export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/account/trust": ["build"],
   "POST /v1/disperse": ["disperse", "build"],
   "POST /v1/disperse/check": ["disperse_check", "quote"],
+  "POST /v1/liquidity/quote": ["quote"],
+  "POST /v1/liquidity/add": ["build"],
+  "POST /v1/liquidity/remove": ["build"],
   "POST /v1/tx/submit": ["submit"],
   "POST /v1/media/upload-url": ["upload"],
   "POST /v1/launches/metadata": ["metadata"],
@@ -347,7 +351,7 @@ export class LiteRouter extends Router {
 
 // ------------------------------------------------------------------------------------------------ the API
 
-const MODULES = [auth, config, fees, account, disperse, plans, swap, orders, markets, assets, launches, earn, media, contractsV2, holdings, portfolio, activity, profile, moderation];
+const MODULES = [auth, config, fees, account, disperse, plans, swap, orders, markets, assets, launches, liquidity, earn, media, contractsV2, holdings, portfolio, activity, profile, moderation];
 
 export const router = new LiteRouter().before(guard);
 for (const m of MODULES) m.register(router);

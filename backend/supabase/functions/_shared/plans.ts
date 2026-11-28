@@ -119,7 +119,7 @@ export function verifyContext(user: string, extra: string[] = []) {
 const STEP_KINDS: ReadonlySet<string> = new Set<StepKind>([
   "payment", "payment_token", "trust", "activate", "restore", "swap_sdex", "swap_soroswap", "swap_aquarius",
   "limit_order", "blend_submit_deposit", "blend_submit_withdraw", "launch_create", "launch_buy", "launch_sell", "launch_graduate",
-  "launch_claim", "disperse",
+  "launch_claim", "disperse", "lp_add", "lp_remove",
 ]);
 
 /** Contracts v2's step kinds (DESIGN-stellar-contracts-v2 §20.3): each builder's own kind (launchpad_v2.ts
@@ -226,6 +226,8 @@ function payoutsOf(spec: StepSpec): number | undefined {
  *  candidates are the contracts whose data it brings back. */
 async function launchTokensIn(intent: Intent, tx?: Transaction): Promise<string[]> {
   const ids = (intent.calls ?? []).map((c) => c.contract);
+  // Launch liquidity's call is the router's: the launch token is the pool's (docs/DESIGN-launch-liquidity.md §4.5).
+  if (intent.liquidity) ids.push(intent.liquidity.token);
   if (intent.kind === "restore" && tx) ids.push(...footprintContracts(tx));
   return await launchTokensAmong(ids);
 }
@@ -452,6 +454,7 @@ function specXlmSpend(spec: StepSpec): bigint {
   const xlm = (id: unknown) => assetById(env.network, String(id))?.id === XLM_ID;
   if (spec.kind === "payment" && xlm(spec.asset)) return BigInt(String(spec.amount ?? "0"));
   if (spec.kind.startsWith("swap_") && xlm(spec.sell)) return BigInt(String(spec.amountIn ?? "0"));
+  if (spec.kind === "lp_add" && xlm(spec.quote)) return BigInt(String(spec.quoteAmount ?? "0"));
   if (spec.kind === "disperse" && xlm(spec.asset)) {
     return ((spec.payouts ?? []) as { amount: string }[]).reduce((sum, p) => sum + BigInt(String(p.amount)), 0n);
   }
@@ -836,6 +839,12 @@ export function outcomeOf(
       return { amountOut: blendPaid(settled.events, net) };
     case "swap_soroswap":
       return { amountOut: Array.isArray(rv) && rv.length > 0 ? units(rv[rv.length - 1]) : null };
+    // The router's add_liquidity returns (token, quote, liquidity): the LP minted. remove_liquidity returns (token,
+    // quote): the quote paid out.
+    case "lp_add":
+      return { amountOut: Array.isArray(rv) && rv.length === 3 ? units(rv[2]) : null };
+    case "lp_remove":
+      return { amountOut: Array.isArray(rv) && rv.length === 2 ? units(rv[1]) : null };
     case "launch_buy":
     case "launch_v2_buy":
       return { amountOut: field("tokens_out") ?? units(rv) };
@@ -892,7 +901,7 @@ export function sectionOf(intent: Pick<Intent, "kind" | "spend" | "receive">, la
   }
   if (k === "payment" || k === "disperse") return "spot";
   if (k === "trust" || k === "activate" || k === "faucet" || k === "restore") return "account";
-  if (k.startsWith("earn_")) return "earn";
+  if (k.startsWith("earn_") || k === "lp_add" || k === "lp_remove") return "earn";
   if (k.startsWith("launch_")) return "launch";
   if (k === "approve" || k === "bridge_out") return "bridge";
   return null;

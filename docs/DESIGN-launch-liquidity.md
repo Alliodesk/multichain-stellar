@@ -127,14 +127,18 @@ Paths are under `backend/supabase/functions/` unless they say otherwise.
 
 - `GET /v1/launches/:token/state`: `status.actions.addLiquidity`, true when the launch has graduated, its graduated
   venue is Soroswap and its pair is known (`LaunchStatusV2`, `_shared/launchpad_v2.ts`).
-- **New** `GET /v1/launches/:token/liquidity`: `{pair, tokenReserve, quoteReserve, totalLp, lockedLp, usersLp,
-  feeBps: 30, protocolFeeOn, volume24hQuote, feeApr24hBps, priceQuote, usd: {…}}`. Reserves and supply are read live
-  (`livePool` in `_shared/launchpad.ts`, with the indexed fallback); `lockedLp` is the locker's position
-  (`lockedPosition`, today only used for the harvest backlog); `usersLp = totalLp − lockedLp − 1,000`; the volume is
-  `lite.pool_swaps`' last 24 h; the APR is `feeBps × volume × 365 / (2 × quoteReserve)`.
-- `/v1/holdings` gains a `liquidity` part, one entry per position: `{token, symbol, quote, pair, lp, shareBps,
-  tokenAmount, quoteAmount, valueUsd, feesEarned: {token, quote, usd} | null, vsHold: {usd, bps} | null,
-  basisKnown}`. The LP balance is read live (`pair.balance`); the cost basis comes from §4.6.
+- **New** `GET /v1/launches/:token/liquidity` (a viewer route, counted against the live-read ceiling): `{open, token,
+  pair, quote, pool: {tokenReserve, quoteReserve, totalLp, lockedLp, usersLp, feeBps: 30, volume24hQuote,
+  feeApr24hBps, holderSharing}}`, closed (`open` false) until the launch graduates to Soroswap. Reserves and supply are
+  read live from the pair; `lockedLp` is the locker's position (`lockedPositionOf`); `usersLp = totalLp − lockedLp −
+  1,000`; the volume is `lite.pool_swaps`' last 24 h; the APR is `feeBps × volume × 365 / (2 × quoteReserve)`. Amounts
+  are base units: the app values them with the launch page's prices.
+- **New** `GET /v1/liquidity/positions[?token=]` (a viewer route about an account): `{positions: [{token, symbol, quote,
+  pair, lp, shareBps, tokenAmount, quoteAmount, feesEarned: {token, quote} | null, vsHoldQuote | null, basisKnown,
+  pending}]}`. The LP is read live (`pair.balance`); the cost basis comes from §4.6; `pending` while the live LP isn't
+  yet what the indexer recorded. With `?token=` it answers that pool alone, live, even before the indexer has seen it.
+  A route of its own rather than a part of `/v1/holdings`, so the holdings answer, its fixtures and the phone's model
+  stay as they are; Home and Portfolio read it beside the holdings.
 
 ### 4.3 Adding
 
@@ -142,7 +146,9 @@ Paths are under `backend/supabase/functions/` unless they say otherwise.
   shareAfterBps, reserves}`. The other side is the router's own figure, `floor(amount · r_other / r_side)`. Nothing is
   stored: the build re-reads.
 - `POST /v1/liquidity/add` (same body) → a plan of one step `lp_add`. Refused with 422 `liquidity_closed` unless
-  `actions.addLiquidity`, `amount_too_small` when either side rounds to 0, and by `assertAffordable` for XLM.
+  `actions.addLiquidity`, `amount_too_small` when either side rounds to 0, 409 `not_enough_balance` for the launch
+  token or a quote other than XLM, and by the plan's affordability check for XLM. An amount typed in the quote buys
+  the most launch tokens it can, and the quote taken is the router's figure for those, never more than typed.
 - **Builder:** `invoke(router, "add_liquidity", [token, quote, a, b, a, b, user, now + 600])`, so **desired =
   minimum**. When the step is built at confirmation, a pool that moved since the review makes the simulation fail
   with the router's `InsufficientAAmount`/`InsufficientBAmount` (already named in `_shared/v2_errors.ts`); after
@@ -193,16 +199,19 @@ Soroswap keeps no per-LP fee record, so the indexer keeps each position's cost b
 - `lite-indexer/jobs/watch.ts` already decodes the pair's `deposit`, `withdraw`, `swap` and `sync` for reserves and
   trades (`decodePairEvent`). It now also keeps a deposit's `to`, `liquidity`, amounts and reserves, a withdrawal's
   shares, amounts and reserves, and the pair token's `transfer` events, which it ignores today.
-- **Migration** (the next number):
-  - `lite.lp_pools (pair, total_lp, updated_ledger)`: the LP supply from events (the graduation deposit plus the
-    1,000 the pair keeps, plus each deposit, minus each withdrawal), checked against `total_supply` on live reads.
-  - `lite.lp_events (pair, account, kind, lp, amount_token, amount_quote, reserve_token, reserve_quote,
-    total_lp_after, ledger, tx, event_index)`, kind one of `deposit`, `withdraw`, `transfer_in`, `transfer_out`.
-  - `lite.lp_positions (pair, account, lp, principal_root, deposited_token, deposited_quote, basis_known,
-    updated_ledger)`.
-  - All three join `V2_INDEXED_TABLES` (`lite-indexer/v2_events.ts`) and `jobs/reset.ts`.
-- **Rules:** a deposit to an account adds its `liquidity`, adds `liquidity · isqrt(r_t · r_q) / total_lp_after` to
-  `principal_root` and adds the deposited amounts. LP leaving the account (any transfer out, including the one into
+- **Migration 22** (`20261128000022_lite_lp_positions.sql`):
+  - `lite.lp_events (event_id, token, pair, account, kind, lp, amount_token, amount_quote, reserve_token,
+    reserve_quote, tx_hash, ledger, ts)`, kind one of `deposit`, `withdraw`, `transfer_in`, `transfer_out`;
+  - `lite.lp_positions (pair, account, token, lp, principal_root, deposited_token, deposited_quote, basis_known,
+    updated_ledger)`;
+  - `lite.record_lp_event(…)`, which records an event once and applies it to its position in one statement;
+  - both tables in `jobs/reset.ts` `INDEXED_TABLES` (the pairs' events are read by the same watcher as their swaps),
+    with lite_api's TRUNCATE and DELETE on them, RLS and its policy.
+- **Rules:** a deposit to an account adds its `liquidity`, adds its √k value to `principal_root` and adds the deposited
+  amounts. Its √k value is `liquidity · isqrt(r_t · r_q) / (T + liquidity)`, with the supply before it worked out from
+  the deposit itself: the pair minted `min_i(a_i · T / r_i)` rounded down, so `T` is the largest `ceil(liquidity · r_i
+  / a_i)`, within a unit of the deposit's LP (no table of the supply needed, and an account's deposit reads right even
+  when the indexer saw none of the pool's history before it). LP leaving the account (any transfer out, including the one into
   the pair before a withdrawal) lowers `lp`, `principal_root` and the deposited amounts pro rata. LP arriving by
   transfer adds to `lp` and sets `basis_known = false`. The locker and the pair are never positions.
 - **Fees earned**, at read time with live reserves and supply: `value = lp · isqrt(r_t · r_q) / T`; `growth = max(0,
@@ -280,9 +289,9 @@ count stays 11.
 
 ### 5.4 Holdings, Activity, notifications
 
-- **Home and Portfolio:** a Liquidity row per position in the Earn group (`StellarHoldingCategory.earn`,
-  `StellarPortfolioModel.Section.earn`), valued at the pool's reserves and counted in the totals; it opens the
-  position view.
+- **Home and Portfolio:** a Liquidity row per position (`GET /v1/liquidity/positions`) in the Earn group
+  (`StellarHoldingCategory.earn`, `StellarPortfolioModel.Section.earn`), valued at the pool's reserves and counted in
+  the totals; it opens the position view.
 - **Activity** is the server's (`/v1/activity`, titles in §4.7); DyorLite's `StellarActivityPresenter` words the two
   new kinds ("Added 1,000 XLM and 52,400 SYM to SYM/XLM", "Removed 50% of SYM/XLM: 512 XLM and 26,900 SYM"). Section
   `earn`, so `StellarActivityRecorder` and its exhaustive switch need no new case. Settled adds and removals notify
@@ -342,7 +351,7 @@ pair events read without a v1 launchpad (§4.6); §3's test passing.
 | **L1** | The lp-locker test (§3). Contracts only, no contract code changes | — |
 | **L2** | Classes, the `soroswapFactory` pin, pair derivation and both verifiers' rules (§4.1, §4.5): `networks.ts`, `verify.ts`, `Network.swift`, `TxVerifier.swift`, `gen-pinned.ts`, `gen-vectors.ts` and its vectors, `measure-fees.ts` classification | — |
 | **L3** | Reads, quote and builders (§4.2 except holdings, §4.3, §4.4, §4.7): `_shared/liquidity.ts`, the routes, `plans.ts`, `contract.ts`, `fees.ts`, `activity.ts`, `launchpad_v2.ts`, `API-lite.md` | L2 |
-| **L4** | Positions (§4.6) and the holdings part: `watch.ts`, the migration, `v2_events.ts`, `reset.ts`, `holdings.ts`, `portfolio.ts`, the shared fees-earned helper | — |
+| **L4** | Positions (§4.6) and their route: `watch.ts`, migration 22, `reset.ts`, `liquidity.ts`' positions read, the SQL and unit tests | — |
 | **L5** | Packages: DyorLite's plans, `LiquidityMath`, caps, fee estimates and Activity wording; LiteClient's models | L2, L3 |
 | **L6** | The app (§5): the launch page block, the add and remove sheets, the position view, holdings rows, strings, tests | L4, L5 |
 | **L7** | The journeys and fee measurement (§7.6, §7.7) | All |

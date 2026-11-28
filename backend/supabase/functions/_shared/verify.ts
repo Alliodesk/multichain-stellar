@@ -30,7 +30,7 @@
 //
 // Both verifiers judge the same vectors (backend/tests/vectors/gen-vectors.ts) and give the same reasons: the Swift
 // one's are these with a capital letter and a full stop.
-import { Address, Asset, scValToNative, Transaction, xdr } from "@stellar/stellar-sdk";
+import { Address, Asset, hash, scValToNative, StrKey, Transaction, xdr } from "@stellar/stellar-sdk";
 import { DeploymentV2, LAUNCH_DURATION_KEYS, LaunchDurationsV2 } from "./deployments/index.ts";
 import { env } from "./env.ts";
 import { CALL_CLASSES, contractAllowlist, type FeeCap, type FeeClass, type NetworkConfig, V2_ONLY_ROLES } from "./networks.ts";
@@ -63,6 +63,10 @@ export interface Intent {
   payouts?: { to: string; amount: string }[];
   /** A limit order (orders.ts): the one offer operation the transaction may hold, bound field by field. */
   order?: OrderIntent;
+  /** A launch pool's outside liquidity (docs/DESIGN-launch-liquidity.md §4.3, §4.4): the pair, the launch token and its
+   *  quote, in the call's order, and an add's exact amounts of each. The call's tokens, the pair the phone derives from
+   *  them and the transfers the user authorizes into it must be exactly these. Absent from every other intent. */
+  liquidity?: { pair: string; token: string; quote: string; tokenAmount?: string; quoteAmount?: string };
 }
 
 /** A native offer on the Stellar DEX as the user confirmed it. `selling` and `buying` are classic specs ("native" or
@@ -300,6 +304,19 @@ const MAX_TRUST_LIMIT = 9_223_372_036_854_775_807n;
 /** A fee of 0 on a trustline that isn't exactly the sponsor's sandwich around one changeTrust (verifyFeePayer). */
 const SETUP_SHAPE = "a setup trustline must be the sponsor's sandwich around one changeTrust";
 const SOROBAN_OPS = new Set(["invokeHostFunction", "restoreFootprint", "extendFootprintTtl"]);
+/** Launch liquidity (docs/DESIGN-launch-liquidity.md §4.5). An add mints its LP, and a removal pays its tokens, to
+ *  another account than the user's. */
+const LP_TO = "the liquidity goes to another account";
+/** The pool's tokens are not a launch token and a token this app pins, in the order the review shows them. */
+const LP_TOKENS = "the pool is not a launch coin's pool with a token this app lists";
+/** The pair the tokens name is not the launch's own Soroswap pair, as the pinned factory derives it. */
+const LP_POOL = "the pool is not the launch's own Soroswap pool";
+/** An add's or a removal's amounts are not the ones the review shows. */
+const LP_AMOUNTS = "the amounts are not the ones you confirmed";
+/** An add whose minimum is not its amount: it would go through at another ratio than the one reviewed. */
+const LP_EXACT = "an add must take exactly the amounts shown";
+/** Beneath the call, anything but exactly the transfers into the pool the review shows. */
+const LP_AUTH = "the transaction doesn't authorize exactly the transfers into the pool you confirmed";
 
 // Contract structs as their ScVal maps name their fields (contracts/launchpad-v2/src/storage.rs,
 // contracts/common/src/types.rs). A struct is read only when it has exactly these fields.
@@ -467,6 +484,10 @@ interface RuleContext {
   /** The XLM Stellar Asset Contract: a v2 launch pays its fee in it. */
   xlm: string;
   v2: V2Pins | null;
+  /** A contract's roles (rolesOf in verifyTransaction): a launch token v2 by its pinned WASM, a pinned token, …. */
+  roles: (contract: string) => string[];
+  /** The Soroswap pair of two tokens, derived from the pinned factory (soroswapPair); null without a pinned factory. */
+  pairOf: (a: string, b: string) => string | null;
   /** The call being judged, its contract and the operation's authorizations. */
   contract: string;
   call: xdr.InvokeContractArgs;
@@ -558,6 +579,60 @@ function withdrawsAsShown(rc: RuleContext, requests: BlendRequest[]) {
   }
 }
 
+/** The Soroswap pair of tokens `a` and `b` (docs/DESIGN-launch-liquidity.md §4.1): the contract `factory` deploys with
+ *  salt sha256(xdr(ScVal token_0) ‖ xdr(ScVal token_1)), the tokens sorted as Soroban orders contract addresses (by
+ *  their ids' bytes). Soroswap's own pair_for, so the pool a review names is checked, never taken from the server.
+ *  TxVerifier.soroswapPair is the same. */
+export function soroswapPair(factory: string, a: string, b: string, passphrase: string): string {
+  const [t0, t1] = Buffer.compare(StrKey.decodeContract(a), StrKey.decodeContract(b)) < 0 ? [a, b] : [b, a];
+  const scv = (c: string) => xdr.ScVal.scvAddress(Address.fromString(c).toScAddress()).toXDR();
+  const salt = hash(Buffer.concat([scv(t0), scv(t1)]));
+  const preimage = xdr.HashIdPreimage.envelopeTypeContractId(new xdr.HashIdPreimageContractId({
+    networkId: hash(Buffer.from(passphrase)),
+    contractIdPreimage: xdr.ContractIdPreimage.contractIdPreimageFromAddress(
+      new xdr.ContractIdPreimageFromAddress({ address: Address.fromString(factory).toScAddress(), salt }),
+    ),
+  }));
+  return StrKey.encodeContract(hash(preimage.toXDR()));
+}
+
+/** A launch pool's tokens, as an add or a removal names them (arguments 0 and 1): the intent's launch token and its
+ *  quote, in that order; the token a launch token v2 (its pinned WASM), the quote a pinned token; and their pair, as the
+ *  pinned factory derives it, the intent's. Returns the pair. */
+function launchPool(args: xdr.ScVal[], rc: RuleContext): { token: string; quote: string; pair: string } {
+  const lq = rc.intent.liquidity;
+  const token = addrOf(args[0]);
+  const quote = addrOf(args[1]);
+  if (!lq || token === null || quote === null) fail(ARGUMENTS);
+  if (token !== lq!.token || quote !== lq!.quote) fail(LP_TOKENS);
+  if (!rc.roles(token!).includes("launchTokenV2") || !rc.roles(quote!).includes("token")) fail(LP_TOKENS);
+  const pair = rc.pairOf(token!, quote!);
+  if (pair === null || pair !== lq!.pair) fail(LP_POOL);
+  return { token: token!, quote: quote!, pair: pair! };
+}
+
+/** The call's own authorization, once, and beneath it exactly `want`'s transfers from the user, in order, each with
+ *  nothing beneath it: else `reason`. */
+function exactTransfers(rc: RuleContext, want: { token: string; to: string; amount: bigint }[], reason: string) {
+  const call = rc.call.toXDR("base64");
+  const own = rc.auth.filter((entry) => {
+    const root = entry.rootInvocation().function();
+    return root.switch() === xdr.SorobanAuthorizedFunctionType.sorobanAuthorizedFunctionTypeContractFn() && root.contractFn().toXDR("base64") === call;
+  });
+  if (own.length !== 1) fail(reason);
+  const subs = own[0].rootInvocation().subInvocations();
+  if (subs.length !== want.length) fail(reason);
+  subs.forEach((sub, i) => {
+    const f = sub.function();
+    if (f.switch() !== xdr.SorobanAuthorizedFunctionType.sorobanAuthorizedFunctionTypeContractFn() || sub.subInvocations().length !== 0) fail(reason);
+    const c = f.contractFn();
+    const a = c.args();
+    const same = scAddressString(c.contractAddress()) === want[i].token && c.functionName().toString() === "transfer" && a.length === 3 &&
+      addrOf(a[0]) === rc.user && addrOf(a[1]) === want[i].to && intOf(a[2]) === want[i].amount;
+    if (!same) fail(reason);
+  });
+}
+
 const CALL_RULES: Record<string, CallRule> = {
   // SEP-41 / SAC transfer(from, to, amount): a send, to the address the user confirmed.
   transfer: (args, rc) => {
@@ -575,6 +650,34 @@ const CALL_RULES: Record<string, CallRule> = {
     const out = tokens[tokens.length - 1];
     routeListed(rc, tokens, tokens[0], out);
     atLeast(intOf(args[1]), minimumFor(rc.intent, out));
+  },
+  // Soroswap router add_liquidity(token_a, token_b, amount_a_desired, amount_b_desired, amount_a_min, amount_b_min, to,
+  // deadline) (docs/DESIGN-launch-liquidity.md §4.5): exactly the reviewed amounts of a launch token and its quote into
+  // their own pair, or nothing (desired = minimum), the LP to the user, and exactly those two transfers authorized.
+  add_liquidity: (args, rc) => {
+    arity(args, 8);
+    if (addrOf(args[6]) !== rc.user) fail(LP_TO);
+    const { token, quote, pair } = launchPool(args, rc);
+    const amounts = [intOf(args[2]), intOf(args[3])];
+    if (amounts.some((n) => n === null || n <= 0n)) fail(ARGUMENTS);
+    if (intOf(args[4]) !== amounts[0] || intOf(args[5]) !== amounts[1]) fail(LP_EXACT);
+    const lq = rc.intent.liquidity!;
+    if (units(lq.tokenAmount ?? "") !== amounts[0] || units(lq.quoteAmount ?? "") !== amounts[1]) fail(LP_AMOUNTS);
+    exactTransfers(rc, [{ token, to: pair, amount: amounts[0]! }, { token: quote, to: pair, amount: amounts[1]! }], LP_AUTH);
+  },
+  // Soroswap router remove_liquidity(token_a, token_b, liquidity, amount_a_min, amount_b_min, to, deadline): the
+  // reviewed LP of the launch's own pair back into it, both tokens to the user at the reviewed minimums at least, and
+  // exactly that one LP transfer authorized.
+  remove_liquidity: (args, rc) => {
+    arity(args, 7);
+    if (addrOf(args[5]) !== rc.user) fail(LP_TO);
+    const { token, quote, pair } = launchPool(args, rc);
+    const lp = intOf(args[2]);
+    if (lp === null || lp <= 0n) fail(ARGUMENTS);
+    if (!Object.hasOwn(rc.intent.spend, pair) || units(rc.intent.spend[pair]) !== lp) fail(LP_AMOUNTS);
+    atLeast(intOf(args[3]), minimumFor(rc.intent, token));
+    atLeast(intOf(args[4]), minimumFor(rc.intent, quote));
+    exactTransfers(rc, [{ token: pair, to: pair, amount: lp }], LP_AUTH);
   },
   // Aquarius router swap_chained(user, swaps_chain, token_in, in_amount, out_min); each hop is
   // (tokens, pool_index, token_out), so the last hop's token_out is what the user receives.
@@ -987,12 +1090,15 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
     }
     return own.sort();
   };
+  const factory = roleMap.soroswapFactory?.[0] ?? null;
   const base = {
     user: ctx.user,
     intent,
     allowedContracts: ctx.allowedContracts,
     xlm: Asset.native().contractId(ctx.passphrase),
     v2,
+    roles: rolesOf,
+    pairOf: (a: string, b: string) => (factory ? soroswapPair(factory, a, b, ctx.passphrase) : null),
   };
 
   for (const op of tx.operations as any[]) {

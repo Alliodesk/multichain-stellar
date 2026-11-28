@@ -6,9 +6,11 @@ private struct KeyVectors: Decodable {
     struct Sep5: Decodable { let mnemonic: String; let index: UInt32; let address: String; let secret: String }
     struct Sep53: Decodable { let secret: String; let message: String; let signature: String }
     struct Sac: Decodable { let asset: String; let network: String; let id: String }
+    struct Pair: Decodable { let network: String; let factory: String; let token0: String; let token1: String; let pair: String }
     let sep5: [Sep5]
     let sep53: Sep53
     let sac: [Sac]
+    let soroswapPairs: [Pair]
 }
 
 private struct VerifierVector: Decodable {
@@ -198,6 +200,20 @@ final class KeyTests: XCTestCase {
             }
             XCTAssertEqual(AssetContract.id(asset, network: network), s.id, s.asset)
         }
+    }
+
+    /// A launch pool's pair as Soroswap's factory deploys it (docs/DESIGN-launch-liquidity.md §4.1): live testnet pairs,
+    /// from either order of their tokens, and none on another network.
+    func testSoroswapPairIDs() throws {
+        let v: KeyVectors = try loadVectors("keys")
+        XCTAssertFalse(v.soroswapPairs.isEmpty)
+        for p in v.soroswapPairs {
+            let network: StellarNetwork = p.network == "mainnet" ? .mainnet : .testnet
+            XCTAssertEqual(SoroswapPair.id(factory: p.factory, p.token0, p.token1, network: network), p.pair, p.pair)
+            XCTAssertEqual(SoroswapPair.id(factory: p.factory, p.token1, p.token0, network: network), p.pair, p.pair)
+            XCTAssertNotEqual(SoroswapPair.id(factory: p.factory, p.token0, p.token1, network: .mainnet), p.pair)
+        }
+        XCTAssertNil(SoroswapPair.id(factory: v.soroswapPairs[0].factory, "GDRXE2BQUC3AZNPVFSCEZ76NJ3WWL25FYFK6RGZGIEKWE4SOOHSUJUJ6", v.soroswapPairs[0].token1, network: .testnet))
     }
 }
 
@@ -577,6 +593,31 @@ final class VerifierVectorTests: XCTestCase {
             ("v2 launch with its snipe exemptions shown ok", nil),
             ("v1 launch create with v2 pinned", "This generation no longer takes new launches."),
             ("launch create ok without v2 pins", nil),
+            // Launch liquidity (docs/DESIGN-launch-liquidity.md §4.5).
+            ("add liquidity ok", nil),
+            ("add liquidity in a USDC pool ok", nil),
+            ("remove liquidity ok", nil),
+            ("remove liquidity above the minimums ok", nil),
+            ("add liquidity minting the LP to another account", "The liquidity goes to another account."),
+            ("remove liquidity to another account", "The liquidity goes to another account."),
+            ("add liquidity with the tokens in the other order", "The pool is not a launch coin's pool with a token this app lists."),
+            ("add liquidity of a token that isn't a launch token", "The pool is not a launch coin's pool with a token this app lists."),
+            ("add liquidity of a launch token whose WASM isn't pinned", "The pool is not a launch coin's pool with a token this app lists."),
+            ("add liquidity against a quote nobody pins", "The pool is not a launch coin's pool with a token this app lists."),
+            ("add liquidity where v2 isn't pinned", "The pool is not a launch coin's pool with a token this app lists."),
+            ("add liquidity into another pair than the launch's", "The pool is not the launch's own Soroswap pool."),
+            ("add liquidity where no Soroswap factory is pinned", "The pool is not the launch's own Soroswap pool."),
+            ("remove liquidity from another pair than the launch's", "The pool is not the launch's own Soroswap pool."),
+            ("add liquidity whose minimum is below its amount", "An add must take exactly the amounts shown."),
+            ("add liquidity of other amounts than confirmed", "The amounts are not the ones you confirmed."),
+            ("add liquidity without the confirmed amounts", "The amounts are not the ones you confirmed."),
+            ("remove liquidity of another amount than confirmed", "The amounts are not the ones you confirmed."),
+            ("remove liquidity below a minimum", "The minimum received is lower than quoted."),
+            ("remove liquidity without a minimum", "The transaction sets no minimum received."),
+            ("add liquidity whose authorization pays another address", "The transaction doesn't authorize exactly the transfers into the pool you confirmed."),
+            ("add liquidity whose authorization has the transfers in another order", "The transaction doesn't authorize exactly the transfers into the pool you confirmed."),
+            ("add liquidity whose authorization nests a transfer under a transfer", "The transaction doesn't authorize exactly the transfers into the pool you confirmed."),
+            ("remove liquidity whose authorization sends the LP elsewhere", "The transaction doesn't authorize exactly the transfers into the pool you confirmed."),
         ]
         for (name, reason) in cases {
             let v = try XCTUnwrap(byName[name], name)

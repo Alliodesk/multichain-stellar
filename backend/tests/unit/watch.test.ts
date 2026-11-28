@@ -731,3 +731,44 @@ Deno.test("reconcile: each balance read live goes to lite.reconcile_balance with
     [ECAT, C, "90000000", 5_200_000],
   ].sort((x, y) => String(x[1]).localeCompare(String(y[1]))));
 });
+
+// ------------------------------------------------------------------------------------------------ launch liquidity
+
+Deno.test("launch liquidity: a pair's deposit and withdraw, and its LP token's transfers, decode as LP events; mints and burns don't", () => {
+  // The graduation's recorded deposit, its launch token being token_1 here.
+  const graduation = w.decodeLpEvent(topicsOf(RECORDED.deposit), mirrored(RECORDED.deposit), false);
+  assert(graduation !== null && graduation.kind === "deposit");
+  assertEquals([graduation.to, graduation.amountToken, graduation.reserveToken], [PAD, graduation.reserveToken, graduation.reserveToken]);
+  // A pool's first deposit has no supply before it: no basis.
+  assertEquals(w.depositPrincipal(graduation), null);
+  const ev = (name: string, fields: Record<string, bigint>) =>
+    native(struct({ ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, i128(v)])), to: new Address(TRADER).toScVal() }));
+  const withdraw = w.decodeLpEvent(["SoroswapPair", "withdraw"], ev("w", { liquidity: 5n, amount_0: 7n, amount_1: 3n, new_reserve_0: 70n, new_reserve_1: 30n }), true);
+  assertEquals(withdraw, { kind: "withdraw", to: TRADER, liquidity: 5n, amountToken: 7n, amountQuote: 3n, reserveToken: 70n, reserveQuote: 30n });
+  assertEquals(w.decodeLpEvent(["transfer", TRADER, PAIR], 9n, true), { kind: "transfer", from: TRADER, to: PAIR, amount: 9n });
+  assertEquals(w.decodeLpEvent(["mint", PAIR, TRADER], 9n, true), null);
+  assertEquals(w.decodeLpEvent(["burn", PAIR], 9n, true), null);
+  assertEquals(w.decodeLpEvent(["SoroswapPair", "swap"], {}, true), null);
+  assertEquals(w.decodeLpEvent(["SoroswapPair", "sync"], {}, true), null);
+});
+
+Deno.test("launch liquidity: a deposit's cost basis is its √k value, with the supply before it worked out from the deposit itself", () => {
+  const isqrt = (n: bigint): bigint => {
+    let x = n, y = (n + 1n) / 2n;
+    while (y < x) [x, y] = [y, (y + n / y) / 2n];
+    return x;
+  };
+  // A pool of 2,069M tokens and 4,324 XLM whose supply is T, and a deposit minted as the pair mints it.
+  const [rt, rq] = [2_069_138_080_000_000n, 43_245_550_000n];
+  for (const total of [isqrt(rt * rq), isqrt(rt * rq) * 3n / 2n + 12_345n]) {
+    const at = 1_000_000_000_000n;
+    const aq = (at * rq) / rt;
+    const minted = [(at * total) / rt, (aq * total) / rq].reduce((x, y) => (x < y ? x : y));
+    const principal = w.depositPrincipal({ kind: "deposit", to: TRADER, liquidity: minted, amountToken: at, amountQuote: aq, reserveToken: rt + at, reserveQuote: rq + aq });
+    const exact = (isqrt((rt + at) * (rq + aq)) * minted) / (total + minted);
+    assert(principal !== null);
+    // Within the rounding of the supply worked out (under one LP unit of the deposit's size in √k units).
+    const diff = principal > exact ? principal - exact : exact - principal;
+    assert(diff <= 1n + isqrt(rt * rq) / total, `${principal} vs ${exact}`);
+  }
+});
