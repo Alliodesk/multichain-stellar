@@ -1321,7 +1321,7 @@ final class StellarPublicProfileTests: XCTestCase {
             XCTAssertTrue(AccountDeletion.hasSocialIdentity(Session.Account(address: wallet, method: .meraPasskey, label: "Passkey", stellar: stellar)))
         }
         let session = Self.stellarCode(try Self.source("DyorHQ/Wallet/Session.swift"))
-        let signIn = try Self.body(of: "func signInWithMera(create: Bool) async throws {", in: session)
+        let signIn = try Self.body(of: "func signInWithMera(create: Bool, onDeviceOnly: Bool = false) async throws {", in: session)
         XCTAssertTrue(signIn.contains("wallet = MeraWallet(address: address, session: mera)"), "the passkey's wallet signs")
         XCTAssertTrue(signIn.contains("state = signedIn(address, .meraPasskey, tr(\"Passkey\"))"), "its id is that wallet")
 
