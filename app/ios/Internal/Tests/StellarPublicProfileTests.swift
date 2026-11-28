@@ -5,12 +5,16 @@
 // hid the profile; another account's row (a creator on a launch's or a token's page, a trade, an activity row) names it by
 // its handle and offers Report and Block, never the account's own; Profile › Blocked Accounts lists the accounts blocked,
 // each with Unblock; Home's avatar and the side menu's row read the handle to VoiceOver; sign-out forgets the profile
-// saved on this iPhone; account deletion deletes the Stellar profile before anything else, and only a failure a moment's
-// wait can fix stops it, never a refusal; and the new text is in all five languages.
+// saved on this iPhone; account deletion deletes the Stellar profile before anything else, only a failure a moment's
+// wait can fix stops it, never a refusal, and a refusal for good is said on the screen the deletion ends on; it signs in
+// to DyorHQ's social backend and deletes there only for an account with a social identity (never one made from a
+// Stellar key, nor a watched address), sign-in method by sign-in method; a sign-in prompt closed during an unblock
+// changes nothing; and the new text is in all five languages.
 @testable import DyorHQ
 import DyorKit
 import DyorLite
 import PrivySDK
+import Security
 import StellarKit
 import SwiftUI
 import XCTest
@@ -464,6 +468,9 @@ final class StellarPublicProfileTests: XCTestCase {
         let profiles = try XCTUnwrap(session.profiles, "the sign-in makes the store")
         await profiles.refresh()
         XCTAssertNil(EditForm.unavailable(profiles), "nothing to say: profiles can be saved")
+        // An editor left open while that store appears reads its profile then, as it does on opening.
+        let editor = try Self.source("DyorHQ/Lite/Profile/StellarEditProfileView.swift")
+        XCTAssertTrue(editor.contains(".task(id: profiles.map(ObjectIdentifier.init)) {"), "the editor's read follows the session's store")
     }
 
     /// A handle that changed less than a day ago can't change yet: Save stays off for a new one, whatever the check said.
@@ -597,8 +604,9 @@ final class StellarPublicProfileTests: XCTestCase {
 
     /// Profile › Blocked Accounts lists the accounts blocked by their short addresses (a blocked account's handle and
     /// photo stay hidden), each with Unblock as a swipe action and a button; an unblock takes its row away at once and
-    /// says so. Profile lists the screen only where blocks can change: an account that signs, with its session's
-    /// profiles, on a server that has them; an unblock there sends nothing otherwise.
+    /// says so. Profile lists the screen where blocks can change or are there to see: an account that signs, with its
+    /// session's profiles, on a server that has them or with accounts blocked; an unblock sends nothing while the server
+    /// has no profiles.
     func testBlockedAccountsListsEachBlockWithUnblock() async throws {
         let server = IdentityServer()
         defer { server.stop() }
@@ -641,7 +649,7 @@ final class StellarPublicProfileTests: XCTestCase {
 
         let profile = try Self.source("DyorHQ/Profile/ProfileView.swift")
         XCTAssertTrue(profile.contains("if StellarBlockedAccountsView.listed(account: session.account, session: stellarSession) {"))
-        XCTAssertTrue(profile.contains("NavigationLink(value: StellarDestination.blockedAccounts)"), "Profile › Blocked Accounts")
+        XCTAssertTrue(profile.contains("NavigationLink(value: ProfileScreen.blockedAccounts)"), "Profile › Blocked Accounts")
         let screen = try Self.source("DyorHQ/Lite/Profile/StellarBlockedAccountsView.swift")
         XCTAssertTrue(screen.contains(".swipeActions(edge: .trailing, allowsFullSwipe: true)"), "Unblock as a swipe action")
         XCTAssertTrue(screen.contains("try await profiles.unblock(address)"))
@@ -697,11 +705,66 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertFalse(profile.contains("NavigationLink { StellarBlockedAccountsView() }"), "a link whose destination goes with its row")
         let row = try XCTUnwrap(profile.components(separatedBy: "@ViewBuilder private var blockedAccountsRow: some View {").last?
             .components(separatedBy: "\n    }\n").first)
-        XCTAssertTrue(row.contains("NavigationLink(value: StellarDestination.blockedAccounts)"))
+        XCTAssertTrue(row.contains("NavigationLink(value: ProfileScreen.blockedAccounts)"))
         XCTAssertFalse(row.contains("StellarBlockedAccountsView()"), "the destination isn't inside the row")
         let body = try XCTUnwrap(profile.components(separatedBy: "var body: some View {").dropFirst().first)
-        let destination = try XCTUnwrap(body.range(of: ".navigationDestination(for: StellarDestination.self) { destination in"), "on Profile's list")
+        let destination = try XCTUnwrap(body.range(of: ".navigationDestination(for: ProfileScreen.self) { destination in"), "on Profile's list")
         XCTAssertNotNil(body[destination.upperBound...].range(of: "case .blockedAccounts: StellarBlockedAccountsView()"))
+    }
+
+    /// An unblock whose sign-in prompt is closed (a passkey account with no session, whose Stellar sign-in's passkey sheet
+    /// is dismissed: `LiteSession.Failure.cancelled`) says nothing and changes nothing: the account stays blocked, its row
+    /// stays, and nothing is sent. Block and Unblock from a row's menu read a closed prompt the same way.
+    func testAClosedSignInPromptLeavesTheUnblockAsItWas() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let address = try newAddress()
+        let other = try newAddress()
+        let saved = try JSONSerialization.data(withJSONObject: ["blocked": [other]])
+        UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(address))
+        UserDefaults.standard.set(saved, forKey: ProfileStore.savedKey(address))
+        addTeardownBlock {
+            StellarKeychain.erase(account: address)
+            for key in [LiteSession.activatedKey(address), LiteSession.signedOutKey(address), ProfileStore.savedKey(address)] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        // A passkey account set up on this iPhone with no session: an unblock signs in first, and the passkey sheet is closed.
+        let prompts = PromptCount()
+        let keys = PhraseKeyProvider(address: address, methodLabel: "Passkey") { _ in
+            prompts.add()
+            throw LiteSession.Failure.cancelled
+        }
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys, setupKey: { _ in
+            prompts.add()
+            throw LiteSession.Failure.cancelled
+        })
+        await session.resumeAtLaunch()
+        let profiles = try XCTUnwrap(session.profiles)
+        XCTAssertEqual(StellarBlockedAccountsView.rows(profiles.blocked), [other], "the block saved on this iPhone")
+
+        let model = StellarBlockedAccountsModel()
+        await model.unblock(other, profiles)
+        XCTAssertEqual(prompts.value, 1, "the sign-in's passkey prompt, closed")
+        XCTAssertEqual(StellarBlockedAccountsView.rows(profiles.blocked), [other], "still blocked: the row stays")
+        XCTAssertNil(model.error, "a closed prompt isn't an error")
+        XCTAssertNil(model.notice)
+        XCTAssertTrue(model.unblocking.isEmpty)
+        XCTAssertFalse(server.requests.contains("DELETE /v1/blocks/\(other)"), "nothing sent")
+
+        // A closed prompt, for Unblock as for the deletion: the Stellar sign-in's own, the passkey sheet, a task cancelled.
+        for closed in [LiteSession.Failure.cancelled, PasskeyCeremony.Failure.cancelled, CancellationError()] as [Error] {
+            XCTAssertTrue(AccountDeletion.isCancellation(closed), "\(closed)")
+        }
+        XCTAssertFalse(AccountDeletion.isCancellation(LiteSession.Failure.offline))
+        // Both unblock paths: Blocked Accounts, and a row's menu.
+        let screen = try Self.source("DyorHQ/Lite/Profile/StellarBlockedAccountsView.swift")
+        XCTAssertTrue(screen.contains("} catch where AccountDeletion.isCancellation(error) {"))
+        let moderation = try Self.source("DyorHQ/Lite/Profile/StellarModeration.swift")
+        let perform = try XCTUnwrap(moderation.components(separatedBy: "private func perform(_ action: StellarModeration, on address: String) {").last?
+            .components(separatedBy: "\n    }\n").first)
+        XCTAssertTrue(perform.contains("} catch where AccountDeletion.isCancellation(error) {"))
+        XCTAssertFalse(perform.contains("isUserCancellation"))
     }
 
     // MARK: - VoiceOver and sign-out
@@ -749,6 +812,11 @@ final class StellarPublicProfileTests: XCTestCase {
 
     // MARK: - Account deletion
 
+    /// What the screen a deletion ends on says of a public Stellar profile DyorHQ's Stellar service refused to delete.
+    private static var profileNotRemoved: String {
+        "Your public Stellar profile couldn't be removed from this iPhone. Contact support at \(SupportLinks.supportEmail) to have it removed."
+    }
+
     func testAccountDeletionDeletesTheStellarProfile() async throws {
         let server = IdentityServer()
         defer { server.stop() }
@@ -758,17 +826,22 @@ final class StellarPublicProfileTests: XCTestCase {
         await profiles.refresh()
         XCTAssertEqual(profiles.own?.handle, "joy")
 
-        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        let deleted = try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
         XCTAssertTrue(server.requests.contains("DELETE /v1/profile"))
         XCTAssertNil(profiles.own, "forgotten on this iPhone too")
+        XCTAssertEqual(deleted, .removed)
+        XCTAssertNil(AccountDeletion.stellarProfileNotice(deleted), "deleted: nothing more to say once the account is deleted")
 
         // A watched address's profile is its owner's, never this account's, and an account with no Stellar address
         // never used Stellar here: nothing asked, and the deletion goes on.
         let asked = server.requests.count
-        try await AccountDeletion.deleteStellarProfile(session, account: try account(address, method: .watchOnly), setUpHere: true)
-        try await AccountDeletion.deleteStellarProfile(session, account: try account(nil), setUpHere: true)
-        try await AccountDeletion.deleteStellarProfile(nil, account: nil, setUpHere: false)
+        let watched = try await AccountDeletion.deleteStellarProfile(session, account: try account(address, method: .watchOnly), setUpHere: true)
+        let noStellar = try await AccountDeletion.deleteStellarProfile(session, account: try account(nil), setUpHere: true)
+        let nobody = try await AccountDeletion.deleteStellarProfile(nil, account: nil, setUpHere: false)
         XCTAssertEqual(server.requests.count, asked)
+        XCTAssertEqual(watched, .skipped)
+        XCTAssertEqual(noStellar, .skipped)
+        XCTAssertEqual(nobody, .skipped)
     }
 
     /// An account with a Stellar address whose profile this iPhone can't reach lets the deletion go on, asking nothing:
@@ -784,7 +857,9 @@ final class StellarPublicProfileTests: XCTestCase {
         let asked = server.requests.count
         for (name, lite, setUpHere) in [("no session", nil, true), ("a key that can't sign", keyless, true), ("not set up here", session, false)] as [(String, LiteSession?, Bool)] {
             do {
-                try await AccountDeletion.deleteStellarProfile(lite, account: try account(address), setUpHere: setUpHere)
+                let deletion = try await AccountDeletion.deleteStellarProfile(lite, account: try account(address), setUpHere: setUpHere)
+                XCTAssertEqual(deletion, .skipped, name)
+                XCTAssertNil(AccountDeletion.stellarProfileNotice(deletion), "\(name): Delete Account says so beforehand")
             } catch {
                 XCTFail("\(name): the deletion goes on, but it stopped: \(error.localizedDescription)")
             }
@@ -809,43 +884,54 @@ final class StellarPublicProfileTests: XCTestCase {
     }
 
     /// A tester whose access to Stellar was turned off is refused everything with 403 `access_revoked`, the profile's
-    /// deletion included: the account's deletion goes on, since asking again would get the same answer.
+    /// deletion included: the account's deletion goes on, since asking again would get the same answer, and the screen
+    /// it ends on says the profile stays and who can remove it.
     func testRevokedStellarAccessLetsTheDeletionGoOn() async throws {
         let server = IdentityServer()
         defer { server.stop() }
         server.configure { $0.deleteRefusal = (403, "access_revoked") }
         let (session, address) = try await signedIn(on: server)
-        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        let deletion = try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
         XCTAssertTrue(server.requests.contains("DELETE /v1/profile"), "asked, and refused")
+        XCTAssertEqual(deletion, .notRemoved)
+        XCTAssertEqual(AccountDeletion.stellarProfileNotice(deletion), Self.profileNotRemoved, "said once the account is deleted")
     }
 
-    /// The session refused (401) and not renewed: the deletion goes on.
+    /// The session refused (401) and not renewed: the deletion goes on, and the screen it ends on says the profile stays.
     func testARefusedSessionLetsTheDeletionGoOn() async throws {
         let server = IdentityServer()
         defer { server.stop() }
         server.configure { $0.deleteRefusal = (401, "unauthorized") }
         let (session, address) = try await signedIn(on: server)
-        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        let deletion = try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
         XCTAssertTrue(server.requests.contains("DELETE /v1/profile"))
+        XCTAssertEqual(deletion, .notRemoved)
+        XCTAssertEqual(AccountDeletion.stellarProfileNotice(deletion), Self.profileNotRemoved, "said once the account is deleted")
     }
 
     /// Every other definitive answer lets the deletion go on too: another 403, a profile already gone (404 `not_found`),
-    /// another refusal (400), and a server without profiles at all (every profile route 404 `no_route`).
+    /// another refusal (400), and a server without profiles at all (every profile route 404 `no_route`). A refusal leaves
+    /// the profile, which the screen the deletion ends on says; a 404 had nothing to delete, and says nothing.
     func testAnyOtherRefusalLetsTheDeletionGoOn() async throws {
-        for (status, code) in [(403, "forbidden"), (404, "not_found"), (400, "bad_arg"), (409, "conflict")] {
+        let expected: [(Int, String, AccountDeletion.StellarProfileDeletion)] = [(403, "forbidden", .notRemoved), (404, "not_found", .notThere),
+                                                                                 (400, "bad_arg", .notRemoved), (409, "conflict", .notRemoved)]
+        for (status, code, outcome) in expected {
             let server = IdentityServer()
             defer { server.stop() }
             server.configure { $0.deleteRefusal = (status, code) }
             let (session, address) = try await signedIn(on: server)
-            try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+            let deletion = try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
             XCTAssertTrue(server.requests.contains("DELETE /v1/profile"), "\(status) \(code): asked")
+            XCTAssertEqual(deletion, outcome, "\(status) \(code)")
+            XCTAssertEqual(AccountDeletion.stellarProfileNotice(deletion), outcome == .notRemoved ? Self.profileNotRemoved : nil, "\(status) \(code)")
         }
         let missing = IdentityServer()
         defer { missing.stop() }
         missing.configure { $0.profilesMissing = true }
         let (old, oldAddress) = try await signedIn(on: missing)
-        try await AccountDeletion.deleteStellarProfile(old, account: try account(oldAddress), setUpHere: true)
+        let done = try await AccountDeletion.deleteStellarProfile(old, account: try account(oldAddress), setUpHere: true)
         XCTAssertTrue(missing.requests.contains("DELETE /v1/profile"), "asked, and its 404 counts as done")
+        XCTAssertNil(AccountDeletion.stellarProfileNotice(done), "a server without profiles has nothing to delete")
     }
 
     /// No connection when the profile is to be deleted: the deletion stops with nothing deleted, and says to try again,
@@ -1013,6 +1099,384 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertLessThan(first.lowerBound, try XCTUnwrap(passkey.range(of: "try await deleteServerRows(wallet: wallet, social: social)")).lowerBound)
     }
 
+    /// A deletion that went on although DyorHQ's Stellar service refused for good to delete the public profile says so on
+    /// the screen it ends on, with who can remove it: after what the Privy steps left to do, each a paragraph of its own,
+    /// and on a passkey account's "Account deleted." screen, which clears it when closed. A profile deleted, one there
+    /// was none of (404), or one this iPhone can't reach (which Delete Account says beforehand) adds nothing.
+    func testADeletionThatLeavesTheStellarProfileSaysSo() throws {
+        XCTAssertEqual(AccountDeletion.stellarProfileNotice(.notRemoved), Self.profileNotRemoved)
+        for outcome in [AccountDeletion.StellarProfileDeletion.removed, .notThere, .skipped] {
+            XCTAssertNil(AccountDeletion.stellarProfileNotice(outcome), "\(outcome)")
+        }
+        let privy = "Your DyorHQ data was deleted and this iPhone is signed out."
+        XCTAssertEqual(AccountDeletion.deletionNotice(privy, Self.profileNotRemoved), "\(privy)\n\n\(Self.profileNotRemoved)")
+        XCTAssertEqual(AccountDeletion.deletionNotice(nil, Self.profileNotRemoved), Self.profileNotRemoved)
+        XCTAssertEqual(AccountDeletion.deletionNotice(privy, nil), privy)
+        XCTAssertNil(AccountDeletion.deletionNotice(nil, nil), "nothing left: onboarding")
+
+        let deletion = Self.stellarCode(try Self.source("DyorHQ/Profile/AccountDeletion.swift"))
+        func body(_ declaration: String) throws -> String {
+            try XCTUnwrap(deletion.components(separatedBy: declaration).last?.components(separatedBy: "\n    }\n").first, declaration)
+        }
+        let run = try body("static func run(session: Session, social: SocialSession, env: AppEnvironment) async throws {")
+        XCTAssertTrue(run.contains("stellarNote = stellarProfileNotice(stellarProfile)"))
+        XCTAssertTrue(run.contains("session.deletionNotice = deletionNotice(notice, stellarNote)"))
+        let rows = try body("private static func deletePasskeyServerRows(")
+        XCTAssertTrue(rows.contains("stellarNote = stellarProfileNotice(stellarProfile)"))
+        XCTAssertTrue(rows.contains("return stellarNote"))
+        let passkey = try body("static func deletePasskeyAccount(")
+        XCTAssertTrue(passkey.contains("stellarNote = try await deletePasskeyServerRows(address: address, session: session, social: social)"))
+        XCTAssertTrue(passkey.contains("session.deletionNotice = stellarNote"))
+        let deleted = try XCTUnwrap(deletion.components(separatedBy: "struct AccountDeletedView: View {").last)
+        XCTAssertTrue(deleted.contains("Paragraph(verbatim: notice)"), "a passkey account's last screen shows it")
+        for root in ["DyorHQ/Lite/Shell/StellarAppRoot.swift", "DyorHQ/App/RootView.swift"] {
+            let text = try Self.source(root)
+            let start = try XCTUnwrap(text.range(of: "AccountDeletedView(done: done, notice: session.deletionNotice) {"), root)
+            let close = try XCTUnwrap(text[start.upperBound...].firstIndex(of: "}"), root)
+            let onClose = String(text[start.upperBound..<close])
+            XCTAssertTrue(onClose.contains("session.passkeyDeletion = nil"), root)
+            XCTAssertTrue(onClose.contains("session.deletionNotice = nil"), "\(root): closed with the screen, never shown again after it")
+        }
+    }
+
+    // MARK: - Account deletion, sign-in method by sign-in method
+
+    /// An account imported from a Stellar secret key (S…) has no social identity (`AccountDeletion.hasSocialIdentity`):
+    /// its id is made from its Stellar address, and it has no wallet that could sign DyorHQ's social sign-in. Its deletion
+    /// asks that backend nothing, deletes the public Stellar profile first, then everything this iPhone kept for it, and
+    /// ends signed out on the start screen.
+    func testDeletingASecretKeyAccountSkipsTheSocialStep() async throws {
+        let secret = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) }).secret
+        try await assertStellarKeyAccountDeletion(StellarImportValidator.signer(kind: .secretKey, text: secret))
+    }
+
+    /// An account imported from a Stellar recovery phrase (its SEP-5 key, as Import a wallet reads it) is made from a
+    /// Stellar key too: no social identity, and the same deletion as a secret key's.
+    func testDeletingAStellarRecoveryPhraseAccountSkipsTheSocialStep() async throws {
+        let phrase = try XCTUnwrap(Mnemonic.phrase(entropy: (0..<32).map { _ in UInt8.random(in: 0...255) }))
+        try await assertStellarKeyAccountDeletion(StellarImportValidator.signer(kind: .phrase, text: phrase))
+    }
+
+    /// A wallet imported on Monad from its recovery phrase (`ImportWalletView`: the phrase's Monad key, and its Stellar
+    /// key from the same phrase) signs DyorHQ's social sign-in with its Monad key, so it has a social identity. Its
+    /// deletion signs in before anything is deleted, deletes the public Stellar profile, then the profile picture and the
+    /// rows on that backend, and ends signed out on the start screen.
+    func testDeletingAWalletImportedOnMonadRunsTheSocialStep() async throws {
+        try requireKeychain()
+        let (lite, social, journal) = deletionServers()
+        let env = deletionEnvironment(social: social)
+        let phrase = try XCTUnwrap(Mnemonic.phrase(entropy: (0..<32).map { _ in UInt8.random(in: 0...255) }))
+        let derived = try XCTUnwrap(WalletImport.account(fromMnemonic: phrase))
+        let imported = await env.session.importWallet(derived)
+        XCTAssertTrue(imported, "kept in the Keychain")
+        LiteKeyBootstrap.didImport(phrase: phrase, evm: derived.address)
+        env.session.refreshStellarAddress()
+        let account = try XCTUnwrap(env.session.account)
+        forgetAfterwards(account)
+        XCTAssertEqual(account.method, .imported)
+        XCTAssertEqual(account.address, derived.address, "its id is its Monad wallet")
+        XCTAssertEqual(account.stellar, try StellarDerivation.sep5(mnemonic: phrase).address)
+        XCTAssertNotNil(env.session.wallet, "a wallet that signs the social sign-in")
+        XCTAssertTrue(AccountDeletion.hasSocialIdentity(account))
+        try await keepStellarSession(for: account, on: lite)
+
+        try await AccountDeletion.run(session: env.session, social: env.social, env: env)
+
+        try assertSocialStep(social, journal: journal, emailSignIn: false)
+        assertErased(env, account: account)
+    }
+
+    /// An Email & Password account signs DyorHQ's social sign-in with the wallet its email and password derive, kept on this
+    /// iPhone, so it has a social identity. Its deletion signs in, deletes the public Stellar profile, then the email
+    /// sign-in at Privy (delete-account, for the email-password method) and the rows on that backend, and ends signed out
+    /// on the start screen.
+    func testDeletingAnEmailAndPasswordAccountRunsTheSocialStep() async throws {
+        try requireKeychain()
+        let (lite, social, journal) = deletionServers()
+        let env = deletionEnvironment(social: social)
+        // What a log-in keeps (`Session.commitPasswordWallet`, `LiteKeyBootstrap.didDeriveEmailWallet`), found at launch.
+        let key = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 1...255)) }.joined()
+        let derived = try XCTUnwrap(WalletImport.account(fromPrivateKey: key))
+        let seed = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        let pepper = Data((0..<32).map { _ in UInt8.random(in: 0...255) })
+        XCTAssertTrue(ImportedWalletStore.save(privateKey: derived.privateKey), "kept in the Keychain")
+        LocalWalletMeta.setEmailPassword(email: "deletion@example.com")
+        LiteKeyBootstrap.didDeriveEmailWallet(seed: seed, pepper: pepper, evm: derived.address)
+        env.session.start()
+        let account = try XCTUnwrap(env.session.account)
+        forgetAfterwards(account)
+        XCTAssertEqual(account.method, .emailPassword)
+        XCTAssertEqual(account.address, derived.address, "its id is the wallet its email and password derive")
+        XCTAssertEqual(account.stellar, try StellarDerivation.emailV2(seed: [UInt8](seed), pepper: [UInt8](pepper)).address)
+        XCTAssertNotNil(env.session.wallet, "a wallet that signs the social sign-in")
+        XCTAssertTrue(AccountDeletion.hasSocialIdentity(account))
+        try await keepStellarSession(for: account, on: lite)
+
+        try await AccountDeletion.run(session: env.session, social: env.social, env: env)
+
+        try assertSocialStep(social, journal: journal, emailSignIn: true)
+        XCTAssertEqual(social.deleteAccountMethods, ["email-password"], "the email sign-in at Privy")
+        assertErased(env, account: account)
+        XCTAssertNil(LocalWalletMeta.load())
+    }
+
+    /// A watched address signs nothing and has no social identity: Delete Account only forgets it on this iPhone. Nothing
+    /// is asked of DyorHQ's social backend, nor of its Stellar service (the profile there is its owner's, never this
+    /// account's), and the deletion ends signed out on the start screen.
+    func testDeletingAWatchedAddressOnlyForgetsIt() async throws {
+        let (lite, social, _) = deletionServers()
+        let env = deletionEnvironment(social: social)
+        let watched = try XCTUnwrap(StellarAccountID(try newAddress()))
+        env.session.watch(stellar: watched)
+        let account = try XCTUnwrap(env.session.account)
+        forgetAfterwards(account)
+        XCTAssertEqual(account.method, .watchOnly)
+        XCTAssertFalse(account.canSign)
+        XCTAssertFalse(AccountDeletion.hasSocialIdentity(account))
+        // The Stellar session the app keeps for it, which signs nothing.
+        StellarLiveSession.hold(LiteSession(env: lite.env, stellarAddress: watched.checksummed, keys: nil), owner: account.address)
+
+        try await AccountDeletion.run(session: env.session, social: env.social, env: env)
+
+        XCTAssertEqual(social.requests, [], "nothing asked of the social backend")
+        XCTAssertFalse(lite.requests.contains("DELETE /v1/profile"), "its owner's profile, never asked")
+        assertErased(env, account: account)
+    }
+
+    /// An Apple account signs DyorHQ's social sign-in with Privy's embedded wallet, which is its id: it has a social
+    /// identity, and its deletion signs in before anything is deleted. A Privy sign-in can't be made here (it needs Privy
+    /// itself), so this checks the predicate for such an account, the wallet a Privy sign-in signs with, and that the
+    /// deletion goes by the predicate.
+    func testDeletingAnAppleAccountRunsTheSocialStep() throws {
+        try assertPrivyAccountHasTheSocialStep(.apple)
+    }
+
+    /// A Google account: Privy's embedded wallet, as an Apple account's (`testDeletingAnAppleAccountRunsTheSocialStep`).
+    func testDeletingAGoogleAccountRunsTheSocialStep() throws {
+        try assertPrivyAccountHasTheSocialStep(.google)
+    }
+
+    /// An account signed in with an email code: Privy's embedded wallet, as an Apple account's.
+    func testDeletingAnEmailCodeAccountRunsTheSocialStep() throws {
+        try assertPrivyAccountHasTheSocialStep(.email)
+    }
+
+    /// A Privy passkey account: Privy's embedded wallet, as an Apple account's.
+    func testDeletingAPrivyPasskeyAccountRunsTheSocialStep() throws {
+        try assertPrivyAccountHasTheSocialStep(.passkey)
+    }
+
+    /// A DyorHQ passkey account signs DyorHQ's social sign-in with the wallet its passkey derives, so it has a social
+    /// identity. Its deletion goes through `deletePasskeyAccount`, whose server step signs in with the session the
+    /// deletion's passkey prompt opens, then deletes the public Stellar profile and the rows. It can't be run here: it
+    /// starts with a passkey prompt, and the Simulator's stand-in passkey never signs in to the social backend. So this
+    /// checks the predicate, the wallet a passkey account signs with, and the deletion's path for it.
+    func testDeletingADyorHQPasskeyAccountRunsTheSocialStep() throws {
+        let wallet = try XCTUnwrap(Address(data: Data((0..<20).map { _ in UInt8.random(in: 0...255) })))
+        for stellar in [nil, try newAddress()] {
+            XCTAssertTrue(AccountDeletion.hasSocialIdentity(Session.Account(address: wallet, method: .meraPasskey, label: "Passkey", stellar: stellar)))
+        }
+        let session = Self.stellarCode(try Self.source("DyorHQ/Wallet/Session.swift"))
+        let signIn = try Self.body(of: "func signInWithMera(create: Bool) async throws {", in: session)
+        XCTAssertTrue(signIn.contains("wallet = MeraWallet(address: address, session: mera)"), "the passkey's wallet signs")
+        XCTAssertTrue(signIn.contains("state = signedIn(address, .meraPasskey, tr(\"Passkey\"))"), "its id is that wallet")
+
+        let deletion = Self.stellarCode(try Self.source("DyorHQ/Profile/AccountDeletion.swift"))
+        let run = try Self.body(of: "static func run(session: Session, social: SocialSession, env: AppEnvironment) async throws {", in: deletion)
+        let routed = try XCTUnwrap(run.range(of: "if account.method == .meraPasskey {\n            try await deletePasskeyAccount(shown: account.address, session: session, social: social, env: env)\n            return\n        }"))
+        XCTAssertLessThan(routed.lowerBound, try XCTUnwrap(run.range(of: "let socialStep = hasSocialIdentity(account)")).lowerBound)
+        let rows = try Self.body(of: "private static func deletePasskeyServerRows(", in: deletion)
+        let signedIn = try XCTUnwrap(rows.range(of: "if !social.isSignedIn, let signer = session.backgroundWallet {\n            await social.signIn(address: address, wallet: signer)\n        }"))
+        let checked = try XCTUnwrap(rows.range(of: "guard social.isSignedIn, await social.client.signedInWallet?.lowercased() == wallet else {"))
+        let profile = try XCTUnwrap(rows.range(of: "try await deleteStellarProfile(StellarLiveSession.session(owner: address)"))
+        let deleted = try XCTUnwrap(rows.range(of: "try await deleteServerRows(wallet: wallet, social: social)"))
+        XCTAssertLessThan(signedIn.lowerBound, checked.lowerBound)
+        XCTAssertLessThan(checked.lowerBound, profile.lowerBound, "signed in before anything is deleted")
+        XCTAssertLessThan(profile.lowerBound, deleted.lowerBound, "the Stellar profile first")
+    }
+
+    // MARK: - Account deletion's helpers
+
+    /// An account made from `signer`'s Stellar key as Import a wallet makes it (`Session.importStellar`), set up on this
+    /// iPhone with its public profile on DyorHQ's Stellar service, then deleted: no social step, the Stellar profile
+    /// deleted, and this iPhone signed out with nothing kept for it.
+    private func assertStellarKeyAccountDeletion(_ signer: StellarSigner, file: StaticString = #filePath, line: UInt = #line) async throws {
+        try requireKeychain()
+        let (lite, social, _) = deletionServers()
+        let env = deletionEnvironment(social: social)
+        let imported = await env.session.importStellar(signer)
+        XCTAssertTrue(imported, "kept in the Keychain", file: file, line: line)
+        let account = try XCTUnwrap(env.session.account, file: file, line: line)
+        forgetAfterwards(account)
+        XCTAssertEqual(account.method, .imported, file: file, line: line)
+        XCTAssertEqual(account.stellar, signer.address, file: file, line: line)
+        XCTAssertTrue(StellarOnlyStore.isStellarOnly(account), "its id is made from its Stellar address", file: file, line: line)
+        XCTAssertNil(env.session.wallet, "no wallet that could sign the social sign-in", file: file, line: line)
+        XCTAssertFalse(AccountDeletion.hasSocialIdentity(account), file: file, line: line)
+        try await keepStellarSession(for: account, on: lite)
+
+        try await AccountDeletion.run(session: env.session, social: env.social, env: env)
+
+        XCTAssertEqual(social.requests, [], "the social step: no sign-in, and nothing deleted there", file: file, line: line)
+        XCTAssertNil(env.social.error, file: file, line: line)
+        XCTAssertTrue(lite.requests.contains("DELETE /v1/profile"), "the public Stellar profile, deleted", file: file, line: line)
+        assertErased(env, account: account, file: file, line: line)
+    }
+
+    /// A Privy account (`method`): its id is Privy's embedded wallet, the session's signer, so it has a social identity
+    /// with or without a Stellar address; and the deletion goes by that (`assertTheDeletionGoesByTheSocialIdentity`).
+    private func assertPrivyAccountHasTheSocialStep(_ method: Session.Method, file: StaticString = #filePath, line: UInt = #line) throws {
+        let wallet = try XCTUnwrap(Address(data: Data((0..<20).map { _ in UInt8.random(in: 0...255) })), file: file, line: line)
+        for stellar in [nil, try newAddress()] {
+            let account = Session.Account(address: wallet, method: method, label: nil, stellar: stellar)
+            XCTAssertTrue(AccountDeletion.hasSocialIdentity(account), "\(method), Stellar address: \(stellar ?? "none")", file: file, line: line)
+            XCTAssertFalse(StellarOnlyStore.isStellarOnly(account), file: file, line: line)
+        }
+        let session = Self.stellarCode(try Self.source("DyorHQ/Wallet/Session.swift"))
+        let adopt = try Self.body(of: "private func adopt(_ user: any PrivyUser) async throws {", in: session)
+        XCTAssertTrue(adopt.contains("wallet = PrivyWallet(address: address, provider: embedded.provider)"), "the embedded wallet signs", file: file, line: line)
+        XCTAssertTrue(adopt.contains("state = signedIn(address, method, label)"), "its id is that wallet", file: file, line: line)
+        let identity = try Self.body(of: "private func signInIdentity(of user: any PrivyUser) -> (Method, String?) {", in: session)
+        XCTAssertTrue(identity.contains("candidates.append((.\(method.rawValue),"), "a Privy sign-in with \(method)", file: file, line: line)
+        try assertTheDeletionGoesByTheSocialIdentity(file: file, line: line)
+    }
+
+    /// `AccountDeletion.run` signs in to DyorHQ's social backend, and deletes there, only for an account with a social
+    /// identity: the sign-in under the first `if socialStep`, the deletes under the second.
+    private func assertTheDeletionGoesByTheSocialIdentity(file: StaticString = #filePath, line: UInt = #line) throws {
+        let deletion = Self.stellarCode(try Self.source("DyorHQ/Profile/AccountDeletion.swift"))
+        let run = try Self.body(of: "static func run(session: Session, social: SocialSession, env: AppEnvironment) async throws {", in: deletion)
+        XCTAssertTrue(run.contains("let socialStep = hasSocialIdentity(account)"), file: file, line: line)
+        let parts = run.components(separatedBy: "if socialStep {")
+        XCTAssertEqual(parts.count, 3, "the sign-in, then the deletes there", file: file, line: line)
+        guard parts.count == 3 else { return }
+        XCTAssertFalse(parts[0].contains("social.signIn"), file: file, line: line)
+        XCTAssertTrue(parts[1].contains("if !social.isSignedIn { await social.signIn(session: session) }"), file: file, line: line)
+        XCTAssertTrue(parts[1].contains("privyToken = try await session.privyAccessToken(fresh: true)"), file: file, line: line)
+        for delete in ["notice = try await deleteEmailSignIn(social: social)", "try await deleteServerRows(wallet: wallet, social: social)",
+                       "invoke(function: \"delete-account\", bearer: privyToken)", "social.signOut()"] {
+            XCTAssertTrue(parts[2].contains(delete), delete, file: file, line: line)
+            XCTAssertFalse(parts[0].contains(delete) || parts[1].contains(delete), delete, file: file, line: line)
+        }
+    }
+
+    /// The social step as a deletion ran it: signed in with the account's wallet before anything was deleted, then, after
+    /// the public Stellar profile, the email sign-in at Privy (an Email & Password account's), the profile picture and the
+    /// rows deleted on that backend.
+    private func assertSocialStep(_ social: SocialServer, journal: RequestJournal, emailSignIn: Bool,
+                                  file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertEqual(social.requests.filter { $0 == "POST /functions/v1/wallet-auth" }.count, 2, "the sign-in: a nonce, then the signed message",
+                       file: file, line: line)
+        let deletes = (emailSignIn ? ["POST /functions/v1/delete-account"] : [])
+            + ["DELETE /storage/v1/object/avatars", "DELETE /rest/v1/email_accounts", "DELETE /rest/v1/profiles"]
+        if !emailSignIn {
+            XCTAssertFalse(social.requests.contains("POST /functions/v1/delete-account"), "no Privy account to delete", file: file, line: line)
+        }
+        let lines = journal.entries
+        let profile = try XCTUnwrap(lines.firstIndex(of: "lite DELETE /v1/profile"), "the public Stellar profile, deleted: \(lines)", file: file, line: line)
+        let signedIn = try XCTUnwrap(lines.lastIndex(of: "social POST /functions/v1/wallet-auth"), file: file, line: line)
+        XCTAssertLessThan(signedIn, profile, "signed in before anything is deleted", file: file, line: line)
+        for delete in deletes {
+            let at = try XCTUnwrap(lines.firstIndex(of: "social \(delete)"), "\(delete): \(lines)", file: file, line: line)
+            XCTAssertLessThan(profile, at, "\(delete): after the Stellar profile", file: file, line: line)
+        }
+    }
+
+    /// What every finished deletion leaves: this iPhone signed out, with nothing kept for the account (its saved session,
+    /// its keys, its Stellar session and notes) and nothing left to say, so the start screen shows (onboarding's Landing).
+    private func assertErased(_ env: AppEnvironment, account: Session.Account, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(env.session.state, .signedOut, file: file, line: line)
+        XCTAssertNil(env.session.deletionNotice, "nothing left to say: the start screen", file: file, line: line)
+        XCTAssertNil(env.session.passkeyDeletion, file: file, line: line)
+        XCTAssertNil(env.session.wallet, file: file, line: line)
+        XCTAssertNil(StellarOnlyStore.load(), "the saved session", file: file, line: line)
+        XCTAssertNil(WatchOnlyStore.load(), file: file, line: line)
+        XCTAssertNil(ImportedWalletStore.loadAccount(), "the Monad key", file: file, line: line)
+        XCTAssertNil(StellarLiveSession.session(owner: account.address), "the Stellar session, signed out", file: file, line: line)
+        XCTAssertNil(DyorHQLiteKeys.stellarAddress(for: account.address), "the notes", file: file, line: line)
+        if let stellar = account.stellar {
+            XCTAssertFalse(StellarKeychain.hasSeed(account: stellar, network: DyorHQLiteKeys.network), "the Stellar key", file: file, line: line)
+            XCTAssertFalse(UserDefaults.standard.bool(forKey: LiteSession.activatedKey(stellar)), file: file, line: line)
+        }
+    }
+
+    /// DyorHQ's Stellar service and its social backend for one deletion, each on a host of its own, with the journal of
+    /// every request to either in the order it came; stopped when the test ends.
+    private func deletionServers() -> (lite: IdentityServer, social: SocialServer, journal: RequestJournal) {
+        let journal = RequestJournal()
+        let lite = IdentityServer(journal: journal)
+        let social = SocialServer(journal: journal)
+        addTeardownBlock {
+            lite.stop()
+            social.stop()
+        }
+        return (lite, social, journal)
+    }
+
+    /// The app's objects as a launch makes them (`AppEnvironment`), with DyorHQ's social backend at `social` and neither
+    /// Privy nor passkeys in this build. Its chain is a local fork nothing answers, so what it keeps stays in memory. The
+    /// erase a deletion ends with wipes the app's preferences: those the app had when the test began come back when it
+    /// ends, so the tests after it find the app as it launched.
+    private func deletionEnvironment(social: SocialServer) -> AppEnvironment {
+        if let domain = Bundle.main.bundleIdentifier,
+           let kept = try? PropertyListSerialization.data(fromPropertyList: UserDefaults.standard.persistentDomain(forName: domain) ?? [:],
+                                                          format: .binary, options: 0) {
+            addTeardownBlock {
+                guard let preferences = try? PropertyListSerialization.propertyList(from: kept, format: nil) as? [String: Any] else { return }
+                UserDefaults.standard.setPersistentDomain(preferences, forName: domain)
+            }
+        }
+        let current = AppConfig.current
+        return AppEnvironment(config: AppConfig(privyAppID: "", privyClientID: "", rpcURLs: [URL(string: "http://127.0.0.1:9")!],
+                                                enableSocialLogins: false, enablePasskeys: false, perplBuilderID: current.perplBuilderID,
+                                                launchpad: current.launchpad, moments: current.moments, supabaseURL: social.url,
+                                                supabaseKey: "", walletExportURL: nil, auroraFeeRecipient: nil))
+    }
+
+    /// The account's Stellar session, kept as the app keeps it (`StellarLiveSession`): set up on this iPhone, its key the
+    /// one its sign-in kept in the Keychain, and signed in at launch on `lite`.
+    private func keepStellarSession(for account: Session.Account, on lite: IdentityServer) async throws {
+        let stellar = try XCTUnwrap(account.stellar)
+        UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(stellar))
+        XCTAssertTrue(StellarKeychain.hasSeed(account: stellar, network: DyorHQLiteKeys.network), "the sign-in kept its Stellar key")
+        let keys = GatedSeedKeyProvider(address: stellar, methodLabel: account.method.title, network: DyorHQLiteKeys.network,
+                                        ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let session = LiteSession(env: lite.env, stellarAddress: stellar, keys: keys)
+        await session.resumeAtLaunch()
+        XCTAssertNotNil(session.profiles, "set up on this iPhone: its profile is reached")
+        XCTAssertTrue(StellarSessions.isSetUp(account))
+        StellarLiveSession.hold(session, owner: account.address)
+    }
+
+    /// Whatever the account's sign-in kept on this iPhone, gone when the test ends, however it ends.
+    private func forgetAfterwards(_ account: Session.Account) {
+        let (address, stellar) = (account.address, account.stellar)
+        addTeardownBlock { @MainActor in
+            StellarLiveSession.hold(nil, owner: nil)
+            StellarOnlyStore.clear()
+            WatchOnlyStore.clear()
+            ImportedWalletStore.clear()
+            LocalWalletMeta.clear()
+            LiteKeyBootstrap.forget(evm: address)
+            guard let stellar else { return }
+            StellarKeychain.erase(account: stellar)
+            for key in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), ProfileStore.savedKey(stellar)] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+    }
+
+    /// Skips a test that keeps keys when this test host has no Keychain (built without signing).
+    private func requireKeychain() throws {
+        let probe = "StellarPublicProfileTests.\(UUID().uuidString)"
+        do {
+            try StellarKeychain.saveAccount(probe, owner: probe)
+            StellarKeychain.eraseAccount(owner: probe)
+        } catch let error as NSError where error.domain == NSOSStatusErrorDomain && error.code == Int(errSecMissingEntitlement) {
+            throw XCTSkip("This test host has no Keychain (built without signing): run it with a signed host.")
+        }
+    }
+
     // MARK: - The text
 
     /// Every new key of the StellarProfile table: its comment, and es, fr, ko and zh-Hans translations with the English's
@@ -1035,6 +1499,7 @@ final class StellarPublicProfileTests: XCTestCase {
                     "You don't see these accounts' handles or photos anywhere in DyorHQ. Unblock an account to see them again.",
                     "Profiles aren't available on DyorHQ right now, so these blocks can't change. Try again later.", "Profile, %@",
                     "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact %@.",
+                    "Your public Stellar profile couldn't be removed from this iPhone. Contact support at %@ to have it removed.",
                     "Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first."]
         let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: Self.ios.appendingPathComponent("Internal/Resources/StellarProfile.xcstrings"))) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
@@ -1058,6 +1523,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted.busy.localizedDescription,
                        "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.")
         XCTAssertEqual(liteTr(StellarBlockedAccountsView.title), "Blocked Accounts")
+        XCTAssertEqual(liteTr(AccountDeletion.stellarProfileNotRemoved), Self.profileNotRemoved)
     }
 
     // MARK: - Sources
@@ -1071,6 +1537,12 @@ final class StellarPublicProfileTests: XCTestCase {
 
     private static func source(_ path: String) throws -> String {
         try String(contentsOf: ios.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// The body of the declaration that starts with `declaration` in `text`, up to its closing brace at the type's
+    /// indentation.
+    private static func body(of declaration: String, in text: String) throws -> String {
+        try XCTUnwrap(text.components(separatedBy: declaration).dropFirst().last?.components(separatedBy: "\n    }\n").first, declaration)
     }
 
     /// `text` as the Stellar build compiles it: the `#else` part of each `#if STELLAR_LITE` block left out; any other
@@ -1143,7 +1615,11 @@ final class IdentityServer: @unchecked Sendable {
     private let lock = NSLock()
     private var state = State()
 
-    init() {
+    /// Where every request is noted too, as "lite METHOD /path", when the test shares one with its other servers.
+    private let journal: RequestJournal?
+
+    init(journal: RequestJournal? = nil) {
+        self.journal = journal
         IdentityStub.serve(host: host) { [self] request in answer(request) }
     }
 
@@ -1160,7 +1636,8 @@ final class IdentityServer: @unchecked Sendable {
     func stop() { IdentityStub.serve(host: host, nil) }
 
     private func answer(_ request: IdentityStub.Request) -> (status: Int, body: Data) {
-        lock.withLock {
+        journal?.add("lite \(request.method) \(request.path)")
+        return lock.withLock {
             state.seen.append("\(request.method) \(request.path)")
             return route(request)
         }
@@ -1274,6 +1751,75 @@ final class IdentityServer: @unchecked Sendable {
 
     private static func time(_ seconds: TimeInterval) -> String {
         ISO8601DateFormatter().string(from: Date().addingTimeInterval(seconds))
+    }
+}
+
+/// Every request to a test's servers, in the order they came, when they share it (`IdentityServer`, `SocialServer`):
+/// which of two services was asked first.
+final class RequestJournal: @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    func add(_ line: String) { lock.withLock { lines.append(line) } }
+
+    var entries: [String] { lock.withLock { lines } }
+}
+
+/// DyorHQ's social backend for one deletion test, on a host of its own under `.stellar-identity.test`: wallet-auth's
+/// sign-in (a nonce, then a session for the wallet that signed), the profile picture's folder (one picture in it), the
+/// rows' deletes and delete-account. Anything else (the profile row's upsert and read, the app session's row) is
+/// answered with nothing. Every request is kept, in order, and noted as "social METHOD /path" in the journal the test
+/// shares with its Stellar server.
+final class SocialServer: @unchecked Sendable {
+    let host = "social-\(UUID().uuidString.lowercased()).stellar-identity.test"
+    private let lock = NSLock()
+    private var seen: [String] = []
+    private var methods: [String?] = []
+    private let journal: RequestJournal?
+
+    init(journal: RequestJournal? = nil) {
+        self.journal = journal
+        IdentityStub.serve(host: host) { [self] request in answer(request) }
+    }
+
+    /// The backend's base URL (`AppConfig.supabaseURL`).
+    var url: URL { URL(string: "https://\(host)")! }
+
+    /// "METHOD /path" of every request, in order.
+    var requests: [String] { lock.withLock { seen } }
+
+    /// The `method` each delete-account call named, in order: "email-password" for an Email & Password account's email
+    /// sign-in, nil for a Privy account.
+    var deleteAccountMethods: [String?] { lock.withLock { methods } }
+
+    func stop() { IdentityStub.serve(host: host, nil) }
+
+    private func answer(_ request: IdentityStub.Request) -> (status: Int, body: Data) {
+        let line = "\(request.method) \(request.path)"
+        journal?.add("social \(line)")
+        lock.withLock { seen.append(line) }
+        switch (request.method, request.path) {
+        case ("POST", "/functions/v1/wallet-auth"):
+            let body = request.json
+            if body["action"] as? String == "nonce" { return (200, Self.json(["nonce": String(repeating: "5a", count: 32)])) }
+            let wallet = (body["address"] as? String ?? "").lowercased()
+            return (200, Self.json(["access_token": "social-session", "expires_in": 3600, "wallet": wallet]))
+        case ("POST", "/storage/v1/object/list/avatars"):
+            return (200, (try? JSONSerialization.data(withJSONObject: [["id": "avatar", "name": "avatar.jpg"]])) ?? Data())
+        case ("DELETE", "/storage/v1/object/avatars"):
+            return (200, Data("[]".utf8))
+        case ("DELETE", "/rest/v1/email_accounts"), ("DELETE", "/rest/v1/profiles"):
+            return (204, Data())
+        case ("POST", "/functions/v1/delete-account"):
+            lock.withLock { methods.append(request.json["method"] as? String) }
+            return (200, Data("{}".utf8))
+        default:
+            return (200, Data("[]".utf8))
+        }
+    }
+
+    private static func json(_ object: [String: Any]) -> Data {
+        (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
     }
 }
 

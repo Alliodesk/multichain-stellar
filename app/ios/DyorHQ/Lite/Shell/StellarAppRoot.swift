@@ -50,11 +50,15 @@ struct StellarAppRoot: View {
                 // A passkey account just deleted: what's left to do about the passkey, then onboarding (RootView's rule).
                 // The deletion screens keep the system's grouped background: they draw their List inside a
                 // NavigationStack of their own, through which the canvas never shows (hiding the List's background
-                // would only leave its rows on a plain white or black page).
+                // would only leave its rows on a plain white or black page). What else the deletion left (a public
+                // Stellar profile that couldn't be deleted) shows on it, and closes with it.
                 if let done = session.passkeyDeletion {
-                    AccountDeletedView(done: done) { session.passkeyDeletion = nil }
-                        .transition(.opacity)
-                        .zIndex(Self.screenLayer)
+                    AccountDeletedView(done: done, notice: session.deletionNotice) {
+                        session.passkeyDeletion = nil
+                        session.deletionNotice = nil
+                    }
+                    .transition(.opacity)
+                    .zIndex(Self.screenLayer)
                 }
             case .deletionNotice:
                 if let notice = session.deletionNotice {

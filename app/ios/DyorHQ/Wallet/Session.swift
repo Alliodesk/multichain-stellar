@@ -85,7 +85,9 @@ final class Session {
     /// sheet, which goes with the signed-in screens. Memory only.
     var passkeyDeletion: Mera.AccountDeletion.Done?
     /// What a deletion that finished on this device left to do (a Privy account that couldn't be deleted,
-    /// `AccountDeletion.run`), shown by RootView in place of onboarding until closed. Memory only.
+    /// `AccountDeletion.run`; on Stellar, a public Stellar profile that couldn't be, for any account), shown by RootView
+    /// in place of onboarding until closed, or on a passkey account's "Account deleted." screen (`passkeyDeletion`), which
+    /// clears it when closed. Memory only.
     var deletionNotice: String?
     /// App Lock's setting in memory, set as a new install has it once this device's data is erased (`eraseLocalData`).
     @ObservationIgnored weak var settings: AppSettings?

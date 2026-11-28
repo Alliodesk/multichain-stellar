@@ -146,7 +146,8 @@ final class StellarBlockedAccountsModel {
     private(set) var notice: String?
 
     /// Unblocks `address` (`ProfileStore.unblock`): its row goes at once and comes back if the server refuses. A
-    /// passkey prompt closed changes nothing and says nothing.
+    /// sign-in prompt closed (the passkey sheet, or the Stellar sign-in's own prompt: `AccountDeletion.isCancellation`)
+    /// changes nothing and says nothing.
     func unblock(_ address: String, _ profiles: ProfileStore?) async {
         guard let profiles, profiles.isAvailable, !unblocking.contains(address) else { return }
         unblocking.insert(address)
@@ -157,8 +158,8 @@ final class StellarBlockedAccountsModel {
         do {
             try await profiles.unblock(address)
             notice = liteTr(StellarModeration.unblock.done)
-        } catch where isUserCancellation(error) {
-            // The passkey prompt was closed: the account stays blocked.
+        } catch where AccountDeletion.isCancellation(error) {
+            // A sign-in prompt was closed: the account stays blocked, and its row stays.
         } catch {
             self.error = LiteErrorText.describe(error, moderating: .unblock)
         }

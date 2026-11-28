@@ -130,8 +130,8 @@ private struct StellarModerationHost: ViewModifier {
                 do {
                     if action == .block { try await profiles.block(account.checksummed) } else { try await profiles.unblock(account.checksummed) }
                     notice = liteTr(action.done)
-                } catch where isUserCancellation(error) {
-                    // The passkey prompt was closed: nothing changed.
+                } catch where AccountDeletion.isCancellation(error) {
+                    // A sign-in prompt was closed (the passkey sheet, or the Stellar sign-in's own): nothing changed.
                 } catch {
                     notice = LiteErrorText.describe(error, moderating: action == .block ? .block : .unblock)
                 }

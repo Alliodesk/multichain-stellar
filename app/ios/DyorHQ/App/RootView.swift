@@ -21,9 +21,13 @@ struct RootView: View {
                 ProgressView()
                     .controlSize(.large)
             case .signedOut:
-                // A passkey account just deleted: what's left to do about the passkey, then onboarding.
+                // A passkey account just deleted: what's left to do about the passkey (and anything else the deletion
+                // left, closed with it), then onboarding.
                 if let done = session.passkeyDeletion {
-                    AccountDeletedView(done: done) { session.passkeyDeletion = nil }
+                    AccountDeletedView(done: done, notice: session.deletionNotice) {
+                        session.passkeyDeletion = nil
+                        session.deletionNotice = nil
+                    }
                 } else if let notice = session.deletionNotice {
                     DeletionNoticeView(message: notice) { session.deletionNotice = nil }
                 } else if let required = env.updateGate.required {

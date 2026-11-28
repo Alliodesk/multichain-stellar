@@ -2338,6 +2338,35 @@
         }
       }
     },
+    "Your public Stellar profile couldn't be removed from this iPhone. Contact support at %@ to have it removed." : {
+      "comment" : "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. Stellar is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo eliminar tu perfil público de Stellar desde este iPhone. Contacta con el soporte en %@ para que lo eliminen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre profil Stellar public n'a pas pu être supprimé depuis cet iPhone. Contactez l'assistance à l'adresse %@ pour le faire supprimer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에서 공개 Stellar 프로필을 삭제하지 못했어요. 삭제하려면 지원팀(%@)에 문의하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从此 iPhone 删除你的公开 Stellar 个人资料。请联系支持团队 %@ 将其删除。"
+          }
+        }
+      }
+    },
     "Your public Stellar profile: its handle and photo, and the reports and blocks you made" : {
       "comment" : "Delete Account on Stellar, under What is deleted: the account's public profile on DyorHQ's Stellar service (its @handle and photo), with the reports it sent and the accounts it blocked. Stellar is never translated",
       "localizations" : {

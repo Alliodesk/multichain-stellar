@@ -37,7 +37,11 @@ enum AccountDeletion {
     /// is safe. Once it is deleted, this device signs out whatever happens next, so no later launch can recreate the
     /// profile (security audit 2026-09-26, RI-8); a Privy account that couldn't be deleted is reported afterwards
     /// (`Session.deletionNotice`). A passkey account goes through `deletePasskeyAccount`, which also removes the passkey.
-    /// On Stellar the first thing deleted, for either, is the account's public Stellar profile (`deleteStellarProfile`).
+    /// On Stellar the first thing deleted, for either, is the account's public Stellar profile (`deleteStellarProfile`);
+    /// one DyorHQ's Stellar service refused for good to delete is reported afterwards too (`stellarProfileNotice`).
+    /// The server data, and the sign-in that authorizes its deletion, are only for an account with a social identity
+    /// (`hasSocialIdentity`). An account made from a Stellar key has none and is asked for no signature: its public
+    /// Stellar profile goes first all the same, then this device.
     @MainActor
     static func run(session: Session, social: SocialSession, env: AppEnvironment) async throws {
         guard let account = session.account else { return }
@@ -47,35 +51,51 @@ enum AccountDeletion {
         }
         let wallet = account.address.checksummed.lowercased()
         var notice: String?
+        // Reported after `notice`: on Stellar, the account's public Stellar profile when it couldn't be deleted.
+        var stellarNote: String?
 
         if account.canSign {
-            // Profile work still running — a stored token's restore, a sign-in's follow-up — is waited out before and
-            // after the sign-in, so a late upsert can't recreate a row deleted below (RS-8).
-            await social.settle()
-            if !social.isSignedIn { await social.signIn(session: session) }
-            guard social.isSignedIn else { throw Failure.backendSignInNeeded(social.error ?? tr("the signature was cancelled")) }
-            await social.settle()
-            // A Privy login's token, fetched fresh before anything is deleted: delete-account takes only one issued in
-            // the last 15 minutes, and a failure here leaves everything as it was.
-            let privyToken = try await session.privyAccessToken(fresh: true)
-            #if STELLAR_LITE
-            // The account's public Stellar profile first: a transient failure stops here with nothing deleted.
-            try await deleteStellarProfile(StellarLiveSession.session(owner: account.address), account: account,
-                                           setUpHere: StellarSessions.isSetUp(account))
-            #endif
-            if account.method == .emailPassword { notice = try await deleteEmailSignIn(social: social) }
-            try await deleteServerRows(wallet: wallet, social: social)
-            if let privyToken {
-                do {
-                    _ = try await social.client.invoke(function: "delete-account", bearer: privyToken)
-                } catch SupabaseError.http(let code, let body) where code == 500 && body.contains("PRIVY_APP_SECRET") { // not localized: the server's words
-                    notice = Failure.privyNotConfigured.localizedDescription
-                } catch {
-                    let method = account.method.title
-                    notice = tr("Your DyorHQ data was deleted and this iPhone is signed out, but your \(method) sign-in account at Privy wasn't deleted (\(describe(error))). To finish, sign in with \(method) again and delete the account once more, or contact \(SupportLinks.supportEmail).")
-                }
+            // The social step: the sign-in to DyorHQ's social backend before anything is deleted, then the account's rows
+            // there, its profile picture and its Privy account. Only for an account with a social identity
+            // (`hasSocialIdentity`). An account made from a Stellar key (a Stellar recovery phrase or an S… secret key)
+            // has no wallet that could sign that sign-in, and nothing of theirs is there: no sign-in is asked for and
+            // nothing is deleted there. Its public Stellar profile, this iPhone's keys, its saved session and its notes
+            // go all the same.
+            let socialStep = hasSocialIdentity(account)
+            var privyToken: String?
+            if socialStep {
+                // Profile work still running — a stored token's restore, a sign-in's follow-up — is waited out before and
+                // after the sign-in, so a late upsert can't recreate a row deleted below (RS-8).
+                await social.settle()
+                if !social.isSignedIn { await social.signIn(session: session) }
+                guard social.isSignedIn else { throw Failure.backendSignInNeeded(social.error ?? tr("the signature was cancelled")) }
+                await social.settle()
+                // A Privy login's token, fetched fresh before anything is deleted: delete-account takes only one issued in
+                // the last 15 minutes, and a failure here leaves everything as it was.
+                privyToken = try await session.privyAccessToken(fresh: true)
             }
-            social.signOut()
+            #if STELLAR_LITE
+            // The account's public Stellar profile first: a transient failure stops here with nothing deleted. A refusal
+            // for good lets the deletion go on, and the screen it ends on says the profile stays.
+            let stellarProfile = try await deleteStellarProfile(StellarLiveSession.session(owner: account.address), account: account,
+                                                                setUpHere: StellarSessions.isSetUp(account))
+            stellarNote = stellarProfileNotice(stellarProfile)
+            #endif
+            if socialStep {
+                if account.method == .emailPassword { notice = try await deleteEmailSignIn(social: social) }
+                try await deleteServerRows(wallet: wallet, social: social)
+                if let privyToken {
+                    do {
+                        _ = try await social.client.invoke(function: "delete-account", bearer: privyToken)
+                    } catch SupabaseError.http(let code, let body) where code == 500 && body.contains("PRIVY_APP_SECRET") { // not localized: the server's words
+                        notice = Failure.privyNotConfigured.localizedDescription
+                    } catch {
+                        let method = account.method.title
+                        notice = tr("Your DyorHQ data was deleted and this iPhone is signed out, but your \(method) sign-in account at Privy wasn't deleted (\(describe(error))). To finish, sign in with \(method) again and delete the account once more, or contact \(SupportLinks.supportEmail).")
+                    }
+                }
+                social.signOut()
+            }
         }
 
         env.perplTrading.forget(address: account.address)
@@ -90,7 +110,38 @@ enum AccountDeletion {
         await env.walletHistory.forget(wallet: account.address)
         await env.serverHistory?.forget(wallet: account.address)
         await session.eraseLocalData()
-        session.deletionNotice = notice
+        session.deletionNotice = deletionNotice(notice, stellarNote)
+    }
+
+    /// What the screen a deletion ends on says (`Session.deletionNotice`, `DeletionNoticeView`): each thing left to do,
+    /// in order, as a paragraph of its own; nil when nothing is.
+    static func deletionNotice(_ parts: String?...) -> String? {
+        let left = parts.compactMap { $0 }
+        return left.isEmpty ? nil : left.joined(separator: "\n\n")
+    }
+
+    /// Whether `account` has a social identity: data on DyorHQ's social backend (the profile row and everything filed
+    /// under it, its posts, follows, alerts and device tokens, and its profile picture), which the deletion signs in to
+    /// delete (`run`'s social step). That backend files everything under an EVM wallet, and only once that wallet has
+    /// signed its sign-in (`SocialSession`), so an account has data there only when its id is an EVM wallet it signs for
+    /// (`Session.wallet`):
+    /// - Apple, Google, email code and Privy passkey: Privy's embedded wallet (`Session.adopt`);
+    /// - Email & Password: the wallet derived from the email and password, its key kept on this iPhone;
+    /// - a wallet imported on Monad from its recovery phrase or private key (`ImportWalletView`): its key, kept on this
+    ///   iPhone;
+    /// - a DyorHQ passkey: the wallet the passkey derives (its deletion is `deletePasskeyAccount`, where the session the
+    ///   deletion's passkey prompt opens signs that sign-in).
+    ///
+    /// None for a watched address, which signs nothing (its deletion only forgets it on this iPhone), nor for an account
+    /// made from a Stellar key, a Stellar recovery phrase or an S… secret key (`StellarOnlyStore.isStellarOnly`): its id
+    /// is made from its Stellar address and is no wallet anyone holds a key for, so no sign-in to that backend was ever
+    /// signed for it, and nothing of theirs is there.
+    static func hasSocialIdentity(_ account: Session.Account) -> Bool {
+        guard account.canSign else { return false }
+        #if STELLAR_LITE
+        if StellarOnlyStore.isStellarOnly(account) { return false }
+        #endif
+        return true
     }
 
     /// An Email & Password account's email sign-in at Privy (SB-7): its sign-up verified the email with a Privy one-time
@@ -164,9 +215,12 @@ enum AccountDeletion {
     /// 3. The signal to the passkey provider, for `Mera.relyingParty` and that credential ID.
     /// 4. This device, erased.
     ///
-    /// Then the "Account deleted." screen, which RootView shows once the account is signed out (`Session.passkeyDeletion`).
+    /// Then the "Account deleted." screen, which RootView shows once the account is signed out
+    /// (`Session.passkeyDeletion`), with what the server step left to do (`Session.deletionNotice`): on Stellar, a public
+    /// Stellar profile DyorHQ's Stellar service refused for good to delete (`stellarProfileNotice`).
     @MainActor
     static func deletePasskeyAccount(shown address: Address, session: Session, social: SocialSession, env: AppEnvironment) async throws {
+        var stellarNote: String?
         let outcome = try await Mera.AccountDeletion.run(
             account: address,
             confirm: {
@@ -174,10 +228,11 @@ enum AccountDeletion {
                 return Mera.AccountDeletion.Confirmation(credentialID: approval.credentialID, address: approval.address)
             },
             deleteServerData: {
-                try await deletePasskeyServerRows(address: address, session: session, social: social)
+                stellarNote = try await deletePasskeyServerRows(address: address, session: session, social: social)
             },
             signal: session.mera.signal,
             eraseLocalData: { await eraseThisDevice(address: address, session: session, social: social, env: env) })
+        session.deletionNotice = stellarNote
         session.passkeyDeletion = Mera.AccountDeletion.Done(outcome: outcome)
     }
 
@@ -203,15 +258,16 @@ enum AccountDeletion {
     /// The server half for a passkey account. The backend sign-in, when one is needed, is signed prompt-free by the
     /// session the deletion's ceremony just opened (`Session.backgroundWallet`): never a second prompt. Profile work
     /// still running (a new account's background follow-up, a restore) is waited out first, so it can't recreate the
-    /// profile row after it is deleted.
+    /// profile row after it is deleted. Returns what the deletion's last screen says besides: on Stellar, that the
+    /// account's public Stellar profile stays (`stellarProfileNotice`); nil when nothing is left.
     @MainActor
-    private static func deletePasskeyServerRows(address: Address, session: Session, social: SocialSession) async throws {
+    private static func deletePasskeyServerRows(address: Address, session: Session, social: SocialSession) async throws -> String? {
         let wallet = address.checksummed.lowercased()
         await social.settle()
         #if DEBUG && targetEnvironment(simulator)
         // Simulator test mode: a stub account never signs in to the backend (`SocialSession.startSignIn`), so it has no
         // rows there to delete. Skipped quietly, and the deletion goes on to the signal and the erase.
-        if session.mera.isStub, !social.isSignedIn { return }
+        if session.mera.isStub, !social.isSignedIn { return nil }
         #endif
         if !social.isSignedIn, let signer = session.backgroundWallet {
             await social.signIn(address: address, wallet: signer)
@@ -220,12 +276,16 @@ enum AccountDeletion {
             throw Failure.backendSignInNeeded(social.error ?? tr("the passkey session ended before it could sign"))
         }
         await social.settle()
+        var stellarNote: String?
         #if STELLAR_LITE
-        // The account's public Stellar profile first: a transient failure stops here with nothing deleted.
-        try await deleteStellarProfile(StellarLiveSession.session(owner: address), account: session.account,
-                                       setUpHere: session.account.map { StellarSessions.isSetUp($0) } ?? false)
+        // The account's public Stellar profile first: a transient failure stops here with nothing deleted. A refusal for
+        // good lets the deletion go on, and the screen it ends on says the profile stays.
+        let stellarProfile = try await deleteStellarProfile(StellarLiveSession.session(owner: address), account: session.account,
+                                                            setUpHere: session.account.map { StellarSessions.isSetUp($0) } ?? false)
+        stellarNote = stellarProfileNotice(stellarProfile)
         #endif
         try await deleteServerRows(wallet: wallet, social: social)
+        return stellarNote
     }
 
     /// The wallet's server data, in this order, for every account type. The profile row goes last, so once it is gone
@@ -279,30 +339,64 @@ extension AccountDeletion {
     ///
     /// - Skipped, asking nothing: a watched address, whose profile is its owner's and never this account's, and an
     ///   account with no Stellar address on this iPhone, which never used Stellar here.
-    /// - Skipped too, and the deletion goes on, when this iPhone can't reach the profile: no Stellar session kept for the
-    ///   account, a key that can't sign here, an account not set up on this iPhone (`setUpHere`; the store through which
-    ///   the profile is reached is made only there), or no store even after signing in. A session with no store (signed
-    ///   out of Stellar on this iPhone) signs in again first, which makes it.
-    /// - A definitive answer lets the deletion go on, since asking again would get the same one: the session refused
-    ///   (401, `notSignedIn`), access to Stellar turned off for the account (403 `access_revoked`, or any other 403), a
-    ///   server without profiles or a profile already gone (any 404), or any other refusal (4xx). There is nothing more
-    ///   to do from this iPhone.
+    /// - Skipped too, and the deletion goes on, when this iPhone can't reach the profile, which Delete Account says
+    ///   beforehand (`StellarProfileLine.unreachable`): no Stellar session kept for the account, a key that can't sign
+    ///   here, or an account not set up on this iPhone (`setUpHere`; the store through which the profile is reached is
+    ///   made only there). A session with no store (signed out of Stellar on this iPhone) signs in again first, which
+    ///   makes it; no store even after that leaves the profile as it is (`.notRemoved`).
+    /// - A definitive answer lets the deletion go on, since asking again would get the same one, and there is nothing
+    ///   more to do from this iPhone: a server without profiles (`.removed`, as `ProfileStore.deleteProfile` counts it
+    ///   done) or a profile already gone (any other 404, `.notThere`); and, leaving the profile as it is (`.notRemoved`,
+    ///   which the screen the deletion ends on says: `stellarProfileNotice`), the session refused (401, `notSignedIn`),
+    ///   access to Stellar turned off for the account (403 `access_revoked`, or any other 403), or any other refusal
+    ///   (4xx).
     /// - Only a transient failure stops the deletion, with nothing deleted and words that end in trying again
     ///   (`StellarProfileNotDeleted`): no connection or a request that timed out, a server error (5xx), or too many
     ///   requests (429), from DyorHQ's Stellar service or from Privy, which a Privy account's silent sign-in goes
     ///   through (`transientStop`).
     /// - A passkey prompt closed (or the sign-in it was for ended) stops the deletion as itself, and the form stays as
     ///   it was.
+    @discardableResult
     @MainActor
-    static func deleteStellarProfile(_ lite: LiteSession?, account: Session.Account?, setUpHere: Bool) async throws {
-        guard let lite, stellarProfileLine(account: account, lite: lite, setUpHere: setUpHere) == .deleted else { return }
+    static func deleteStellarProfile(_ lite: LiteSession?, account: Session.Account?, setUpHere: Bool) async throws -> StellarProfileDeletion {
+        guard let lite, stellarProfileLine(account: account, lite: lite, setUpHere: setUpHere) == .deleted else { return .skipped }
         do {
             if lite.profiles == nil { try await lite.signIn() }
-            guard let profiles = lite.profiles else { return }
+            guard let profiles = lite.profiles else { return .notRemoved }
             try await profiles.deleteProfile()
+            return .removed
         } catch {
             if let stop = stellarProfileStop(error) { throw stop }
+            if case LiteAPIError.server(404, _, _, _) = error { return .notThere }
+            return .notRemoved
         }
+    }
+
+    /// What became of the account's public Stellar profile when the account was deleted (`deleteStellarProfile`).
+    enum StellarProfileDeletion: Equatable {
+        /// Not asked for: a watched address or an account that never used Stellar here (no profile of its own here),
+        /// or a profile this iPhone can't reach, which Delete Account says beforehand (`StellarProfileLine.unreachable`).
+        case skipped
+        /// Deleted (or a server without profiles, which has nothing to delete).
+        case removed
+        /// DyorHQ's Stellar service had no profile to delete (404).
+        case notThere
+        /// Left as it is, and the deletion went on: DyorHQ's Stellar service refused for good (401, any 403, any other
+        /// 4xx), or something a wait can't fix stood in the way (no store even after signing in, a key that can't sign
+        /// here). Only DyorHQ support can remove it now.
+        case notRemoved
+    }
+
+    /// What the screen a deletion ends on says of the account's public Stellar profile, from `deleteStellarProfile`'s
+    /// answer: that it stays, and who can remove it, when it couldn't be deleted (`.notRemoved`); nil when it was
+    /// deleted, there was none to delete, or it wasn't asked for.
+    static func stellarProfileNotice(_ deletion: StellarProfileDeletion) -> String? {
+        deletion == .notRemoved ? liteTr(stellarProfileNotRemoved) : nil
+    }
+
+    /// The words for a public Stellar profile the deletion couldn't delete (`stellarProfileNotice`).
+    static var stellarProfileNotRemoved: LocalizedStringResource {
+        LocalizedStringResource("Your public Stellar profile couldn't be removed from this iPhone. Contact support at \(SupportLinks.supportEmail) to have it removed.", table: "StellarProfile", comment: "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. Stellar is never translated")
     }
 
     /// What Delete Account says of the account's public Stellar profile (`stellarProfileLine`).
@@ -609,7 +703,8 @@ struct DeleteAccountView: View {
 }
 
 /// Shown in place of onboarding (RootView) after a deletion that finished on this device but left something to do
-/// (`Session.deletionNotice`, RI-8): the Privy account that couldn't be deleted, and how to finish.
+/// (`Session.deletionNotice`, RI-8): the Privy account that couldn't be deleted, and how to finish; on Stellar, the
+/// public Stellar profile that couldn't be, and who can remove it (`AccountDeletion.stellarProfileNotice`).
 struct DeletionNoticeView: View {
     let message: String
     let onClose: () -> Void
@@ -650,9 +745,13 @@ struct DeletionNoticeView: View {
 
 /// The screen a passkey account's deletion ends on (MERA-PLAN §8), in place of onboarding (RootView) until closed:
 /// the account is gone, and what may be left of the passkey. Apple doesn't confirm what the provider did with the
-/// signal, so the manual steps are always there; on iOS 18, which has no signal, they are the one step left.
+/// signal, so the manual steps are always there; on iOS 18, which has no signal, they are the one step left. What the
+/// server step left to do besides (`Session.deletionNotice`: on Stellar, a public Stellar profile that couldn't be
+/// deleted) shows under the title, and closing the screen clears it with the rest.
 struct AccountDeletedView: View {
     let done: Mera.AccountDeletion.Done
+    /// What else is left to do, in the app's language (`Session.deletionNotice`); nil when nothing is.
+    var notice: String? = nil
     let onClose: () -> Void
 
     var body: some View {
@@ -674,6 +773,18 @@ struct AccountDeletedView: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
+                }
+
+                if let notice {
+                    Section {
+                        Label {
+                            Paragraph(verbatim: notice)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
+                        }
+                        .font(.subheadline)
+                        .modifier(ParagraphLabel())
+                    }
                 }
 
                 Section {
