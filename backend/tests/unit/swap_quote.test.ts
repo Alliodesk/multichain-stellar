@@ -14,7 +14,7 @@ import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.t
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { quote, buildSwap, swapSteps, starterFallbackStep, swapIntent, impactSeen, isBuy, priceImpact, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
+const { quote, buildSwap, swapSteps, starterFallbackStep, swapIntent, impactSeen, isBuy, priceImpact, references, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
   await import("../../supabase/functions/_shared/swap.ts");
 const { resolveAsset } = await import("../../supabase/functions/_shared/assets.ts");
 const { forgetReferencePrices } = await import("../../supabase/functions/_shared/refprices.ts");
@@ -1179,6 +1179,23 @@ Deno.test("a Stellar DEX path through another asset is read from its two smalles
     Object.assign(rates, before);
     sdexViaEurc = null;
   }
+});
+
+Deno.test("a Stellar DEX path through another asset without a usable thousandth is unknown, never read low", () => {
+  // XLM -> M -> B, hop 2 a book: 0.5% of the amount at 1.00, then 0.80 without end. 1,000 XLM brings 801: 19.9% under
+  // the top. Through the hundredth and the tenth alone the fit reads about 12% and would let the buy through.
+  const A = 1_000n * ONE;
+  const along = (x: bigint) => (x <= A / 200n ? x : A / 200n + ((x - A / 200n) * 8n) / 10n);
+  const route = { venue: "sdex" as const, amountOut: along(A).toString(), path: ["native", "M:G", "B:G"] } as never;
+  const read = (own: (bigint | null)[]) => {
+    const spot = references(A, [{ route, own, book: null } as never]).get(route) ?? null;
+    return spot ? priceImpact(along(A), A, spot) : null;
+  };
+  for (const own of [[null, along(A / 100n), along(A / 10n)], [0n, along(A / 100n), along(A / 10n)], [99n, along(A / 100n), along(A / 10n)]]) {
+    assertEquals(read(own), null, `own ${own.map(String)}: unknown`);
+  }
+  const known = read([along(A / 1000n), along(A / 100n), along(A / 10n)])!;
+  assertEquals(known > IMPACT_BLOCK_BPS, true, `with its thousandth it reads ${known} and is blocked`);
 });
 
 Deno.test("a direct pair's book and pool that keep their requests open leave its impact unknown after one wait", async () => {

@@ -366,6 +366,9 @@ export function references(amountIn: bigint, answers: Answer[]): Map<Route, Spot
     if (direct) return [a.route, a.book ?? null];
     const points = a.own.flatMap((out, k) => (out !== null && out > 0n ? [{ size: smalls[k], out }] : []));
     const pool = a.route.venue !== "sdex";
+    // A Stellar DEX path through another asset crosses order books: once its hundredth and tenth are both past a book's
+    // top, a fit through them lands under that top and reads low. Without a usable thousandth, unknown.
+    if (!pool && !points.some((p) => p.size === smalls[0] && p.out >= PROBE_MIN_UNITS)) return [a.route, null];
     return [a.route, spotOf(points, pool ? { size: amountIn, out: BigInt(a.route.amountOut) } : null, smalls[0])];
   }));
 }
