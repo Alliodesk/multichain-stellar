@@ -235,7 +235,9 @@ public struct StellarLaunchStatusV2: Codable, Equatable, Sendable {
         public let rate: String
     }
 
-    /// What a plan may do now; the time-gated ones open at the times above.
+    /// What a plan may do now; the time-gated ones open at the times above. `addLiquidity`: anyone may add to the
+    /// launch's own pool, once it graduated to Soroswap (docs/DESIGN-launch-liquidity.md §4.2); false from a server that
+    /// doesn't say.
     public struct Actions: Codable, Equatable, Sendable {
         public let buy: Bool
         public let sell: Bool
@@ -244,6 +246,19 @@ public struct StellarLaunchStatusV2: Codable, Equatable, Sendable {
         public let markStuck: Bool
         public let rescue: Bool
         public let refund: Bool
+        public let addLiquidity: Bool
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            buy = try c.decode(Bool.self, forKey: .buy)
+            sell = try c.decode(Bool.self, forKey: .sell)
+            graduate = try c.decode(Bool.self, forKey: .graduate)
+            graduateFallback = try c.decode(Bool.self, forKey: .graduateFallback)
+            markStuck = try c.decode(Bool.self, forKey: .markStuck)
+            rescue = try c.decode(Bool.self, forKey: .rescue)
+            refund = try c.decode(Bool.self, forKey: .refund)
+            addLiquidity = try c.decodeIfPresent(Bool.self, forKey: .addLiquidity) ?? false
+        }
     }
 
     public let token: String

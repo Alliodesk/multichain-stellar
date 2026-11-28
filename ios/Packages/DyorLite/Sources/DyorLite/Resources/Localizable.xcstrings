@@ -404,6 +404,93 @@
         }
       }
     },
+    "Add %@/%@ liquidity" : {
+      "comment" : "A review step adding to a launch's pool: %1$@ is the coin's ticker, %2$@ its quote asset (XLM, USDC). Tickers are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir liquidez a %1$@/%2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter de la liquidité à %1$@/%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@/%2$@ 유동성 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为 %1$@/%2$@ 添加流动性"
+          }
+        }
+      }
+    },
+    "Add liquidity" : {
+      "comment" : "[tight] The step and review title for adding to a graduated launch's Soroswap pool.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter de la liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加流动性"
+          }
+        }
+      }
+    },
+    "Added %@/%@ liquidity" : {
+      "comment" : "An Activity row: liquidity added to a launch's pool. %1$@ is the coin's ticker, %2$@ its quote asset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez añadida a %1$@/%2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité ajoutée à %1$@/%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@/%2$@ 유동성 추가함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已为 %1$@/%2$@ 添加流动性"
+          }
+        }
+      }
+    },
     "APY" : {
       "comment" : "[tight] Annual percentage yield: the label under a lending rate on Earn.",
       "localizations" : {
@@ -2840,6 +2927,64 @@
         }
       }
     },
+    "Liquidity added" : {
+      "comment" : "A notification's title once an add to a launch's pool settled.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez añadida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité ajoutée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성이 추가됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加流动性"
+          }
+        }
+      }
+    },
+    "Liquidity removed" : {
+      "comment" : "A notification's title once a removal from a launch's pool settled.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez retirada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité retirée"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성이 제거됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除流动性"
+          }
+        }
+      }
+    },
     "Loading…" : {
       "comment" : "VoiceOver label of a figure not read yet.",
       "localizations" : {
@@ -4779,6 +4924,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刷新"
+          }
+        }
+      }
+    },
+    "Remove %@/%@ liquidity" : {
+      "comment" : "A review step taking liquidity out of a launch's pool: %1$@ is the coin's ticker, %2$@ its quote asset (XLM, USDC).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar liquidez de %1$@/%2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer la liquidité de %1$@/%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@/%2$@ 유동성 제거"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 %1$@/%2$@ 流动性"
+          }
+        }
+      }
+    },
+    "Remove liquidity" : {
+      "comment" : "[tight] The step and review title for taking the user's own liquidity out of a launch's Soroswap pool.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirar liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer la liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 제거"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除流动性"
+          }
+        }
+      }
+    },
+    "Removed %@/%@ liquidity" : {
+      "comment" : "An Activity row: liquidity taken out of a launch's pool. %1$@ is the coin's ticker, %2$@ its quote asset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez retirada de %1$@/%2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité retirée de %1$@/%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@/%2$@ 유동성 제거함"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除 %1$@/%2$@ 流动性"
           }
         }
       }
