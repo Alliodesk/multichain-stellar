@@ -17,11 +17,16 @@
 // - The photo is one of the user's own uploads (media.ts ownUpload: `uploads/<user>/<uuid>.<ext>` on our storage), a
 //   JPEG, PNG or WebP (no GIF, so no moving pictures), and is stored only once its check against its ticket answers ok
 //   (media.ts checkUpload): 400 bad_image with detail.state otherwise. The same photo again is no check at all, since a
-//   verified ticket is deleted a week after it settled and would then read as "legacy". A photo replaced, cleared, or
-//   deleted with the profile has its upload marked rejected for good and is deleted from Storage, best effort, after
-//   the rows are written (media.ts deleteOwnUpload), so it can't be set again, as a photo or as a launch's picture,
-//   whatever is stored at its path later: 400 bad_image, state rejected. A new photo's ticket is read once more under
-//   the upload's lock as the row is written, so one marked rejected between its check and the write is refused too.
+//   verified ticket is deleted a week after it settled and would then read as "legacy", as long as it is still the
+//   profile's photo once the row is locked; one another request replaced meanwhile is checked as a new photo (a photo
+//   whose ticket is gone is then refused, legacy), so a photo given up is never set again unchecked. A photo
+//   replaced, cleared, or deleted with the profile has its upload marked rejected for good and is deleted from
+//   Storage, best effort, after the rows are written (media.ts deleteOwnUpload), so it can't be set again, as a photo
+//   or as a launch's picture, whatever is stored at its path later: 400 bad_image, state rejected, or legacy once its
+//   ticket is gone (housekeeping deletes a settled ticket over a week old, so a photo uploaded more than a week before
+//   it is given up has none left to mark, and one given up sooner loses its mark that way later). A new photo's
+//   ticket is read once more under the upload's lock as the row is written, so one marked rejected between its check
+//   and the write is refused too.
 // - Public reads (GET /v1/profiles): up to 50 accounts at once, hidden profiles left out (but the caller's own), and,
 //   with a session, the accounts the caller blocked.
 // - Reports (at most 20 a UTC day per reporter, counted by the insert itself; one per reporter, account and reason in
@@ -237,10 +242,12 @@ async function requireCheckedPhoto(path: string): Promise<void> {
 
 /** A new photo's ticket read once more in the write's transaction, under the upload's lock (media.ts lockUpload, the
  *  one deleteOwnUpload marks an upload rejected under): 400 bad_image, state rejected, when it is rejected by now. The
- *  check before the transaction answered ok, or wasn't made because the photo was the profile's own then; either way
- *  a photo given up in between (another request of the account's replaced it, and its deletion marked it rejected)
- *  is refused here, or else its mark comes after this write commits and finds it used. A database read only: the
- *  check that reads Storage stays outside the transaction. */
+ *  check before the transaction answered ok: a photo that skipped it, sent as the profile's own, reaches here only
+ *  once it was checked as a new photo, after the row's lock found it no longer the profile's own (writeProfile,
+ *  saveProfile). So a photo given up in between (another request of the account's replaced it, and its deletion
+ *  marked it rejected) is refused here, or else its mark comes after this write commits and finds it used; and one
+ *  whose ticket is gone was refused by that check as legacy, since a missing ticket isn't rejected here
+ *  (uploadRejected). A database read only: the check that reads Storage stays outside the transaction. */
 async function requireUsablePhoto(tx: Q, path: string): Promise<void> {
   await lockUpload(tx, path);
   if (await uploadRejected(tx, path)) throw bad("bad_image", BAD_IMAGE.rejected, { state: "rejected" });
@@ -262,16 +269,33 @@ function readUpdate(body: Record<string, unknown>, user: string): { handle?: Che
   return out;
 }
 
+/** What writeProfile wrote: see there. */
+type Written = { row: ProfileRow | null; givenUp: number | null; replaced: string | null };
+
 /** POST /v1/profile for `address`: see the module's notes. Answers the profile as written. */
 export async function saveProfile(address: string, body: Record<string, unknown>): Promise<OwnProfile> {
   const update = readUpdate(body, address);
-  // A new photo is checked before the transaction, so no lock waits on Storage. The same photo again isn't checked.
-  if (typeof update.photo === "string" && update.photo !== (await profileRow(sql(), address))?.avatar_path) {
-    await requireCheckedPhoto(update.photo);
+  const photo = update.photo;
+  // A new photo is checked before the transaction, so no lock waits on Storage. The photo the profile shows now isn't
+  // checked again (its ticket is deleted a week after it settled), as long as it is still the profile's photo once
+  // the row is locked (writeProfile).
+  let checked = false;
+  if (typeof photo === "string" && photo !== (await profileRow(sql(), address))?.avatar_path) {
+    await requireCheckedPhoto(photo);
+    checked = true;
   }
-  let written: { row: ProfileRow | null; givenUp: number | null; replaced: string | null };
+  let written: Written;
   try {
-    written = await sql().begin((tx) => writeProfile(tx, address, update));
+    let tried = await sql().begin((tx) => writeProfile(tx, address, update, checked));
+    if (tried === "unchecked") {
+      // Another request of the account's replaced the photo between the read above and the row's lock: sent again
+      // now, it is a new photo, checked as one (a photo whose ticket is gone is refused as legacy), then written
+      // again.
+      await requireCheckedPhoto(photo as string);
+      tried = await sql().begin((tx) => writeProfile(tx, address, update, true));
+    }
+    // A photo checked is never answered "unchecked", so the second write is the last.
+    written = tried as Written;
   } catch (err) {
     // Another account took the fold between the check and the write: the unique index refused it.
     const e = err as { code?: unknown; constraint_name?: unknown };
@@ -287,14 +311,19 @@ export async function saveProfile(address: string, body: Record<string, unknown>
  *  the hold of a handle given up, a new photo's ticket read again under its upload's lock (requireUsablePhoto), then
  *  the row. Answers the row as it stands after, when the account last gave a handle up before this write (a handle
  *  changed here moves handle_changed_at, which then counts), and the photo it replaced or cleared (to delete once
- *  committed). */
+ *  committed). `checked` says whether the photo sent was checked before the transaction; one that wasn't was sent as
+ *  the profile's own. Still the profile's photo under the lock, it changes nothing; no longer so (another request
+ *  replaced it, and may have deleted its file, which leaves nothing to mark when its ticket is gone), nothing is
+ *  written and the answer is "unchecked", for saveProfile to check it as a new photo and write again. */
 async function writeProfile(
   tx: Q,
   address: string,
   update: { handle?: CheckedHandle | null; photo?: string | null },
-): Promise<{ row: ProfileRow | null; givenUp: number | null; replaced: string | null }> {
+  checked: boolean,
+): Promise<Written | "unchecked"> {
   await lock(tx, `profile:${address}`);
   const row = await profileRow(tx, address);
+  if (typeof update.photo === "string" && !checked && update.photo !== (row?.avatar_path ?? null)) return "unchecked";
   const givenUp = await lastGivenUp(tx, address);
   let handle = row?.handle ?? null;
   let fold = row?.handle_fold ?? null;

@@ -1595,12 +1595,13 @@ returns `{uri, posterUrl}`.
   signatures; MP4/QuickTime boxes): never SVG, HTML, XML or JSON. The check reads Storage's authenticated copy with a
   range for the first 64 bytes; a server that ignores the range has its body cancelled after the first chunk, and any
   416 (or older Storage's 400 naming 416 or `InvalidRange`) is an empty file. Each read and delete gives up after 5 s.
-  A match is `verified` for good; a mismatch is marked `rejected` (with its stored size), taken off any launch showing
-  it (`launches.image_url` and `launch_metadata.image` set to null), then deleted through the Storage API, never by
-  SQL. A rejected file stays rejected when its delete fails; the job deletes it later. A ticket with nothing stored is
-  pending while its upload URL may still store a file (2 hours, and 5 minutes more since the URL is signed after the
-  ticket is recorded: `UPLOAD_URL_SPENT_S`), and `missing` for good after that. Storage that can't
-  answer, or a body that breaks off, leaves the ticket as it was (502 `storage_error` at the API), and the indexer
+  A match is `verified`, and stays verified unless its owner gives it up as their profile photo while nothing else of
+  theirs uses it, when it is marked `rejected` (§6.19); a mismatch is marked `rejected` (with its stored size), taken
+  off any launch showing it (`launches.image_url` and `launch_metadata.image` set to null), then deleted through the
+  Storage API, never by SQL. A rejected file stays rejected when its delete fails; the job deletes it later. A ticket
+  with nothing stored is pending while its upload URL may still store a file (2 hours, and 5 minutes more since the
+  URL is signed after the ticket is recorded: `UPLOAD_URL_SPENT_S`), and `missing` for good after that. Storage that
+  can't answer, or a body that breaks off, leaves the ticket as it was (502 `storage_error` at the API), and the indexer
   never unlists a launch for it. Uploads from before tickets were recorded have none: metadata refuses them, and
   launches already showing them keep them.
 - **A launch on its creator's own upload** (its URI the picture itself: an older app's launch, or one made on the
@@ -1618,10 +1619,15 @@ returns `{uri, posterUrl}`.
   was recorded with while its upload was still to come; when the check can't be read (Storage or the ticket), the
   take-up and a launch's event read again (`handlers/launchpad.ts` recordLaunch) leave the image as it is, so a verified
   picture never disappears for a failed read. A rejected or `missing` upload unlists its launch and never becomes its
-  image. An upload with no ticket (from before tickets were recorded, or whose ticket housekeeping deleted a week after
-  it settled, below) is shown without a check: a launch on such a URI under its creator's own folder is listed with it
-  at once, a rejected or never-stored upload whose ticket is gone included. A launch on metadata shows the image the
-  metadata names: it was verified before the metadata was written.
+  image. The row of a launch on its creator's own upload, v1's or v2's, is written under that upload's transaction
+  lock with its ticket read again in the same transaction (`handlers/launchpad.ts` `underUploadLock`), so a picture
+  its owner gave up as their profile photo between the check and the row (§6.19: the mark finds no launch naming it
+  yet, and deletes the file while its upload URL may still store another) is recorded as a rejected one is, unlisted
+  and with no image; a row written first makes the mark find the picture used. An upload with no ticket (from before
+  tickets were recorded, or whose ticket housekeeping deleted a week after it settled, below) is shown without a
+  check: a launch on such a URI under its creator's own folder is listed with it at once, a rejected or never-stored
+  upload whose ticket is gone included. A launch on metadata shows the image the metadata names: it was verified
+  before the metadata was written.
 - **The `media` job:** first the deletes still owed (a rejected file whose delete failed and, once 2 hours and 5 minutes
   have passed since its ticket and its URL can surely no longer store a file, one last deleted before then, so every
   rejected file's last delete meets the bound housekeeping waits for), then the issued tickets at least 10 minutes old
@@ -2208,11 +2214,16 @@ handle and a photo, public, kept on the Stellar API alone; no display name or bi
   modteam, systemnotice, noreply and the like, `handles.ts` `RESERVED_NAMES`), matched whole: "stellar" is no part, so
   `stellarfan` passes. Blocked (400 `bad_handle`, `blocked`): a fold containing a word of a short list of slurs and
   profanity, kept in the source in ROT13. These two checks also read the fold wider: with the other digits as letters
-  (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G), and with those and the letter pairs drawn like one letter (rn→m, vv→w, and ci→d, which
-  is how the fold leaves cl and c1): `4dmin`, `mod3rator`, `st3llar`, `clyorhq`. The digits-only reading keeps a name
-  that holds such a pair found when it is spelled with digits (`0ffici4l`, `st3llarnetwork`). Over an English word list
-  the ci→d reading refuses no word the others pass. The stored fold and its uniqueness read none of this. Taken or held
-  (409 `handle_taken`): another account's fold, or a fold held for another account. One change a day: within 24 h of the
+  (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G), so every digit reads as a letter, and each name and word (folded and read the same
+  way, so letters alone) is matched against that reading letter by letter, its M also as RN, its W as VV and its D as
+  CI (how the fold leaves cl, c1 and ci), each compiled into one pattern (`handles.ts` `lookAlikes`): `4dmin`,
+  `mod3rator`, `st3llar`, `clyorhq`. A pair counts as one letter only where the name has that letter, so it never eats
+  a letter of the name beside it (rewriting the whole handle first, `clyor_news` would read CIYOMEWS and hide its dyor;
+  `rnoderatornyc` needs the RN at its start read as M and the one at its end left alone), and a name that holds such a
+  pair as letters of its own is found as written and with its other letters as pairs (`0ffici4l`, `st3llarnetwork`,
+  `stellarnetvvork`). Over an English word list this refuses no word the earlier whole-handle readings passed. The
+  stored fold and its uniqueness read none of this. Taken or held (409 `handle_taken`): another account's fold, or a
+  fold held for another account. One change a day: within 24 h of the
   last set, change, clear or deletion with the profile, another change (setting one where there is none included) is 429
   `handle_cooldown` with `detail.retryAt`; an account's first handle is never held back. A handle given up (changed,
   cleared or deleted) is held 14 days for its owner, who may take it back; the hold is also what remembers a deleted
@@ -2224,17 +2235,25 @@ handle and a photo, public, kept on the Stellar API alone; no display name or bi
 - **Photos** go through the media pipeline (§6.9) unchanged: an upload ticket, then `checkUpload` (stored type, size
   and first bytes) must answer ok before the path is stored (400 `bad_image` with the state otherwise; 502
   `storage_error` when Storage can't answer). Only the user's own JPEG, PNG or WebP (`ownUpload`; no GIF). The photo
-  already stored is never checked again, since its ticket is deleted a week after it settles. A photo replaced,
-  cleared, or deleted with the profile is given up for good (`media.ts` `deleteOwnUpload`), unless the profile or one
-  of the user's launches still shows or names it: under the upload's transaction lock, one statement marks its ticket
-  rejected when nothing uses it, then the file is deleted from Storage after the write and the delete recorded; a
-  removal that fails fails nothing, and the media job deletes it later. The mark is what makes the delete final: the
-  signed upload URL can outlive it (2 h after the ticket) and the bucket's write-once trigger refuses only an
-  overwrite, so a file can be stored at the path again, and a verified ticket answers ok unread. Rejected, the path is
-  refused as a photo (400 `bad_image`, `rejected`) and as a launch's picture, and the media job deletes whatever is
-  stored there again once the URL is spent (§6.9, pass 1). A write that puts an upload to use after its check (a new
-  photo; a launch's metadata with an image) reads the ticket again under the same lock as it records the use, so a
-  mark between the check and the write refuses it, and a write first makes the mark find the upload used.
+  already stored is not checked again when it is sent again, since its ticket is deleted a week after it settles, as
+  long as it is still the profile's photo under the account's lock; one another request replaced in between is
+  checked as a new photo (the write answers that it must be, and is made again after the check, outside any lock), so
+  a photo whose file was deleted with no ticket left to mark is refused as `legacy`, never set again. A photo
+  replaced, cleared, or deleted with the profile is given up for good (`media.ts` `deleteOwnUpload`), unless the
+  profile or one of the user's launches still shows or names it: under the upload's transaction lock, one statement
+  marks its ticket rejected when nothing uses it, then the file is deleted from Storage after the write and the delete
+  recorded; a removal that fails fails nothing, and the media job deletes it later. The mark is what makes the delete
+  final: the signed upload URL can outlive it (2 h after the ticket) and the bucket's write-once trigger refuses only
+  an overwrite, so a file can be stored at the path again, and a verified ticket answers ok unread. Rejected, the path
+  is refused as a photo (400 `bad_image`, `rejected`) and as a launch's picture, and the media job deletes whatever is
+  stored there again once the URL is spent (§6.9, pass 1). Once housekeeping deletes the ticket (a settled ticket over
+  a week old, §6.9, §6.1), the same photo is refused as `legacy` instead; a photo uploaded more than a week before it is
+  given up has no ticket left to mark, and is refused as `legacy` from the start (its upload URL was spent long
+  before, so nothing can be stored there again). A write that puts an upload to use after its check (a new photo; a
+  launch's metadata with an image; the indexer's row for a launch whose URI is its creator's own picture, v1 or v2,
+  `handlers/launchpad.ts` `underUploadLock`) reads the ticket again under the same lock, in the transaction that
+  records the use, so a mark between the check and the write refuses it (the indexer records that launch as it does
+  one on a rejected picture: unlisted, with no image), and a write first makes the mark find the upload used.
   `rejectUpload` also clears a profile photo on the rejected path (defensive: a stored photo is verified, a check
   rejects only a ticket still issued, and the mark above skips an upload in use).
 - **Public reads.** `GET /v1/profiles` is a viewer route: up to 50 accounts by address, hidden profiles left out (the
@@ -3805,7 +3824,7 @@ Generated by `backend/tests/vectors/gen-vectors.ts` and committed to
 | `resolve.test.ts`, `outcome.test.ts`, `symbols.test.ts` (WP-10) | resolution; never "TOKEN"; `amountOut` from SDEX XDR, Soroswap Vec, Aquarius u128; look-alike folding; names refuse control, format and invisible characters (Hangul fillers each, blank braille, U+034F), every default-ignorable code point (the Khmer inherent vowels, U+2065, U+FFF0, plane 14's unassigned parts) and every noncharacter, the Khitan filler, and a variation selector after anything it has no forms of (the start, a space, a mark, another selector, a Latin letter, an ASCII symbol, a digit, `#` or `*` without a keycap's U+20E3, a private-use character), and keep an emoji's joiners, an emoji's, keycap's, ideograph's, non-ASCII math symbol's, Myanmar or Mongolian character's own selector, and a code point the runtime's Unicode doesn't assign (an emoji newer than it) |
 | `verify.test.ts` (WP-11) | the vectors |
 | `refprices.test.ts`, `markets.test.ts` (WP-13) | Kraken and Horizon fixtures (captured 2026-10-14); fallback order; stale and null; never a constant; Popular order; `isNew`; change; market cap |
-| `launch.test.ts`, `watch.test.ts` (WP-14) | decode of launch, trade, graduate, claim_creator; token transfer as `i128` and as `{amount, to_muxed_id}`; mint and burn; Soroswap swap and sync either way round; cursor merge; a launch on its creator's own upload listed with no image while the upload is pending or Storage can't check it, the image once verified, never a rejected one; a launch's event read again while the picture's check can't be read keeps the image its row shows, and with an answer takes the answer's; the take-up sets a verified picture still missing, clears one while its upload is still to come, and keeps it when the check can't be read; the conflict clause that keeps it, and the media job's repair, run as `lite_api` on Postgres in `backend/tests/sql/launch_images_test.sql` |
+| `launch.test.ts`, `watch.test.ts` (WP-14) | decode of launch, trade, graduate, claim_creator; token transfer as `i128` and as `{amount, to_muxed_id}`; mint and burn; Soroswap swap and sync either way round; cursor merge; a launch on its creator's own upload listed with no image while the upload is pending or Storage can't check it, the image once verified, never a rejected one; a launch's event read again while the picture's check can't be read keeps the image its row shows, and with an answer takes the answer's; a launch on its creator's own picture (v1 here, v2 in `indexer_v2.test.ts`) written under the upload's lock with its ticket read again in the row's transaction, and recorded unlisted with no image when the picture was given up in between; metadata with a picture recorded under the same lock, in one transaction; the take-up sets a verified picture still missing, clears one while its upload is still to come, and keeps it when the check can't be read; the conflict clause that keeps it, and the media job's repair, run as `lite_api` on Postgres in `backend/tests/sql/launch_images_test.sql` |
 | `earn.test.ts` (WP-15) | earned, pool status mapping, history |
 | `moments.test.ts`, `localmedia.test.ts` (WP-16) | metadata (poster required), states, editions decode, upload budget, local media HMAC/expiry/write-once/refused on mainnet/nosniff, an SVG sent as a PNG rejected and deleted |
 | `media_verify.test.ts` | uploads checked against their ticket (§6.9): first-bytes types; verified, rejected (marked first, then deleted; still rejected when the delete fails), pending and missing, empty files however Storage words them, Storage errors, a body cut off, time limits, only the first chunk read; the media job (deletes owed, a rejected file deleted again only once its URL is spent, a file already gone, uploads Storage can't answer for never holding the queue); a picture verified by any check set as the image of each listed launch made on it by its uploader that shows none, never a rejected picture, a video, another creator's or an unlisted launch, in the verification's own transaction (a launch update that fails leaves the ticket issued, and the next check verifies it and sets the image); the media job's repair on a network without a v1 launchpad, after its checks, of a launch recorded while its picture's check couldn't be read, at most `REPAIR_BATCH` a run and never on a picture rejected, missing or still to check, another creator's, an unlisted launch or one on metadata; a repair that fails failing the run only after the deletes owed and the checks; the 10-argument reserve call, and each refusal as 429 `upload_budget` with `detail.reason` before signing and with nothing written; signing's time limit, and a signing refused, cut off or without a URL as 502 with the ticket given back; images only; the bucket's types and size the same in config.toml and migrations 03 and 18 |

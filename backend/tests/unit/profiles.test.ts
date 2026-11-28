@@ -7,7 +7,9 @@
 //   handle an account ever sets is never held back), 429 handle_cooldown with detail.retryAt;
 // - the photo: the user's own upload, a JPEG, PNG or WebP on our storage (400 bad_image, state format, otherwise),
 //   stored only once its check answers ok (pending, missing, rejected and legacy refused with their state; Storage
-//   down, 502); the same photo again is no check; a photo replaced, cleared or deleted has its upload marked rejected,
+//   down, 502); the same photo again is no check while it is still the profile's own under the row's lock, and is
+//   checked as a new photo once another request replaced it (one whose ticket is gone refused, legacy); a photo
+//   replaced, cleared or deleted has its upload marked rejected,
 //   under the upload's lock, and is then removed from Storage after the write, unless the profile or a launch of the
 //   user's still uses it, and a removal that fails fails nothing; set again, as a photo or as a launch's picture, it is
 //   refused whatever is stored at its path later; a photo marked so between a request's check and its write is refused
@@ -847,7 +849,9 @@ Deno.test("a photo replaced, cleared or deleted has its upload marked rejected b
 Deno.test("a photo given up while another request sets it again never passes that request: its mark before the write's read of the ticket refuses it, and a write before the mark keeps it", async () => {
   reset();
   // The photo shown now is P; a request sends P again (no check: it is the profile's own), while another request of
-  // the account's, just before this one's write, replaces it with Q and marks P rejected as its deletion begins.
+  // the account's, just before this one's write, replaces it with Q and marks P rejected as its deletion begins. Under
+  // the row's lock P is no longer the profile's own: nothing is written, and P is checked as a new photo, which reads
+  // its ticket rejected.
   const [P, Q] = [photo(), photo(ME, "png")];
   seed(ME, { avatar_path: P.path });
   onLock = {
@@ -859,13 +863,17 @@ Deno.test("a photo given up while another request sets it again never passes tha
   };
   assertEquals(errorOf(await save({ avatarUrl: P.url })), [400, "bad_image", { state: "rejected" }]);
   assertEquals(writes(), [], "nothing written");
-  assert(log.indexOf(`lock upload:${P.path}`) < log.indexOf(`status ${P.path}`), "the ticket read under the upload's lock");
-  // A new photo whose check answered ok, marked rejected between that check and the write: refused the same way.
+  assertEquals(log.filter((l) => l !== `read ${ME}`), ["begin", `lock profile:${ME}`, "commit", `ticket ${P.path}`]);
+  // A new photo whose check answered ok, marked rejected between that check and the write: refused by the ticket's
+  // second read, under the upload's lock, in the write's transaction.
   reset();
   const R = photo();
   onLock = { key: `profile:${ME}`, run: () => void (tickets.get(R.path)!.status = "rejected") };
   assertEquals(errorOf(await save({ avatarUrl: R.url })), [400, "bad_image", { state: "rejected" }]);
   assertEquals(writes(), []);
+  const begin = log.indexOf("begin");
+  assert(begin < log.indexOf(`lock upload:${R.path}`) && log.indexOf(`lock upload:${R.path}`) < log.indexOf(`status ${R.path}`), "the ticket read under the upload's lock");
+  assertEquals(log.slice(log.indexOf(`status ${R.path}`) + 1), ["rollback"], "in the write's transaction");
   // The write first: the mark then finds the photo used, and leaves it, ticket and file.
   reset();
   const S = photo();
@@ -875,6 +883,58 @@ Deno.test("a photo given up while another request sets it again never passes tha
   assertEquals(await media.deleteOwnUpload(S.path, ME), false);
   assertEquals([tickets.get(S.path)?.status, deleted, objects.has(S.path)], ["verified", [], true]);
   assertEquals(log, ["begin", `lock upload:${S.path}`, "commit"]);
+});
+
+Deno.test("a photo sent as the profile's own is checked as a new photo when another request replaced it before the row's lock: one whose ticket housekeeping deleted is 400 bad_image (legacy), never set again on a deleted file", async () => {
+  reset();
+  // P, the photo shown now, uploaded over a week ago: housekeeping deleted its verified ticket. A request sends P again
+  // (no check: it is the profile's own when read), while another request of the account's, just before this one's
+  // write, replaces it with Q and deletes P's file, with no ticket left to mark.
+  const [P, Q] = [photo(), photo(ME, "png")];
+  tickets.delete(P.path);
+  objects.set(P.path, { type: "image/jpeg", bytes: PNG });
+  seed(ME, { avatar_path: P.path });
+  onLock = {
+    key: `profile:${ME}`,
+    run: () => {
+      profiles.get(ME)!.avatar_path = Q.path;
+      objects.delete(P.path);
+    },
+  };
+  assertEquals(errorOf(await save({ avatarUrl: P.url })), [400, "bad_image", { state: "legacy" }]);
+  assertEquals([writes(), profiles.get(ME)?.avatar_path], [[], Q.path], "the profile keeps Q");
+  // Under the row's lock, P is no longer the profile's: nothing is written there, and P is checked as a new photo.
+  assertEquals(log.filter((l) => l !== `read ${ME}`), ["begin", `lock profile:${ME}`, "commit", `ticket ${P.path}`]);
+  // The same race with the handle changed too: refused whole, the handle untouched.
+  reset();
+  const P2 = photo();
+  tickets.delete(P2.path);
+  seed(ME, { avatar_path: P2.path, handle: "before", handle_fold: "BEFORE" });
+  onLock = { key: `profile:${ME}`, run: () => void (profiles.get(ME)!.avatar_path = null) };
+  assertEquals(errorOf(await save({ avatarUrl: P2.url, handle: "after" })), [400, "bad_image", { state: "legacy" }]);
+  assertEquals([writes(), profiles.get(ME)?.handle, profiles.get(ME)?.avatar_path], [[], "before", null]);
+  // A photo replaced in between that is still usable (a launch of the user's shows it, so it wasn't given up): checked
+  // as a new photo (its verified ticket answers ok without Storage), then written in a second transaction, its ticket
+  // read again under the upload's lock.
+  reset();
+  const [K, L] = [photo(), photo(ME, "png")];
+  seed(ME, { avatar_path: K.path });
+  launchUses.push({ creator: ME, image_url: null, uri: K.url });
+  onLock = { key: `profile:${ME}`, run: () => void (profiles.get(ME)!.avatar_path = L.path) };
+  const back = await save({ avatarUrl: K.url });
+  assertEquals([back.status, back.body.avatarUrl, profiles.get(ME)?.avatar_path], [200, K.url, K.path]);
+  assertEquals(log.filter((l) => l !== `read ${ME}` && !l.startsWith("storage ")).slice(0, 9), [
+    "begin", `lock profile:${ME}`, "commit", `ticket ${K.path}`,
+    "begin", `lock profile:${ME}`, `lock upload:${K.path}`, `status ${K.path}`, `write ${ME} null ${K.path}`,
+  ]);
+  // Still the profile's own under the lock: no check, no write, as before.
+  reset();
+  const S = photo();
+  tickets.delete(S.path);
+  seed(ME, { avatar_path: S.path });
+  const same = await save({ avatarUrl: S.url });
+  assertEquals([same.status, same.body.avatarUrl], [200, S.url]);
+  assertEquals([log.filter((l) => l.startsWith("ticket ") || l.startsWith("status ")), writes()], [[], []]);
 });
 
 Deno.test("deleteOwnUpload removes only a picture in the user's own folder", async () => {

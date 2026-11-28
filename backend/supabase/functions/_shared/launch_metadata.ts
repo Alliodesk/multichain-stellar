@@ -148,6 +148,13 @@ export function isOwnImage(url: string, address: string): boolean {
   return url.startsWith(folder) && IMAGE_FILE.test(url.slice(folder.length));
 }
 
+/** The storage path (`uploads/<creator>/<file>`) of the picture a launch's URI is, when that URI is an image its
+ *  creator uploaded (isOwnImage: metadataFor then answers for the upload itself, never for metadata, whose URIs are
+ *  under launches/), else null. */
+export function ownUploadPath(uri: string, creator: string): string | null {
+  return isOwnImage(uri, creator) ? uri.slice(mediaBase().length) : null;
+}
+
 /** An optional text field: null when absent or blank. */
 function optional(raw: unknown, name: string): string | null {
   if (raw === undefined || raw === null) return null;
@@ -264,6 +271,9 @@ export async function checkLaunchUri(user: string, uri: string, name: string, sy
  *    verified (media.ts repairLaunchImages, on every network), and a launch's event read again and the take-up leave
  *    the image a listed launch already has as it is (a verified picture never disappears for a failed read);
  *  - rejected, or with nothing stored by the time its upload URL expired: nothing, so the launch isn't listed.
+ *  The indexer reads that ticket once more as it writes the launch's row, under the upload's lock (lite-indexer
+ *  handlers/launchpad.ts underUploadLock): one marked rejected since this check (its owner gave it up as their profile
+ *  photo meanwhile, media.ts deleteOwnUpload) is recorded as rejected is here, not listed and with no image.
  *  A ticket the hourly housekeeping deleted reads as no ticket (lite-indexer/jobs/housekeeping.ts): it deletes one only
  *  once it is over a week old and settled for good (verified; missing; or rejected with its file deleted once its
  *  upload URL could no longer store one), so nothing is stored behind a refusal it deletes. */
@@ -279,8 +289,9 @@ export async function metadataFor(
     if (m.address !== launch.creator || m.name !== launch.name || m.symbol !== launch.symbol) return none;
     return { ...none, own: true, image: m.image as string | null, description: m.description as string | null, links: linksOf(m.links) };
   }
-  if (!isOwnImage(uri, launch.creator)) return none;
-  const state: UploadState | "unknown" = await checkUpload(uri.slice(mediaBase().length)).catch(() => "unknown" as const);
+  const path = ownUploadPath(uri, launch.creator);
+  if (path === null) return none;
+  const state: UploadState | "unknown" = await checkUpload(path).catch(() => "unknown" as const);
   if (state === "ok" || state === "legacy") return { ...none, own: true, image: uri };
   if (state === "pending") return { ...none, own: true };
   if (state === "unknown") return { ...none, own: true, imageUnknown: true };

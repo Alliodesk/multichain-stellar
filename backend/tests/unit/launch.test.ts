@@ -4,7 +4,9 @@
 // - what the indexer adds to a launch: listed (only on DyorHQ's own metadata, never a smoke launch, and never listed
 //   again once unlisted), look_alike, metadata joined by URI (only what its creator wrote for its name and ticker, or
 //   an image its creator uploaded, unless that image was rejected against its upload ticket or never stored; that
-//   image is shown only once it is verified, never while its upload is still to come or Storage can't check it);
+//   image is shown only once it is verified, never while its upload is still to come or Storage can't check it; the
+//   row of a launch on its creator's own picture is written under the upload's lock, its ticket read again in the
+//   row's transaction, so a picture given up since its check is recorded unlisted and with no image);
 // - the launchpad's own refusals get their stable codes, from simulation errors recorded on testnet: a failure further
 //   down (a missing account) and another contract's get none;
 // - economics are read live from the contracts (a fake RPC), kept 5 minutes, served from the last read when RPC fails,
@@ -13,7 +15,8 @@
 // - curve buys and sells act for the user and bind the client's minimum, as the verifier's call rules read them; the
 //   graduation is the user's to call; only a creator claims;
 // - create and metadata rules: the URI, links, the image's place, and the image checked against its upload ticket (a
-//   file of another type or size, or not an image, is deleted and refused before any metadata is written);
+//   file of another type or size, or not an image, is deleted and refused before any metadata is written; one given
+//   up since its check is refused by the ticket's second read, under the upload's lock, in the insert's transaction);
 // - positions: average cost basis and P&L over curve trades and pool swaps.
 import { Address, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
@@ -202,13 +205,36 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   return new Response("offline", { status: 503 });
 }) as typeof fetch;
 
-/** The database: answers by query, and remembers every write. */
-let respond: (q: string, p: unknown[]) => Row[] = () => [];
+/** The database: answers by query, and remembers every write. `respond` also hears whether the statement was sent in a
+ *  transaction, through the `tx` sql.begin hands its callback, or outside one; `onTransaction` hears each begin and
+ *  its commit or rollback, in order with the statements. */
+let respond: (q: string, p: unknown[], inTransaction: boolean) => Row[] = () => [];
+let onTransaction: (step: "begin" | "commit" | "rollback") => void = () => {};
 const writes: [string, unknown[]][] = [];
-replaceSql(fakeSql((q, p) => {
+const answerer = (inTransaction: boolean) => (q: string, p: unknown[]) => {
   if (/^(insert|update|delete)/.test(q)) writes.push([q, p]);
-  return respond(q, p);
-}));
+  return respond(q, p, inTransaction);
+};
+const txDatabase = fakeSql(answerer(true));
+const database = fakeSql(answerer(false));
+// A transaction, as postgres.js runs one: its own `tx` for the statements inside it, then a commit, or a rollback when
+// it fails.
+(database as unknown as { begin: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> }).begin = async (fn) => {
+  onTransaction("begin");
+  try {
+    const out = await fn(txDatabase);
+    onTransaction("commit");
+    return out;
+  } catch (err) {
+    onTransaction("rollback");
+    throw err;
+  }
+};
+replaceSql(database);
+/** How a test's steps name a statement sent outside a transaction. */
+const outside = (tx: boolean) => (tx ? "" : " (outside a transaction)");
+const LOCK = "select pg_advisory_xact_lock(hashtextextended(?, 0))";
+const UPLOAD_STATUS = "select status from lite.media_uploads where path = ?";
 
 const LAUNCH_OF_ECAT = (q: string) => (q === "select l.quote, l.symbol, l.creator from lite.launches l where l.token = ? and l.launch_index is not null" ? [{ quote: XLM, symbol: "ECAT", creator: CREATOR }] : null);
 
@@ -279,6 +305,8 @@ Deno.test("recording a launch: listed on its own metadata unless the deployment 
     imageUnknown: false,
     description: "A cat.",
     links: { website: "https://ecat.dyorhq.fun", x: null, telegram: null },
+    // On metadata, not on an upload of the creator's: its row is written under no upload's lock.
+    upload: null,
   });
   assertEquals((await h.launchFacts(ecat, TESTNET)).listed, true);
   assertEquals((await h.launchFacts({ ...ecat, symbol: "U5DC", uri: "" }, TESTNET)).lookAlike, true);
@@ -533,6 +561,59 @@ Deno.test("a launch's event read again while its picture's check can't be read k
   } finally {
     objects.delete(picture);
     respond = () => [];
+  }
+});
+
+Deno.test("a launch on its creator's own picture is recorded under the upload's lock, its ticket read again in the row's transaction: a picture marked rejected since its check (given up as its owner's profile photo) is recorded unlisted and with no image", async () => {
+  const base = `${STORAGE}/storage/v1/object/public/lite-media/`;
+  const picture = `uploads/${CREATOR}/d1ce0003-0296-4ba8-a4c8-9ebd74f07d5e.png`;
+  // ECAT's launch event, as if its creator had made it on the contract directly with the picture as its URI. The check
+  // (launchFacts, before the transaction) reads the ticket verified; the read under the lock reads `status`, as if
+  // deleteOwnUpload had marked it in between, finding no launch row yet.
+  const recorded = contractEvent(RECORDED.launch);
+  const event = { ...recorded, data: { ...recorded.data, uri: `${base}${picture}` } };
+  let status = "rejected";
+  const steps: string[] = [];
+  respond = (q, p, tx) => {
+    if (q === TICKET && p[1] === picture) return [{ content_type: "image/png", bytes: PNG.length, status: "verified", expired: false }];
+    if (q === LOCK) {
+      steps.push(`lock ${p[0]}${outside(tx)}`);
+      return [{}];
+    }
+    if (q === UPLOAD_STATUS && p[0] === picture) {
+      steps.push(`status ${status}${outside(tx)}`);
+      return [{ status }];
+    }
+    if (q.startsWith("insert into lite.launches")) steps.push(`insert${outside(tx)}`);
+    if (q.startsWith("insert into lite.watch_contracts")) steps.push(`watch${outside(tx)}`);
+    return [];
+  };
+  onTransaction = (step) => steps.push(step);
+  answer = (contract, fn) => (contract === PAD && fn === "get_launch" ? struct({ fee_bps: u32(100), protocol_share_bps: u32(5000) }) : { error: "HostError: Error(Contract, #1)" });
+  const insertOf = () => writes.find(([q]) => q.startsWith("insert into lite.launches")) as [string, unknown[]];
+  try {
+    writes.length = 0;
+    await h.launchpadEvent(event);
+    // The lock, the read and the row, in one transaction: rejected by then, so the launch is recorded as a launch on a
+    // rejected picture is (metadataFor), not listed and with no image, and a row read again keeps none either.
+    assertEquals(steps, ["begin", `lock upload:${picture}`, "status rejected", "insert", "watch", "commit"]);
+    const refused = insertOf();
+    assertEquals([refused[1][5], refused[1][17], refused[1][19], refused[1].at(-1)], [`${base}${picture}`, false, null, false]);
+    // Still verified: listed with its picture, written the same way, after the read under the lock.
+    status = "verified";
+    steps.length = 0;
+    writes.length = 0;
+    await h.launchpadEvent(event);
+    assertEquals(steps, ["begin", `lock upload:${picture}`, "status verified", "insert", "watch", "commit"]);
+    const shown = insertOf();
+    assertEquals([shown[1][17], shown[1][19], shown[1].at(-1)], [true, `${base}${picture}`, false]);
+    // A launch on no upload of its creator's (ECAT's own event: no URI) takes no lock.
+    steps.length = 0;
+    await h.launchpadEvent(contractEvent(RECORDED.launch));
+    assertEquals(steps, ["begin", "insert", "watch", "commit"]);
+  } finally {
+    respond = () => [];
+    onTransaction = () => {};
   }
 });
 
@@ -926,40 +1007,47 @@ Deno.test("metadata refuses a picture that isn't what its ticket said, and delet
 Deno.test("metadata with a picture is recorded under the upload's lock, its ticket read once more first: a picture marked rejected since its check (given up as its owner's profile photo) is 400 bad_media, and nothing is recorded", async () => {
   const path = `uploads/${ME}/5e1f0a11-0296-4ba8-a4c8-9ebd74f07d5e.png`;
   const image = `${STORAGE}/storage/v1/object/public/lite-media/${path}`;
-  // The check reads the ticket verified; the second read, under the lock, reads `status`.
+  // The check reads the ticket verified; the second read, under the lock, reads `status`. Each step names a statement
+  // sent outside a transaction, and the transaction's begin and its commit or rollback are steps too, so the lock, the
+  // read and the insert are seen to share one transaction.
   let status = "rejected";
   const steps: string[] = [];
-  respond = (q, p) => {
+  respond = (q, p, tx) => {
     if (q === TICKET && p[1] === path) return [{ content_type: "image/png", bytes: PNG.length, status: "verified", expired: false }];
-    if (q === "select pg_advisory_xact_lock(hashtextextended(?, 0))") {
-      steps.push(`lock ${p[0]}`);
+    if (q === LOCK) {
+      steps.push(`lock ${p[0]}${outside(tx)}`);
       return [{}];
     }
-    if (q === "select status from lite.media_uploads where path = ?" && p[0] === path) {
-      steps.push(`status ${status}`);
+    if (q === UPLOAD_STATUS && p[0] === path) {
+      steps.push(`status ${status}${outside(tx)}`);
       return [{ status }];
     }
-    if (q.startsWith("insert into lite.launch_metadata")) steps.push("insert");
+    if (q.startsWith("insert into lite.launch_metadata")) steps.push(`insert${outside(tx)}`);
     return [];
   };
-  writes.length = 0;
-  const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image }).catch((e) => e);
-  assert(err instanceof ApiError, String(err));
-  assertEquals([err.status, err.code], [400, "bad_media"]);
-  assertEquals(steps, [`lock upload:${path}`, "status rejected"]);
-  assert(!writes.some(([q]) => q.startsWith("insert into lite.launch_metadata")), "nothing recorded");
-  // Still verified: recorded, under the lock, after that read.
-  status = "verified";
-  steps.length = 0;
-  writes.length = 0;
-  const { uri } = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image });
-  assertEquals(steps, [`lock upload:${path}`, "status verified", "insert"]);
-  assertEquals(writes[0][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", null, image]);
-  // No picture: no lock.
-  steps.length = 0;
-  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT" });
-  assertEquals(steps, ["insert"]);
-  respond = () => [];
+  onTransaction = (step) => steps.push(step);
+  try {
+    writes.length = 0;
+    const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image }).catch((e) => e);
+    assert(err instanceof ApiError, String(err));
+    assertEquals([err.status, err.code], [400, "bad_media"]);
+    assertEquals(steps, ["begin", `lock upload:${path}`, "status rejected", "rollback"]);
+    assert(!writes.some(([q]) => q.startsWith("insert into lite.launch_metadata")), "nothing recorded");
+    // Still verified: recorded, under the lock, after that read, all three between one begin and its commit.
+    status = "verified";
+    steps.length = 0;
+    writes.length = 0;
+    const { uri } = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image });
+    assertEquals(steps, ["begin", `lock upload:${path}`, "status verified", "insert", "commit"]);
+    assertEquals(writes[0][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", null, image]);
+    // No picture: no lock, and no transaction.
+    steps.length = 0;
+    await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT" });
+    assertEquals(steps, ["insert (outside a transaction)"]);
+  } finally {
+    respond = () => [];
+    onTransaction = () => {};
+  }
 });
 
 Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description; no control or invisible characters in the name or description", async () => {

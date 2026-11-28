@@ -70,7 +70,8 @@ optional in Swift.
   `launches/preview`, `disperse/check`), 60 plan builds (`plans/*/build`, `swap/build`, `launches/build`, `earn/build`,
   `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
   writes, 5 activations, 3 faucet taps, 10 profile writes (`POST` and `DELETE /v1/profile`), 5 reports and 30 blocks
-  (`POST /v1/blocks`, `DELETE /v1/blocks/:address`); per IP, 30 handle availability checks. On top of those, ceilings
+  (`POST /v1/blocks`, `DELETE /v1/blocks/:address`); per IP, 30 handle availability checks and, without a token, 60
+  public profile reads (`GET /v1/profiles`, besides the 120 for public views). On top of those, ceilings
   over every caller together: sign-in (600 a minute
   on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets and metadata writes (120 each on
   testnet, 60 on mainnet), the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on
@@ -868,7 +869,9 @@ already showing its verified picture keeps it, a launch's event read again inclu
 (`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was. A picture its
 owner gave up as their profile photo (§18) has its upload marked rejected before it is removed, so metadata naming it
 is 400 `bad_media` from then on, a metadata write that checked it just before included (its row is recorded under the
-upload's lock, its ticket read again).
+upload's lock, its ticket read again), and a launch made on the contract directly with it as its URI is not listed and
+shows no image, one the indexer checked just before included (its row is written under the same lock, the ticket read
+again).
 
 An upload with no ticket is the exception: one from before tickets were recorded, or one whose ticket the hourly
 housekeeping deleted a week after it settled (below), is shown without a check. A launch made on the contract directly
@@ -1114,12 +1117,15 @@ is; `null` clears it; other fields are ignored. A body that changes nothing writ
   `stellar_hq` are reserved). The compounds are matched whole, never as parts: `stellarfan` and `stellar_jo` are
   ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a word of a short list of slurs and
   profanity. These two checks also read the fold with the other digits people write for letters (2 as Z, 3 as E, 4 as
-  A, 6 and 9 as G, 7 as T), and with them `rn` as m, `vv` as w and `cl` as d (`c1` and `ci` too, since the fold reads
-  L and 1 as I), so `4dmin`, `mod3rator`, `st3llar`, `clyorhq` and `rnoclerator` are reserved too, while `clara`,
-  `cyclist` and `social` stay ordinary handles; the fold itself, which makes a handle unique, doesn't read them so (`b4`
-  and `ba` are two handles). Refused as `taken` (409 `handle_taken`): another account's handle has the same fold.
-  Refused as `held` (409 `handle_taken`): the fold is held for another account (below). Setting the same handle again
-  changes nothing.
+  A, 6 and 9 as G, 7 as T), and match each name and word against it letter by letter, where a name's m is also found
+  as `rn`, its w as `vv` and its d as `cl` (`c1` and `ci` too, since the fold reads L and 1 as I). A pair is read as
+  one letter only where the name has that letter, so it never eats a letter of the name beside it, and a name that
+  holds such a pair as letters of its own (official's ci, stellarnetwork's rn) is found as written too. So `4dmin`,
+  `mod3rator`, `st3llar`, `clyorhq`, `rnoclerator`, `clyor_news` and `stellarnetvvork` are reserved too, while `clara`,
+  `cyclist`, `social`, `modern` and `corn` stay ordinary handles; the fold itself, which makes a handle unique, doesn't
+  read them so (`b4` and `ba` are two handles). Refused as `taken` (409 `handle_taken`): another account's handle has
+  the same fold. Refused as `held` (409 `handle_taken`): the fold is held for another account (below). Setting the
+  same handle again changes nothing.
 - **Changes.** An account's handle changes at most once a day: within 24 hours of the last time it was set, changed,
   cleared or deleted with the profile, another change (a clear, or setting a handle where there is none, included) is
   429 `handle_cooldown` with `detail.retryAt`, and the whole request writes nothing. The first handle an account ever
@@ -1132,16 +1138,20 @@ is; `null` clears it; other fields are ignored. A body that changes nothing writ
   upload included: 400 `bad_image`, `detail.state` `format`. The upload is then checked against its ticket (§12) and
   stored only when the check answers ok: otherwise 400 `bad_image` with `detail.state` `pending` (nothing stored there
   yet: the phone tries once more a moment later), `missing` (nothing stored before its link expired), `rejected` (not
-  a picture of its declared type, or a photo given up before, below; deleted) or `legacy` (no ticket: upload it
-  again). When Storage can't answer the
-  check: 502 `storage_error`. The photo the profile already shows, sent again, is not checked again (its ticket may be
-  gone a week after it settled). A photo replaced, cleared, or deleted with the profile is **given up for good**: its
-  upload is marked rejected, then removed from Storage after the write, unless one of the user's launches shows or
-  names it. Sent again, as the photo or as a launch's picture (`POST /v1/launches/metadata`), it is refused (400
-  `bad_image` with `detail.state` `rejected`; for a launch, 400 `bad_media`), whatever is stored at its path later: its
-  upload link can outlive the removal, and the media job (§12) removes anything stored there again once that link has
-  expired. To use the same picture again, upload it again. If Storage refuses the removal, the request still succeeds
-  and the media job removes it. A removed photo can stay in the CDN's cache for a few minutes.
+  a picture of its declared type, or a photo given up before, below; deleted) or `legacy` (no ticket: an upload over
+  a week old, a photo given up included; upload it again). When Storage can't answer the check: 502 `storage_error`.
+  The photo the profile already shows, sent again, is not checked again (its ticket may be gone a week after it
+  settled), unless another request of the account's replaced it before this one is written: it is then checked as a
+  new photo. A photo replaced, cleared, or deleted with the profile is **given up for good**: its upload is marked
+  rejected, then removed from Storage after the write, unless one of the user's launches shows or names it. Sent
+  again, as the photo or as a launch's picture (`POST /v1/launches/metadata`), it is refused (400 `bad_image`; for a
+  launch, 400 `bad_media`), whatever is stored at its path later: its upload link can outlive the removal, and the
+  media job (§12) removes anything stored there again once that link has expired. `detail.state` is `rejected` while
+  its upload ticket is kept, and `legacy` once it is gone: housekeeping deletes a settled ticket over a week old, so a
+  photo uploaded more than a week before it was given up has no ticket left to mark and is refused as `legacy` at
+  once, and one given up sooner turns from `rejected` to `legacy` about a week after its upload. To use the same
+  picture again, upload it again. If Storage refuses the removal, the request still succeeds and the media job
+  removes it. A removed photo can stay in the CDN's cache for a few minutes.
 
 **`DELETE /v1/profile`** (session) → 204, no body, whether or not there was a profile: the profile, the reports the
 account made and the accounts it blocked, in one transaction; then its photo, from Storage. Its handle, if it had one,

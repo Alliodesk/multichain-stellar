@@ -15,11 +15,12 @@
 // - Every upload is checked against its ticket after it lands, when it is first used (a launch's metadata,
 //   launch_metadata.ts) and by the indexer's media job every 10 minutes (sweepUploads): the stored type must be the
 //   ticket's, the size above 0 and at most the ticket's, and the first bytes that kind of file (sniffType: never SVG,
-//   HTML, XML or JSON). A match is verified for good. A launch whose URI is that picture shows it once it is verified,
-//   never before: from its recording when it was verified by then, else from the verification itself, which sets it on
-//   the listed launch in the same transaction (settle), and in any case from the media job's next run, on every
-//   network, which sets it on each listed launch on a verified picture that still shows none (repairLaunchImages: a
-//   launch recorded while the check couldn't be read, say). An upload with no ticket (from before tickets were
+//   HTML, XML or JSON). A match is verified, and stays so unless its owner gives it up as their profile photo while
+//   nothing else of theirs uses it, when it is marked rejected (deleteOwnUpload, below). A launch whose URI is that
+//   picture shows it once it is verified, never before: from its recording when it was verified by then, else from
+//   the verification itself, which sets it on the listed launch in the same transaction (settle), and in any case
+//   from the media job's next run, on every network, which sets it on each listed launch on a verified picture that
+//   still shows none (repairLaunchImages: a launch recorded while the check couldn't be read, say). An upload with no ticket (from before tickets were
 //   recorded, or whose ticket the hourly housekeeping deleted a week after it settled) is shown without a check. A
 //   mismatch is marked rejected, taken off any launch that shows it, deleted through the Storage API, and never used.
 //   Once checked, both budgets count what was stored when that is more than the ticket declared, and the bucket's
@@ -380,17 +381,25 @@ async function clearProfilePhoto(path: string): Promise<void> {
 
 /** Waits for the transaction lock on the upload at `path`, released when `q`'s transaction ends. deleteOwnUpload holds
  *  it while it marks the upload rejected, and every write that puts one of the user's own uploads to use after its
- *  check holds it while it reads the ticket again and records the use (profiles.ts, a new profile photo;
- *  launch_metadata.ts, a metadata's image): so the two never pass each other. Either the use commits first, and the
- *  mark then finds the upload used and leaves it, or the mark commits first, and the use then reads the ticket
- *  rejected and is refused (uploadRejected), though the check before it answered ok. */
+ *  check holds it while it reads the ticket again and records the use, all in one transaction: profiles.ts, a new
+ *  profile photo; launch_metadata.ts, a metadata's image; the indexer, a launch whose URI is the picture itself, v1's
+ *  or v2's (lite-indexer handlers/launchpad.ts underUploadLock). So the two never pass each other. Either the use
+ *  commits first, and the mark then finds the upload used and leaves it, or the mark commits first, and the use then
+ *  reads the ticket rejected (uploadRejected), though the check before it answered ok: a photo or a metadata is
+ *  refused, and a launch is recorded as a rejected upload's launch is, not listed and with no image. A write that
+ *  only shows an upload on a launch whose URI already names it (showVerified, repairLaunchImages, the indexer's
+ *  take-up) adds no use: the mark already finds that launch, so it takes no lock. */
 export async function lockUpload(q: postgres.Sql | postgres.TransactionSql, path: string): Promise<void> {
   await q`select pg_advisory_xact_lock(hashtextextended(${`upload:${path}`}, 0))`;
 }
 
 /** Whether the upload at `path` has its ticket marked rejected, read in `q`, under lockUpload. No ticket is not
- *  rejected: the check before answered for that (legacy, or a verified ticket the hourly housekeeping deleted
- *  since). */
+ *  rejected: every caller checked the upload just before (checkUpload), and that check answered for it: legacy, which
+ *  only the indexer accepts (a launch on an upload from before tickets), or ok for a verified ticket the hourly
+ *  housekeeping deleted since. A profile photo sent again as the profile's own skips that check only while it is
+ *  still the profile's photo under the row's lock, which is no use at all; one replaced in between is checked as a
+ *  new photo first (profiles.ts saveProfile, writeProfile), so a photo whose ticket is gone is refused there as
+ *  legacy, never passed here unchecked. */
 export async function uploadRejected(q: postgres.Sql | postgres.TransactionSql, path: string): Promise<boolean> {
   const [ticket] = await q`select status from lite.media_uploads where path = ${path}`;
   return ticket?.status === "rejected";
@@ -410,8 +419,9 @@ export async function uploadRejected(q: postgres.Sql | postgres.TransactionSql, 
  *  stored there again once the URL is spent (sweepUploads, pass 1: a rejected ticket whose last delete came before
  *  then). Once the delete is done, deleted_at is set; one Storage refuses leaves it empty, and the media job deletes
  *  again once CHECK_AFTER_S has passed. A path with no ticket left (the hourly housekeeping deleted it a week after it
- *  settled) has nothing to mark: its URL was spent long before, so nothing can be stored there again, and a check
- *  refuses it as legacy.
+ *  settled) has nothing to mark: its URL was spent long before, so nothing can be stored there again, and the check
+ *  of a photo or a metadata's image refuses it as legacy (a photo the profile held is checked so once it is no longer
+ *  the profile's own, profiles.ts writeProfile).
  *  Answers whether it was deleted (nothing stored there counts as deleted); anything that fails, Storage or the
  *  database, is logged as one line (errorText: no URL, no statement or parameter) and answers false, so the request
  *  that replaced or cleared the photo still succeeds. */

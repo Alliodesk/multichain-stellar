@@ -5,9 +5,10 @@
 //   fold together, and the migration's SQL check works the fold out the same way for every character a handle may hold;
 // - a fold equal to a reserved name's, or containing a reserved part's, is "reserved"; one containing a blocked word's
 //   (the list is kept in ROT13, and so are the words named here) is "blocked"; both checks also read the fold with the
-//   other digits written for letters (2 Z, 3 E, 4 A, 6 and 9 G, 7 T) and rn as m, vv as w, cl (c1, ci) as d, which
-//   the stored fold doesn't, and ordinary handles with digits or those pairs still pass; a name that holds such a
-//   pair is still found when it is spelled with digits;
+//   other digits written for letters (2 Z, 3 E, 4 A, 6 and 9 G, 7 T) and match each name or word letter by letter with
+//   its m also found as rn, its w as vv and its d as cl (c1, ci), which the stored fold doesn't, so a pair beside a
+//   name never eats one of its letters, and ordinary handles with digits or those pairs still pass; a name that holds
+//   such a pair as letters of its own is still found, spelled with digits or with its other letters written as pairs;
 // - compounds that read as the platform's or the network's own accounts are reserved as whole names, never as parts,
 //   so handles named after the network still pass;
 // - the verdict for the availability check names the same reasons, and the conflicts (taken, held) are 409
@@ -154,6 +155,26 @@ Deno.test("the reserved and blocked checks read cl, c1 and ci as d: clyorhq, c1y
 
 Deno.test("a reserved name that holds one of the pairs read wider (official's ci, stellarnetwork's rn) is still found when it is spelled with digits", () => {
   for (const raw of ["0ffici4l", "0ffici4l_news", "st3llarnetwork", "0ff1c14l"]) assertEquals(refusalOf(raw), "reserved", raw);
+});
+
+Deno.test("names are matched letter by letter: a pair beside a reserved name never eats one of its letters, and a name's own rn stays its own while its w is written vv", () => {
+  // "clyor_news" reads CIYORNEWS: read as a whole, its RN would become an M first (CIYOMEWS) and hide the dyor in front
+  // of it. Letter by letter, the CI is dyor's D and the RN is left as it is. The same after moderator's R, before its
+  // own N, and with digits.
+  for (const raw of ["clyor_news", "cly0r_nft", "c1yornation", "clyor_now", "clyorn", "rnoclerator_news", "rnoderatornyc", "rnoderat0r_n"]) {
+    assertEquals(refusalOf(raw), "reserved", raw);
+  }
+  // stellarnetwork, a compound matched whole, holds its own RN: its W written as vv is found all the same.
+  for (const raw of ["stellarnetvvork", "5tellarnetvvork", "st3llarnetvvork", "stellar_netvvork"]) assertEquals(refusalOf(raw), "reserved", raw);
+  // A pair in a run of its letter: a blocked word's w written vv right after another v (built from its ROT13 form).
+  const spelled = h.rot13("juber").replace("w", "vvv");
+  assertEquals(refusalOf(spelled), "blocked", h.rot13(spelled));
+  assertEquals(refusalOf(`x_${spelled}`), "blocked", h.rot13(spelled));
+  // The cases read before stay refused, and ordinary handles with those letters still pass.
+  for (const raw of ["clyorhq", "c1yorhq", "cly0r", "rnoclerator", "0ffici4l", "st3llarnetwork", "dy0r_hq"]) assertEquals(refusalOf(raw), "reserved", raw);
+  for (const ok of ["clara", "cloud", "uncle", "cyclist", "click", "social", "circle", "decimal", "stellarfan", "stellar_jo", "helpme", "modern", "warn", "corn", "journal"]) {
+    assertEquals(refusalOf(ok), null, ok);
+  }
 });
 
 Deno.test("compounds that read as the platform's or the network's own accounts are reserved whole, look-alikes included; stellar inside another handle is not a part", () => {
