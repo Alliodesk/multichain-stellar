@@ -160,6 +160,11 @@ public enum StellarActivityPresenter {
             guard let code = asset(d["asset"], item: item, own: true) else { return fallback(item) }
             let got = written(d["amount"]).map { StellarActivityAmount(units: $0, code: code) }
             return ("arrow.down", .received(code: code), text(d["from"]).map { .from(address: $0, amount: got) } ?? got.map { .amount($0) })
+        case "lp_add", "lp_remove":
+            // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.4): the pool, as the server names its pair.
+            guard let symbol = text(d["symbol"]), let quote = text(d["quoteCode"]) else { return fallback(item) }
+            let title = item.kind == "lp_add" ? tr("Added \(symbol)/\(quote) liquidity") : tr("Removed \(symbol)/\(quote) liquidity")
+            return ("drop.fill", .other(title), .venue("Soroswap"))
         case "earn_deposit", "earn_withdraw":
             guard let code = asset(d["asset"], item: item, own: true) else { return fallback(item) }
             let pool = text(d["pool"]).map(StellarActivityPresentation.Subtitle.pool)

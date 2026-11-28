@@ -54,6 +54,12 @@ enum LiteTitles {
             return tr("Move this launch to Soroswap")
         case "launch_claim":
             return tr("Claim your creator fees")
+        case "lp_add":
+            guard let symbol = text(d["symbol"]), let quote = text(d["quoteCode"]) else { return nil }
+            return tr("Add \(symbol)/\(quote) liquidity")
+        case "lp_remove":
+            guard let symbol = text(d["symbol"]), let quote = text(d["quoteCode"]) else { return nil }
+            return tr("Remove \(symbol)/\(quote) liquidity")
         case "approve":
             // Only the removed Stellar USDC bridge asked for an allowance, of USDC alone: its old steps' titles.
             guard text(d["spender"]) == "Circle CCTP", let amount = units(d["amount"]) else { return nil }
@@ -109,6 +115,8 @@ enum LiteTitles {
             return (tr("Collected \(symbol) creator fees"), "")
         case let .launchV2(_, title, body):
             return (title, body)
+        case let .liquidity(add, symbol, quoteCode):
+            return (add ? tr("Liquidity added") : tr("Liquidity removed"), "\(symbol)/\(quoteCode) · Soroswap")
         }
     }
 
