@@ -393,8 +393,11 @@ Moments were removed in this order, because other features leaned on Moments' fi
     Aquarius) the trade for the amount is a second point when only one small trade is usable; an order-book path
     known only at its tenth is unknown. A lone thousandth is its own spot.
   - A trade that brings under 100 base units is unknown. A dust-size buy of a coarse token can read a little high.
-  - Over random pools and books (fees, decimals 0–18, unanswered and 0 small trades, thin tops, a second pool, two
-    venues) every reading is within 1.5 points of the truth, and every unknown is one of the above.
+  - Over random pools and direct books (fees, decimals 0–18, unanswered and 0 small trades, thin tops, a second pool,
+    two venues) every reading is within 1.5 points of the truth, and every unknown is one of the above. A Stellar DEX
+    path through another asset whose way is an order book reads high once its impact is high (its second level is a
+    straight line, which the fit takes for a curve): about 17.5% at a true 16%, never past the block under 13.5%. An
+    offer at its top smaller than its thousandth is averaged in, so it reads against the levels behind it.
   - Unknown is never blocked; it warns ("Price impact unknown") on the screen and the review, and the review's
     Confirm is held for 1.5 s, buy or sell.
   - The hint (`maxAmountAtImpact`) aims at 4.9%, so the amount it names reads under 5% quoted again. The screen shows
@@ -408,8 +411,8 @@ Moments were removed in this order, because other features leaned on Moments' fi
     (`acceptHighImpact`) and the plan's step and its log row record (`acceptedImpactBps`). A starter swap's SDEX
     fallback is held to the same block. The screen's tier counts the fallback the plan may take; the review's Price
     impact row, its hold and its question name the stricter of the two until the swap step is built, then the built
-    route's own. A sell is never blocked,
-    so a holder can always get out. The phone words the 422 itself, in the user's language, with its two figures.
+    route's own. Unknown is the stricter beside a known figure under 10% (it warns and holds); from 10% the figure,
+    which holds as well. A sell is never blocked, so a holder can always get out. The phone words the 422 itself, in the user's language, with its two figures.
 - **Value.** Each route carries what it sells and brings in dollars and the loss between them (`valueInUsd`,
   `valueOutUsd`, `totalLossBps`); You Receive shows the change ("$167.86 (−83.2%)") and the review a Value row. Dollar
   values use mainnet prices everywhere; on testnet, where pools aren't priced like mainnet markets, Swap and its review

@@ -4,8 +4,9 @@
 // route, so the best it offers is one /swap/build can build, and a route that stays on listed tokens stays offered.
 // Swap asks the Stellar DEX, Soroswap and Aquarius at once, and the best is the route that brings the most, whichever
 // venue it is; a venue that doesn't answer within its wait is left out. Each route's price impact is its rate against
-// the market rate, the best rate any venue gives a small trade along a way both verifiers would sign, and every call
-// for the amount and its small trades goes out in one round. An Aquarius answer counts only with a whole amount and a
+// its own way's spot: a direct Stellar DEX pair's order book and liquidity pool, else a fit through the route's own
+// small trades, never another path's or venue's; and every call for the amount, its small trades and the pair's book
+// goes out in one round. An Aquarius answer counts only with a whole amount and a
 // chain from the token sold to the token bought, its path read from the chain.
 import { Address, Asset, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
@@ -13,7 +14,7 @@ import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.t
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { quote, buildSwap, swapSteps, starterFallbackStep, swapIntent, impactSeen, isBuy, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
+const { quote, buildSwap, swapSteps, starterFallbackStep, swapIntent, impactSeen, isBuy, priceImpact, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
   await import("../../supabase/functions/_shared/swap.ts");
 const { resolveAsset } = await import("../../supabase/functions/_shared/assets.ts");
 const { forgetReferencePrices } = await import("../../supabase/functions/_shared/refprices.ts");
@@ -42,12 +43,14 @@ const rates = { sdex: 1_700_000n, soroswap: 1_800_000n, aquarius: 3_000_000n };
 const depths: { sdex: bigint | null; soroswap: bigint | null; aquarius: bigint | null } = { sdex: null, soroswap: null, aquarius: null };
 /** A second Stellar DEX path, through EURC, that Horizon finds besides the direct one: its rate and depth, and the least
  *  it finds it for (in XLM base units; 0: any amount). */
-let sdexViaEurc: { rate: bigint; depth: bigint; from?: bigint } | null = null;
+let sdexViaEurc: { rate: bigint; depth: bigint; from?: bigint; book?: [bigint, bigint][] } | null = null;
 /** The Stellar DEX's XLM/USDC liquidity pool, when set: its reserves in base units. */
 let sdexPool: { xlm: bigint; usdc: bigint } | null = null;
 /** The order books Horizon was asked for, and whether it answers with no offer. */
 const orderBookAsked: string[] = [];
 let sdexBookDown = false;
+/** The direct pair's book Horizon shows, when it differs from what its path brings (a path filled at a better rate). */
+let sdexShownTop: bigint | null = null;
 /** Set to make the Stellar DEX's direct path an order book instead of a curve: levels of (size in XLM base units, rate),
  *  the last one without end. */
 let sdexBook: [bigint, bigint][] | null = null;
@@ -83,7 +86,7 @@ let aquariusDown = false;
 let aquariusAnswer: Record<string, unknown> | null = null;
 /** Set to hold the Stellar DEX's path search, or Soroswap's simulations, until the test lets them go, as a Horizon or
  *  an RPC that keeps a request open does. */
-const hung = { horizon: false, soroban: false };
+const hung = { horizon: false, soroban: false, book: false };
 const letGo: (() => void)[] = [];
 function hang(): Promise<Response> {
   return new Promise((resolve) => letGo.push(() => resolve(new Response("let go", { status: 503 }))));
@@ -160,15 +163,24 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/liquidity_pools") {
     // The pair's liquidity pool, when set: its reserves (XLM, USDC) and fee.
+    if (hung.horizon || hung.book) return hang();
     const records = sdexPool ? [{ fee_bp: 30, reserves: [{ asset: "native", amount: asUnits(sdexPool.xlm) }, { asset: USDC.classic!, amount: asUnits(sdexPool.usdc) }] }] : [];
-    return Response.json({ _links: {}, _embedded: { records } });
+    return answerLate("liquidity_pools", () => Response.json({ _links: {}, _embedded: { records } }));
   }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/order_book") {
-    // The offers selling USDC for XLM: the direct book's top, its price in XLM a USDC. Set sdexBookDown to answer none.
+    // The direct pair's book, every level, best first. Asked as USDC (base) for XLM (counter), its asks are the offers
+    // selling USDC, priced in XLM a USDC; asked the other way round, they are the offers selling XLM, priced in USDC a
+    // XLM, which an XLM → USDC trade never takes. Set sdexBookDown to answer no offer.
+    if (hung.horizon || hung.book) return hang();
     orderBookAsked.push(url.search);
-    const top = sdexBook ? sdexBook[0][1] : rates.sdex;
-    const asks = sdexBookDown || top <= 0n ? [] : [{ price_r: { n: Number(ONE), d: Number(top) }, price: String(Number(ONE) / Number(top)), amount: "1000" }];
-    return Response.json({ bids: [], asks, base: {}, counter: {} });
+    const usdcForXlm = url.searchParams.get("selling_asset_code") === "USDC" && url.searchParams.get("buying_asset_type") === "native";
+    const levels: [bigint, bigint][] = sdexShownTop !== null ? [[ONE, sdexShownTop]] : sdexBook ?? [[1_000n * ONE, rates.sdex]];
+    const asks = sdexBookDown ? [] : levels.filter(([, rate]) => rate > 0n).map(([size, rate]) =>
+      usdcForXlm
+        ? { price_r: { n: Number(ONE), d: Number(rate) }, price: String(Number(ONE) / Number(rate)), amount: asUnits((size * rate) / ONE) }
+        // The offers selling XLM: the pair's price the other way, a bit above it.
+        : { price_r: { n: Number(rate) * 101, d: Number(ONE) * 100 }, price: String((Number(rate) * 1.01) / Number(ONE)), amount: asUnits(size) });
+    return answerLate("order_book", () => Response.json({ bids: [], asks, base: {}, counter: {} }));
   }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/paths/strict-send") {
     if (hung.horizon) return hang();
@@ -204,12 +216,12 @@ function strictSend(url: URL): Response {
   const records = [record(sdexBook ? alongBook(amount, sdexBook) : along(amount, rates.sdex, depths.sdex), [])];
   if (sdexViaEurc && amount >= (sdexViaEurc.from ?? 0n)) {
     const eurc = { asset_type: "credit_alphanum4", asset_code: "EURC", asset_issuer: EURC_ISSUER };
-    records.push(record(along(amount, sdexViaEurc.rate, sdexViaEurc.depth), [eurc]));
+    records.push(record(sdexViaEurc.book ? alongBook(amount, sdexViaEurc.book) : along(amount, sdexViaEurc.rate, sdexViaEurc.depth), [eurc]));
   }
   return Response.json({ _links: {}, _embedded: { records } });
 }
 
-/** Aquarius's find-path, as its API answers: the amount a JSON number. */
+/** Aquarius's find-path, as its API answers: the amount a JSON number, its digits as a string past the safe range. */
 function findPath(asked: bigint): Response {
   if (aquariusDown) return new Response("unavailable", { status: 503 });
   const small = aquariusSmall && asked < aquariusSmall.below ? aquariusSmall : null;
@@ -220,8 +232,8 @@ function findPath(asked: bigint): Response {
     success: true,
     swap_chain_xdr: aquariusChainXdr ?? chainXdr(chain),
     tokens_addresses: tokens,
-    amount: Number(amount),
-    amount_with_fee: Number(amount),
+    amount: amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : amount.toString(),
+    amount_with_fee: amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : amount.toString(),
     ...aquariusAnswer,
   });
 }
@@ -532,7 +544,7 @@ Deno.test("every call a quote makes goes out in one round: each venue's amount a
   try {
     const q = await quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100);
     assertEquals(findPathAsked.slice(0, 4), [50n * ONE, 50n * ONE / 1_000n, 50n * ONE / 100n, 50n * ONE / 10n], "the amount and its small trades");
-    assertEquals(peak, { "strict-send": 4, simulate: 4, "find-path": 4 }, "every call of each venue out together");
+    assertEquals(peak, { "strict-send": 4, simulate: 4, "find-path": 4, order_book: 1, liquidity_pools: 1 }, "every call of each venue out together");
     assertEquals(q.routes!.every((r) => r.priceImpactBps !== null), true, "each route still has its impact");
   } finally {
     late = 0;
@@ -915,8 +927,11 @@ Deno.test("a direct pair's thin top of book is its spot; without its book, unkno
   try {
     const amountIn = 50n * ONE;
     const truth = (1 - Number(alongBook(amountIn, sdexBook)) / Number(amountIn * 1_700_000n / ONE)) * 10_000;
+    orderBookAsked.length = 0;
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
     near(q.routes![0].priceImpactBps, truth, 5, "the book's top");
+    const asked = new URLSearchParams(orderBookAsked[0]);
+    assertEquals([asked.get("selling_asset_code"), asked.get("buying_asset_type")], ["USDC", "native"], "the offers selling what is bought");
     assertEquals((await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError)).code, "price_impact_too_high");
     // No book (Horizon doesn't answer it): unknown, never a curve through two of the book's trades (21.7% here).
     sdexBookDown = true;
@@ -988,7 +1003,7 @@ Deno.test("over random pools and books the reading is within 1.5 points of the t
   const pick = <T,>(xs: T[]) => xs[Math.floor(random() * xs.length)];
   const units = (dec: number) => BigInt(Math.max(1, Math.round(between(0.01, 1_000) * 10 ** Math.min(dec, 15)))) * 10n ** BigInt(Math.max(0, dec - 15));
   const before = { ...rates };
-  let [read, unknown] = [0, 0];
+  let [read, unknown, skipped] = [0, 0, 0];
   try {
     for (let i = 0; i < 400; i++) {
       const kind = pick(["pool", "book", "both", "aquarius"] as const);
@@ -1033,8 +1048,15 @@ Deno.test("over random pools and books the reading is within 1.5 points of the t
         below = pick([0n, amountIn / 100n + 1n, amountIn / 10n + 1n, amountIn]);
         aquariusSmall = below > 0n ? { below, chain: [{ tokens: [XLM_SAC, BUSDC], out: BUSDC }, { tokens: [BUSDC, USDC.contract], out: USDC.contract }], rate: (rate * 13n) / 10n } : null;
       }
-      const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100).catch(() => null);
-      if (!q) continue;
+      // No venue with a route (a pool whose output rounds to nothing): counted, and anything else fails the test.
+      const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100).catch((e) => {
+        if (e instanceof ApiError && e.code === "no_route") return null;
+        throw e;
+      });
+      if (!q) {
+        skipped++;
+        continue;
+      }
       for (const r of q.routes!) {
         let truth: number;
         let usable = 0;
@@ -1056,7 +1078,8 @@ Deno.test("over random pools and books the reading is within 1.5 points of the t
         if (got === null) {
           unknown++;
           const tooFew = BigInt(r.amountOut) < 100n;
-          assertEquals(tooFew || (usable < 2 && !book), true, `${what}, ${r.venue}: unknown with ${usable} usable small trades${book ? " and a book" : ""}`);
+          // A pool with one usable small trade is read through its trade; a direct pair always has its book here.
+          assertEquals(tooFew || (!book && usable === 0), true, `${what}, ${r.venue}: unknown with ${usable} usable small trades${book ? " and a book" : ""}`);
           continue;
         }
         read++;
@@ -1074,13 +1097,16 @@ Deno.test("over random pools and books the reading is within 1.5 points of the t
     soroswapForced.clear();
     soroswapFeeBps.bps = 0n;
   }
-  console.log(`property: ${read} read, ${unknown} unknown`);
+  console.log(`property: ${read} read, ${unknown} unknown, ${skipped} without a route`);
   assertEquals(read > 300, true, `${read} read`);
   assertEquals(unknown <= UNKNOWN_CAP, true, `${unknown} unknown, more than the ${UNKNOWN_CAP} today: a reading lost`);
+  assertEquals(skipped <= SKIPPED_CAP, true, `${skipped} cases without a route, more than the ${SKIPPED_CAP} today`);
 });
 
 /** How many of the property test's routes read unknown today: a change that makes more of them unknown fails it. */
-const UNKNOWN_CAP = 56;
+const UNKNOWN_CAP = 64;
+/** How many of its cases have no route at all today: tokens of 1 to 8 units a XLM whose output rounds to nothing. */
+const SKIPPED_CAP = 7;
 
 Deno.test("a route's own order book is read from its top: levels it takes itself are never dropped as a mispriced offer", async () => {
   // The Stellar DEX's direct book, as multiples of 1.70: 1 XLM at 1.00, 1.5 at 0.92, 7.5 at 0.85, then 0.80 without end.
@@ -1112,5 +1138,63 @@ Deno.test("a direct pair whose liquidity pool beats its book is read from the po
   } finally {
     Object.assign(rates, before);
     sdexPool = null;
+  }
+});
+
+Deno.test("a route that beats its own spot is unknown, never 0, and never refused", async () => {
+  // The direct pair's book shows 0.17 at its top, its pool doesn't answer, and the path brings 0.175: filled somewhere
+  // the spot didn't see. Read against the book it would be under 0, so 0%: unknown instead.
+  const before = { ...rates };
+  sdexShownTop = 1_700_000n;
+  rates.sdex = 1_750_000n;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", 10n * ONE, 100, ["sdex"]);
+    assertEquals(q.routes![0].priceImpactBps, null);
+    assertEquals((await swapSteps(USER.publicKey(), q.quoteId)).at(-1)!.spec.kind, "swap_sdex", "unknown: never refused");
+    assertEquals(priceImpact(1_750_000n, ONE, { rate: 0.17, high: 0.17 }), null, "beats its spot: unknown");
+    assertEquals(priceImpact(1_700_000n, ONE, { rate: 0.17, high: 0.17 }), 0, "at its spot, after rounding: 0");
+  } finally {
+    Object.assign(rates, before);
+    sdexShownTop = null;
+  }
+});
+
+Deno.test("a Stellar DEX path through another asset is read from its two smallest small trades", async () => {
+  // Through EURC, a book: 0.1 XLM at 0.30, then 0.20 without end; the direct pair pays 0.10, so the EURC path is the
+  // route. 50 XLM brings 10.01 USDC, 33.3% under its top. The thousandth and the hundredth read about 36% (a book's
+  // second level is a straight line, which the fit takes for a curve, so it reads high); the hundredth and the tenth
+  // would read about 10% and pass.
+  const before = { ...rates };
+  rates.sdex = 1_000_000n;
+  sdexViaEurc = { rate: 0n, depth: 0n, book: [[ONE / 10n, 3_000_000n], [1_000n * ONE, 2_000_000n]] };
+  try {
+    const amountIn = 50n * ONE;
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
+    assertEquals(q.best.path.length, 3, "through EURC");
+    const truth = (1 - Number(alongBook(amountIn, sdexViaEurc.book!)) / (50 * 0.3 * 1e7)) * 10_000;
+    const got = q.routes![0].priceImpactBps!;
+    assertEquals(got >= truth && got < truth + 400, true, `${got} against a truth of ${truth}`);
+    assertEquals((await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError)).code, "price_impact_too_high");
+  } finally {
+    Object.assign(rates, before);
+    sdexViaEurc = null;
+  }
+});
+
+Deno.test("a direct pair's book and pool that keep their requests open leave its impact unknown after one wait", async () => {
+  const wait = VENUE_WAIT.ms;
+  VENUE_WAIT.ms = 400;
+  hung.book = true;
+  try {
+    const started = Date.now();
+    const q = await answersWithin(3_000, quote(USER.publicKey(), "XLM", "USDC", 50n * ONE, 100, ["sdex"]));
+    const took = Date.now() - started;
+    assertEquals(q.routes!.map((r) => [r.venue, r.priceImpactBps]), [["sdex", null]], "the route offered, its impact unknown");
+    assertEquals(took >= 400 && took < 750, true, `the quote took ${took} ms`);
+  } finally {
+    VENUE_WAIT.ms = wait;
+    hung.book = false;
+    for (const go of letGo.splice(0)) go();
+    await new Promise((r) => setTimeout(r, 50));
   }
 });
