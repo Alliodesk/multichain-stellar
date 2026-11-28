@@ -211,20 +211,16 @@ export const PROBE_SHARES = [1_000n, 100n, 10n] as const;
  *  its output down, so a trade is read at the middle of what it may have brought (`rateOf`), off by up to half a unit,
  *  0.5% at 100 units. 0 is unknown. */
 export const PROBE_MIN_UNITS = 100n;
-/** The slack over what a pool's curve allows that a smaller trade's rate may have over the next larger one's and still
- *  be used (`onCurve`): a few units of a mispriced offer, or a thin pool's top, fill the small trades only. */
-export const PROBE_SLACK_BPS = 200n;
 
-/** A venue's answer to a quote: its route for the amount, and for each of the small trades (`PROBE_SHARES`) what the
- *  route's own path or chain brings (`own`, which its price impact is measured against), and the most the venue brings
- *  along any way both verifiers would sign (`small`, for the market rate a route is measured against when its own small
- *  trade is unknown). Null for a small trade it doesn't answer that way: a way off the allowlist never counts (testnet's
- *  Aquarius answers a small XLM → USDC trade through AQUA and USDT, a far better rate nobody can sign). Every call goes
- *  out at once, each within VENUE_WAIT. */
+/** A venue's answer to a quote: its route for the amount; for each of the small trades (`PROBE_SHARES`) what the
+ *  route's own path or chain brings (`own`, null where the venue doesn't answer it that way); and for a Stellar DEX
+ *  route, the best offer on the pair's order book (`book`), the spot rate of a direct path. Only the route's own way
+ *  ever sets its spot: another pool, another chain or another venue never does. Every call goes out at once, each
+ *  within VENUE_WAIT. */
 export interface Answer {
   route: Route;
   own: (bigint | null)[];
-  small: (bigint | null)[];
+  book?: Spot | null;
 }
 
 /** The small trades' amounts for `amountIn`: one for each of PROBE_SHARES, 0 for a share that rounds to nothing. */
@@ -232,27 +228,38 @@ function probeAmounts(amountIn: bigint): bigint[] {
   return PROBE_SHARES.map((d) => amountIn / d);
 }
 
-/** The largest of `outs`, null for none. */
-function most(outs: (bigint | null | undefined)[]): bigint | null {
-  return outs.reduce<bigint | null>((a, b) => (b !== null && b !== undefined && b > 0n && (a === null || b > a) ? b : a), null);
+/** The best rate the Stellar DEX's order book offers for selling `sell` for `buy`, in base units of `buy` a base unit of
+ *  `sell`: its lowest ask among the offers selling `buy` for `sell` (Horizon's price is `sell` a `buy`, so the rate is
+ *  its inverse). Both are classic assets, of 7 decimals. Null without an offer. */
+async function sdexBookSpot(sell: ResolvedAsset, buy: ResolvedAsset): Promise<Spot | null> {
+  if (!sell.classic || !buy.classic) return null;
+  try {
+    const book = await horizon().orderbook(classicAsset(buy.classic), classicAsset(sell.classic)).call();
+    const best = (book.asks ?? [])[0] as { price_r?: { n: number; d: number } } | undefined;
+    const [n, d] = [Number(best?.price_r?.n), Number(best?.price_r?.d)];
+    if (!(n > 0) || !(d > 0)) return null;
+    return { rate: d / n, high: d / n };
+  } catch {
+    return null;
+  }
 }
 
 /** The Stellar DEX: Horizon's best path for the amount; for each small trade, that same path's output when Horizon
- *  still finds it, and its best path's (a path payment runs no token code, so any path counts). */
+ *  still finds it; and the pair's order book (`sdexBookSpot`). */
 async function askSdex(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, smalls: bigint[]): Promise<Answer | null> {
-  const [full, ...little] = await Promise.all([within(sdexRoutes(sell, buy, amountIn)), ...smalls.map((x) => (x > 0n ? within(sdexRoutes(sell, buy, x)) : null))]);
+  const [full, book, ...little] = await Promise.all([
+    within(sdexRoutes(sell, buy, amountIn)),
+    within(sdexBookSpot(sell, buy)),
+    ...smalls.map((x) => (x > 0n ? within(sdexRoutes(sell, buy, x)) : null)),
+  ]);
   const route = full?.[0];
   if (!route) return null;
   const same = (l: Route[] | null) => l?.find((r) => r.path.join() === route.path.join());
-  return {
-    route,
-    own: little.map((l) => (same(l) ? BigInt(same(l)!.amountOut) : null)),
-    small: little.map((l) => most((l ?? []).map((r) => BigInt(r.amountOut)))),
-  };
+  return { route, own: little.map((l) => (same(l) ? BigInt(same(l)!.amountOut) : null)), book };
 }
 
-/** Soroswap: the path that brings the most, direct or through XLM or USDC, and the most any of them brings for each
- *  small trade. */
+/** Soroswap: the path that brings the most, direct or through XLM or USDC, and that path's output for each small
+ *  trade. */
 async function askSoroswap(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, smalls: bigint[]): Promise<Answer | null> {
   const paths = soroswapPaths(sell, buy);
   const answers = await Promise.all(paths.map((p) =>
@@ -262,21 +269,17 @@ async function askSoroswap(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bi
     .filter((r) => signable(r, sell, buy));
   const best = pickBest(found);
   if (!best) return null;
-  const listed = answers.filter((_, i) => signable({ venue: "soroswap", amountOut: "0", path: paths[i] }, sell, buy));
   const own = answers[paths.indexOf(best.path)];
-  return { route: best, own: smalls.map((_, k) => own[k + 1]), small: smalls.map((_, k) => most(listed.map((a) => a[k + 1]))) };
+  return { route: best, own: smalls.map((_, k) => own[k + 1]) };
 }
 
-/** Aquarius: find-path's chain for the amount; for each small trade, its output when find-path answers it with the
- *  same chain, and along whichever chain it answers with as long as both verifiers would sign that chain. */
+/** Aquarius: find-path's chain for the amount, and its output for each small trade when find-path answers it with the
+ *  same chain (testnet's answers a small XLM → USDC trade through AQUA and USDT instead: unknown, never another chain's
+ *  rate). */
 async function askAquarius(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, smalls: bigint[]): Promise<Answer | null> {
   const [route, ...little] = await Promise.all([within(quoteAquarius(sell, buy, amountIn)), ...smalls.map((x) => (x > 0n ? within(quoteAquarius(sell, buy, x)) : null))]);
   if (!route) return null;
-  return {
-    route,
-    own: little.map((l) => (l && l.chainXdr === route.chainXdr ? BigInt(l.amountOut) : null)),
-    small: little.map((l) => (l && signable(l, sell, buy) ? BigInt(l.amountOut) : null)),
-  };
+  return { route, own: little.map((l) => (l && l.chainXdr === route.chainXdr ? BigInt(l.amountOut) : null)) };
 }
 
 /** A trade along one way: what `size` brings (`out`), in base units. */
@@ -296,46 +299,17 @@ export interface Spot {
  *  the most (1). */
 const rateOf = (p: Point, extra = 0.5) => (Number(p.out) + extra) / Number(p.size);
 
-/** `points` (one per small trade, unknown and 0 left out) that keep to a pool's curve, finest first. From the largest
- *  down, each next larger trade (`anchor` first, the venue's own trade for the amount) is accepted, and a smaller one
- *  only when its rate is above the next larger one's by no more than a constant-product curve allows, the depth read
- *  from how the rate falls between the next two larger ones, plus PROBE_SLACK_BPS: a few units of a mispriced offer,
- *  enough for the small trades only, never set a spot rate. */
-export function onCurve(points: Point[], anchor: Point | null): Point[] {
-  const known = points.filter((p) => p.size > 0n && p.out > 0n).sort((a, b) => (a.size < b.size ? -1 : 1));
-  const chain: Point[] = anchor && anchor.out > 0n ? [anchor] : [];
-  for (let i = known.length - 1; i >= 0; i--) {
-    const p = known[i];
-    const [c1, c2] = [chain.at(-1), chain.at(-2)];
-    if (!c1 || rateOf(p) <= rateOf(c1) * curveAllowance(p, c1, c2)) chain.push(p);
-  }
-  return chain.filter((p) => p !== anchor).reverse();
-}
-
-/** How much better than `y`'s rate the smaller `x`'s may be: on a constant-product curve, rate(v) ∝ 1 / (depth + v),
- *  so rate(x) / rate(y) = (depth + y) / (depth + x), the depth read from y's and the larger z's rates. Unbounded without
- *  z, or a fall that says nothing of a pool; PROBE_SLACK_BPS over it. */
-function curveAllowance(x: Point, y: Point, z: Point | undefined): number {
-  if (!z) return Infinity;
-  const slack = 1 + Number(PROBE_SLACK_BPS) / 10_000;
-  const q = rateOf(y) / rateOf(z);
-  if (!(q > 1)) return slack;
-  // (depth + z) / (depth + y) = q
-  const depth = (Number(z.size) - q * Number(y.size)) / (q - 1);
-  if (!(depth > 0)) return Infinity;
-  return ((depth + Number(y.size)) / (depth + Number(x.size))) * slack;
-}
-
-/** The spot rate small trades say a way has: the two smallest usable ones (`onCurve`, and bringing PROBE_MIN_UNITS),
- *  extrapolated to a trade of size zero along a constant-product curve through both (to first order the line through
- *  them: r0 = r_s + (r_s − r_b)·s/(b − s); exact for a constant-product pool, so a far point, the tenth or the trade
- *  itself, reads true too). `check`: the trade for the amount the small trades are checked against (`onCurve`), for
- *  another way's (a venue's other small trades, the market); none for the route's own, whose small trades it takes
- *  itself, an order book's top levels included, checked only against one another. `own`: the route's own trade for the
- *  amount, a point of its own when fewer than two small trades are usable, never alone. A lone thousandth is its own
- *  spot; a lone hundredth or tenth says too little, and none is unknown: null. */
-export function spotOf(points: Point[], check: Point | null, own: Point | null, thousandth: bigint): Spot | null {
-  const usable = onCurve(points, check).filter((p) => p.out >= PROBE_MIN_UNITS);
+/** The spot rate a route's own small trades say its way has: the two smallest usable ones (bringing PROBE_MIN_UNITS;
+ *  never dropped, the route takes them itself), extrapolated to a trade of size zero along a constant-product curve
+ *  through both (to first order the line through them: r0 = r_s + (r_s − r_b)·s/(b − s); exact for a constant-product
+ *  pool, so a far pair reads true too). `own`: for a pool (Soroswap, Aquarius), the route's own trade for the amount, a
+ *  second point when only one small trade is usable, never alone; none for an order book, whose tenth and trade say
+ *  little of its top. A lone thousandth is its own spot; a lone hundredth or tenth says too little, and none is unknown:
+ *  null.
+ *  Accepted: a dust-size buy of a coarse token (a few thousandths of a XLM) can read its impact a little high, its
+ *  small trades bringing barely PROBE_MIN_UNITS read at the middle of their rounding. */
+export function spotOf(points: Point[], own: Point | null, thousandth: bigint): Spot | null {
+  const usable = points.filter((p) => p.size > 0n && p.out >= PROBE_MIN_UNITS).sort((a, b) => (a.size < b.size ? -1 : 1));
   if (own && own.out >= PROBE_MIN_UNITS && usable.length === 1) usable.push(own);
   if (usable.length === 0) return null;
   if (usable.length === 1) {
@@ -361,31 +335,30 @@ function extrapolate(s: Point, b: Point, extra: number): number {
  *  `amountIn` (`amountOut`) is than the spot rate it is measured against (`spot`). Null for none, and for a route
  *  whose rate beats the spot's highest: that spot then misses the route's own way, so its impact is unknown, never 0. */
 export function priceImpact(amountOut: string | bigint, amountIn: bigint, spot: Spot | null): number | null {
-  if (!spot || amountIn <= 0n || !(spot.rate > 0)) return null;
+  // A trade that brings fewer units than a small trade must says too little of its own rate: unknown.
+  if (!spot || amountIn <= 0n || !(spot.rate > 0) || BigInt(amountOut) < PROBE_MIN_UNITS) return null;
   const out = Number(BigInt(amountOut));
-  // Beats it even at the least the route may have brought: unknown.
-  if (out / Number(amountIn) > spot.high) return null;
+  // Beats it even at the least the route may have brought (beyond a float's rounding): unknown.
+  if (out / Number(amountIn) > spot.high * (1 + 1e-9)) return null;
   // Read at the middle of its rounding, as the small trades are.
   const rate = (out + 0.5) / Number(amountIn);
   return Math.max(0, Math.round((1 - rate / spot.rate) * 10_000));
 }
 
-/** The spot rate each route is measured against: its own way's (its own small trades, its own trade for the amount a
- *  point too); where that is unknown, its venue's other small trades along ways both verifiers would sign; and only
- *  where its venue answered no small trade that way, the market's, the best spot of any venue. So a thin pool priced
- *  better on another venue never makes a deep route read high. */
+/** The spot rate each route is measured against, from its own way only: a Stellar DEX direct pair's order book (a
+ *  route that beats its best offer, through the pair's liquidity pool, is unknown), else its own small trades
+ *  (`spotOf`). Another pool, chain or venue never sets it, so a thin pool priced better elsewhere
+ *  never makes a deep route read high, nor a deep one elsewhere a thin route read low. Null: unknown, which the phone
+ *  holds to a 1.5 s confirm and never blocks. */
 export function references(amountIn: bigint, answers: Answer[]): Map<Route, Spot | null> {
   const smalls = probeAmounts(amountIn);
-  const thousandth = smalls[0];
-  const points = (outs: (bigint | null)[]) => outs.flatMap((out, k) => (out !== null && out > 0n ? [{ size: smalls[k], out }] : []));
-  const anchor = (a: Answer): Point => ({ size: amountIn, out: BigInt(a.route.amountOut) });
-  const venue = new Map(answers.map((a) => [a, spotOf(points(a.small), anchor(a), null, thousandth)]));
-  const market = [...venue.values()].reduce<Spot | null>((m, v) => (v && (!m || v.rate > m.rate) ? v : m), null);
   return new Map(answers.map((a) => {
-    const own = spotOf(points(a.own), null, anchor(a), thousandth);
-    if (own) return [a.route, own];
-    if (points(a.small).length > 0) return [a.route, venue.get(a) ?? null];
-    return [a.route, market];
+    // A direct pair's spot is its book's: a curve through two of a book's trades overshoots its top. No book, unknown.
+    const direct = a.route.venue === "sdex" && a.route.path.length === 2;
+    if (direct) return [a.route, a.book ?? null];
+    const points = a.own.flatMap((out, k) => (out !== null && out > 0n ? [{ size: smalls[k], out }] : []));
+    const pool = a.route.venue !== "sdex";
+    return [a.route, spotOf(points, pool ? { size: amountIn, out: BigInt(a.route.amountOut) } : null, smalls[0])];
   }));
 }
 

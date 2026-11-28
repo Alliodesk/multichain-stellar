@@ -597,12 +597,12 @@ export interface QuoteRoute {
   venue: SwapVenue;
   amountOut: Units;
   minOut: Units;
-  /** The route's rate for the amount against the spot rate of the way it goes: read from its own path's or chain's
-   *  small trades (a thousandth, a hundredth or a tenth of the amount, each bringing 100 base units or more and keeping
-   *  to a pool's curve) and its trade for the amount, extrapolated to a trade of size zero along a constant-product
-   *  curve; where none is known, from its venue's other small trades along ways both verifiers would sign; and only
-   *  where its venue answered none, the best spot of any venue. Null when unknown (none read, or the route beats the
-   *  spot read): the swap is then allowed, and the phone says the impact is unknown. */
+  /** The route's rate for the amount against the spot rate of its own way, never another pool's, chain's or venue's:
+   *  a Stellar DEX direct pair's order book (its best offer); else its own small trades (a thousandth, a hundredth or
+   *  a tenth of the amount, each bringing 100 base units or more), the two smallest extrapolated to size zero along a
+   *  constant-product curve, a pool's trade for the amount a second point when only one is usable. Null when unknown
+   *  (too few of its own, no book, a trade of under 100 base units, or a route that beats its book): never refused,
+   *  and the phone holds a swap whose impact is unknown to a 1.5 s confirm. */
   priceImpactBps: number | null;
   path: string[];
   best: boolean;

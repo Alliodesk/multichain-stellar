@@ -382,20 +382,23 @@ Moments were removed in this order, because other features leaned on Moments' fi
   the phone's verifier holds the transaction to it. The phone reads every value a venue's transaction carries, the
   executable tag (SCV_EXECUTABLE_TAG) that Aquarius's pools key storage with included.
 - **Price impact.** One measure everywhere (`priceImpactBps`): the route's rate for the amount against the spot rate of
-  the way it goes. The spot is read from the route's own path's or chain's small trades (a thousandth, a hundredth and
-  a tenth of the amount) and its trade for the amount: the two smallest usable ones, extrapolated to a trade of size
-  zero along a constant-product curve through both (to first order the line through them; exact for a constant-product
-  pool, so a far pair reads true too). A small trade is usable when it brings 100 base units or more (read at the
-  middle of the venue's rounding) and keeps to a pool's curve against the larger ones (another way's also against its
-  own trade for the amount; the route's own, whose levels it takes itself, among its small trades only), so a few units
-  of a mispriced offer never set a spot; 0 is unknown; a lone thousandth is its own spot, a lone hundredth or tenth
-  says too little, and the route's own trade for the amount is a second point when only one small trade is usable.
-  Where the route's own way is unknown, its venue's other signable small trades stand in, and only where its venue
-  answered none, the best spot of any venue: a thin pool priced better elsewhere never makes a deep route read high. A
-  route that beats the spot read is unknown, never 0. Over random constant-product pools the reading is within 1.5
-  points of the truth. The hint (`maxAmountAtImpact`) aims at 4.9%, so the amount it names reads under 5% quoted
-  again. The screen shows the impact beside the route, and the review on a row of its own, from the quote reviewed;
-  when it can't be read both say it is unknown, never zero.
+  its own way. Only the route's own way sets it, never another pool, chain or venue: a thin pool priced better
+  elsewhere never makes a deep route read high, nor a deep one elsewhere a thin route read low.
+  - A Stellar DEX direct pair: its order book's best offer, asked in the same round. A route that beats it (through
+    the pair's liquidity pool) is unknown; no book, unknown.
+  - Anything else: the route's own small trades (a thousandth, a hundredth and a tenth of the amount), the two
+    smallest that bring 100 base units or more (read at the middle of the venue's rounding; 0 or no answer is
+    unknown, and the route's own are never dropped), extrapolated to a trade of size zero along a constant-product
+    curve through both: to first order the line through them, exact for a constant-product pool. For a pool (Soroswap,
+    Aquarius) the trade for the amount is a second point when only one small trade is usable; an order-book path
+    known only at its tenth is unknown. A lone thousandth is its own spot.
+  - A trade that brings under 100 base units is unknown. A dust-size buy of a coarse token can read a little high.
+  - Over random pools and books (fees, decimals 0–18, unanswered and 0 small trades, thin tops, a second pool, two
+    venues) every reading is within 1.5 points of the truth, and every unknown is one of the above.
+  - Unknown is never blocked; it warns ("Price impact unknown") on the screen and the review, and the review's
+    Confirm is held for 1.5 s, buy or sell.
+  - The hint (`maxAmountAtImpact`) aims at 4.9%, so the amount it names reads under 5% quoted again. The screen shows
+    the impact beside the route, and the review on a row of its own, from the quote reviewed.
   - From 3% the figure stands out. From 5% a warning under You Receive names it, and the button reads "Swap Anyway".
   - From 10% the review's Confirm is held for 1.5 s (`HoldToConfirmButton`: the brand's full fill, a darker fill
     sweeping across while held, the neutral fill when disabled); VoiceOver's action asks first.
