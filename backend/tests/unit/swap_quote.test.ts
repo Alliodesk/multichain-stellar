@@ -39,7 +39,7 @@ const POOL_HASH = Buffer.alloc(32, 5);
 const rates = { sdex: 1_700_000n, soroswap: 1_800_000n, aquarius: 3_000_000n };
 /** Set to a depth in XLM base units to give a venue a pool's curve: `amount × rate × depth / (depth + amount)`, so a
  *  bigger trade gets a worse rate. Null: the same rate at any size. */
-const depths: { sdex: bigint | null; soroswap: bigint | null } = { sdex: null, soroswap: null };
+const depths: { sdex: bigint | null; soroswap: bigint | null; aquarius: bigint | null } = { sdex: null, soroswap: null, aquarius: null };
 /** A second Stellar DEX path, through EURC, that Horizon finds besides the direct one: its rate and depth, and the least
  *  it finds it for (in XLM base units; 0: any amount). */
 let sdexViaEurc: { rate: bigint; depth: bigint; from?: bigint } | null = null;
@@ -178,7 +178,7 @@ function findPath(asked: bigint): Response {
   if (aquariusDown) return new Response("unavailable", { status: 503 });
   const small = aquariusSmall && asked < aquariusSmall.below ? aquariusSmall : null;
   const chain = small?.chain ?? aquariusChain;
-  const amount = (asked * (small?.rate ?? rates.aquarius)) / ONE;
+  const amount = small ? (asked * small.rate) / ONE : along(asked, rates.aquarius, depths.aquarius);
   const tokens = [chain[0].tokens[0], ...chain.map((h) => h.out)];
   return Response.json({
     success: true,
@@ -820,5 +820,31 @@ Deno.test("a few units of a mispriced offer, enough for a thousandth only, never
     Object.assign(rates, before);
     aquariusSmall = null;
     sdexViaEurc = null;
+  }
+});
+
+Deno.test("a route whose own small trade is known only at a tenth is measured against the market rate", async () => {
+  // Aquarius's direct pool at 3.0, 262.5 XLM deep: 50 XLM moves it 16%. find-path answers the thousandth and the
+  // hundredth through BUSDC (listed) at the pool's own price, and the tenth (5 XLM) through the direct pool: measured
+  // against that tenth alone, which carries its own impact, it would read about 14.4% and pass the block.
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  const amountIn = 50n * ONE;
+  depths.aquarius = 2_625n * ONE / 10n;
+  aquariusSmall = {
+    below: amountIn / 10n,
+    chain: [{ tokens: [XLM_SAC, BUSDC], out: BUSDC }, { tokens: [BUSDC, USDC.contract], out: USDC.contract }],
+    rate: rates.aquarius,
+  };
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+    const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
+    const out = along(amountIn, rates.aquarius, depths.aquarius);
+    assertEquals(aquarius.priceImpactBps, impactOf(out, (amountIn / 1_000n) * rates.aquarius / ONE, amountIn), "against the market's thousandth");
+    assertEquals(aquarius.priceImpactBps! > IMPACT_BLOCK_BPS, true, `${aquarius.priceImpactBps}`);
+    const e = await assertRejects(() => swapSteps(USER.publicKey(), q.quoteId, "aquarius"), ApiError);
+    assertEquals(e.code, "price_impact_too_high");
+  } finally {
+    depths.aquarius = null;
+    aquariusSmall = null;
   }
 });

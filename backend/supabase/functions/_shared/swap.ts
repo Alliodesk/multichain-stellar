@@ -451,8 +451,11 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
   // Each route against its own path's or chain's small trades; against the market rate (the best any venue gives a
   // small trade) only where its own are unknown, as find-path's are when it answers a small trade along another chain.
   // So a thin pool priced better elsewhere never makes a deep route read a high impact.
+  // The route's own counts once its thousandth or hundredth is known: a tenth alone carries a tenth of the trade's own
+  // impact (it reads about 0.9 of the truth), so then the market rate stands in, and the own tenth only without one.
   const market = marketRate(amountIn, answers);
-  const reference = new Map(answers.map((a) => [a.route, marketRate(amountIn, [{ small: a.own }]) ?? market]));
+  const ownRate = (a: Answer) => marketRate(amountIn, [{ small: a.own }]);
+  const reference = new Map(answers.map((a) => [a.route, (a.own[0] ?? a.own[1]) !== null ? ownRate(a) : market ?? ownRate(a)]));
   const routes = answers.map((a) => a.route).filter((r) => BigInt(r.amountOut) > 0n && signable(r, sell, buy));
   const best = pickBest(routes);
   if (!best) throw new ApiError(404, "no_route", `No route from ${sell.code} to ${buy.code} right now.`);
