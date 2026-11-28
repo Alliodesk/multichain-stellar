@@ -232,7 +232,7 @@ struct StellarLiquidityExplainer: View {
                     Paragraph(LocalizedStringResource("Fees may or may not make up for this. You can remove your liquidity at any time.", table: "StellarLaunch", comment: "Liquidity explainer: under the impermanent-loss table"))
                 }
             }
-            .navigationTitle(Text("Adding liquidity", tableName: "StellarLaunch", comment: "[tight] Title of the liquidity explainer shown before the first add"))
+            .navigationTitle(tr(LocalizedStringResource("Adding liquidity", table: "StellarLaunch", comment: "[tight] Title of the liquidity explainer shown before the first add")))
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) {
                 // The page swaps this sheet for the add's.
@@ -362,7 +362,7 @@ struct StellarAddLiquiditySheet: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
-            .navigationTitle(Text(LocalizedStringResource("Add \(symbol) liquidity", table: "StellarLaunch", comment: "Title of the add-liquidity sheet and its review. The value is the coin's ticker")))
+            .navigationTitle(tr(LocalizedStringResource("Add \(symbol) liquidity", table: "StellarLaunch", comment: "Title of the add-liquidity sheet and its review. The value is the coin's ticker")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onChange(of: tokenText) { _, new in edited(.token, new) }
@@ -502,7 +502,7 @@ struct StellarRemoveLiquiditySheet: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
-            .navigationTitle(Text(LocalizedStringResource("Remove \(position.symbol) liquidity", table: "StellarLaunch", comment: "Title of the remove-liquidity sheet and its review. The value is the coin's ticker")))
+            .navigationTitle(tr(LocalizedStringResource("Remove \(position.symbol) liquidity", table: "StellarLaunch", comment: "Title of the remove-liquidity sheet and its review. The value is the coin's ticker")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
