@@ -3,18 +3,22 @@
 //   out as it is and clears one sent as null; a handle refused by its own checks (format, reserved, blocked), taken by
 //   or reading like another account's (or refused by the unique index when another took it in between), or held for
 //   another account is refused with nothing written; a handle given up is held 14 days for its owner, who may take it
-//   back; one change a day (a set, a change, a clear or a deletion with the profile each starting the day; the first
+//   back, and is then the owner's only hold (its earlier holds deleted, never another account's); one change a day (a set, a change, a clear or a deletion with the profile each starting the day; the first
 //   handle an account ever sets is never held back), 429 handle_cooldown with detail.retryAt;
 // - the photo: the user's own upload, a JPEG, PNG or WebP on our storage (400 bad_image, state format, otherwise),
 //   stored only once its check answers ok (pending, missing, rejected and legacy refused with their state; Storage
-//   down, 502); the same photo again is no check; a photo replaced, cleared or deleted is removed from Storage after the
-//   write, unless a launch of the user's still uses it, and a removal that fails fails nothing; a rejected upload is
-//   taken off its uploader's profile photo;
+//   down, 502); the same photo again is no check; a photo replaced, cleared or deleted has its upload marked rejected,
+//   under the upload's lock, and is then removed from Storage after the write, unless the profile or a launch of the
+//   user's still uses it, and a removal that fails fails nothing; set again, as a photo or as a launch's picture, it is
+//   refused whatever is stored at its path later; a photo marked so between a request's check and its write is refused
+//   by that write, and a write that comes first keeps it from the mark; a rejected upload is taken off its uploader's
+//   profile photo;
 // - public reads: at most 50 distinct valid G… addresses; hidden profiles left out (but the owner's own), and with a
 //   token the accounts the caller blocked; the public answer cached 15 s, the signed-in one never; counted against a
-//   ceiling over every caller; the availability check names the reasons, counts the caller's own handle and holds as
+//   ceiling over every caller, and without a token 60 a minute per IP group; the availability check names the reasons, counts the caller's own handle and holds as
 //   available with a valid token, and is limited per IP group;
-// - reports (reason, note, never oneself, 20 a UTC day) and blocks (add, list, unblock, never oneself, 1,000 at most);
+// - reports (reason, note, never oneself, 20 a UTC day, one per account and reason in 24 hours) and blocks (add, list,
+//   unblock, never oneself, 1,000 at most);
 // - DELETE /v1/profile: the profile, the reports and blocks it made and the account's expired holds, in one
 //   transaction, then its photo; others' rows stay; its handle is held 14 days for it, so nobody takes it at once and
 //   the account sets no new one within the day; a hidden profile's row is emptied, not deleted, so it stays hidden when
@@ -43,6 +47,8 @@ const { forgetLocalCounts } = await import("../../supabase/functions/_shared/rat
 const { signJwt } = await import("../../supabase/functions/_shared/auth.ts");
 const { rot13 } = await import("../../supabase/functions/_shared/handles.ts");
 const media = await import("../../supabase/functions/_shared/media.ts");
+const meta = await import("../../supabase/functions/_shared/launch_metadata.ts");
+const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
 
 const ME = USER.publicKey();
 const THEM = OTHER.publicKey();
@@ -53,6 +59,8 @@ const tokenFor = (address: string) => signJwt({ sub: address, net: "testnet", au
 const MY_TOKEN = await userToken();
 const THEIR_TOKEN = await tokenFor(THEM);
 const THIRD_TOKEN = await tokenFor(THIRD);
+/** Accounts with no profile of their own, to be reported. */
+const someone = (i: number) => Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(100 + i) as any).publicKey();
 
 // ------------------------------------------------------------------------------------------------ the database
 
@@ -69,6 +77,8 @@ interface Ticket {
   bytes: number;
   status: string;
   created: number;
+  checked?: number | null;
+  deletedAt?: number | null;
 }
 
 let profiles = new Map<string, Profile>();
@@ -87,6 +97,8 @@ let conflictBlind = false;
 let profilesMissing = false;
 /** The next statement whose kind is named here fails, as a dropped connection would. */
 let failOn: string | null = null;
+/** Runs once when the lock with this key is taken, standing for another request that commits just before it. */
+let onLock: { key: string; run: () => void } | null = null;
 
 const ROW = "select address, handle, handle_fold, avatar_path, hidden, handle_changed_at from lite.profiles where address = ?";
 const GIVEN_UP = "select max(until) - make_interval(days => ?) as given_up from lite.handle_holds where address = ? and until > now()";
@@ -96,14 +108,18 @@ const CONFLICT =
 const HOLD_TAKEN_BACK = "delete from lite.handle_holds where fold = ? and (address = ? or until <= now())";
 const HOLD =
   "insert into lite.handle_holds (fold, address, until) values (?, ?, now() + make_interval(days => ?)) on conflict (fold) do update set address = excluded.address, until = excluded.until";
+const OTHER_HOLDS = "delete from lite.handle_holds where address = ? and fold <> ?";
 const UPSERT =
   "insert into lite.profiles as p (address, handle, handle_fold, avatar_path, handle_changed_at) values (?, ?, ?, ?, case when ?::boolean then now() end) on conflict (address) do update set handle = excluded.handle, handle_fold = excluded.handle_fold, avatar_path = excluded.avatar_path, handle_changed_at = case when ?::boolean then now() else p.handle_changed_at end, updated_at = now() returning address, handle, handle_fold, avatar_path, hidden, handle_changed_at";
 const PUBLIC_SIGNED_IN =
   "select p.address, p.handle, p.avatar_path from lite.profiles p where p.address = any(?::text[]) and (not p.hidden or p.address = ?) and (p.handle is not null or p.avatar_path is not null) and not exists (select 1 from lite.blocks b where b.blocker = ? and b.blocked = p.address)";
 const PUBLIC =
   "select address, handle, avatar_path from lite.profiles where address = any(?::text[]) and not hidden and (handle is not null or avatar_path is not null)";
-const USED =
-  "select exists (select 1 from lite.profiles where address = ? and avatar_path = ?) or exists (select 1 from lite.launch_metadata where address = ? and image = ?) or exists (select 1 from lite.launches where creator = ? and (image_url = ? or uri = ?)) as used";
+const MARK_UNUSED =
+  "with in_use as ( select exists (select 1 from lite.profiles where address = ? and avatar_path = ?) or exists (select 1 from lite.launch_metadata where address = ? and image = ?) or exists (select 1 from lite.launches where creator = ? and (image_url = ? or uri = ?)) as used), marked as ( update lite.media_uploads set status = 'rejected', checked_at = now(), deleted_at = null where path = ? and not (select used from in_use) returning path) select used from in_use";
+const UPLOAD_STATUS = "select status from lite.media_uploads where path = ?";
+const REPORT_REPEAT =
+  "select exists (select 1 from lite.profile_reports where reporter = ? and created_at > now() - make_interval(hours => ?) and reported = ? and reason = ?) as made";
 const REPORT =
   "insert into lite.profile_reports (reporter, reported, reason, note) select ?, ?, ?, ? where (select count(*) from lite.profile_reports where reporter = ? and created_at >= date_trunc('day', now(), 'UTC')) < ? returning id";
 const BLOCKS = "select blocked from lite.blocks where blocker = ? order by created_at desc, blocked limit ?";
@@ -118,11 +134,12 @@ const DELETE_ROW = "delete from lite.profiles where address = ?";
 const DELETE_EXPIRED_HOLDS = "delete from lite.handle_holds where address = ? and until <= now()";
 const DELETE_REPORTS = "delete from lite.profile_reports where reporter = ?";
 const DELETE_BLOCKS = "delete from lite.blocks where blocker = ?";
-/** Every statement profiles.ts sends, and media.ts's two about profiles: profiles_test.sql runs each on Postgres. */
+/** Every statement profiles.ts sends, and media.ts's three about profiles (the mark of a photo given up, a ticket's
+ *  state read under its upload's lock, the rejected photo cleared): profiles_test.sql runs each on Postgres. */
 const STATEMENTS = {
-  ROW, GIVEN_UP, LOCK, CONFLICT, HOLD_TAKEN_BACK, HOLD, UPSERT, PUBLIC_SIGNED_IN, PUBLIC, USED, REPORT, BLOCKS,
-  BLOCK_COUNT, BLOCK, UNBLOCK, CLEAR_PHOTO, DELETE_READ, EMPTY_HIDDEN, DELETE_ROW, DELETE_EXPIRED_HOLDS, DELETE_REPORTS,
-  DELETE_BLOCKS,
+  ROW, GIVEN_UP, LOCK, CONFLICT, HOLD_TAKEN_BACK, HOLD, OTHER_HOLDS, UPSERT, PUBLIC_SIGNED_IN, PUBLIC, MARK_UNUSED,
+  UPLOAD_STATUS, REPORT_REPEAT, REPORT, BLOCKS, BLOCK_COUNT, BLOCK, UNBLOCK, CLEAR_PHOTO, DELETE_READ, EMPTY_HIDDEN,
+  DELETE_ROW, DELETE_EXPIRED_HOLDS, DELETE_REPORTS, DELETE_BLOCKS,
 };
 
 const startOfUtcDay = (t: number) => Math.floor(t / DAY) * DAY;
@@ -141,6 +158,12 @@ function answer(q: string, p: unknown[]): Row[] {
   if (profilesMissing && q.includes("lite.profiles")) throw Object.assign(new Error('relation "lite.profiles" does not exist'), { code: "42P01" });
   if (q === LOCK) {
     log.push(`lock ${p[0]}`);
+    const pending = onLock;
+    if (pending !== null && pending.key === p[0]) {
+      const { run } = pending;
+      onLock = null;
+      run();
+    }
     return [{}];
   }
   if (q === ROW) {
@@ -171,6 +194,11 @@ function answer(q: string, p: unknown[]): Row[] {
   if (q === HOLD) {
     log.push(`hold ${p[0]} ${p[2]} days`);
     holds.set(String(p[0]), { address: String(p[1]), until: Date.now() + Number(p[2]) * DAY });
+    return [];
+  }
+  if (q === OTHER_HOLDS) {
+    log.push(`delete other holds but ${p[1]}`);
+    for (const [fold, h] of holds) if (h.address === p[0] && fold !== p[1]) holds.delete(fold);
     return [];
   }
   if (q === UPSERT) {
@@ -212,11 +240,23 @@ function answer(q: string, p: unknown[]): Row[] {
       .reverse()
       .map((r) => ({ address: r.address, handle: r.handle, avatar_path: r.avatar_path }));
   }
-  if (q === USED) {
+  if (q === MARK_UNUSED) {
+    // One statement: whether the user's profile or a launch of theirs uses the upload, and, when nothing does, its
+    // ticket marked rejected (whatever its state), checked now, its delete owed.
     const [user, path, , url] = p as string[];
     const used = profiles.get(user)?.avatar_path === path || metadataImages.some((m) => m.address === user && m.image === url) ||
       launchUses.some((l) => l.creator === user && (l.image_url === url || l.uri === url));
+    const t = tickets.get(String(p[7]));
+    if (!used && t) {
+      Object.assign(t, { status: "rejected", checked: Date.now(), deletedAt: null });
+      log.push(`mark rejected ${p[7]}`);
+    }
     return [{ used }];
+  }
+  if (q === UPLOAD_STATUS) {
+    log.push(`status ${p[0]}`);
+    const t = tickets.get(String(p[0]));
+    return t ? [{ status: t.status }] : [];
   }
   if (q === DELETE_READ) {
     log.push(`read for update ${p[0]}`);
@@ -251,6 +291,11 @@ function answer(q: string, p: unknown[]): Row[] {
     log.push("delete blocks");
     blocks = blocks.filter((b) => b.blocker !== p[0]);
     return [];
+  }
+  if (q === REPORT_REPEAT) {
+    const [reporter, hours, reported, reason] = p as [string, number, string, string];
+    const made = reports.some((r) => r.reporter === reporter && r.created > Date.now() - Number(hours) * 60 * 60 * 1000 && r.reported === reported && r.reason === reason);
+    return [{ made }];
   }
   if (q === REPORT) {
     const [reporter, reported, reason, note, , perDay] = p as [string, string, string, string | null, string, number];
@@ -287,7 +332,13 @@ function answer(q: string, p: unknown[]): Row[] {
   }
   if (q.startsWith("update lite.media_uploads set ")) {
     const t = tickets.get(String(p[p.length - 1]));
-    if (t && (!q.endsWith("and status = 'issued'") || t.status === "issued")) t.status = /set status = '([a-z]+)'/.exec(q)?.[1] ?? t.status;
+    if (t && (!q.endsWith("and status = 'issued'") || t.status === "issued")) {
+      t.status = /set status = '([a-z]+)'/.exec(q)?.[1] ?? t.status;
+      if (q.includes("deleted_at = now()")) {
+        t.deletedAt = Date.now();
+        log.push(`ticket deleted ${p[p.length - 1]}`);
+      }
+    }
     return [];
   }
   if (q.startsWith("update lite.launch_metadata set image = null") || q.startsWith("update lite.launches set image_url = ")) return [];
@@ -363,6 +414,7 @@ function reset(): void {
   conflictBlind = false;
   profilesMissing = false;
   failOn = null;
+  onLock = null;
   storageDown = false;
   deletesFail = false;
   rates.hits.clear();
@@ -565,6 +617,36 @@ Deno.test("a handle given up is held 14 days for its owner: another account gets
   assertEquals(log.filter((l) => l.startsWith("lock ")), [`lock profile:${ME}`, "lock handle:AIICE", "lock handle:ZED"]);
 });
 
+Deno.test("an account keeps one hold at most: a handle given up deletes the account's other holds, so changing handles day after day holds only the last one given up", async () => {
+  reset();
+  // Another account's hold, and DyorHQ's take-down hold for an address no key signs for, are never the account's own.
+  const NOBODY = `G${"A".repeat(55)}`;
+  holds.set("THEIRS", { address: THEM, until: Date.now() + DAY });
+  holds.set("IMPOSTER", { address: NOBODY, until: Infinity });
+  assertEquals((await save({ handle: "alice" })).status, 200);
+  age(2 * DAY);
+  assertEquals((await save({ handle: "bob" })).status, 200);
+  assertEquals(holds.get("AIICE")?.address, ME);
+  age(2 * DAY);
+  log = [];
+  const third = await save({ handle: "carol" });
+  assertEquals(third.status, 200);
+  assertEquals(log.filter((l) => l.startsWith("hold ") || l.startsWith("delete other holds")), ["hold BOB 14 days", "delete other holds but BOB"]);
+  assertEquals([...holds].filter(([, h]) => h.address === ME).map(([fold]) => fold), ["BOB"], "only the handle given up last is held for it");
+  assertEquals([holds.get("THEIRS")?.address, holds.get("IMPOSTER")?.address], [THEM, NOBODY]);
+  // The handle given up before is anyone's again, at once.
+  assertEquals((await call("GET", "/v1/handle/alice/available")).body, { available: true });
+  assertEquals((await save({ handle: "alice" }, THEIR_TOKEN)).status, 200);
+  assertEquals(errorOf(await save({ handle: "bob" }, THIRD_TOKEN)), [409, "handle_taken", { reason: "held" }], "the last one is still held");
+  // The day between changes still runs from the last handle given up.
+  assertEquals(third.body.handleChangeableAt, new Date(profiles.get(ME)!.handle_changed_at!.getTime() + DAY).toISOString());
+  // A clear holds what it gives up the same way, and so does a deletion (the deletion's own test).
+  age(2 * DAY);
+  assertEquals((await save({ handle: null })).status, 200);
+  assertEquals([...holds].filter(([, h]) => h.address === ME).map(([fold]) => fold), ["CAROI"]);
+  assertEquals((await save({ handle: "bob" }, THIRD_TOKEN)).status, 200, "bob, held before, is free once carol is held");
+});
+
 Deno.test("one handle change a day: a change, a clear, or a new handle after a clear within the day is 429 handle_cooldown with detail.retryAt; the same handle again is no change; the first handle an account sets is never held back", async () => {
   reset();
   const first = await save({ handle: "carol" });
@@ -710,6 +792,91 @@ Deno.test("a photo replaced, cleared or deleted with the profile is removed from
   assertEquals([cleared.status, cleared.body.avatarUrl, profiles.get(ME)?.avatar_path], [200, null, null]);
 });
 
+Deno.test("a photo replaced, cleared or deleted has its upload marked rejected before its delete: set again it is 400 bad_image (rejected), whatever is stored at its path later, and a launch can't take it as its picture", async () => {
+  reset();
+  const [a, b, c] = [photo(), photo(ME, "png"), photo(ME, "webp")];
+  for (const p of [a, b, c]) objects.set(p.path, { type: "image/jpeg", bytes: PNG });
+  assertEquals((await save({ avatarUrl: a.url })).status, 200);
+  log = [];
+  assertEquals((await save({ avatarUrl: b.url })).status, 200);
+  // Replaced: marked under its upload's lock, in a transaction of its own after the write, then deleted, then the
+  // delete recorded.
+  const after = log.slice(log.indexOf("commit") + 1).filter((l) => !l.startsWith("ticket ") || l.startsWith("ticket deleted"));
+  assertEquals(after, ["begin", `lock upload:${a.path}`, `mark rejected ${a.path}`, "commit", `storage delete ${a.path}`, `ticket deleted ${a.path}`]);
+  const ta = tickets.get(a.path)!;
+  assertEquals(ta.status, "rejected");
+  assert(ta.checked !== null && ta.checked !== undefined && ta.deletedAt !== null && ta.deletedAt !== undefined);
+  // Something is stored at the path again (its upload link may still be valid): never read, never shown.
+  objects.set(a.path, { type: "image/jpeg", bytes: new TextEncoder().encode("<html><p>not the photo</p></html>") });
+  log = [];
+  assertEquals(await media.checkUpload(a.path), "rejected");
+  assertEquals(errorOf(await save({ avatarUrl: a.url })), [400, "bad_image", { state: "rejected" }]);
+  assertEquals(profiles.get(ME)?.avatar_path, b.path);
+  const asPicture = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: a.url }).catch((e) => e);
+  assert(asPicture instanceof ApiError, String(asPicture));
+  assertEquals([asPicture.status, asPicture.code], [400, "bad_media"]);
+  // Cleared: the same.
+  assertEquals((await save({ avatarUrl: null })).status, 200);
+  assertEquals([tickets.get(b.path)?.status, deleted], ["rejected", [a.path, b.path]]);
+  assertEquals(errorOf(await save({ avatarUrl: b.url })), [400, "bad_image", { state: "rejected" }]);
+  assertEquals(await media.checkUpload(b.path), "rejected");
+  // Deleted with the profile: the same.
+  assertEquals((await save({ avatarUrl: c.url })).status, 200);
+  assertEquals((await call("DELETE", "/v1/profile", { token: MY_TOKEN })).status, 204);
+  assertEquals(tickets.get(c.path)?.status, "rejected");
+  assertEquals(errorOf(await save({ avatarUrl: c.url })), [400, "bad_image", { state: "rejected" }]);
+  // A photo a launch of the user's still uses is neither marked nor deleted, and may be set again.
+  reset();
+  const kept = photo();
+  seed(ME, { avatar_path: kept.path });
+  metadataImages.push({ address: ME, image: kept.url });
+  assertEquals((await save({ avatarUrl: null })).status, 200);
+  assertEquals([tickets.get(kept.path)?.status, deleted], ["verified", []]);
+  assertEquals((await save({ avatarUrl: kept.url })).status, 200);
+  // Storage refuses the delete: rejected all the same, its delete left to the media job (deleted_at empty).
+  reset();
+  const stuck = photo();
+  seed(ME, { avatar_path: stuck.path });
+  deletesFail = true;
+  assertEquals((await save({ avatarUrl: null })).status, 200);
+  assertEquals([tickets.get(stuck.path)?.status, tickets.get(stuck.path)?.deletedAt ?? null], ["rejected", null]);
+  deletesFail = false;
+  assertEquals(errorOf(await save({ avatarUrl: stuck.url })), [400, "bad_image", { state: "rejected" }]);
+});
+
+Deno.test("a photo given up while another request sets it again never passes that request: its mark before the write's read of the ticket refuses it, and a write before the mark keeps it", async () => {
+  reset();
+  // The photo shown now is P; a request sends P again (no check: it is the profile's own), while another request of
+  // the account's, just before this one's write, replaces it with Q and marks P rejected as its deletion begins.
+  const [P, Q] = [photo(), photo(ME, "png")];
+  seed(ME, { avatar_path: P.path });
+  onLock = {
+    key: `profile:${ME}`,
+    run: () => {
+      profiles.get(ME)!.avatar_path = Q.path;
+      tickets.get(P.path)!.status = "rejected";
+    },
+  };
+  assertEquals(errorOf(await save({ avatarUrl: P.url })), [400, "bad_image", { state: "rejected" }]);
+  assertEquals(writes(), [], "nothing written");
+  assert(log.indexOf(`lock upload:${P.path}`) < log.indexOf(`status ${P.path}`), "the ticket read under the upload's lock");
+  // A new photo whose check answered ok, marked rejected between that check and the write: refused the same way.
+  reset();
+  const R = photo();
+  onLock = { key: `profile:${ME}`, run: () => void (tickets.get(R.path)!.status = "rejected") };
+  assertEquals(errorOf(await save({ avatarUrl: R.url })), [400, "bad_image", { state: "rejected" }]);
+  assertEquals(writes(), []);
+  // The write first: the mark then finds the photo used, and leaves it, ticket and file.
+  reset();
+  const S = photo();
+  objects.set(S.path, { type: "image/jpeg", bytes: PNG });
+  assertEquals((await save({ avatarUrl: S.url })).status, 200);
+  log = [];
+  assertEquals(await media.deleteOwnUpload(S.path, ME), false);
+  assertEquals([tickets.get(S.path)?.status, deleted, objects.has(S.path)], ["verified", [], true]);
+  assertEquals(log, ["begin", `lock upload:${S.path}`, "commit"]);
+});
+
 Deno.test("deleteOwnUpload removes only a picture in the user's own folder", async () => {
   reset();
   const theirs = photo(THEM);
@@ -827,6 +994,26 @@ Deno.test("GET /v1/handle/:handle/available: the handle's own reasons, then take
   assertEquals((await call("GET", "/v1/handle/alice/available")).cache, "no-store");
 });
 
+Deno.test("GET /v1/profiles without a token is limited to 60 a minute per IP group, counted before the read; with a token it isn't, and another IP group has its own", async () => {
+  reset();
+  seed(THEM, { handle: "them", handle_fold: "THEM" });
+  const q = `/v1/profiles?addresses=${THEM}`;
+  for (let i = 0; i < 60; i++) assertEquals((await call("GET", q, { ip: "203.0.113.20" })).status, 200, `request ${i + 1}`);
+  const over = await call("GET", q, { ip: "203.0.113.20" });
+  assertEquals([over.status, over.body.error.code], [429, "rate_limited"]);
+  assertEquals(log.filter((l) => l.startsWith("public")).length, 60, "the refused request read nothing");
+  assertEquals((await call("GET", q, { ip: "203.0.113.21" })).status, 200, "another IP group has its own");
+  // Signed in, from the same IP group: counted per account by its base class and in the ceiling, not per IP here.
+  const signedIn = await call("GET", q, { ip: "203.0.113.20", token: MY_TOKEN });
+  assertEquals(signedIn.status, 200);
+  assertEquals(rates.calls.at(-1)?.classes.includes("profile_read_public"), false);
+  assert(rates.calls.some((c) => c.classes.includes("profile_read_public")), "the public reads counted in it");
+  // Refused when the counter can't answer, as every profile read is.
+  reset();
+  rates.down = true;
+  assertEquals((await call("GET", q)).status, 429);
+});
+
 Deno.test("the availability check is limited to 30 a minute per IP group, counted before anything is read, and refused when the counter can't answer", async () => {
   reset();
   for (let i = 0; i < 30; i++) assertEquals((await call("GET", `/v1/handle/name${i}/available`, { ip: "203.0.113.9" })).status, 200, `request ${i + 1}`);
@@ -860,11 +1047,44 @@ Deno.test("POST /v1/reports: a G… other than oneself, one of four reasons, an 
   for (const [body, what] of refused) assertEquals(errorOf(await report(body)).slice(0, 2), [400, "bad_arg"], what);
   assertEquals(reports, []);
   for (const reason of ["spam", "impersonation", "offensive", "other"]) assertEquals((await report({ address: THEM, reason })).status, 204, reason);
-  assertEquals((await report({ address: THEM, reason: "other", note: `  ${"é".repeat(200)}  ` })).status, 204);
-  assertEquals((await report({ address: THEM, reason: "other", note: "line one\nline two" })).status, 204);
-  assertEquals((await report({ address: THEM, reason: "other", note: "   " })).status, 204);
+  // Notes, each on a report of another account (one report per account and reason a day: the next test).
+  assertEquals((await report({ address: someone(1), reason: "other", note: `  ${"é".repeat(200)}  ` })).status, 204);
+  assertEquals((await report({ address: someone(2), reason: "other", note: "line one\nline two" })).status, 204);
+  assertEquals((await report({ address: someone(3), reason: "other", note: "   " })).status, 204);
   assertEquals(reports.map((r) => r.note), [null, null, null, null, "é".repeat(200), "line one\nline two", null]);
-  assertEquals(reports.every((r) => r.reporter === ME && r.reported === THEM), true);
+  assertEquals(reports.map((r) => r.reported), [THEM, THEM, THEM, THEM, someone(1), someone(2), someone(3)]);
+  assertEquals(reports.every((r) => r.reporter === ME), true);
+});
+
+Deno.test("POST /v1/reports: one report per reporter, account and reason in 24 hours; a repeat is 204 with no row and doesn't count toward the 20 a day", async () => {
+  reset();
+  const report = (body: unknown, token = MY_TOKEN) => {
+    forgetLocalCounts();
+    rates.hits.clear();
+    return call("POST", "/v1/reports", { token, body });
+  };
+  assertEquals((await report({ address: THEM, reason: "spam", note: "first" })).status, 204);
+  // The same account and reason again, with or without a note: answered as a report, nothing recorded.
+  for (const note of [undefined, "again, louder", "first"]) assertEquals((await report({ address: THEM, reason: "spam", note })).status, 204, String(note));
+  assertEquals(reports.map((r) => [r.reported, r.reason, r.note]), [[THEM, "spam", "first"]]);
+  assert(log.includes(`lock reports:${ME}`));
+  // Another reason, another account, or another reporter is a report of its own.
+  assertEquals((await report({ address: THEM, reason: "impersonation" })).status, 204);
+  assertEquals((await report({ address: THIRD, reason: "spam" })).status, 204);
+  assertEquals((await report({ address: THEM, reason: "spam" }, THIRD_TOKEN)).status, 204);
+  assertEquals(reports.map((r) => [r.reporter, r.reported, r.reason]), [[ME, THEM, "spam"], [ME, THEM, "impersonation"], [ME, THIRD, "spam"], [THIRD, THEM, "spam"]]);
+  // 24 hours on, the same report is recorded again.
+  for (const r of reports) r.created -= 24 * 60 * 60 * 1000 + 1000;
+  assertEquals((await report({ address: THEM, reason: "spam", note: "still at it" })).status, 204);
+  assertEquals(reports.length, 5);
+  assertEquals(reports.at(-1)?.note, "still at it");
+  // A repeat at the day's cap is still 204, not 429: nothing would be recorded either way.
+  reset();
+  reports.push({ reporter: ME, reported: THEM, reason: "spam", note: null, created: Date.now() });
+  for (let i = 1; i < 20; i++) reports.push({ reporter: ME, reported: someone(i), reason: "spam", note: null, created: Date.now() });
+  assertEquals((await report({ address: THEM, reason: "spam" })).status, 204, "a repeat");
+  assertEquals((await report({ address: THIRD, reason: "spam" })).status, 429, "a new report past the cap");
+  assertEquals(reports.length, 20);
 });
 
 Deno.test("POST /v1/reports: at most 20 a UTC day per reporter, counted by the insert under the reporter's lock; past it 429 rate_limited with nothing recorded, and yesterday's don't count", async () => {
@@ -873,7 +1093,7 @@ Deno.test("POST /v1/reports: at most 20 a UTC day per reporter, counted by the i
   for (let i = 0; i < 20; i++) {
     forgetLocalCounts();
     rates.hits.clear();
-    assertEquals((await call("POST", "/v1/reports", { token: MY_TOKEN, body: { address: THEM, reason: "spam" } })).status, 204, `report ${i + 1}`);
+    assertEquals((await call("POST", "/v1/reports", { token: MY_TOKEN, body: { address: someone(i), reason: "spam" } })).status, 204, `report ${i + 1}`);
   }
   forgetLocalCounts();
   rates.hits.clear();
@@ -916,7 +1136,7 @@ Deno.test("blocks: one added twice is one, listed the latest first, unblocked (o
 
 // ------------------------------------------------------------------------------------------------ deletion
 
-Deno.test("DELETE /v1/profile removes the profile, the reports it made, its blocks and its expired holds in one transaction, then its photo; 204 with nothing to delete, and others' rows stay", async () => {
+Deno.test("DELETE /v1/profile removes the profile, the reports it made, its blocks and its other holds in one transaction, then its photo; 204 with nothing to delete, and others' rows stay", async () => {
   reset();
   const pic = photo();
   seed(ME, { handle: "me", handle_fold: "ME", avatar_path: pic.path, handle_changed_at: new Date(Date.now() - 3 * DAY) });
@@ -930,15 +1150,20 @@ Deno.test("DELETE /v1/profile removes the profile, the reports it made, its bloc
   const gone = await call("DELETE", "/v1/profile", { token: MY_TOKEN });
   assertEquals([gone.status, gone.body], [204, null]);
   assertEquals([profiles.has(ME), profiles.has(THEM)], [false, true]);
-  // Its handle held for it, its live hold kept, its expired one gone; another account's expired hold isn't its own.
-  assertEquals([...holds.keys()].sort(), ["ME", "OIDME", "THEIRS"]);
+  // Its handle held for it, and that hold its only one (its earlier live hold and its expired one gone); another
+  // account's expired hold isn't its own.
+  assertEquals([...holds.keys()].sort(), ["ME", "THEIRS"]);
   assertEquals(holds.get("ME")?.address, ME);
   assert(Math.abs(holds.get("ME")!.until - (Date.now() + 14 * DAY)) < 60_000);
   assertEquals(reports.map((r) => r.reporter), [THEM], "reports made by others, about it included, stay");
   assertEquals(blocks.map((b) => b.blocker), [THEM]);
   assertEquals(deleted, [pic.path]);
-  const steps = ["begin", "commit", `lock profile:${ME}`, `read for update ${ME}`, "lock handle:ME", "delete profile", "hold ME 14 days", "delete expired holds", "delete reports", "delete blocks"];
-  assertEquals(log.filter((l) => steps.includes(l)), ["begin", `lock profile:${ME}`, `read for update ${ME}`, "lock handle:ME", "delete profile", "hold ME 14 days", "delete expired holds", "delete reports", "delete blocks", "commit"]);
+  const steps = ["begin", "commit", `lock profile:${ME}`, `read for update ${ME}`, "lock handle:ME", "delete profile", "hold ME 14 days", "delete other holds but ME", "delete expired holds", "delete reports", "delete blocks"];
+  const deletion = log.slice(0, log.indexOf("commit") + 1);
+  assertEquals(deletion.filter((l) => steps.includes(l)), ["begin", `lock profile:${ME}`, `read for update ${ME}`, "lock handle:ME", "delete profile", "hold ME 14 days", "delete other holds but ME", "delete expired holds", "delete reports", "delete blocks", "commit"]);
+  // Then the photo, in a transaction of its own once that one is committed: marked rejected under its upload's lock,
+  // then deleted from Storage.
+  assertEquals(log.slice(deletion.length).filter((l) => !l.startsWith("ticket ")), ["begin", `lock upload:${pic.path}`, `mark rejected ${pic.path}`, "commit", `storage delete ${pic.path}`]);
   // Nothing to delete: still 204, and nothing held.
   log = [];
   assertEquals((await call("DELETE", "/v1/profile", { token: MY_TOKEN })).status, 204);

@@ -16,10 +16,11 @@
 // control, format, default-ignorable, noncharacter or other invisible character (a description's line breaks, an
 // emoji's joiners and a variation selector right after a character of the kind it chooses forms of aside), and names
 // are composed (NFC) before their bytes are counted.
+import type postgres from "postgres";
 import type { LaunchMetadataRequest, MetadataUri } from "./contract.ts";
 import { sql } from "./db.ts";
 import { bad } from "./http.ts";
-import { checkUpload, publicUrl, putPublicObject, type UploadState } from "./media.ts";
+import { checkUpload, lockUpload, publicUrl, putPublicObject, uploadRejected, type UploadState } from "./media.ts";
 import { symbolLooksReserved } from "./symbols.ts";
 
 /** A launch's name: at most 32 UTF-8 bytes (the contract counts bytes). */
@@ -187,7 +188,11 @@ export function linksOf(raw: unknown): Links {
 /** POST /v1/launches/metadata: checks the request, writes the JSON and records it. Answers its URI. The image is
  *  checked against its upload ticket before anything is written: one that doesn't fit is deleted and refused (400
  *  bad_media), as is one with no ticket (one the hourly housekeeping deleted a week on included) or nothing stored;
- *  Storage that can't answer is 502 storage_error. */
+ *  Storage that can't answer is 502 storage_error. A metadata with an image is recorded under the upload's lock, its
+ *  ticket read once more first (media.ts lockUpload, uploadRejected): a picture its owner gave up as their profile
+ *  photo while this request wrote the JSON (media.ts deleteOwnUpload, which marks it rejected under the same lock) is
+ *  refused then, 400 bad_media, and nothing is recorded (the JSON written stays unused: create takes only a recorded
+ *  URI); otherwise the row is in before that mark, which then finds the picture used and leaves it. */
 export async function writeLaunchMetadata(user: string, input: Partial<LaunchMetadataRequest>): Promise<MetadataUri> {
   const name = launchName(input.name);
   const symbol = launchSymbol(input.symbol);
@@ -211,9 +216,23 @@ export async function writeLaunchMetadata(user: string, input: Partial<LaunchMet
     JSON.stringify({ name, symbol, description, image, links }),
     "application/json",
   );
-  await sql()`
-    insert into lite.launch_metadata (uri, address, name, symbol, description, image, links)
-    values (${uri}, ${user}, ${name}, ${symbol}, ${description}, ${image}, ${sql().json(links)})`;
+  const record = async (q: postgres.Sql | postgres.TransactionSql) => {
+    await q`
+      insert into lite.launch_metadata (uri, address, name, symbol, description, image, links)
+      values (${uri}, ${user}, ${name}, ${symbol}, ${description}, ${image}, ${sql().json(links)})`;
+  };
+  if (image === null) {
+    await record(sql());
+  } else {
+    const path = image.slice(mediaBase().length);
+    await sql().begin(async (tx) => {
+      await lockUpload(tx, path);
+      if (await uploadRejected(tx, path)) {
+        throw bad("bad_media", "That picture didn't upload as a picture. Choose it again.");
+      }
+      await record(tx);
+    });
+  }
   return { uri };
 }
 

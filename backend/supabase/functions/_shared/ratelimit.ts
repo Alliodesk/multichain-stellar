@@ -15,9 +15,10 @@
 //   the chain, and never for an answer given from what the API kept. The other GET routes that read the chain
 //   (portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity) have
 //   no ceiling over every caller: they count in their base class alone. Public profiles' batched read
-//   (GET /v1/profiles) has one more such class, `profile_read`, counted by its handler before it reads the database;
-//   the handle availability check (GET /v1/handle/:handle/available) a per-IP class of its own, `handle_check`,
-//   counted the same way.
+//   (GET /v1/profiles) has one more such class, `profile_read`, counted by its handler before it reads the database,
+//   and without a token a per-IP class of its own besides, `profile_read_public`, so one caller can't use up the
+//   ceiling everyone shares; the handle availability check (GET /v1/handle/:handle/available) a per-IP class of its
+//   own, `handle_check`, counted the same way.
 // Over any of them: 429 rate_limited. Every bucket a request counts in goes to the database in one statement: one more
 // short statement per request, after the session check's own read of lite.testers on a session route, on the
 // isolate's pool of 3 connections (db.ts); a launch-state request that simulates, and a read counted against `live` or
@@ -81,6 +82,7 @@ export type RateClass =
   | "report"
   | "block"
   | "profile_read"
+  | "profile_read_public"
   | "handle_check";
 
 export interface RateLimits {
@@ -119,7 +121,9 @@ export interface RateLimits {
  *  (GET /v1/handle/:handle/available, 30 a minute per IP group, so handles can't be listed by asking one after
  *  another) are counted by their handlers, as `live` is, before the database is read, and refused when the counter
  *  can't answer: `profile_read` has only its ceiling over every caller (LITE_RATE_PROFILE_READ_GLOBAL), each caller
- *  being limited already by its base class. */
+ *  being limited already by its base class; a request without a token also counts in `profile_read_public`, 60 a
+ *  minute per IP group (half the view class's 120), so callers without a session, which nothing else ties to one
+ *  account, need many IP groups to fill that ceiling, while a person browsing asks a few a minute. */
 export const RATE_CLASSES: Record<RateClass, RateLimits> = {
   public: { perIp: 300, failClosed: false },
   view: { perIp: 120, failClosed: false },
@@ -144,6 +148,7 @@ export const RATE_CLASSES: Record<RateClass, RateLimits> = {
   report: { perAddress: 5, failClosed: true },
   block: { perAddress: 30, failClosed: false },
   profile_read: { global: () => env.rateProfileReadGlobal, failClosed: true },
+  profile_read_public: { perIp: 60, failClosed: true },
   handle_check: { perIp: 30, failClosed: true },
 };
 

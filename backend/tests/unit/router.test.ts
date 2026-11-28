@@ -425,8 +425,8 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(rateClassesOf("GET /v1/launches/:token/state", false), ["view"]);
     assertEquals(rateClassesOf("GET /v1/launches/:token/state", true), ["session"]);
     // Public profiles (§6.19): writes and deletion in `profile`, reports in `report`, blocks and unblocks in `block`;
-    // the public batch in its base class (`profile_read` counted by its handler), the availability check in `public`
-    // (`handle_check` counted by its handler: profiles.test.ts).
+    // the public batch in its base class (`profile_read`, and `profile_read_public` without a token, counted by its
+    // handler), the availability check in `public` (`handle_check` counted by its handler: profiles.test.ts).
     assertEquals(rateClassesOf("POST /v1/profile", true), ["session", "profile"]);
     assertEquals(rateClassesOf("DELETE /v1/profile", true), ["session", "profile"]);
     assertEquals(rateClassesOf("POST /v1/reports", true), ["session", "report"]);
@@ -493,6 +493,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       report: [null, 5, false, true],
       block: [null, 30, false, false],
       profile_read: [null, null, true, true],
+      profile_read_public: [60, null, false, true],
       handle_check: [30, null, false, true],
     });
   });

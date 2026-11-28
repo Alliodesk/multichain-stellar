@@ -1799,7 +1799,7 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 | `LITE_RATE_STATE_PUBLIC_GLOBAL` (reads of a v2 launch's live state that simulate a minute, without a session, every caller; §6.18) | 600 / 600. 0 closes the public view: every request without a session gets 429 `rate_limited` before anything is read, a view kept by the API included. Counted: every request with `?address=`, and one without whose launch-wide reads are read anew (a launch's at most 4 times a minute per isolate, however many watch it there); the same simulations per counted request as above, so full at most about 6,600 simulations a minute more, and up to twice that in RPC calls (about 13,200 a minute) when each is sent again after 2 s. Its own ceiling, so anonymous requests can't use up signed-in users' share: when it is full, only the public reads that simulate are refused. 600 covers about 200 signed-out phones each keeping a coin page open (with `?address=`, counted on every read), or, without `?address=`, about 150 coins watched at once by one isolate; with N isolates serving the API, a coin's reads are read anew up to 4 × N times a minute, so the coins covered divide by N. |
 | `LITE_RATE_LIVE_GLOBAL` (five reads that reach the RPC or Horizon a minute, with a session, every caller; §6.18) | 2400 / 2400. Counted once a request, just before its first read of the chain, never for an answer from what the API kept: every owner's view of `holdings` and `account`, every `earn/positions` where the network has Blend pools (none on mainnet today), `launchpad/me` when a created coin's curve isn't kept (30 s), and every `assets` search that reads the chain (with a session that is every search: the account's trustlines are read each time). The most one counted request costs: `holdings`, Horizon's account read, per Blend pool the pool and the account's positions, and a `balance()` simulation per launch token held or traded, up to 500 (50 at once); `account`, Horizon's read and up to 50 simulations; `launchpad/me`, a `get_curve` simulation per created coin not kept, up to 200; `assets`, the account's read on Horizon, and for a C… 3 simulations and then the account's `balance()` of a token contract (a fourth) or a classic asset's supply on Horizon, for a G… up to about 50 Horizon and `stellar.toml` requests (3 listing pages, the issuer's account, toml and 2 operations pages, 30 supply reads, 5 directory lookups). Each simulation can reach the RPC twice when it holds past 2 s (`stellar.ts` `hedged`), so up to about 1,000 RPC calls for an owner's holdings of 500 launch tokens and 8 for a contract search; an account with a few launch tokens costs a handful. Not counted here, nor against any ceiling over every caller: the other GETs that read the chain (the portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity), which count in their base class alone. The phone sends its session whenever it holds one: Home reads the account and the holdings every 30 s (4 a minute), Earn the positions, the holdings and the account every 30 s (6 a minute on testnet), a settled action those three once, a pull its screen's again, My Launchpad and Portfolio `launchpad/me` on opening and on a pull; about 15 in one person's busy minute, and an account's own 120 a minute keeps one account below 120. 2,400 covers about 160 people in such a minute at once, 400 keeping Earn open or 600 Home, or 20 accounts at their own 120: an invited beta's 40 active people ask about 600 at their busiest, a quarter of it, and 240 while they watch. Full, it lets through 2,400 such requests a minute: for accounts holding five launch tokens each, about 12,000 simulations a minute (up to about 24,000 RPC calls), about as much as a full `LITE_RATE_STATE_GLOBAL`, more only for accounts that hold or created hundreds. Full, the signed-in requests that would reach the chain get 429 `rate_limited` until the UTC minute ends, with nothing read there, while answers given entirely from what was kept still answer; 0 refuses all of those requests, and so does a counter that can't answer (migration 20261121000017 not applied). Size it against the calls above, within what the API's RPC allows; when signed-in Home or Earn reads start answering 429, it is the setting to raise first. |
 | `LITE_RATE_LIVE_PUBLIC_GLOBAL` (the same five reads without a session a minute, every caller; §6.18) | 1200 / 1200. Counted: a public view of `holdings` or `account` whose 15 s copy (per address, per isolate) the isolate doesn't hold, every public `earn/positions` where the network has Blend pools, and an `assets` search that reads the chain: every one with `?address=` (the account's trustlines), and without it a G…, an exact `CODE:G…`, or a C… as above. The public views read no launch token's balance live, so a counted holdings or account view costs at most Horizon's account read, up to 5 issuers' `stellar.toml` (kept a week) and the account's positions per pool; a contract search costs its 3 simulations and then either the `balance()` of a token contract for the account `?address=` names (a fourth, for a caller that names one; the phone's search sheet names none) or, for a classic asset's contract or without `?address=`, one Horizon read: up to 8 RPC calls with `?address=`, up to 6 and a Horizon read without. An issuer search (a G…) costs the most Horizon and `stellar.toml` requests, about 50 at most, a text search with `?address=` an account read and up to 5 directory lookups. Full, about 1,200 Horizon reads a minute, or, were every request a contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up to 7,200) without, or, were every request an issuer search past its first listing page, up to about 60,000 Horizon and `stellar.toml` requests. Who reads without a session: passkey accounts that hold none (the phone asks for the public view of its own address; Home's 30 s poll misses the 15 s copy, so each counts like a signed-in phone), phones signed out that keep their address, the search sheet (always public with no account; only a pasted C…, G… or `CODE:G…` counts, never text) and anyone reading the API directly. 1,200 covers about 200 such phones keeping Earn open or 300 keeping Home open. Its own ceiling, so anonymous traffic can't use up signed-in users' share: full, only the public requests that would reach the chain are refused, with nothing read there; 0 refuses all of them, never an answer given entirely from what was kept (a public copy, a text search with no account). |
-| `LITE_RATE_PROFILE_READ_GLOBAL` (public profile reads a minute, `GET /v1/profiles` with a session or without one, every caller; §6.19) | 3000 / 3000. 0 closes the route. Counted by the handler before its one database read (up to 50 profiles by their key, never the chain), beside each caller's base class. The phone keeps each profile 5 minutes and asks for the ones it lacks together, one request per 50 accounts within a short window, so a person browsing asks a few a minute: 3,000 covers some 300 people browsing at once. Full, or when the counter can't answer, every profile read gets 429 `rate_limited` until the UTC minute ends, and the phone shows short addresses meanwhile. |
+| `LITE_RATE_PROFILE_READ_GLOBAL` (public profile reads a minute, `GET /v1/profiles` with a session or without one, every caller; §6.19) | 3000 / 3000. 0 closes the route. Counted by the handler before its one database read (up to 50 profiles by their key, never the chain), beside each caller's base class and, without a token, `profile_read_public` (60 a minute per IP group). The phone keeps each profile 5 minutes and asks for the ones it lacks together, one request per 50 accounts within a short window, so a person browsing asks a few a minute: 3,000 covers some 300 people browsing at once. Full, or when the counter can't answer, every profile read gets 429 `rate_limited` until the UTC minute ends, and the phone shows short addresses meanwhile. |
 | `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together, a `missing` one not counted; §6.9) | 1000 / 1000 |
 | `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together, each at what it holds or may still hold; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
@@ -2037,6 +2037,7 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
 | `report` | `POST /v1/reports` (and at most 20 a UTC day per reporter, counted by its insert) | | 5 | | refused |
 | `block` | `POST /v1/blocks`, `DELETE /v1/blocks/:address` (a block protects the user: it goes through when the counter can't answer, and is capped at 1,000 per account) | | 30 | | through |
 | `profile_read` | `profiles`, with a token or without one (counted by its handler, before its database read) | | | `LITE_RATE_PROFILE_READ_GLOBAL` | refused |
+| `profile_read_public` | `profiles` without a token (counted by its handler with `profile_read`, before its database read) | 60 | | | refused |
 | `handle_check` | `handle/:handle/available` (counted by its handler, before anything is read) | 30 | | | refused |
 
 - **The IP** (`http.ts` `clientIp`): `cf-connecting-ip` when it is an IPv4 or IPv6 literal, `unknown` when it is
@@ -2197,46 +2198,65 @@ Profile, Home and side menu, and beside its launches, trades and holdings for ev
 handle and a photo, public, kept on the Stellar API alone; no display name or bio in v1). The tables are migration
 20261122000022's (§6.15); the routes, fields, errors and limits are docs/API-lite.md §18.
 
-- **Handles** (server-side; the phone mirrors the format only and shows the server's reasons): trimmed, NFC,
-  refused with any invisible character (`launch_metadata.ts` `hasHidden`, the launches' own check), lowercased, then
+- **Handles** (server-side; the phone mirrors the format only and shows the server's reasons): trimmed, NFC, refused
+  with any invisible character (`launch_metadata.ts` `hasHidden`, the launches' own check), lowercased, then
   `^[a-z0-9_]{3,20}$` with a letter or digit (400 `bad_handle`, `format`). Unique by their fold, `foldSymbol` of the
   upper-cased handle without underscores (0→O, 1→I, L→I, 5→S, 8→B), which the migration checks against the handle and
   indexes uniquely. Reserved (400 `bad_handle`, `reserved`): a fold equal to a reserved name's fold or containing a
-  reserved part's (dyorhq, dyor, admin, official, support, moderator). Blocked (400 `bad_handle`, `blocked`): a fold
-  containing a word of a short list of slurs and profanity, kept in the source in ROT13. These two checks also read the
-  fold wider (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G, rn→m, vv→w: `4dmin`, `mod3rator`, `st3llar`); the stored fold and its
-  uniqueness don't. Taken or held (409 `handle_taken`): another account's fold, or a fold held for another account. One
-  change a day: within 24 h of the last set, change, clear or deletion with the profile, another change (setting one
-  where there is none included) is 429 `handle_cooldown` with `detail.retryAt`; an account's first handle is never held
-  back. A handle given up (changed, cleared or deleted) is held 14 days for its owner, who may take it back; the hold
-  is also what remembers a deleted profile's last change. Each write takes a transaction lock on the account and then
-  on each fold involved, in sorted order, so two requests can't both take one fold or both pass the cooldown; the
-  unique index has the last word (a violation is 409 `taken`).
+  reserved part's (dyorhq, dyor, admin, official, support, moderator). The names include compounds that read as the
+  platform's or the network's own accounts or notices (stellarhq, stellarfoundation, sdf, securityteam, helpdesk,
+  modteam, systemnotice, noreply and the like, `handles.ts` `RESERVED_NAMES`), matched whole: "stellar" is no part, so
+  `stellarfan` passes. Blocked (400 `bad_handle`, `blocked`): a fold containing a word of a short list of slurs and
+  profanity, kept in the source in ROT13. These two checks also read the fold wider: with the other digits as letters
+  (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G), and with those and the letter pairs drawn like one letter (rn→m, vv→w, and ci→d, which
+  is how the fold leaves cl and c1): `4dmin`, `mod3rator`, `st3llar`, `clyorhq`. The digits-only reading keeps a name
+  that holds such a pair found when it is spelled with digits (`0ffici4l`, `st3llarnetwork`). Over an English word list
+  the ci→d reading refuses no word the others pass. The stored fold and its uniqueness read none of this. Taken or held
+  (409 `handle_taken`): another account's fold, or a fold held for another account. One change a day: within 24 h of the
+  last set, change, clear or deletion with the profile, another change (setting one where there is none included) is 429
+  `handle_cooldown` with `detail.retryAt`; an account's first handle is never held back. A handle given up (changed,
+  cleared or deleted) is held 14 days for its owner, who may take it back; the hold is also what remembers a deleted
+  profile's last change. An account keeps one hold at most: a new hold deletes its others, so changing handles once a
+  day can't keep a string of them from everyone else (the new hold is the latest, so the day between changes is
+  unchanged). Each write takes a transaction lock on the account and then on each fold involved, in sorted order, so two
+  requests can't both take one fold or both pass the cooldown; the unique index has the last word (a violation is 409
+  `taken`).
 - **Photos** go through the media pipeline (§6.9) unchanged: an upload ticket, then `checkUpload` (stored type, size
   and first bytes) must answer ok before the path is stored (400 `bad_image` with the state otherwise; 502
   `storage_error` when Storage can't answer). Only the user's own JPEG, PNG or WebP (`ownUpload`; no GIF). The photo
   already stored is never checked again, since its ticket is deleted a week after it settles. A photo replaced,
-  cleared, or deleted with the profile is removed from Storage after the write (`media.ts` `deleteOwnUpload`), unless
-  one of the user's launches shows or names it; a removal that fails fails nothing. `rejectUpload` also clears a
-  profile photo on the rejected path (defensive: a stored photo is verified, and a verified upload is never rejected).
+  cleared, or deleted with the profile is given up for good (`media.ts` `deleteOwnUpload`), unless the profile or one
+  of the user's launches still shows or names it: under the upload's transaction lock, one statement marks its ticket
+  rejected when nothing uses it, then the file is deleted from Storage after the write and the delete recorded; a
+  removal that fails fails nothing, and the media job deletes it later. The mark is what makes the delete final: the
+  signed upload URL can outlive it (2 h after the ticket) and the bucket's write-once trigger refuses only an
+  overwrite, so a file can be stored at the path again, and a verified ticket answers ok unread. Rejected, the path is
+  refused as a photo (400 `bad_image`, `rejected`) and as a launch's picture, and the media job deletes whatever is
+  stored there again once the URL is spent (§6.9, pass 1). A write that puts an upload to use after its check (a new
+  photo; a launch's metadata with an image) reads the ticket again under the same lock as it records the use, so a
+  mark between the check and the write refuses it, and a write first makes the mark find the upload used.
+  `rejectUpload` also clears a profile photo on the rejected path (defensive: a stored photo is verified, a check
+  rejects only a ticket still issued, and the mark above skips an upload in use).
 - **Public reads.** `GET /v1/profiles` is a viewer route: up to 50 accounts by address, hidden profiles left out (the
   owner's own aside), and with a token the accounts the caller blocked; the public answer is cached 15 s, the
   signed-in one `no-store`. `GET /v1/handle/:handle/available` is public; a token that verifies (no database read)
   makes the caller's own handle and holds available to it.
-- **Moderation** (App Store guideline 1.2): reports (`spam`, `impersonation`, `offensive`, `other`, an optional note
-  of 200 characters; at most 20 a UTC day per reporter, counted by the insert under the reporter's lock), which the
-  owner reads with SQL; blocks (at most 1,000 per account), whose profiles the blocker no longer gets and the phone
-  hides; and `hidden`, which the owner sets with SQL (an upsert, so it works on an account with no row) to leave a
-  profile out of every public read. A take-down sticks: a handle taken off is held for an address no key signs for,
-  and a photo removed has its upload marked rejected (the SQL is docs/API-lite.md §18's).
-- **Account deletion** (App Store 5.1.1(v)): `DELETE /v1/profile` removes the profile, the reports the account made
-  and its blocks in one transaction, then its photo. Its handle is held 14 days, as a clear holds it, so a deletion
-  neither frees a handle to another account at once nor resets the day between changes; the account's expired holds
-  go. A hidden profile's row is emptied instead of deleted, so `hidden` survives a deletion and a profile saved again.
+- **Moderation** (App Store guideline 1.2): reports (`spam`, `impersonation`, `offensive`, `other`, an optional note of
+  200 characters; one per reporter, account and reason in 24 hours, a repeat answered 204 with no row; at most 20 a UTC
+  day per reporter, counted by the insert; both under the reporter's lock), which the owner reads with SQL; blocks (at
+  most 1,000 per account), whose profiles the blocker no longer gets and the phone hides; and `hidden`, which the owner
+  sets with SQL (an upsert, so it works on an account with no row) to leave a profile out of every public read. A
+  take-down sticks: a handle taken off is held for an address no key signs for, and a photo removed has its upload
+  marked rejected (the SQL is docs/API-lite.md §18's).
+- **Account deletion** (App Store 5.1.1(v)): `DELETE /v1/profile` removes the profile, the reports the account made and
+  its blocks in one transaction, then its photo, given up for good as a replaced one is. Its handle is held 14 days, as
+  a clear holds it, so a deletion neither frees a handle to another account at once nor resets the day between changes;
+  that hold is then the account's only one, and its expired holds go. A hidden profile's row is emptied instead of
+  deleted, so `hidden` survives a deletion and a profile saved again.
 - **Limits** (§6.18): `profile` 10 a minute per account and `report` 5, both refused when the counter can't answer;
   `block` 30, which goes through then; `profile_read`, a ceiling over every caller (`LITE_RATE_PROFILE_READ_GLOBAL`,
-  §6.14) beside the base class, and `handle_check`, 30 a minute per IP group, both counted by their handlers and refused
-  when the counter can't answer.
+  §6.14) beside the base class, with `profile_read_public`, 60 a minute per IP group, for a read without a token, and
+  `handle_check`, 30 a minute per IP group, all counted by their handlers and refused when the counter can't answer.
 
 ---
 

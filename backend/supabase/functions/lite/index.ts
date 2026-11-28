@@ -81,7 +81,8 @@ export function isViewer(route: string): boolean {
  *  fill them: a v2 launch's live state (`state` with a session, `state_public` without one), and the asset search,
  *  holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts liveCount). Two
  *  public profile reads count in their handlers too, before the database is read: GET /v1/profiles against
- *  `profile_read`'s ceiling over every caller, and GET /v1/handle/:handle/available against `handle_check`, per IP. The
+ *  `profile_read`'s ceiling over every caller (and, without a token, `profile_read_public`, per IP), and
+ *  GET /v1/handle/:handle/available against `handle_check`, per IP. The
  *  other GET routes that read the chain (portfolio's Earn positions, an owner's launch page, recipient checks,
  *  transaction status, on-chain activity) count in their base class alone, and go through when the counter can't
  *  answer (docs/DESIGN-stellar-parity.md §6.18). */

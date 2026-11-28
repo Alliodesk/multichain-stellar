@@ -14,12 +14,15 @@
 //   checks the fold against the handle). handleFold is the one place it is worked out.
 // - Refused as "reserved": a fold equal to one of RESERVED_NAMES' folds (the names staff and the platform answer to),
 //   or containing one of RESERVED_PARTS' (so "dyorhq_support" and "the_admin" can't pass for DyorHQ's own accounts).
+//   RESERVED_NAMES also names compounds that pass for the platform's or the network's own accounts ("stellarhq",
+//   "securityteam", "noreply"), each matched whole, never as a part, so "stellarfan" stays an ordinary handle.
 //   Refused as "blocked": a fold that contains a word of a short list of slurs and profanity, kept here in ROT13 so the
 //   source doesn't spell them out, each folded the same way. Each is 400 bad_handle with that detail.reason. These two
-//   checks also read the fold a second, wider way (readings): the other digits people write for letters (2 as Z, 3 as
-//   E, 4 as A, 6 and 9 as G, 7 as T) and "rn" as m, "vv" as w, so "4dmin", "mod3rator" and "st3llar" are reserved
-//   too. Only these checks read it so: the fold itself, its uniqueness and the migration's check stay as they are,
-//   since "b4" and "ba" are two different handles.
+//   checks also read the fold in wider ways (readings): the other digits people write for letters (2 as Z, 3 as E, 4
+//   as A, 6 and 9 as G, 7 as T), and with them "rn" as m, "vv" as w and "cl" as d (the fold has already made L an I,
+//   so "cl", "c1" and "ci" all read as CI there), so "4dmin", "mod3rator", "st3llar" and "clyorhq" are reserved too.
+//   Only these checks read it so: the fold itself, its uniqueness and the migration's check stay as they are, since
+//   "b4" and "ba" are two different handles.
 // - Refused as "taken" (409 handle_taken): another account's handle has the fold. As "held" (409 handle_taken): the
 //   fold is held for another account, which gave that handle up less than HOLD_DAYS ago and may take it back
 //   (lite.handle_holds; profiles.ts).
@@ -45,7 +48,12 @@ const RAW_MAX = 100;
 export type HandleRefusal = "format" | "reserved" | "blocked";
 export type HandleConflict = "taken" | "held";
 
-/** Names no handle may read as: DyorHQ, its staff and the platform's roles, and words a client could take for no name. */
+/** Names no handle may read as: DyorHQ, its staff and the platform's roles, and words a client could take for no name;
+ *  then compounds of them, and of the network's own names (Stellar, the SDF), that read as an account of the platform,
+ *  the network or their staff, or as a notice from them. Each is matched whole, by its fold, never as a part of a
+ *  longer handle: "stellar" inside a handle ("stellarfan", "stellar_jo") is how people name themselves after the
+ *  network, so only the compounds named here are refused. A compound some part already refuses ("teamdyor", by
+ *  "dyor") is named all the same, so it stays refused whatever becomes of the parts. */
 export const RESERVED_NAMES = [
   "dyorhq",
   "dyor",
@@ -66,6 +74,33 @@ export const RESERVED_NAMES = [
   "null",
   "undefined",
   "everyone",
+  // Compounds.
+  "stellarhq",
+  "stellarorg",
+  "stellarfoundation",
+  "stellarteam",
+  "stellardev",
+  "stellarmod",
+  "stellarstaff",
+  "stellarhelp",
+  "stellarsecurity",
+  "stellarnetwork",
+  "sdf",
+  "sdfteam",
+  "teamdyor",
+  "securityteam",
+  "securityalert",
+  "securitynotice",
+  "helpdesk",
+  "helpcenter",
+  "helpteam",
+  "modteam",
+  "staffteam",
+  "staffhelp",
+  "systemnotice",
+  "systemalert",
+  "noreply",
+  "donotreply",
 ] as const;
 
 /** Names no handle may contain, folded: each passes for DyorHQ's own accounts wherever it stands in a handle. */
@@ -121,14 +156,19 @@ const BLOCKED_FOLDS = BLOCKED_ROT13.map((w) => handleFold(rot13(w)));
  *  list ("4dmin", "st3llar", "h1tl3r"). */
 const WIDER_DIGITS: Record<string, string> = { "2": "Z", "3": "E", "4": "A", "6": "G", "7": "T", "9": "G" };
 
-/** The ways the reserved and blocked checks read `fold`: as it is, and wider, with WIDER_DIGITS and the letter pairs
- *  drawn like one letter ("RN" as M, "VV" as W) read as those letters. The names and words they are matched against
- *  are letters alone, folded as above, so the digits change nothing in them, and the pairs are read on the handle's
- *  side only: matching the fold as it is too keeps a word that holds "rn" found as it is written, and never turns
- *  such a word into a shorter one found inside ordinary handles. */
+/** The ways the reserved and blocked checks read `fold`: as it is; with WIDER_DIGITS read as their letters; and wider
+ *  still, with those digits and then the letter pairs drawn like one letter read as that letter: "RN" as M, "VV" as W,
+ *  and "CI" as D (the fold has made every L an I, so "CI" is how "cl", "c1" and "ci" all read, and "cl" is drawn like
+ *  "d": "clyorhq"). The names and words they are matched against are letters alone, folded as above, so the digits
+ *  change nothing in them, and the pairs are read on the handle's side only. The reading with the digits alone keeps
+ *  a name or word that holds one of those pairs found when it is spelled with digits ("0ffici4l", whose "CI" the
+ *  widest reading would make a D; "st3llarnetwork"), and matching the fold as it is keeps it found as it is written;
+ *  neither turns such a word into a shorter one found inside ordinary handles. Over an English word list, the "CI"
+ *  reading refuses no word the other readings pass ("clara", "cyclist", "social", "decimal" stay ordinary handles). */
 function readings(fold: string): string[] {
-  const wider = fold.replace(/[234679]/g, (d) => WIDER_DIGITS[d]).replace(/RN/g, "M").replace(/VV/g, "W");
-  return wider === fold ? [fold] : [fold, wider];
+  const digits = fold.replace(/[234679]/g, (d) => WIDER_DIGITS[d]);
+  const pairs = digits.replace(/RN/g, "M").replace(/VV/g, "W").replace(/CI/g, "D");
+  return [...new Set([fold, digits, pairs])];
 }
 
 /** A handle as typed, trimmed, composed and lowercased, or null when it can't be one (not text, longer than RAW_MAX,
@@ -141,8 +181,9 @@ export function normalizeHandle(raw: unknown): string | null {
   return HANDLE.test(handle) && /[a-z0-9]/.test(handle) ? handle : null;
 }
 
-/** Why the handle `handle` (normalized) can't be had whoever asks, or null: "reserved" when its fold, read either way
- *  (readings), is a reserved name's or contains a reserved part's, "blocked" when it contains a blocked word's. */
+/** Why the handle `handle` (normalized) can't be had whoever asks, or null: "reserved" when its fold, read any of the
+ *  ways readings gives, is a reserved name's or contains a reserved part's, "blocked" when it contains a blocked
+ *  word's. */
 export function handleRefusal(handle: string): HandleRefusal | null {
   const reads = readings(handleFold(handle));
   if (reads.some((r) => RESERVED_FOLDS.has(r) || RESERVED_PART_FOLDS.some((part) => r.includes(part)))) return "reserved";

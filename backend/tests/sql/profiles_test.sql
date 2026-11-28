@@ -7,10 +7,12 @@
 --    as I, 5 as S, 8 as B) and is set exactly when the handle is; two handles that read alike can't both be held; a
 --    photo is pinned to the row's own upload folder and to a JPEG, PNG or WebP named by a uuid.
 -- 3. The API's own statements, as lite_api: the profile's upsert sets handle_changed_at only when the handle changes;
---    a report's insert stops at 20 a UTC day per reporter; reports and blocks refuse the account itself, a report's
---    reason is one of four and its note 1 to 200 characters; a block is one row per pair.
--- 4. Every other statement the API sends about profiles (profiles.ts; media.ts deleteOwnUpload and clearProfilePhoto),
---    as lite_api, with its parameters, its answer checked; and DyorHQ's moderation SQL from docs/API-lite.md §18.
+--    a report's insert stops at 20 a UTC day per reporter, and a report of the same account for the same reason within
+--    24 hours is found; reports and blocks refuse the account itself, a report's reason is one of four and its note 1
+--    to 200 characters; a block is one row per pair.
+-- 4. Every other statement the API sends about profiles (profiles.ts; media.ts deleteOwnUpload's mark, the ticket's
+--    state read under the upload's lock, and clearProfilePhoto), as lite_api, with its parameters, its answer checked;
+--    and DyorHQ's moderation SQL from docs/API-lite.md §18.
 -- Parts 3 and 4 run each statement with the very text the API sends, its parameters numbered in order:
 -- backend/tests/unit/profiles.test.ts checks that each statement its stand-in answers is written here, so a statement
 -- changed in the code fails there until it is changed here too.
@@ -115,6 +117,7 @@ declare
   a constant text := 'G' || repeat('C', 55);
   b constant text := 'G' || repeat('D', 55);
   saved record;
+  r record;
   changed timestamptz;
   n int;
   i int;
@@ -133,6 +136,11 @@ declare
      where (select count(*) from lite.profile_reports
              where reporter = $1 and created_at >= date_trunc('day', now(), 'UTC')) < $5
     returning id$s$;
+  -- A report of the same account for the same reason by the same reporter within 24 hours (report's repeat).
+  report_repeat constant text := $s$
+      select exists (select 1 from lite.profile_reports
+                      where reporter = $1 and created_at > now() - make_interval(hours => $2)
+                        and reported = $3 and reason = $4) as made$s$;
 begin
   execute 'set local role lite_api';
 
@@ -161,6 +169,19 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'a 21st report of the day was recorded'; end if;
 
+  -- The repeat: a's spam report of b is found; another reason, another reporter, or one older than 24 hours isn't.
+  execute report_repeat into r using a, 24, b, 'spam';
+  if not r.made then raise exception 'a report made today not found as a repeat'; end if;
+  execute report_repeat into r using a, 24, b, 'impersonation';
+  if r.made then raise exception 'another reason found as a repeat'; end if;
+  execute report_repeat into r using b, 24, a, 'spam';
+  if r.made then raise exception 'another reporter''s report found as a repeat'; end if;
+  execute 'reset role';
+  insert into lite.profile_reports (reporter, reported, reason, created_at) values (a, b, 'impersonation', now() - interval '25 hours');
+  execute 'set local role lite_api';
+  execute report_repeat into r using a, 24, b, 'impersonation';
+  if r.made then raise exception 'a report older than 24 hours found as a repeat'; end if;
+
   foreach bad in array array[
     format('insert into lite.profile_reports (reporter, reported, reason) values (%L, %L, %L)', a, a, 'spam'),
     format('insert into lite.profile_reports (reporter, reported, reason) values (%L, %L, %L)', a, b, 'rude'),
@@ -184,7 +205,7 @@ begin
   exception when unique_violation then null;
   end;
   execute 'reset role';
-  raise notice 'ok: the upsert sets the change time only with a new handle; 20 reports a day; no self report or block';
+  raise notice 'ok: the upsert sets the change time only with a new handle; 20 reports a day; a repeat found; no self report or block';
 end $$;
 
 -- 4. The rest of the API's statements, and DyorHQ's moderation SQL.
@@ -201,6 +222,7 @@ declare
   unused_pic constant text := 'uploads/' || 'G' || repeat('E', 55) || '/3f1c2a9e-0000-4000-8000-000000000012.png';
   own_pic constant text := 'uploads/' || 'G' || repeat('E', 55) || '/3f1c2a9e-0000-4000-8000-000000000013.webp';
   r record;
+  st text;
   n int;
   got text[];
   given_at timestamptz;
@@ -217,6 +239,7 @@ declare
   hold_q constant text := $s$
     insert into lite.handle_holds (fold, address, until) values ($1, $2, now() + make_interval(days => $3))
     on conflict (fold) do update set address = excluded.address, until = excluded.until$s$;
+  other_holds constant text := $s$delete from lite.handle_holds where address = $1 and fold <> $2$s$;
   take_back constant text := $s$delete from lite.handle_holds where fold = $1 and (address = $2 or until <= now())$s$;
   -- profiles.ts publicProfiles, with a viewer and without one (each run inside an array_agg, its text unchanged).
   signed_in constant text := $s$
@@ -234,11 +257,19 @@ declare
       select count(*)::int as n, coalesce(bool_or(blocked = $1), false) as already from lite.blocks where blocker = $2$s$;
   block_q constant text := $s$insert into lite.blocks (blocker, blocked) values ($1, $2) on conflict do nothing$s$;
   unblock constant text := $s$delete from lite.blocks where blocker = $1 and blocked = $2$s$;
-  -- media.ts deleteOwnUpload and clearProfilePhoto.
-  used constant text := $s$
-      select exists (select 1 from lite.profiles where address = $1 and avatar_path = $2)
-          or exists (select 1 from lite.launch_metadata where address = $3 and image = $4)
-          or exists (select 1 from lite.launches where creator = $5 and (image_url = $6 or uri = $7)) as used$s$;
+  -- media.ts deleteOwnUpload's mark, uploadRejected's read (under lockUpload), and clearProfilePhoto.
+  mark_unused constant text := $s$
+        with in_use as (
+          select exists (select 1 from lite.profiles where address = $1 and avatar_path = $2)
+              or exists (select 1 from lite.launch_metadata where address = $3 and image = $4)
+              or exists (select 1 from lite.launches where creator = $5 and (image_url = $6 or uri = $7)) as used),
+        marked as (
+          update lite.media_uploads set status = 'rejected', checked_at = now(), deleted_at = null
+           where path = $8 and not (select used from in_use)
+           returning path)
+        select used from in_use$s$;
+  upload_status constant text := $s$select status from lite.media_uploads where path = $1$s$;
+  no_ticket constant text := 'uploads/' || 'G' || repeat('E', 55) || '/3f1c2a9e-0000-4000-8000-000000000014.jpg';
   clear_photo constant text := $s$
     update lite.profiles set avatar_path = null, updated_at = now() where address = $1 and avatar_path = $2$s$;
   -- profiles.ts deleteProfile.
@@ -257,6 +288,11 @@ begin
   -- A launch's metadata of a's shows used_pic (written by the API as its owner, before lite_api's turn).
   insert into lite.launch_metadata (uri, address, name, symbol, image)
   values (base || 'launches/' || a || '/3f1c2a9e-0000-4000-8000-000000000010.json', a, 'N', 'NN', base || used_pic);
+  -- The three pictures' tickets, verified an hour ago (unused_pic with a delete recorded, which a mark empties).
+  insert into lite.media_uploads (path, address, content_type, bytes, status, actual_bytes, checked_at, deleted_at, created_at)
+  values (own_pic, a, 'image/webp', 1000, 'verified', 900, now() - interval '1 hour', null, now() - interval '70 minutes'),
+         (used_pic, a, 'image/jpeg', 1000, 'verified', 900, now() - interval '1 hour', null, now() - interval '70 minutes'),
+         (unused_pic, a, 'image/png', 1000, 'verified', 900, now() - interval '1 hour', now() - interval '1 hour', now() - interval '70 minutes');
 
   execute 'set local role lite_api';
   execute lock_q using 'profile:' || a;
@@ -323,15 +359,32 @@ begin
   execute format('select array_agg(blocked) from (%s) s', blocks_q) into got using v, 1000;
   if got is distinct from array[c] then raise exception 'unblock: %', got; end if;
 
-  -- A photo still used (the profile's, a launch metadata's image of the same account) is kept; an unused one isn't;
-  -- another account's launch never keeps it.
-  execute used into r using a, own_pic, a, base || own_pic, a, base || own_pic, base || own_pic;
+  -- A photo still used (the profile's, a launch metadata's image of the same account) is kept, its ticket as it was;
+  -- an unused one is marked rejected, checked now, its delete owed again; a path with no ticket marks nothing; another
+  -- account's launch never keeps it. Each under the upload's lock, as deleteOwnUpload takes it.
+  execute lock_q using 'upload:' || own_pic;
+  execute mark_unused into r using a, own_pic, a, base || own_pic, a, base || own_pic, base || own_pic, own_pic;
   if not r.used then raise exception 'the profile''s own photo not seen as used'; end if;
-  execute used into r using a, used_pic, a, base || used_pic, a, base || used_pic, base || used_pic;
+  execute mark_unused into r using a, used_pic, a, base || used_pic, a, base || used_pic, base || used_pic, used_pic;
   if not r.used then raise exception 'a launch''s picture not seen as used'; end if;
-  execute used into r using a, unused_pic, a, base || unused_pic, a, base || unused_pic, base || unused_pic;
+  if (select array_agg(status order by path) from lite.media_uploads where path in (own_pic, used_pic)) is distinct from array['verified', 'verified'] then
+    raise exception 'a photo still used was marked';
+  end if;
+  execute mark_unused into r using a, unused_pic, a, base || unused_pic, a, base || unused_pic, base || unused_pic, unused_pic;
   if r.used then raise exception 'an unused photo seen as used'; end if;
-  execute used into r using b, used_pic, b, base || used_pic, b, base || used_pic, base || used_pic;
+  if not exists (select 1 from lite.media_uploads where path = unused_pic and status = 'rejected' and checked_at = now() and deleted_at is null) then
+    raise exception 'an unused photo not marked rejected: %', (select row(status, checked_at, deleted_at) from lite.media_uploads where path = unused_pic);
+  end if;
+  execute mark_unused into r using a, no_ticket, a, base || no_ticket, a, base || no_ticket, base || no_ticket, no_ticket;
+  if r.used or exists (select 1 from lite.media_uploads where path = no_ticket) then raise exception 'a path with no ticket'; end if;
+  -- The ticket's state, as a use reads it again under the upload's lock: none for a path with no ticket.
+  execute upload_status into st using unused_pic;
+  if st is distinct from 'rejected' then raise exception 'the state read: %', st; end if;
+  execute upload_status into st using own_pic;
+  if st is distinct from 'verified' then raise exception 'the state read: %', st; end if;
+  execute upload_status into st using no_ticket;
+  if st is not null then raise exception 'a state read for a path with no ticket: %', st; end if;
+  execute mark_unused into r using b, used_pic, b, base || used_pic, b, base || used_pic, base || used_pic, used_pic;
   if r.used then raise exception 'another account''s launch keeps the photo'; end if;
 
   -- A rejected upload taken off its uploader's profile only, and only that path.
@@ -342,20 +395,23 @@ begin
   execute clear_photo using a, own_pic;
   if (select avatar_path from lite.profiles where address = a) is not null then raise exception 'the photo not cleared'; end if;
 
-  -- Deletion. a: a row deleted, its expired holds deleted and its live ones kept, its reports and blocks deleted.
+  -- Deletion. a: a row deleted, its handle held and its other holds deleted, its reports and blocks deleted.
   insert into lite.handle_holds (fold, address, until) values ('IVE', a, now() + interval '1 day'), ('GONE', a, now() - interval '1 day');
   insert into lite.profile_reports (reporter, reported, reason) values (a, c, 'spam'), (c, a, 'spam');
   execute delete_read into r using a;
   if r.handle_fold <> 'ERIN' or r.hidden then raise exception 'delete''s read: %', r; end if;
   execute delete_row using a;
   execute hold_q using 'ERIN', a, 14;
+  execute other_holds using a, 'ERIN';
   execute delete_expired using a;
   execute delete_reports using a;
   execute delete_blocks using a;
   if exists (select 1 from lite.profiles where address = a) then raise exception 'the row not deleted'; end if;
-  if (select array_agg(fold order by fold) from lite.handle_holds where address = a) is distinct from array['ERIN', 'IVE'] then
+  -- The handle deleted with the profile is the account's only hold; b's hold on OID stays.
+  if (select array_agg(fold order by fold) from lite.handle_holds where address = a) is distinct from array['ERIN'] then
     raise exception 'holds after deletion: %', (select array_agg(fold order by fold) from lite.handle_holds where address = a);
   end if;
+  if not exists (select 1 from lite.handle_holds where fold = 'OID' and address = b) then raise exception 'another account''s hold deleted'; end if;
   if exists (select 1 from lite.profile_reports where reporter = a) or not exists (select 1 from lite.profile_reports where reporter = c)
      or exists (select 1 from lite.blocks where blocker = a) or not exists (select 1 from lite.blocks where blocker = v) then
     raise exception 'deletion took the wrong reports or blocks';

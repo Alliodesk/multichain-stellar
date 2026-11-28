@@ -865,7 +865,10 @@ where it watches a v1 launchpad. A launch recorded after that check, while the p
 or its ticket down), gets it from the media job's next run (every 10 minutes, on every network, up to 100 launches a
 run). A rejected upload never becomes an image, and its launch is no longer listed. While Storage can't answer, a launch
 already showing its verified picture keeps it, a launch's event read again included. A launch on metadata
-(`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was.
+(`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was. A picture its
+owner gave up as their profile photo (§18) has its upload marked rejected before it is removed, so metadata naming it
+is 400 `bad_media` from then on, a metadata write that checked it just before included (its row is recorded under the
+upload's lock, its ticket read again).
 
 An upload with no ticket is the exception: one from before tickets were recorded, or one whose ticket the hourly
 housekeeping deleted a week after it settled (below), is shown without a check. A launch made on the contract directly
@@ -1103,37 +1106,50 @@ is; `null` clears it; other fields are ignored. A body that changes nothing writ
   with its underscores removed, 0 read as O, 1 and L as I, 5 as S and 8 as B, so `alice1`, `a_l_i_c_e_1` and `AL1CE1`
   are one handle. Refused as `reserved` (400 `bad_handle`): a fold equal to the fold of dyorhq, dyor, admin,
   administrator, support, stellar, official, moderator, mod, help, team, staff, security, system, root, api, null,
-  undefined or everyone, or containing that of dyorhq, dyor, admin, official, support or moderator (so `dy0rhq`,
-  `the_admin` and `dyorhq_support` are reserved). Refused as `blocked` (400 `bad_handle`): a fold containing a word of a
-  short list of slurs and profanity. These two checks also read the fold with the other digits people write for
-  letters (2 as Z, 3 as E, 4 as A, 6 and 9 as G, 7 as T) and `rn` as m, `vv` as w, so `4dmin`, `mod3rator` and
-  `st3llar` are reserved too; the fold itself, which makes a handle unique, doesn't read them so (`b4` and `ba` are two
-  handles). Refused as `taken` (409 `handle_taken`): another account's handle has the same fold. Refused as `held` (409
-  `handle_taken`): the fold is held for another account (below). Setting the same handle again changes nothing.
+  undefined or everyone, or of a compound that reads as the platform's or the network's own account or notice
+  (stellarhq, stellarorg, stellarfoundation, stellarteam, stellardev, stellarmod, stellarstaff, stellarhelp,
+  stellarsecurity, stellarnetwork, sdf, sdfteam, teamdyor, securityteam, securityalert, securitynotice, helpdesk,
+  helpcenter, helpteam, modteam, staffteam, staffhelp, systemnotice, systemalert, noreply, donotreply), or containing
+  that of dyorhq, dyor, admin, official, support or moderator (so `dy0rhq`, `the_admin`, `dyorhq_support` and
+  `stellar_hq` are reserved). The compounds are matched whole, never as parts: `stellarfan` and `stellar_jo` are
+  ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a word of a short list of slurs and
+  profanity. These two checks also read the fold with the other digits people write for letters (2 as Z, 3 as E, 4 as
+  A, 6 and 9 as G, 7 as T), and with them `rn` as m, `vv` as w and `cl` as d (`c1` and `ci` too, since the fold reads
+  L and 1 as I), so `4dmin`, `mod3rator`, `st3llar`, `clyorhq` and `rnoclerator` are reserved too, while `clara`,
+  `cyclist` and `social` stay ordinary handles; the fold itself, which makes a handle unique, doesn't read them so (`b4`
+  and `ba` are two handles). Refused as `taken` (409 `handle_taken`): another account's handle has the same fold.
+  Refused as `held` (409 `handle_taken`): the fold is held for another account (below). Setting the same handle again
+  changes nothing.
 - **Changes.** An account's handle changes at most once a day: within 24 hours of the last time it was set, changed,
   cleared or deleted with the profile, another change (a clear, or setting a handle where there is none, included) is
   429 `handle_cooldown` with `detail.retryAt`, and the whole request writes nothing. The first handle an account ever
   sets is never held back. A handle given up (changed, cleared, or deleted with the profile) is **held 14 days** for the
   account that gave it up: nobody else may take it meanwhile (409 `handle_taken`, `held`), and that account may take
-  it back (a change like any other).
+  it back (a change like any other). An account holds **one handle at most**, the last it gave up: a new hold ends its
+  others, so the handle it gave up before is free to anyone from then.
 - **The photo.** `avatarUrl` is the `publicUrl` of one of the user's own uploads (`POST /v1/media/upload-url`, §12):
   `uploads/<own address>/<uuid>.jpg`, `.png` or `.webp` on DyorHQ's storage, no GIF. Anything else, another account's
   upload included: 400 `bad_image`, `detail.state` `format`. The upload is then checked against its ticket (§12) and
   stored only when the check answers ok: otherwise 400 `bad_image` with `detail.state` `pending` (nothing stored there
   yet: the phone tries once more a moment later), `missing` (nothing stored before its link expired), `rejected` (not
-  a picture of its declared type; deleted) or `legacy` (no ticket: upload it again). When Storage can't answer the
+  a picture of its declared type, or a photo given up before, below; deleted) or `legacy` (no ticket: upload it
+  again). When Storage can't answer the
   check: 502 `storage_error`. The photo the profile already shows, sent again, is not checked again (its ticket may be
-  gone a week after it settled). A photo replaced, cleared, or deleted with the profile is removed from Storage after
-  the write, unless one of the user's launches shows or names it; if Storage refuses, the request still succeeds. A
-  removed photo can stay in the CDN's cache for a few minutes.
+  gone a week after it settled). A photo replaced, cleared, or deleted with the profile is **given up for good**: its
+  upload is marked rejected, then removed from Storage after the write, unless one of the user's launches shows or
+  names it. Sent again, as the photo or as a launch's picture (`POST /v1/launches/metadata`), it is refused (400
+  `bad_image` with `detail.state` `rejected`; for a launch, 400 `bad_media`), whatever is stored at its path later: its
+  upload link can outlive the removal, and the media job (§12) removes anything stored there again once that link has
+  expired. To use the same picture again, upload it again. If Storage refuses the removal, the request still succeeds
+  and the media job removes it. A removed photo can stay in the CDN's cache for a few minutes.
 
 **`DELETE /v1/profile`** (session) → 204, no body, whether or not there was a profile: the profile, the reports the
 account made and the accounts it blocked, in one transaction; then its photo, from Storage. Its handle, if it had one,
 is held 14 days for the account as a clear holds it, so nobody can take it the moment it is deleted, and the account
-can set a new one 24 hours after the deletion at the earliest; handles held for it before stay held until they expire,
-and its expired holds are deleted. A profile DyorHQ hid keeps its row, emptied of its handle and photo, so it is still
-hidden if the account saves a profile again. Reports others made about the account, and others' blocks of it, stay.
-The phone calls it when the account is deleted.
+can set a new one 24 hours after the deletion at the earliest; that hold is then its only one (a handle held for it
+before is freed), and its expired holds are deleted. Its photo is given up for good, as a replaced one is. A profile
+DyorHQ hid keeps its row, emptied of its handle and photo, so it is still hidden if the account saves a profile again.
+Reports others made about the account, and others' blocks of it, stay. The phone calls it when the account is deleted.
 
 **`GET /v1/profiles?addresses=G…,G…`** (viewer) → `{profiles: [{address, handle, avatarUrl}]}`: the public profiles of
 1 to 50 distinct accounts (comma-separated, repeats allowed; an empty entry, an invalid G… or more than 50 distinct:
@@ -1150,8 +1166,9 @@ token which verifies is answered for that account: its own handle, and handles h
 **`POST /v1/reports`** (session) `{address, reason, note?}` → 204, no body: a report of the account's profile, for
 DyorHQ to review. `address` a G… other than the caller's own; `reason` one of `spam`, `impersonation`, `offensive`,
 `other`; `note` optional, at most 200 characters once trimmed (line breaks allowed, no other control or invisible
-character; blank is no note). Anything else: 400 `bad_arg`. At most 20 reports a UTC day per reporter: past them, 429
-`rate_limited` and nothing is recorded.
+character; blank is no note). Anything else: 400 `bad_arg`. One report per reporter, account and reason in 24 hours: a
+repeat within them (whatever its note) is answered 204 with nothing recorded, and doesn't count toward the day. At
+most 20 reports a UTC day per reporter: past them, 429 `rate_limited` and nothing is recorded.
 
 **`GET /v1/blocks`** (session) → `{blocked: [G…]}`: the accounts the caller blocked, the latest first.
 **`POST /v1/blocks`** (session) `{address}` → 204: blocks a G… other than the caller's own (400 `bad_arg` otherwise);
@@ -1162,7 +1179,8 @@ phone also hides it everywhere it shows accounts.
 
 **Limits** (§0): `POST` and `DELETE /v1/profile`, 10 a minute per account; reports, 5 a minute per account and 20 a UTC
 day; blocks and unblocks, 30 a minute per account; `GET /v1/profiles`, the base class (120 a minute per IP without a
-token, per account with one) and 3,000 a minute over every caller (`LITE_RATE_PROFILE_READ_GLOBAL`; 0 closes it);
+token, per account with one), without a token 60 a minute per IP group besides, and 3,000 a minute over every caller
+(`LITE_RATE_PROFILE_READ_GLOBAL`; 0 closes it);
 `GET /v1/handle/:handle/available`, 30 a minute per IP group, within the public 300. Over any: 429 `rate_limited`.
 When the counter can't answer, profile writes, reports, profile reads and availability checks are refused (429
 `rate_limited`); blocks go through.

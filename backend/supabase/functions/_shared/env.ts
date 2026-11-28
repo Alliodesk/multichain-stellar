@@ -496,12 +496,13 @@ export const env = {
   },
   /** GET /v1/profiles' batched reads of public profiles over every caller, with a session or without one (ratelimit.ts
    *  `profile_read`), beside each caller's own base class (120 a minute per IP without a token, 120 per account with
-   *  one). Each read is one database statement over at most 50 addresses by their key, never the chain. The phone
-   *  keeps each profile 5 minutes and asks for the ones it lacks together, one request per 50 addresses within a short
-   *  window, so a person browsing the board, a launch's trades and its holders asks a few a minute. 3,000 a minute on
-   *  both networks covers some 300 people browsing at once, far above an invited beta's. Counted before the read; when
-   *  it is full, every profile read answers 429 rate_limited until the UTC minute ends, and the phone shows short
-   *  addresses meanwhile. Refused the same way when the counter can't answer. 0 closes the route. */
+   *  one) and, without a token, 60 a minute per IP group (`profile_read_public`). Each read is one database statement
+   *  over at most 50 addresses by their key, never the chain. The phone keeps each profile 5 minutes and asks for the
+   *  ones it lacks together, one request per 50 addresses within a short window, so a person browsing the board, a
+   *  launch's trades and its holders asks a few a minute. 3,000 a minute on both networks covers some 300 people
+   *  browsing at once, far above an invited beta's. Counted before the read; when it is full, every profile read
+   *  answers 429 rate_limited until the UTC minute ends, and the phone shows short addresses meanwhile. Refused the
+   *  same way when the counter can't answer. 0 closes the route. */
   get rateProfileReadGlobal(): number {
     return intCount("LITE_RATE_PROFILE_READ_GLOBAL", 3_000, 3_000);
   },

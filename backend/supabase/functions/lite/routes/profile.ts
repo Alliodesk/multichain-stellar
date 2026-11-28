@@ -2,11 +2,12 @@
 // profile (a unique @handle and a checked photo), everyone's public profiles by address, and whether a handle can be
 // had. Limits (_shared/ratelimit.ts): POST and DELETE /v1/profile count in `profile`, 10 a minute per account, refused
 // when the counter can't answer (lite/index.ts ROUTE_RATES); the two public reads count in their handlers, before the
-// database is read: GET /v1/profiles against `profile_read` (a ceiling over every caller), GET /v1/handle/:handle/available
-// against `handle_check` (30 a minute per IP group), each refused when the counter can't answer.
+// database is read: GET /v1/profiles against `profile_read` (a ceiling over every caller) and, without a token,
+// `profile_read_public` (60 a minute per IP group), GET /v1/handle/:handle/available against `handle_check` (30 a
+// minute per IP group), each refused when the counter can't answer.
 import { clientIp, json, PUBLIC_VIEW_CACHE, readJson, Router } from "../../_shared/http.ts";
 import { deleteProfile, handleAvailability, ownProfile, profileAddresses, publicProfiles, saveProfile } from "../../_shared/profiles.ts";
-import { bucketsFor, takeRates } from "../../_shared/ratelimit.ts";
+import { bucketsFor, type RateClass, takeRates } from "../../_shared/ratelimit.ts";
 import { hasToken, tokenSubject, user } from "./auth.ts";
 
 export function register(router: Router): void {
@@ -31,7 +32,8 @@ export function register(router: Router): void {
   router.on("GET /v1/profiles", async ({ req, url }) => {
     const viewer = hasToken(req) ? await user(req) : null;
     const addresses = profileAddresses(url.searchParams.get("addresses"));
-    await takeRates(bucketsFor(["profile_read"], { ip: clientIp(req), address: viewer }));
+    const classes: RateClass[] = viewer ? ["profile_read"] : ["profile_read_public", "profile_read"];
+    await takeRates(bucketsFor(classes, { ip: clientIp(req), address: viewer }));
     const body = await publicProfiles(addresses, viewer);
     return viewer ? json(body) : json(body, 200, PUBLIC_VIEW_CACHE);
   });

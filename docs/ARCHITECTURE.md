@@ -317,7 +317,7 @@ they are stored in `lite.job_runs` or answered to the cron call, whose answers p
 | `indexer_cursors` | Indexer progress | `name`, `ledger`, `cursor`, `network_id` |
 | `app_config` | Remote flags | `key`, `value` (`lite.enabled`, `min_build`) |
 | `profiles` | Public profiles: a unique @handle (unique by how it reads) and a checked photo; `hidden` set by DyorHQ | `address`, `handle`, `handle_fold`, `avatar_path`, `hidden`, `handle_changed_at` |
-| `handle_holds` | Handles given up, held 14 days for the account that gave them up | `fold`, `address`, `until` |
+| `handle_holds` | Handles given up, held 14 days for the account that gave them up (the last one only: one hold per account) | `fold`, `address`, `until` |
 | `profile_reports` | Reports of a profile, which DyorHQ reads with SQL | `reporter`, `reported`, `reason`, `note`, `created_at` |
 | `blocks` | The accounts each account blocked | `blocker`, `blocked`, `created_at` |
 

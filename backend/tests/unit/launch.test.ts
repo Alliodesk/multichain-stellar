@@ -923,6 +923,45 @@ Deno.test("metadata refuses a picture that isn't what its ticket said, and delet
   respond = () => [];
 });
 
+Deno.test("metadata with a picture is recorded under the upload's lock, its ticket read once more first: a picture marked rejected since its check (given up as its owner's profile photo) is 400 bad_media, and nothing is recorded", async () => {
+  const path = `uploads/${ME}/5e1f0a11-0296-4ba8-a4c8-9ebd74f07d5e.png`;
+  const image = `${STORAGE}/storage/v1/object/public/lite-media/${path}`;
+  // The check reads the ticket verified; the second read, under the lock, reads `status`.
+  let status = "rejected";
+  const steps: string[] = [];
+  respond = (q, p) => {
+    if (q === TICKET && p[1] === path) return [{ content_type: "image/png", bytes: PNG.length, status: "verified", expired: false }];
+    if (q === "select pg_advisory_xact_lock(hashtextextended(?, 0))") {
+      steps.push(`lock ${p[0]}`);
+      return [{}];
+    }
+    if (q === "select status from lite.media_uploads where path = ?" && p[0] === path) {
+      steps.push(`status ${status}`);
+      return [{ status }];
+    }
+    if (q.startsWith("insert into lite.launch_metadata")) steps.push("insert");
+    return [];
+  };
+  writes.length = 0;
+  const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image }).catch((e) => e);
+  assert(err instanceof ApiError, String(err));
+  assertEquals([err.status, err.code], [400, "bad_media"]);
+  assertEquals(steps, [`lock upload:${path}`, "status rejected"]);
+  assert(!writes.some(([q]) => q.startsWith("insert into lite.launch_metadata")), "nothing recorded");
+  // Still verified: recorded, under the lock, after that read.
+  status = "verified";
+  steps.length = 0;
+  writes.length = 0;
+  const { uri } = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", imageUrl: image });
+  assertEquals(steps, [`lock upload:${path}`, "status verified", "insert"]);
+  assertEquals(writes[0][1].slice(0, 6), [uri, ME, "E2E Cat", "ECAT", null, image]);
+  // No picture: no lock.
+  steps.length = 0;
+  await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT" });
+  assertEquals(steps, ["insert"]);
+  respond = () => [];
+});
+
 Deno.test("metadata's rules: links https and to their own sites, at most 200 characters; the image this address uploaded; 500 characters of description; no control or invisible characters in the name or description", async () => {
   const refused = async (input: Record<string, unknown>) => {
     const err = await meta.writeLaunchMetadata(ME, { name: "E2E Cat", symbol: "ECAT", ...input }).catch((e) => e);

@@ -5,8 +5,11 @@
 //   fold together, and the migration's SQL check works the fold out the same way for every character a handle may hold;
 // - a fold equal to a reserved name's, or containing a reserved part's, is "reserved"; one containing a blocked word's
 //   (the list is kept in ROT13, and so are the words named here) is "blocked"; both checks also read the fold with the
-//   other digits written for letters (2 Z, 3 E, 4 A, 6 and 9 G, 7 T) and rn as m, vv as w, which the stored fold
-//   doesn't, and ordinary handles with digits or those pairs still pass;
+//   other digits written for letters (2 Z, 3 E, 4 A, 6 and 9 G, 7 T) and rn as m, vv as w, cl (c1, ci) as d, which
+//   the stored fold doesn't, and ordinary handles with digits or those pairs still pass; a name that holds such a
+//   pair is still found when it is spelled with digits;
+// - compounds that read as the platform's or the network's own accounts are reserved as whole names, never as parts,
+//   so handles named after the network still pass;
 // - the verdict for the availability check names the same reasons, and the conflicts (taken, held) are 409
 //   handle_taken with that reason.
 import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
@@ -76,7 +79,9 @@ Deno.test("the migration's SQL fold (translate(upper(replace(handle, '_', '')), 
 
 Deno.test("a handle whose fold is a reserved name, or a look-alike of one, is reserved", () => {
   for (const name of h.RESERVED_NAMES) {
-    for (const raw of [name, name.toUpperCase(), name.split("").join("_").slice(0, 20)]) {
+    // Split with underscores, letter by letter where that fits 20 characters, else once.
+    const spaced = name.split("").join("_");
+    for (const raw of [name, name.toUpperCase(), spaced.length <= 20 ? spaced : `${name.slice(0, 4)}_${name.slice(4)}`]) {
       if (raw.replace(/_/g, "").length < 3) continue;
       assertEquals(refusalOf(raw), "reserved", raw);
     }
@@ -133,6 +138,39 @@ Deno.test("the reserved and blocked checks also read other digits as the letters
   // Only these checks read so: the stored fold, and so uniqueness, keeps digits the fold doesn't take as letters.
   assertEquals([h.handleFold("4dmin_fan"), h.handleFold("b4"), h.handleFold("ba")], ["4DMINFAN", "B4", "BA"]);
   assertEquals(h.handleVerdict("bob_2024"), { handle: "bob_2024", fold: "BOB2O24" });
+});
+
+Deno.test("the reserved and blocked checks read cl, c1 and ci as d: clyorhq, c1yorhq, cly0r and rnoclerator are reserved, and ordinary handles with cl or ci pass", () => {
+  for (const raw of ["clyorhq", "c1yorhq", "ciyorhq", "cly0r", "rnoclerator", "x_clyor_x", "CLYORHQ"]) assertEquals(refusalOf(raw), "reserved", raw);
+  // A blocked word spelled with cl for its d (built from its ROT13 form, so it isn't spelled out here).
+  const spelled = h.rot13("qvpxurnq").replace("d", "cl");
+  assertEquals(refusalOf(spelled), "blocked", h.rot13(spelled));
+  for (const ok of ["clara", "cloud", "uncle", "cyclist", "click", "social", "circle", "decimal", "classic", "cinema", "clever_cat", "civic_1"]) {
+    assertEquals(refusalOf(ok), null, ok);
+  }
+  // The stored fold keeps them as they are: "cl" and "d" are two different handles.
+  assertEquals([h.handleFold("clyorhq"), h.handleFold("dyorhq")], ["CIYORHQ", "DYORHQ"]);
+});
+
+Deno.test("a reserved name that holds one of the pairs read wider (official's ci, stellarnetwork's rn) is still found when it is spelled with digits", () => {
+  for (const raw of ["0ffici4l", "0ffici4l_news", "st3llarnetwork", "0ff1c14l"]) assertEquals(refusalOf(raw), "reserved", raw);
+});
+
+Deno.test("compounds that read as the platform's or the network's own accounts are reserved whole, look-alikes included; stellar inside another handle is not a part", () => {
+  const compounds = [
+    "stellarhq", "stellarorg", "stellarfoundation", "sdf", "securityteam", "helpdesk", "helpcenter", "modteam", "staffteam", "teamdyor",
+    "systemnotice", "stellarteam", "stellardev", "stellarmod", "stellarnetwork", "stellarstaff", "stellarhelp", "stellarsecurity", "sdfteam",
+    "helpteam", "staffhelp", "noreply", "donotreply", "systemalert", "securityalert", "securitynotice",
+  ];
+  for (const raw of compounds) {
+    assert((h.RESERVED_NAMES as readonly string[]).includes(raw), `${raw} is named`);
+    assertEquals(refusalOf(raw), "reserved", raw);
+  }
+  for (const raw of ["stellar_hq", "St3llarHQ", "5df", "s_d_f", "n0_reply", "help_desk", "he1pdesk"]) assertEquals(refusalOf(raw), "reserved", raw);
+  // Whole names only: handles named after the network, or holding a compound's words in another order, pass.
+  for (const ok of ["stellarfan", "stellar_jo", "helpme", "stellar_lumens_fan", "my_stellar_bag", "team_stellar", "sdf_fan", "help_wanted"]) {
+    assertEquals(refusalOf(ok), null, ok);
+  }
 });
 
 Deno.test("ordinary handles pass every check: names, numbers, words that merely contain short letters", () => {

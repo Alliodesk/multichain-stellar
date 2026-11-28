@@ -11,23 +11,27 @@
 //   or deleted with its profile, another (setting one where there is none included) is 429 handle_cooldown with
 //   detail.retryAt; the first handle an account ever sets is never held back. A handle changed, cleared or deleted
 //   stays held 14 days for the account that gave it up, which may take it back meanwhile; that hold is also what
-//   remembers when a deleted profile gave its handle up, since the row is gone.
+//   remembers when a deleted profile gave its handle up, since the row is gone. An account keeps one hold at most, for
+//   the handle it gave up last: a new hold deletes its others, so changing its handle once a day can't keep a string
+//   of handles from everyone else.
 // - The photo is one of the user's own uploads (media.ts ownUpload: `uploads/<user>/<uuid>.<ext>` on our storage), a
 //   JPEG, PNG or WebP (no GIF, so no moving pictures), and is stored only once its check against its ticket answers ok
 //   (media.ts checkUpload): 400 bad_image with detail.state otherwise. The same photo again is no check at all, since a
 //   verified ticket is deleted a week after it settled and would then read as "legacy". A photo replaced, cleared, or
-//   deleted with the profile is deleted from Storage, best effort, after the rows are written (media.ts
-//   deleteOwnUpload).
+//   deleted with the profile has its upload marked rejected for good and is deleted from Storage, best effort, after
+//   the rows are written (media.ts deleteOwnUpload), so it can't be set again, as a photo or as a launch's picture,
+//   whatever is stored at its path later: 400 bad_image, state rejected. A new photo's ticket is read once more under
+//   the upload's lock as the row is written, so one marked rejected between its check and the write is refused too.
 // - Public reads (GET /v1/profiles): up to 50 accounts at once, hidden profiles left out (but the caller's own), and,
 //   with a session, the accounts the caller blocked.
-// - Reports (at most 20 a UTC day per reporter, counted by the insert itself) and blocks (at most 1,000 per blocker).
-//   Nobody reports or blocks themselves. DyorHQ reads the reports with SQL and hides a profile by setting
-//   lite.profiles.hidden.
+// - Reports (at most 20 a UTC day per reporter, counted by the insert itself; one per reporter, account and reason in
+//   24 hours, a repeat answered as a report without a row) and blocks (at most 1,000 per blocker). Nobody reports or
+//   blocks themselves. DyorHQ reads the reports with SQL and hides a profile by setting lite.profiles.hidden.
 // - Deleting the profile removes its row, the reports the account made and the blocks it made, in one transaction,
 //   then its photo, best effort. Its handle is held for it 14 days, as a clear holds it, so nobody can take it the
-//   moment it is deleted and the account can't set a new one within the day, and the account's expired holds go. A
-//   profile DyorHQ hid keeps its row, emptied of its handle and photo, so `hidden`, which only that row holds, still
-//   applies if the account saves a profile again.
+//   moment it is deleted and the account can't set a new one within the day, and that hold is its only one; the
+//   account's expired holds go in any case. A profile DyorHQ hid keeps its row, emptied of its handle and photo, so
+//   `hidden`, which only that row holds, still applies if the account saves a profile again.
 import { StrKey } from "@stellar/stellar-sdk";
 import type postgres from "postgres";
 import type { Blocks, HandleAvailability, OwnProfile, PublicProfile, PublicProfiles, ReportReason } from "./contract.ts";
@@ -35,7 +39,7 @@ import { sql } from "./db.ts";
 import { checkHandle, type CheckedHandle, HANDLE_COOLDOWN_MS, type HandleConflict, handleTaken, handleVerdict, HOLD_DAYS } from "./handles.ts";
 import { ApiError, bad } from "./http.ts";
 import { hasHidden } from "./launch_metadata.ts";
-import { checkUpload, deleteOwnUpload, mediaBase, ownUpload, publicUrl, type UploadState } from "./media.ts";
+import { checkUpload, deleteOwnUpload, lockUpload, mediaBase, ownUpload, publicUrl, uploadRejected, type UploadState } from "./media.ts";
 
 type Q = postgres.Sql | postgres.TransactionSql;
 
@@ -55,6 +59,8 @@ export const PROFILES_MAX = 50;
 export const BLOCKS_MAX = 1000;
 /** Reports one account may make a UTC day. */
 export const REPORTS_PER_DAY = 20;
+/** How long a report stands for its reporter, account and reason: another within it is answered without a row. */
+export const REPORT_REPEAT_HOURS = 24;
 /** A report's note, at most, in characters. */
 export const REPORT_NOTE_MAX = 200;
 export const REPORT_REASONS: readonly ReportReason[] = ["spam", "impersonation", "offensive", "other"];
@@ -166,11 +172,19 @@ async function lock(q: Q, key: string): Promise<void> {
 }
 
 /** Holds `fold`, a handle `address` just gave up, for it HOLD_DAYS from now (a hold already on the fold, the account's
- *  own or an expired one, is replaced). Called under the account's lock and the fold's. */
+ *  own or an expired one, is replaced), then deletes the account's other holds: an account keeps one at most, for the
+ *  handle it gave up last, so changing its handle once a day can't keep up to HOLD_DAYS handles from everyone else at
+ *  once. A handle it gave up before is then free to anyone, and to it, as one never held. The new hold is the latest,
+ *  so when the account last gave a handle up (lastGivenUp) stays the same. Called under the account's lock and the
+ *  fold's; the other holds' folds aren't locked: deleting a hold only frees its fold, and a request that takes a fold
+ *  reads its hold under that fold's own lock, so it sees the hold or its absence, never half of either. A hold for an
+ *  address no key signs for (DyorHQ's take-down, docs/API-lite.md §18) is never an account's own, so none is deleted
+ *  here. */
 async function hold(q: Q, fold: string, address: string): Promise<void> {
   await q`
     insert into lite.handle_holds (fold, address, until) values (${fold}, ${address}, now() + make_interval(days => ${HOLD_DAYS}))
     on conflict (fold) do update set address = excluded.address, until = excluded.until`;
+  await q`delete from lite.handle_holds where address = ${address} and fold <> ${fold}`;
 }
 
 /** Whether another account than `address` holds `fold` as its handle ("taken") or has it held ("held", a hold not
@@ -221,6 +235,17 @@ async function requireCheckedPhoto(path: string): Promise<void> {
   if (state !== "ok") throw bad("bad_image", BAD_IMAGE[state], { state });
 }
 
+/** A new photo's ticket read once more in the write's transaction, under the upload's lock (media.ts lockUpload, the
+ *  one deleteOwnUpload marks an upload rejected under): 400 bad_image, state rejected, when it is rejected by now. The
+ *  check before the transaction answered ok, or wasn't made because the photo was the profile's own then; either way
+ *  a photo given up in between (another request of the account's replaced it, and its deletion marked it rejected)
+ *  is refused here, or else its mark comes after this write commits and finds it used. A database read only: the
+ *  check that reads Storage stays outside the transaction. */
+async function requireUsablePhoto(tx: Q, path: string): Promise<void> {
+  await lockUpload(tx, path);
+  if (await uploadRejected(tx, path)) throw bad("bad_image", BAD_IMAGE.rejected, { state: "rejected" });
+}
+
 // ------------------------------------------------------------------------------------------------ writing
 
 /** 429 handle_cooldown: the handle may change again at `at` (ms), named in detail.retryAt. */
@@ -259,9 +284,10 @@ export async function saveProfile(address: string, body: Record<string, unknown>
 
 /** The write itself, in `tx`: the account's lock, its row read again and when it last gave a handle up, the handle's
  *  checks under the locks of the folds involved (the new one and the one given up, in one order for every request),
- *  the hold of a handle given up, then the row. Answers the row as it stands after, when the account last gave a handle
- *  up before this write (a handle changed here moves handle_changed_at, which then counts), and the photo it replaced
- *  or cleared (to delete once committed). */
+ *  the hold of a handle given up, a new photo's ticket read again under its upload's lock (requireUsablePhoto), then
+ *  the row. Answers the row as it stands after, when the account last gave a handle up before this write (a handle
+ *  changed here moves handle_changed_at, which then counts), and the photo it replaced or cleared (to delete once
+ *  committed). */
 async function writeProfile(
   tx: Q,
   address: string,
@@ -293,6 +319,7 @@ async function writeProfile(
   const before = row?.avatar_path ?? null;
   const photo = update.photo === undefined ? before : update.photo;
   if (!handleChanged && photo === before) return { row, givenUp, replaced: null };
+  if (photo !== null && photo !== before) await requireUsablePhoto(tx, photo);
   const [saved] = await tx`
     insert into lite.profiles as p (address, handle, handle_fold, avatar_path, handle_changed_at)
     values (${address}, ${handle}, ${fold}, ${photo}, case when ${handleChanged}::boolean then now() end)
@@ -306,10 +333,11 @@ async function writeProfile(
 
 /** DELETE /v1/profile, in one transaction: the profile's row, the reports the account made and its blocks; its handle,
  *  if it had one, held for it HOLD_DAYS as a clear holds it (under the fold's lock, as writeProfile takes it), so
- *  nobody takes it the moment it is deleted and the account sets no new one within the day (lastGivenUp); the account's
- *  holds already expired deleted, its live ones kept. A profile DyorHQ hid isn't deleted but emptied (no handle, no
- *  photo; a handle removed counts as a change), since its row is the only place `hidden` is kept and a profile saved
- *  again must stay hidden. The row is read `for update`, so DyorHQ hiding it at the same moment either waits for this
+ *  nobody takes it the moment it is deleted and the account sets no new one within the day (lastGivenUp), and that
+ *  hold its only one (hold); the account's holds already expired deleted in any case, so an account that had no handle
+ *  keeps only the live hold it had. A profile DyorHQ hid isn't deleted but emptied (no handle, no photo; a handle
+ *  removed counts as a change), since its row is the only place `hidden` is kept and a profile saved again must stay
+ *  hidden. The row is read `for update`, so DyorHQ hiding it at the same moment either waits for this
  *  transaction (its upsert then writes a hidden row anew) or is seen here. Then its photo, best effort. Nothing to
  *  delete is the same answer. */
 export async function deleteProfile(address: string): Promise<void> {
@@ -357,9 +385,12 @@ function reportNote(v: unknown): string | null {
   return note;
 }
 
-/** POST /v1/reports: one report of `body.address` by `reporter`, with its reason and note. At most REPORTS_PER_DAY a
- *  UTC day per reporter, counted by the insert itself under the reporter's lock (so two at once can't both take the
- *  last place): past it, 429 rate_limited and nothing recorded. */
+/** POST /v1/reports: one report of `body.address` by `reporter`, with its reason and note. One per reporter, account
+ *  and reason within REPORT_REPEAT_HOURS: a repeat is answered as a report is, with nothing recorded and nothing
+ *  counted, whatever its note (DyorHQ has the first). At most REPORTS_PER_DAY a UTC day per reporter, counted by the
+ *  insert itself: past it, 429 rate_limited and nothing recorded. Both under the reporter's lock, so two at once can't
+ *  both be the first of a kind, or both take the last place. Each read by the reporter's index (reporter,
+ *  created_at). */
 export async function report(reporter: string, body: Record<string, unknown>): Promise<void> {
   const reported = otherAccount(body.address, reporter, "report");
   const reason = body.reason;
@@ -367,16 +398,23 @@ export async function report(reporter: string, body: Record<string, unknown>): P
     throw bad("bad_arg", "reason is spam, impersonation, offensive or other.");
   }
   const note = reportNote(body.note);
-  const rows = await sql().begin(async (tx) => {
+  const recorded = await sql().begin(async (tx) => {
     await lock(tx, `reports:${reporter}`);
-    return await tx`
+    const [repeat] = await tx`
+      select exists (select 1 from lite.profile_reports
+                      where reporter = ${reporter}
+                        and created_at > now() - make_interval(hours => ${REPORT_REPEAT_HOURS})
+                        and reported = ${reported} and reason = ${reason}) as made`;
+    if (repeat?.made === true) return true;
+    const rows = await tx`
       insert into lite.profile_reports (reporter, reported, reason, note)
       select ${reporter}, ${reported}, ${reason}, ${note}
        where (select count(*) from lite.profile_reports
                where reporter = ${reporter} and created_at >= date_trunc('day', now(), 'UTC')) < ${REPORTS_PER_DAY}
       returning id`;
+    return rows.length > 0;
   });
-  if (rows.length === 0) throw new ApiError(429, "rate_limited", "You've sent a lot of reports today. Try again tomorrow.");
+  if (!recorded) throw new ApiError(429, "rate_limited", "You've sent a lot of reports today. Try again tomorrow.");
 }
 
 /** GET /v1/blocks: the accounts `blocker` blocked, the latest first. */
