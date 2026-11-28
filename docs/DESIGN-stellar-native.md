@@ -238,6 +238,14 @@ Rules for every new screen:
 
 ### 2.6 The Stellar-only shell
 
+- **Tabs:** exactly Home · Swap · Earn · Launch (`StellarTab`, in that order). Swap and Earn are tabs of their own, with
+  no switch between them; every way into a swap (Home's add-funds card, a token page, a graduated coin's Buy and Sell,
+  Portfolio, Recent Activity, the side menu's Spot, a notification, onboarding) opens the Swap tab with its pair
+  (`Router.openStellarSwap`). Disperse opens full screen over the tabs, as Portfolio does (`PresentedScreen.disperse`),
+  from Home's Disperse action, the side menu, its notification and onboarding; its list is kept per account while the
+  app is signed in (`StellarDisperseLists`), so closing the window keeps it and another account never sees it. Until
+  the session is ready it rests as Swap, Earn and Launch do (`StellarRestingTab`), with its Close.
+
 - One project: the Stellar packages join `project.yml`; `Internal/generate.py`, `check-build23.py`,
   `check-copies.py` and the `#if STELLAR_LITE` rule retire (the flag is defined for every build; the conditionals go
   when the Monad code does).
@@ -316,7 +324,8 @@ pub fn disperse(e: Env, from: Address, token: Address, payouts: Vec<Payout>) -> 
 
 ### 3.5 The app
 
-- **Entry points:** the tab Moments leaves (Home · Earn · Launch · **Disperse**), and a Home action.
+- **Entry points:** a full-screen window over the tabs (§2.6), from Home's Disperse action, the side menu, its
+  notification and onboarding.
 - **Screen** (`Lite/Disperse/`): token row with balance; the list (address in grouped monospace, amount, swipe to
   remove); an add row; Paste list, Import, Export, Split equally; an issues card (invalid, duplicate with Merge,
   can't receive, own address); a footer with Total, Recipients and Balance after, and the Review button.
@@ -372,6 +381,42 @@ Moments were removed in this order, because other features leaned on Moments' fi
 - **Review.** The review builds the route the screen shows (`/v1/swap/build` with its venue) and binds its minimum, and
   the phone's verifier holds the transaction to it. The phone reads every value a venue's transaction carries, the
   executable tag (SCV_EXECUTABLE_TAG) that Aquarius's pools key storage with included.
+- **Price impact.** One measure everywhere (`priceImpactBps`): the route's rate for the amount against the spot rate of
+  its own way. Only the route's own way sets it, never another pool, chain or venue: a thin pool priced better
+  elsewhere never makes a deep route read high, nor a deep one elsewhere a thin route read low.
+  - A Stellar DEX direct pair: its best offer, the better of its order book's lowest ask and its liquidity pool's
+    reserves less the pool's fee, both asked in the same round. A route that beats it is unknown; neither, unknown.
+  - Anything else: the route's own small trades (a thousandth, a hundredth and a tenth of the amount), the two
+    smallest that bring 100 base units or more (read at the middle of the venue's rounding; 0 or no answer is
+    unknown, and the route's own are never dropped), extrapolated to a trade of size zero along a constant-product
+    curve through both: to first order the line through them, exact for a constant-product pool. For a pool (Soroswap,
+    Aquarius) the trade for the amount is a second point when only one small trade is usable; an order-book path
+    known only at its tenth is unknown. A lone thousandth is its own spot.
+  - A trade that brings under 100 base units is unknown. A dust-size buy of a coarse token can read a little high.
+  - Over random pools and direct books (fees, decimals 0–18, unanswered and 0 small trades, thin tops, a second pool,
+    two venues) every reading is within 1.5 points of the truth, and every unknown is one of the above. A Stellar DEX
+    path through another asset whose way is an order book reads high once its impact is high (its second level is a
+    straight line, which the fit takes for a curve): about 17.5% at a true 16%, never past the block under 13.5%. An
+    offer at its top smaller than its thousandth is averaged in, so it reads against the levels behind it.
+  - Unknown is never blocked; it warns ("Price impact unknown") on the screen and the review, and the review's
+    Confirm is held for 1.5 s, buy or sell.
+  - The hint (`maxAmountAtImpact`) aims at 4.9%, so the amount it names reads under 5% quoted again. The screen shows
+    the impact beside the route, and the review on a row of its own, from the quote reviewed.
+  - From 3% the figure stands out. From 5% a warning under You Receive names it, and the button reads "Swap Anyway".
+  - From 10% the review's Confirm is held for 1.5 s (`HoldToConfirmButton`: the brand's full fill, a darker fill
+    sweeping across while held, the neutral fill when disabled); VoiceOver's action asks first.
+  - Above 15% a buy (it spends the network's XLM or USDC) is blocked: no review, and the screen says how much stays
+    under 5% (`maxAmountAtImpact`). `/v1/swap/build` refuses it too, 422 `price_impact_too_high`, unless the user's
+    override is on (Trading Preferences, off by default, kept on the iPhone), which the build sends
+    (`acceptHighImpact`) and the plan's step and its log row record (`acceptedImpactBps`). A starter swap's SDEX
+    fallback is held to the same block. The screen's tier counts the fallback the plan may take; the review's Price
+    impact row, its hold and its question name the stricter of the two until the swap step is built, then the built
+    route's own. Unknown is the stricter beside a known figure under 10% (it warns and holds); from 10% the figure,
+    which holds as well. A sell is never blocked, so a holder can always get out. The phone words the 422 itself, in the user's language, with its two figures.
+- **Value.** Each route carries what it sells and brings in dollars and the loss between them (`valueInUsd`,
+  `valueOutUsd`, `totalLossBps`); You Receive shows the change ("$167.86 (−83.2%)") and the review a Value row. Dollar
+  values use mainnet prices everywhere; on testnet, where pools aren't priced like mainnet markets, Swap and its review
+  say that testnet pool prices are illustrative. The loss never drives a tier: on testnet it holds that gap.
 
 ## 4. Verification
 

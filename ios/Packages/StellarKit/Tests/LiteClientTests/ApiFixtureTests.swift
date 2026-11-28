@@ -468,7 +468,10 @@ final class LiteAPIRouteTests: XCTestCase {
         let swap = try await expect("POST", "/v1/swap/build", fixture: "plan") { _ = try await $0.buildSwap(quoteId: "q1", venue: "sdex") }
         XCTAssertEqual(StubServer.json(swap), ["quoteId": "q1", "venue": "sdex"])
         let best = try await expect("POST", "/v1/swap/build", fixture: "plan") { _ = try await $0.buildSwap(quoteId: "q1") }
-        XCTAssertEqual(StubServer.json(best), ["quoteId": "q1"])
+        XCTAssertEqual(StubServer.json(best), ["quoteId": "q1"], "no override unless it is on")
+        let accepted = try await expect("POST", "/v1/swap/build", fixture: "plan") { _ = try await $0.buildSwap(quoteId: "q1", acceptHighImpact: true) }
+        XCTAssertEqual(StubServer.body(accepted)?["acceptHighImpact"] as? Bool, true, "the override as JSON true, on the wire")
+        XCTAssertEqual(StubServer.body(accepted)?["quoteId"] as? String, "q1")
         try await expect("POST", "/v1/swap/quote", fixture: "swap-quote") { _ = try await $0.quoteSwap(sell: "XLM", buy: "USDC", amount: 1, slippageBps: 50) }
         try await expect("POST", "/v1/send", fixture: "plan-send") { _ = try await $0.send(asset: "USDC", to: "G", amount: 1) }
         let metadata = try await expect("POST", "/v1/launches/metadata", fixture: "launch-metadata") {
@@ -547,6 +550,13 @@ final class StubServer: URLProtocol {
     }
 
     /// A request's JSON body as strings.
+    /// The request's JSON body as it went out, any value types.
+    static func body(_ request: URLRequest) -> [String: Any]? {
+        lock.lock(); defer { lock.unlock() }
+        guard let url = request.url, let data = bodies[url] else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
     static func json(_ request: URLRequest) -> [String: String]? {
         lock.lock(); defer { lock.unlock() }
         guard let url = request.url, let data = bodies[url] else { return nil }

@@ -240,6 +240,12 @@ struct StellarLaunchDetailView: View {
         (detail?.trades ?? []).sorted { (StellarFormat.date($0.ts) ?? .distantPast) > (StellarFormat.date($1.ts) ?? .distantPast) }
     }
 
+    /// The accounts the page names, whose public profiles it shows: the creator, then each trader listed.
+    private var profileAddresses: [String] {
+        var seen = Set<String>()
+        return ([coin?.creator].compactMap { $0 } + trades.prefix(25).map(\.trader)).filter { seen.insert($0).inserted }
+    }
+
     // MARK: Body
 
     var body: some View {
@@ -268,6 +274,10 @@ struct StellarLaunchDetailView: View {
             aboutSection
         }
         .listStyle(.insetGrouped)
+        // The creator's and the traders' public profiles: Report, and Block or Unblock, on someone else's row.
+        .stellarModeration()
+        // The creator's and the traders' handles and photos, read together as the page fills.
+        .onChange(of: profileAddresses, initial: true) { _, addresses in session?.profiles?.prefetch(addresses) }
         .navigationTitle(Text(verbatim: symbol.isEmpty ? "" : "$\(symbol)"))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { reloads += 1 }
@@ -990,7 +1000,8 @@ struct StellarLaunchDetailView: View {
         Section("About") {
             if let description = coin?.description, !description.isEmpty { Paragraph(verbatim: description).font(.subheadline) }
             if let address = StellarAccountID(token) { StellarAddressRow(title: "Token", address: address) }
-            if let creator = coin.flatMap({ StellarAccountID($0.creator) }) { StellarAddressRow(title: "Creator", address: creator) }
+            // The creator's public @handle and photo when it has a profile, else its address; Report and Block on someone else's.
+            if let creator = coin.flatMap({ StellarAccountID($0.creator) }) { StellarProfileRow(title: "Creator", address: creator) }
             LabeledContent("Creator tax", value: creatorTaxText)
             LabeledContent {
                 Text(verbatim: quoteCode)
@@ -1289,8 +1300,9 @@ struct StellarLaunchDetailView: View {
     }
 }
 
-/// One curve or pool trade in the coin's recent trades: buy or sell, the coins, the trader, the quote amount, and when; a
-/// tap opens the transaction on StellarExpert.
+/// One curve or pool trade in the coin's recent trades: buy or sell, the coins, the trader (its public @handle and photo
+/// when it has a profile, else its short address), the quote amount, and when; a tap opens the transaction on
+/// StellarExpert, and someone else's trade offers Report, and Block or Unblock, in its context menu.
 private struct StellarLaunchTradeRow: View {
     let trade: StellarLaunchTrade
     let symbol: String
@@ -1306,6 +1318,8 @@ private struct StellarLaunchTradeRow: View {
                 rowContent
             }
         }
+        // Report, and Block or Unblock, for someone else's trade.
+        .stellarModerationMenu(for: trade.trader)
     }
 
     private var rowContent: some View {
@@ -1319,7 +1333,8 @@ private struct StellarLaunchTradeRow: View {
                 Text(isBuy ? "Buy \(StellarFormat.units(trade.tokenAmount, compact: true)) \(symbol)" : "Sell \(StellarFormat.units(trade.tokenAmount, compact: true)) \(symbol)")
                     .font(.subheadline.weight(.medium))
                 HStack(spacing: 4) {
-                    Text(verbatim: StellarAccountID(trade.trader)?.short ?? trade.trader).monospacedDigit()
+                    // The trader's public @handle and photo when it has a profile, else its short address.
+                    StellarProfileName(address: trade.trader, avatarSize: 12)
                     if trade.venue == "soroswap" { Text(verbatim: "· Soroswap") } // not localized: a venue's name
                 }
                 .font(.caption2).foregroundStyle(.secondary)

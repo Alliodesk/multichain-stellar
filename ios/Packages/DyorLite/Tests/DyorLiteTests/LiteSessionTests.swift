@@ -336,6 +336,88 @@ final class LiteSessionTests: XCTestCase {
 
     // MARK: - Passkey accounts' setup
 
+    // MARK: - How the run first found the account
+
+    /// The run's first read says how the account stood before anything was written (the host sends a returning
+    /// account straight to its app): set up already, on the ledger without USDC, or not on it. Nothing is written by
+    /// the read, and no later read changes it.
+    func testTheFirstReadSaysHowTheAccountStoodBeforeAnyWrite() async throws {
+        XCTAssertEqual(seedSession().ledgerStart, .unknown)
+        // Set up already (a sign-in after Sign out, a reinstall, a second iPhone): ready, nothing written.
+        server.update {
+            $0.exists = true
+            $0.usdc = true
+        }
+        let returning = seedSession()
+        await returning.run()
+        XCTAssertEqual(returning.state, .ready)
+        XCTAssertEqual(returning.ledgerStart, .setUp)
+        XCTAssertEqual(backend.plans, [], "nothing written for a set-up account")
+
+        // On the ledger without USDC: the run waits for its setup (the trustline alone), nothing written yet.
+        server.update { $0.usdc = false }
+        let noUSDC = seedSession()
+        await noUSDC.run()
+        XCTAssertEqual(noUSDC.state, .waiting(.setUp))
+        XCTAssertEqual(noUSDC.ledgerStart, .existsWithoutUSDC)
+        XCTAssertEqual(backend.plans, [])
+
+        // Not on the ledger: the run waits for the setup; the setup doesn't change what the first read found.
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let fresh = seedSession(passcode: false)
+        await fresh.run()
+        XCTAssertEqual(fresh.state, .waiting(.setUp))
+        XCTAssertEqual(fresh.ledgerStart, .missing)
+        XCTAssertEqual(backend.plans, [], "the read writes nothing")
+        await fresh.setUp()
+        XCTAssertEqual(fresh.state, .ready)
+        XCTAssertEqual(fresh.ledgerStart, .missing, "kept from the first read")
+        // A later run in the same sign-in (Continue after a cancel runs again) reads the account it just set up, and
+        // still knows it was new.
+        await fresh.run()
+        XCTAssertEqual(fresh.state, .ready)
+        XCTAssertEqual(fresh.ledgerStart, .missing, "kept across runs until a sign-out")
+
+        // Sign out clears it; the next run reads again.
+        await fresh.signOut()
+        XCTAssertEqual(fresh.ledgerStart, .unknown)
+        await fresh.run()
+        XCTAssertEqual(fresh.ledgerStart, .setUp, "read again: set up now")
+    }
+
+    /// A passkey account's first setup waits before it can sign in, so the first read happens inside the setup, after its
+    /// sign-in and before its activation: a returning account is found set up and nothing is written; a new one is
+    /// found missing (were it read after the activation, it would read set up).
+    func testAPasskeyRunReadsTheAccountBeforeItsActivation() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        let fresh = passkeySession()
+        await fresh.run()
+        XCTAssertEqual(fresh.state, .waiting(.setUp))
+        XCTAssertEqual(fresh.ledgerStart, .unknown, "not read before the ceremony")
+        await fresh.setUp(invite: nil)
+        XCTAssertEqual(fresh.state, .ready)
+        XCTAssertEqual(fresh.ledgerStart, .missing, "read before the activation wrote")
+        XCTAssertEqual(backend.plans, ["setup"])
+
+        server.update {
+            $0.exists = true
+            $0.usdc = true
+        }
+        let returning = passkeySession()
+        await returning.run()
+        await returning.setUp(invite: nil)
+        XCTAssertEqual(returning.state, .ready)
+        XCTAssertEqual(returning.ledgerStart, .setUp)
+        XCTAssertEqual(backend.plans, ["setup"], "nothing more written for the returning account")
+        XCTAssertEqual(tally("ceremony"), 2, "one ceremony each")
+    }
+
     func testAPasskeySetupIsOneCeremonyFromSignInToEnable() async throws {
         server.update {
             $0.exists = false
@@ -477,6 +559,72 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertFalse(server.paths.contains { $0.contains("/v1/auth/") }, "a live session needs no auth call")
         XCTAssertEqual(tally.prompts, 0)
         XCTAssertEqual(tally("seedRead"), 0)
+    }
+
+    /// After a testnet reset an account set up on this iPhone can be gone. Once per launch, the session ready from this
+    /// iPhone's note reads the account: a definite "doesn't exist" forgets the note and goes back to `.idle` (the host
+    /// runs the setup again); an account still there, an error or a timeout changes nothing.
+    func testALaunchForgetsASetupTheLedgerNoLongerHas() async throws {
+        // Still there: nothing changes.
+        activate(seedAddress)
+        vault.save(server.issueSession(), account: seedAddress, network: "testnet")
+        let kept = seedSession()
+        await kept.resumeAtLaunch()
+        let stillThere = await kept.forgetSetUpIfGone()
+        XCTAssertFalse(stillThere)
+        XCTAssertEqual(kept.state, .ready)
+        XCTAssertTrue(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)))
+
+        // An error reading it: nothing changes, and it isn't read again this launch.
+        server.update { $0.offline = ["/v1/account"] }
+        let offline = seedSession()
+        await offline.resumeAtLaunch()
+        let unreadable = await offline.forgetSetUpIfGone()
+        XCTAssertFalse(unreadable)
+        XCTAssertEqual(offline.state, .ready)
+        XCTAssertTrue(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)), "an error never forgets the setup")
+        server.update {
+            $0.offline = []
+            $0.exists = false
+            $0.usdc = false
+        }
+        let notAgain = await offline.forgetSetUpIfGone()
+        XCTAssertFalse(notAgain, "once per launch")
+
+        // Gone (a testnet reset): the note goes, the session goes back to idle, and the next run finds it missing.
+        let reset = seedSession()
+        await reset.resumeAtLaunch()
+        XCTAssertEqual(reset.state, .ready, "ready from this iPhone's note")
+        let gone = await reset.forgetSetUpIfGone()
+        XCTAssertTrue(gone)
+        XCTAssertEqual(reset.state, .idle)
+        XCTAssertEqual(reset.home, .loading)
+        XCTAssertFalse(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)))
+        await reset.run()
+        XCTAssertEqual(reset.state, .waiting(.setUp))
+        XCTAssertEqual(reset.ledgerStart, .missing, "the setup runs again")
+        XCTAssertEqual(backend.plans, [], "nothing written by the check or the read")
+    }
+
+    /// A watched address is never set up, whatever the ledger says: a session with no key that signs, no passkey and no
+    /// Privy wallet never runs the check. Watching an address that isn't on the ledger (one not funded yet, or any after
+    /// a reset) keeps its note and stays ready.
+    func testAWatchedAddressNeverGoesBackToSetup() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        activate(seedAddress)
+        let watched = LiteSession(env: env, stellarAddress: seedAddress, keys: WatchOnlyKeyProvider(address: seedAddress),
+                                  setupKey: nil, backend: backend, vault: vault, defaults: defaults)
+        await watched.resumeAtLaunch()
+        XCTAssertEqual(watched.state, .ready, "ready from its note")
+        let readsBefore = server.paths.filter { $0.hasSuffix("/v1/account") }.count
+        let forgot = await watched.forgetSetUpIfGone()
+        XCTAssertFalse(forgot)
+        XCTAssertEqual(watched.state, .ready)
+        XCTAssertTrue(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)), "the note is kept")
+        XCTAssertEqual(server.paths.filter { $0.hasSuffix("/v1/account") }.count, readsBefore, "not even read")
     }
 
     func testAnEndedSessionRenewsWithItsRefreshTokenFirst() async throws {

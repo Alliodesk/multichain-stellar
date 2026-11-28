@@ -1,4 +1,4 @@
-// The Disperse tab's state: the list, its token, what each recipient can receive, and what a run paid
+// Disperse's state: the list, its token, what each recipient can receive, and what a run paid
 // (docs/DESIGN-stellar-native.md §3.5). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import CoreTransferable
@@ -125,8 +125,26 @@ struct StellarDisperseReview: Identifiable {
     let created: Int
 }
 
-/// The Disperse tab's state, kept while the tab lives: the list as the user builds it, the token it sends, the
-/// server's word on what each recipient can receive, the last row removed (for Undo) and the last run's result.
+/// Each account's Disperse list, kept by the shell while its account is signed in: Disperse's window opens on the list it
+/// closed with, and another account, or a sign-out, never sees it. A sign-out takes the shell, and these, away.
+@MainActor
+final class StellarDisperseLists {
+    private var owner: String?
+    private var current: StellarDisperseModel?
+
+    /// `owner`'s list: the same one each time for the same account, a new one for any other.
+    func model(for owner: String) -> StellarDisperseModel {
+        if let current, self.owner == owner { return current }
+        let model = StellarDisperseModel()
+        self.owner = owner
+        current = model
+        return model
+    }
+}
+
+/// The Disperse window's state, kept by the shell per account (`StellarDisperseLists`): the list as the user builds it,
+/// the token it sends, the server's word on what each recipient can receive, the last row removed (for Undo) and the last
+/// run's result.
 @Observable
 @MainActor
 final class StellarDisperseModel {

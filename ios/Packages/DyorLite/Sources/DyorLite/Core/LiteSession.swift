@@ -108,10 +108,23 @@ public final class LiteSession {
     // MARK: - What the host reads
 
     public private(set) var state: State = .idle
+    /// How the run's first read found the account, before anything was written: set up already, on the ledger without
+    /// USDC, or not on it yet; `unknown` until a run has read it. Set by the session's first read, kept by every later
+    /// read and run in the same sign-in (so a Continue after a cancel, which runs again, still knows this account was
+    /// new), and cleared by `signOut()`. The host decides from it whether the account needs its setup
+    /// screens at all: a returning account goes straight to its app, wherever it signs in again.
+    public private(set) var ledgerStart: LedgerStart = .unknown
+
+    /// The account as the run first found it (`ledgerStart`).
+    public enum LedgerStart: Equatable, Sendable {
+        case unknown, setUp, existsWithoutUSDC, missing
+    }
     /// The setup run's checklist: `plan()`'s steps, each with its status.
     public private(set) var steps: [StepRow] = []
     /// The account's figures and actions: made once the account's address is known, kept across network switches.
     public private(set) var store: LiteStore?
+    /// The store's public profiles (`LiteStore.profiles`): nil while there is no store.
+    public var profiles: ProfileStore? { store?.profiles }
     /// True while the setup transaction is being sent: the sheet's ✕ and swipe-down stay off, and `cancel()` waits.
     public private(set) var isSending = false
     public private(set) var home: HomePhase = .loading
@@ -166,6 +179,8 @@ public final class LiteSession {
     @ObservationIgnored private var refreshHeld = false
     /// Bumped by every run, `cancel()` and `signOut()`: work that comes back to an older one changes nothing.
     @ObservationIgnored private var generation = 0
+    /// `forgetSetUpIfGone()` has read the account this launch.
+    @ObservationIgnored private var ledgerChecked = false
     /// Bumped by `signOut()`: a sign-in or a refresh that started before it keeps nothing.
     @ObservationIgnored private var sessionEpoch = 0
     @ObservationIgnored private var lastAction: Action = .run
@@ -357,6 +372,27 @@ public final class LiteSession {
         await renewIfDue()
     }
 
+    /// An account set up on this iPhone may be gone from the ledger: testnet resets remove every account. Once per
+    /// launch, for a session that is ready from this iPhone's note and hasn't read the account yet, one read: when the
+    /// server says the account doesn't exist (a definite answer, never an error or a timeout), the note goes and the
+    /// session goes back to `.idle`, so the host runs the setup again. True when that happened. Never for a session that
+    /// can't set an account up (a watched address: nothing signs, and its note means only "nothing to set up").
+    public func forgetSetUpIfGone() async -> Bool {
+        guard canSetUp, !ledgerChecked, ledgerStart == .unknown, state == .ready, let address, isActivated(address) else { return false }
+        ledgerChecked = true
+        let gen = generation
+        guard let account = try? await api.account(timeout: Self.readTimeout), gen == generation, state == .ready,
+              !account.exists else { return false }
+        generation += 1
+        defaults.removeObject(forKey: Self.activatedKey(address))
+        renewalTimer?.cancel()
+        renewalTimer = nil
+        steps = []
+        state = .idle
+        home = .loading
+        return true
+    }
+
     /// Signs in: a seed account silently (§5.8), a passkey account with one ceremony used for the sign-in only. Called
     /// when a passkey account with no session starts an action, or taps a history part's "Sign in with your passkey".
     public func signIn() async throws {
@@ -448,9 +484,10 @@ public final class LiteSession {
     }
 
     /// Ends the Stellar session on this iPhone: the refresh token's family is revoked (best effort), the saved session
-    /// goes and the figures with it, and the next switch signs in again (silently for a seed account, one passkey
-    /// prompt for a passkey account). The Stellar key stays where the account keeps it, and the account stays set up. An
-    /// action's signing under way ends too: a step already signed goes on, and nothing more is signed.
+    /// goes and the figures with it (the own profile this iPhone saved too), and the next switch signs in again
+    /// (silently for a seed account, one passkey prompt for a passkey account). The Stellar key stays where the account
+    /// keeps it, and the account stays set up. An action's signing under way ends too: a step already signed goes on,
+    /// and nothing more is signed.
     public func signOut() async {
         generation += 1
         sessionEpoch += 1
@@ -467,8 +504,13 @@ public final class LiteSession {
         issuedAt = nil
         refreshHeld = false
         access = .publicView
+        // The own profile, the blocks and every profile read go with the store, and what this iPhone saved of them too;
+        // an answer still under way changes nothing once they are forgotten (`ProfileStore.forget()`).
+        store?.profiles.forget()
+        if let address { defaults.removeObject(forKey: ProfileStore.savedKey(address)) }
         store = nil
         steps = []
+        ledgerStart = .unknown
         state = .idle
         home = .loading
         // That renewal ends before the API's session goes, so whatever it rotated or signed in goes with it.
@@ -478,6 +520,8 @@ public final class LiteSession {
         await api.signOut()
         if let refresh { await api.revoke(refreshToken: refresh) }
         if let address {
+            // Once more now that the session's token is gone: nothing that was under way can save the profile again.
+            defaults.removeObject(forKey: ProfileStore.savedKey(address))
             vault.erase(account: address, network: network)
             onSignOut?(address)
         }
@@ -812,6 +856,8 @@ public final class LiteSession {
             let asked = Date()
             let account = try await api.account(timeout: Self.readTimeout)
             guard gen == generation else { return nil }
+            // The run's first read, before any write (both callers read before they activate): how it found the account.
+            if ledgerStart == .unknown { ledgerStart = Self.ledgerStart(of: account) }
             makeStore()
             store?.adopt(account: account, askedAt: asked)
             return account
@@ -969,6 +1015,10 @@ public final class LiteSession {
     var canRenewSilently: Bool { refreshHeld || signsInSilently }
 
     private var signsInSilently: Bool { keys?.signsInSilently ?? false }
+
+    /// Whether this session can set an account up: a key that signs, a passkey ceremony, or a Privy wallet to find. A
+    /// watched address has none of them.
+    private var canSetUp: Bool { (keys?.canSign ?? false) || setupKey != nil || resolveKeys != nil }
 
     /// How long before its access token ends the session renews: 10 minutes, or half the token's lifetime when it lasts
     /// less than 20 (QA's 120-second tokens, §6.14), so that a fresh token is never due at once. A token a past launch
@@ -1221,9 +1271,14 @@ public final class LiteSession {
         account.exists && (account.balances.first { $0.asset == "USDC" }?.enabled ?? false)
     }
 
+    /// How `account` reads before its setup: set up, on the ledger without USDC, or not on it.
+    nonisolated static func ledgerStart(of account: AccountView) -> LedgerStart {
+        isSetUp(account) ? .setUp : (account.exists ? .existsWithoutUSDC : .missing)
+    }
+
     private func makeStore() {
         guard store == nil, let address else { return }
-        let store = LiteStore(env: env, backend: backend, address: address, config: config)
+        let store = LiteStore(env: env, backend: backend, address: address, config: config, defaults: defaults)
         store.session = self
         if let fees { store.adopt(fees: fees) }
         self.store = store

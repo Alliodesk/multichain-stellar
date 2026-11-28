@@ -56,6 +56,25 @@ final class LiteStoreTests: XCTestCase {
         return try await store.swapPlan(quote)
     }
 
+    /// The override for a buy past the price-impact block goes to the build only while the setting is on, whatever the
+    /// review asked: a review frozen before the user turned it off never sends it.
+    func testTheOverrideIsSentOnlyWhileTheSettingIsOn() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: true, tally: tally))
+        let quote = try await store.swapQuote(sell: "XLM", buy: "USDC", amount: 100_000_000, slippageBps: 100)
+        func sent() -> String? {
+            let build = server.seen.last { $0.path.hasSuffix("/v1/swap/build") }
+            guard let body = build?.body, let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return "no build" }
+            return (json["acceptHighImpact"] as? Bool).map { $0 ? "true" : "false" }
+        }
+        _ = try await store.swapPlan(quote, acceptHighImpact: true)
+        XCTAssertNil(sent(), "the setting is off")
+        defaults.set(true, forKey: LiteStore.highImpactOverrideKey)
+        _ = try await store.swapPlan(quote, acceptHighImpact: true)
+        XCTAssertEqual(sent(), "true", "on, and the review asked")
+        _ = try await store.swapPlan(quote, acceptHighImpact: false)
+        XCTAssertNil(sent(), "on, but the review didn't ask")
+    }
+
     // MARK: - Signing runs
 
     func testASeedActionAsksTheOwnerOnceAndReadsTheSeedPerStep() async throws {

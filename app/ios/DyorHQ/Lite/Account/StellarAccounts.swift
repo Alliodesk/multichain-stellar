@@ -183,16 +183,32 @@ final class StellarSessions {
         StellarPasskeyHandoff.shared.drop()
     }
 
+    /// How `method`'s Stellar session signs in for its setup: a passkey ceremony (its first setup on an iPhone can read
+    /// the account only inside it), Privy's Stellar wallet found at the first run, a seed in the Keychain, or nothing (a
+    /// watched address, never set up). Onboarding's read before any setup depends on it.
+    enum SignInKind: Equatable {
+        case ceremony, privy, seed, watch
+    }
+
+    static func signInKind(_ method: Session.Method) -> SignInKind {
+        switch method {
+        case .meraPasskey: .ceremony
+        case .apple, .google, .email, .passkey: .privy
+        case .emailPassword, .imported: .seed
+        case .watchOnly: .watch
+        }
+    }
+
     private static func make(for account: Session.Account, app: Session, settings: AppSettings) -> LiteSession {
         let owner = account.address
         // Passkey accounts only: a seed account's key is in the Keychain, and its setup never needs a ceremony.
         var setupKey: (@Sendable (String) async throws -> LiteSession.UnlockResult)?
-        if account.method == .meraPasskey {
+        if signInKind(account.method) == .ceremony {
             setupKey = { [app] reason in try await DyorHQLiteKeys.setupKey(session: app, evm: owner, reason: reason) }
         }
         // Privy accounts only: their Stellar wallet is found, or made, and checked at the first run, with no prompt.
         var resolveKeys: (@Sendable () async throws -> LiteKeyProvider)?
-        if DyorHQLiteKeys.isPrivy(account.method) {
+        if signInKind(account.method) == .privy {
             resolveKeys = { [app] in
                 let keys = try await DyorHQLiteKeys.resolvePrivy(session: app, evm: owner)
                 await MainActor.run { app.refreshStellarAddress() }

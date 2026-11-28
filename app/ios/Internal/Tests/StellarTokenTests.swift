@@ -366,18 +366,16 @@ final class StellarTokenTests: XCTestCase {
                        "any other asset: the account's row")
     }
 
-    func testSwapLandsOnTheEarnTabsSwapSideWithThePairSet() {
+    func testSwapLandsOnTheSwapTabWithThePairSet() {
         XCTAssertTrue(Page.swapPair("XLM") == ("USDC", "XLM"))
         XCTAssertTrue(Page.swapPair("USDC") == ("XLM", "USDC"))
         XCTAssertTrue(Page.swapPair("FOO:\(issuer)") == ("USDC", "FOO:\(issuer)"))
 
         let router = Router()
         router.stellarTab = .home
-        router.stellarTradeMode = .earn
         let pair = Page.swapPair("XLM")
         router.openStellarSwap(sell: pair.sell, buy: pair.buy)
-        XCTAssertEqual(router.stellarTab, .earn)
-        XCTAssertEqual(router.stellarTradeMode, .swap)
+        XCTAssertEqual(router.stellarTab, .swap)
         XCTAssertEqual(router.pendingStellar, .swap(StellarSwapRequest(sell: "USDC", buy: "XLM")))
     }
 

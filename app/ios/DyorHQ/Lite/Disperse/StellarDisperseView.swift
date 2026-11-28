@@ -1,4 +1,4 @@
-// The Disperse tab: pay many addresses in one confirmation (docs/DESIGN-stellar-native.md §3.5, §2.5). Internal
+// Disperse, a full-screen cover over the tabs: pay many addresses in one confirmation (docs/DESIGN-stellar-native.md §3.5, §2.5). Internal
 // builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
@@ -17,7 +17,12 @@ struct StellarDisperseView: View {
     @Environment(\.stellarSession) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var model = StellarDisperseModel()
+    @Environment(\.dismiss) private var dismiss
+    /// The list and the last run's result: the shell's, one per account (`StellarDisperseLists`), so closing the window
+    /// keeps them.
+    let model: StellarDisperseModel
+    /// Shown over the tabs: a Close button, as Portfolio has.
+    var closes = false
     @State private var draftAddress = ""
     @State private var draftAmount = ""
     @State private var draftProblem: String?
@@ -83,18 +88,26 @@ struct StellarDisperseView: View {
             }
             .navigationTitle(StellarDisperseText.title)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if closes {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { Haptics.tap(); dismiss() } label: { Image(systemName: "xmark").fontWeight(.semibold) }
+                            .accessibilityLabel(Text("Close"))
+                    }
+                }
+            }
         }
     }
 
     private var unavailable: some View {
         ContentUnavailableView {
             Label {
-                Text("Disperse isn't on this network yet", tableName: "StellarDisperse", comment: "The Disperse tab on Stellar, when this build has no Disperse contract to sign for on the network it uses")
+                Text("Disperse isn't on this network yet", tableName: "StellarDisperse", comment: "Disperse on Stellar, when this build has no Disperse contract to sign for on the network it uses")
             } icon: {
                 Image(systemName: "arrow.triangle.branch")
             }
         } description: {
-            Text("It opens here once its contract is live.", tableName: "StellarDisperse", comment: "The Disperse tab on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed")
+            Text("It opens here once its contract is live.", tableName: "StellarDisperse", comment: "Disperse on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed")
         }
     }
 

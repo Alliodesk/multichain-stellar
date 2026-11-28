@@ -16,10 +16,11 @@
 // control, format, default-ignorable, noncharacter or other invisible character (a description's line breaks, an
 // emoji's joiners and a variation selector right after a character of the kind it chooses forms of aside), and names
 // are composed (NFC) before their bytes are counted.
+import type postgres from "postgres";
 import type { LaunchMetadataRequest, MetadataUri } from "./contract.ts";
 import { sql } from "./db.ts";
 import { bad } from "./http.ts";
-import { checkUpload, publicUrl, putPublicObject, type UploadState } from "./media.ts";
+import { checkUpload, lockUpload, publicUrl, putPublicObject, uploadRejected, type UploadState } from "./media.ts";
 import { symbolLooksReserved } from "./symbols.ts";
 
 /** A launch's name: at most 32 UTF-8 bytes (the contract counts bytes). */
@@ -103,8 +104,10 @@ const KEPT_WITH_BREAKS = new RegExp(`${EMOJI_JOINER.source}|${SELECTOR.source}|\
 
 /** Whether `text` holds a character HIDDEN refuses, besides an emoji sequence's joiners, the selectors SELECTOR keeps
  *  and, when `lineBreaks`, "\n". Each is found in the text as written, before anything is taken out: a joiner or a
- *  selector beside a line break joins or varies nothing, so it is refused even when an emoji stands across the break. */
-function hasHidden(text: string, lineBreaks: boolean): boolean {
+ *  selector beside a line break joins or varies nothing, so it is refused even when an emoji stands across the break.
+ *  Public profiles use it too: a handle is refused with it before its format is checked, and a report's note
+ *  (_shared/handles.ts, _shared/profiles.ts). */
+export function hasHidden(text: string, lineBreaks: boolean): boolean {
   return HIDDEN.test(text.replace(lineBreaks ? KEPT_WITH_BREAKS : KEPT, ""));
 }
 
@@ -143,6 +146,13 @@ export function mediaBase(): string {
 export function isOwnImage(url: string, address: string): boolean {
   const folder = `${mediaBase()}uploads/${address}/`;
   return url.startsWith(folder) && IMAGE_FILE.test(url.slice(folder.length));
+}
+
+/** The storage path (`uploads/<creator>/<file>`) of the picture a launch's URI is, when that URI is an image its
+ *  creator uploaded (isOwnImage: metadataFor then answers for the upload itself, never for metadata, whose URIs are
+ *  under launches/), else null. */
+export function ownUploadPath(uri: string, creator: string): string | null {
+  return isOwnImage(uri, creator) ? uri.slice(mediaBase().length) : null;
 }
 
 /** An optional text field: null when absent or blank. */
@@ -185,7 +195,11 @@ export function linksOf(raw: unknown): Links {
 /** POST /v1/launches/metadata: checks the request, writes the JSON and records it. Answers its URI. The image is
  *  checked against its upload ticket before anything is written: one that doesn't fit is deleted and refused (400
  *  bad_media), as is one with no ticket (one the hourly housekeeping deleted a week on included) or nothing stored;
- *  Storage that can't answer is 502 storage_error. */
+ *  Storage that can't answer is 502 storage_error. A metadata with an image is recorded under the upload's lock, its
+ *  ticket read once more first (media.ts lockUpload, uploadRejected): a picture its owner gave up as their profile
+ *  photo while this request wrote the JSON (media.ts deleteOwnUpload, which marks it rejected under the same lock) is
+ *  refused then, 400 bad_media, and nothing is recorded (the JSON written stays unused: create takes only a recorded
+ *  URI); otherwise the row is in before that mark, which then finds the picture used and leaves it. */
 export async function writeLaunchMetadata(user: string, input: Partial<LaunchMetadataRequest>): Promise<MetadataUri> {
   const name = launchName(input.name);
   const symbol = launchSymbol(input.symbol);
@@ -209,9 +223,23 @@ export async function writeLaunchMetadata(user: string, input: Partial<LaunchMet
     JSON.stringify({ name, symbol, description, image, links }),
     "application/json",
   );
-  await sql()`
-    insert into lite.launch_metadata (uri, address, name, symbol, description, image, links)
-    values (${uri}, ${user}, ${name}, ${symbol}, ${description}, ${image}, ${sql().json(links)})`;
+  const record = async (q: postgres.Sql | postgres.TransactionSql) => {
+    await q`
+      insert into lite.launch_metadata (uri, address, name, symbol, description, image, links)
+      values (${uri}, ${user}, ${name}, ${symbol}, ${description}, ${image}, ${sql().json(links)})`;
+  };
+  if (image === null) {
+    await record(sql());
+  } else {
+    const path = image.slice(mediaBase().length);
+    await sql().begin(async (tx) => {
+      await lockUpload(tx, path);
+      if (await uploadRejected(tx, path)) {
+        throw bad("bad_media", "That picture didn't upload as a picture. Choose it again.");
+      }
+      await record(tx);
+    });
+  }
   return { uri };
 }
 
@@ -243,6 +271,9 @@ export async function checkLaunchUri(user: string, uri: string, name: string, sy
  *    verified (media.ts repairLaunchImages, on every network), and a launch's event read again and the take-up leave
  *    the image a listed launch already has as it is (a verified picture never disappears for a failed read);
  *  - rejected, or with nothing stored by the time its upload URL expired: nothing, so the launch isn't listed.
+ *  The indexer reads that ticket once more as it writes the launch's row, under the upload's lock (lite-indexer
+ *  handlers/launchpad.ts underUploadLock): one marked rejected since this check (its owner gave it up as their profile
+ *  photo meanwhile, media.ts deleteOwnUpload) is recorded as rejected is here, not listed and with no image.
  *  A ticket the hourly housekeeping deleted reads as no ticket (lite-indexer/jobs/housekeeping.ts): it deletes one only
  *  once it is over a week old and settled for good (verified; missing; or rejected with its file deleted once its
  *  upload URL could no longer store one), so nothing is stored behind a refusal it deletes. */
@@ -258,8 +289,9 @@ export async function metadataFor(
     if (m.address !== launch.creator || m.name !== launch.name || m.symbol !== launch.symbol) return none;
     return { ...none, own: true, image: m.image as string | null, description: m.description as string | null, links: linksOf(m.links) };
   }
-  if (!isOwnImage(uri, launch.creator)) return none;
-  const state: UploadState | "unknown" = await checkUpload(uri.slice(mediaBase().length)).catch(() => "unknown" as const);
+  const path = ownUploadPath(uri, launch.creator);
+  if (path === null) return none;
+  const state: UploadState | "unknown" = await checkUpload(path).catch(() => "unknown" as const);
   if (state === "ok" || state === "legacy") return { ...none, own: true, image: uri };
   if (state === "pending") return { ...none, own: true };
   if (state === "unknown") return { ...none, own: true, imageUnknown: true };

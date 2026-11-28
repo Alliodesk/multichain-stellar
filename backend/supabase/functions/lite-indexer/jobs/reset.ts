@@ -17,7 +17,7 @@ export const INDEXED_TABLES = [
   "lite.watch_contracts",
   "lite.watch_groups",
   "lite.indexer_cursors",
-  // Launch liquidity's positions, from the same pairs' events (migration 22).
+  // Launch liquidity's positions, from the same pairs' events (migration 23).
   "lite.lp_events",
   "lite.lp_positions",
 ];

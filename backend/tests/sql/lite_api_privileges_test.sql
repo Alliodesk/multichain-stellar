@@ -24,7 +24,9 @@ declare
   delete_keep constant text[] := truncate_keep || array[
     'lite.job_runs', 'lite.ref_candles', 'lite.earn_snapshots', 'lite.ttl_checks', 'lite.media_uploads',
     'lite.auth_refresh', 'lite.auth_nonces', 'lite.plans', 'lite.swap_quotes', 'lite.keeper_skip', 'lite.rate_counts',
-    'lite.indexer_calls'];
+    'lite.indexer_calls',
+    -- migration 20261122000022: public profiles, their held handles, reports and blocks (_shared/profiles.ts)
+    'lite.profiles', 'lite.handle_holds', 'lite.profile_reports', 'lite.blocks'];
   t text;
   p text;
   missing text;
@@ -90,6 +92,7 @@ do $$
 declare
   refused text[] := array[
     'truncate lite.auth_nonces', 'truncate lite.sponsorships', 'truncate lite.moments', 'truncate lite.keeper_skip',
+    'truncate lite.profiles', 'truncate lite.blocks',
     'delete from lite.tx_log', 'delete from lite.testers', 'delete from lite.sponsorships', 'delete from lite.invites',
     'delete from lite.moments', 'delete from lite.bridge_transfers', 'delete from lite.launch_metadata'];
   q text;
@@ -101,6 +104,10 @@ begin
   delete from lite.plans where false;
   delete from lite.indexer_calls where received_at < now() - interval '1 day';
   delete from lite.keeper_skip where false;
+  delete from lite.profiles where false;
+  delete from lite.handle_holds where false;
+  delete from lite.profile_reports where false;
+  delete from lite.blocks where false;
   select * into r from lite.take_rates(array['auth'], array[repeat('f', 64)], array[5], '2026-11-21 15:05:20+00');
   foreach q in array refused loop
     begin

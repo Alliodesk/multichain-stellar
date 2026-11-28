@@ -220,7 +220,7 @@ Soroswap keeps no per-LP fee record, so the indexer keeps each position's cost b
 - `lite-indexer/jobs/watch.ts` already decodes the pair's `deposit`, `withdraw`, `swap` and `sync` for reserves and
   trades (`decodePairEvent`). It now also keeps a deposit's `to`, `liquidity`, amounts and reserves, a withdrawal's
   shares, amounts and reserves, and the pair token's `transfer` events, which it ignores today.
-- **Migration 22** (`20261128000022_lite_lp_positions.sql`):
+- **Migration 23** (`20261128000023_lite_lp_positions.sql`):
   - `lite.lp_events (event_id, token, pair, account, kind, lp, amount_token, amount_quote, reserve_token,
     reserve_quote, tx_hash, ledger, ts)`, kind one of `deposit`, `withdraw`, `transfer_in`, `transfer_out`;
   - `lite.lp_positions (pair, account, token, lp, principal_root, deposited_token, deposited_quote, basis_known,
@@ -393,7 +393,7 @@ What the design holds to, and where:
 | **L1** | The lp-locker test (§3). Contracts only, no contract code changes | — |
 | **L2** | Classes, the `soroswapFactory` pin, pair derivation and both verifiers' rules (§4.1, §4.5): `networks.ts`, `verify.ts`, `Network.swift`, `TxVerifier.swift`, `gen-pinned.ts`, `gen-vectors.ts` and its vectors, `measure-fees.ts` classification | — |
 | **L3** | Reads, quote and builders (§4.2 except holdings, §4.3, §4.4, §4.7): `_shared/liquidity.ts`, the routes, `plans.ts`, `contract.ts`, `fees.ts`, `activity.ts`, `launchpad_v2.ts`, `API-lite.md` | L2 |
-| **L4** | Positions (§4.6) and their route: `watch.ts`, migration 22, `reset.ts`, `liquidity.ts`' positions read, the SQL and unit tests | — |
+| **L4** | Positions (§4.6) and their route: `watch.ts`, migration 23, `reset.ts`, `liquidity.ts`' positions read, the SQL and unit tests | — |
 | **L5** | Packages: DyorLite's plans, `LiquidityMath`, caps, fee estimates and Activity wording; LiteClient's models | L2, L3 |
 | **L6** | The app (§5): the launch page block, the add and remove sheets, the position view, holdings rows, strings, tests | L4, L5 |
 | **L7** | The journeys and fee measurement (§7.6, §7.7) | All |

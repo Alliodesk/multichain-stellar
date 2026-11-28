@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ from %@" : {
-      "comment" : "A row of Stellar activity, under a deposit from another wallet: the amount with its code (25 XLM), then the short address it came from (GBQ4…7ZKD)",
+      "comment" : "A row of Stellar activity, under a deposit from another wallet: the amount with its code (25 XLM), then the account it came from: its short address (GBQ4…7ZKD), or its public @handle when it has one",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -37,7 +37,7 @@
       }
     },
     "%@ to %@" : {
-      "comment" : "A row of Stellar activity, under a send: the amount with its code (12.5 XLM), then the short address it went to (GBQ4…7ZKD)",
+      "comment" : "A row of Stellar activity, under a send: the amount with its code (12.5 XLM), then the account it went to: its short address (GBQ4…7ZKD), or its public @handle when it has one",
       "localizations" : {
         "en" : {
           "stringUnit" : {

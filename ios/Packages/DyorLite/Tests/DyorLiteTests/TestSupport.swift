@@ -168,8 +168,20 @@ final class StubServer: URLProtocol {
 
     typealias Handler = @Sendable (Request) -> (status: Int, body: Data)
 
+    /// How long a host takes over a request before its answer goes out, without holding up the requests that arrive
+    /// meanwhile (every stubbed request is loaded on one thread, so a handler that sleeps would hold them all). The
+    /// answer is worked out as the request arrives (a read of the state as it was then), or as the pause ends (a write
+    /// that takes effect then).
+    struct Pause: Sendable {
+        let seconds: TimeInterval
+        let answeredAtEnd: Bool
+    }
+
+    typealias Pauser = @Sendable (Request) -> Pause?
+
     private static let lock = NSLock()
     private static var handlers: [String: Handler] = [:]
+    private static var pausers: [String: Pauser] = [:]
     private static var log: [Request] = []
 
     static let session: URLSession = {
@@ -183,6 +195,8 @@ final class StubServer: URLProtocol {
 
     static func handle(host: String, _ handler: Handler?) { lock.withLock { handlers[host] = handler } }
 
+    static func pause(host: String, _ pauser: Pauser?) { lock.withLock { pausers[host] = pauser } }
+
     static func seen(host: String) -> [Request] { lock.withLock { log.filter { $0.host == host } } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -194,11 +208,30 @@ final class StubServer: URLProtocol {
         let seen = Request(host: url.host ?? "", method: request.httpMethod ?? "GET", route: path + (url.query.map { "?" + $0 } ?? ""),
                            authorization: request.value(forHTTPHeaderField: "authorization"), body: Self.body(of: request),
                            timeout: request.timeoutInterval)
-        let handler = Self.lock.withLock { () -> Handler? in
+        let (handler, pauser) = Self.lock.withLock { () -> (Handler?, Pauser?) in
             Self.log.append(seen)
-            return Self.handlers[seen.host]
+            return (Self.handlers[seen.host], Self.pausers[seen.host])
         }
-        let (status, body) = handler?(seen) ?? (500, Data())
+        guard let pause = pauser?(seen), pause.seconds > 0 else { return respond(handler?(seen) ?? (500, Data())) }
+        // The answer goes out on this request's own thread once the pause is over; the thread serves others meanwhile.
+        let early: (status: Int, body: Data)? = pause.answeredAtEnd ? nil : handler?(seen) ?? (500, Data())
+        let loop = CFRunLoopGetCurrent()
+        let deliver = Delivery { [self] in respond(early ?? handler?(seen) ?? (500, Data())) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + pause.seconds) {
+            CFRunLoopPerformBlock(loop, CFRunLoopMode.defaultMode.rawValue) { deliver.run() }
+            CFRunLoopWakeUp(loop)
+        }
+    }
+
+    /// The answer to a paused request, carried to its thread.
+    private final class Delivery: @unchecked Sendable {
+        let run: () -> Void
+        init(_ run: @escaping () -> Void) { self.run = run }
+    }
+
+    private func respond(_ answer: (status: Int, body: Data)) {
+        let (status, body) = answer
+        let url = request.url!
         guard status != 0 else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
@@ -278,6 +311,7 @@ final class FakeLite: @unchecked Sendable {
     /// Stops serving: what still runs from this test gets no answer.
     func stop() {
         StubServer.handle(host: host, nil)
+        StubServer.pause(host: host, nil)
         StubServer.reset(host: host)
     }
 

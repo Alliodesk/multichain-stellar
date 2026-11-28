@@ -95,6 +95,10 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/ledgers") {
     return Response.json({ _embedded: { records: [{ base_reserve_in_stroops: 5_000_000, base_fee_in_stroops: 100 }] }, _links: {} });
   }
+  if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/order_book") {
+    // The offers selling USDC for XLM: the best at 1 USDC for 5.2854 XLM (0.1892 USDC a XLM).
+    return Response.json({ bids: [], asks: [{ price_r: { n: 52854, d: 10000 }, price: "5.2854000", amount: "500.0000000" }], base: {}, counter: {} });
+  }
   if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/paths/strict-send") {
     // 10 XLM, and the thousandth of it the price impact is read against.
     const amount = Number(url.searchParams.get("source_amount"));

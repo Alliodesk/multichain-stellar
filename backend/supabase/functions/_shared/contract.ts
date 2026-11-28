@@ -168,6 +168,8 @@ export type ErrorCode =
   | "bad_payouts"
   | "too_few_payouts"
   | "too_many_payouts"
+  // added: Swap (DESIGN-stellar-native §3.7): a buy whose price impact is above the block, without the user's override
+  | "price_impact_too_high"
   | "not_enough_balance"
   | "upload_budget"
   // added: the local media stand-in's second upload to one path
@@ -707,9 +709,25 @@ export interface QuoteRoute {
   venue: SwapVenue;
   amountOut: Units;
   minOut: Units;
+  /** The route's rate for the amount against the spot rate of its own way, never another pool's, chain's or venue's:
+   *  a Stellar DEX direct pair's best offer (its order book's or its liquidity pool's); else its own small trades (a thousandth, a hundredth or
+   *  a tenth of the amount, each bringing 100 base units or more), the two smallest extrapolated to size zero along a
+   *  constant-product curve, a pool's trade for the amount a second point when only one is usable. Null when unknown
+   *  (too few of its own, no book, a trade of under 100 base units, or a route that beats its book): never refused,
+   *  and the phone holds a swap whose impact is unknown to a 1.5 s confirm. */
   priceImpactBps: number | null;
   path: string[];
   best: boolean;
+  /** Added: what the amount sold and the amount bought are worth in US dollars at the prices the app shows (mainnet
+   *  reference prices, a launch coin through its quote asset); null where a price is unknown. */
+  valueInUsd?: number | null;
+  valueOutUsd?: number | null;
+  /** Added: 1 − valueOut/valueIn, in basis points (negative for a gain); null where either value is unknown. On
+   *  testnet it also holds the gap between testnet pools and mainnet prices, so it never drives a warning. */
+  totalLossBps?: number | null;
+  /** Added: about the most this route sells (base units) at a price impact under 5%, never more; null when the
+   *  amount is already within it, or when it can't be read. */
+  maxAmountAtImpact?: Units | null;
 }
 
 export interface SwapQuote {
@@ -734,6 +752,9 @@ export interface SwapBuildRequest {
   quoteId: string;
   /** Added: one of the quote's routes; the best when absent. */
   venue?: SwapVenue;
+  /** Added: the user's override (Settings, off by default) for a buy above the price-impact block; recorded on the
+   *  plan's step. Without it such a buy is 422 `price_impact_too_high`. A sell is never refused. */
+  acceptHighImpact?: boolean;
 }
 
 // ------------------------------------------------------------------------------------------------ markets and assets (public)
@@ -1288,6 +1309,76 @@ export interface Activity {
   onchain?: "read" | "failed";
 }
 
+// ------------------------------------------------------------------------------------------------ profiles
+
+/** A public @handle: 3 to 20 of a-z, 0-9 and _ (at least one letter or digit), stored lower case. Unique by how it
+ *  reads (0 as O, 1 and L as I, 5 as S, 8 as B, underscores ignored; docs/API-lite.md §18). */
+export type Handle = string;
+
+/** GET and POST /v1/profile: the session's own profile. Nulls where nothing is set; a profile never saved answers the
+ *  same, with `hidden` false. */
+export interface OwnProfile {
+  address: AccountAddress;
+  handle: Handle | null;
+  /** The photo's public URL (lite-media), only ever an upload that passed its check. */
+  avatarUrl: string | null;
+  /** Hidden by DyorHQ: the profile is left out of every public read but the owner's own. */
+  hidden: boolean;
+  /** When the handle may next be set, changed or cleared (a day after it was last set, changed, cleared or deleted with
+   *  the profile), or null when it may be now (always so for an account that never had a handle). */
+  handleChangeableAt: IsoTime | null;
+}
+
+/** POST /v1/profile's body. A field left out stays as it is; null clears it. `avatarUrl` is the `publicUrl` of one of
+ *  the user's own uploads (POST /v1/media/upload-url): a JPEG, PNG or WebP. */
+export interface ProfileUpdate {
+  handle?: Handle | null;
+  avatarUrl?: string | null;
+}
+
+/** One account's public profile. */
+export interface PublicProfile {
+  address: AccountAddress;
+  handle: Handle | null;
+  avatarUrl: string | null;
+}
+
+/** GET /v1/profiles: the profiles of the accounts named that have one to show; an account left out shows its short
+ *  address. */
+export interface PublicProfiles {
+  profiles: PublicProfile[];
+}
+
+/** Why a handle can't be had: its own (format, reserved, blocked: 400 bad_handle) or another account's (taken, held:
+ *  409 handle_taken). */
+export type HandleUnavailable = "format" | "reserved" | "blocked" | "taken" | "held";
+
+/** GET /v1/handle/:handle/available. */
+export interface HandleAvailability {
+  available: boolean;
+  /** Set when `available` is false. */
+  reason?: HandleUnavailable;
+}
+
+export type ReportReason = "spam" | "impersonation" | "offensive" | "other";
+
+/** POST /v1/reports' body: the account reported, why, and an optional note of at most 200 characters. */
+export interface ReportRequest {
+  address: AccountAddress;
+  reason: ReportReason;
+  note?: string | null;
+}
+
+/** POST /v1/blocks' body. */
+export interface BlockRequest {
+  address: AccountAddress;
+}
+
+/** GET /v1/blocks: the accounts the session's account has blocked, the latest first (at most 1,000). */
+export interface Blocks {
+  blocked: AccountAddress[];
+}
+
 // ------------------------------------------------------------------------------------------------ routes
 
 /** Who may call a route (docs/API-lite.md §0; DESIGN-stellar-parity §6.0 and §6.18).
@@ -1377,6 +1468,22 @@ export interface Routes {
     query: { section?: Section; kind?: string; period?: Period; market?: string; limit?: number };
     response: Activity;
   };
+  "GET /v1/profile": { auth: "session"; response: OwnProfile };
+  "POST /v1/profile": { auth: "session"; body: ProfileUpdate; response: OwnProfile };
+  /** 204, no body: the profile, its photo, the reports the account made and its blocks. Its handle stays held 14 days
+   *  for the account, which sets no new one within a day; a hidden profile stays hidden. */
+  "DELETE /v1/profile": { auth: "session"; response: void };
+  /** At most 50 distinct G… addresses, comma-separated. A token is optional: with one, the accounts its account blocked
+   *  are left out, and the answer is no-store. */
+  "GET /v1/profiles": { auth: "viewer"; query: { addresses: string }; response: PublicProfiles };
+  "GET /v1/handle/:handle/available": { auth: "public"; response: HandleAvailability };
+  /** 204, no body. */
+  "POST /v1/reports": { auth: "session"; body: ReportRequest; response: void };
+  "GET /v1/blocks": { auth: "session"; response: Blocks };
+  /** 204, no body. */
+  "POST /v1/blocks": { auth: "session"; body: BlockRequest; response: void };
+  /** 204, no body. */
+  "DELETE /v1/blocks/:address": { auth: "session"; response: void };
 }
 
 export type RouteKey = keyof Routes;
@@ -1410,6 +1517,7 @@ export type PublicClassIsExact = Holds<
     | "GET /v1/earn/markets"
     | "GET /v1/earn/history"
     | "GET /v1/local-media/lite-media/:folder/:owner/:file"
+    | "GET /v1/handle/:handle/available"
   >
 >;
 export type ViewerClassIsExact = Holds<
@@ -1424,6 +1532,7 @@ export type ViewerClassIsExact = Holds<
     | "GET /v1/launches/:token/state"
     | "GET /v1/launches/:token/liquidity"
     | "GET /v1/liquidity/positions"
+    | "GET /v1/profiles"
   >
 >;
 export type UploadClassIsExact = Holds<Same<RoutesOf<"upload">, "PUT /v1/local-media/upload/:token">>;

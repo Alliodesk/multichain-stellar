@@ -54,6 +54,7 @@ export function setTestEnv(): void {
       "LITE_RATE_STATE_PUBLIC_GLOBAL",
       "LITE_RATE_LIVE_GLOBAL",
       "LITE_RATE_LIVE_PUBLIC_GLOBAL",
+      "LITE_RATE_PROFILE_READ_GLOBAL",
       "LITE_MEDIA_UPLOADS_PER_DAY",
       "LITE_MEDIA_BYTES_PER_DAY",
     ]

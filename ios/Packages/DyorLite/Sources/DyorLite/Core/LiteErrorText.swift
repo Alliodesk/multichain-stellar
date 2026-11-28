@@ -72,6 +72,7 @@ public enum LiteErrorText {
         case "not_enough_xlm_for_reserve": return notEnoughForReserve
         case "not_enough_xlm": return notEnoughXLM(detail)
         case "fee_too_high": return feeTooHigh(detail["fee"])
+        case "price_impact_too_high": return impactTooHigh(detail["impactBps"], max: detail["maxBps"])
         // The transaction's own size, above its kind's ceiling, not the network's rate: trying again won't help.
         case "fee_above_ceiling": return tr("Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.")
         // A later step's own cost above the ceiling its plan showed, within its kind's: it can pass later.
@@ -129,12 +130,76 @@ public enum LiteErrorText {
             if detail["reason"] == "open" { return tr("Your earlier uploads haven't finished yet. Try again later.") }
             if detail["reason"] == "bucket" { return tr("DyorHQ's uploads are full for everyone today. Try again later or tomorrow.") }
             return tr("You've uploaded a lot today. Try again tomorrow.")
+        // Public profiles: a handle refused (`bad_handle`, `detail.reason` format, reserved or blocked) or another
+        // account's (`handle_taken`, taken or held), the one change a day (`handle_cooldown`, with when it may change
+        // again), and a photo the server couldn't take (`bad_image`, by `detail.state`).
+        case "bad_handle": return handle(detail["reason"].flatMap(ProfileStore.HandleReason.init(rawValue:)))
+        case "handle_taken": return handle(detail["reason"].flatMap(ProfileStore.HandleReason.init(rawValue:)) ?? .taken)
+        case "handle_cooldown": return handleCooldown(detail["retryAt"])
+        case "bad_image": return badImage(detail["state"])
+        // `no_route` has no words of its own here: Swap's quote sends it with a message worth showing ("No route from XLM
+        // to USDC right now."), so it falls to the server's message below. A profile route a server deployed before
+        // profiles doesn't have is worded by `ProfileStore` itself (`ProfileStore.notYetAvailable`).
         case "access_revoked": return LiteSession.Failure.accessRevoked.errorDescription ?? message
         case "rate_limited": return LiteSession.Failure.rateLimited.errorDescription ?? message
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message
         case "not_invited": return tr("Enter your invite code to continue.")
         case "unauthorized", "refresh_invalid", "refresh_reused": return tr("Sign in on Stellar to continue.")
         default: return message
+        }
+    }
+
+    /// Why a handle can't be had, as the availability check, the phone's format check and a refused save say it
+    /// (`ProfileStore.HandleReason`); nil, a reason this build doesn't know, says only that it isn't available.
+    public static func handle(_ reason: ProfileStore.HandleReason?) -> String {
+        switch reason {
+        case .format: return tr("Use 3 to 20 lowercase letters, numbers or underscores, with at least one letter or number.")
+        case .reserved: return tr("That handle is reserved. Choose another.")
+        case .blocked: return tr("That handle isn't allowed. Choose another.")
+        case .taken: return tr("That handle is taken. Choose another.")
+        case .held: return tr("That handle was used recently and isn't free yet. Choose another.")
+        case nil: return tr("That handle isn't available. Choose another.")
+        }
+    }
+
+    /// The one handle change a day: when it may change again (`detail.retryAt`), in the current language, when the
+    /// server says.
+    private static func handleCooldown(_ retryAt: String?) -> String {
+        guard let date = retryAt?.liteDate else { return tr("You can change your handle once a day. Try again later.") }
+        let when = date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: LiteL10n.locale))
+        return tr("You can change your handle once a day. Try again after \(when).")
+    }
+
+    /// A photo the server couldn't take, by its upload's state: still being checked (the phone has tried again once
+    /// already), never arrived, refused by the checks, an upload too old to use, or a type it doesn't take.
+    private static func badImage(_ state: String?) -> String {
+        switch state {
+        case "pending": return tr("Your photo is still being checked. Try again in a moment.")
+        case "missing": return tr("Your photo didn't finish uploading. Choose it again.")
+        case "legacy": return tr("That upload has expired. Choose the photo again.")
+        case "format": return tr("Use a JPEG, PNG or WebP photo.")
+        default: return tr("That photo couldn't be used. Choose another.")
+        }
+    }
+
+    /// `describe(_:)` for a refusal of a report, a block or an unblock (`ProfileStore.Moderation`): too many at once, a
+    /// report's note the server wouldn't take (`detail.reason` "note", which the phone checks before sending), the most
+    /// blocks an account may have (`detail.reason` "limit"), or an account that can't be reported or blocked (the
+    /// server's `bad_arg` and `not_found`, and the phone's own refusal of the account's own address). Anything else as
+    /// `describe(_:)` words it.
+    public static func describe(_ error: Error, moderating action: ProfileStore.Moderation) -> String {
+        guard case let .server(_, code, _, detail)? = error as? LiteAPIError else { return describe(error) }
+        switch (action, code) {
+        case (.report, "rate_limited"): return tr("You've sent a lot of reports. Try again later.")
+        case (.report, "bad_arg") where detail?["reason"] == "note":
+            return tr("Keep the note to 200 characters or fewer, with no invisible characters.")
+        case (.report, "bad_arg"), (.report, "not_found"): return tr("This profile can't be reported.")
+        case (.block, "rate_limited"), (.unblock, "rate_limited"): return tr("Too many changes at once. Wait a moment and try again.")
+        case (.block, "bad_arg") where detail?["reason"] == "limit":
+            return tr("You've blocked as many accounts as you can. Unblock one to block another.")
+        case (.block, "bad_arg"), (.block, "not_found"): return tr("This account can't be blocked.")
+        case (.unblock, "bad_arg"): return tr("This account can't be unblocked.")
+        default: return describe(error)
         }
     }
 
@@ -180,6 +245,21 @@ public enum LiteErrorText {
     private static func feeTooHigh(_ stroops: String?) -> String {
         guard let fee = xlm(stroops) else { return tr("Not signed: the network fee is unusually high right now. Nothing was sent. Try again in a minute.") }
         return tr("Not signed: the network fee is unusually high right now (\(fee) XLM). Nothing was sent. Try again in a minute.")
+    }
+
+    /// "This buy would move the price 18.63%, more than 15%…", with the two figures when the refusal carries them
+    /// (`detail.impactBps`, `detail.maxBps`, basis points).
+    private static func impactTooHigh(_ impact: String?, max: String?) -> String {
+        guard let impact = percent(impact), let max = percent(max) else {
+            return tr("This buy would move the price too much. Nothing was sent. Swap a smaller amount.")
+        }
+        return tr("This buy would move the price \(impact), more than \(max). Nothing was sent. Swap a smaller amount.")
+    }
+
+    /// Basis points as a percentage in the current language ("18.63%"); nil for anything else.
+    static func percent(_ bps: String?) -> String? {
+        guard let bps, let value = Int(bps), (0...10_000).contains(value) else { return nil }
+        return (Decimal(value) / 10_000).formatted(.percent.precision(.fractionLength(0...2)).locale(LiteL10n.locale))
     }
 
     /// Points at a swap into XLM: on mainnet an account's first is free (the add-funds card offers it).

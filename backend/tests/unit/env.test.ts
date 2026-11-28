@@ -296,6 +296,7 @@ Deno.test("the functions refuse to start on a rate ceiling or a daily media budg
     LITE_RATE_STATE_PUBLIC_GLOBAL: "450",
     LITE_RATE_LIVE_GLOBAL: "2000",
     LITE_RATE_LIVE_PUBLIC_GLOBAL: "0",
+    LITE_RATE_PROFILE_READ_GLOBAL: "1500",
     LITE_MEDIA_UPLOADS_PER_DAY: "300",
     LITE_MEDIA_BYTES_PER_DAY: "5368709120",
   };
@@ -327,6 +328,7 @@ Deno.test("the functions refuse to start on a rate ceiling or the daily ticket b
     "LITE_RATE_STATE_PUBLIC_GLOBAL",
     "LITE_RATE_LIVE_GLOBAL",
     "LITE_RATE_LIVE_PUBLIC_GLOBAL",
+    "LITE_RATE_PROFILE_READ_GLOBAL",
     "LITE_MEDIA_UPLOADS_PER_DAY",
   ];
   const unset = Object.fromEntries([...ints, "LITE_MEDIA_BYTES_PER_DAY"].map((name) => [name, undefined]));
@@ -433,6 +435,7 @@ Deno.test("rate ceilings over every caller: §6.14 defaults per network, a numbe
     LITE_RATE_STATE_PUBLIC_GLOBAL: undefined,
     LITE_RATE_LIVE_GLOBAL: undefined,
     LITE_RATE_LIVE_PUBLIC_GLOBAL: undefined,
+    LITE_RATE_PROFILE_READ_GLOBAL: undefined,
   };
   const read = () => [
     env.rateAuthGlobal,
@@ -444,9 +447,10 @@ Deno.test("rate ceilings over every caller: §6.14 defaults per network, a numbe
     env.rateStatePublicGlobal,
     env.rateLiveGlobal,
     env.rateLivePublicGlobal,
+    env.rateProfileReadGlobal,
   ];
-  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [600, 600, 600, 120, 120, 1200, 600, 2400, 1200]));
-  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [300, 600, 600, 60, 60, 1200, 600, 2400, 1200]));
+  withEnv({ ...unset, LITE_NETWORK: "testnet" }, () => assertEquals(read(), [600, 600, 600, 120, 120, 1200, 600, 2400, 1200, 3000]));
+  withEnv({ ...unset, LITE_NETWORK: "mainnet" }, () => assertEquals(read(), [300, 600, 600, 60, 60, 1200, 600, 2400, 1200, 3000]));
   const set = {
     LITE_RATE_AUTH_GLOBAL: "50",
     LITE_RATE_QUOTE_GLOBAL: "70",
@@ -457,14 +461,16 @@ Deno.test("rate ceilings over every caller: §6.14 defaults per network, a numbe
     LITE_RATE_STATE_PUBLIC_GLOBAL: "450",
     LITE_RATE_LIVE_GLOBAL: "3000",
     LITE_RATE_LIVE_PUBLIC_GLOBAL: "300",
+    LITE_RATE_PROFILE_READ_GLOBAL: "700",
   };
-  withEnv({ ...unset, ...set }, () => assertEquals(read(), [50, 70, 80, 9, 11, 900, 450, 3000, 300]));
+  withEnv({ ...unset, ...set }, () => assertEquals(read(), [50, 70, 80, 9, 11, 900, 450, 3000, 300, 700]));
   withEnv({ ...unset, LITE_RATE_UPLOAD_GLOBAL: "0" }, () => assertEquals(env.rateUploadGlobal, 0));
   withEnv({ ...unset, LITE_RATE_METADATA_GLOBAL: "0" }, () => assertEquals(env.rateMetadataGlobal, 0));
   withEnv({ ...unset, LITE_RATE_STATE_GLOBAL: "0" }, () => assertEquals(env.rateStateGlobal, 0));
   withEnv({ ...unset, LITE_RATE_STATE_PUBLIC_GLOBAL: "0" }, () => assertEquals(env.rateStatePublicGlobal, 0));
   withEnv({ ...unset, LITE_RATE_LIVE_GLOBAL: "0" }, () => assertEquals(env.rateLiveGlobal, 0));
   withEnv({ ...unset, LITE_RATE_LIVE_PUBLIC_GLOBAL: "0" }, () => assertEquals(env.rateLivePublicGlobal, 0));
+  withEnv({ ...unset, LITE_RATE_PROFILE_READ_GLOBAL: "0" }, () => assertEquals(env.rateProfileReadGlobal, 0));
   for (const name of Object.keys(unset)) {
     for (const value of ["lots", "-1", "2.5"]) {
       withEnv({ ...unset, [name]: value }, () => assertThrows(() => read(), Error, `${name} must be a whole number`));
