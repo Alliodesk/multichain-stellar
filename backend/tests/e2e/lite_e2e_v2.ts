@@ -1547,13 +1547,24 @@ async function journeyLiquidity(r: Run): Promise<string> {
     return (h.liquidity as any[] | undefined)?.some((x) => x.token === l.token) ? null : true;
   });
 
-  // Activity: the add and both removals, under Earn (the failed add too, as failed).
+  // Activity: both adds (the failed one as failed, its settle job had minutes) and both removals, each by its
+  // transaction, under Earn.
   const items = (await api(r, lp.token, "GET", "/activity?limit=50")).items as any[];
-  const adds = items.filter((x) => x.kind === "lp_add");
-  const removes = items.filter((x) => x.kind === "lp_remove");
-  if (adds.length < 1 || removes.length !== 2 || [...adds, ...removes].some((x) => x.section !== "earn")) {
-    throw new Error(`B's activity: ${adds.length} adds, ${removes.length} removals, sections ${[...adds, ...removes].map((x) => x.section)}`);
+  const at = (hash: string) => items.find((x) => x.hash === hash);
+  const listed: [string, string, string][] = [
+    [added.status.hash, "lp_add", "success"],
+    [trapped.status.hash, "lp_add", "failed"],
+    [halfOut.status.hash, "lp_remove", "success"],
+    [restOut.status.hash, "lp_remove", "success"],
+  ];
+  for (const [hash, kind, status] of listed) {
+    const item = at(hash);
+    if (item?.kind !== kind || item?.status !== status || item?.section !== "earn") {
+      throw new Error(`B's activity for ${short(hash)}: ${JSON.stringify(item ?? null)}, expected ${kind} ${status} under earn`);
+    }
   }
+  const [adds, removes] = [items.filter((x) => x.kind === "lp_add").length, items.filter((x) => x.kind === "lp_remove").length];
+  if (adds !== 2 || removes !== 2) throw new Error(`B's activity: ${adds} adds and ${removes} removals, not 2 and 2`);
 
   const row2 = (f: typeof fees[number]) => `${f.kind} ${f.outcome}: fee ${f.feeCharged}, resource ${f.resourceFee} (${short(f.hash)})`;
   for (const f of fees) say(`    fee · ${row2(f)}`);

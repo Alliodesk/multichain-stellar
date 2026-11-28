@@ -191,8 +191,9 @@ const MAINNET_USER_CAPS: Record<FeeClass, FeeCap> = {
   // 2 × a first add of launch liquidity, which writes the account's LP balance: 853,597 (recorded, testnet-qa,
   // 2026-11-28, lite_e2e_v2's liquidity journey). Re-measured on mainnet before release.
   lpAdd: { maxFee: 1_720_000n, maxResourceFee: 1_710_000n },
-  // A removal measured 84,778 (same journey): 2 × that would be 170,000. The swap class's ceilings are kept until
-  // mainnet's measure, so a removal whose token balance must be restored inline still fits.
+  // A removal measured 84,778 (same journey): 2 × that would be 170,000, too low for a removal that restores the
+  // account's LP or coin balance inline. The swap class's ceilings are kept, an exception, until an aged-state removal
+  // is recorded (docs/DESIGN-launch-liquidity.md §6, a mainnet gate): never paste a measure below that case.
   lpRemove: { maxFee: 1_240_000n, maxResourceFee: 1_230_000n },
 };
 /** One plan's user-paid steps together: a 500-payout dispersal's ten batches at their measured fee, with headroom, but

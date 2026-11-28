@@ -360,7 +360,7 @@ export async function takeUp(net: NetworkConfig = env.network): Promise<number> 
   // listed shows its picture only once the picture is verified against its upload ticket (_shared/launch_metadata.ts
   // metadataFor). The check that verifies it sets it on the launch (_shared/media.ts settle), whichever check that is,
   // and the media job's repair sets it on a launch recorded after that check (repairLaunchImages), so a launch gets it
-  // on networks without a v1 launchpad too, where this job doesn't run; here it is set as well where it is still
+  // on networks without a v1 launchpad too, where this take-up doesn't run; here it is set as well where it is still
   // missing, and taken off a launch recorded with it while its upload is still to come. A check that can't be read
   // right now changes nothing: a verified picture never disappears for one failed read. A rejected picture never comes
   // back: its launch is unlisted here, and the rejection itself took it off the launch (_shared/media.ts rejectUpload).
@@ -546,13 +546,14 @@ export interface WatchReport {
  *  that have caught up. A group that can't be read doesn't stop the others; when none of those tried can be, the run
  *  fails with the last error. */
 export async function watchContracts(): Promise<WatchReport | { skipped: string }> {
-  // Without a v1 launchpad (testnet-qa, mainnet) there is no v1 launch to take up, but v2's graduated Soroswap pairs are
-  // watched here all the same (v2_events.ts hands each one over at graduation): their trades, syncs and launch liquidity
-  // (docs/DESIGN-launch-liquidity.md §4.6). With none of them yet, there is nothing to read.
+  // Without a v1 launchpad (testnet-qa, mainnet) there is no v1 launch to take up, but v2's contracts are watched here
+  // all the same, as v2_events.ts hands them over: each launch token from its launch (its transfers, holders and
+  // balances) and each Soroswap pair from its graduation (its trades, syncs and launch liquidity;
+  // docs/DESIGN-launch-liquidity.md §4.6). With nothing handed over yet, there is nothing to read.
   const v1 = env.network.contracts.launchpad !== null;
   if (!v1) {
-    const [{ watched }] = await sql()`select exists (select 1 from lite.watch_contracts where role = 'pair') as watched`;
-    if (watched !== true) return { skipped: "no v1 launchpad and no pair watched on this network" };
+    const [{ watched }] = await sql()`select exists (select 1 from lite.watch_contracts) as watched`;
+    if (watched !== true) return { skipped: "no v1 launchpad and nothing watched on this network" };
   }
   const deadline = Date.now() + RUN_MS;
   const takenUp = v1 ? await takeUp() : 0;

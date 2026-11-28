@@ -21,14 +21,14 @@ public protocol LaunchTokenInspecting: Sendable {
     /// The WASM hash (hex) the chain says each contract among `contracts` outside the pins runs. A contract that runs
     /// none (a Stellar Asset Contract, a missing one) is left out.
     func wasmHashes(among contracts: [String], pinned: PinnedContracts) async throws -> [String: String]
-    /// The quote asset (its contract) a pinned launchpad v2's record of `token` names, read on chain
+    /// The launch's quote and the pool it graduated into, from a pinned launchpad v2's records of `token`, read on chain
     /// (`LaunchRecordV2`); nil when no pinned launchpad v2 records it.
-    func launchQuote(of token: String, pinned: PinnedContracts) async throws -> String?
+    func launchPool(of token: String, pinned: PinnedContracts) async throws -> LaunchRecordV2.Pool?
 }
 
 extension LaunchTokenInspecting {
-    /// An inspector that reads no launch record knows no launch's quote: a liquidity step is refused.
-    public func launchQuote(of token: String, pinned: PinnedContracts) async throws -> String? { nil }
+    /// An inspector that reads no launch record knows no launch's pool: a liquidity step is refused.
+    public func launchPool(of token: String, pinned: PinnedContracts) async throws -> LaunchRecordV2.Pool? { nil }
 
     /// An inspector that knows only v1's launch tokens answers each with the pinned launch-token hash.
     public func wasmHashes(among contracts: [String], pinned: PinnedContracts) async throws -> [String: String] {
@@ -706,12 +706,14 @@ public struct PlanRunner: Sendable {
             let runtime = Self.runtimeContracts(try await inspector.wasmHashes(among: candidates, pinned: pinned), pinned: pinned)
             verifier.verifiedLaunchTokens = runtime.launchTokens
             verifier.runtimeContracts = runtime.v2
-            // Launch liquidity goes only into the launch's own pool: the verifier holds the pair to the factory's for the
-            // token and the intent's quote, and the launch's quote is read here from launchpad v2 on the pinned RPC,
-            // never the server's word (docs/DESIGN-launch-liquidity.md §6).
-            if let liquidity = intent.liquidity,
-               try await inspector.launchQuote(of: liquidity.token, pinned: pinned) != liquidity.quote {
-                throw Failure.refused(step: step.label, reason: "the pool isn't the launch's own")
+            // Launch liquidity goes only into the pool the launch graduated into: its quote and that pool are read here from
+            // launchpad v2 on the pinned RPC, never the server's word, and the verifier holds the pair to the factory's for
+            // the token and the quote (docs/DESIGN-launch-liquidity.md §6).
+            if let liquidity = intent.liquidity {
+                let own = try await inspector.launchPool(of: liquidity.token, pinned: pinned)
+                guard let own, own.quote == liquidity.quote, own.pool == liquidity.pair else {
+                    throw Failure.refused(step: step.label, reason: "the pool isn't the launch's own")
+                }
             }
             // A trustline only for an asset the user's own form needs (a send's: none).
             verifier.enables = bindings.enables
@@ -907,12 +909,16 @@ public struct ContractInspector: Sendable {
         return try RuntimeProvenance.wasmHash(ofInstance: bytes, contract: contract, pinned: pinned)
     }
 
-    /// The quote launchpad v2's record of `token` names (`LaunchRecordV2`), from the first pinned launchpad v2 that
-    /// records it on this RPC; nil when none does.
-    public func launchQuote(of token: String, pinned: PinnedContracts) async throws -> String? {
+    /// The launch's quote and graduated pool (`LaunchRecordV2`), from the first pinned launchpad v2 that records the
+    /// launch on this RPC; nil when none does. The pool is nil while the launch hasn't graduated (its Curve record says
+    /// another phase, or names no pool).
+    public func launchPool(of token: String, pinned: PinnedContracts) async throws -> LaunchRecordV2.Pool? {
         for launchpad in pinned.contracts("launchpadV2") {
-            guard let bytes = try await entry(LaunchRecordV2.key(launchpad: launchpad, token: token)) else { continue }
-            if let quote = try LaunchRecordV2.quote(ofEntry: bytes, launchpad: launchpad, token: token) { return quote }
+            guard let launch = try await entry(LaunchRecordV2.key(launchpad: launchpad, token: token)),
+                  let quote = try LaunchRecordV2.quote(ofEntry: launch, launchpad: launchpad, token: token) else { continue }
+            let curve = try await entry(LaunchRecordV2.curveKey(launchpad: launchpad, token: token))
+            let pool = try curve.flatMap { try LaunchRecordV2.graduatedPool(ofCurveEntry: $0, launchpad: launchpad, token: token) }
+            return LaunchRecordV2.Pool(quote: quote, pool: pool)
         }
         return nil
     }
@@ -934,7 +940,7 @@ public struct ContractInspector: Sendable {
         return [UInt8](bytes)
     }
 
-    /// One JSON-RPC call to this RPC: its `result`.
+    /// One JSON-RPC call to this RPC: its `result`; throws when the RPC answers with an error or no result.
     private func call(_ method: String, params: [String: Any]) async throws -> [String: Any]? {
         let body: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": method, "params": params]
         var req = URLRequest(url: rpcURL)
@@ -946,7 +952,11 @@ public struct ContractInspector: Sendable {
                 if let e { cont.resume(throwing: e) } else { cont.resume(returning: d ?? Data()) }
             }.resume()
         }
-        return (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["result"] as? [String: Any]
+        // An answer without a result (a JSON-RPC error, or something else) is a failed read, never "no such entry": the
+        // caller can't tell a missing record from an RPC that didn't answer, and the app offers to try again.
+        guard let reply = try? JSONSerialization.jsonObject(with: data) as? [String: Any], reply["error"] == nil,
+              let result = reply["result"] as? [String: Any] else { throw URLError(.badServerResponse) }
+        return result
     }
 
     /// LedgerKey::Account { accountID }, base64.
