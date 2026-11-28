@@ -91,13 +91,20 @@ locker stays correct with it:
   look like fee growth.
 - The part of an unbalanced deposit above the pool's ratio stays in the reserves for every LP. The locker counts it
   as growth, as it counts any donation, and pays it out like fees.
-- With Soroswap's protocol fee on, a deposit or withdrawal first mints the protocol's sixth of the growth since the
-  last one. That comes out of growth above the locked principal, never out of the principal.
+- With Soroswap's protocol fee on, a deposit or withdrawal first mints the protocol's sixth of the fee growth since the
+  previous one. It takes only fee growth, and it happens whether or not anyone else adds liquidity.
+- Rounding leaves less than one unit of each token behind, for the LPs who stay. In √k units one unit of a token is
+  worth √k / (2 × its reserve), so for a launch pool that is about 100 units: dust, never principal.
 
-**One new test** in `contracts/lp-locker/src/test.rs`, with the protocol fee off and on: an outside account adds
-liquidity (balanced and unbalanced), swaps churn the pool, the outside account removes part and then all of its LP,
-the keeper harvests between each step; the harvested growth never exceeds the fee growth plus the unbalanced excess,
-and `assert_principal_covered` holds after every step.
+**Two new tests** in `contracts/lp-locker/src/test.rs`:
+
+- `outside_liquidity_only_shares_the_fees_and_never_counts_as_growth`, with the protocol fee off and on: an outside
+  account doubles a launch's pool through the router, removes half of its LP and then the rest, while the pool trades
+  exactly as a twin pool nobody joins and the keeper harvests both after each step. Each outside deposit or
+  withdrawal leaves the locked position's value whole and its growth within the rounding dust (and, with the fee off,
+  its principal covered); the locker never harvests more from the shared pool than from the twin, on either side.
+- `an_unbalanced_outside_deposit_is_a_donation_the_locker_shares`: a deposit with excess quote straight into the pair.
+  The locker harvests no more than its share of the excess, valued at the price the outside LP deposited at.
 
 ## 4. Backend
 
