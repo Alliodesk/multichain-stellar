@@ -304,6 +304,112 @@ enum AccountDeletion {
     }
 }
 
+extension AccountDeletion {
+    /// What Delete Account says of the account's public Stellar profile (`stellarProfileLine`).
+    enum StellarProfileLine: Equatable {
+        /// Listed under What is deleted: this iPhone reaches the profile, and the deletion asks DyorHQ's Stellar service
+        /// to delete it first (`deleteStellarProfile`).
+        case deleted
+        /// Said under the list instead: this iPhone can't reach the profile, so the deletion goes on without it, and
+        /// DyorHQ support can remove it on request (`stellarProfileUnreachable`).
+        case unreachable
+    }
+
+    /// What Delete Account says (`deleteAccountLines`): the lines under What is deleted, the paragraphs under them and
+    /// the words under the button, so the screen promises only what the deletion (`run`) does for the account.
+    struct DeleteAccountLines: Equatable {
+        /// A line under What is deleted.
+        enum Item: Hashable {
+            /// The account's profile on DyorHQ's social backend, with its posts, comments, follows and reactions.
+            case socialProfile
+            /// Its alerts, watchlists and referral codes there.
+            case alerts
+            /// Its notification history there, and this device's push registration.
+            case notifications
+            /// A Privy login's sign-in account at Privy (Apple, Google, email code, Privy passkey), with its embedded wallet.
+            case privyAccount
+            /// The Privy account that verified an Email & Password account's email.
+            case privyEmailAccount
+            /// A DyorHQ passkey account's passkey, which its passkey app is asked to remove.
+            case passkeyRemoved
+            /// Every key, session and cache stored on this device.
+            case thisDevice
+            /// The account's public Stellar profile, where this iPhone reaches it (`StellarProfileLine.deleted`).
+            case stellarProfile
+            /// An account made from a Stellar key: every key on this iPhone, its Stellar key among them.
+            case keysOnThisIPhone
+            /// An account made from a Stellar key: its saved session, and the balances, settings and caches kept here.
+            case savedSession
+            /// An account made from a Stellar key: its sign-in on this iPhone, which ends.
+            case signIn
+        }
+
+        /// A paragraph under the list.
+        enum Note: Hashable {
+            /// The public Stellar profile this iPhone can't reach stays, and who can remove it (`StellarProfileLine.unreachable`).
+            case stellarProfileUnreachable
+            /// What the account made stays on the Monad blockchain.
+            case monadStays
+            /// What an account made from a Stellar key made stays on the Stellar network, and the images published for the
+            /// coins it launched stay online.
+            case stellarStays
+            /// An account made from a Stellar key: what the Monad version of DyorHQ holds isn't part of it, and the deletion
+            /// doesn't touch it (a recovery phrase once used on Monad too leaves those posts as they are).
+            case monadVersionUnaffected
+        }
+
+        /// The words under the delete button.
+        enum Footer: Equatable {
+            /// The server asks the wallet for one signature, then deletes everything.
+            case walletSignature
+            /// A DyorHQ passkey account's: its passkey prompt, its data on the server, then the passkey and this phone.
+            case passkeyPrompt
+            /// A watched address's: only this device forgets it.
+            case watchedAddress
+            /// An account made from a Stellar key whose public Stellar profile this iPhone reaches: the profile first,
+            /// then everything on this iPhone, and the sign-out.
+            case stellarProfileThenThisIPhone
+            /// An account made from a Stellar key whose public Stellar profile this iPhone can't reach: everything on this
+            /// iPhone, and the sign-out.
+            case thisIPhone
+        }
+
+        let items: [Item]
+        let notes: [Note]
+        let footer: Footer
+    }
+
+    /// What Delete Account says for `account`, whose public Stellar profile's line is `stellarProfile`
+    /// (`stellarProfileLine`; nil where it says nothing of it), on the conditions `run` goes by:
+    /// - an account with a social identity (`hasSocialIdentity`; a DyorHQ passkey account always, as `run` routes it), and
+    ///   a watched address, as Delete Account has always said for them: their data on DyorHQ's social backend, the
+    ///   sign-in account (at Privy, or the passkey), the public Stellar profile where it is deleted and everything on this
+    ///   device; what stays on the Monad blockchain; and under the button, the wallet's one signature (the passkey's
+    ///   prompt, or only this device for a watched address);
+    /// - an account made from a Stellar key (it signs, but has no social identity), whose deletion asks for no signature
+    ///   and asks that backend nothing: only its public Stellar profile where it is deleted, the keys on this iPhone, its
+    ///   saved session and what this iPhone kept, and its sign-in here; what stays on the Stellar network, and that what
+    ///   the Monad version of DyorHQ holds isn't part of the account and isn't affected; and under the button, the profile
+    ///   first where it is deleted, then everything on this iPhone.
+    /// Where this iPhone can't reach the profile, either says so under the list (`stellarProfileUnreachable`).
+    static func deleteAccountLines(account: Session.Account?, stellarProfile: StellarProfileLine?) -> DeleteAccountLines {
+        let profile: [DeleteAccountLines.Item] = stellarProfile == .deleted ? [.stellarProfile] : []
+        let unreachable: [DeleteAccountLines.Note] = stellarProfile == .unreachable ? [.stellarProfileUnreachable] : []
+        let method = account?.method ?? .watchOnly
+        if let account, method != .meraPasskey, account.canSign, !hasSocialIdentity(account) {
+            return DeleteAccountLines(items: profile + [.keysOnThisIPhone, .savedSession, .signIn],
+                                      notes: unreachable + [.stellarStays, .monadVersionUnaffected],
+                                      footer: stellarProfile == .deleted ? .stellarProfileThenThisIPhone : .thisIPhone)
+        }
+        var items: [DeleteAccountLines.Item] = [.socialProfile, .alerts, .notifications]
+        if [.apple, .google, .email, .passkey].contains(method) { items.append(.privyAccount) }
+        if method == .emailPassword { items.append(.privyEmailAccount) }
+        if method == .meraPasskey { items.append(.passkeyRemoved) }
+        let footer: DeleteAccountLines.Footer = method == .meraPasskey ? .passkeyPrompt : account?.canSign == true ? .walletSignature : .watchedAddress
+        return DeleteAccountLines(items: items + profile + [.thisDevice], notes: unreachable + [.monadStays], footer: footer)
+    }
+}
+
 #if STELLAR_LITE
 
 extension AccountDeletion {
@@ -396,17 +502,7 @@ extension AccountDeletion {
 
     /// The words for a public Stellar profile the deletion couldn't delete (`stellarProfileNotice`).
     static var stellarProfileNotRemoved: LocalizedStringResource {
-        LocalizedStringResource("Your public Stellar profile couldn't be removed from this iPhone. Contact support at \(SupportLinks.supportEmail) to have it removed.", table: "StellarProfile", comment: "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. Stellar is never translated")
-    }
-
-    /// What Delete Account says of the account's public Stellar profile (`stellarProfileLine`).
-    enum StellarProfileLine: Equatable {
-        /// Listed under What is deleted: this iPhone reaches the profile, and the deletion asks DyorHQ's Stellar service
-        /// to delete it first (`deleteStellarProfile`).
-        case deleted
-        /// Said under the list instead: this iPhone can't reach the profile, so the deletion goes on without it, and
-        /// DyorHQ support can remove it on request (`stellarProfileUnreachable`).
-        case unreachable
+        LocalizedStringResource("DyorHQ couldn't remove your public Stellar profile. Contact support at \(SupportLinks.supportEmail) to have it removed.", table: "StellarProfile", comment: "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated")
     }
 
     /// Which line Delete Account shows for the public Stellar profile of `account`, on the conditions
@@ -428,6 +524,33 @@ extension AccountDeletion {
     /// (`StellarProfileLine.unreachable`): it isn't deleted from here, and DyorHQ support can remove it.
     static var stellarProfileUnreachable: LocalizedStringResource {
         LocalizedStringResource("This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).", table: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted, when this iPhone can't reach the account's public profile on DyorHQ's Stellar service (Stellar isn't set up or signed in for the account on this iPhone): the profile (its @handle and photo) stays after the deletion, and DyorHQ's support team can remove it on request. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated")
+    }
+
+    /// Delete Account's words under What is deleted for an account made from a Stellar key, in place of what stays on the
+    /// Monad blockchain (`DeleteAccountLines.Note.stellarStays`): what it did on Stellar stays there, and the images
+    /// published for the coins it launched (public, write-once uploads the deletion doesn't remove) stay online.
+    static var stellarNetworkStays: LocalizedStringResource {
+        LocalizedStringResource("Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.", table: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the transactions it made and the coins it launched are on the Stellar network, which nothing can change, so they stay after the account is deleted; and the image chosen for each coin it launched stays online, because the coin links to it. Stellar is never translated")
+    }
+
+    /// Delete Account's words under What is deleted for an account made from a Stellar key
+    /// (`DeleteAccountLines.Note.monadVersionUnaffected`): what the Monad version of DyorHQ holds (a recovery phrase once
+    /// used there too, and the posts made with it) isn't part of this account, and its deletion doesn't touch it.
+    static var monadVersionUnaffected: LocalizedStringResource {
+        LocalizedStringResource("Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.", table: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): what the user has in the earlier, Monad version of DyorHQ (its profile and posts, even when the same recovery phrase was used there) is separate from this account, and deleting this account leaves it as it is. DyorHQ and Monad are never translated")
+    }
+
+    /// Delete Account's words under the button for an account made from a Stellar key whose public Stellar profile this
+    /// iPhone reaches (`DeleteAccountLines.Footer.stellarProfileThenThisIPhone`): no signature, the profile first, then
+    /// this iPhone.
+    static var stellarKeyDeletionProfileFirst: LocalizedStringResource {
+        LocalizedStringResource("Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.", table: "StellarProfile", comment: "Delete Account, under the delete button, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the deletion first deletes the account's public profile on DyorHQ's Stellar service (its @handle and photo), then everything kept on this iPhone for the account, then signs out. Stellar is never translated")
+    }
+
+    /// Delete Account's words under the button for an account made from a Stellar key whose public Stellar profile this
+    /// iPhone can't reach (`DeleteAccountLines.Footer.thisIPhone`): no signature, only this iPhone.
+    static var stellarKeyDeletionThisIPhone: LocalizedStringResource {
+        LocalizedStringResource("Everything on this iPhone is deleted, and you're signed out. This cannot be undone.", table: "StellarProfile", comment: "Delete Account, under the delete button, for an account made from a Stellar key (a Stellar secret key or recovery phrase) whose public Stellar profile this iPhone can't reach: the deletion deletes everything kept on this iPhone for the account, then signs out")
     }
 
     /// What stops the deletion when deleting the Stellar profile failed with `error`: the cancellation itself for a
@@ -512,7 +635,6 @@ struct DeleteAccountView: View {
     @State private var showSend = false
 
     private var method: Session.Method { session.account?.method ?? .watchOnly }
-    private var isPrivy: Bool { [.apple, .google, .email, .passkey].contains(method) }
     private var isPasskey: Bool { method == .meraPasskey }
     private var typedDelete: Bool { confirmation.trimmingCharacters(in: .whitespaces).uppercased() == "DELETE" } // not localized: the word typed
     private var ready: Bool {
@@ -530,38 +652,81 @@ struct DeleteAccountView: View {
     }
     #endif
 
+    /// What the lists and the words under the button say: only what the deletion does for this account
+    /// (`AccountDeletion.deleteAccountLines`). An account made from a Stellar key has nothing on DyorHQ's social backend
+    /// and is asked for no signature.
+    private var lines: AccountDeletion.DeleteAccountLines {
+        #if STELLAR_LITE
+        return AccountDeletion.deleteAccountLines(account: session.account, stellarProfile: stellarProfileLine)
+        #else
+        return AccountDeletion.deleteAccountLines(account: session.account, stellarProfile: nil)
+        #endif
+    }
+
     var body: some View {
+        let lines = self.lines
         NavigationStack {
             List {
                 if isPasskey, let address = session.address { passkeySections(address) }
 
                 Section {
-                    Label("Your DyorHQ profile, posts, comments, follows and reactions", systemImage: "person.2")
-                    Label("Alerts, watchlists and referral codes", systemImage: "bell.badge")
-                    Label("Notification history and this device's push registration", systemImage: "iphone")
-                    if isPrivy { Label("Your \(method.title) sign-in account at Privy, including its embedded wallet", systemImage: "key") }
-                    if method == .emailPassword { Label("The Privy account that verified your email, unless it's also another way into DyorHQ", systemImage: "key") }
-                    if isPasskey { Label("Your passkey: DyorHQ asks your passkey app to remove it", systemImage: "person.badge.key") }
-                    #if STELLAR_LITE
-                    // Listed only where the deletion deletes it: this iPhone reaches it (`AccountDeletion.stellarProfileLine`).
-                    if stellarProfileLine == .deleted {
-                        Label {
-                            Text("Your public Stellar profile: its handle and photo, and the reports and blocks you made", tableName: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted: the account's public profile on DyorHQ's Stellar service (its @handle and photo), with the reports it sent and the accounts it blocked. Stellar is never translated")
-                        } icon: {
-                            Image(systemName: "person.crop.circle")
+                    ForEach(lines.items, id: \.self) { item in
+                        switch item {
+                        case .socialProfile: Label("Your DyorHQ profile, posts, comments, follows and reactions", systemImage: "person.2")
+                        case .alerts: Label("Alerts, watchlists and referral codes", systemImage: "bell.badge")
+                        case .notifications: Label("Notification history and this device's push registration", systemImage: "iphone")
+                        case .privyAccount: Label("Your \(method.title) sign-in account at Privy, including its embedded wallet", systemImage: "key")
+                        case .privyEmailAccount: Label("The Privy account that verified your email, unless it's also another way into DyorHQ", systemImage: "key")
+                        case .passkeyRemoved: Label("Your passkey: DyorHQ asks your passkey app to remove it", systemImage: "person.badge.key")
+                        case .thisDevice: Label("Every key, session and cache stored on this device", systemImage: "trash")
+                        #if STELLAR_LITE
+                        // Listed only where the deletion deletes it: this iPhone reaches it (`AccountDeletion.stellarProfileLine`).
+                        case .stellarProfile:
+                            Label {
+                                Text("Your public Stellar profile: its handle and photo, and the reports and blocks you made", tableName: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted: the account's public profile on DyorHQ's Stellar service (its @handle and photo), with the reports it sent and the accounts it blocked. Stellar is never translated")
+                            } icon: {
+                                Image(systemName: "person.crop.circle")
+                            }
+                        case .keysOnThisIPhone:
+                            Label {
+                                Text("Every key stored on this iPhone, your Stellar key included", tableName: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): every key the app stored on this iPhone goes, the account's Stellar key with them. Stellar is never translated")
+                            } icon: {
+                                Image(systemName: "key")
+                            }
+                        case .savedSession:
+                            Label {
+                                Text("Your saved session, and the balances, settings and caches kept on this iPhone", tableName: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the sign-in this iPhone saved for the account, and what it kept for it (saved balances, settings, caches)")
+                            } icon: {
+                                Image(systemName: "internaldrive")
+                            }
+                        case .signIn:
+                            Label {
+                                Text("Your sign-in on this iPhone: you're signed out", tableName: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the deletion ends by signing the account out on this iPhone")
+                            } icon: {
+                                Image(systemName: "rectangle.portrait.and.arrow.right")
+                            }
+                        #else
+                        case .stellarProfile, .keysOnThisIPhone, .savedSession, .signIn: EmptyView()
+                        #endif
                         }
                     }
-                    #endif
-                    Label("Every key, session and cache stored on this device", systemImage: "trash")
                 } header: {
                     Text("What is deleted")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        #if STELLAR_LITE
-                        // In place of the line above, where this iPhone can't reach the profile: it stays, and says who can remove it.
-                        if stellarProfileLine == .unreachable { Paragraph(AccountDeletion.stellarProfileUnreachable) }
-                        #endif
-                        Paragraph("Transactions, tokens and Moments you created stay on the Monad blockchain — nothing can remove them — and images you published for coins or Moments stay online because those tokens point to them.")
+                        ForEach(lines.notes, id: \.self) { note in
+                            switch note {
+                            #if STELLAR_LITE
+                            // In place of the profile's line, where this iPhone can't reach the profile: it stays, and says who can remove it.
+                            case .stellarProfileUnreachable: Paragraph(AccountDeletion.stellarProfileUnreachable)
+                            case .stellarStays: Paragraph(AccountDeletion.stellarNetworkStays)
+                            case .monadVersionUnaffected: Paragraph(AccountDeletion.monadVersionUnaffected)
+                            #else
+                            case .stellarProfileUnreachable, .stellarStays, .monadVersionUnaffected: EmptyView()
+                            #endif
+                            case .monadStays: Paragraph("Transactions, tokens and Moments you created stay on the Monad blockchain — nothing can remove them — and images you published for coins or Moments stay online because those tokens point to them.")
+                            }
+                        }
                         LearnMoreLink(.exportSignOutDelete)
                     }
                 }
@@ -611,8 +776,21 @@ struct DeleteAccountView: View {
                     .disabled(!ready)
                 } footer: {
                     if let error { Paragraph(error).foregroundStyle(Color.attention) }
-                    else if isPasskey { Paragraph("\(BiometricGate.promptName) confirms it's your passkey, even if your session is open. Your data on the server is deleted first; only then is the passkey removed and this phone cleared. This cannot be undone.") }
-                    else { Paragraph(session.canSign ? "The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone." : "Removes everything about this watched address from this device.") }
+                    else {
+                        switch lines.footer {
+                        case .passkeyPrompt: Paragraph("\(BiometricGate.promptName) confirms it's your passkey, even if your session is open. Your data on the server is deleted first; only then is the passkey removed and this phone cleared. This cannot be undone.")
+                        case .walletSignature: Paragraph("The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone.")
+                        case .watchedAddress: Paragraph("Removes everything about this watched address from this device.")
+                        #if STELLAR_LITE
+                        // An account made from a Stellar key signs nothing: its public Stellar profile first, where this
+                        // iPhone reaches it, then this iPhone.
+                        case .stellarProfileThenThisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionProfileFirst)
+                        case .thisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionThisIPhone)
+                        #else
+                        case .stellarProfileThenThisIPhone, .thisIPhone: EmptyView()
+                        #endif
+                        }
+                    }
                 }
             }
             .listStyle(.insetGrouped)

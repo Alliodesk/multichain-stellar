@@ -8,8 +8,10 @@
 // saved on this iPhone; account deletion deletes the Stellar profile before anything else, only a failure a moment's
 // wait can fix stops it, never a refusal, and a refusal for good is said on the screen the deletion ends on; it signs in
 // to DyorHQ's social backend and deletes there only for an account with a social identity (never one made from a
-// Stellar key, nor a watched address), sign-in method by sign-in method; a sign-in prompt closed during an unblock
-// changes nothing; and the new text is in all five languages.
+// Stellar key, nor a watched address), sign-in method by sign-in method; Delete Account lists only what the deletion
+// does, so an account made from a Stellar key is told of no social data and no signature, and that what the Monad version
+// of DyorHQ holds isn't affected; a sign-in prompt closed during an unblock changes nothing; and the new text is in all
+// five languages.
 @testable import DyorHQ
 import DyorKit
 import DyorLite
@@ -814,7 +816,7 @@ final class StellarPublicProfileTests: XCTestCase {
 
     /// What the screen a deletion ends on says of a public Stellar profile DyorHQ's Stellar service refused to delete.
     private static var profileNotRemoved: String {
-        "Your public Stellar profile couldn't be removed from this iPhone. Contact support at \(SupportLinks.supportEmail) to have it removed."
+        "DyorHQ couldn't remove your public Stellar profile. Contact support at \(SupportLinks.supportEmail) to have it removed."
     }
 
     func testAccountDeletionDeletesTheStellarProfile() async throws {
@@ -1072,10 +1074,25 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertEqual(liteTr(AccountDeletion.stellarProfileUnreachable),
                        "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).")
 
+        // The list's line only where it is deleted, the paragraph under the list only where it can't be reached
+        // (`AccountDeletion.deleteAccountLines`), for an account with a social identity and one made from a Stellar key alike.
+        let stellarKey = Session.Account(address: StellarOnlyStore.internalID(for: address), method: .imported, label: nil, stellar: address)
+        for deleting in [try account(address), stellarKey] {
+            let deleted = AccountDeletion.deleteAccountLines(account: deleting, stellarProfile: .deleted)
+            XCTAssertTrue(deleted.items.contains(.stellarProfile), "\(deleting.method)")
+            XCTAssertFalse(deleted.notes.contains(.stellarProfileUnreachable), "\(deleting.method)")
+            let unreachable = AccountDeletion.deleteAccountLines(account: deleting, stellarProfile: .unreachable)
+            XCTAssertFalse(unreachable.items.contains(.stellarProfile), "\(deleting.method)")
+            XCTAssertEqual(unreachable.notes.first, .stellarProfileUnreachable, "\(deleting.method): first under the list, as before")
+            let none = AccountDeletion.deleteAccountLines(account: deleting, stellarProfile: nil)
+            XCTAssertFalse(none.items.contains(.stellarProfile) || none.notes.contains(.stellarProfileUnreachable), "\(deleting.method)")
+        }
         let deletion = Self.stellarCode(try Self.source("DyorHQ/Profile/AccountDeletion.swift"))
         let view = try XCTUnwrap(deletion.components(separatedBy: "struct DeleteAccountView: View {").last)
-        XCTAssertTrue(view.contains("if stellarProfileLine == .deleted {"), "the list's line, only where it is deleted")
-        XCTAssertTrue(view.contains("if stellarProfileLine == .unreachable { Paragraph(AccountDeletion.stellarProfileUnreachable) }"))
+        XCTAssertTrue(view.contains("return AccountDeletion.deleteAccountLines(account: session.account, stellarProfile: stellarProfileLine)"),
+                      "the list goes by the line")
+        XCTAssertTrue(view.contains("case .stellarProfile:\n                            Label {\n                                Text(\"Your public Stellar profile: its handle and photo, and the reports and blocks you made\", tableName: \"StellarProfile\""))
+        XCTAssertTrue(view.contains("case .stellarProfileUnreachable: Paragraph(AccountDeletion.stellarProfileUnreachable)"))
         XCTAssertTrue(view.contains("AccountDeletion.stellarProfileLine(account: account, lite: StellarLiveSession.session(owner: account.address),"),
                       "the session the deletion uses")
         XCTAssertFalse(view.contains("if session.canSign, session.account?.stellar != nil {"), "never listed on the account alone")
@@ -1155,6 +1172,33 @@ final class StellarPublicProfileTests: XCTestCase {
     func testDeletingAStellarRecoveryPhraseAccountSkipsTheSocialStep() async throws {
         let phrase = try XCTUnwrap(Mnemonic.phrase(entropy: (0..<32).map { _ in UInt8.random(in: 0...255) }))
         try await assertStellarKeyAccountDeletion(StellarImportValidator.signer(kind: .phrase, text: phrase))
+    }
+
+    /// An account made from a Stellar key whose public Stellar profile DyorHQ's Stellar service refuses for good to delete
+    /// (403 `access_revoked`, a tester whose access was turned off): the deletion goes on all the same, asking DyorHQ's
+    /// social backend nothing, erases this iPhone and signs out, and the screen it ends on says DyorHQ couldn't remove the
+    /// profile and who can.
+    func testARefusedStellarProfileLetsAStellarKeyAccountsDeletionFinish() async throws {
+        try requireKeychain()
+        let (lite, social, _) = deletionServers()
+        let env = deletionEnvironment(social: social)
+        let secret = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) }).secret
+        let imported = await env.session.importStellar(try StellarImportValidator.signer(kind: .secretKey, text: secret))
+        XCTAssertTrue(imported, "kept in the Keychain")
+        let account = try XCTUnwrap(env.session.account)
+        forgetAfterwards(account)
+        XCTAssertTrue(StellarOnlyStore.isStellarOnly(account))
+        XCTAssertFalse(AccountDeletion.hasSocialIdentity(account))
+        try await keepStellarSession(for: account, on: lite)
+        lite.configure { $0.deleteRefusal = (403, "access_revoked") }
+
+        try await AccountDeletion.run(session: env.session, social: env.social, env: env)
+
+        XCTAssertTrue(lite.requests.contains("DELETE /v1/profile"), "asked, and refused")
+        XCTAssertEqual(social.requests, [], "the social step: no sign-in, and nothing deleted there")
+        XCTAssertNil(env.social.error)
+        assertErased(env, account: account,
+                     notice: "DyorHQ couldn't remove your public Stellar profile. Contact support at \(SupportLinks.supportEmail) to have it removed.")
     }
 
     /// A wallet imported on Monad from its recovery phrase (`ImportWalletView`: the phrase's Monad key, and its Stellar
@@ -1295,7 +1339,178 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertLessThan(profile.lowerBound, deleted.lowerBound, "the Stellar profile first")
     }
 
+    // MARK: - Delete Account's text, account by account
+
+    /// An account with a social identity (a Privy login, a wallet imported on Monad, Email & Password, a DyorHQ passkey)
+    /// keeps Delete Account's list as it was: its data on DyorHQ's social backend, its sign-in account, the public
+    /// Stellar profile where it is deleted (else the paragraph that says it stays), everything on this device, what stays
+    /// on the Monad blockchain, and the wallet's one signature under the button. A watched address keeps its own words.
+    /// None of it is what an account made from a Stellar key is told.
+    func testDeleteAccountListsTheSocialDataOfAnAccountWithASocialIdentity() throws {
+        typealias Lines = AccountDeletion.DeleteAccountLines
+        let social: [Lines.Item] = [.socialProfile, .alerts, .notifications]
+        let wallet = try XCTUnwrap(Address(data: Data((0..<20).map { _ in UInt8.random(in: 0...255) })))
+        let stellar = try newAddress()
+        let methods: [(Session.Method, [Lines.Item])] = [(.apple, [.privyAccount]), (.google, [.privyAccount]), (.email, [.privyAccount]),
+                                                          (.passkey, [.privyAccount]), (.imported, []), (.emailPassword, [.privyEmailAccount]),
+                                                          (.meraPasskey, [.passkeyRemoved])]
+        for (method, signIn) in methods {
+            let account = Session.Account(address: wallet, method: method, label: nil, stellar: stellar)
+            XCTAssertTrue(AccountDeletion.hasSocialIdentity(account), "\(method)")
+            let footer: Lines.Footer = method == .meraPasskey ? .passkeyPrompt : .walletSignature
+            XCTAssertEqual(AccountDeletion.deleteAccountLines(account: account, stellarProfile: .deleted),
+                           Lines(items: social + signIn + [.stellarProfile, .thisDevice], notes: [.monadStays], footer: footer), "\(method)")
+            XCTAssertEqual(AccountDeletion.deleteAccountLines(account: account, stellarProfile: .unreachable),
+                           Lines(items: social + signIn + [.thisDevice], notes: [.stellarProfileUnreachable, .monadStays], footer: footer), "\(method)")
+            let noStellar = Session.Account(address: wallet, method: method, label: nil, stellar: nil)
+            XCTAssertEqual(AccountDeletion.deleteAccountLines(account: noStellar, stellarProfile: nil),
+                           Lines(items: social + signIn + [.thisDevice], notes: [.monadStays], footer: footer), "\(method), no Stellar address")
+            for (deleting, stellarProfile) in [(account, AccountDeletion.StellarProfileLine.deleted), (account, .unreachable), (noStellar, nil)] {
+                XCTAssertFalse(AccountDeletion.deleteAccountLines(account: deleting, stellarProfile: stellarProfile).notes.contains(.monadVersionUnaffected),
+                               "\(method): its Monad data is this account's, and its deletion deletes it")
+            }
+        }
+        let watched = Session.Account(address: StellarOnlyStore.internalID(for: stellar), method: .watchOnly, label: nil, stellar: stellar)
+        for account in [watched, nil] {
+            XCTAssertEqual(AccountDeletion.deleteAccountLines(account: account, stellarProfile: nil),
+                           Lines(items: social + [.thisDevice], notes: [.monadStays], footer: .watchedAddress), "a watched address, as before")
+            XCTAssertFalse(AccountDeletion.deleteAccountLines(account: account, stellarProfile: nil).notes.contains(.monadVersionUnaffected))
+        }
+        let stellarKey = Session.Account(address: StellarOnlyStore.internalID(for: stellar), method: .imported, label: nil, stellar: stellar)
+        let imported = Session.Account(address: wallet, method: .imported, label: nil, stellar: stellar)
+        XCTAssertNotEqual(AccountDeletion.deleteAccountLines(account: stellarKey, stellarProfile: .deleted),
+                          AccountDeletion.deleteAccountLines(account: imported, stellarProfile: .deleted), "a Stellar key's account is told otherwise")
+        try assertDeleteAccountShowsItsLines()
+    }
+
+    /// An account made from a Stellar secret key (S…) has no social identity and signs nothing for its deletion: Delete
+    /// Account lists only its public Stellar profile, the keys on this iPhone, its saved session and what this iPhone
+    /// kept, and its sign-in here; says its transactions and coins stay on the Stellar network and the images published for
+    /// those coins stay online, and that anything from the Monad version of DyorHQ isn't part of this account; and under
+    /// the button, that the profile goes first, then everything on this iPhone. Nothing of DyorHQ's social backend, the
+    /// Monad blockchain or a signature.
+    func testDeleteAccountListsOnlyWhatASecretKeyAccountsDeletionDeletes() throws {
+        let secret = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) }).secret
+        try assertStellarKeyAccountLines(StellarImportValidator.signer(kind: .secretKey, text: secret))
+    }
+
+    /// An account made from a Stellar recovery phrase (its SEP-5 key) is told the same as a secret key's.
+    func testDeleteAccountListsOnlyWhatAStellarRecoveryPhraseAccountsDeletionDeletes() throws {
+        let phrase = try XCTUnwrap(Mnemonic.phrase(entropy: (0..<32).map { _ in UInt8.random(in: 0...255) }))
+        try assertStellarKeyAccountLines(StellarImportValidator.signer(kind: .phrase, text: phrase))
+    }
+
+    /// Where this iPhone can't reach an account made from a Stellar key's public Stellar profile (its Stellar session
+    /// signs nothing here, or it isn't set up here), the list leaves the profile out and says under it, as before, that it
+    /// stays and who can remove it; the words under the button say only this iPhone is deleted.
+    func testDeleteAccountSaysWhenAStellarKeyAccountsProfileIsOutOfReach() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let (session, address) = try await signedIn(on: server)
+        let account = Session.Account(address: StellarOnlyStore.internalID(for: address), method: .imported, label: nil, stellar: address)
+        XCTAssertFalse(AccountDeletion.hasSocialIdentity(account))
+        typealias Lines = AccountDeletion.DeleteAccountLines
+        let keyless = LiteSession(env: server.env, stellarAddress: address, keys: nil)
+        for (lite, setUpHere, why) in [(nil, true, "no session"), (keyless, true, "a key that can't sign"), (session, false, "not set up here")] as [(LiteSession?, Bool, String)] {
+            let line = AccountDeletion.stellarProfileLine(account: account, lite: lite, setUpHere: setUpHere)
+            XCTAssertEqual(line, .unreachable, why)
+            XCTAssertEqual(AccountDeletion.deleteAccountLines(account: account, stellarProfile: line),
+                           Lines(items: [.keysOnThisIPhone, .savedSession, .signIn], notes: [.stellarProfileUnreachable, .stellarStays, .monadVersionUnaffected],
+                                 footer: .thisIPhone), why)
+        }
+        let reached = AccountDeletion.stellarProfileLine(account: account, lite: session, setUpHere: true)
+        XCTAssertEqual(reached, .deleted)
+        XCTAssertEqual(AccountDeletion.deleteAccountLines(account: account, stellarProfile: reached),
+                       Lines(items: [.stellarProfile, .keysOnThisIPhone, .savedSession, .signIn], notes: [.stellarStays, .monadVersionUnaffected],
+                             footer: .stellarProfileThenThisIPhone))
+        XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionThisIPhone), "Everything on this iPhone is deleted, and you're signed out. This cannot be undone.")
+        XCTAssertEqual(liteTr(AccountDeletion.stellarProfileUnreachable),
+                       "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).")
+        try assertDeleteAccountShowsItsLines()
+    }
+
     // MARK: - Account deletion's helpers
+
+    /// An account made from `signer`'s Stellar key, as Import a wallet makes it (`StellarOnlyStore.keep`): Delete Account
+    /// lists only the four things its deletion does, never DyorHQ's social backend, the Monad blockchain or a signature,
+    /// and says that what the Monad version of DyorHQ holds isn't part of the account and isn't affected.
+    private func assertStellarKeyAccountLines(_ signer: StellarSigner, file: StaticString = #filePath, line: UInt = #line) throws {
+        typealias Lines = AccountDeletion.DeleteAccountLines
+        let account = Session.Account(address: StellarOnlyStore.internalID(for: signer.address), method: .imported, label: nil, stellar: signer.address)
+        XCTAssertTrue(account.canSign, file: file, line: line)
+        XCTAssertTrue(StellarOnlyStore.isStellarOnly(account), file: file, line: line)
+        XCTAssertFalse(AccountDeletion.hasSocialIdentity(account), file: file, line: line)
+
+        let lines = AccountDeletion.deleteAccountLines(account: account, stellarProfile: .deleted)
+        XCTAssertEqual(lines, Lines(items: [.stellarProfile, .keysOnThisIPhone, .savedSession, .signIn], notes: [.stellarStays, .monadVersionUnaffected],
+                                    footer: .stellarProfileThenThisIPhone), file: file, line: line)
+        let social: Set<Lines.Item> = [.socialProfile, .alerts, .notifications, .privyAccount, .privyEmailAccount, .passkeyRemoved, .thisDevice]
+        for stellarProfile in [AccountDeletion.StellarProfileLine.deleted, .unreachable] {
+            let said = AccountDeletion.deleteAccountLines(account: account, stellarProfile: stellarProfile)
+            XCTAssertTrue(social.isDisjoint(with: said.items), "\(stellarProfile): nothing of the social backend", file: file, line: line)
+            XCTAssertFalse(said.notes.contains(.monadStays), "\(stellarProfile): nothing on Monad", file: file, line: line)
+            XCTAssertTrue(said.notes.contains(.stellarStays), "\(stellarProfile)", file: file, line: line)
+            XCTAssertTrue(said.notes.contains(.monadVersionUnaffected), "\(stellarProfile): the Monad version's posts aren't this account's",
+                          file: file, line: line)
+            XCTAssertFalse([.walletSignature, .passkeyPrompt, .watchedAddress].contains(said.footer), "\(stellarProfile): no signature", file: file, line: line)
+        }
+        XCTAssertEqual(liteTr(AccountDeletion.stellarNetworkStays),
+                       "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.",
+                       file: file, line: line)
+        XCTAssertEqual(liteTr(AccountDeletion.monadVersionUnaffected), "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.",
+                       file: file, line: line)
+        XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionProfileFirst),
+                       "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.",
+                       file: file, line: line)
+        try assertDeleteAccountShowsItsLines(file: file, line: line)
+    }
+
+    /// Delete Account shows what `AccountDeletion.deleteAccountLines` decides for the account and nothing else: every line,
+    /// paragraph and footer under a case of its own, each written once, so no account is told the social backend's list or
+    /// the wallet's signature unless its lines hold them.
+    private func assertDeleteAccountShowsItsLines(file: StaticString = #filePath, line: UInt = #line) throws {
+        let deletion = Self.stellarCode(try Self.source("DyorHQ/Profile/AccountDeletion.swift"))
+        let view = try XCTUnwrap(deletion.components(separatedBy: "struct DeleteAccountView: View {").last?
+            .components(separatedBy: "\nstruct DeletionNoticeView: View {").first, file: file, line: line)
+        XCTAssertTrue(view.contains("return AccountDeletion.deleteAccountLines(account: session.account, stellarProfile: stellarProfileLine)"), file: file, line: line)
+        for shown in ["let lines = self.lines", "ForEach(lines.items, id: \\.self) { item in\n                        switch item {",
+                      "ForEach(lines.notes, id: \\.self) { note in\n                            switch note {", "switch lines.footer {"] {
+            XCTAssertTrue(view.contains(shown), shown, file: file, line: line)
+        }
+        let cases = ["case .socialProfile: Label(\"Your DyorHQ profile, posts, comments, follows and reactions\", systemImage: \"person.2\")",
+                     "case .alerts: Label(\"Alerts, watchlists and referral codes\", systemImage: \"bell.badge\")",
+                     "case .notifications: Label(\"Notification history and this device's push registration\", systemImage: \"iphone\")",
+                     "case .privyAccount: Label(\"Your \\(method.title) sign-in account at Privy, including its embedded wallet\", systemImage: \"key\")",
+                     "case .privyEmailAccount: Label(\"The Privy account that verified your email, unless it's also another way into DyorHQ\", systemImage: \"key\")",
+                     "case .passkeyRemoved: Label(\"Your passkey: DyorHQ asks your passkey app to remove it\", systemImage: \"person.badge.key\")",
+                     "case .thisDevice: Label(\"Every key, session and cache stored on this device\", systemImage: \"trash\")",
+                     "case .monadStays: Paragraph(\"Transactions, tokens and Moments you created stay on the Monad blockchain",
+                     "case .walletSignature: Paragraph(\"The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone.\")",
+                     "case .watchedAddress: Paragraph(\"Removes everything about this watched address from this device.\")",
+                     "case .passkeyPrompt: Paragraph(\"\\(BiometricGate.promptName) confirms it's your passkey",
+                     "case .stellarProfileUnreachable: Paragraph(AccountDeletion.stellarProfileUnreachable)",
+                     "case .stellarStays: Paragraph(AccountDeletion.stellarNetworkStays)",
+                     "case .monadVersionUnaffected: Paragraph(AccountDeletion.monadVersionUnaffected)",
+                     "case .stellarProfileThenThisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionProfileFirst)",
+                     "case .thisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionThisIPhone)"]
+        for shown in cases {
+            XCTAssertTrue(view.contains(shown), shown, file: file, line: line)
+        }
+        for written in ["Your DyorHQ profile, posts, comments, follows and reactions", "Alerts, watchlists and referral codes",
+                        "Notification history and this device's push registration", "Every key, session and cache stored on this device",
+                        "stay on the Monad blockchain", "The server asks your wallet for one signature", "Removes everything about this watched address",
+                        "Your public Stellar profile: its handle and photo"] {
+            XCTAssertEqual(view.components(separatedBy: written).count - 1, 1, "\(written): only under its case", file: file, line: line)
+        }
+        for (item, key) in [("stellarProfile", "Your public Stellar profile: its handle and photo, and the reports and blocks you made"),
+                            ("keysOnThisIPhone", "Every key stored on this iPhone, your Stellar key included"),
+                            ("savedSession", "Your saved session, and the balances, settings and caches kept on this iPhone"),
+                            ("signIn", "Your sign-in on this iPhone: you're signed out")] {
+            let shown = try XCTUnwrap(view.components(separatedBy: "case .\(item):\n").dropFirst().first, item, file: file, line: line)
+            XCTAssertTrue(shown.hasPrefix("                            Label {\n                                Text(\"\(key)\", tableName: \"StellarProfile\", comment: \""),
+                          item, file: file, line: line)
+        }
+    }
 
     /// An account made from `signer`'s Stellar key as Import a wallet makes it (`Session.importStellar`), set up on this
     /// iPhone with its public profile on DyorHQ's Stellar service, then deleted: no social step, the Stellar profile
@@ -1383,10 +1598,13 @@ final class StellarPublicProfileTests: XCTestCase {
     }
 
     /// What every finished deletion leaves: this iPhone signed out, with nothing kept for the account (its saved session,
-    /// its keys, its Stellar session and notes) and nothing left to say, so the start screen shows (onboarding's Landing).
-    private func assertErased(_ env: AppEnvironment, account: Session.Account, file: StaticString = #filePath, line: UInt = #line) {
+    /// its keys, its Stellar session and notes), and what is left to do (`notice`, `Session.deletionNotice`) on the screen
+    /// it ends on; with nothing left to say, the start screen shows (onboarding's Landing).
+    private func assertErased(_ env: AppEnvironment, account: Session.Account, notice: String? = nil,
+                              file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(env.session.state, .signedOut, file: file, line: line)
-        XCTAssertNil(env.session.deletionNotice, "nothing left to say: the start screen", file: file, line: line)
+        XCTAssertEqual(env.session.deletionNotice, notice, notice == nil ? "nothing left to say: the start screen" : "what is left to do",
+                       file: file, line: line)
         XCTAssertNil(env.session.passkeyDeletion, file: file, line: line)
         XCTAssertNil(env.session.wallet, file: file, line: line)
         XCTAssertNil(StellarOnlyStore.load(), "the saved session", file: file, line: line)
@@ -1499,8 +1717,16 @@ final class StellarPublicProfileTests: XCTestCase {
                     "You don't see these accounts' handles or photos anywhere in DyorHQ. Unblock an account to see them again.",
                     "Profiles aren't available on DyorHQ right now, so these blocks can't change. Try again later.", "Profile, %@",
                     "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact %@.",
-                    "Your public Stellar profile couldn't be removed from this iPhone. Contact support at %@ to have it removed.",
-                    "Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first."]
+                    "DyorHQ couldn't remove your public Stellar profile. Contact support at %@ to have it removed.",
+                    "Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first.",
+                    // Delete Account, for an account made from a Stellar key.
+                    "Every key stored on this iPhone, your Stellar key included",
+                    "Your saved session, and the balances, settings and caches kept on this iPhone",
+                    "Your sign-in on this iPhone: you're signed out",
+                    "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.",
+                    "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.",
+                    "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.",
+                    "Everything on this iPhone is deleted, and you're signed out. This cannot be undone."]
         let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: Self.ios.appendingPathComponent("Internal/Resources/StellarProfile.xcstrings"))) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
         for key in keys {
@@ -1524,6 +1750,12 @@ final class StellarPublicProfileTests: XCTestCase {
                        "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.")
         XCTAssertEqual(liteTr(StellarBlockedAccountsView.title), "Blocked Accounts")
         XCTAssertEqual(liteTr(AccountDeletion.stellarProfileNotRemoved), Self.profileNotRemoved)
+        XCTAssertEqual(liteTr(AccountDeletion.stellarNetworkStays),
+                       "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.")
+        XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionProfileFirst),
+                       "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.")
+        XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionThisIPhone), "Everything on this iPhone is deleted, and you're signed out. This cannot be undone.")
+        XCTAssertEqual(liteTr(AccountDeletion.monadVersionUnaffected), "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.")
     }
 
     // MARK: - Sources

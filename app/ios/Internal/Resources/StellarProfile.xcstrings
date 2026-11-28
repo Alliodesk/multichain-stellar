@@ -65,6 +65,35 @@
         }
       }
     },
+    "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected." : {
+      "comment" : "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): what the user has in the earlier, Monad version of DyorHQ (its profile and posts, even when the same recovery phrase was used there) is separate from this account, and deleting this account leaves it as it is. DyorHQ and Monad are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que tengas en la versión de DyorHQ para Monad no forma parte de esta cuenta y no se ve afectado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ce qui provient de la version Monad de DyorHQ ne fait pas partie de ce compte et n'est pas concerné."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monad 버전 DyorHQ에 있는 내용은 이 계정에 포함되지 않으며 영향을 받지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monad 版 DyorHQ 中的任何内容都不属于此账户，也不会受到影响。"
+          }
+        }
+      }
+    },
     "Block" : {
       "comment" : "[tight] A menu item on another account's row (a coin's creator, a trader): hide its public handle and photo from the user everywhere in the app",
       "localizations" : {
@@ -274,6 +303,35 @@
         }
       }
     },
+    "DyorHQ couldn't remove your public Stellar profile. Contact support at %@ to have it removed." : {
+      "comment" : "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ no pudo eliminar tu perfil público de Stellar. Contacta con el soporte en %@ para que lo eliminen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ n'a pas pu supprimer votre profil Stellar public. Contactez l'assistance à l'adresse %@ pour le faire supprimer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ가 공개 Stellar 프로필을 삭제하지 못했어요. 삭제하려면 지원팀(%@)에 문의하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DyorHQ 无法删除你的公开 Stellar 个人资料。请联系支持团队 %@ 将其删除。"
+          }
+        }
+      }
+    },
     "DyorHQ has hidden your profile from other people. You still see it here." : {
       "comment" : "Edit Profile on Stellar, when DyorHQ's moderation hid the account's handle and photo from everyone else; the account's owner still sees them. DyorHQ is never translated",
       "localizations" : {
@@ -386,6 +444,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑个人资料"
+          }
+        }
+      }
+    },
+    "Every key stored on this iPhone, your Stellar key included" : {
+      "comment" : "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): every key the app stored on this iPhone goes, the account's Stellar key with them. Stellar is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las claves guardadas en este iPhone, incluida tu clave de Stellar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les clés enregistrées sur cet iPhone, y compris votre clé Stellar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에 저장된 모든 키(내 Stellar 키 포함)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 iPhone 上存储的所有密钥，包括你的 Stellar 密钥"
+          }
+        }
+      }
+    },
+    "Everything on this iPhone is deleted, and you're signed out. This cannot be undone." : {
+      "comment" : "Delete Account, under the delete button, for an account made from a Stellar key (a Stellar secret key or recovery phrase) whose public Stellar profile this iPhone can't reach: the deletion deletes everything kept on this iPhone for the account, then signs out",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se elimina todo lo que hay en este iPhone y se cierra tu sesión. Esto no se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ce qui se trouve sur cet iPhone est supprimé, et vous êtes déconnecté. Cette action est irréversible."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone에 있는 모든 것을 삭제하고 로그아웃해요. 이 작업은 되돌릴 수 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 iPhone 上的所有内容都会被删除，并且你将退出登录。此操作无法撤销。"
           }
         }
       }
@@ -1867,6 +1983,35 @@
         }
       }
     },
+    "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them." : {
+      "comment" : "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the transactions it made and the coins it launched are on the Stellar network, which nothing can change, so they stay after the account is deleted; and the image chosen for each coin it launched stays online, because the coin links to it. Stellar is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las transacciones que hiciste y las monedas que lanzaste permanecen en la red Stellar (nada puede eliminarlas), y las imágenes que publicaste para esas monedas siguen en línea porque las monedas apuntan a ellas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les transactions que vous avez effectuées et les jetons que vous avez lancés restent sur le réseau Stellar — rien ne peut les supprimer — et les images que vous avez publiées pour ces jetons restent en ligne, car ces jetons y renvoient."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내가 한 거래와 런칭한 코인은 Stellar 네트워크에 남으며, 무엇으로도 삭제할 수 없어요. 그 코인용으로 게시한 이미지도 해당 코인이 가리키고 있으므로 온라인에 남아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你进行的交易和你发射的代币会保留在 Stellar 网络上，任何方式都无法移除；你为这些代币发布的图片也会保持在线，因为这些代币指向它们。"
+          }
+        }
+      }
+    },
     "Transfers" : {
       "comment" : "[tight] A filter of Recent Activity on Stellar, in Profile: moves between the wallet (Spot) and Earn, as Home's Transfer makes them",
       "localizations" : {
@@ -2338,31 +2483,31 @@
         }
       }
     },
-    "Your public Stellar profile couldn't be removed from this iPhone. Contact support at %@ to have it removed." : {
-      "comment" : "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. Stellar is never translated",
+    "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone." : {
+      "comment" : "Delete Account, under the delete button, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the deletion first deletes the account's public profile on DyorHQ's Stellar service (its @handle and photo), then everything kept on this iPhone for the account, then signs out. Stellar is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo eliminar tu perfil público de Stellar desde este iPhone. Contacta con el soporte en %@ para que lo eliminen."
+            "value" : "Primero se elimina tu perfil público de Stellar, luego todo lo que hay en este iPhone, y se cierra tu sesión. Esto no se puede deshacer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre profil Stellar public n'a pas pu être supprimé depuis cet iPhone. Contactez l'assistance à l'adresse %@ pour le faire supprimer."
+            "value" : "Votre profil Stellar public est supprimé en premier, puis tout ce qui se trouve sur cet iPhone, et vous êtes déconnecté. Cette action est irréversible."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 iPhone에서 공개 Stellar 프로필을 삭제하지 못했어요. 삭제하려면 지원팀(%@)에 문의하세요."
+            "value" : "공개 Stellar 프로필을 먼저 삭제한 다음 이 iPhone에 있는 모든 것을 삭제하고 로그아웃해요. 이 작업은 되돌릴 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法从此 iPhone 删除你的公开 Stellar 个人资料。请联系支持团队 %@ 将其删除。"
+            "value" : "系统会先删除你的公开 Stellar 个人资料，再删除此 iPhone 上的所有内容，然后让你退出登录。此操作无法撤销。"
           }
         }
       }
@@ -2396,6 +2541,35 @@
         }
       }
     },
+    "Your saved session, and the balances, settings and caches kept on this iPhone" : {
+      "comment" : "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the sign-in this iPhone saved for the account, and what it kept for it (saved balances, settings, caches)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sesión guardada, y los saldos, ajustes y datos en caché guardados en este iPhone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre session enregistrée, ainsi que les soldes, réglages et caches conservés sur cet iPhone"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장된 세션, 그리고 이 iPhone에 보관된 잔액, 설정, 캐시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你保存的会话，以及此 iPhone 上保存的余额、设置和缓存"
+          }
+        }
+      }
+    },
     "Your short Stellar address will show in its place, and you can't set a handle again for a day." : {
       "comment" : "Edit Profile on Stellar, in the confirmation before the account's public @handle is cleared: its shortened Stellar address (GABC…WXYZ) shows wherever the handle did, and no new handle can be set for 24 hours. Stellar is never translated",
       "localizations" : {
@@ -2421,6 +2595,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "届时会改为显示你的 Stellar 短地址，并且一天内无法再次设置用户名。"
+          }
+        }
+      }
+    },
+    "Your sign-in on this iPhone: you're signed out" : {
+      "comment" : "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): the deletion ends by signing the account out on this iPhone",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu inicio de sesión en este iPhone: se cierra tu sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion sur cet iPhone : vous êtes déconnecté"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 iPhone의 로그인: 로그아웃돼요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在此 iPhone 上的登录：你将退出登录"
           }
         }
       }
