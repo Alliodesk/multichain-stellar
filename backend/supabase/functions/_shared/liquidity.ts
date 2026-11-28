@@ -130,7 +130,7 @@ export function checkAddFits(tokenAmount: bigint, quoteAmount: bigint, r: Reserv
 }
 
 /** A removal of exactly `lp` with these minimums, against the account's LP (`held`) and the pool now: what it would pay
- *  and its share of the position in basis points (display). 422 nothing_to_remove without LP; 409 position_changed
+ *  and its share of the position in basis points, to the nearest (display). 422 nothing_to_remove without LP; 409 position_changed
  *  when the account holds less LP than the phone read; 422 amount_too_small when a side would pay nothing; 409
  *  pool_moved (action remove) when the pool now pays less than a minimum. */
 export function checkRemoval(lp: bigint, held: bigint, minToken: bigint, minQuote: bigint, r: Reserves): { est: { token: bigint; quote: bigint }; bps: number } {
@@ -146,7 +146,9 @@ export function checkRemoval(lp: bigint, held: bigint, minToken: bigint, minQuot
   if (minToken > est.token || minQuote > est.quote) {
     throw new ApiError(409, "pool_moved", POOL_MOVED_REMOVE, { action: "remove" });
   }
-  const bps = lp === held ? 10_000 : Math.max(1, Number((lp * ALL) / held));
+  // The share removed, as the user picked it: to the nearest basis point (half of an odd balance is still 50%), at
+  // least 1, and 100% only for the whole balance.
+  const bps = lp === held ? 10_000 : Math.min(9_999, Math.max(1, Number((lp * ALL * 2n + held) / (2n * held))));
   return { est, bps };
 }
 

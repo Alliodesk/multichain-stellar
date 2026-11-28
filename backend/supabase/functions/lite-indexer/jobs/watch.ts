@@ -546,9 +546,16 @@ export interface WatchReport {
  *  that have caught up. A group that can't be read doesn't stop the others; when none of those tried can be, the run
  *  fails with the last error. */
 export async function watchContracts(): Promise<WatchReport | { skipped: string }> {
-  if (!env.network.contracts.launchpad) return { skipped: "no launchpad on this network" };
+  // Without a v1 launchpad (testnet-qa, mainnet) there is no v1 launch to take up, but v2's graduated Soroswap pairs are
+  // watched here all the same (v2_events.ts hands each one over at graduation): their trades, syncs and launch liquidity
+  // (docs/DESIGN-launch-liquidity.md §4.6). With none of them yet, there is nothing to read.
+  const v1 = env.network.contracts.launchpad !== null;
+  if (!v1) {
+    const [{ watched }] = await sql()`select exists (select 1 from lite.watch_contracts where role = 'pair') as watched`;
+    if (watched !== true) return { skipped: "no v1 launchpad and no pair watched on this network" };
+  }
   const deadline = Date.now() + RUN_MS;
-  const takenUp = await takeUp();
+  const takenUp = v1 ? await takeUp() : 0;
   await group();
   const health = await rpcServer().getHealth();
   const all = await groups();

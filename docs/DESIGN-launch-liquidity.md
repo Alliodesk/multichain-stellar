@@ -240,8 +240,8 @@ Soroswap keeps no per-LP fee record, so the indexer keeps each position's cost b
   (`contracts/lp-locker/src/harvest.rs`; `harvestRound` in `_shared/launchpad_v2.ts`), moved into one helper both use.
 - **Compared with holding:** the position's value now (both sides at the pool price, in the quote) against
   `deposited_token · price + deposited_quote`, fees included. Shown only when `basis_known`.
-- **Mainnet:** `watchContracts` returns `skipped` on a network without a v1 launchpad (`jobs/watch.ts`), and mainnet
-  has none, so pair events wouldn't be read there. Lifting that is a mainnet gate for this feature.
+- **Networks without a v1 launchpad** (testnet-qa, mainnet): v2 hands each graduated Soroswap pair to `jobs/watch.ts`,
+  which reads the watched pairs there too and skips only the v1 take-up (nothing to read until a pair is handed over).
 
 ### 4.7 Fees, limits and plumbing
 
@@ -347,6 +347,10 @@ What the design holds to, and where:
   the user and the pair; LP is minted only to the user (§4.5).
 - **The pool is the real one.** Both verifiers derive the pair from the pinned factory and the two tokens; the
   server's word for it is checked, never trusted (§4.1).
+- **The pool is the launch's own.** Which pinned quote the step names is the server's word, so before signing a
+  liquidity step the phone reads the launch's own quote from launchpad v2's record on the pinned RPC
+  (`LaunchRecordV2`, `PlanRunner`) and refuses any other ("the pool isn't the launch's own"). With the factory's pair
+  for the token and that quote, the step can only go into the pool the launch graduated into.
 - **Only launch pools.** One side must be a launch-token-v2 contract (by its runtime WASM hash), the other a pinned
   quote.
 - **The phone signs nothing it didn't review.** An add's authorization holds exactly the two reviewed transfers into
@@ -359,12 +363,7 @@ What the design holds to, and where:
 - **The locked liquidity stays whole.** §3's argument and test.
 - **Spend caps** on the phone cover both sides of an add and the LP of a removal (§4.7).
 
-**Mainnet gates:** the `lpAdd` and `lpRemove` ceilings measured on mainnet; `soroswapFactory` in the mainnet pins;
-pair events read without a v1 launchpad (§4.6); §3's test passing; and **the add's pool tied to the launch on chain**.
-Today the phone checks that the pair is the factory's for the launch token and *a* pinned quote, with the quote from
-the server's launch data. A server could name another pinned quote, whose pair anyone can create and price, so before
-signing an add the phone must read the launch's own quote (or its graduated pair) from launchpad v2 on the pinned RPC
-and refuse any other.
+**Mainnet gates:** the `lpAdd` and `lpRemove` ceilings measured on mainnet, and `soroswapFactory` in the mainnet pins.
 
 ## 7. Verification
 

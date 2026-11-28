@@ -21,9 +21,15 @@ public protocol LaunchTokenInspecting: Sendable {
     /// The WASM hash (hex) the chain says each contract among `contracts` outside the pins runs. A contract that runs
     /// none (a Stellar Asset Contract, a missing one) is left out.
     func wasmHashes(among contracts: [String], pinned: PinnedContracts) async throws -> [String: String]
+    /// The quote asset (its contract) a pinned launchpad v2's record of `token` names, read on chain
+    /// (`LaunchRecordV2`); nil when no pinned launchpad v2 records it.
+    func launchQuote(of token: String, pinned: PinnedContracts) async throws -> String?
 }
 
 extension LaunchTokenInspecting {
+    /// An inspector that reads no launch record knows no launch's quote: a liquidity step is refused.
+    public func launchQuote(of token: String, pinned: PinnedContracts) async throws -> String? { nil }
+
     /// An inspector that knows only v1's launch tokens answers each with the pinned launch-token hash.
     public func wasmHashes(among contracts: [String], pinned: PinnedContracts) async throws -> [String: String] {
         let tokens = try await launchTokens(among: contracts, pinned: pinned)
@@ -700,6 +706,13 @@ public struct PlanRunner: Sendable {
             let runtime = Self.runtimeContracts(try await inspector.wasmHashes(among: candidates, pinned: pinned), pinned: pinned)
             verifier.verifiedLaunchTokens = runtime.launchTokens
             verifier.runtimeContracts = runtime.v2
+            // Launch liquidity goes only into the launch's own pool: the verifier holds the pair to the factory's for the
+            // token and the intent's quote, and the launch's quote is read here from launchpad v2 on the pinned RPC,
+            // never the server's word (docs/DESIGN-launch-liquidity.md §6).
+            if let liquidity = intent.liquidity,
+               try await inspector.launchQuote(of: liquidity.token, pinned: pinned) != liquidity.quote {
+                throw Failure.refused(step: step.label, reason: "the pool isn't the launch's own")
+            }
             // A trustline only for an asset the user's own form needs (a send's: none).
             verifier.enables = bindings.enables
             let outflow: [String: Int64]
@@ -892,6 +905,16 @@ public struct ContractInspector: Sendable {
     public func wasmHash(of contract: String, pinned: PinnedContracts) async throws -> String? {
         guard let bytes = try await entry(Self.instanceKey(contract)) else { return nil }
         return try RuntimeProvenance.wasmHash(ofInstance: bytes, contract: contract, pinned: pinned)
+    }
+
+    /// The quote launchpad v2's record of `token` names (`LaunchRecordV2`), from the first pinned launchpad v2 that
+    /// records it on this RPC; nil when none does.
+    public func launchQuote(of token: String, pinned: PinnedContracts) async throws -> String? {
+        for launchpad in pinned.contracts("launchpadV2") {
+            guard let bytes = try await entry(LaunchRecordV2.key(launchpad: launchpad, token: token)) else { continue }
+            if let quote = try LaunchRecordV2.quote(ofEntry: bytes, launchpad: launchpad, token: token) { return quote }
+        }
+        return nil
     }
 
     /// The XLM `account` holds and what Stellar keeps in it, from the account's own ledger entry on this RPC (never the

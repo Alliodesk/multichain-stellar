@@ -72,6 +72,7 @@ export const JOURNEYS = [
   "lockedDelay",
   "aquarius",
   "governance",
+  "liquidity",
 ] as const;
 export type Journey = typeof JOURNEYS[number];
 
@@ -468,7 +469,13 @@ function contractsIn(tx: Transaction): Set<string> {
  *  setup with `setup`); verify it against the pinned allowlist and v2's pins, a contract made at runtime counting only
  *  by its WASM hash (PlanRunner); sign, submit, and wait for it to settle. `extra` adds contracts the deployment owns
  *  that the app never pins (testnet-qa's QA asset). */
-async function runPlan(r: Run, p: Actor & { token: string }, plan: any, extra: string[] = [], opts: { setup?: boolean } = {}): Promise<{ status: any; step: any }[]> {
+async function runPlan(
+  r: Run,
+  p: Actor & { token: string },
+  plan: any,
+  extra: string[] = [],
+  opts: { setup?: boolean; failing?: boolean } = {},
+): Promise<{ status: any; step: any }[]> {
   return await serial(p.address, async () => {
     const outs: { status: any; step: any }[] = [];
     for (let i = 0; i < plan.steps.length; i++) {
@@ -481,7 +488,10 @@ async function runPlan(r: Run, p: Actor & { token: string }, plan: any, extra: s
       if (tx.source !== (activation ? r.config.sponsor : p.address)) throw new Error(`${step.label}: the transaction's source is ${tx.source}`);
       const allowed = new Set<string>([...Object.values(r.config.allowlist as Record<string, string[]>).flat(), ...extra]);
       const runtime: Record<string, string> = {};
-      for (const c of contractsIn(tx)) {
+      // A launch-liquidity step calls Soroswap's router only: its coin, an argument, is read on chain as the phone's
+      // PlanRunner (launchTokenCandidates) and plans.ts launchTokensIn read it.
+      const liquidityToken = step.intent?.liquidity?.token as string | undefined;
+      for (const c of [...contractsIn(tx), ...(liquidityToken ? [liquidityToken] : [])]) {
         if (allowed.has(c)) continue;
         const h = await r.chain.contractWasmHash(c);
         if (h) runtime[c] = h;
@@ -501,7 +511,16 @@ async function runPlan(r: Run, p: Actor & { token: string }, plan: any, extra: s
         await sleep(1_500);
         status = await api(r, p.token, "GET", `/tx/${sent.hash}`);
       }
-      if (status.status !== "success") throw new Error(`step ${step.id} (${step.label}) ${status.status} ${status.error ?? ""}`);
+      if (status.status !== "success") {
+        // A step the run means to fail on chain (`failing`): its outcome is the caller's to check.
+        if (opts.failing && status.status === "failed") {
+          if (payer === "user") r.fees.phone += BigInt(status.feeCharged ?? "0");
+          say(`    ✓ ${p.label}: ${step.label} failed on chain as meant (${status.error ?? "no code"}) ${sent.hash}`);
+          outs.push({ status, step });
+          return outs;
+        }
+        throw new Error(`step ${step.id} (${step.label}) ${status.status} ${status.error ?? ""}`);
+      }
       if (status.feePayer !== payer) throw new Error(`${step.label}: settled as paid by ${status.feePayer}`);
       if (payer === "user") r.fees.phone += BigInt(status.feeCharged ?? "0");
       say(`    ✓ ${p.label}: ${step.label} ${sent.hash}`);
@@ -1365,6 +1384,193 @@ async function journeyGovernance(r: Run): Promise<string> {
     "guardian: replaced by the admin after its timelock, handed off and back";
 }
 
+
+// ------------------------------------------------------------------------------------------------ launch liquidity
+
+/** A launch pool's reserves and LP supply, as GET /v1/launches/:token/liquidity or a position's `reserves` answers them. */
+interface PoolNow {
+  token: bigint;
+  quote: bigint;
+  total: bigint;
+}
+
+/** The phone's maths (DyorLite LiquidityMath), written again here so the run holds the server to the phone's figures:
+ *  an add of `tokenAmount` takes the router's quote for it; a removal of `lp` pays floor(lp · r / T) of each side. */
+const lpMath = {
+  quoteFor: (tokenAmount: bigint, r: PoolNow) => (r.token === 0n ? 0n : (tokenAmount * r.quote) / r.token),
+  removal: (lp: bigint, r: PoolNow) => ({ token: (lp * r.token) / r.total, quote: (lp * r.quote) / r.total }),
+  lessSlippage: (amount: bigint, bps: bigint) => (amount * (BPS - bps)) / BPS,
+};
+
+/** The pool as the launch page reads it: open, its pair, and its reserves. */
+async function poolNow(r: Run, p: Phone, token: string, pair: string): Promise<{ pool: any; r: PoolNow }> {
+  const v = await api(r, p.token, "GET", `/launches/${token}/liquidity`);
+  if (v.open !== true || v.pair !== pair || v.quote !== "XLM" || !v.pool) throw new Error(`the launch's pool: ${JSON.stringify(v)}`);
+  return { pool: v.pool, r: { token: BigInt(v.pool.tokenReserve), quote: BigInt(v.pool.quoteReserve), total: BigInt(v.pool.totalLp) } };
+}
+
+/** `p`'s position in `token`'s pool as the owner reads it (live), or null. */
+async function positionOf(r: Run, p: Phone, token: string): Promise<any | null> {
+  const v = await api(r, p.token, "GET", `/liquidity/positions?token=${token}`);
+  return (v.positions as any[]).find((x) => x.token === token) ?? null;
+}
+
+/** The declared resource fee of a built step's transaction (what the fee classes are measured by). */
+function resourceFeeOf(r: Run, step: any): bigint {
+  const tx = TransactionBuilder.fromXDR(step.xdr, r.config.passphrase) as Transaction;
+  const data = tx.toEnvelope().v1().tx().ext().sorobanData();
+  return BigInt(data.resourceFee().toString());
+}
+
+/** docs/DESIGN-launch-liquidity.md §7: an XLM launch graduated on Soroswap; account B adds liquidity priced as the phone
+ *  prices it (a fresh read, the exact amounts sent); the pool moved before the build (409, nothing built) and after it
+ *  (the add fails on chain, only the fee paid); account C trades so the pool earns; B's position, holdings (both views)
+ *  and activity; a removal refused for LP it doesn't hold and for minimums the pool doesn't pay; B removes 50%, then the
+ *  rest. Each add's and removal's fee is told, for the lpAdd and lpRemove fee classes. */
+async function journeyLiquidity(r: Run): Promise<string> {
+  const creator = await phone(r, "liquidity creator");
+  const trader = await phone(r, "liquidity trader");
+  const lp = await phone(r, "liquidity provider");
+  const q = quoteOf(r, "XLM");
+  const venue = q.venueLocked ? q.defaultVenue : r.ids.venues.soroswap;
+  if (venue !== r.ids.venues.soroswap) throw new Error(`the XLM quote graduates on venue ${venue}, not Soroswap`);
+  const l = await launchedAndCompleted(r, {
+    journey: "liquidity",
+    quote: "XLM",
+    venue,
+    sharing: true,
+    creatorBuy: CREATOR_BUY,
+    buyBudget: CURVE_BUDGET,
+  }, creator, trader);
+  const g = await graduated(r, l, trader);
+  const xlm = r.ids.xlm;
+  const fees: { kind: string; feeCharged: bigint; resourceFee: bigint; hash: string; outcome: string }[] = [];
+  const told = (kind: string, out: { status: any; step: any }, outcome = "success") =>
+    fees.push({ kind, feeCharged: BigInt(out.status.feeCharged ?? "0"), resourceFee: resourceFeeOf(r, out.step), hash: out.status.hash, outcome });
+
+  // Open once graduated on Soroswap: the launch's actions, and the pool's own read.
+  await stateWhen(r, l.token, lp, "liquidity open after graduation", (s) => s.status.actions.addLiquidity === true);
+  const first = await poolNow(r, lp, l.token, g.pool);
+  if (BigInt(first.pool.lockedLp) <= 0n || first.pool.usersLp !== "0" || first.pool.feeBps !== 30) {
+    throw new Error(`a fresh pool: locked ${first.pool.lockedLp}, users ${first.pool.usersLp}, fee ${first.pool.feeBps}`);
+  }
+
+  // B buys the coin on the pool (as Swap would), then adds half of it, priced from a read made now.
+  const coins = await swapped(r, lp, 400n * ONE, [xlm, l.token]);
+  const add = async (tokenAmount: bigint) => {
+    const now = await poolNow(r, lp, l.token, g.pool);
+    return { token: l.token, tokenAmount: tokenAmount.toString(), quoteAmount: lpMath.quoteFor(tokenAmount, now.r).toString() };
+  };
+  const priced = await add(coins / 2n);
+  const plan = await api(r, lp.token, "POST", "/liquidity/add", priced);
+  const step0 = plan.steps[0];
+  if (step0.stepKind !== "lp_add" || step0.intent?.liquidity?.tokenAmount !== priced.tokenAmount || step0.intent?.liquidity?.quoteAmount !== priced.quoteAmount) {
+    throw new Error(`the add's plan: ${step0.stepKind} ${JSON.stringify(step0.intent?.liquidity)}, priced ${JSON.stringify(priced)}`);
+  }
+  const [added] = await runPlan(r, lp, plan);
+  told("lp_add", added);
+  const [a, b, minted] = (added.status.returnValue as string[]).map(BigInt);
+  if (a !== BigInt(priced.tokenAmount) || b !== BigInt(priced.quoteAmount) || minted <= 0n) {
+    throw new Error(`the add took ${a} and ${b} for ${minted} LP, priced ${priced.tokenAmount} and ${priced.quoteAmount}`);
+  }
+  const indexed = await until("B's position, indexed", WAIT.indexer, async () => {
+    const p = await positionOf(r, lp, l.token);
+    return p && !p.pending && p.basisKnown ? p : null;
+  });
+  if (BigInt(indexed.lp) !== minted || !indexed.reserves || BigInt(indexed.shareBps) <= 0n && minted * 10_000n >= BigInt(indexed.reserves.totalLp)) {
+    throw new Error(`B's position: ${JSON.stringify(indexed)}, minted ${minted}`);
+  }
+
+  // The pool moved before the build: the phone's two amounts no longer fit, and nothing is built.
+  const stale = await add(coins / 8n);
+  await swapped(r, trader, 50n * ONE, [xlm, l.token]);
+  const moved = refused(await call(r, lp.token, "POST", "/liquidity/add", stale), 409, "pool_moved", "an add priced before a trade");
+  if (moved.detail?.action !== "add") throw new Error(`pool_moved's detail: ${JSON.stringify(moved.detail)}`);
+
+  // The pool moved after the build: the step fails on chain, no token moves, only the network fee is paid.
+  const late = await api(r, lp.token, "POST", "/liquidity/add", await add(coins / 8n));
+  const [coinBefore, xlmBefore] = [await balance(r, l.token, lp.address), await balance(r, xlm, lp.address)];
+  await swapped(r, trader, 50n * ONE, [xlm, l.token]);
+  const [trapped] = await runPlan(r, lp, late, [], { failing: true });
+  if (trapped.status.status !== "failed") throw new Error(`an add built before a trade: ${trapped.status.status}, not failed`);
+  told("lp_add", trapped, `failed (${trapped.status.error ?? "no code"})`);
+  const [coinAfter, xlmAfter] = [await balance(r, l.token, lp.address), await balance(r, xlm, lp.address)];
+  if (coinAfter !== coinBefore || xlmBefore - xlmAfter !== BigInt(trapped.status.feeCharged)) {
+    throw new Error(`the failed add moved ${coinBefore - coinAfter} of the coin and ${xlmBefore - xlmAfter} stroops (fee ${trapped.status.feeCharged})`);
+  }
+
+  // C trades back and forth: the pool earns its 0.3%, and B's share of it shows as fees earned.
+  for (let i = 0; i < 3; i++) await roundTrip(r, trader, xlm, l.token, 300n * ONE);
+  const earning = await until("B's fees earned", WAIT.indexer, async () => {
+    const p = await positionOf(r, lp, l.token);
+    return p && p.feesEarned && (BigInt(p.feesEarned.token) > 0n || BigInt(p.feesEarned.quote) > 0n) ? p : null;
+  });
+
+  // Holdings: the position in Earn, valued, in its total; the public view without the cost basis.
+  const own = await api(r, lp.token, "GET", "/holdings");
+  const row = (own.liquidity as any[] | undefined)?.find((x) => x.token === l.token);
+  if (!row || row.lp !== earning.lp || own.parts.earn !== "ok") throw new Error(`B's holdings: ${JSON.stringify(own.liquidity)}, earn ${own.parts.earn}`);
+  if (row.valueUsd !== null && !(own.totals.earn >= row.valueUsd)) throw new Error(`Earn's total ${own.totals.earn} leaves out the position's ${row.valueUsd}`);
+  const pub = await api(r, null, "GET", `/holdings?address=${lp.address}`);
+  const pubRow = (pub.liquidity as any[] | undefined)?.find((x) => x.token === l.token);
+  if (!pubRow || pubRow.feesEarned !== null || pubRow.vsHoldQuote !== null || pubRow.lp !== earning.lp) {
+    throw new Error(`B's public holdings: ${JSON.stringify(pubRow)}`);
+  }
+
+  // Removals, priced as the phone prices them: from the position and its pool read now.
+  const remove = async (share: bigint) => {
+    const p = await positionOf(r, lp, l.token);
+    if (!p?.reserves) throw new Error(`B's position before a removal: ${JSON.stringify(p)}`);
+    const held = BigInt(p.lp);
+    const pool: PoolNow = { token: BigInt(p.reserves.token), quote: BigInt(p.reserves.quote), total: BigInt(p.reserves.totalLp) };
+    const out = share === BPS ? held : (held * share) / BPS;
+    const est = lpMath.removal(out, pool);
+    return { held, est, body: { token: l.token, lp: out.toString(), minToken: lpMath.lessSlippage(est.token, 100n).toString(), minQuote: lpMath.lessSlippage(est.quote, 100n).toString() } };
+  };
+  const half = await remove(5_000n);
+  refused(await call(r, lp.token, "POST", "/liquidity/remove", { ...half.body, lp: (half.held + 1n).toString() }), 409, "position_changed", "a removal of more LP than held");
+  const past = refused(await call(r, lp.token, "POST", "/liquidity/remove", { ...half.body, minToken: (half.est.token + 1n).toString() }), 409, "pool_moved", "a removal below its minimums");
+  if (past.detail?.action !== "remove") throw new Error(`pool_moved's detail: ${JSON.stringify(past.detail)}`);
+  const halfPlan = await api(r, lp.token, "POST", "/liquidity/remove", half.body);
+  if (halfPlan.steps[0].intent?.display?.bps !== 5_000) throw new Error(`the removal's share: ${halfPlan.steps[0].intent?.display?.bps}`);
+  const [halfOut] = await runPlan(r, lp, halfPlan);
+  told("lp_remove", halfOut);
+  const [gotToken, gotQuote] = (halfOut.status.returnValue as string[]).map(BigInt);
+  if (gotToken < BigInt(half.body.minToken) || gotQuote < BigInt(half.body.minQuote)) throw new Error(`the removal paid ${gotToken} and ${gotQuote}, below its minimums`);
+
+  const rest = await remove(BPS);
+  const [restOut] = await runPlan(r, lp, await api(r, lp.token, "POST", "/liquidity/remove", rest.body));
+  told("lp_remove", restOut);
+  if ((await positionOf(r, lp, l.token)) !== null) throw new Error("B still holds liquidity after removing all of it");
+  await until("B's holdings without the position", WAIT.indexer, async () => {
+    const h = await api(r, lp.token, "GET", "/holdings");
+    return (h.liquidity as any[] | undefined)?.some((x) => x.token === l.token) ? null : true;
+  });
+
+  // Activity: the add and both removals, under Earn (the failed add too, as failed).
+  const items = (await api(r, lp.token, "GET", "/activity?limit=50")).items as any[];
+  const adds = items.filter((x) => x.kind === "lp_add");
+  const removes = items.filter((x) => x.kind === "lp_remove");
+  if (adds.length < 1 || removes.length !== 2 || [...adds, ...removes].some((x) => x.section !== "earn")) {
+    throw new Error(`B's activity: ${adds.length} adds, ${removes.length} removals, sections ${[...adds, ...removes].map((x) => x.section)}`);
+  }
+
+  const row2 = (f: typeof fees[number]) => `${f.kind} ${f.outcome}: fee ${f.feeCharged}, resource ${f.resourceFee} (${short(f.hash)})`;
+  for (const f of fees) say(`    fee · ${row2(f)}`);
+  say(`    fee cases (backend/scripts/fee-simulations.testnet.json): ${JSON.stringify(fees.filter((f) => f.outcome === "success").map((f) => ({
+    class: f.kind === "lp_add" ? "lpAdd" : "lpRemove",
+    kind: f.kind,
+    label: `${f.kind === "lp_add" ? "Add" : "Removal"} of launch liquidity on testnet-qa (lite_e2e_v2 liquidity)`,
+    resourceFee: f.resourceFee.toString(),
+    hash: f.hash,
+    stack: "testnet-qa",
+  })))}`);
+  return `${l.symbol}: graduated by the ${g.who}; B added ${units(a)} ${l.symbol} and ${units(b)} XLM for ${minted} LP, indexed; a stale add refused ` +
+    `(pool_moved), a late one failed on chain with only its fee paid; C's trades earned B ${earning.feesEarned.token} ${l.symbol} and ` +
+    `${earning.feesEarned.quote} stroops of XLM; holdings (both views) and activity show it; removals refused for LP not held and ` +
+    `unpaid minimums; 50% then the rest removed. Fees: ${fees.map(row2).join("; ")}`;
+}
+
 // ------------------------------------------------------------------------------------------------ the run
 
 const RUNNERS: Record<Journey, (r: Run) => Promise<string>> = {
@@ -1377,6 +1583,7 @@ const RUNNERS: Record<Journey, (r: Run) => Promise<string>> = {
   lockedDelay: journeyLockedDelay,
   aquarius: journeyAquarius,
   governance: journeyGovernance,
+  liquidity: journeyLiquidity,
 };
 
 /** The contracts and venue ids of the run, from the deployment file and /v1/economics, each held to the other. */
