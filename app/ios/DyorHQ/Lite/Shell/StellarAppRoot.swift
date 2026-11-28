@@ -57,11 +57,15 @@ struct StellarAppRoot: View {
                 // A passkey account just deleted: what's left to do about the passkey, then onboarding (RootView's rule).
                 // The deletion screens keep the system's grouped background: they draw their List inside a
                 // NavigationStack of their own, through which the canvas never shows (hiding the List's background
-                // would only leave its rows on a plain white or black page).
+                // would only leave its rows on a plain white or black page). What else the deletion left (a public
+                // Stellar profile that couldn't be deleted) shows on it, and closes with it.
                 if let done = session.passkeyDeletion {
-                    AccountDeletedView(done: done) { session.passkeyDeletion = nil }
-                        .transition(.opacity)
-                        .zIndex(Self.screenLayer)
+                    AccountDeletedView(done: done, notice: session.deletionNotice) {
+                        session.passkeyDeletion = nil
+                        session.deletionNotice = nil
+                    }
+                    .transition(.opacity)
+                    .zIndex(Self.screenLayer)
                 }
             case .deletionNotice:
                 if let notice = session.deletionNotice {
@@ -370,6 +374,13 @@ enum StellarLiveSession {
     /// Keeps `session` for `owner`, signed out with `signOut` (`LiteSession.signOut()` in the app, a test's own in tests).
     static func hold(_ session: AnyObject, owner: Address, signOut: @escaping () async -> Void) {
         held = (owner, session, signOut)
+    }
+
+    /// The Stellar session kept for `owner`, as the app made it, for account deletion
+    /// (`AccountDeletion.deleteStellarProfile`); nil for another account's, a test's stand-in, or none.
+    static func session(owner: Address) -> LiteSession? {
+        guard let held, held.owner == owner else { return nil }
+        return held.session as? LiteSession
     }
 
     /// Whether `session` is the one kept: false once the app's sign-out has taken it (`signOut(owner:)`).

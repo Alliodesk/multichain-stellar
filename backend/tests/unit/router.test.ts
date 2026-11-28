@@ -78,6 +78,17 @@ const ROUTES: [string, string, boolean][] = [
   ["GET /v1/holdings", "/v1/holdings", false],
   ["GET /v1/portfolio", "/v1/portfolio", false],
   ["GET /v1/activity", "/v1/activity", false],
+  // Public profiles (§6.19): the session's own, everyone's by address (a viewer route), a handle's availability
+  // (public), reports and blocks.
+  ["GET /v1/profile", "/v1/profile", false],
+  ["POST /v1/profile", "/v1/profile", false],
+  ["DELETE /v1/profile", "/v1/profile", false],
+  ["GET /v1/profiles", "/v1/profiles", false],
+  ["GET /v1/handle/:handle/available", "/v1/handle/alice/available", true],
+  ["POST /v1/reports", "/v1/reports", false],
+  ["GET /v1/blocks", "/v1/blocks", false],
+  ["POST /v1/blocks", "/v1/blocks", false],
+  ["DELETE /v1/blocks/:address", "/v1/blocks/GABC", false],
 ];
 
 /** Viewer routes whose handlers serve the public view (§6.0) of the account ?address= names: 400 address_required
@@ -89,12 +100,14 @@ const HARNESS_PUBLIC_VIEWS = PUBLIC_VIEWS.filter((spec) => spec !== "GET /v1/ear
 
 /** Viewer routes whose handlers serve the public view (§6.0) and need no ?address=: what each answers with neither a
  *  token nor ?address= (the route harness has no launch at TOKEN; the asset search with no q lists the registry; a v2
- *  launch's state is read live from launchpad-v2, which the harness can't reach: 500). */
+ *  launch's state is read live from launchpad-v2, which the harness can't reach: 500; public profiles need
+ *  ?addresses=, so without it 400 bad_arg). */
 const PUBLIC_BOARDS: Record<string, number> = {
   "GET /v1/assets": 200,
   "GET /v1/launches": 200,
   "GET /v1/launches/:token": 404,
   "GET /v1/launches/:token/state": 500,
+  "GET /v1/profiles": 400,
 };
 
 /** Registered in their final place, answering 501 until written. */
@@ -149,7 +162,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     }
   });
 
-  Deno.test("public: sign-in, config, fees, market data, economics, Earn's markets and history; nothing else", () => {
+  Deno.test("public: sign-in, config, fees, market data, economics, Earn's markets and history, a handle's availability; nothing else", () => {
     const open = [
       "POST /v1/auth/verify",
       "POST /v1/auth/refresh",
@@ -163,17 +176,30 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       "GET /v1/economics",
       "GET /v1/earn/markets",
       "GET /v1/earn/history",
+      "GET /v1/handle/:handle/available",
     ];
     for (const r of open) assert(isPublic(r) && !isViewer(r), r);
     const closed = ["GET /v1/assets", "GET /v1/holdings", "GET /v1/portfolio", "GET /v1/feesx", "GET /v1/marketsx", "GET /v1/configs", "GET /v1/account"];
     const v2 = ["GET /v1/launches/:token/state", "POST /v1/launches/preview"];
-    for (const r of [...closed, ...v2, "GET /v1/economicsx", "GET /v1/earn/positions", "POST /v1/earn/build", "GET /v1/earn/historyx", "GET /v1/earn/markets/x"]) {
+    const profiles = [
+      "GET /v1/profile",
+      "POST /v1/profile",
+      "DELETE /v1/profile",
+      "GET /v1/profiles",
+      "GET /v1/handle/:handle",
+      "GET /v1/handle/:handle/availablex",
+      "POST /v1/reports",
+      "GET /v1/blocks",
+      "POST /v1/blocks",
+      "DELETE /v1/blocks/:address",
+    ];
+    for (const r of [...closed, ...v2, ...profiles, "GET /v1/economicsx", "GET /v1/earn/positions", "POST /v1/earn/build", "GET /v1/earn/historyx", "GET /v1/earn/markets/x"]) {
       assert(!isPublic(r), r);
     }
     for (const [spec, , open] of ROUTES) if (open) assert(isPublic(spec), spec);
   });
 
-  Deno.test("viewer: the on-chain reads, GET only; history, writes and quotes stay session routes", () => {
+  Deno.test("viewer: the on-chain reads and public profiles by address, GET only; history, writes, quotes, the own profile, reports and blocks stay session routes", () => {
     const viewers = [
       "GET /v1/account",
       "GET /v1/holdings",
@@ -182,6 +208,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       "GET /v1/launches/:token",
       "GET /v1/assets",
       "GET /v1/launches/:token/state",
+      "GET /v1/profiles",
     ];
     for (const r of viewers) assert(isViewer(r) && !isPublic(r), r);
     const sessions = [
@@ -197,6 +224,15 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       "GET /v1/account/x",
       "GET /v1/launches/:token/x",
       "POST /v1/launches/preview",
+      "GET /v1/profile",
+      "POST /v1/profile",
+      "DELETE /v1/profile",
+      "POST /v1/profiles",
+      "GET /v1/profiles/x",
+      "POST /v1/reports",
+      "GET /v1/blocks",
+      "POST /v1/blocks",
+      "DELETE /v1/blocks/:address",
     ];
     for (const r of sessions) assert(!isViewer(r) && !isPublic(r), r);
   });
@@ -352,7 +388,7 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals([over.status, (await over.json()).error.code], [429, "rate_limited"]);
   });
 
-  Deno.test("every route counts in a rate class; every route whose method isn't GET has classes of its own, the local stack's upload stand-in alone excepted, and no GET has; the routes that cost RPC work or money are refused when the counter can't answer, and a launch's live state and five other reads that may reach the chain count their own ceilings in their handlers", () => {
+  Deno.test("every route counts in a rate class; every route whose method isn't GET has classes of its own, the local stack's upload stand-in alone excepted, and no GET has; the routes that cost RPC work or money, profile writes and reports are refused when the counter can't answer, blocks aren't, and a launch's live state, five other reads that may reach the chain and the public profile reads count their own classes in their handlers", () => {
     for (const spec of router.specs) {
       for (const signedIn of [false, true]) {
         const classes = rateClassesOf(spec, signedIn);
@@ -388,6 +424,17 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     assertEquals(rateClassesOf("POST /v1/disperse/check", true), ["session", "disperse_check", "quote"]);
     assertEquals(rateClassesOf("GET /v1/launches/:token/state", false), ["view"]);
     assertEquals(rateClassesOf("GET /v1/launches/:token/state", true), ["session"]);
+    // Public profiles (§6.19): writes and deletion in `profile`, reports in `report`, blocks and unblocks in `block`;
+    // the public batch in its base class (`profile_read`, and `profile_read_public` without a token, counted by its
+    // handler), the availability check in `public` (`handle_check` counted by its handler: profiles.test.ts).
+    assertEquals(rateClassesOf("POST /v1/profile", true), ["session", "profile"]);
+    assertEquals(rateClassesOf("DELETE /v1/profile", true), ["session", "profile"]);
+    assertEquals(rateClassesOf("POST /v1/reports", true), ["session", "report"]);
+    assertEquals(rateClassesOf("POST /v1/blocks", true), ["session", "block"]);
+    assertEquals(rateClassesOf("DELETE /v1/blocks/:address", true), ["session", "block"]);
+    assertEquals(rateClassesOf("GET /v1/profiles", false), ["view"]);
+    assertEquals(rateClassesOf("GET /v1/profiles", true), ["session"]);
+    assertEquals(rateClassesOf("GET /v1/handle/:handle/available", true), ["public"]);
     const costly = [
       "POST /v1/auth/challenge",
       "POST /v1/auth/verify",
@@ -407,12 +454,15 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       "POST /v1/launches/metadata",
       "POST /v1/account/activate",
       "POST /v1/account/faucet",
+      "POST /v1/profile",
+      "DELETE /v1/profile",
+      "POST /v1/reports",
     ];
     const closed = (spec: string, signedIn: boolean) => rateClassesOf(spec, signedIn).some((c) => RATE_CLASSES[c].failClosed);
     for (const spec of costly) assert(router.specs.includes(spec) && closed(spec, true) && closed(spec, false), spec);
-    // Every other read (public, viewer and session ones, a launch's live state and the five live reads included: their
-    // own ceilings, refused when the counter can't answer, are counted in their handlers), renewal and sign-out go
-    // through guard.
+    // Every other read (public, viewer and session ones, a launch's live state, the five live reads and the public
+    // profile reads included: their own classes, refused when the counter can't answer, are counted in their handlers),
+    // blocks, renewal and sign-out go through guard.
     for (const spec of router.specs.filter((s) => !costly.includes(s))) {
       for (const signedIn of [false, true]) assert(!closed(spec, signedIn), `${spec}${signedIn ? " signed in" : ""}`);
     }
@@ -439,6 +489,12 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
       state_public: [null, null, true, true],
       live: [null, null, true, true],
       live_public: [null, null, true, true],
+      profile: [null, 10, false, true],
+      report: [null, 5, false, true],
+      block: [null, 30, false, false],
+      profile_read: [null, null, true, true],
+      profile_read_public: [60, null, false, true],
+      handle_check: [30, null, false, true],
     });
   });
 

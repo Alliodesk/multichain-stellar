@@ -992,11 +992,13 @@ transaction still needs the seed under the App Lock rule, or the passkey.
 - **Periods** use the app's `VolumePeriod` raw values: `day | week | month | all`.
 - **Auth: three route classes** (decision 6; details in §6.18).
   - **public** (no token, nothing about any account): `auth/*`, `config`, `fees`, `markets*`, `prices`,
-    `economics`, `earn/markets`, `earn/history`, `local-media/*`. They read only the database, the in-isolate caches
-    and cached contract views, are cacheable (`Cache-Control: public, max-age=30`), and are covered by the
+    `economics`, `earn/markets`, `earn/history`, `local-media/*`, `handle/:handle/available` (§6.19). They read only
+    the database, the in-isolate caches and cached contract views, are cacheable (`Cache-Control: public, max-age=30`;
+    a handle's availability is `no-store`, and a token that verifies is read there, §6.19), and are covered by the
     per-IP rate limit shared by every instance (§6.18).
   - **viewer** (a session is optional): `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`, `/v1/moments/owned`,
-    `/v1/launches`, `/v1/launches/:token`, `/v1/moments`, `/v1/moments/:id`, `/v1/assets`. With a valid Bearer token:
+    `/v1/launches`, `/v1/launches/:token`, `/v1/moments`, `/v1/moments/:id`, `/v1/assets`, and public profiles,
+    `/v1/profiles` (§6.19: with a token, the accounts the caller blocked are left out). With a valid Bearer token:
     the **owner view** of the token's address, as specified in each section. With no `Authorization` header: the
     **public view** for `?address=G…` (required where the answer is about an account; 400 `address_required`
     otherwise): only on-chain facts, every DyorHQ-history field `null`, `"view": "public"`, `Cache-Control: public,
@@ -1006,7 +1008,7 @@ transaction still needs the seed under the App Lock rule, or the passkey.
   - **session** (JWT required): everything else: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
     `moments/mine`, `tx/:hash`) and every write or plan (`account/activate|trust|faucet`, `recipient`, `send`,
     `plans/*`, `tx/submit`, `swap/*`, `earn/build`, `launches/*` writes and quotes, `moments/*` writes, `media/*`,
-    `bridge/*`, `cash/*`).
+    `bridge/*`, `cash/*`, the own `profile`, `reports`, `blocks`: §6.19).
 - **New optional fields** decode older payloads in Swift (`decodeIfPresent`).
 - **Fixtures.** Every new or changed payload has a fixture in `backend/tests/fixtures/api/<name>.json` (WP-03).
   Deno tests produce the payloads from seeded data and compare them with these. Swift decodes the same files
@@ -1032,6 +1034,7 @@ transaction still needs the seed under the App Lock rule, or the passkey.
 | moments | `/v1/moments*` (static paths `owned`, `mine` registered before `:id`), `/v1/media/*`, `/v1/local-media/*` | WP-16 |
 | bridge, cash | `/v1/bridge/*`, `/v1/cash/*` | WP-17 |
 | holdings, portfolio, activity | `GET /v1/holdings`, `GET /v1/portfolio`, `GET /v1/activity` | WP-18 |
+| profile, moderation | `GET`, `POST` and `DELETE /v1/profile`, `GET /v1/profiles`, `GET /v1/handle/:handle/available`; `POST /v1/reports`, `GET` and `POST /v1/blocks`, `DELETE /v1/blocks/:address` (§6.19) | — |
 
 WP-02 creates every route module above, existing routes moved verbatim and new ones as empty `register()`
 functions. WP-02b (M0) then adds the viewer class to `index.ts`'s guard and `viewer(req)` to `routes/auth.ts`
@@ -1590,12 +1593,13 @@ returns `{uri, posterUrl}`.
   signatures; MP4/QuickTime boxes): never SVG, HTML, XML or JSON. The check reads Storage's authenticated copy with a
   range for the first 64 bytes; a server that ignores the range has its body cancelled after the first chunk, and any
   416 (or older Storage's 400 naming 416 or `InvalidRange`) is an empty file. Each read and delete gives up after 5 s.
-  A match is `verified` for good; a mismatch is marked `rejected` (with its stored size), taken off any launch showing
-  it (`launches.image_url` and `launch_metadata.image` set to null), then deleted through the Storage API, never by
-  SQL. A rejected file stays rejected when its delete fails; the job deletes it later. A ticket with nothing stored is
-  pending while its upload URL may still store a file (2 hours, and 5 minutes more since the URL is signed after the
-  ticket is recorded: `UPLOAD_URL_SPENT_S`), and `missing` for good after that. Storage that can't
-  answer, or a body that breaks off, leaves the ticket as it was (502 `storage_error` at the API), and the indexer
+  A match is `verified`, and stays verified unless its owner gives it up as their profile photo while nothing else of
+  theirs uses it, when it is marked `rejected` (§6.19); a mismatch is marked `rejected` (with its stored size), taken
+  off any launch showing it (`launches.image_url` and `launch_metadata.image` set to null), then deleted through the
+  Storage API, never by SQL. A rejected file stays rejected when its delete fails; the job deletes it later. A ticket
+  with nothing stored is pending while its upload URL may still store a file (2 hours, and 5 minutes more since the
+  URL is signed after the ticket is recorded: `UPLOAD_URL_SPENT_S`), and `missing` for good after that. Storage that
+  can't answer, or a body that breaks off, leaves the ticket as it was (502 `storage_error` at the API), and the indexer
   never unlists a launch for it. Uploads from before tickets were recorded have none: metadata refuses them, and
   launches already showing them keep them.
 - **A launch on its creator's own upload** (its URI the picture itself: an older app's launch, or one made on the
@@ -1613,10 +1617,15 @@ returns `{uri, posterUrl}`.
   was recorded with while its upload was still to come; when the check can't be read (Storage or the ticket), the
   take-up and a launch's event read again (`handlers/launchpad.ts` recordLaunch) leave the image as it is, so a verified
   picture never disappears for a failed read. A rejected or `missing` upload unlists its launch and never becomes its
-  image. An upload with no ticket (from before tickets were recorded, or whose ticket housekeeping deleted a week after
-  it settled, below) is shown without a check: a launch on such a URI under its creator's own folder is listed with it
-  at once, a rejected or never-stored upload whose ticket is gone included. A launch on metadata shows the image the
-  metadata names: it was verified before the metadata was written.
+  image. The row of a launch on its creator's own upload, v1's or v2's, is written under that upload's transaction
+  lock with its ticket read again in the same transaction (`handlers/launchpad.ts` `underUploadLock`), so a picture
+  its owner gave up as their profile photo between the check and the row (§6.19: the mark finds no launch naming it
+  yet, and deletes the file while its upload URL may still store another) is recorded as a rejected one is, unlisted
+  and with no image; a row written first makes the mark find the picture used. An upload with no ticket (from before
+  tickets were recorded, or whose ticket housekeeping deleted a week after it settled, below) is shown without a
+  check: a launch on such a URI under its creator's own folder is listed with it at once, a rejected or never-stored
+  upload whose ticket is gone included. A launch on metadata shows the image the metadata names: it was verified
+  before the metadata was written.
 - **The `media` job:** first the deletes still owed (a rejected file whose delete failed and, once 2 hours and 5 minutes
   have passed since its ticket and its URL can surely no longer store a file, one last deleted before then, so every
   rejected file's last delete meets the bound housekeeping waits for), then the issued tickets at least 10 minutes old
@@ -1767,6 +1776,8 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 | 401 `unauthorized` (existing) | a Bearer token that is invalid or expired | none: the phone renews silently and retries once (§6.18) |
 | 401 `refresh_invalid` / `refresh_reused` | refresh token unknown, expired or revoked, or its session was ended / already used (the family is revoked) | none: silent sign-in (seed accounts) or the public view (passkey accounts) |
 | 400 `address_required` | a viewer route about an account called with neither a token nor `?address=` | none (a phone bug) |
+| 400 `bad_handle` / 409 `handle_taken` / 429 `handle_cooldown` | a profile handle refused by its own checks (`detail.reason` `format`, `reserved`, `blocked`), by another account's (`taken`, `held`), or changed again within a day of the last change, clear or deletion (`detail.retryAt`; §6.19) | the reason in plain words; the date it may change again |
+| 400 `bad_image` | a profile photo that isn't the user's own JPEG, PNG or WebP upload (`detail.state` `format`), or whose check didn't answer ok (`pending`, `missing`, `rejected`, `legacy`; §6.19) | the state in plain words |
 
 ### 6.14 Environment
 
@@ -1792,6 +1803,7 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 | `LITE_RATE_STATE_PUBLIC_GLOBAL` (reads of a v2 launch's live state that simulate a minute, without a session, every caller; §6.18) | 600 / 600. 0 closes the public view: every request without a session gets 429 `rate_limited` before anything is read, a view kept by the API included. Counted: every request with `?address=`, and one without whose launch-wide reads are read anew (a launch's at most 4 times a minute per isolate, however many watch it there); the same simulations per counted request as above, so full at most about 6,600 simulations a minute more, and up to twice that in RPC calls (about 13,200 a minute) when each is sent again after 2 s. Its own ceiling, so anonymous requests can't use up signed-in users' share: when it is full, only the public reads that simulate are refused. 600 covers about 200 signed-out phones each keeping a coin page open (with `?address=`, counted on every read), or, without `?address=`, about 150 coins watched at once by one isolate; with N isolates serving the API, a coin's reads are read anew up to 4 × N times a minute, so the coins covered divide by N. |
 | `LITE_RATE_LIVE_GLOBAL` (five reads that reach the RPC or Horizon a minute, with a session, every caller; §6.18) | 2400 / 2400. Counted once a request, just before its first read of the chain, never for an answer from what the API kept: every owner's view of `holdings` and `account`, every `earn/positions` where the network has Blend pools (none on mainnet today), `launchpad/me` when a created coin's curve isn't kept (30 s), and every `assets` search that reads the chain (with a session that is every search: the account's trustlines are read each time). The most one counted request costs: `holdings`, Horizon's account read, per Blend pool the pool and the account's positions, and a `balance()` simulation per launch token held or traded, up to 500 (50 at once); `account`, Horizon's read and up to 50 simulations; `launchpad/me`, a `get_curve` simulation per created coin not kept, up to 200; `assets`, the account's read on Horizon, and for a C… 3 simulations and then the account's `balance()` of a token contract (a fourth) or a classic asset's supply on Horizon, for a G… up to about 50 Horizon and `stellar.toml` requests (3 listing pages, the issuer's account, toml and 2 operations pages, 30 supply reads, 5 directory lookups). Each simulation can reach the RPC twice when it holds past 2 s (`stellar.ts` `hedged`), so up to about 1,000 RPC calls for an owner's holdings of 500 launch tokens and 8 for a contract search; an account with a few launch tokens costs a handful. Not counted here, nor against any ceiling over every caller: the other GETs that read the chain (the portfolio's Earn positions, an owner's launch page, recipient checks, transaction status, on-chain activity), which count in their base class alone. The phone sends its session whenever it holds one: Home reads the account and the holdings every 30 s (4 a minute), Earn the positions, the holdings and the account every 30 s (6 a minute on testnet), a settled action those three once, a pull its screen's again, My Launchpad and Portfolio `launchpad/me` on opening and on a pull; about 15 in one person's busy minute, and an account's own 120 a minute keeps one account below 120. 2,400 covers about 160 people in such a minute at once, 400 keeping Earn open or 600 Home, or 20 accounts at their own 120: an invited beta's 40 active people ask about 600 at their busiest, a quarter of it, and 240 while they watch. Full, it lets through 2,400 such requests a minute: for accounts holding five launch tokens each, about 12,000 simulations a minute (up to about 24,000 RPC calls), about as much as a full `LITE_RATE_STATE_GLOBAL`, more only for accounts that hold or created hundreds. Full, the signed-in requests that would reach the chain get 429 `rate_limited` until the UTC minute ends, with nothing read there, while answers given entirely from what was kept still answer; 0 refuses all of those requests, and so does a counter that can't answer (migration 20261121000017 not applied). Size it against the calls above, within what the API's RPC allows; when signed-in Home or Earn reads start answering 429, it is the setting to raise first. |
 | `LITE_RATE_LIVE_PUBLIC_GLOBAL` (the same five reads without a session a minute, every caller; §6.18) | 1200 / 1200. Counted: a public view of `holdings` or `account` whose 15 s copy (per address, per isolate) the isolate doesn't hold, every public `earn/positions` where the network has Blend pools, and an `assets` search that reads the chain: every one with `?address=` (the account's trustlines), and without it a G…, an exact `CODE:G…`, or a C… as above. The public views read no launch token's balance live, so a counted holdings or account view costs at most Horizon's account read, up to 5 issuers' `stellar.toml` (kept a week) and the account's positions per pool; a contract search costs its 3 simulations and then either the `balance()` of a token contract for the account `?address=` names (a fourth, for a caller that names one; the phone's search sheet names none) or, for a classic asset's contract or without `?address=`, one Horizon read: up to 8 RPC calls with `?address=`, up to 6 and a Horizon read without. An issuer search (a G…) costs the most Horizon and `stellar.toml` requests, about 50 at most, a text search with `?address=` an account read and up to 5 directory lookups. Full, about 1,200 Horizon reads a minute, or, were every request a contract search, 4,800 simulations (up to 9,600 RPC calls) with `?address=` and 3,600 (up to 7,200) without, or, were every request an issuer search past its first listing page, up to about 60,000 Horizon and `stellar.toml` requests. Who reads without a session: passkey accounts that hold none (the phone asks for the public view of its own address; Home's 30 s poll misses the 15 s copy, so each counts like a signed-in phone), phones signed out that keep their address, the search sheet (always public with no account; only a pasted C…, G… or `CODE:G…` counts, never text) and anyone reading the API directly. 1,200 covers about 200 such phones keeping Earn open or 300 keeping Home open. Its own ceiling, so anonymous traffic can't use up signed-in users' share: full, only the public requests that would reach the chain are refused, with nothing read there; 0 refuses all of them, never an answer given entirely from what was kept (a public copy, a text search with no account). |
+| `LITE_RATE_PROFILE_READ_GLOBAL` (public profile reads a minute, `GET /v1/profiles` with a session or without one, every caller; §6.19) | 3000 / 3000. 0 closes the route. Counted by the handler before its one database read (up to 50 profiles by their key, never the chain), beside each caller's base class and, without a token, `profile_read_public` (60 a minute per IP group). The phone keeps each profile 5 minutes and asks for the ones it lacks together, one request per 50 accounts within a short window, so a person browsing asks a few a minute: 3,000 covers some 300 people browsing at once. Full, or when the counter can't answer, every profile read gets 429 `rate_limited` until the UTC minute ends, and the phone shows short addresses meanwhile. |
 | `LITE_MEDIA_UPLOADS_PER_DAY` (upload tickets a UTC day, every user together, a `missing` one not counted; §6.9) | 1000 / 1000 |
 | `LITE_MEDIA_BYTES_PER_DAY` (bytes those tickets may hold a UTC day, every user together, each at what it holds or may still hold; §6.9) | 2147483648 / 2147483648 (2 GiB) |
 | `LITE_DEPLOYMENT` | Default: the network name. `testnet-qa` selects the QA deployment (§6.16). |
@@ -1813,17 +1825,17 @@ The ones Postgres is sent as an int (every `LITE_RATE_*_GLOBAL` and `LITE_MEDIA_
 Each migration gives the tables it adds RLS and `lite_api`'s one policy, revokes `PUBLIC` execute on new functions and
 grants `lite_api`. Several earlier ones did it with a loop over every lite table: 20261011000001 turns RLS on for every
 lite table, 20261013000004 gives every one `lite_api`'s policy, and 20261014000005 to 20261014000009, 20261014000012 and
-20261015000012 do both for every lite table. 20261018000014 (`moment_pool_prices`), 20261121000017 (`rate_counts`) and
-20261121000019 (`indexer_calls`) turn RLS on and create the policy on their own new tables only. The rest add no table
-and leave RLS alone (20261011000002 and 0003, 20261014000010 and 0011, 20261016000013, 20261115000015, 20261117000016,
-20261121000018, 0020 and 0021). A new migration does as 20261018000014, 20261121000017 and 20261121000019 do, never the
-loop: turning RLS on or replacing a policy alters the table, which takes its strongest lock (ACCESS EXCLUSIVE) until the
-migration commits, so a loop would hold up every read and write the running API makes on every lite table for that long.
-Since 20261121000021, default privileges give `lite_api` SELECT, INSERT and UPDATE on a new lite table and never DELETE
-or TRUNCATE: a migration grants DELETE on a table the code will delete from, and TRUNCATE and DELETE on one added to a
-reset list, and adds the table to `lite_api_privileges_test.sql`'s lists, which name what `lite_api` holds after every
-migration (`lite_api_grants.test.ts` fails otherwise). Storage changes are guarded with
-`to_regclass('storage.objects')`.
+20261015000012 do both for every lite table. 20261018000014 (`moment_pool_prices`), 20261121000017 (`rate_counts`),
+20261121000019 (`indexer_calls`) and 20261122000022 (the four profile tables) turn RLS on and create the policy on their
+own new tables only. The rest add no table and leave RLS alone (20261011000002 and 0003, 20261014000010 and 0011,
+20261016000013, 20261115000015, 20261117000016, 20261121000018, 0020 and 0021). A new migration does as 20261018000014,
+20261121000017 and 20261121000019 do, never the loop: turning RLS on or replacing a policy alters the table, which takes
+its strongest lock (ACCESS EXCLUSIVE) until the migration commits, so a loop would hold up every read and write the
+running API makes on every lite table for that long. Since 20261121000021, default privileges give `lite_api` SELECT,
+INSERT and UPDATE on a new lite table and never DELETE or TRUNCATE: a migration grants DELETE on a table the code will
+delete from, and TRUNCATE and DELETE on one added to a reset list, and adds the table to
+`lite_api_privileges_test.sql`'s lists, which name what `lite_api` holds after every migration
+(`lite_api_grants.test.ts` fails otherwise). Storage changes are guarded with `to_regclass('storage.objects')`.
 
 | File | Owner | Contents |
 |---|---|---|
@@ -1842,6 +1854,7 @@ migration (`lite_api_grants.test.ts` fails otherwise). Storage changes are guard
 | `20261121000019_lite_indexer_calls.sql` | — | Signed indexer calls answered once (§6.1): `lite.indexer_calls` (`at` bigint primary key, the unix second a call was signed for, above 0; `received_at`), an index on `received_at`. The indexer records each call's moment before it runs a job and refuses a moment recorded already; it deletes moments older than a day. `lite_api` grants (DELETE included, for that cleanup), closed to `PUBLIC`, `anon` and `authenticated`, RLS and `lite_api`'s policy on `lite.indexer_calls` only. Purely additive: until it is applied, the indexer accepts a signed call on its two-minute window alone. |
 | `20261121000020_lite_net_grants.sql` | — | pg_net kept to the roles that queue requests: `PUBLIC`, `anon`, `authenticated` and `lite_api` lose their privileges on schema `net`, its tables, views and sequences, and its functions, one object at a time; the applying role, `service_role` and `supabase_functions_admin` keep `net.http_post`, and the file raises (changing nothing) if any of them would lose it. A privilege granted by another role (the extension's owner) stays and is named in a warning with its grantor: on the hosted project, where Supabase's extension owner granted pg_net to `PUBLIC`, `anon` and `authenticated`, the revokes most likely change nothing until Supabase support revokes those grants. `hosted-deploy.sh cron` reads back, with `verify`'s own privilege query, which of `PUBLIC`, `anon`, `authenticated` and `lite_api` still reach `net` and says so (or that none does), and that the grants left are for Supabase support; `verify` lists each privilege. Skipped where schema `net` doesn't exist. Applied by `hosted-deploy.sh cron` right after 0002, never in the migrate step. 0002 schedules the indexer's signed call (the moment and its HMAC under the Vault secret `lite_cron_secret`, never the secret) and raises without pgcrypto's `extensions.hmac`. |
 | `20261121000021_lite_api_least_privilege.sql` | — | `lite_api` keeps TRUNCATE only on the tables a reset clears (`INDEXED_TABLES` and `V2_INDEXED_TABLES`, 20) and DELETE only on those and on the 12 tables something running as `lite_api` deletes from: `job_runs`, `ref_candles`, `earn_snapshots`, `ttl_checks`, `media_uploads`, `auth_refresh`, `auth_nonces`, `plans`, `swap_quotes`, `keeper_skip` (the testnet-qa e2e), `rate_counts` (`lite.take_rates`, which runs as its caller) and `indexer_calls`. The other 20 tables, Moments, bridge, `tx_log`, `testers`, `invites`, `sponsorships` among them, keep SELECT, INSERT and UPDATE only. Every role's default privileges in schema `lite` stop giving DELETE and TRUNCATE (one the applying role may not change is named in a warning). A table grant another role made stays, since only that role can revoke it, and is named in a warning with its grantor. `lite.candles` sets `search_path = lite, pg_temp`. Indexes `auth_nonces (address)`, `plans (expires_at)`, `swap_quotes (expires_at)` and `tx_log (plan_id)` where it is set, for the hourly housekeeping and a new challenge's cleanup. `lite_api`'s own settings: `statement_timeout` 60 s and `idle_in_transaction_session_timeout` 150 s (`alter role … set`), which a session takes when it logs in as `lite_api`, as the pooler's server connections for `LITE_DB_URL` do (one opened before the migration keeps the old defaults until the pooler replaces it). 60 s: every statement the functions send takes milliseconds; the longest legitimate ones are waits (a faucet tap or Friendbot activation waiting on its address's lock through another request's Friendbot round, which `account.ts` ends within 30 s, `FRIENDBOT_ROUND_MS`: Friendbot's request and each Horizon read carry a time limit, and a round that runs out answers 504 `friendbot_slow`; a reset's truncate waiting for reads in flight), the indexer's budget is 45 s and the gateway gives up on a request after 150 s. 150 s idle in a transaction: the faucet and Friendbot activation hold a transaction and a lock over Friendbot's round (30 s at most; an instance that stops mid-transaction, or one deployed before that limit, holds it longer), and no request is still waiting after the gateway's 150 s. A role that may not set them is named in a warning. The functions deployed before it delete only from tables that keep DELETE, so it is applied before them. Applied again after a later migration that grants `lite_api` DELETE or TRUNCATE, it takes that grant back, so that migration is applied again after it. Checked by `lite_api_privileges_test.sql`, `lite_api_timeouts_test.sql` and `lite_api_grants.test.ts`. |
+| `20261122000022_lite_profiles.sql` | — | Public profiles (§6.19): `lite.profiles` (`address` G… primary key; `handle`, lower case, 3 to 20 of a-z, 0-9 and _ with a letter or digit; `handle_fold`, how the handle reads, checked against it in SQL (`translate(upper(replace(handle, '_', '') collate "C"), '01L58', 'OIISB')`, set exactly when the handle is) and unique among every profile (`profiles_handle_fold`, partial, where not null); `avatar_path`, pinned to `uploads/<the row's address>/<uuid>.(jpg\|png\|webp)`; `hidden`, default false; `handle_changed_at`, `created_at`, `updated_at`); `lite.handle_holds` (`fold` primary key, `address`, `until`: a handle given up, held 14 days for that account; indexed by `address`); `lite.profile_reports` (`id` uuid, `reporter`, `reported`, `reason` spam, impersonation, offensive or other, `note` 1 to 200 characters or null, `created_at`; never oneself; indexed by `reported` with the latest first and by `reporter` and time, for the daily cap and deletion); `lite.blocks` (`blocker`, `blocked`, `created_at`; primary key both, never oneself; indexed by `blocker` with the latest first). RLS and `lite_api`'s policy on each, nothing for `PUBLIC`, `anon` or `authenticated`; `lite_api` SELECT, INSERT, UPDATE and DELETE on each (the API deletes from each: a deleted profile's rows, a hold taken back or expired, a block undone), TRUNCATE on none, and none is in a reset list, since profiles, holds, reports and blocks outlive a testnet reset. Purely additive: applied after 0017 to 0021 and before the functions that ship with it; applying 0021 again afterwards takes these DELETE grants back, so this file is then applied again. Checked by `profiles_test.sql`, `lite_api_privileges_test.sql` and `lite_api_grants.test.ts`. |
 
 Hosted order (owner, O-2): 20261011000001, 0004, 0003, 0002 (the cron, last), then 0005 to 0012 in order, before the
 cron is switched on. 0013 comes with M4.
@@ -2024,6 +2037,12 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
 | `state_public` | `launches/:token/state` without a token, when it simulates (counted by its handler; at 0, every request without one refused) | | | `LITE_RATE_STATE_PUBLIC_GLOBAL` | refused |
 | `live` | with a token: `holdings`, `account`, `earn/positions` (where there are Blend pools), `launchpad/me` and `assets`, when the request reads the chain (counted by its handler; at 0 or full, only those requests refused) | | | `LITE_RATE_LIVE_GLOBAL` | refused |
 | `live_public` | the same viewer routes without a token, when the request reads the chain (a public view without its 15 s copy, Earn positions, an `assets` search with `?address=`, a G…, an exact `CODE:G…` or a C… nothing kept answers) | | | `LITE_RATE_LIVE_PUBLIC_GLOBAL` | refused |
+| `profile` | `POST /v1/profile`, `DELETE /v1/profile` (§6.19) | | 10 | | refused |
+| `report` | `POST /v1/reports` (and at most 20 a UTC day per reporter, counted by its insert) | | 5 | | refused |
+| `block` | `POST /v1/blocks`, `DELETE /v1/blocks/:address` (a block protects the user: it goes through when the counter can't answer, and is capped at 1,000 per account) | | 30 | | through |
+| `profile_read` | `profiles`, with a token or without one (counted by its handler, before its database read) | | | `LITE_RATE_PROFILE_READ_GLOBAL` | refused |
+| `profile_read_public` | `profiles` without a token (counted by its handler with `profile_read`, before its database read) | 60 | | | refused |
+| `handle_check` | `handle/:handle/available` (counted by its handler, before anything is read) | 30 | | | refused |
 
 - **The IP** (`http.ts` `clientIp`): `cf-connecting-ip` when it is an IPv4 or IPv6 literal, `unknown` when it is
   anything else; without it, the right-most `X-Forwarded-For` entry when that is a literal. No other header is read.
@@ -2175,6 +2194,119 @@ who uses DyorHQ.
 | 403 `access_revoked` | The paused card with "Access to Stellar was turned off for this account." (not a lock: a server refusal). | never |
 | Offline | The token is kept; reads fail with Monad's error and Retry states over the saved figures. | never |
 | A passkey account with no session that starts an action, or taps a history part's "Sign in with your passkey" | `session.signIn()`: one passkey ceremony, used for the SEP-53 sign-in only, then dropped. An action's own per-step passkey prompts follow as usual. This happens only after the refresh token was lost (revoked, signed out, or 30 days unused). | the passkey, once |
+
+### 6.19 Public profiles (`routes/profile.ts`, `routes/moderation.ts`, `_shared/profiles.ts`, `_shared/handles.ts`)
+
+An account's public profile is a unique @handle and a photo, shown in place of its short G… address on its own
+Profile, Home and side menu, and beside its launches, trades and holdings for everyone (owner decision, 2026-11-22: a
+handle and a photo, public, kept on the Stellar API alone; no display name or bio in v1). The tables are migration
+20261122000022's (§6.15); the routes, fields, errors and limits are docs/API-lite.md §18.
+
+- **Handles** (server-side; the phone mirrors the format only and shows the server's reasons): trimmed, NFC, refused
+  with any invisible character (`launch_metadata.ts` `hasHidden`, the launches' own check), lowercased, then
+  `^[a-z0-9_]{3,20}$` with a letter or digit (400 `bad_handle`, `format`). Unique by their fold, `foldSymbol` of the
+  upper-cased handle without underscores (0→O, 1→I, L→I, 5→S, 8→B), which the migration checks against the handle and
+  indexes uniquely. Reserved (400 `bad_handle`, `reserved`): a fold equal to a reserved name's fold or containing a
+  reserved part's (dyorhq, dyor, admin, official, support, moderator, and moderador for moderator in Spanish and
+  Portuguese). The names include compounds that read as the platform's or the network's own accounts or notices
+  (stellarhq, stellarfoundation, sdf, securityteam, helpdesk, modteam, systemnotice, noreply and the like, `handles.ts`
+  `RESERVED_NAMES`), and offical, oficial and suport (official and support misspelt or in Spanish and Portuguese), all
+  matched whole: "stellar" is no part, so `stellarfan` passes, and offical, oficial and suport as parts would refuse a
+  name run into a word (`koffi_caleb`, `kofi_claire`, `katsu_port`). Blocked (400 `bad_handle`, `blocked`): a fold
+  containing a word of a short list of slurs and profanity, kept in the source in ROT13. These two checks also read
+  the handle wider (`handles.ts` `readings`): with the other digits as letters (2→Z, 3→E, 4→A, 6→G, 7→T, 9→G), so
+  every digit reads as a letter, save a year from 1900 to 2099 the handle ends with (exactly four digits once its
+  underscores are removed): read as letters, such a year spelt a blocked word after hundreds of first names and
+  surnames and thousands of words (`allen_1994`). A handle that ends with one is read twice, and refused when either
+  reading is: with the year's four digits kept as digits, and with its first digit read as a letter and the other
+  three kept, so a name or word whose last letter is written as that digit is still found (`officia1999`,
+  `officia1_999`, and a blocked word whose last d is written c1 or whose last z is written 2, that digit the year's
+  first). The year's other three digits are never read as letters, and a reserved name, matched whole, is no more
+  found in a handle that runs on into a year than in one that runs on into other digits (`ap1999` and `oficia1999`
+  pass, as `api_999` and `oficial_1999` do). Each name and word (folded and read the same way, so letters alone) is
+  matched against each reading letter by letter, its M also as RN or NN, its W as VV, its D as CI (how the fold leaves
+  cl, c1 and ci) and its Q as G (how 9 reads), each compiled into one pattern (`handles.ts` `lookAlikes`): `4dmin`,
+  `mod3rator`, `st3llar`, `clyorhq`, `adnnin`, `stellarh9`. A name or word longer than four letters (`SHORT`) also has
+  its own RN and VV match M and W (`stellametwork`); a shorter one keeps its pairs, since read as one letter they would
+  leave three letters that many words hold. Its own CI is not read as D, nor is OI (ol, o1, oi): both refused ordinary
+  handles (`kofi_daily`, `holy_order`, `cool_york`) more often than they caught a look-alike. Runs: each letter of a
+  reserved name of five letters or more (`NAME_RUNS_FROM`), matched whole, and of a reserved part of six or more
+  (`PART_RUNS_FROM`: dyorhq, official, support, moderator, moderador) also matches a run of itself (`stelllarhq`,
+  `offiicial`, `suppport`, `moderattor`); a blocked word, the parts admin and dyor, and a shorter name count their
+  letters exactly, since a run is how ordinary names and words run together are spelt, and a short word found through
+  one sits inside them (`techlink`, `phil_tiller` and `class_holler` would hold a blocked word read so, and
+  `brad_milner` and `conrad_milling` admin). A pair counts as one letter only where the name has that letter, so it
+  never eats a letter of the name beside it (rewriting the whole handle first, `clyor_news` would read CIYOMEWS and hide
+  its dyor; `rnoderatornyc` needs the RN at its start read as M and the one at its end left alone), and a name that
+  holds such a pair as letters of its own is found as written and with its other letters as pairs (`0ffici4l`,
+  `st3llarnetwork`, `stellarnetvvork`). Known to pass, left to reports and moderation (**Moderation** below): a blocked
+  word, dyor, or admin inside a longer handle, with a letter doubled (`dyoor`, `the_admiin`); a name with a letter
+  dropped or changed (`stelarhq`, `stellerhq`); d written ol (`olyorhq`); official, support and moderator misspelt or in
+  other languages but for moderador anywhere and offical, oficial and suport whole (`the_offical`, `suporte`,
+  `soporte`); a reserved name, matched whole, followed by a year or other digits (`oficial_1999`); and a word whose last
+  two letters or more are written as the digits of a year the handle ends with. Against the plain letter-by-letter rule
+  (M as RN, W as VV, D as CI, every digit a letter, no runs), over an English word list, proper names, two-word phrases,
+  a million random two-word handles, nearly five million compounds of first names, surnames and common handle words, and
+  names and words followed by 1 to 99, 01 to 09 or any year from 1900 to 2099, each joined plainly and with `_`, it
+  refuses nothing new but three look-alikes read through a run (`suuport`, `everyone3`, `everyone33`), and lets through
+  only what the year refused: 359 names and 19,318 words followed by a year from 1970 to 2030 (718 and 38,636 from 1900
+  to 2099), none of which the reading with the year's first digit as a letter refuses again. Over words and names run
+  into one another across offical, matching it whole lets through the 3,560 handles the part refused (`koffi_caleb`,
+  `koffical`) and still refuses its look-alikes (`offi_cal`, `officall`). The stored fold and its uniqueness read none
+  of this. Taken or held (409 `handle_taken`): another account's fold, or a
+  fold held for another account. One change a day: within 24 h of the
+  last set, change, clear or deletion with the profile, another change (setting one where there is none included) is 429
+  `handle_cooldown` with `detail.retryAt`; an account's first handle is never held back. A handle given up (changed,
+  cleared or deleted) is held 14 days for its owner, who may take it back; the hold is also what remembers a deleted
+  profile's last change. An account keeps one hold at most: a new hold deletes its others, so changing handles once a
+  day can't keep a string of them from everyone else (the new hold is the latest, so the day between changes is
+  unchanged). Each write takes a transaction lock on the account and then on each fold involved, in sorted order, so two
+  requests can't both take one fold or both pass the cooldown; the unique index has the last word (a violation is 409
+  `taken`).
+- **Photos** go through the media pipeline (§6.9) unchanged: an upload ticket, then `checkUpload` (stored type, size
+  and first bytes) must answer ok before the path is stored (400 `bad_image` with the state otherwise; 502
+  `storage_error` when Storage can't answer). Only the user's own JPEG, PNG or WebP (`ownUpload`; no GIF). The photo
+  already stored is not checked again when it is sent again, since its ticket is deleted a week after it settles, as
+  long as it is still the profile's photo under the account's lock; one another request replaced in between is
+  checked as a new photo (the write answers that it must be, and is made again after the check, outside any lock), so
+  a photo whose file was deleted with no ticket left to mark is refused as `legacy`, never set again. A photo
+  replaced, cleared, or deleted with the profile is given up for good (`media.ts` `deleteOwnUpload`), unless the
+  profile or one of the user's launches still shows or names it: under the upload's transaction lock, one statement
+  marks its ticket rejected when nothing uses it, then the file is deleted from Storage after the write and the delete
+  recorded; a removal that fails fails nothing, and the media job deletes it later. The mark is what makes the delete
+  final: the signed upload URL can outlive it (2 h after the ticket) and the bucket's write-once trigger refuses only
+  an overwrite, so a file can be stored at the path again, and a verified ticket answers ok unread. Rejected, the path
+  is refused as a photo (400 `bad_image`, `rejected`) and as a launch's picture, and the media job deletes whatever is
+  stored there again once the URL is spent (§6.9, pass 1). Once housekeeping deletes the ticket (a settled ticket over
+  a week old, §6.9, §6.1), the same photo is refused as `legacy` instead; a photo uploaded more than a week before it is
+  given up has no ticket left to mark, and is refused as `legacy` from the start (its upload URL was spent long
+  before, so nothing can be stored there again). A write that puts an upload to use after its check (a new photo; a
+  launch's metadata with an image; the indexer's row for a launch whose URI is its creator's own picture, v1 or v2,
+  `handlers/launchpad.ts` `underUploadLock`) reads the ticket again under the same lock, in the transaction that
+  records the use, so a mark between the check and the write refuses it (the indexer records that launch as it does
+  one on a rejected picture: unlisted, with no image), and a write first makes the mark find the upload used.
+  `rejectUpload` also clears a profile photo on the rejected path (defensive: a stored photo is verified, a check
+  rejects only a ticket still issued, and the mark above skips an upload in use).
+- **Public reads.** `GET /v1/profiles` is a viewer route: up to 50 accounts by address, hidden profiles left out (the
+  owner's own aside), and with a token the accounts the caller blocked; the public answer is cached 15 s, the
+  signed-in one `no-store`. `GET /v1/handle/:handle/available` is public; a token that verifies (no database read)
+  makes the caller's own handle and holds available to it.
+- **Moderation** (App Store guideline 1.2): reports (`spam`, `impersonation`, `offensive`, `other`, an optional note of
+  200 characters; one per reporter, account and reason in 24 hours, a repeat answered 204 with no row; at most 20 a UTC
+  day per reporter, counted by the insert; both under the reporter's lock), which the owner reads with SQL; blocks (at
+  most 1,000 per account), whose profiles the blocker no longer gets and the phone hides; and `hidden`, which the owner
+  sets with SQL (an upsert, so it works on an account with no row) to leave a profile out of every public read. A
+  take-down sticks: a handle taken off is held for an address no key signs for, and a photo removed has its upload
+  marked rejected (the SQL is docs/API-lite.md §18's).
+- **Account deletion** (App Store 5.1.1(v)): `DELETE /v1/profile` removes the profile, the reports the account made and
+  its blocks in one transaction, then its photo, given up for good as a replaced one is. Its handle is held 14 days, as
+  a clear holds it, so a deletion neither frees a handle to another account at once nor resets the day between changes;
+  that hold is then the account's only one, and its expired holds go. A hidden profile's row is emptied instead of
+  deleted, so `hidden` survives a deletion and a profile saved again.
+- **Limits** (§6.18): `profile` 10 a minute per account and `report` 5, both refused when the counter can't answer;
+  `block` 30, which goes through then; `profile_read`, a ceiling over every caller (`LITE_RATE_PROFILE_READ_GLOBAL`,
+  §6.14) beside the base class, with `profile_read_public`, 60 a minute per IP group, for a read without a token, and
+  `handle_check`, 30 a minute per IP group, all counted by their handlers and refused when the counter can't answer.
 
 ---
 
@@ -3717,7 +3849,7 @@ Generated by `backend/tests/vectors/gen-vectors.ts` and committed to
 | `resolve.test.ts`, `outcome.test.ts`, `symbols.test.ts` (WP-10) | resolution; never "TOKEN"; `amountOut` from SDEX XDR, Soroswap Vec, Aquarius u128; look-alike folding; names refuse control, format and invisible characters (Hangul fillers each, blank braille, U+034F), every default-ignorable code point (the Khmer inherent vowels, U+2065, U+FFF0, plane 14's unassigned parts) and every noncharacter, the Khitan filler, and a variation selector after anything it has no forms of (the start, a space, a mark, another selector, a Latin letter, an ASCII symbol, a digit, `#` or `*` without a keycap's U+20E3, a private-use character), and keep an emoji's joiners, an emoji's, keycap's, ideograph's, non-ASCII math symbol's, Myanmar or Mongolian character's own selector, and a code point the runtime's Unicode doesn't assign (an emoji newer than it) |
 | `verify.test.ts` (WP-11) | the vectors |
 | `refprices.test.ts`, `markets.test.ts` (WP-13) | Kraken and Horizon fixtures (captured 2026-10-14); fallback order; stale and null; never a constant; Popular order; `isNew`; change; market cap |
-| `launch.test.ts`, `watch.test.ts` (WP-14) | decode of launch, trade, graduate, claim_creator; token transfer as `i128` and as `{amount, to_muxed_id}`; mint and burn; Soroswap swap and sync either way round; cursor merge; a launch on its creator's own upload listed with no image while the upload is pending or Storage can't check it, the image once verified, never a rejected one; a launch's event read again while the picture's check can't be read keeps the image its row shows, and with an answer takes the answer's; the take-up sets a verified picture still missing, clears one while its upload is still to come, and keeps it when the check can't be read; the conflict clause that keeps it, and the media job's repair, run as `lite_api` on Postgres in `backend/tests/sql/launch_images_test.sql` |
+| `launch.test.ts`, `watch.test.ts` (WP-14) | decode of launch, trade, graduate, claim_creator; token transfer as `i128` and as `{amount, to_muxed_id}`; mint and burn; Soroswap swap and sync either way round; cursor merge; a launch on its creator's own upload listed with no image while the upload is pending or Storage can't check it, the image once verified, never a rejected one; a launch's event read again while the picture's check can't be read keeps the image its row shows, and with an answer takes the answer's; a launch on its creator's own picture (v1 here, v2 in `indexer_v2.test.ts`) written under the upload's lock with its ticket read again in the row's transaction, and recorded unlisted with no image when the picture was given up in between; metadata with a picture recorded under the same lock, in one transaction; the take-up sets a verified picture still missing, clears one while its upload is still to come, and keeps it when the check can't be read; the conflict clause that keeps it, and the media job's repair, run as `lite_api` on Postgres in `backend/tests/sql/launch_images_test.sql` |
 | `earn.test.ts` (WP-15) | earned, pool status mapping, history |
 | `moments.test.ts`, `localmedia.test.ts` (WP-16) | metadata (poster required), states, editions decode, upload budget, local media HMAC/expiry/write-once/refused on mainnet/nosniff, an SVG sent as a PNG rejected and deleted |
 | `media_verify.test.ts` | uploads checked against their ticket (§6.9): first-bytes types; verified, rejected (marked first, then deleted; still rejected when the delete fails), pending and missing, empty files however Storage words them, Storage errors, a body cut off, time limits, only the first chunk read; the media job (deletes owed, a rejected file deleted again only once its URL is spent, a file already gone, uploads Storage can't answer for never holding the queue); a picture verified by any check set as the image of each listed launch made on it by its uploader that shows none, never a rejected picture, a video, another creator's or an unlisted launch, in the verification's own transaction (a launch update that fails leaves the ticket issued, and the next check verifies it and sets the image); the media job's repair on a network without a v1 launchpad, after its checks, of a launch recorded while its picture's check couldn't be read, at most `REPAIR_BATCH` a run and never on a picture rejected, missing or still to check, another creator's, an unlisted launch or one on metadata; a repair that fails failing the run only after the deletes owed and the checks; the 10-argument reserve call, and each refusal as 429 `upload_budget` with `detail.reason` before signing and with nothing written; signing's time limit, and a signing refused, cut off or without a URL as 502 with the ticket given back; images only; the bucket's types and size the same in config.toml and migrations 03 and 18 |

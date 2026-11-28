@@ -330,7 +330,7 @@ export const env = {
    *  caller's own limit: sign-in's challenges and verifies, quotes (and previews), plan builds, upload tickets,
    *  metadata writes, the reads of a v2 launch's live state that simulate (signed in, and not), and five other reads
    *  when they reach the RPC or Horizon (the asset search, holdings, account, Earn positions and My Launchpad; signed
-   *  in, and not). 0 closes that class of route until it is raised again (each answers 429 rate_limited; a
+   *  in, and not), and public profile reads. 0 closes that class of route until it is raised again (each answers 429 rate_limited; a
    *  launch's state, that side of the route; the live reads, the requests that would reach the chain). A value that
    *  isn't a whole number, or is above a Postgres int (PG_INT_MAX: each is sent to lite.take_rates as an int), refuses
    *  to start (checkEnv), naming the variable but never the value. */
@@ -494,6 +494,18 @@ export const env = {
   get rateLivePublicGlobal(): number {
     return intCount("LITE_RATE_LIVE_PUBLIC_GLOBAL", 1_200, 1_200);
   },
+  /** GET /v1/profiles' batched reads of public profiles over every caller, with a session or without one (ratelimit.ts
+   *  `profile_read`), beside each caller's own base class (120 a minute per IP without a token, 120 per account with
+   *  one) and, without a token, 60 a minute per IP group (`profile_read_public`). Each read is one database statement
+   *  over at most 50 addresses by their key, never the chain. The phone keeps each profile 5 minutes and asks for the
+   *  ones it lacks together, one request per 50 addresses within a short window, so a person browsing the board, a
+   *  launch's trades and its holders asks a few a minute. 3,000 a minute on both networks covers some 300 people
+   *  browsing at once, far above an invited beta's. Counted before the read; when it is full, every profile read
+   *  answers 429 rate_limited until the UTC minute ends, and the phone shows short addresses meanwhile. Refused the
+   *  same way when the counter can't answer. 0 closes the route. */
+  get rateProfileReadGlobal(): number {
+    return intCount("LITE_RATE_PROFILE_READ_GLOBAL", 3_000, 3_000);
+  },
   /** lite-media's upload tickets per UTC day over every address together, on top of each address's own 50 and its 10
    *  open at once (media.ts). Each ticket of the day counts once it is issued, except one that ended missing (its URL
    *  expired with nothing stored), which gives its place back. Past it, POST /v1/media/upload-url answers 429
@@ -545,8 +557,9 @@ export const env = {
  *  off testnet (env.network); the minimum app build, a whole number
  *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
  *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _METADATA_GLOBAL, _STATE_GLOBAL,
- *  _STATE_PUBLIC_GLOBAL, _LIVE_GLOBAL and _LIVE_PUBLIC_GLOBAL), read when a request is counted, and lite-media's daily
- *  budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and _BYTES_PER_DAY), read when an upload ticket is issued. Those
+ *  _STATE_PUBLIC_GLOBAL, _LIVE_GLOBAL, _LIVE_PUBLIC_GLOBAL and _PROFILE_READ_GLOBAL), read when a request is counted,
+ *  and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and _BYTES_PER_DAY), read when an upload
+ *  ticket is issued. Those
  *  sent to Postgres as an int (the rate ceilings and LITE_MEDIA_UPLOADS_PER_DAY) are also at most PG_INT_MAX. A value
  *  such as "600/min", "60.5", "600 x" or "3000000000" would otherwise pass here and make every request on those routes
  *  fail. A rate ceiling that still can't be read when a request is counted (one changed after start) is handled there,
@@ -566,6 +579,7 @@ export function checkEnv(opts: { sessions?: boolean } = {}): void {
   env.rateStatePublicGlobal;
   env.rateLiveGlobal;
   env.rateLivePublicGlobal;
+  env.rateProfileReadGlobal;
   env.mediaUploadsPerDay;
   env.mediaBytesPerDay;
 }

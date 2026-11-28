@@ -38,13 +38,15 @@ optional in Swift.
 - **Auth: three route classes** (the `auth` of each route in `contract.ts`). Viewing never needs a session; DyorHQ's
   own history and every write do.
   - **public**: no token, and nothing about any account: `auth/*`, `config`, `fees`, `markets*`, `prices`,
-    `economics`, `earn/markets`, `earn/history` and the local media stand-in's reads. They read only the database,
-    the in-isolate caches and cached contract views, and answer with `Cache-Control: public, max-age=30`. They
-    ignore an `Authorization` header, never refuse it. The phone sends them no token, except `prices`, `economics`,
+    `economics`, `earn/markets`, `earn/history`, the local media stand-in's reads and a profile handle's availability
+    (`handle/:handle/available`, §18). They read only the database, the in-isolate caches and cached contract views,
+    and answer with `Cache-Control: public, max-age=30` (a handle's availability, `no-store`). They ignore an
+    `Authorization` header, never refuse it (a handle's availability reads one that verifies, §18). The phone sends them no token, except `prices`, `economics`,
     `earn/markets` and `earn/history` while it holds one: until WP-13, WP-14 and WP-15 serve those without a session,
     today's server still asks for it there.
   - **viewer**: a session is optional: `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`,
-    `/v1/launches`, `/v1/launches/:token` and `/v1/assets`. With a valid
+    `/v1/launches`, `/v1/launches/:token`, `/v1/assets` and public profiles, `/v1/profiles` (§18: with a token, the
+    accounts the caller blocked are left out). With a valid
     `authorization: Bearer <token>` (§2): the **owner view** of the token's account, `"view": "owner"`. With no
     `Authorization` header: the **public view** for `?address=G…`, `"view": "public"`: on-chain facts only, every
     field from DyorHQ's own history `null` (§2, "Public views"), `Cache-Control: public, max-age=15`. A route about an
@@ -56,7 +58,7 @@ optional in Swift.
   - **session**: the token is required: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
     `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `disperse/*`, `plans/*`,
     `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, `media/*`,
-    `bridge/*`). Without it: 401 `unauthorized`.
+    `bridge/*`, the own `profile`, `reports` and `blocks`, §18). Without it: 401 `unauthorized`.
 
   Answers other than the public ones and the public views are `no-store`. The local media stand-in (§12, local stack
   only) takes no session token either: its upload carries a signed token of its own, and its reads are the Debug
@@ -67,13 +69,17 @@ optional in Swift.
   faucet taps. Per account: 120 requests in all, and within that 60 quotes (`swap/quote`, `launches/:token/quote`,
   `launches/preview`, `disperse/check`), 60 plan builds (`plans/*/build`, `swap/build`, `launches/build`, `earn/build`,
   `send`, `account/trust`, `disperse`), 20 disperses, 30 disperse checks, 20 submits, 10 upload tickets, 10 metadata
-  writes, 5 activations and 3 faucet taps. On top of those, ceilings over every caller together: sign-in (600 a minute
+  writes, 5 activations, 3 faucet taps, 10 profile writes (`POST` and `DELETE /v1/profile`), 5 reports and 30 blocks
+  (`POST /v1/blocks`, `DELETE /v1/blocks/:address`); per IP, 30 handle availability checks and, without a token, 60
+  public profile reads (`GET /v1/profiles`, besides the 120 for public views). On top of those, ceilings
+  over every caller together: sign-in (600 a minute
   on testnet, 300 on mainnet), quotes and plan builds (600 each), upload tickets and metadata writes (120 each on
   testnet, 60 on mainnet), the reads of a v2 launch's live state that simulate (1,200 a minute signed in and 600 not, on
   both networks) and five other reads when they reach the RPC or Horizon (the asset search, holdings, the account, Earn
-  positions and My Launchpad: 2,400 a minute signed in and 1,200 not, on both networks), each set by a
+  positions and My Launchpad: 2,400 a minute signed in and 1,200 not, on both networks) and public profile reads
+  (`GET /v1/profiles`: 3,000 a minute on both networks, with a session or without one), each set by a
   `LITE_RATE_*_GLOBAL` variable (`LITE_RATE_AUTH_GLOBAL`, `_QUOTE_`, `_BUILD_`, `_UPLOAD_`, `_METADATA_`, `_STATE_`,
-  `_STATE_PUBLIC_`, `_LIVE_`, `_LIVE_PUBLIC_`), where 0 closes that class (for a launch's state, that side of the route;
+  `_STATE_PUBLIC_`, `_LIVE_`, `_LIVE_PUBLIC_`, `_PROFILE_READ_`), where 0 closes that class (for a launch's state, that side of the route;
   for the live reads, the requests that would reach the chain). A value of one of them, or of a `LITE_MEDIA_*_PER_DAY`
   budget, that isn't a whole number stops the functions from starting, as does a rate ceiling or
   `LITE_MEDIA_UPLOADS_PER_DAY` above 2147483647 (each reaches Postgres as an int; `LITE_MEDIA_BYTES_PER_DAY` reaches it
@@ -88,9 +94,10 @@ optional in Swift.
   never as the `X-Forwarded-For` entry); without it, the right-most `X-Forwarded-For` entry when that is an IP literal,
   else unknown. No other header counts, and an IPv6 caller counts by its /64. Over a limit: 429 `rate_limited`. When the
   counter can't answer, sign-in, quotes, builds, submits, upload tickets, metadata writes, claims, the reads of a
-  launch's live state that simulate, and the asset search, holdings, the account, Earn positions and My Launchpad when
-  they would reach the chain are refused the same way; everything else (other reads, answers from what the API kept,
-  renewal and sign-out) goes through. The counter is migration 20261121000017's `lite.take_rates`, so that
+  launch's live state that simulate, the asset search, holdings, the account, Earn positions and My Launchpad when
+  they would reach the chain, and profile writes, reports, public profile reads and handle availability checks are
+  refused the same way; everything else (other reads, answers from what the API kept, blocks, renewal and sign-out)
+  goes through. The counter is migration 20261121000017's `lite.take_rates`, so that
   migration is applied before these functions are deployed: until it is, the counter can't answer, and besides sign-in
   and the routes above that cost RPC work or money, signed-in Home and Earn reads (holdings, the account, Earn
   positions), public reads that miss their copy and asset searches that would read the chain answer 429
@@ -297,8 +304,18 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/bridge/:id/source` | session | `{txHash}` | `{id, status}` | `bridge-source` | WP-17 |
 | `POST /v1/bridge/:id/claimed` | session | `{txHash}` | `{id, status}` | `bridge-claimed` | WP-17 |
 | `GET /v1/bridge/:id` | session | | `BridgeStatus` | `bridge-status` | WP-17 |
+| `GET /v1/profile` *added* | session | | `OwnProfile` | — | — |
+| `POST /v1/profile` *added* | session | `{handle?, avatarUrl?}` | `OwnProfile` | — | — |
+| `DELETE /v1/profile` *added* | session | | 204, no body | — | — |
+| `GET /v1/profiles?addresses=` *added* | viewer | | `PublicProfiles` | — | — |
+| `GET /v1/handle/:handle/available` *added* | public | | `HandleAvailability` | — | — |
+| `POST /v1/reports` *added* | session | `{address, reason, note?}` | 204, no body | — | — |
+| `GET /v1/blocks` *added* | session | | `Blocks` | — | — |
+| `POST /v1/blocks` *added* | session | `{address}` | 204, no body | — | — |
+| `DELETE /v1/blocks/:address` *added* | session | | 204, no body | — | — |
 
-Error bodies: `error`, `error-contract`, `error.legacy`, `error-refresh-reused`, `error-address-required`.
+Error bodies: `error`, `error-contract`, `error.legacy`, `error-refresh-reused`, `error-address-required`. The
+profile routes (§18) have no fixtures yet: `contract.ts` holds their types.
 Moments were removed from the Stellar API (docs/DESIGN-stellar-native.md §3.6): no `/v1/moments` route answers, the
 holdings and Portfolio have no Moments part, and `POST /v1/media/upload-url` stays for launch images.
 
@@ -807,6 +824,8 @@ claimed on the launches created and the fees launchpad-v2 owed the user from bef
 
 ## 12. Media
 
+Uploads carry a launch's picture and a profile photo (§18) alike: the same tickets, limits and checks.
+
 **`POST /v1/media/upload-url`** `{contentType, bytes}` → `{uploadUrl, publicUrl, path}`: a one-time signed URL; PUT the
 file there, with `content-type` the ticket's type. `uploads/<user>/<uuid>.<ext>`, write-once. Images are jpeg, png, webp
 or gif, at most `limits.uploadBytes` (25 MB); another type is 400 `bad_type`. While Moments are off, tickets are issued
@@ -847,7 +866,12 @@ where it watches a v1 launchpad. A launch recorded after that check, while the p
 or its ticket down), gets it from the media job's next run (every 10 minutes, on every network, up to 100 launches a
 run). A rejected upload never becomes an image, and its launch is no longer listed. While Storage can't answer, a launch
 already showing its verified picture keeps it, a launch's event read again included. A launch on metadata
-(`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was.
+(`POST /v1/launches/metadata`) shows the image as written: it was verified before the metadata was. A picture its
+owner gave up as their profile photo (§18) has its upload marked rejected before it is removed, so metadata naming it
+is 400 `bad_media` from then on, a metadata write that checked it just before included (its row is recorded under the
+upload's lock, its ticket read again), and a launch made on the contract directly with it as its URI is not listed and
+shows no image, one the indexer checked just before included (its row is written under the same lock, the ticket read
+again).
 
 An upload with no ticket is the exception: one from before tickets were recorded, or one whose ticket the hourly
 housekeeping deleted a week after it settled (below), is shown without a check. A launch made on the contract directly
@@ -997,6 +1021,10 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 401 `unauthorized` | a Bearer token that is invalid or expired, or whose session was signed out or ended (§2) | none: the phone renews and retries once (§2) |
 | 401 `refresh_invalid` / `refresh_reused` | a refresh token that is unknown, expired or revoked, or whose session was ended / already used (its family is revoked) | none: a silent sign-in (seed accounts) or the public view (passkey accounts) |
 | 400 `address_required` | a viewer route about an account, with neither a token nor `?address=` | none (a phone bug) |
+| 400 `bad_handle` | a profile handle its own checks refuse (`detail.reason`: `format`, `reserved` or `blocked`; §18) | the reason in plain words |
+| 409 `handle_taken` | a profile handle another account holds or reads like (`detail.reason` `taken`), or one held for the account that gave it up (`held`; §18) | the reason in plain words |
+| 429 `handle_cooldown` | a handle change (a clear, or a new handle after a clear or a deletion, included) within a day of the last (`detail.retryAt`, ISO; §18) | You can change your handle again on %@. |
+| 400 `bad_image` | a profile photo that isn't the user's own JPEG, PNG or WebP upload (`detail.state` `format`), or whose check didn't answer ok (`pending`, `missing`, `rejected`, `legacy`; §18) | the state in plain words; the phone tries `pending` once more |
 
 Every %@ is in the error's `detail`, so a refusal can be worded from the error alone:
 
@@ -1006,6 +1034,9 @@ Every %@ is in the error's `detail`, so a refusal can be worded from the error a
 | `not_enough_xlm_for_fee`, `not_enough_xlm_for_reserve` | `need`, `spendable` (stroops); `action`: the plan's kind, when a plan was refused for its fee |
 | `starter_used`, `starter_unavailable` | `limit`, `kind`; `canPay`: whether the account's XLM covers the swap's fee itself |
 | `fee_too_high`, `fee_above_ceiling`, `fee_above_advertised` | `fee`: the built fee (stroops); also `max` |
+| `bad_handle`, `handle_taken` | `reason` |
+| `handle_cooldown` | `retryAt`: when the handle may change again (ISO 8601, UTC) |
+| `bad_image` | `state` |
 | `recipient_missing`, `recipient_no_trust`, `trust.missing` | `assetCode`; also `asset` (its id) |
 
 The phone reads them from the error: `LiteAPIError.server(status:code:message:detail:)` carries `detail` as text
@@ -1052,3 +1083,157 @@ token). `<name>.public.json` is a viewer route's public view (§2); `account.mis
   with these files. A deliberate change to an answer changes its fixture, the Swift model and `contract.ts` together:
   a fixture field missing from `contract.ts` fails `fixtures.test.ts`, one the Swift model drops fails
   `LiteClientTests`, and a phone copy left behind fails `sync.sh --check`.
+
+---
+
+## 18. Profiles
+
+*Added.* An account's public profile is a unique **@handle** and a **photo**, shown in place of its short G… address
+wherever the app shows the account: its own Profile, Home and side menu, and beside its launches, trades and holdings
+for everyone. There is no display name or bio. An account without a profile, or one the caller doesn't get (hidden or
+blocked, below), shows its short address. Until these routes are deployed the server answers them 404 `no_route`, and
+the phone shows short addresses and keeps the editor's Save off. Types: `contract.ts` (`OwnProfile`, `ProfileUpdate`,
+`PublicProfiles`, `HandleAvailability`, `ReportRequest`, `BlockRequest`, `Blocks`); no fixtures yet.
+
+**`GET /v1/profile`** (session) → `{address, handle, avatarUrl, hidden, handleChangeableAt}`: the session's own
+profile. `handle` and `avatarUrl` are null when not set (an account that never saved one answers all nulls and
+`hidden: false`); `hidden` is true when DyorHQ hid it (it still shows to its owner); `handleChangeableAt` is when the
+handle may next be set, changed or cleared (ISO 8601), or null when it may be now (always so for an account that never
+had a handle). `no-store`.
+
+**`POST /v1/profile`** (session) `{handle?, avatarUrl?}` → the same shape, as written. A field left out stays as it
+is; `null` clears it; other fields are ignored. A body that changes nothing writes nothing.
+
+- **The handle.** Trimmed, composed (Unicode NFC) and lowercased, then 3 to 20 of `a-z`, `0-9` and `_` with at least
+  one letter or digit; a control, format or other invisible character anywhere refuses it. Anything else: 400
+  `bad_handle`, `detail.reason` `format`. Handles are unique by how they read, their *fold*: the handle in upper case
+  with its underscores removed, 0 read as O, 1 and L as I, 5 as S and 8 as B, so `alice1`, `a_l_i_c_e_1` and `AL1CE1`
+  are one handle. Refused as `reserved` (400 `bad_handle`): a fold equal to the fold of dyorhq, dyor, admin,
+  administrator, support, stellar, official, moderator, mod, help, team, staff, security, system, root, api, null,
+  undefined or everyone, of a compound that reads as the platform's or the network's own account or notice
+  (stellarhq, stellarorg, stellarfoundation, stellarteam, stellardev, stellarmod, stellarstaff, stellarhelp,
+  stellarsecurity, stellarnetwork, sdf, sdfteam, teamdyor, securityteam, securityalert, securitynotice, helpdesk,
+  helpcenter, helpteam, modteam, staffteam, staffhelp, systemnotice, systemalert, noreply, donotreply), or of offical,
+  oficial or suport (official and support misspelt, or in Spanish and Portuguese); or containing that of dyorhq, dyor,
+  admin, official, support or moderator, or of moderador (moderator in Spanish and Portuguese). So `dy0rhq`,
+  `the_admin`, `dyorhq_support`, `stellar_hq`, `offical`, `oficial` and `stellar_moderador` are reserved. The
+  compounds, offical, oficial and suport are matched whole, never as parts: `stellarfan`, `stellar_jo`, `koffi_caleb`,
+  `kofi_claire` and `katsu_port` are ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a
+  word of a short list of slurs and profanity. These two checks also read the handle with the other digits people
+  write for letters (2 as Z, 3 as E, 4 as A, 6 and 9 as G, 7 as T), save a year from 1900 to 2099 the handle ends with
+  (exactly four digits once its underscores are removed, as in `kevin_1994`): the handle is read once with the year's
+  four digits kept as digits, and once with its first digit read as a letter and the other three kept, and is refused
+  when either reading is (so `officia1999` and `officia1_999`, official with its l written as the 1 of the year, are
+  reserved, while `kevin_1994` passes). They match each name and word against a reading letter by letter, where a
+  name's m is also found as `rn` or `nn`, its w as `vv`, its d as `cl` (`c1` and `ci` too, since the fold reads L and
+  1 as I) and its q as `g` (or 9). A name or word of five letters or more also takes its own rn and vv as the m and w
+  they are drawn like. A reserved name of five letters or more, matched whole, and a reserved part of six or more
+  (dyorhq, official, support, moderator, moderador) also take a run of each of their letters; a blocked word, the
+  parts admin and dyor, and a shorter name count their letters exactly, since a short word found through a run sits
+  inside ordinary names and words run together (`techlink`, `phil_tiller`, `brad_milner`). A pair is read as one
+  letter only where the name has that letter, so it never eats a letter of the name beside it, and a name that holds
+  such a pair as letters of its own (official's ci, stellarnetwork's rn) is found as written too. So `4dmin`,
+  `mod3rator`, `st3llar`, `clyorhq`, `rnoclerator`, `clyor_news`, `stellarnetvvork`, `adnnin`, `stellarh9`,
+  `stellametwork`, `stelllarhq`, `offiicial`, `suppport` and `moderattor` are reserved too, while `clara`, `cyclist`,
+  `social`, `modern`, `corn`, `dinner`, `gold`, `holy_order`, `kofi_daily` and `allen_1994` stay ordinary handles. Known
+  to pass, and left to reports and moderation: a blocked word, dyor, or admin inside a longer handle, with a letter
+  doubled (`dyoor`, `the_admiin`); a name with a letter dropped or changed (`stelarhq`, `stellerhq`); d written `ol`
+  (`olyorhq`); official, support and moderator misspelt or in other languages, but for moderador anywhere and offical,
+  oficial and suport whole (`the_offical` and `suporte` pass); a reserved name, matched whole, followed by a year or
+  other digits (`oficial_1999`); and a word whose last two letters or more are written as the digits of a year the
+  handle ends with. The fold itself, which makes a handle unique, reads none of this (`b4` and `ba` are two handles).
+  Refused as `taken` (409 `handle_taken`): another account's handle has the same fold. Refused as `held` (409
+  `handle_taken`): the fold is held for another account (below). Setting the same handle again changes nothing.
+- **Changes.** An account's handle changes at most once a day: within 24 hours of the last time it was set, changed,
+  cleared or deleted with the profile, another change (a clear, or setting a handle where there is none, included) is
+  429 `handle_cooldown` with `detail.retryAt`, and the whole request writes nothing. The first handle an account ever
+  sets is never held back. A handle given up (changed, cleared, or deleted with the profile) is **held 14 days** for the
+  account that gave it up: nobody else may take it meanwhile (409 `handle_taken`, `held`), and that account may take
+  it back (a change like any other). An account holds **one handle at most**, the last it gave up: a new hold ends its
+  others, so the handle it gave up before is free to anyone from then.
+- **The photo.** `avatarUrl` is the `publicUrl` of one of the user's own uploads (`POST /v1/media/upload-url`, §12):
+  `uploads/<own address>/<uuid>.jpg`, `.png` or `.webp` on DyorHQ's storage, no GIF. Anything else, another account's
+  upload included: 400 `bad_image`, `detail.state` `format`. The upload is then checked against its ticket (§12) and
+  stored only when the check answers ok: otherwise 400 `bad_image` with `detail.state` `pending` (nothing stored there
+  yet: the phone tries once more a moment later), `missing` (nothing stored before its link expired), `rejected` (not
+  a picture of its declared type, or a photo given up before, below; deleted) or `legacy` (no ticket: an upload over
+  a week old, a photo given up included; upload it again). When Storage can't answer the check: 502 `storage_error`.
+  The photo the profile already shows, sent again, is not checked again (its ticket may be gone a week after it
+  settled), unless another request of the account's replaced it before this one is written: it is then checked as a
+  new photo. A photo replaced, cleared, or deleted with the profile is **given up for good**: its upload is marked
+  rejected, then removed from Storage after the write, unless one of the user's launches shows or names it. Sent
+  again, as the photo or as a launch's picture (`POST /v1/launches/metadata`), it is refused (400 `bad_image`; for a
+  launch, 400 `bad_media`), whatever is stored at its path later: its upload link can outlive the removal, and the
+  media job (§12) removes anything stored there again once that link has expired. `detail.state` is `rejected` while
+  its upload ticket is kept, and `legacy` once it is gone: housekeeping deletes a settled ticket over a week old, so a
+  photo uploaded more than a week before it was given up has no ticket left to mark and is refused as `legacy` at
+  once, and one given up sooner turns from `rejected` to `legacy` about a week after its upload. To use the same
+  picture again, upload it again. If Storage refuses the removal, the request still succeeds and the media job
+  removes it. A removed photo can stay in the CDN's cache for a few minutes.
+
+**`DELETE /v1/profile`** (session) → 204, no body, whether or not there was a profile: the profile, the reports the
+account made and the accounts it blocked, in one transaction; then its photo, from Storage. Its handle, if it had one,
+is held 14 days for the account as a clear holds it, so nobody can take it the moment it is deleted, and the account
+can set a new one 24 hours after the deletion at the earliest; that hold is then its only one (a handle held for it
+before is freed), and its expired holds are deleted. Its photo is given up for good, as a replaced one is. A profile
+DyorHQ hid keeps its row, emptied of its handle and photo, so it is still hidden if the account saves a profile again.
+Reports others made about the account, and others' blocks of it, stay. The phone calls it when the account is deleted.
+
+**`GET /v1/profiles?addresses=G…,G…`** (viewer) → `{profiles: [{address, handle, avatarUrl}]}`: the public profiles of
+1 to 50 distinct accounts (comma-separated, repeats allowed; an empty entry, an invalid G… or more than 50 distinct:
+400 `bad_arg`), in the order named. An account with no profile, or one that shows nothing (no handle and no photo), is
+left out, and so is a hidden profile, but for the caller's own. With a token, the accounts the caller blocked are left
+out too, and the answer is `no-store`; without one it is `public, max-age=15`. A token that is invalid or expired gets
+401, as on every viewer route.
+
+**`GET /v1/handle/:handle/available`** (public) → `{available: true}`, or `{available: false, reason}` with `reason`
+`format`, `reserved`, `blocked`, `taken` or `held`, as `POST /v1/profile` would refuse it now. A request that carries a
+token which verifies is answered for that account: its own handle, and handles held for it, are available to it.
+`no-store`. The editor asks it as the user types, debounced.
+
+**`POST /v1/reports`** (session) `{address, reason, note?}` → 204, no body: a report of the account's profile, for
+DyorHQ to review. `address` a G… other than the caller's own; `reason` one of `spam`, `impersonation`, `offensive`,
+`other`; `note` optional, at most 200 characters once trimmed (line breaks allowed, no other control or invisible
+character; blank is no note). Anything else: 400 `bad_arg`. One report per reporter, account and reason in 24 hours: a
+repeat within them (whatever its note) is answered 204 with nothing recorded, and doesn't count toward the day. At
+most 20 reports a UTC day per reporter: past them, 429 `rate_limited` and nothing is recorded.
+
+**`GET /v1/blocks`** (session) → `{blocked: [G…]}`: the accounts the caller blocked, the latest first.
+**`POST /v1/blocks`** (session) `{address}` → 204: blocks a G… other than the caller's own (400 `bad_arg` otherwise);
+blocking an account already blocked changes nothing; at most 1,000 per account, past which it is 400 `bad_arg` with
+`detail: {reason: "limit", max: 1000}`. **`DELETE /v1/blocks/:address`** (session) → 204, blocked or not (400
+`bad_arg` for a path that isn't a G…). A blocked account's profile is left out of the blocker's profile reads; the
+phone also hides it everywhere it shows accounts.
+
+**Limits** (§0): `POST` and `DELETE /v1/profile`, 10 a minute per account; reports, 5 a minute per account and 20 a UTC
+day; blocks and unblocks, 30 a minute per account; `GET /v1/profiles`, the base class (120 a minute per IP without a
+token, per account with one), without a token 60 a minute per IP group besides, and 3,000 a minute over every caller
+(`LITE_RATE_PROFILE_READ_GLOBAL`; 0 closes it);
+`GET /v1/handle/:handle/available`, 30 a minute per IP group, within the public 300. Over any: 429 `rate_limited`.
+When the counter can't answer, profile writes, reports, profile reads and availability checks are refused (429
+`rate_limited`); blocks go through.
+
+**Moderation by DyorHQ** (SQL, as the owner; `profiles_test.sql` runs the hiding and the handle's take-down):
+
+- *Hide a profile* from everyone but its owner, whether or not the account has a row (a deleted profile has none):
+  `insert into lite.profiles (address, hidden) values ('G…', true) on conflict (address) do update set hidden = true,
+  updated_at = now()`. `update lite.profiles set hidden = false, updated_at = now() where address = 'G…'` shows it
+  again. The row outlives the owner's `DELETE /v1/profile`, so the profile stays hidden if it is saved again.
+- *Take a handle off* and keep it off: hold its fold for an address no key signs for (`'G' || repeat('A', 55)`, whose
+  checksum is not an account's), with no end, then clear it, in one transaction:
+  `insert into lite.handle_holds (fold, address, until) select handle_fold, 'G' || repeat('A', 55), 'infinity' from
+  lite.profiles where address = 'G…' and handle_fold is not null on conflict (fold) do update set address =
+  excluded.address, until = excluded.until;` then `update lite.profiles set handle = null, handle_fold = null,
+  updated_at = now() where address = 'G…';`. The handle and its look-alikes are then 409 `handle_taken` (`held`) for
+  everyone, its former owner included; deleting that hold frees it. A handle that must never be used belongs in
+  `handles.ts` `RESERVED_NAMES` (a deployment).
+- *Remove a photo* and keep it off: mark its upload rejected and take it off the profile, in one transaction:
+  `update lite.media_uploads set status = 'rejected' where path = 'uploads/G…/<file>';` then `update lite.profiles set
+  avatar_path = null, updated_at = now() where address = 'G…' and avatar_path = 'uploads/G…/<file>';`. Sent again, the
+  photo is 400 `bad_image` (`rejected`, later `legacy` once housekeeping deletes the ticket); the media job deletes
+  the file from Storage on one of its next runs (every 10 minutes, §12), or delete it in the dashboard at once; the
+  CDN may serve it a few minutes more. An upload over a week old has no ticket left to mark: sent again it is refused
+  as `legacy` anyway, and its file is deleted in the dashboard. If a launch shows the same picture, clear it there too
+  (`lite.launch_metadata.image`, `lite.launches.image_url`), as a rejection by the check does.
+- *Read reports* from `lite.profile_reports`, the latest first by reported account: `select reported, reason, note,
+  reporter, created_at from lite.profile_reports order by reported, created_at desc`.

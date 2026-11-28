@@ -36,8 +36,10 @@ replaceSql(fakeSql((q, p) => {
     }
     return [];
   }
-  // A rejected picture is taken off any launch, and a verified one set on a listed launch made on it: none here.
+  // A rejected picture is taken off any launch and its uploader's profile photo, and a verified one set on a listed
+  // launch made on it: none here.
   if (q.startsWith("update lite.launch_metadata set image = null") || q.startsWith("update lite.launches set image_url = null")) return [];
+  if (q.startsWith("update lite.profiles set avatar_path = null")) return [];
   if (q.startsWith("update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null")) return [];
   throw new Error(`unexpected query: ${q}`);
 }));

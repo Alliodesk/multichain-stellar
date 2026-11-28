@@ -3,8 +3,9 @@
 // - checkUpload reads Storage's authenticated copy with a range for the first bytes, with a time limit (206; a 200 that
 //   ignores the range, of which only the first chunk is read; 416, or older Storage's 400, for an empty object; 404, or
 //   older Storage's 400, for nothing stored): a file that fits its ticket is verified with its stored size; one of
-//   another type, larger than the ticket, empty or not that kind of file is marked rejected first and then deleted
-//   through the Storage API, and stays rejected when that delete fails; nothing stored is pending while its URL is
+//   another type, larger than the ticket, empty or not that kind of file is marked rejected first, taken off any launch
+//   and off its uploader's profile photo, and then deleted through the Storage API, and stays rejected when that
+//   delete fails; nothing stored is pending while its URL is
 //   valid and missing for good after; Storage that can't answer, or a body that breaks off, is 502 storage_error and
 //   changes nothing; a settled ticket answers without asking Storage, and no ticket is legacy;
 // - a picture verified, by the media job or any other check, is set as the image of each listed launch whose URI is
@@ -22,6 +23,10 @@
 //   is skipped until migration 18 is applied or where there is no storage;
 // - a rejected file deleted before its upload URL was surely spent (UPLOAD_URL_SPENT_S after the ticket) is deleted
 //   again only after that, so its last delete meets the bound the hourly housekeeping waits for;
+// - a verified picture its owner gives up as their profile photo (deleteOwnUpload) has its ticket marked rejected
+//   under the upload's lock before its file is deleted, is refused from then on without Storage being read, and what
+//   is stored at its path again while its upload URL may still store a file is deleted by the media job once that URL
+//   is spent; a delete Storage refuses is made again by the media job; one a launch of the owner's uses is left;
 // - a ticket is reserved under the user's open tickets (5, over UPLOAD_URL_SPENT_S), their daily budget and the
 //   bucket's (10 arguments), and each refusal is 429 upload_budget with detail.reason ('open', 'address' or 'bucket')
 //   and its own message, before any URL is signed and with nothing written; videos get no ticket while Moments are off;
@@ -195,6 +200,12 @@ const database = fakeSql((q, p) => {
     if (q.startsWith("update lite.launches")) for (const l of launches) if (l.image_url === p[0]) l.image_url = null;
     return [];
   }
+  // A rejected picture is taken off its uploader's profile photo, by the profile's key (profiles_test.sql and
+  // profiles.test.ts check the rest).
+  if (q === "update lite.profiles set avatar_path = null, updated_at = now() where address = ? and avatar_path = ?") {
+    log.push(`update lite.profiles [${p.join(", ")}]`);
+    return [];
+  }
   if (q === "update lite.launches set image_url = ?, updated_at = now() where uri = ? and creator = ? and listed and image_url is null") {
     if (launchUpdateFails) {
       launchUpdateFails = false;
@@ -220,6 +231,21 @@ const database = fakeSql((q, p) => {
     for (const l of due) l.image_url = l.uri;
     log.push(`repair [${due.map((l) => l.token).join(", ")}]`);
     return due.map((l) => ({ token: l.token }));
+  }
+  // deleteOwnUpload: the upload's lock, then its mark when nothing uses it. Here only a launch of the uploader's whose
+  // image or URI is the picture uses it (profiles.test.ts and profiles_test.sql check the profile and metadata uses).
+  if (q === "select pg_advisory_xact_lock(hashtextextended(?, 0))") {
+    log.push(`lock ${p[0]}`);
+    return [{}];
+  }
+  if (q.startsWith("with in_use as ( select exists (select 1 from lite.profiles where address = ? and avatar_path = ?)")) {
+    assert(q.endsWith("marked as ( update lite.media_uploads set status = 'rejected', checked_at = now(), deleted_at = null where path = ? and not (select used from in_use) returning path) select used from in_use"), q);
+    const [user, , , url] = p.map(String);
+    const used = launches.some((l) => l.creator === user && (l.image_url === url || l.uri === url));
+    const t = tickets.get(String(p[7]));
+    if (!used && t) Object.assign(t, { status: "rejected", checked: now, deletedAt: null });
+    log.push(`mark unless used [${p[7]}]`);
+    return [{ used }];
   }
   if (q.startsWith("delete from lite.media_uploads where path = ?")) {
     log.push(`delete ticket [${p[0]}]`);
@@ -463,7 +489,7 @@ Deno.test("a media job whose repair fails has still deleted what rejected files 
   assertEquals(launches[0].image_url, url(late));
 });
 
-Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch, then deleted through Storage", async () => {
+Deno.test("an upload that doesn't fit its ticket is marked rejected with its size, taken off any launch and its uploader's profile photo, then deleted through Storage", async () => {
   const cases: [string, StoredObject][] = [
     ["more bytes than the ticket's", { type: "image/png", bytes: PNG, size: 30_000_000 }],
     ["another stored type", { type: "application/json", bytes: PNG }],
@@ -486,6 +512,7 @@ Deno.test("an upload that doesn't fit its ticket is marked rejected with its siz
       `update lite.media_uploads set status = 'rejected', actual_bytes = ?, checked_at = now() [${size}, ${p}]`,
       `update lite.launch_metadata [${url}]`,
       `update lite.launches [${url}]`,
+      `update lite.profiles [${ME}, ${p}]`,
       `DELETE ${p}`,
       `update lite.media_uploads set deleted_at = now() [${p}]`,
     ], what);
@@ -756,6 +783,75 @@ Deno.test("a rejected file deleted before its upload URL was surely spent is del
   log.length = 0;
   assertEquals((await media.sweepUploads()).deleted, 0);
   assertEquals(requests(), []);
+});
+
+Deno.test("a picture its owner gives up as their profile photo is marked rejected before its delete, refused from then on unread, and what is stored at its path again is deleted by the media job once its upload URL is spent", async () => {
+  reset();
+  const SECOND = 1000;
+  const spent = media.UPLOAD_URL_SPENT_S * SECOND;
+  const given = `uploads/${ME}/${crypto.randomUUID()}.png`;
+  // Verified 25 minutes ago, its ticket 30 minutes old: its upload URL may still store a file for 1 hour 35 more.
+  const t = ticket("image/png", 1000, 30 * MINUTE, { status: "verified", actual_bytes: PNG.length });
+  t.checked = Date.now() - 25 * MINUTE;
+  tickets.set(given, t);
+  objects.set(given, { type: "image/png", bytes: PNG });
+  assertEquals(await media.deleteOwnUpload(given, ME), true);
+  assertEquals(log, [
+    `lock upload:${given}`,
+    `mark unless used [${given}]`,
+    `DELETE ${given}`,
+    `update lite.media_uploads set deleted_at = now() [${given}]`,
+  ]);
+  assertEquals([t.status, objects.has(given)], ["rejected", false]);
+  assert(t.checked !== null && t.checked >= Date.now() - MINUTE && t.deletedAt !== null && t.deletedAt >= Date.now() - MINUTE);
+  // A file stored at the path again through the URL still valid: refused without reading it, as every rejected one.
+  objects.set(given, { type: "image/png", bytes: text("<html><p>not a picture</p></html>") });
+  log.length = 0;
+  assertEquals(await media.checkUpload(given), "rejected");
+  assertEquals(log, []);
+  // The media job leaves it while the URL may still store a file (another delete now could be followed by another
+  // upload), then deletes it once the URL is spent, at or after that bound, and never again.
+  assertEquals((await media.sweepUploads()).deleted, 0);
+  assertEquals(objects.has(given), true);
+  for (const key of ["created", "checked", "deletedAt"] as const) t[key] = t[key]! - spent;
+  log.length = 0;
+  assertEquals(await media.sweepUploads(), { checked: 0, verified: 0, rejected: 0, missing: 0, deleted: 1, errors: 0 });
+  assertEquals(requests(), [`DELETE ${given}`]);
+  assertEquals(objects.has(given), false);
+  assert(t.deletedAt! >= t.created + spent, "its last delete is at or after the URL was spent");
+  log.length = 0;
+  assertEquals((await media.sweepUploads()).deleted, 0);
+  assertEquals(requests(), []);
+
+  // Storage refuses the delete: rejected all the same, deleted_at empty; the media job deletes it CHECK_AFTER_S on (and
+  // once more after its URL is spent, as above).
+  reset();
+  const stuck = `uploads/${ME}/${crypto.randomUUID()}.jpg`;
+  const s2 = ticket("image/jpeg", 1000, 30 * MINUTE, { status: "verified", actual_bytes: JPEG.length });
+  tickets.set(stuck, s2);
+  objects.set(stuck, { type: "image/jpeg", bytes: JPEG });
+  downFor.add(stuck);
+  assertEquals(await media.deleteOwnUpload(stuck, ME), false);
+  assertEquals([s2.status, s2.deletedAt, objects.has(stuck)], ["rejected", null, true]);
+  assertEquals(await media.checkUpload(stuck), "rejected");
+  downFor.delete(stuck);
+  assertEquals((await media.sweepUploads()).deleted, 0, "not before CHECK_AFTER_S");
+  s2.checked = s2.checked! - media.CHECK_AFTER_S * SECOND - SECOND;
+  assertEquals((await media.sweepUploads()).deleted, 1);
+  assertEquals(objects.has(stuck), false);
+
+  // One a launch of the owner's shows or names is neither marked nor deleted; another creator's launch doesn't keep it.
+  reset();
+  const shown = `uploads/${ME}/${crypto.randomUUID()}.png`;
+  const url = `${STORAGE}/storage/v1/object/public/lite-media/${shown}`;
+  tickets.set(shown, ticket("image/png", 1000, 30 * MINUTE, { status: "verified" }));
+  objects.set(shown, { type: "image/png", bytes: PNG });
+  launches.push({ token: "CLAUNCH", uri: url, creator: ME, listed: true, image_url: url });
+  assertEquals(await media.deleteOwnUpload(shown, ME), false);
+  assertEquals([tickets.get(shown)!.status, objects.has(shown)], ["verified", true]);
+  launches[0].creator = "GOTHERCREATORXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX";
+  assertEquals(await media.deleteOwnUpload(shown, ME), true);
+  assertEquals([tickets.get(shown)!.status, objects.has(shown)], ["rejected", false]);
 });
 
 Deno.test("the media job never lets uploads Storage can't answer for hold the queue: each waits at the back, and a bad upload behind them is still deleted", async () => {

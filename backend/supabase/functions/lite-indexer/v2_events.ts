@@ -22,7 +22,7 @@ import { ratio, SOROSWAP_POOL_FEE_BPS } from "../_shared/launchpad.ts";
 import type { NetworkConfig } from "../_shared/networks.ts";
 import { native, rpcServer, sv, view, xdr } from "../_shared/stellar.ts";
 import { errorName } from "../_shared/v2_errors.ts";
-import { launchFacts, pairSide, watchContract } from "./handlers/launchpad.ts";
+import { launchFacts, pairSide, underUploadLock, watchContract } from "./handlers/launchpad.ts";
 import { cursorLedger, deploymentKey, handle as handleV1, sameDeployment, streamStart } from "./jobs/main_events.ts";
 import { clearIndexed, resetAllowed } from "./jobs/reset.ts";
 import { CAUGHT_UP_LEDGERS, GROUP_SIZE, ledgerOf, mergeGroups, type Position, RETENTION_MARGIN } from "./jobs/watch.ts";
@@ -497,8 +497,11 @@ export async function launchpadV2Event(e: Event, d: Decodable, net: NetworkConfi
   switch (kind) {
     case "launch": {
       const l = decodeLaunchV2(d);
-      const facts = await launchFacts(l, net);
+      const read = await launchFacts(l, net);
       await once(e, contract, d, l.token, async (tx) => {
+        // A launch on its creator's own upload: that upload's ticket read again under its lock, in this transaction
+        // (handlers/launchpad.ts underUploadLock).
+        const facts = await underUploadLock(tx, read);
         await tx`
           insert into lite.launches (token, creator, quote, name, symbol, uri, launch_index, supply, phantom, threshold, creator_fee_bps,
                                      quote_reserve, token_reserve, created_ledger, created_at, fee_bps, protocol_share_bps, listed,

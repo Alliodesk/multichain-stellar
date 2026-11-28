@@ -2434,6 +2434,35 @@
         }
       }
     },
+    "Keep the note to 200 characters or fewer, with no invisible characters." : {
+      "comment" : "An error when reporting another user's profile to DyorHQ: the optional note the user wrote is longer than 200 characters, or holds an invisible character (such as a zero-width space). Line breaks are fine.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota debe tener 200 caracteres o menos, sin caracteres invisibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note doit faire 200 caractères au plus, sans caractère invisible."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메모는 보이지 않는 문자 없이 200자 이내로 작성하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备注不得超过 200 个字符，且不能包含不可见字符。"
+          }
+        }
+      }
+    },
     "Launch" : {
       "comment" : "[tight] A noun: the Stellar launchpad tab, and its title.",
       "localizations" : {
@@ -5920,6 +5949,151 @@
         }
       }
     },
+    "That handle is reserved. Choose another." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: DyorHQ keeps this name (or one that looks like it) for itself, such as admin or support.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese nombre de usuario está reservado. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom d'utilisateur est réservé. Choisissez-en un autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예약된 사용자 이름입니다. 다른 이름을 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该用户名已被保留。换一个。"
+          }
+        }
+      }
+    },
+    "That handle is taken. Choose another." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: another account already has this name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese nombre de usuario ya está en uso. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom d'utilisateur est déjà pris. Choisissez-en un autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 사용 중인 사용자 이름입니다. 다른 이름을 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该用户名已被占用。换一个。"
+          }
+        }
+      }
+    },
+    "That handle isn't allowed. Choose another." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the name contains a word DyorHQ doesn't allow.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese nombre de usuario no está permitido. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom d'utilisateur n'est pas autorisé. Choisissez-en un autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "허용되지 않는 사용자 이름입니다. 다른 이름을 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该用户名不被允许。换一个。"
+          }
+        }
+      }
+    },
+    "That handle isn't available. Choose another." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the name can't be had, for a reason the app has no more specific words for.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese nombre de usuario no está disponible. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom d'utilisateur n'est pas disponible. Choisissez-en un autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용할 수 없는 사용자 이름입니다. 다른 이름을 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该用户名不可用。换一个。"
+          }
+        }
+      }
+    },
+    "That handle was used recently and isn't free yet. Choose another." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: another account gave this name up less than 14 days ago, and it is kept for that account until then.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese nombre de usuario se usó hace poco y aún no está libre. Elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce nom d'utilisateur a été utilisé récemment et n'est pas encore libre. Choisissez-en un autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최근에 사용된 사용자 이름이라 아직 쓸 수 없습니다. 다른 이름을 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该用户名最近有人使用过，暂时还不能使用。换一个。"
+          }
+        }
+      }
+    },
     "That passkey is for a different account. Use this account's passkey." : {
       "comment" : "An error: the unlock gave another account's key.",
       "localizations" : {
@@ -5949,6 +6123,35 @@
         }
       }
     },
+    "That photo couldn't be used. Choose another." : {
+      "comment" : "An error when setting a profile photo: the server's checks refused the file.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo usar esa foto. Elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette photo n'a pas pu être utilisée. Choisissez-en une autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 사진은 사용할 수 없습니다. 다른 사진을 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用该照片。换一张。"
+          }
+        }
+      }
+    },
     "That ticker looks like another token's. Choose another." : {
       "comment" : "An error: the ticker chosen for a new coin looks like an existing token's.",
       "localizations" : {
@@ -5974,6 +6177,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该代号与其他代币的相似。换一个。"
+          }
+        }
+      }
+    },
+    "That upload has expired. Choose the photo again." : {
+      "comment" : "An error when setting a profile photo: the upload it refers to is too old for the server to use now.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa subida ha caducado. Vuelve a elegir la foto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce téléversement a expiré. Choisissez à nouveau la photo."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업로드가 만료되었습니다. 사진을 다시 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该上传已过期。请重新选择照片。"
           }
         }
       }
@@ -6032,6 +6264,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录未通过此 iPhone 的检查。未签名任何内容。"
+          }
+        }
+      }
+    },
+    "This account can't be blocked." : {
+      "comment" : "An error: this user can't be blocked (for example, it is the user's own account, or the address isn't an account). Blocking hides a user's name and photo from this user.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede bloquear esta cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte ne peut pas être bloqué."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 계정은 차단할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法屏蔽此账户。"
+          }
+        }
+      }
+    },
+    "This account can't be unblocked." : {
+      "comment" : "An error: this user can't be unblocked (the address isn't an account). Unblocking shows a blocked user's name and photo again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede desbloquear esta cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte ne peut pas être débloqué."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 계정은 차단을 해제할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法取消屏蔽此账户。"
           }
         }
       }
@@ -6239,6 +6529,35 @@
         }
       }
     },
+    "This isn't available yet. Try again later." : {
+      "comment" : "An error: the server doesn't offer this feature yet (it was set up before the feature existed).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto aún no está disponible. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas encore disponible. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 사용할 수 없습니다. 나중에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此功能暂不可用。请稍后再试。"
+          }
+        }
+      }
+    },
     "This launch hit its target and is moving to Soroswap." : {
       "comment" : "A launch that reached its target.",
       "localizations" : {
@@ -6264,6 +6583,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此发射已达到目标，正在迁移到 Soroswap。"
+          }
+        }
+      }
+    },
+    "This profile can't be reported." : {
+      "comment" : "An error: this user's profile can't be reported to DyorHQ (for example, it is the user's own profile, or the address isn't an account).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este perfil no se puede reportar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil ne peut pas être signalé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 프로필은 신고할 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法举报此个人资料。"
           }
         }
       }
@@ -6409,6 +6757,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收款地址（G…）"
+          }
+        }
+      }
+    },
+    "Too many changes at once. Wait a moment and try again." : {
+      "comment" : "An error: blocking or unblocking users was refused because this account made too many such changes in a short time.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados cambios a la vez. Espera un momento y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trop de changements à la fois. Patientez un instant et réessayez."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "한 번에 너무 많이 변경했습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "短时间内更改过多。稍等片刻后重试。"
           }
         }
       }
@@ -6728,6 +7105,64 @@
         }
       }
     },
+    "Use 3 to 20 lowercase letters, numbers or underscores, with at least one letter or number." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name: 3 to 20 lowercase letters, digits or underscores, with at least one letter or digit (underscores alone aren't a handle). An error, and live feedback while typing one: the handle typed doesn't have that form.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa de 3 a 20 letras minúsculas, números o guiones bajos, con al menos una letra o un número."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez 3 à 20 lettres minuscules, chiffres ou tirets bas, dont au moins une lettre ou un chiffre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영문 소문자, 숫자, 밑줄(_)로 3~20자를 입력하십시오. 영문자나 숫자가 하나 이상 있어야 합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用 3 到 20 个小写字母、数字或下划线，且至少包含一个字母或数字。"
+          }
+        }
+      }
+    },
+    "Use a JPEG, PNG or WebP photo." : {
+      "comment" : "An error when setting a profile photo: the file isn't one of these image types. JPEG, PNG and WebP are file format names, never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa una foto JPEG, PNG o WebP."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez une photo JPEG, PNG ou WebP."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG, PNG 또는 WebP 사진을 사용하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用 JPEG、PNG 或 WebP 格式的照片。"
+          }
+        }
+      }
+    },
     "Valued at reference prices." : {
       "comment" : "Under Stellar Home's balance.",
       "localizations" : {
@@ -6931,6 +7366,64 @@
         }
       }
     },
+    "You can change your handle once a day. Try again after %@." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the handle was changed less than a day ago. %@ is the date and time it may change again, already written in the current language (“Nov 23, 2026 at 10:00 AM”).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiar tu nombre de usuario una vez al día. Vuelve a intentarlo después de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez changer de nom d'utilisateur une fois par jour. Réessayez après %@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 이름은 하루에 한 번 바꿀 수 있습니다. %@ 이후에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户名每天只能更改一次。请在 %@ 之后再试。"
+          }
+        }
+      }
+    },
+    "You can change your handle once a day. Try again later." : {
+      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the handle was changed less than a day ago; the server didn't say when it may change again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiar tu nombre de usuario una vez al día. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez changer de nom d'utilisateur une fois par jour. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용자 이름은 하루에 한 번 바꿀 수 있습니다. 나중에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户名每天只能更改一次。请稍后再试。"
+          }
+        }
+      }
+    },
     "You get about" : {
       "comment" : "Swap: the row with the amount received, about.",
       "localizations" : {
@@ -7072,6 +7565,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你需要重新登录才能使用 Stellar。你的 Stellar 资金仍在你的账户中。"
+          }
+        }
+      }
+    },
+    "You've blocked as many accounts as you can. Unblock one to block another." : {
+      "comment" : "An error: blocking another user was refused because this account has already blocked the most accounts allowed (1,000). Blocking hides a user's name and photo from this user; unblocking shows them again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has bloqueado el máximo de cuentas posible. Desbloquea una para bloquear otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez bloqué le nombre maximal de comptes. Débloquez-en un pour en bloquer un autre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차단할 수 있는 계정 수를 모두 채웠습니다. 다른 계정을 차단하려면 먼저 한 계정을 차단 해제하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你屏蔽的账户已达上限。请先取消屏蔽一个账户，再屏蔽其他账户。"
+          }
+        }
+      }
+    },
+    "You've sent a lot of reports. Try again later." : {
+      "comment" : "An error: reporting another user's profile to DyorHQ was refused because this account sent too many reports recently.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has enviado muchos reportes. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez envoyé beaucoup de signalements. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "신고를 너무 많이 보냈습니다. 나중에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你提交的举报过多。请稍后再试。"
           }
         }
       }
@@ -7304,6 +7855,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的手机会在签名前将每笔交易与此处显示的内容核对。其他任何内容都会被拒绝。"
+          }
+        }
+      }
+    },
+    "Your photo didn't finish uploading. Choose it again." : {
+      "comment" : "An error when setting a profile photo: the server never received the uploaded file.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu foto no terminó de subirse. Vuelve a elegirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléversement de votre photo n'a pas abouti. Choisissez-la à nouveau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진 업로드가 끝나지 않았습니다. 사진을 다시 고르십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的照片未能上传完成。请重新选择。"
+          }
+        }
+      }
+    },
+    "Your photo is still being checked. Try again in a moment." : {
+      "comment" : "An error when setting a profile photo: the photo was uploaded but the server hasn't finished checking it yet.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu foto todavía se está revisando. Vuelve a intentarlo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre photo est encore en cours de vérification. Réessayez dans un instant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사진을 아직 확인하는 중입니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的照片仍在检查中。请稍后再试。"
           }
         }
       }

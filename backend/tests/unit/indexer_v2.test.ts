@@ -19,12 +19,15 @@
 //   every run, archived ones restored in a transaction of their own before anything graduates; v2's quotes, per-launch
 //   entries and owed fees in the rotation; every fee under the cap (each WASM alone, 25 days at most a transaction), a
 //   failing transaction stopping neither the others nor the rotation;
+// - a v2 launch on its creator's own picture: written under the upload's lock, its ticket read again in the event's
+//   transaction, and recorded unlisted with no image when the picture was given up since its check;
 // - the indexer's jobs: v2 runs inside them, each part whatever the others do.
 import { Account, Address, Keypair, nativeToScVal, Operation, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertFalse } from "jsr:@std/assert@1";
 import type { PathReport } from "../../supabase/functions/_shared/ttl.ts";
 import type { Chain, KeeperJobV2, KeeperV2Report, LaunchStatus, Sim } from "../../supabase/functions/lite-indexer/v2_keeper.ts";
 import { fakeSql, type Row, setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
+import { PNG, TICKET } from "../fixtures/storage.ts";
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
@@ -520,6 +523,78 @@ Deno.test("recording: a grad_fail names its failure on the launch; exec-aquarius
     await ev.launchpadV2Event(rpcEvent("0001-10404"), fail(4, 10_404), AQUA_NET);
   } finally {
     console.warn = warn;
+  }
+});
+
+Deno.test("recording: a v2 launch on its creator's own picture is written under the upload's lock, its ticket read again in the event's transaction; a picture marked rejected since its check is recorded unlisted and with no image", async () => {
+  const storage = "https://example.supabase.co";
+  const base = `${storage}/storage/v1/object/public/lite-media/`;
+  const picture = `uploads/${CREATOR}/d1ce0004-0296-4ba8-a4c8-9ebd74f07d5e.png`;
+  const launchOn = (uri: string) =>
+    decoded([sym("launch"), addr(TOKEN), addr(CREATOR)], map({
+      quote: addr(XLM), name: str("Accra Cat"), symbol: str("ACAT"), uri: str(uri), nonce: u64(7), supply: i128(10_000_000_000_000_000n),
+      phantom: i128(20_000_000_000n), threshold: i128(43_245_553_200n), fee_bps: u32(100), protocol_share_bps: u32(5_000),
+      creator_fee_bps: u32(200), venue: u32(0), fallback_venue: u32(0), venue_locked: bool(false), holder_sharing: bool(true),
+      recipient: addr(G(22)), launch_fee: i128(100_000_000n),
+    }));
+  // The check (launchFacts, before the transaction) reads the ticket verified; the read under the lock reads `status`,
+  // as if the owner's profile photo had been given up in between, its mark finding no launch row yet. Each step names
+  // a statement sent outside a transaction, and the transaction's begin and commit are steps too.
+  let status = "rejected";
+  const steps: string[] = [];
+  const inserts: unknown[][] = [];
+  const answerer = (tx: boolean) => (q: string, p: unknown[]): Row[] => {
+    const where = tx ? "" : " (outside a transaction)";
+    if (q === TICKET && p[1] === picture) return [{ content_type: "image/png", bytes: PNG.length, status: "verified", expired: false }];
+    if (q === "select pg_advisory_xact_lock(hashtextextended(?, 0))") steps.push(`lock ${p[0]}${where}`);
+    if (q === "select status from lite.media_uploads where path = ?" && p[0] === picture) {
+      steps.push(`status ${status}${where}`);
+      return [{ status }];
+    }
+    if (q.startsWith("insert into lite.v2_events")) {
+      steps.push(`event${where}`);
+      return [{ event_id: p[0] }];
+    }
+    if (q.startsWith("insert into lite.launches")) {
+      steps.push(`insert${where}`);
+      inserts.push(p);
+    }
+    if (q.startsWith("insert into lite.watch")) steps.push(`watch${where}`);
+    return [];
+  };
+  const txDatabase = fakeSql(answerer(true));
+  const database = fakeSql(answerer(false));
+  (database as unknown as { begin: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> }).begin = async (fn) => {
+    steps.push("begin");
+    try {
+      const out = await fn(txDatabase);
+      steps.push("commit");
+      return out;
+    } catch (err) {
+      steps.push("rollback");
+      throw err;
+    }
+  };
+  replaceSql(database);
+  Deno.env.set("SUPABASE_URL", storage);
+  // The insert's parameters: the URI is the 6th, listed the 17th and the image the 19th (launch_index is a literal).
+  const [URI, LISTED, IMAGE] = [5, 16, 18];
+  try {
+    await ev.launchpadV2Event(rpcEvent("0005-1"), launchOn(`${base}${picture}`), NET);
+    assertEquals(steps, ["begin", "event", `lock upload:${picture}`, "status rejected", "insert", "watch", "watch", "commit"]);
+    assertEquals([inserts[0][URI], inserts[0][LISTED], inserts[0][IMAGE]], [`${base}${picture}`, false, null], "not listed, no image");
+    // Still verified: listed with its picture, written the same way, after the read under the lock.
+    status = "verified";
+    steps.length = 0;
+    await ev.launchpadV2Event(rpcEvent("0005-2"), launchOn(`${base}${picture}`), NET);
+    assertEquals(steps, ["begin", "event", `lock upload:${picture}`, "status verified", "insert", "watch", "watch", "commit"]);
+    assertEquals([inserts[1][LISTED], inserts[1][IMAGE]], [true, `${base}${picture}`]);
+    // A launch on metadata takes no upload's lock.
+    steps.length = 0;
+    await ev.launchpadV2Event(rpcEvent("0005-3"), launchOn(`${base}launches/${CREATOR}/aef9135a-6c53-435a-a2e4-5bb339faa0e1.json`), NET);
+    assertEquals(steps, ["begin", "event", "insert", "watch", "watch", "commit"]);
+  } finally {
+    Deno.env.delete("SUPABASE_URL");
   }
 });
 

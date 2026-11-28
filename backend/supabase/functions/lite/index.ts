@@ -42,18 +42,22 @@ import * as holdings from "./routes/holdings.ts";
 import * as launches from "./routes/launches.ts";
 import * as markets from "./routes/markets.ts";
 import * as media from "./routes/media.ts";
+import * as moderation from "./routes/moderation.ts";
 import * as plans from "./routes/plans.ts";
 import * as portfolio from "./routes/portfolio.ts";
+import * as profile from "./routes/profile.ts";
 import * as swap from "./routes/swap.ts";
 
 /** Routes anyone may call (§6.0): sign-in, the network's configuration, fees, market data, the launchpad's economics,
- *  Earn's markets and rate history, and the local stack's stand-in for public Storage, whose uploads carry their own
- *  signature. None reads an account's data. */
-const PUBLIC = /^[A-Z]+ \/v1\/(auth\/|config$|fees$|markets(\/|$)|prices$|economics$|earn\/(markets|history)$|local-media\/)/;
+ *  Earn's markets and rate history, the local stack's stand-in for public Storage, whose uploads carry their own
+ *  signature, and whether a profile handle can be had (§6.19). None reads an account's data. */
+const PUBLIC =
+  /^[A-Z]+ \/v1\/(auth\/|config$|fees$|markets(\/|$)|prices$|economics$|earn\/(markets|history)$|local-media\/|handle\/:handle\/available$)/;
 
-/** Reads of on-chain facts, whose session is optional (§6.0, §6.18): with a token, the owner's view; with no
- *  Authorization header, the public view of ?address= (routes/auth.ts viewer()). A v2 launch's state is such a read. */
-const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|launches(\/:token(\/state)?)?|assets)$/;
+/** Reads whose session is optional (§6.0, §6.18): with a token, the owner's view; with no Authorization header, the
+ *  public view of ?address= (routes/auth.ts viewer()). The reads of on-chain facts, a v2 launch's state among them, and
+ *  public profiles by address (§6.19), whose answer with a token leaves out the accounts the caller blocked. */
+const VIEWER = /^GET \/v1\/(account|holdings|earn\/positions|launches(\/:token(\/state)?)?|assets|profiles)$/;
 
 export function isPublic(route: string): boolean {
   return PUBLIC.test(route);
@@ -68,13 +72,17 @@ export function isViewer(route: string): boolean {
  *  every route that simulates on RPC or builds a transaction against its class's per-account limit and its ceiling over
  *  every caller (quotes and previews; plan builds, sends and trustlines); upload tickets and metadata writes against
  *  their per-account limit and their ceiling over every caller; Disperse, submits and Friendbot's or the sponsor's
- *  claims against their own. Every route whose method isn't GET has an entry here, and one added without an entry
+ *  claims against their own; public profiles' writes (a handle or photo set, the profile deleted), reports, and blocks
+ *  against theirs (§6.19). Every route whose method isn't GET has an entry here, and one added without an entry
  *  fails router.test.ts; the one exception that test names is the local stack's PUT /v1/local-media/upload/:token
  *  (its public class alone: it answers 404 off a local stack, and its upload carries a signed token of its own). No
  *  GET route has one: six reads that reach the RPC or Horizon count against ceilings of their own in their handlers,
  *  only when the request reads the chain and before it does, so the requests answered from what the API kept never
  *  fill them: a v2 launch's live state (`state` with a session, `state_public` without one), and the asset search,
- *  holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts liveCount). The
+ *  holdings, the account, Earn positions and My Launchpad (`live` and `live_public`: ratelimit.ts liveCount). Two
+ *  public profile reads count in their handlers too, before the database is read: GET /v1/profiles against
+ *  `profile_read`'s ceiling over every caller (and, without a token, `profile_read_public`, per IP), and
+ *  GET /v1/handle/:handle/available against `handle_check`, per IP. The
  *  other GET routes that read the chain (portfolio's Earn positions, an owner's launch page, recipient checks,
  *  transaction status, on-chain activity) count in their base class alone, and go through when the counter can't
  *  answer (docs/DESIGN-stellar-parity.md §6.18). */
@@ -99,6 +107,11 @@ export const ROUTE_RATES: Record<string, RateClass[]> = {
   "POST /v1/launches/metadata": ["metadata"],
   "POST /v1/account/activate": ["activate"],
   "POST /v1/account/faucet": ["faucet"],
+  "POST /v1/profile": ["profile"],
+  "DELETE /v1/profile": ["profile"],
+  "POST /v1/reports": ["report"],
+  "POST /v1/blocks": ["block"],
+  "DELETE /v1/blocks/:address": ["block"],
 };
 
 /** The classes a request for `route` counts in: its base class (public for public routes, view for a viewer route
@@ -329,7 +342,7 @@ export class LiteRouter extends Router {
 
 // ------------------------------------------------------------------------------------------------ the API
 
-const MODULES = [auth, config, fees, account, disperse, plans, swap, markets, assets, launches, earn, media, contractsV2, holdings, portfolio, activity];
+const MODULES = [auth, config, fees, account, disperse, plans, swap, markets, assets, launches, earn, media, contractsV2, holdings, portfolio, activity, profile, moderation];
 
 export const router = new LiteRouter().before(guard);
 for (const m of MODULES) m.register(router);

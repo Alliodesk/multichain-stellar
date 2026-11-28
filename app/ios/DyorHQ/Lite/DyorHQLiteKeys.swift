@@ -148,9 +148,10 @@ enum DyorHQLiteKeys {
 
     /// Sign-out and erase (`LiteKeyBootstrap.forget`): the session's refresh token family is revoked (in the background,
     /// best effort), then the Stellar seed, session and account kept for `evm` go, with DyorHQLite's notes about the account (set up,
-    /// signed out of Stellar, the transfers it was told about), the Stellar figures saved for it (`StellarSaved`), the
-    /// remembered address, and what the network switch of earlier builds remembered for it. Call before
-    /// UserDefaults is wiped: it holds the Stellar address the Keychain items are filed under.
+    /// signed out of Stellar, the transfers it was told about, its own public profile and the accounts it blocked as
+    /// `ProfileStore` saved them), the Stellar figures saved for it (`StellarSaved`), the remembered address, and what the
+    /// network switch of earlier builds remembered for it. Call before UserDefaults is wiped: it holds the Stellar address
+    /// the Keychain items are filed under.
     static func forget(evm: Address) {
         let defaults = UserDefaults.standard
         // A Privy wallet lookup under way keeps nothing now.
@@ -158,7 +159,8 @@ enum DyorHQLiteKeys {
         if let stellar = stellarAddress(for: evm) {
             revokeSession(of: stellar)
             StellarKeychain.erase(account: stellar)
-            for note in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), "lite.notified.\(stellar)"] {
+            for note in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), "lite.notified.\(stellar)",
+                         ProfileStore.savedKey(stellar)] {
                 defaults.removeObject(forKey: note)
             }
         }

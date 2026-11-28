@@ -21,6 +21,9 @@ public final class LiteStore {
     let backend: LiteBackend
     /// The session that made it: the signing runs, the sign-in an action may need, and where a paused service is said.
     @ObservationIgnored weak var session: LiteSession?
+    /// Public profiles: the account's own (read with the account, saved on this iPhone), other accounts' by address,
+    /// and the accounts it blocked. Made with the store, and gone with it at Sign out of Stellar.
+    public let profiles: ProfileStore
 
     // MARK: - Reads (nil or empty until read; `parts` says how each part's last read went)
 
@@ -64,11 +67,14 @@ public final class LiteStore {
     @ObservationIgnored private var runs: [String: Task<[TxStatus], Error>] = [:]
     @ObservationIgnored private var settled: Set<String> = []
 
-    init(env: LiteEnvironment, backend: LiteBackend, address: String, config: LiteConfig?) {
+    /// `defaults`: where the own profile is saved between launches (the session's); nil saves nothing.
+    init(env: LiteEnvironment, backend: LiteBackend, address: String, config: LiteConfig?, defaults: UserDefaults? = nil) {
         self.env = env
         self.backend = backend
         self.address = address
         self.config = config
+        profiles = ProfileStore(owner: address, api: backend.api, defaults: defaults)
+        profiles.store = self
     }
 
     var api: LiteAPI { backend.api }
@@ -91,7 +97,9 @@ public final class LiteStore {
     }
 
     /// Reads everything again, in place: what was read stays on screen until a new read replaces it, and the header's
-    /// warning goes only once a whole round has gone through (a poll never makes it blink).
+    /// warning goes only once a whole round has gone through (a poll never makes it blink). The own profile and the
+    /// blocks are read with the account; their failures never reach the header (a server without profiles yet answers
+    /// 404, and the profiles say so themselves: `ProfileStore.isAvailable`).
     private func readAll() async {
         async let c: Void = refreshConfig()
         async let f: Void = refreshFees()
@@ -101,7 +109,8 @@ public final class LiteStore {
         async let t: Void = refreshActivity()
         async let p: Void = refreshPortfolios()
         async let l: Void = refreshLaunches(sort: "new")
-        _ = await (c, f, a, h, e, t, p, l)
+        async let r: Void = profiles.refresh()
+        _ = await (c, f, a, h, e, t, p, l, r)
         if failed.isEmpty, !parts.values.contains(.failed) { lastError = nil }
     }
 
@@ -763,7 +772,8 @@ public final class LiteStore {
         isTestnet && account?.firstFunding?.faucet?.claimed == false
     }
 
-    /// Uploads a photo, a video or a cover frame to DyorHQ's media storage; its URL.
+    /// Uploads a photo, a video or a cover frame to DyorHQ's media storage; its URL. A profile photo goes the same way
+    /// (`ProfileStore.setAvatar(jpeg:)`).
     func upload(_ data: Data, contentType: String) async throws -> String {
         let ticket = try await api.uploadTicket(contentType: contentType, bytes: data.count)
         try await api.upload(data, contentType: contentType, to: ticket)

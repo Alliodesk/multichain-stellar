@@ -23,9 +23,8 @@ import SwiftUI
 /// one that couldn't be read says so with Retry, and the last good one read stays.
 struct StellarLaunchpadProfileView: View {
     @Environment(\.stellarSession) private var session
-    /// The Monad account: the same DyorHQ account's name and picture, and what the saved figures are kept under.
+    /// The DyorHQ account: how it is signed in, and what the saved figures are kept under.
     @Environment(Session.self) private var account
-    @Environment(SocialSession.self) private var social
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var model = StellarLaunchpadProfileModel()
@@ -35,21 +34,15 @@ struct StellarLaunchpadProfileView: View {
     private var store: LiteStore? { session?.store }
     private var canSign: Bool { session?.canSign ?? false }
 
-    // Same identity as the user Profile screen, so the two feel like one profile.
-    private var avatarURL: URL? {
-        guard let raw = social.profile?.avatar_url, !raw.isEmpty else { return nil }
-        return URL(string: raw)
+    /// The same identity as Profile's header, so the two read as one profile: the account's public @handle and photo,
+    /// else its short Stellar address (`StellarIdentity`); never the sign-in's email or name.
+    private var identity: StellarIdentity {
+        StellarIdentity(address: stellarAddress?.checksummed, profiles: session?.profiles)
     }
     private var displayName: String {
-        social.profile?.display_name ?? account.account?.label ?? stellarAddress?.short ?? tr("My Launchpad")
-    }
-    private var initials: String {
-        let source = social.profile?.display_name ?? social.profile?.handle ?? account.account?.label ?? ""
-        let letters = source.split(whereSeparator: { $0 == " " || $0 == "@" }).prefix(2).compactMap { $0.first }
-        return letters.isEmpty ? "" : String(letters).uppercased()
+        identity.name.isEmpty ? tr("My Launchpad") : identity.name
     }
     private var subtitle: String {
-        if let handle = social.profile?.handle { return "@\(handle)" }
         if let method = account.account?.method { return method == .watchOnly ? tr("Watching this address") : tr("Signed in with \(method.title)") }
         return tr("Launchpad profile")
     }
@@ -112,6 +105,8 @@ struct StellarLaunchpadProfileView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            // The accounts the activity rows name: Report, and Block or Unblock, on someone else's.
+            .stellarModeration()
             .navigationTitle(tr("My Launchpad"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
@@ -138,7 +133,7 @@ struct StellarLaunchpadProfileView: View {
     private var headerSection: some View {
         Section {
             HStack(spacing: 14) {
-                Avatar(url: avatarURL, initials: initials, size: 56)
+                StellarAvatar(uri: identity.avatar, initials: identity.initials, size: 56)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: displayName).font(.title3.weight(.semibold)).lineLimit(1)
                     Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
