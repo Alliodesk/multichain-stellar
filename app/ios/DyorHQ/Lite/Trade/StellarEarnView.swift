@@ -258,6 +258,8 @@ struct StellarEarnMarketView: View {
                 if focused { withAnimation { proxy.scrollTo(ScrollTarget.ticket, anchor: .top) } }
             }
         }
+        // An account a History row names (`StellarActivityRow`): Report, and Block or Unblock, on someone else's.
+        .stellarModeration()
         .background(Color(.systemBackground))
         .toolbar(.hidden, for: .navigationBar)
         .keyboardDoneButton()

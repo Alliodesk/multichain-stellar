@@ -328,6 +328,13 @@ enum StellarLiveSession {
         held = (owner, session, signOut)
     }
 
+    /// The Stellar session kept for `owner`, as the app made it, for account deletion
+    /// (`AccountDeletion.deleteStellarProfile`); nil for another account's, a test's stand-in, or none.
+    static func session(owner: Address) -> LiteSession? {
+        guard let held, held.owner == owner else { return nil }
+        return held.session as? LiteSession
+    }
+
     /// Whether `session` is the one kept: false once the app's sign-out has taken it (`signOut(owner:)`).
     static func holds(_ session: AnyObject) -> Bool {
         held?.session === session

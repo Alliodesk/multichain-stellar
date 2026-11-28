@@ -1,4 +1,7 @@
 import DyorKit
+#if STELLAR_LITE
+import DyorLite
+#endif
 import SwiftUI
 
 /// Account deletion, as App Store guideline 5.1.1(v) requires of an app that creates accounts. Everything DyorHQ
@@ -32,6 +35,7 @@ enum AccountDeletion {
     /// is safe. Once it is deleted, this device signs out whatever happens next, so no later launch can recreate the
     /// profile (security audit 2026-09-26, RI-8); a Privy account that couldn't be deleted is reported afterwards
     /// (`Session.deletionNotice`). A passkey account goes through `deletePasskeyAccount`, which also removes the passkey.
+    /// On Stellar the first thing deleted, for either, is the account's public Stellar profile (`deleteStellarProfile`).
     @MainActor
     static func run(session: Session, social: SocialSession, env: AppEnvironment) async throws {
         guard let account = session.account else { return }
@@ -52,6 +56,11 @@ enum AccountDeletion {
             // A Privy login's token, fetched fresh before anything is deleted: delete-account takes only one issued in
             // the last 15 minutes, and a failure here leaves everything as it was.
             let privyToken = try await session.privyAccessToken(fresh: true)
+            #if STELLAR_LITE
+            // The account's public Stellar profile first: a failure stops here with nothing deleted.
+            try await deleteStellarProfile(StellarLiveSession.session(owner: account.address), account: account,
+                                           setUpHere: StellarSessions.isSetUp(account))
+            #endif
             if account.method == .emailPassword { notice = try await deleteEmailSignIn(social: social) }
             try await deleteServerRows(wallet: wallet, social: social)
             if let privyToken {
@@ -181,6 +190,11 @@ enum AccountDeletion {
             throw Failure.backendSignInNeeded(social.error ?? tr("the passkey session ended before it could sign"))
         }
         await social.settle()
+        #if STELLAR_LITE
+        // The account's public Stellar profile first: a failure stops here with nothing deleted.
+        try await deleteStellarProfile(StellarLiveSession.session(owner: address), account: session.account,
+                                       setUpHere: session.account.map { StellarSessions.isSetUp($0) } ?? false)
+        #endif
         try await deleteServerRows(wallet: wallet, social: social)
     }
 
@@ -199,6 +213,58 @@ enum AccountDeletion {
         try await social.client.delete("profiles", query: [URLQueryItem(name: "wallet", value: "eq.\(wallet)")])
     }
 }
+
+#if STELLAR_LITE
+
+extension AccountDeletion {
+    /// The deletion stopped before anything was deleted: the account's public Stellar profile couldn't be. `why` is in
+    /// the app's language already (`LiteErrorText`); nil when this iPhone can't reach the profile at all (`unreachable`).
+    struct StellarProfileNotDeleted: LocalizedError, Equatable {
+        let why: String?
+
+        /// The profile can't be reached from this iPhone: no Stellar session is kept for the account, its key can't sign
+        /// here, it isn't set up on this iPhone, or its store wasn't made.
+        static let unreachable = StellarProfileNotDeleted(why: nil)
+
+        var errorDescription: String? {
+            guard let why else {
+                return liteTr(LocalizedStringResource("Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach the account's public Stellar profile (its handle and photo) to delete it first, for example while the account isn't signed in on Stellar here. DyorHQ and Stellar are never translated"))
+            }
+            return liteTr(LocalizedStringResource("Nothing was deleted: your Stellar profile couldn't be deleted (\(why)). Try again in a few minutes.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because the account's public Stellar profile (its handle and photo) couldn't be removed. The value is why, in the app's words. Stellar is never translated"))
+        }
+    }
+
+    /// The public Stellar profile of `account` on DyorHQ's Stellar service (its handle, its photo, the reports it made
+    /// and the accounts it blocked), deleted before anything else of the account goes (`ProfileStore.deleteProfile`,
+    /// through the account's Stellar session `lite`).
+    ///
+    /// Only two accounts skip it, asking nothing: a watched address, whose profile is its owner's and never this
+    /// account's, and an account with no Stellar address on this iPhone, which never used Stellar here. For any other,
+    /// a profile this iPhone can't reach stops the deletion with nothing deleted (`StellarProfileNotDeleted.unreachable`),
+    /// since the handle and photo would stay public with no account left to remove them: no Stellar session kept for the
+    /// account, a key that can't sign here, or an account not set up on this iPhone (`setUpHere`; the store through
+    /// which the profile is reached is made only there). A session with no store (signed out of Stellar on this
+    /// iPhone) signs in again first, which makes it. A server without profiles yet answers 404, which counts as done.
+    /// Any other failure stops the deletion with nothing deleted and says why (`StellarProfileNotDeleted`); a passkey
+    /// prompt closed stops it as itself, and the form stays as it was.
+    @MainActor
+    static func deleteStellarProfile(_ lite: LiteSession?, account: Session.Account?, setUpHere: Bool) async throws {
+        guard let account, account.canSign, account.stellar != nil else { return }
+        guard let lite, lite.canSign, setUpHere else { throw StellarProfileNotDeleted.unreachable }
+        do {
+            if lite.profiles == nil { try await lite.signIn() }
+            guard let profiles = lite.profiles else { throw StellarProfileNotDeleted.unreachable }
+            try await profiles.deleteProfile()
+        } catch let error as StellarProfileNotDeleted {
+            throw error
+        } catch where isUserCancellation(error) {
+            throw error
+        } catch {
+            throw StellarProfileNotDeleted(why: LiteErrorText.describe(error))
+        }
+    }
+}
+#endif
 
 /// The confirmation sheet: what goes, what stays, the wallet-specific warning, and two deliberate steps
 /// (an acknowledgement and typing DELETE) before the destructive button.
@@ -244,6 +310,16 @@ struct DeleteAccountView: View {
                     if isPrivy { Label("Your \(method.title) sign-in account at Privy, including its embedded wallet", systemImage: "key") }
                     if method == .emailPassword { Label("The Privy account that verified your email, unless it's also another way into DyorHQ", systemImage: "key") }
                     if isPasskey { Label("Your passkey: DyorHQ asks your passkey app to remove it", systemImage: "person.badge.key") }
+                    #if STELLAR_LITE
+                    // Listed for the accounts whose deletion deletes it (`AccountDeletion.deleteStellarProfile`).
+                    if session.canSign, session.account?.stellar != nil {
+                        Label {
+                            Text("Your public Stellar profile: its handle and photo, and the reports and blocks you made", tableName: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted: the account's public profile on DyorHQ's Stellar service (its @handle and photo), with the reports it sent and the accounts it blocked. Stellar is never translated")
+                        } icon: {
+                            Image(systemName: "person.crop.circle")
+                        }
+                    }
+                    #endif
                     Label("Every key, session and cache stored on this device", systemImage: "trash")
                 } header: {
                     Text("What is deleted")

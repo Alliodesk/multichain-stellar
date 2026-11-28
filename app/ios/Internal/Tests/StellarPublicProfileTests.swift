@@ -1,0 +1,922 @@
+// Public profiles on Stellar in the app (a unique @handle and a photo per account): the signed-in account's identity on
+// Profile, Home, the side menu and My Launchpad is its @handle, else its short Stellar address, never its email; Edit
+// Profile checks a handle as it is typed and says why one can't be had in plain words, turns Save off where it can't
+// save (a server without profiles, a handle that can't change yet), asks before a handle is cleared and says when DyorHQ
+// hid the profile; another account's row (a creator, a trade, an activity row) names it by its handle and offers Report
+// and Block, never the account's own; account deletion deletes the Stellar profile before anything else, and stops when
+// this iPhone can't reach it; and the new text is in all five languages.
+@testable import DyorHQ
+import DyorKit
+import DyorLite
+import StellarKit
+import SwiftUI
+import XCTest
+
+@MainActor
+final class StellarPublicProfileTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        URLProtocol.registerClass(IdentityStub.self)
+    }
+
+    override func tearDown() {
+        URLProtocol.unregisterClass(IdentityStub.self)
+        super.tearDown()
+    }
+
+    /// A seed account set up on this iPhone, on `server`, signed in silently at launch, with its store (or, not
+    /// `resumed`, as signed out of Stellar: no session and no store); what it kept is forgotten when the test ends.
+    private func signedIn(on server: IdentityServer, resumed: Bool = true) async throws -> (session: LiteSession, address: String) {
+        let seed = (0..<32).map { _ in UInt8.random(in: 0...255) }
+        let address = try StellarSigner(seed: seed).address
+        UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(address))
+        addTeardownBlock {
+            StellarKeychain.erase(account: address)
+            for key in [LiteSession.activatedKey(address), LiteSession.signedOutKey(address), ProfileStore.savedKey(address)] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        let keys = GatedSeedKeyProvider(address: address, methodLabel: "Email & Password", network: "testnet", seed: { seed },
+                                        ownerCheck: StellarOwnerCheck(canAuthenticate: { true }, authenticate: { _ in true }))
+        let session = LiteSession(env: server.env, stellarAddress: address, keys: keys)
+        guard resumed else { return (session, address) }
+        await session.resumeAtLaunch()
+        XCTAssertNotNil(session.store, "set up on this iPhone: the store is made at launch")
+        return (session, address)
+    }
+
+    /// The DyorHQ account a deletion is for: signed in with `method`, its Stellar address `stellar`.
+    private func account(_ stellar: String?, method: Session.Method = .google) throws -> Session.Account {
+        Session.Account(address: try XCTUnwrap(Address(data: Data(repeating: 9, count: 20))), method: method, label: nil, stellar: stellar)
+    }
+
+    private func newAddress() throws -> String {
+        try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) }).address
+    }
+
+    /// Waits until `condition` holds (a batched read lands after its short window), for at most two seconds.
+    private func eventually(_ condition: () -> Bool) async throws {
+        for _ in 0..<200 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    // MARK: - The identity
+
+    func testTheIdentityIsTheHandleElseTheShortAddress() throws {
+        let address = try newAddress()
+        let short = "\(address.prefix(4))…\(address.suffix(4))"
+
+        let named = StellarIdentity(address: address, handle: "sky_lark", avatar: "https://example.com/a.jpg")
+        XCTAssertEqual(named.name, "@sky_lark")
+        XCTAssertEqual(named.handle, "sky_lark")
+        XCTAssertEqual(named.avatar, "https://example.com/a.jpg")
+        XCTAssertEqual(named.initials, "SL", "a letter from each of the handle's first two parts")
+        XCTAssertEqual(StellarIdentity(address: address, handle: "skylark42", avatar: nil).initials, "S")
+
+        let unnamed = StellarIdentity(address: address, handle: nil, avatar: nil)
+        XCTAssertEqual(unnamed.name, short, "no handle: the short Stellar address")
+        XCTAssertNil(unnamed.handle)
+        XCTAssertNil(unnamed.avatar)
+        XCTAssertEqual(unnamed.initials, String(address.dropFirst().prefix(2)), "the two characters after the address's G")
+        XCTAssertEqual(StellarIdentity(address: address, handle: "", avatar: "").name, short, "an empty handle is none")
+        XCTAssertNil(StellarIdentity(address: address, handle: "", avatar: "").avatar)
+        XCTAssertEqual(StellarIdentity(address: nil, handle: nil, avatar: nil), StellarIdentity(address: nil, handle: nil, avatar: nil))
+        XCTAssertEqual(StellarIdentity(address: nil, handle: nil, avatar: nil).name, "")
+        XCTAssertEqual(StellarIdentity(address: nil, handle: nil, avatar: nil).initials, "", "the person symbol")
+
+        // A photo anywhere but DyorHQ's own uploads is never loaded.
+        XCTAssertFalse(StellarAvatar.shows("https://example.com/a.jpg"))
+        XCTAssertFalse(StellarAvatar.shows(nil))
+        XCTAssertFalse(StellarAvatar.shows(""))
+    }
+
+    /// One of the account's own uploads under the build's media base, as the upload ticket names it
+    /// (`uploads/<address>/<uuid>.jpg`), is shown at every size the screens draw it: a trade's or an activity row's 12 pt,
+    /// the creator's row's 22 pt, Home's and the menu's 44 pt, My Launchpad's 56 pt and Edit Profile's 68 pt; the largest
+    /// source is the upload itself.
+    func testTheAccountsOwnUploadIsShownAtEverySize() throws {
+        let address = try newAddress()
+        let upload = "\(LiteGate.mediaBase.absoluteString)uploads/\(address)/\(UUID().uuidString.lowercased()).jpg"
+        for size: CGFloat in [12, 22, 32, 44, 56, 68] {
+            XCTAssertTrue(StellarAvatar.shows(upload, size: size), "\(size) pt")
+            XCTAssertEqual(StellarImages.sources(upload, pointSize: size).last?.url.absoluteString, upload, "\(size) pt")
+        }
+        let identity = StellarIdentity(address: address, handle: "sky_lark", avatar: upload)
+        XCTAssertEqual(identity.avatar, upload, "the profile's photo, as the server named it")
+        XCTAssertTrue(StellarAvatar.shows(identity.avatar))
+        // The same file on another host is never loaded.
+        XCTAssertFalse(StellarAvatar.shows("https://elsewhere.example/uploads/\(address)/\(UUID().uuidString.lowercased()).jpg"))
+    }
+
+    /// The signed-in account's name is never its sign-in's email or name, nor its letters taken from the email: before its
+    /// profile is read, without one, and on a server without profiles, its short Stellar address; with one, its handle.
+    func testTheSignedInAccountIsNamedByItsHandleNeverItsEmail() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let (session, address) = try await signedIn(on: server)
+        let account = Session.Account(address: try XCTUnwrap(Address(data: Data(repeating: 7, count: 20))), method: .google,
+                                      label: "pat.lee@example.com", stellar: address)
+        let short = "\(address.prefix(4))…\(address.suffix(4))"
+
+        let before = StellarIdentity.signedIn(account, session: session)
+        XCTAssertEqual(before.name, short)
+        XCTAssertNotEqual(before.initials, "PE", "never the email's letters")
+        XCTAssertFalse(before.name.contains("pat.lee") || before.name.contains("example.com"))
+
+        let photo = "https://media.stellar-identity.test/uploads/\(address)/\(UUID().uuidString.lowercased()).jpg"
+        server.configure { $0.handle = "joy"; $0.avatarUrl = photo }
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        let named = StellarIdentity.signedIn(account, session: session)
+        XCTAssertEqual(named.name, "@joy")
+        XCTAssertEqual(named.avatar, photo, "the profile's photo")
+        XCTAssertEqual(named.initials, "J")
+        XCTAssertEqual(StellarIdentity.signedIn(account, session: nil).name, short, "no session: the short address")
+        XCTAssertEqual(StellarIdentity.signedIn(nil, session: session).name, "", "nobody signed in")
+    }
+
+    func testOnAServerWithoutProfilesEveryAccountShowsItsShortAddress() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.profilesMissing = true }
+        let (session, address) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        XCTAssertFalse(profiles.isAvailable)
+        XCTAssertEqual(StellarIdentity(address: address, profiles: profiles).name, "\(address.prefix(4))…\(address.suffix(4))")
+        XCTAssertNil(StellarIdentity(address: address, profiles: profiles).avatar)
+        XCTAssertEqual(StellarIdentity(address: address, profiles: nil).name, "\(address.prefix(4))…\(address.suffix(4))")
+    }
+
+    /// Profile's header, Home's avatar, the side menu and My Launchpad read the account's identity from its Stellar
+    /// profile (`StellarIdentity`), never the Monad profile or the sign-in's label (its email), in the Stellar build; the
+    /// header opens Edit Profile, with Edit beside the name.
+    func testTheIdentityScreensReadTheStellarProfileNeverTheEmail() throws {
+        let profile = try Self.source("DyorHQ/Profile/ProfileView.swift")
+        let home = try Self.source("DyorHQ/Home/HomeView.swift")
+        let header = try XCTUnwrap(home.components(separatedBy: "struct HomeHeader: View {").last?.components(separatedBy: "\n}\n").first)
+        let menu = try Self.source("DyorHQ/Menu/SideMenuView.swift")
+        let launchpad = try Self.source("DyorHQ/Lite/Launch/StellarLaunchpadProfileView.swift")
+        for (name, text) in [("ProfileView", profile), ("HomeHeader", header), ("SideMenuView", menu), ("StellarLaunchpadProfileView", launchpad)] {
+            let stellar = Self.stellarCode(text)
+            for read in ["social.profile", "account.label", "account?.label", "Avatar(url:"] {
+                XCTAssertFalse(stellar.contains(read), "\(name): \(read) in the Stellar build")
+            }
+            XCTAssertTrue(stellar.contains("StellarIdentity"), name)
+            XCTAssertTrue(stellar.contains("StellarAvatar(uri: identity"), name)
+        }
+        XCTAssertTrue(profile.contains("NavigationLink { StellarEditProfileView() } label: { headerRow(account) }"), "the header opens Edit Profile")
+        XCTAssertTrue(profile.contains(#"Text("Edit", tableName: "StellarProfile""#))
+        XCTAssertTrue(ProfileView.opensEditor(Session.Account(address: try XCTUnwrap(Address(data: Data(repeating: 8, count: 20))), method: .google, label: nil)))
+        XCTAssertFalse(ProfileView.opensEditor(Session.Account(address: try XCTUnwrap(Address(data: Data(repeating: 8, count: 20))), method: .watchOnly, label: nil)),
+                       "a watched address has no profile of its own")
+        // The sign-in method's line stays under the name, the email never.
+        XCTAssertTrue(menu.contains("if displayName == short { return tr(\"Signed in with \\(account.method.nameInSentence)\") }"))
+    }
+
+    /// An activity row naming another account (a send's recipient, a deposit's sender) names it by its handle when the row
+    /// knows one, else by its short address as before; the rows' accounts are read together (`counterparties`).
+    func testActivityRowsNameTheOtherAccountByItsHandle() async throws {
+        let other = try newAddress()
+        let short = "\(other.prefix(4))…\(other.suffix(4))"
+        XCTAssertEqual(StellarActivityRow.counterparty(.to(address: other, amount: nil)), other)
+        XCTAssertEqual(StellarActivityRow.counterparty(.from(address: other, amount: nil)), other)
+        XCTAssertNil(StellarActivityRow.counterparty(.pool("Blend TestnetV2")))
+        XCTAssertNil(StellarActivityRow.counterparty(.name("Cat")))
+        XCTAssertEqual(StellarActivityRow.subtitle(.to(address: other, amount: nil)), Text(verbatim: short), "no handle known: the short address")
+        XCTAssertEqual(StellarActivityRow.subtitle(.to(address: other, amount: nil), name: { _ in "@bob" }), Text(verbatim: "@bob"))
+        XCTAssertEqual(StellarActivityRow.subtitle(.from(address: other, amount: nil), name: { _ in "@bob" }), Text(verbatim: "@bob"))
+
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.publicProfiles = [other: ["address": other, "handle": "bob"]] }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        profiles.prefetch([other])
+        try await eventually { profiles.handle(for: other) != nil }
+        XCTAssertEqual(StellarIdentity(address: other, profiles: profiles).name, "@bob", "what the row names the account by")
+        let source = try Self.source("DyorHQ/Lite/Design/StellarActivityRow.swift")
+        XCTAssertTrue(source.contains("Self.subtitle(subtitle, name: { identity?.name ?? StellarIdentity.short($0) })"))
+        let feed = try Self.source("DyorHQ/Lite/Profile/StellarRecentActivityView.swift")
+        XCTAssertTrue(feed.contains(".onChange(of: model.counterparties, initial: true) { _, addresses in session?.profiles?.prefetch(addresses) }"))
+    }
+
+    /// Anyone can send a payment to any address, and so put their handle and photo in its activity: an activity row
+    /// naming someone else's account offers Report, and Block or Unblock, for it in its context menu, as the creator's
+    /// and the trades' rows do, on every screen that lists activity rows. A row whose status line stands in place of the
+    /// name, or that names no account, offers nothing.
+    func testActivityRowsOfferReportAndBlockForTheAccountTheyName() throws {
+        let other = try newAddress()
+        XCTAssertEqual(StellarActivityRow.named(status: "success", subtitle: .from(address: other, amount: nil)), other, "a deposit's sender")
+        XCTAssertEqual(StellarActivityRow.named(status: "success", subtitle: .to(address: other, amount: nil)), other, "a send's recipient")
+        XCTAssertNil(StellarActivityRow.named(status: "pending", subtitle: .to(address: other, amount: nil)), "the status line, not the name")
+        XCTAssertNil(StellarActivityRow.named(status: "failed", subtitle: .to(address: other, amount: nil)))
+        XCTAssertNil(StellarActivityRow.named(status: "success", subtitle: .pool("Blend TestnetV2")))
+        XCTAssertNil(StellarActivityRow.named(status: "success", subtitle: nil))
+
+        let row = try Self.source("DyorHQ/Lite/Design/StellarActivityRow.swift")
+        XCTAssertTrue(row.contains("if let named { StellarModerationItems(address: named) }"), "a row that opens its transaction: in its menu")
+        XCTAssertTrue(row.contains("content.stellarModerationMenu(for: named)"), "a row without a page: a menu of its own")
+        for path in ["DyorHQ/Lite/Profile/StellarRecentActivityView.swift", "DyorHQ/Lite/Launch/StellarLaunchpadProfileView.swift",
+                     "DyorHQ/Lite/Trade/StellarEarnView.swift"] {
+            let screen = try Self.source(path)
+            XCTAssertTrue(screen.contains("StellarActivityRow(item: item)"), path)
+            XCTAssertTrue(screen.contains(".stellarModeration()"), "\(path): the screen offers moderation")
+        }
+    }
+
+    // MARK: - Edit Profile
+
+    typealias EditForm = StellarEditProfileModel
+
+    func testTheEditorSaysWhyAHandleCantBeHadInPlainWords() {
+        XCTAssertEqual(EditForm.note(.idle), .hint)
+        XCTAssertEqual(EditForm.note(.checking("joy")), .checking)
+        XCTAssertEqual(EditForm.note(.done("joy", .available)), .available)
+        for reason in ProfileStore.HandleReason.allCases {
+            XCTAssertEqual(EditForm.note(.done("joy", .unavailable(reason))), .unavailable(LiteErrorText.handle(reason)), reason.rawValue)
+        }
+        XCTAssertEqual(EditForm.note(.done("joy", .unavailable(nil))), .unavailable(LiteErrorText.handle(nil)))
+        XCTAssertEqual(EditForm.note(.failed("joy", "No connection.")), .failed("No connection."))
+        XCTAssertEqual(LiteErrorText.handle(.taken), "That handle is taken. Choose another.")
+        XCTAssertEqual(LiteErrorText.handle(.reserved), "That handle is reserved. Choose another.")
+        XCTAssertEqual(LiteErrorText.handle(.held), "That handle was used recently and isn't free yet. Choose another.")
+        XCTAssertEqual(liteTr(EditForm.availableNote), "This handle is available.")
+    }
+
+    func testSaveNeedsProfilesAFreeHandleAndNoCooldown() {
+        func canSave(available: Bool = true, busy: Bool = false, typed: String = "joy", own: String? = nil,
+                     check: EditForm.Check = .done("joy", .available), coolingDown: Bool = false) -> Bool {
+            EditForm.canSave(available: available, busy: busy, typed: typed, own: own, check: check, coolingDown: coolingDown)
+        }
+        XCTAssertTrue(canSave(), "a free handle")
+        XCTAssertTrue(canSave(typed: " @Joy "), "typed with an @ and capitals: the same handle")
+        XCTAssertFalse(canSave(available: false), "a server without profiles: Save is off")
+        XCTAssertFalse(canSave(busy: true))
+        XCTAssertFalse(canSave(coolingDown: true), "the handle can't change yet")
+        XCTAssertFalse(canSave(own: "joy"), "the handle the profile has already")
+        XCTAssertFalse(canSave(check: .checking("joy")))
+        XCTAssertFalse(canSave(check: .idle))
+        XCTAssertFalse(canSave(check: .done("joy_b", .available)), "an answer for another handle")
+        for reason in ProfileStore.HandleReason.allCases {
+            XCTAssertFalse(canSave(check: .done("joy", .unavailable(reason))), reason.rawValue)
+        }
+        XCTAssertTrue(canSave(check: .failed("joy", "No connection.")), "unchecked: the save asks the server, which decides")
+        XCTAssertFalse(canSave(typed: "jo", check: .done("jo", .unavailable(.format))), "the format rule")
+        XCTAssertTrue(canSave(typed: "", own: "joy", check: .idle), "an empty field clears the handle")
+        XCTAssertFalse(canSave(typed: "  ", own: nil, check: .idle), "nothing to clear")
+        XCTAssertFalse(canSave(available: false, typed: "", own: "joy", check: .idle))
+    }
+
+    func testTheEditorSaysWhenDyorHQHidTheProfileAndWhenTheHandleMayChangeAgain() throws {
+        let now = Date()
+        let address = try newAddress()
+        XCTAssertTrue(EditForm.showsHiddenNote(StellarProfile(address: address, hidden: true)))
+        XCTAssertFalse(EditForm.showsHiddenNote(StellarProfile(address: address)))
+        XCTAssertFalse(EditForm.showsHiddenNote(nil))
+        XCTAssertEqual(liteTr(EditForm.hiddenNote), "DyorHQ has hidden your profile from other people. You still see it here.")
+
+        let later = ISO8601DateFormatter().string(from: now.addingTimeInterval(3 * 3600))
+        let earlier = ISO8601DateFormatter().string(from: now.addingTimeInterval(-60))
+        let until = try XCTUnwrap(EditForm.changeableAt(StellarProfile(address: address, handle: "joy", handleChangeableAt: later), now: now))
+        XCTAssertEqual(until.timeIntervalSince(now), 3 * 3600, accuracy: 1)
+        XCTAssertNil(EditForm.changeableAt(StellarProfile(address: address, handle: "joy", handleChangeableAt: earlier), now: now), "it may change now")
+        XCTAssertNil(EditForm.changeableAt(StellarProfile(address: address, handle: "joy"), now: now))
+        XCTAssertNil(EditForm.changeableAt(nil, now: now))
+        XCTAssertTrue(EditForm.cooldownNote(until).hasPrefix("You can change your handle again after "))
+        XCTAssertEqual(liteTr(EditForm.unavailableNote), "Profiles aren't available yet. Your short Stellar address shows in their place for now.")
+    }
+
+    /// The handle is checked with the server once the typing stops, for the latest text only; one the phone's own format
+    /// rule refuses asks nothing; the server's reason is said in plain words.
+    func testTheEditorChecksTheHandleOnceTheTypingStops() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.availability = ["taken_one": (false, "taken"), "dyorhq_fan": (false, "reserved")] }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        let form = EditForm()
+        form.debounce = .milliseconds(80)
+
+        form.typed = "joy"
+        form.typedChanged(profiles)
+        XCTAssertEqual(form.check, .checking("joy"))
+        form.typed = "joy_b"
+        form.typedChanged(profiles)
+        try await eventually { form.check == .done("joy_b", .available) }
+        XCTAssertEqual(form.check, .done("joy_b", .available))
+        XCTAssertEqual(server.availabilityAsked, ["joy_b"], "only the text left in the field once the typing stopped")
+        XCTAssertTrue(form.canSave(profiles, now: Date()))
+
+        form.typed = "taken_one"
+        form.typedChanged(profiles)
+        try await eventually { form.check != .checking("taken_one") }
+        XCTAssertEqual(form.check, .done("taken_one", .unavailable(.taken)))
+        XCTAssertEqual(EditForm.note(form.check), .unavailable("That handle is taken. Choose another."))
+        XCTAssertFalse(form.canSave(profiles, now: Date()))
+
+        form.typed = "dyorhq_fan"
+        form.typedChanged(profiles)
+        try await eventually { form.check != .checking("dyorhq_fan") }
+        XCTAssertEqual(form.check, .done("dyorhq_fan", .unavailable(.reserved)))
+
+        form.typed = "ab"
+        form.typedChanged(profiles)
+        XCTAssertEqual(form.check, .done("ab", .unavailable(.format)), "the phone's own rule, at once")
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(server.availabilityAsked, ["joy_b", "taken_one", "dyorhq_fan"], "a handle the format refuses asks nothing")
+        form.stop()
+    }
+
+    func testSavingTheHandleSendsItAndSaysSo() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        let form = EditForm()
+        form.debounce = .zero
+        form.start(profiles)
+        form.typed = "joy"
+        form.typedChanged(profiles)
+        try await eventually { form.check == .done("joy", .available) }
+        await form.save(profiles)
+        XCTAssertNil(form.error)
+        XCTAssertEqual(form.notice, "Profile saved.")
+        XCTAssertEqual(profiles.own?.handle, "joy")
+        XCTAssertEqual(server.savedHandles, ["joy"])
+
+        // A refusal says why in plain words, and keeps what was typed.
+        server.configure { $0.saveRefusal = (409, "handle_taken", ["reason": "taken"]) }
+        form.typed = "bob"
+        form.typedChanged(profiles)
+        try await eventually { form.check == .done("bob", .available) }
+        await form.save(profiles)
+        XCTAssertEqual(form.error, "That handle is taken. Choose another.")
+        XCTAssertEqual(form.typed, "bob")
+        XCTAssertEqual(profiles.own?.handle, "joy")
+    }
+
+    /// Save Profile with the field emptied asks first, since no handle can be set again for a day; the handle is cleared
+    /// only once that is confirmed. A new handle asks nothing. While a change can be saved, the field says the handle
+    /// changes once a day.
+    func testClearingTheHandleAsksFirst() async throws {
+        XCTAssertTrue(EditForm.clears(typed: "", own: "joy"))
+        XCTAssertTrue(EditForm.clears(typed: "  ", own: "joy"))
+        XCTAssertFalse(EditForm.clears(typed: "", own: nil), "no handle to clear")
+        XCTAssertFalse(EditForm.clears(typed: "bob", own: "joy"))
+
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.handle = "joy" }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        let form = EditForm()
+        form.debounce = .zero
+        form.start(profiles)
+        XCTAssertEqual(form.typed, "joy")
+        XCTAssertFalse(form.canSave(profiles, now: Date()), "nothing changed: no Save, and no once-a-day line")
+
+        form.typed = ""
+        form.typedChanged(profiles)
+        XCTAssertTrue(form.canSave(profiles, now: Date()), "an empty field clears the handle: the once-a-day line shows")
+        await form.save(profiles)
+        XCTAssertTrue(form.confirmingClear, "asked first")
+        XCTAssertFalse(server.requests.contains("POST /v1/profile"), "nothing sent before the answer")
+        XCTAssertEqual(profiles.own?.handle, "joy")
+
+        await form.save(profiles, clearConfirmed: true)
+        XCTAssertFalse(form.confirmingClear)
+        XCTAssertTrue(server.requests.contains("POST /v1/profile"))
+        XCTAssertNil(profiles.own?.handle, "cleared once confirmed")
+        XCTAssertNil(form.error)
+        XCTAssertEqual(form.notice, "Profile saved.")
+
+        form.typed = "bob"
+        form.typedChanged(profiles)
+        try await eventually { form.check == .done("bob", .available) }
+        await form.save(profiles)
+        XCTAssertFalse(form.confirmingClear, "a new handle asks nothing")
+        XCTAssertEqual(profiles.own?.handle, "bob")
+
+        XCTAssertEqual(liteTr(EditForm.onceADayNote), "You can change your handle once a day.")
+        XCTAssertEqual(liteTr(EditForm.clearTitle), "Clear your handle?")
+        let editor = try Self.source("DyorHQ/Lite/Profile/StellarEditProfileView.swift")
+        XCTAssertTrue(editor.contains("if model.canSave(profiles, now: Date()) {\n                        Paragraph(StellarEditProfileModel.onceADayNote)"),
+                      "under the field while a change can be saved")
+        XCTAssertTrue(editor.contains(".confirmationDialog(Text(StellarEditProfileModel.clearTitle), isPresented: $model.confirmingClear"))
+        XCTAssertTrue(editor.contains("await model.save(profiles, clearConfirmed: true)"), "the dialog's Clear Handle")
+    }
+
+    /// A server without profiles: the editor's Save and photo picker are off, with the note saying so.
+    func testAServerWithoutProfilesTurnsSaveAndThePhotoPickerOff() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.profilesMissing = true }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        XCTAssertFalse(profiles.isAvailable)
+        let form = EditForm()
+        form.typed = "joy"
+        XCTAssertFalse(form.canSave(profiles, now: Date()))
+        XCTAssertFalse(EditForm.canSave(available: profiles.isAvailable, busy: false, typed: "joy", own: nil, check: .done("joy", .available), coolingDown: false))
+
+        let editor = try Self.source("DyorHQ/Lite/Profile/StellarEditProfileView.swift")
+        XCTAssertTrue(editor.contains("if !available {"), "the note")
+        XCTAssertTrue(editor.contains("Paragraph(StellarEditProfileModel.unavailableNote)"))
+        let picker = try XCTUnwrap(editor.components(separatedBy: "PhotosPicker(selection: $photoItem, matching: .images)").dropFirst().first?
+            .components(separatedBy: "if identity.avatar != nil").first, "the photo picker")
+        XCTAssertTrue(picker.contains(".disabled(!available || model.photoBusy)"), "the photo picker is off")
+        XCTAssertTrue(editor.contains(".disabled(!model.canSave(profiles, now: Date()))"), "Save follows canSave")
+        XCTAssertTrue(editor.contains("image.avatarJPEG()"), "the photo is re-encoded, its location and camera details gone")
+        XCTAssertTrue(editor.contains("try await profiles.setAvatar(jpeg: jpeg)"))
+        XCTAssertFalse(editor.contains("StellarConfirmationSheet"), "nothing is signed: no review")
+    }
+
+    /// A handle that changed less than a day ago can't change yet: Save stays off for a new one, whatever the check said.
+    func testAHandleInItsCooldownCantBeSaved() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure {
+            $0.handle = "joy"
+            $0.changeableAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(6 * 3600))
+        }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        XCTAssertNotNil(EditForm.changeableAt(profiles.own, now: Date()))
+        let form = EditForm()
+        form.debounce = .zero
+        form.start(profiles)
+        XCTAssertEqual(form.typed, "joy", "the field starts from the profile's handle")
+        form.typed = "joy_new"
+        form.typedChanged(profiles)
+        try await eventually { form.check == .done("joy_new", .available) }
+        XCTAssertFalse(form.canSave(profiles, now: Date()))
+    }
+
+    // MARK: - Report and block
+
+    func testReportAndBlockAreOfferedOnlyOnAnotherAccountsRow() throws {
+        let owner = try newAddress()
+        let other = try newAddress()
+        typealias Moderation = StellarModeration
+        XCTAssertEqual(Moderation.offered(for: owner, owner: owner, blocked: false, available: true, canSign: true), [], "never on the account's own")
+        XCTAssertEqual(Moderation.offered(for: owner.lowercased(), owner: owner, blocked: false, available: true, canSign: true), [],
+                       "the own address however it is written")
+        XCTAssertEqual(Moderation.offered(for: other, owner: owner, blocked: false, available: true, canSign: true), [.report, .block])
+        XCTAssertEqual(Moderation.offered(for: other, owner: owner, blocked: true, available: true, canSign: true), [.report, .unblock])
+        XCTAssertEqual(Moderation.offered(for: other, owner: owner, blocked: false, available: false, canSign: true), [], "a server without profiles")
+        XCTAssertEqual(Moderation.offered(for: other, owner: owner, blocked: false, available: true, canSign: false), [], "a watched address")
+        XCTAssertEqual(Moderation.offered(for: other, owner: nil, blocked: false, available: true, canSign: true), [])
+        XCTAssertEqual(Moderation.offered(for: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", owner: owner, blocked: false,
+                                          available: true, canSign: true), [], "a contract has no profile")
+        XCTAssertEqual(Moderation.offered(for: "not an address", owner: owner, blocked: false, available: true, canSign: true), [])
+        XCTAssertEqual(Moderation.offered(for: other, session: nil), [])
+        XCTAssertEqual(liteTr(Moderation.report.title), "Report")
+        XCTAssertEqual(liteTr(Moderation.block.title), "Block")
+        XCTAssertEqual(liteTr(Moderation.unblock.title), "Unblock")
+
+        // The creator's row, each trade's row: the menu, through the screen's moderation.
+        let detail = try Self.source("DyorHQ/Lite/Launch/StellarLaunchDetailView.swift")
+        XCTAssertTrue(detail.contains("StellarProfileRow(title: \"Creator\", address: creator)"))
+        XCTAssertTrue(detail.contains(".stellarModerationMenu(for: trade.trader)"))
+        XCTAssertTrue(detail.contains(".stellarModeration()"))
+        XCTAssertTrue(detail.contains("StellarProfileName(address: trade.trader, avatarSize: 12)"), "the trader by its handle")
+        let moderation = try Self.source("DyorHQ/Lite/Profile/StellarModeration.swift")
+        XCTAssertTrue(moderation.contains("ForEach(StellarModeration.offered(for: address, session: session), id: \\.self)"))
+        XCTAssertTrue(moderation.contains("try await profiles.report(address, reason: reason, note: note)"))
+        // Written decomposed (an e, then the combining accent): five scalars as typed, four once composed, as the server
+        // counts it.
+        XCTAssertEqual("cafe\u{301}".unicodeScalars.count, 5)
+        XCTAssertEqual(StellarReportSheet.noteLength("  cafe\u{301}  "), 4, "counted as the server counts it, composed")
+    }
+
+    /// A blocked account shows its short address and no photo at once, everywhere; unblocked, Block is offered again.
+    func testBlockingHidesTheHandleAndPhotoAtOnce() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let other = try newAddress()
+        server.configure { $0.publicProfiles = [other: ["address": other, "handle": "bob", "avatarUrl": "https://example.com/b.jpg"]] }
+        let (session, _) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        profiles.prefetch([other])
+        try await eventually { profiles.handle(for: other) != nil }
+        XCTAssertEqual(StellarIdentity(address: other, profiles: profiles).name, "@bob")
+        XCTAssertEqual(StellarModeration.offered(for: other, session: session), [.report, .block])
+
+        try await profiles.block(other)
+        let blocked = StellarIdentity(address: other, profiles: profiles)
+        XCTAssertEqual(blocked.name, "\(other.prefix(4))…\(other.suffix(4))")
+        XCTAssertNil(blocked.avatar)
+        XCTAssertEqual(StellarModeration.offered(for: other, session: session), [.report, .unblock])
+        XCTAssertTrue(server.requests.contains("POST /v1/blocks"))
+
+        try await profiles.unblock(other)
+        XCTAssertEqual(StellarModeration.offered(for: other, session: session), [.report, .block])
+        try await profiles.report(other, reason: .impersonation, note: "Says it is DyorHQ")
+        XCTAssertEqual(server.reports, ["\(other) impersonation"])
+    }
+
+    // MARK: - Account deletion
+
+    func testAccountDeletionDeletesTheStellarProfile() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.handle = "joy" }
+        let (session, address) = try await signedIn(on: server)
+        let profiles = try XCTUnwrap(session.profiles)
+        await profiles.refresh()
+        XCTAssertEqual(profiles.own?.handle, "joy")
+
+        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        XCTAssertTrue(server.requests.contains("DELETE /v1/profile"))
+        XCTAssertNil(profiles.own, "forgotten on this iPhone too")
+
+        // A watched address's profile is its owner's, never this account's, and an account with no Stellar address
+        // never used Stellar here: nothing asked, and the deletion goes on.
+        let asked = server.requests.count
+        try await AccountDeletion.deleteStellarProfile(session, account: try account(address, method: .watchOnly), setUpHere: true)
+        try await AccountDeletion.deleteStellarProfile(session, account: try account(nil), setUpHere: true)
+        try await AccountDeletion.deleteStellarProfile(nil, account: nil, setUpHere: false)
+        XCTAssertEqual(server.requests.count, asked)
+    }
+
+    /// An account with a Stellar address whose profile this iPhone can't reach stops the deletion with nothing deleted,
+    /// rather than going on and leaving its handle and photo public with no account left to remove them: no Stellar
+    /// session kept for it, a session whose key can't sign here, or an account not set up on this iPhone (whose store,
+    /// through which the profile is reached, is made only there). Nothing is asked of the server.
+    func testAProfileThisIPhoneCantReachStopsTheDeletion() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        let (session, address) = try await signedIn(on: server)
+        let keyless = LiteSession(env: server.env, stellarAddress: address, keys: nil)
+        XCTAssertFalse(keyless.canSign)
+        let asked = server.requests.count
+        for (name, lite, setUpHere) in [("no session", nil, true), ("a key that can't sign", keyless, true), ("not set up here", session, false)] as [(String, LiteSession?, Bool)] {
+            do {
+                try await AccountDeletion.deleteStellarProfile(lite, account: try account(address), setUpHere: setUpHere)
+                XCTFail("\(name): the deletion stops")
+            } catch let error as AccountDeletion.StellarProfileNotDeleted {
+                XCTAssertEqual(error, .unreachable, name)
+            }
+        }
+        XCTAssertEqual(server.requests.count, asked, "nothing asked")
+        XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted.unreachable.localizedDescription,
+                       "Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again.")
+    }
+
+    /// Signed out of Stellar on this iPhone (a session with no store), an account set up here signs in again, which
+    /// makes its store, then deletes its profile.
+    func testDeletionSignsInAgainWhenSignedOutOfStellar() async throws {
+        let server = IdentityServer()
+        defer { server.stop() }
+        server.configure { $0.handle = "joy" }
+        let (session, address) = try await signedIn(on: server, resumed: false)
+        XCTAssertNil(session.profiles, "no store")
+        try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+        let requests = server.requests
+        let signIn = try XCTUnwrap(requests.firstIndex(of: "POST /v1/auth/verify"), "signed in again")
+        let deleted = try XCTUnwrap(requests.firstIndex(of: "DELETE /v1/profile"), "then the profile deleted")
+        XCTAssertLessThan(signIn, deleted)
+        XCTAssertNotNil(session.profiles, "the store, made by the sign-in")
+    }
+
+    func testAServerWithoutProfilesCountsAsDeletedAndAnyOtherFailureStopsTheDeletion() async throws {
+        let missing = IdentityServer()
+        defer { missing.stop() }
+        missing.configure { $0.profilesMissing = true }
+        let (old, oldAddress) = try await signedIn(on: missing)
+        try await AccountDeletion.deleteStellarProfile(old, account: try account(oldAddress), setUpHere: true)
+        XCTAssertTrue(missing.requests.contains("DELETE /v1/profile"), "asked, and its 404 counts as done")
+
+        let failing = IdentityServer()
+        defer { failing.stop() }
+        failing.configure { $0.deleteStatus = 500 }
+        let (session, address) = try await signedIn(on: failing)
+        do {
+            try await AccountDeletion.deleteStellarProfile(session, account: try account(address), setUpHere: true)
+            XCTFail("a failure stops the deletion")
+        } catch let error as AccountDeletion.StellarProfileNotDeleted {
+            XCTAssertTrue(error.localizedDescription.hasPrefix("Nothing was deleted: your Stellar profile couldn't be deleted ("), error.localizedDescription)
+        }
+    }
+
+    /// The Stellar profile is the first thing deleted, before the server rows, the Privy account and this device, for
+    /// every account and for a passkey account alike, so a failure leaves everything as it was.
+    func testDeletionDeletesTheStellarProfileFirst() throws {
+        let deletion = try Self.source("DyorHQ/Profile/AccountDeletion.swift")
+        let run = try XCTUnwrap(deletion.components(separatedBy: "static func run(session: Session, social: SocialSession, env: AppEnvironment) async throws {").last)
+        let stellar = try XCTUnwrap(run.range(of: "try await deleteStellarProfile(StellarLiveSession.session(owner: account.address)"))
+        for later in ["notice = try await deleteEmailSignIn(social: social)", "try await deleteServerRows(wallet: wallet, social: social)",
+                      "invoke(function: \"delete-account\", bearer: privyToken)", "await session.eraseLocalData()"] {
+            let at = try XCTUnwrap(run.range(of: later), later)
+            XCTAssertLessThan(stellar.lowerBound, at.lowerBound, later)
+        }
+        let passkey = try XCTUnwrap(deletion.components(separatedBy: "private static func deletePasskeyServerRows(").last)
+        let first = try XCTUnwrap(passkey.range(of: "try await deleteStellarProfile(StellarLiveSession.session(owner: address)"))
+        XCTAssertLessThan(first.lowerBound, try XCTUnwrap(passkey.range(of: "try await deleteServerRows(wallet: wallet, social: social)")).lowerBound)
+    }
+
+    // MARK: - The text
+
+    /// Every new key of the StellarProfile table: its comment, and es, fr, ko and zh-Hans translations with the English's
+    /// placeholders.
+    func testTheProfileTextIsInAllFiveLanguages() throws {
+        let keys = ["Edit", "Edit Profile", "Handle", "Remove Photo", "Photo removed.", "Profile saved.", "Checking availability…",
+                    "This handle is available.", "Your handle and photo are public: people see them beside your launches and trades on DyorHQ.",
+                    "Profiles aren't available yet. Your short Stellar address shows in their place for now.",
+                    "DyorHQ has hidden your profile from other people. You still see it here.", "You can change your handle again after %@.",
+                    "Report", "Block", "Unblock", "Report or block this account", "Report Profile", "Why are you reporting this profile?",
+                    "Spam or scam", "Pretending to be someone else", "Offensive or abusive", "Something else", "Add a note (optional)",
+                    "Send Report", "Thanks. DyorHQ will review this profile.", "Blocked. You won't see this account's handle or photo.",
+                    "Unblocked.", "Your public Stellar profile: its handle and photo, and the reports and blocks you made",
+                    "Nothing was deleted: your Stellar profile couldn't be deleted (%@). Try again in a few minutes.",
+                    "Nothing was deleted: your Stellar profile can't be reached from this iPhone right now. Reopen DyorHQ, sign in if it asks, then try again.",
+                    "You can change your handle once a day.", "Clear your handle?", "Clear Handle",
+                    "Your short Stellar address will show in its place, and you can't set a handle again for a day."]
+        let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: Self.ios.appendingPathComponent("Internal/Resources/StellarProfile.xcstrings"))) as? [String: Any])
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
+        for key in keys {
+            let entry = try XCTUnwrap(strings[key] as? [String: Any], key)
+            XCTAssertFalse((entry["comment"] as? String ?? "").isEmpty, "\(key): a translator's comment")
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], key)
+            for language in ["es", "fr", "ko", "zh-Hans"] {
+                let unit = (localizations[language] as? [String: Any])?["stringUnit"] as? [String: Any]
+                let value = unit?["value"] as? String ?? ""
+                XCTAssertEqual(unit?["state"] as? String, "translated", "\(key) [\(language)]")
+                XCTAssertFalse(value.isEmpty, "\(key) [\(language)]")
+                XCTAssertEqual(value.components(separatedBy: "%@").count, key.components(separatedBy: "%@").count, "\(key) [\(language)]: placeholders")
+                for name in ["DyorHQ", "Stellar"] where key.contains(name) {
+                    XCTAssertTrue(value.contains(name), "\(key) [\(language)]: \(name) is never translated")
+                }
+            }
+        }
+        // The English as the screens show it.
+        XCTAssertEqual(liteTr(StellarModeration.block.done), "Blocked. You won't see this account's handle or photo.")
+        XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted(why: "No connection.").localizedDescription,
+                       "Nothing was deleted: your Stellar profile couldn't be deleted (No connection.). Try again in a few minutes.")
+    }
+
+    // MARK: - Sources
+
+    /// app/ios in this checkout.
+    private static var ios: URL {
+        var url = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { url.deleteLastPathComponent() } // StellarPublicProfileTests.swift → Tests → Internal → ios
+        return url
+    }
+
+    private static func source(_ path: String) throws -> String {
+        try String(contentsOf: ios.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    /// `text` as the Stellar build compiles it: the `#else` part of each `#if STELLAR_LITE` block left out; any other
+    /// condition's blocks kept whole.
+    static func stellarCode(_ text: String) -> String {
+        var open: [(lite: Bool, inElse: Bool)] = []
+        var kept: [String] = []
+        for line in text.components(separatedBy: "\n") {
+            let directive = line.trimmingCharacters(in: .whitespaces)
+            if directive.hasPrefix("#if ") {
+                open.append((directive == "#if STELLAR_LITE", false))
+            } else if directive == "#else" || directive.hasPrefix("#elseif") {
+                if !open.isEmpty { open[open.count - 1].inElse = true }
+            } else if directive == "#endif" {
+                _ = open.popLast()
+            } else if !open.contains(where: { $0.lite && $0.inElse }) {
+                kept.append(line)
+            }
+        }
+        return kept.joined(separator: "\n")
+    }
+}
+
+/// A Lite server for one public-profile test, on a host of its own under `.stellar-identity.test`: the config, the fees,
+/// the sign-in and the account, then the profile routes: the account's own profile (read, saved, deleted), other
+/// accounts' public profiles, a handle's availability, blocks and reports. `profilesMissing` answers every profile route
+/// 404 `no_route`, as a server deployed before profiles does.
+final class IdentityServer: @unchecked Sendable {
+    struct State {
+        var address: String?
+        var issued = 0
+        var seen: [String] = []
+        var profilesMissing = false
+        var handle: String?
+        var avatarUrl: String?
+        var hidden = false
+        var changeableAt: String?
+        var deleteStatus = 204
+        var publicProfiles: [String: [String: Any]] = [:]
+        /// A handle's answer: (available, reason); any other handle is available.
+        var availability: [String: (Bool, String?)] = [:]
+        var availabilityAsked: [String] = []
+        var saveRefusal: (status: Int, code: String, detail: [String: String])?
+        var savedHandles: [String] = []
+        var blocked: [String] = []
+        var reports: [String] = []
+    }
+
+    let host = "lite-\(UUID().uuidString.lowercased()).stellar-identity.test"
+    private let lock = NSLock()
+    private var state = State()
+
+    init() {
+        IdentityStub.serve(host: host) { [self] request in answer(request) }
+    }
+
+    var env: LiteEnvironment { LiteEnvironment(apiURL: URL(string: "https://\(host)/lite")!, pinned: .testnet, buildNumber: 1000) }
+
+    func configure(_ change: (inout State) -> Void) { lock.withLock { change(&state) } }
+
+    /// "METHOD /path" of every request, in order.
+    var requests: [String] { lock.withLock { state.seen } }
+    var availabilityAsked: [String] { lock.withLock { state.availabilityAsked } }
+    var savedHandles: [String] { lock.withLock { state.savedHandles } }
+    var reports: [String] { lock.withLock { state.reports } }
+
+    func stop() { IdentityStub.serve(host: host, nil) }
+
+    private func answer(_ request: IdentityStub.Request) -> (status: Int, body: Data) {
+        lock.withLock {
+            state.seen.append("\(request.method) \(request.path)")
+            return route(request)
+        }
+    }
+
+    private func route(_ request: IdentityStub.Request) -> (status: Int, body: Data) {
+        let parts = request.path.split(separator: "/").map(String.init) // ["v1", "profile"]
+        let profileRoute = ["profile", "profiles", "handle", "blocks", "reports"].contains(parts.dropFirst().first ?? "")
+        if profileRoute, state.profilesMissing {
+            return Self.error(404, "no_route", "No route for \(request.method) /lite\(request.path)")
+        }
+        switch (request.method, request.path) {
+        case ("GET", "/v1/config"): return (200, Self.config)
+        case ("GET", "/v1/fees"): return (200, Self.fees)
+        case ("POST", "/v1/auth/challenge"):
+            let address = request.json["address"] as? String ?? ""
+            state.address = address
+            let nonce = "identity-nonce-0123456789"
+            let message = ["DyorHQ Lite sign-in", "Network: testnet", "Address: \(address)", "Nonce: \(nonce)",
+                           "Issued: 2026-11-22T09:41:00.000Z"].joined(separator: "\n")
+            return (200, Self.json(["nonce": nonce, "message": message, "expiresAt": Self.time(300)]))
+        case ("POST", "/v1/auth/verify"):
+            state.issued += 1
+            return (200, Self.json(["token": "jwt\(state.issued)", "expiresAt": Self.time(3600), "refreshToken": "lrt_\(state.issued)",
+                                    "refreshExpiresAt": Self.time(30 * 86_400), "tester": ["address": "G", "label": NSNull()]]))
+        case ("POST", "/v1/auth/signout"): return (200, Data("{}".utf8))
+        case ("GET", "/v1/account"): return (200, Self.account(address: state.address ?? "G"))
+        case ("GET", "/v1/profile"): return (200, ownProfile())
+        case ("POST", "/v1/profile"):
+            if let refusal = state.saveRefusal { return Self.error(refusal.status, refusal.code, "Refused.", detail: refusal.detail) }
+            let body = request.json
+            if body.keys.contains("handle") {
+                state.handle = body["handle"] as? String
+                if let handle = state.handle { state.savedHandles.append(handle) }
+            }
+            if body.keys.contains("avatarUrl") { state.avatarUrl = body["avatarUrl"] as? String }
+            return (200, ownProfile())
+        case ("DELETE", "/v1/profile"):
+            guard state.deleteStatus == 204 else { return Self.error(state.deleteStatus, "internal", "Something went wrong.") }
+            state.handle = nil
+            state.avatarUrl = nil
+            state.blocked = []
+            return (204, Data())
+        case ("GET", "/v1/profiles"):
+            let asked = (request.query["addresses"] ?? "").split(separator: ",").map(String.init)
+            let found = asked.compactMap { state.publicProfiles[$0] }.filter { !state.blocked.contains($0["address"] as? String ?? "") }
+            return (200, Self.json(["profiles": found]))
+        case ("GET", "/v1/blocks"): return (200, Self.json(["blocked": state.blocked]))
+        case ("POST", "/v1/blocks"):
+            if let address = request.json["address"] as? String { state.blocked.append(address) }
+            return (204, Data())
+        case ("POST", "/v1/reports"):
+            state.reports.append("\(request.json["address"] as? String ?? "") \(request.json["reason"] as? String ?? "")")
+            return (204, Data())
+        default:
+            if request.method == "GET", parts.count == 4, parts[1] == "handle", parts[3] == "available" {
+                let handle = parts[2]
+                state.availabilityAsked.append(handle)
+                let (available, reason) = state.availability[handle] ?? (true, nil)
+                var body: [String: Any] = ["available": available]
+                if let reason { body["reason"] = reason }
+                return (200, Self.json(body))
+            }
+            if request.method == "DELETE", parts.count == 3, parts[1] == "blocks" {
+                state.blocked.removeAll { $0 == parts[2] }
+                return (204, Data())
+            }
+            return Self.error(404, "not_found", "No such route.")
+        }
+    }
+
+    private func ownProfile() -> Data {
+        Self.json(["address": state.address ?? "G", "handle": state.handle ?? NSNull(), "avatarUrl": state.avatarUrl ?? NSNull(),
+                   "hidden": state.hidden, "handleChangeableAt": state.changeableAt ?? NSNull()])
+    }
+
+    private static func error(_ status: Int, _ code: String, _ message: String, detail: [String: String]? = nil) -> (status: Int, body: Data) {
+        var error: [String: Any] = ["code": code, "message": message]
+        if let detail { error["detail"] = detail }
+        return (status, json(["error": error]))
+    }
+
+    private static let config = Data("""
+    {"network":"testnet","passphrase":"Test SDF Network ; September 2015","rpcUrl":"http://127.0.0.1:9/rpc",
+     "horizonUrl":"http://127.0.0.1:9/horizon","activation":"friendbot","sponsor":"\(PinnedContracts.testnet.sponsor)",
+     "assets":[{"id":"XLM","code":"XLM","name":"Stellar Lumens","decimals":7,"contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","note":null},
+               {"id":"USDC","code":"USDC","name":"USD Coin","decimals":7,"contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","note":null}],
+     "contracts":{"launchpad":null,"soroswapRouter":"C","blendPools":[]},"allowlist":{},
+     "bridge":{"routes":[],"monad":null},"flags":{"enabled":true},"minBuild":1,"inviteRequired":false,
+     "faucet":{"amount":"10000"}}
+    """.utf8)
+
+    private static let fees = Data("""
+    {"network":"testnet","baseReserve":"5000000","baseFee":"100","inclusionFee":{"classic":"100","soroban":"150"},
+     "estimates":{"trust":"10000","payment":"10000"},"estimateBasis":{"trust":"default"},"updatedAt":null}
+    """.utf8)
+
+    private static func account(address: String) -> Data {
+        Data("""
+        {"address":"\(address)","exists":true,"network":"testnet","activation":"friendbot","sponsor":"G","reserves":null,"view":"owner",
+         "balances":[{"asset":"XLM","code":"XLM","name":"Stellar Lumens","contract":"CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC","classic":"native","decimals":7,"balance":"100000000000","enabled":true},
+                     {"asset":"USDC","code":"USDC","name":"USD Coin","contract":"CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA","classic":"USDC:G","decimals":7,"balance":"0","enabled":true}],
+         "xlm":{"balance":"100000000000","minBalance":"15000000","sellingLiabilities":"0","spendable":"99985000000","baseReserve":"5000000",
+                "reserves":{"base":2,"subentries":1,"sponsoring":0,"sponsored":0}}}
+        """.utf8)
+    }
+
+    private static func json(_ object: [String: Any]) -> Data {
+        try! JSONSerialization.data(withJSONObject: object)
+    }
+
+    private static func time(_ seconds: TimeInterval) -> String {
+        ISO8601DateFormatter().string(from: Date().addingTimeInterval(seconds))
+    }
+}
+
+/// Answers the requests to `.stellar-identity.test` hosts (`URLSession.shared`, which `LiteAPI` uses, asks the
+/// registered protocols), each with its host's handler, with the query the request carried.
+final class IdentityStub: URLProtocol {
+    struct Request: Sendable {
+        let method: String
+        /// The path below the API's base: "/v1/profile".
+        let path: String
+        let query: [String: String]
+        let body: Data?
+
+        var json: [String: Any] { body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:] }
+    }
+
+    typealias Handler = @Sendable (Request) -> (status: Int, body: Data)
+
+    private static let lock = NSLock()
+    private static var handlers: [String: Handler] = [:]
+
+    static func serve(host: String, _ handler: Handler?) { lock.withLock { handlers[host] = handler } }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host?.hasSuffix(".stellar-identity.test") ?? false
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        let seen = Request(method: request.httpMethod ?? "GET", path: url.path.replacingOccurrences(of: "/lite", with: ""), query: query,
+                           body: Self.body(of: request))
+        guard let handler = Self.lock.withLock({ Self.handlers[url.host ?? ""] }) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        let (status, body) = handler(seen)
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["content-type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+
+    private static func body(of request: URLRequest) -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: buffer.count)
+            if read <= 0 { break }
+            data.append(buffer, count: read)
+        }
+        return data
+    }
+}
