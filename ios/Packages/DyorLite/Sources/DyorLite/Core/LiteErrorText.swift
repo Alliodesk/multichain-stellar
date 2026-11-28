@@ -33,6 +33,13 @@ public enum LiteErrorText {
         // A swap short of XLM for its own fee, however the refusal came (Stellar refusing it at the send, or failing it):
         // the copy can't send the user to a swap for it.
         if case .swap = action.summary, let code = feeShortage(error), resultCode(code) == notEnoughForFee { return swapFeeShortage }
+        // Launch liquidity whose call the network trapped after the signature (docs/DESIGN-launch-liquidity.md §5.2): an
+        // add's pool traded first, so the router's exact amounts no longer fit; a removal's paid below its minimums.
+        if case let .liquidity(add, _, _) = action.summary, case .failedOnChain(_, _, "function_trapped")? = error as? PlanRunner.Failure {
+            return add
+                ? tr("The pool's price moved before your liquidity was added. Only the network fee was paid. Try again for the new price.")
+                : tr("The pool's price moved past your slippage limit. Only the network fee was paid. Review again for a new price.")
+        }
         return describe(error)
     }
 
@@ -94,6 +101,19 @@ public enum LiteErrorText {
             guard let code = assetCode(detail) else { return tr("This account hasn't enabled this token, so it can't receive it.") }
             return tr("This account hasn't enabled \(code), so it can't receive it.")
         case "launch.slippage": return tr("The price moved past your 1% limit. Nothing was sent. Review again for a new price.")
+        // Launch liquidity's (docs/DESIGN-launch-liquidity.md §4): an add priced again at its build met a pool that had
+        // traded since the review.
+        case "pool_moved":
+            if detail["action"] == "remove" { return tr("The pool's price moved past your slippage limit. Nothing was sent. Review again for a new price.") }
+            return tr("The pool's price moved before your liquidity was added. Nothing was sent. Try again for the new price.")
+        case "position_changed": return tr("Your liquidity in this pool changed since your review. Nothing was sent. Review again.")
+        // An add above the account's balance of the coin or of a quote other than XLM (`detail.assetCode`).
+        case "not_enough_balance":
+            guard let code = assetCode(detail) else { return tr("Not enough funds for this.") }
+            return tr("Not enough \(code).")
+        case "liquidity_closed": return tr("Liquidity opens when this coin graduates to Soroswap.")
+        case "nothing_to_remove": return tr("You have no liquidity in this pool.")
+        case "amount_too_small": return tr("That's too little: the pool's ratio leaves nothing on one side.")
         case "launch.closed": return tr("This curve isn't taking trades now.")
         case "launch.disabled": return tr("New launches are paused.")
         case "launch.nothing_to_claim": return tr("Nothing to claim yet.")

@@ -47,6 +47,7 @@ final class StellarReviewConfirmTests: XCTestCase {
             ("Launch/StellarCreateLaunchView.swift", 1, "Launch create"),
             ("Launch/StellarLaunchDetailView.swift", 11, "a launch's buy, sell, refund, graduate, delay, refunds, claims and recipient changes"),
             ("Launch/StellarLaunchpadProfileView.swift", 1, "a single claim"),
+            ("Launch/StellarLaunchLiquidityView.swift", 2, "launch liquidity's add and removal"),
         ]
         for screen in screens {
             let text = try lite(screen.path)

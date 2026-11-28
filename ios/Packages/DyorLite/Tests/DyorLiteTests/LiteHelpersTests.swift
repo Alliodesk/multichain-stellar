@@ -849,6 +849,35 @@ final class LiteHelpersTests: XCTestCase {
             XCTAssertEqual(LiteErrorText.describe(PlanRunner.Failure.failedOnChain(step: "Send", hash: "h", error: code), for: action(spending: ["XLM"])),
                            "Not enough XLM for the network fee. Swap some of what you hold for XLM first.", "\(code): any other action")
         }
+
+        // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.2): a pool that traded before the build is refused with
+        // nothing sent; one that traded after the signature traps the call, and only the fee was paid.
+        func liquidity(add: Bool) -> PreparedAction {
+            PreparedAction(plan: plan, limits: [:], title: "Liquidity", titles: [:], section: .earn, reference: nil, fees: fees,
+                           summary: .liquidity(add: add, symbol: "CAT", quoteCode: "XLM"), spends: ["CAT", "XLM"])
+        }
+        let trapped = PlanRunner.Failure.failedOnChain(step: "Add", hash: "h", error: "function_trapped")
+        XCTAssertEqual(LiteErrorText.describe(trapped, for: liquidity(add: true)),
+                       "The pool's price moved before your liquidity was added. Only the network fee was paid. Try again for the new price.")
+        XCTAssertEqual(LiteErrorText.describe(trapped, for: liquidity(add: false)),
+                       "The pool's price moved past your slippage limit. Only the network fee was paid. Review again for a new price.")
+        XCTAssertEqual(LiteErrorText.describe(trapped, for: action(spending: ["XLM"])), "Add failed on the network (function_trapped).", "any other action")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "pool_moved", message: "x"), for: liquidity(add: true)),
+                       "The pool's price moved before your liquidity was added. Nothing was sent. Try again for the new price.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "liquidity_closed", message: "x")), "Liquidity opens when this coin graduates to Soroswap.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "nothing_to_remove", message: "x")), "You have no liquidity in this pool.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "amount_too_small", message: "x")),
+                       "That's too little: the pool's ratio leaves nothing on one side.")
+        // A removal the server refuses before anything is signed: the pool now pays less than its minimums, or the
+        // account's LP changed since the review.
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "pool_moved", message: "x", detail: ["action": "remove"])),
+                       "The pool's price moved past your slippage limit. Nothing was sent. Review again for a new price.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "position_changed", message: "x")),
+                       "Your liquidity in this pool changed since your review. Nothing was sent. Review again.")
+        // An add above a balance names the asset (the coin's ticker or the quote's code), else says so plainly.
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_balance", message: "x", detail: ["assetCode": "CAT"])),
+                       "Not enough CAT.")
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_balance", message: "x")), "Not enough funds for this.")
     }
 
     /// StellarKit refuses a fee above the pinned caps with its own English and no fee; §4.6 words every such refusal as a

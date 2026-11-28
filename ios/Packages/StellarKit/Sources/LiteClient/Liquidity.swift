@@ -74,6 +74,11 @@ public struct StellarLiquidityPosition: Codable, Equatable, Sendable, Identifiab
     public let basisKnown: Bool
     /// The live LP isn't yet what the indexer recorded (an add or a removal it hasn't read yet).
     public let pending: Bool
+    /// What it would withdraw now, the coin at the pool's price, in USD; nil without the quote's price (and from servers
+    /// before it).
+    public let valueUsd: Double?
+    /// The pool as this answer read it (live for the owner): a removal is priced from these. Nil from servers before it.
+    public let reserves: StellarLiquidityQuote.Reserves?
 
     public var id: String { pair }
 }
@@ -102,15 +107,19 @@ extension LiteAPI {
         return try await request("POST", "liquidity/quote", body: Body(token: token, side: side, amount: String(amount)))
     }
 
-    /// One lp_add step of exactly the amounts priced when the server builds the plan.
-    public func buildLiquidityAdd(token: String, side: LiquiditySide, amount: Int64) async throws -> PlanView {
-        struct Body: Encodable { let token: String; let side: LiquiditySide; let amount: String }
-        return try await request("POST", "liquidity/add", body: Body(token: token, side: side, amount: String(amount)))
+    /// One lp_add step of exactly these two amounts, as the phone priced them from its own read of the pool: built only
+    /// while they still fit it (else 409 pool_moved).
+    public func buildLiquidityAdd(token: String, tokenAmount: Int64, quoteAmount: Int64) async throws -> PlanView {
+        struct Body: Encodable { let token: String; let tokenAmount: String; let quoteAmount: String }
+        return try await request("POST", "liquidity/add", body: Body(token: token, tokenAmount: String(tokenAmount), quoteAmount: String(quoteAmount)))
     }
 
-    /// One lp_remove step of `bps` of the account's LP (10,000: all of it), at its estimate less `slippageBps`.
-    public func buildLiquidityRemove(token: String, bps: Int, slippageBps: Int) async throws -> PlanView {
-        struct Body: Encodable { let token: String; let bps: Int; let slippageBps: Int }
-        return try await request("POST", "liquidity/remove", body: Body(token: token, bps: bps, slippageBps: slippageBps))
+    /// One lp_remove step of exactly `lp` for at least these minimums, as the phone priced it from its own read: built
+    /// only while the account holds that LP (else 409 position_changed) and the pool pays the minimums (else 409
+    /// pool_moved).
+    public func buildLiquidityRemove(token: String, lp: Int64, minToken: Int64, minQuote: Int64) async throws -> PlanView {
+        struct Body: Encodable { let token: String; let lp: String; let minToken: String; let minQuote: String }
+        return try await request("POST", "liquidity/remove",
+                                 body: Body(token: token, lp: String(lp), minToken: String(minToken), minQuote: String(minQuote)))
     }
 }

@@ -112,8 +112,10 @@ optional in Swift.
     (the base class has them).
     - *What counts, and the most a counted request costs.* `GET /v1/holdings`: every owner's view (Horizon's account
       read; per Blend pool the pool read anew and the account's positions; a `balance()` simulation per launch token
-      held or traded, up to 500, 50 at once), and a public view only when the instance holds no 15 s copy of that
-      address (Horizon's account read and the positions per pool: the public view reads no balance live).
+      held or traded, up to 500, 50 at once; per launch-liquidity position, up to 50, 8 at once, its pool's three
+      reads and the account's LP `balance()`), and a public view only when the instance holds no 15 s copy of that
+      address (Horizon's account read, the positions per Blend pool, and each liquidity position's pool, three
+      simulations at most once a minute per pool and isolate: the public view reads no balance live).
       `GET /v1/account`: every owner's view (Horizon's account read and up to 50 `balance()` simulations), and a public
       view only without a 15 s copy (Horizon's read). `GET /v1/earn/positions`: every request where the network has
       Blend pools (the account's positions per pool; the owner's view reads the pool anew too), none where it has none
@@ -288,8 +290,8 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `GET /v1/launches/:token/liquidity[?address=]` *added* | viewer | | `LaunchLiquidity` | — | launch liquidity |
 | `GET /v1/liquidity/positions[?token=&address=]` *added* | viewer | | `LiquidityPositions` | — | launch liquidity |
 | `POST /v1/liquidity/quote` *added* | session | `{token, side, amount}` | `LiquidityQuote` | — | launch liquidity |
-| `POST /v1/liquidity/add` *added* | session | `{token, side, amount}` | `PlanView` | — | launch liquidity |
-| `POST /v1/liquidity/remove` *added* | session | `{token, bps, slippageBps}` | `PlanView` | — | launch liquidity |
+| `POST /v1/liquidity/add` *added* | session | `{token, tokenAmount, quoteAmount}` | `PlanView` | — | launch liquidity |
+| `POST /v1/liquidity/remove` *added* | session | `{token, lp, minToken, minQuote}` | `PlanView` | — | launch liquidity |
 | `POST /v1/media/upload-url` | session | `{contentType, bytes}` | `UploadTicket` | `media-upload-url` | WP-16 |
 | `PUT /v1/local-media/upload/:token` *added*, local stack | signed token | the file's bytes | 204, no body | — (not JSON) | WP-16 |
 | `GET /v1/local-media/lite-media/<path>` *added*, local stack | public | | the file's bytes (`MediaBytes`) | — (not JSON) | WP-16 |
@@ -679,7 +681,8 @@ Home's balance card, My Holdings, the allocation ring and Portfolio's assets.
 | `spot[]` | `{id, kind: "registry" \| "classic", contract, classic, code, name, decimals, balance, enabled, verified, badges, note, logo, priceUsd, valueUsd, change24h}`. A classic row outside the registry is unverified, with an `unverified` badge; its name comes from the asset's home domain (or null), its logo is null. |
 | `earn[]` | Blend positions: `{pool, poolName, asset, code, supplied, deposited, withdrawn, earned, earnedComplete, supplyApy, valueUsd}`. `earnedComplete` is false when deposits from before the server recorded them are missing. |
 | `launch[]` | `{token, symbol, name, image, balance, priceUsd, valueUsd, change24h, phase, progress, lookAlike, imitates?, costBasisUsd, pnlUsd, stale}`. Launch tokens are listed here only, and counted once. `stale`: the live balance couldn't be read, so this is the indexed one. `lookAlike` (*added*): the coin's ticker reads as a reserved one, as its launch's row says; a launch token moves without a trustline, so anyone can send one to any account. `imitates` (*added*, on a look-alike only): the reserved ticker it reads as, as a market row's. |
-| `totals` | `{spot, earn, launch, total, complete}`, USD. A part that failed is null, `total` is null and `complete` false. |
+| `totals` | `{spot, earn, launch, total, complete}`, USD. A part that failed is null, `total` is null and `complete` false. `earn` counts Blend's positions and the `liquidity` rows. |
+| `liquidity` *(added)* | `LiquidityPosition[]`: the account's launch liquidity, as `GET /v1/liquidity/positions` answers it (the 50 most recently changed), part of Earn: read with it and failed with it. |
 | `change24h` | `{usd, pct, complete}`: `usd = Σ value × c / (1 + c)` over priced holdings. |
 | `parts` | `{spot, earn, launch}`, each `ok` or `failed`. |
 
@@ -826,23 +829,33 @@ to its pair and take their own liquidity back out, through Soroswap's router. Dy
 
 - **`GET /v1/liquidity/positions[?token=]`** (viewer, about an account: 400 `address_required` with neither a token nor
   `?address=`; counts once against the live-read ceiling) → `{positions: LiquidityPosition[]}`: the account's positions
-  as the indexer recorded them (`lite.lp_positions`, from the pairs' deposit, withdraw and LP transfer events), each
-  valued live: `lp` (read from the pair), `shareBps`, `tokenAmount`/`quoteAmount` (what it would withdraw now, fees
-  included), and while its cost basis is known and the indexer has caught up (`basisKnown`, `pending` false)
-  `feesEarned {token, quote}` (its √k value above its basis) and `vsHoldQuote` (its value now less holding what it
-  deposited, signed, in the quote's base units); null otherwise. With `?token=`, that pool alone, read live even
-  before the indexer has seen the account's LP (`pending` true).
+  as the indexer recorded them (`lite.lp_positions`, from the pairs' deposit, withdraw and LP transfer events; the 50
+  most recently changed), each with `reserves {token, quote, totalLp}` (the pool it was valued with), `shareBps`,
+  `tokenAmount`/`quoteAmount` (what it would withdraw now, fees included) and `valueUsd` (that, with the coin at the
+  pool's price, in USD; null without the quote's price). The owner's view reads `lp` live from the pair, at most 8
+  positions at once, and while the cost basis is known and the indexer has caught up (`basisKnown`, `pending` false)
+  adds `feesEarned {token, quote}` (its √k value above its basis) and `vsHoldQuote` (its value now less holding what it
+  deposited, signed, in the quote's base units); null otherwise. With `?token=`, that pool alone, read live even before
+  the indexer has seen the account's LP (`pending` true). The public view reads no balance: the indexed `lp`, each pool
+  at most a minute old (one copy per isolate for every caller), `feesEarned` and `vsHoldQuote` null, and `?token=` only
+  what the indexer recorded. `GET /v1/holdings` carries the same rows as `liquidity` *(added)*, part of Earn: read and
+  failed with it, counted in `totals.earn`, and in `change24h` at √((1 + the coin's change)(1 + the quote's)) − 1 (left
+  out of its figures, with `complete` false, when either is unknown).
 - **`POST /v1/liquidity/quote`** `{token, side: "token" | "quote", amount}` → `LiquidityQuote`: exactly what an add
   takes now (`tokenAmount`, `quoteAmount`: the launch token's amount, typed or the most the typed quote buys, and the
   router's quote for it, never more than typed), `lpEstimate`, `shareAfterBps` (the account's LP so far included) and
-  the reserves. Nothing is kept.
-- **`POST /v1/liquidity/add`** (same body) → a plan of one `lp_add` step: the router's `add_liquidity` with desired =
-  minimum, so it adds exactly the reviewed amounts or nothing. Its intent carries `liquidity {pair, token, quote,
-  tokenAmount, quoteAmount}`. A pool that moved before the build: 409 `pool_moved`.
-- **`POST /v1/liquidity/remove`** `{token, bps: 1–10000, slippageBps: 1–1000}` → a plan of one `lp_remove` step:
-  `bps` of the account's LP (10,000: all of it) through `remove_liquidity`, at least each side's estimate less the
-  slippage. Its intent spends the pair's LP and receives both tokens' minimums; `display` has `bps`, `estToken`,
-  `estQuote`.
+  the reserves. Nothing is kept. The phone prices its adds itself.
+- **`POST /v1/liquidity/add`** `{token, tokenAmount, quoteAmount}` → a plan of one `lp_add` step of exactly these
+  amounts, as the phone priced them from its own read of the pool: the router's `add_liquidity` with desired =
+  minimum, so it adds exactly them or nothing. Built only while they fit the pool (the router's quote for
+  `tokenAmount` is `quoteAmount`), else 409 `pool_moved` (`detail.action` "add"), as when the build's simulation finds
+  the pool moved. Its intent carries `liquidity {pair, token, quote, tokenAmount, quoteAmount}`.
+- **`POST /v1/liquidity/remove`** `{token, lp, minToken, minQuote}` → a plan of one `lp_remove` step: exactly `lp`
+  through `remove_liquidity`, for at least the minimums, as the phone priced them from its own read of the position.
+  Refused with 422 `nothing_to_remove` (no LP), 409 `position_changed` (less LP than `lp` now: `detail {lp, held}`),
+  422 `amount_too_small` (a side would pay nothing) and 409 `pool_moved` (`detail.action` "remove": the pool now pays
+  less than a minimum). Its intent spends the pair's LP and receives both minimums; `display` has `bps` (the share of
+  the position, from the LP held), `estToken`, `estQuote`.
 
 ---
 
@@ -1026,11 +1039,12 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 400 `muxed_unsupported` | an M… recipient | Muxed (M…) addresses aren't supported. Use the G… address and the memo you were given. |
 | 409 `recipient_missing` | a non-XLM send to a missing account | This account doesn't exist yet, so it can't receive %@. |
 | 409 `recipient_no_trust` | the recipient hasn't enabled the asset | This account hasn't enabled %@, so it can't receive it. |
-| 409 `not_enough_balance` | a dispersal's total above the balance of its asset, or an add of liquidity above the launch token's or a non-XLM quote's balance (`detail: {need, balance, assetCode}`) | Not enough %@ for this list. |
-| 422 `liquidity_closed` | liquidity asked of a launch that hasn't graduated to Soroswap | Liquidity opens when %@ graduates. |
-| 409 `pool_moved` | an add whose pool traded between the review and the build | The pool's price moved before your liquidity was added. Nothing left your wallet. |
+| 409 `not_enough_balance` | a dispersal's total above the balance of its asset, or an add of liquidity above the launch token's or a non-XLM quote's balance (`detail: {need, balance, assetCode}`) | Not enough %@. (Without `assetCode`: Not enough funds for this.) |
+| 422 `liquidity_closed` | liquidity asked of a launch that hasn't graduated to Soroswap | Liquidity opens when this coin graduates to Soroswap. |
+| 409 `pool_moved` | an add whose two amounts no longer fit the pool (`detail.action` "add"), or a removal whose minimums the pool no longer pays (`detail.action` "remove"): it traded since the phone priced it | The pool's price moved before your liquidity was added. Nothing was sent. Try again for the new price. / (remove) The pool's price moved past your slippage limit. Nothing was sent. Review again for a new price. |
+| 409 `position_changed` | a removal of more LP than the account holds now (`detail: {lp, held}`) | Your liquidity in this pool changed since your review. Nothing was sent. Review again. |
 | 422 `amount_too_small` | an add or a removal that would leave nothing on one side | That's too little: the pool's ratio leaves nothing on one side. |
-| 422 `nothing_to_remove` | a removal from an account with no LP in the pool | the server's message (the phone offers Remove only with a position) |
+| 422 `nothing_to_remove` | a removal from an account with no LP in the pool | You have no liquidity in this pool. |
 | 502 `pool_unknown` | the launch's pool isn't the pair Soroswap's factory names for it | the server's message |
 | 409 `recipient_no_contract` | a dispersal to a C… address with no contract (`detail.recipients`) | the server's message (the phone blocks it before Review) |
 | 400 `recipient_lost` | a dispersal to the token's own contract or to Disperse itself (`detail.recipients`) | the server's message (the phone blocks it before Review) |
