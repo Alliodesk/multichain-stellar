@@ -43,8 +43,11 @@ interface PricedRoute extends Route {
 /** Price impact, in basis points, above which /swap/build refuses a buy unless the user's override is on
  *  (`acceptHighImpact`); a sell is never refused. The phone holds the same number (`StellarSwapImpact`). */
 export const IMPACT_BLOCK_BPS = 1_500;
-/** The impact `maxAmountAtImpact` stays under (the phone says "moves it under 5%"); the phone's warning starts at it. */
+/** The impact the phone's warning starts at: `maxAmountAtImpact` is given past it, for an amount under it. */
 export const IMPACT_HINT_BPS = 500;
+/** What `maxAmountAtImpact` aims under: a little below IMPACT_HINT_BPS, so the amount it names, quoted again a moment
+ *  later, still reads under 5% and not in the warning ("moves it under 5%"). */
+export const HINT_TARGET_BPS = 490;
 
 /** Whether a swap of `sellId` buys: it spends the network's XLM or USDC. Anything else sold (a launch coin, a pasted
  *  token, Blend's test USDC) is a sell, which the impact block never refuses, so a holder can always get out. */
@@ -207,14 +210,20 @@ function pickBest(routes: Route[]): Route | null {
  *  least, so the best of them is the nearest to its price (`marketRate`), and an impact measured against it is never
  *  more than the truth: for the block, a floor. */
 export const PROBE_SHARES = [1_000n, 100n, 10n] as const;
+/** The slack, over what a pool's curve allows, that the thousandth's rate may have above the hundredth's and still
+ *  count for the market rate (`thousandthAllowance`): a few units of a mispriced offer fill a thousandth only, and are
+ *  never the market. */
+export const PROBE_SLACK_BPS = 200n;
 
-/** A venue's answer to a quote: its route for the amount, and the most it brings for each of the small trades
- *  (`PROBE_SHARES`) along any way both verifiers would sign, for the market rate the price impact is measured against.
- *  Null for a small trade it doesn't answer, or answers only along a way off the allowlist (owner bug 8: testnet's
+/** A venue's answer to a quote: its route for the amount, and for each of the small trades (`PROBE_SHARES`) what the
+ *  route's own path or chain brings (`own`, which its price impact is measured against), and the most the venue brings
+ *  along any way both verifiers would sign (`small`, for the market rate a route is measured against when its own small
+ *  trade is unknown). Null for a small trade it doesn't answer that way: a way off the allowlist never counts (testnet's
  *  Aquarius answers a small XLM → USDC trade through AQUA and USDT, a far better rate nobody can sign). Every call goes
  *  out at once, each within VENUE_WAIT. */
 interface Answer {
   route: Route;
+  own: (bigint | null)[];
   small: (bigint | null)[];
 }
 
@@ -228,13 +237,18 @@ function most(outs: (bigint | null | undefined)[]): bigint | null {
   return outs.reduce<bigint | null>((a, b) => (b !== null && b !== undefined && b > 0n && (a === null || b > a) ? b : a), null);
 }
 
-/** The Stellar DEX: Horizon's best path for the amount, and its best path for each small trade (a path payment runs no
- *  token code, so any path counts). */
+/** The Stellar DEX: Horizon's best path for the amount; for each small trade, that same path's output when Horizon
+ *  still finds it, and its best path's (a path payment runs no token code, so any path counts). */
 async function askSdex(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, smalls: bigint[]): Promise<Answer | null> {
   const [full, ...little] = await Promise.all([within(sdexRoutes(sell, buy, amountIn)), ...smalls.map((x) => (x > 0n ? within(sdexRoutes(sell, buy, x)) : null))]);
   const route = full?.[0];
   if (!route) return null;
-  return { route, small: little.map((l) => most((l ?? []).map((r) => BigInt(r.amountOut)))) };
+  const same = (l: Route[] | null) => l?.find((r) => r.path.join() === route.path.join());
+  return {
+    route,
+    own: little.map((l) => (same(l) ? BigInt(same(l)!.amountOut) : null)),
+    small: little.map((l) => most((l ?? []).map((r) => BigInt(r.amountOut)))),
+  };
 }
 
 /** Soroswap: the path that brings the most, direct or through XLM or USDC, and the most any of them brings for each
@@ -249,37 +263,60 @@ async function askSoroswap(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bi
   const best = pickBest(found);
   if (!best) return null;
   const listed = answers.filter((_, i) => signable({ venue: "soroswap", amountOut: "0", path: paths[i] }, sell, buy));
-  return { route: best, small: smalls.map((_, k) => most(listed.map((a) => a[k + 1]))) };
+  const own = answers[paths.indexOf(best.path)];
+  return { route: best, own: smalls.map((_, k) => own[k + 1]), small: smalls.map((_, k) => most(listed.map((a) => a[k + 1]))) };
 }
 
-/** Aquarius: find-path's chain for the amount, and its output for each small trade, along whichever chain find-path
- *  answers it with as long as both verifiers would sign that chain. */
+/** Aquarius: find-path's chain for the amount; for each small trade, its output when find-path answers it with the
+ *  same chain, and along whichever chain it answers with as long as both verifiers would sign that chain. */
 async function askAquarius(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, smalls: bigint[]): Promise<Answer | null> {
   const [route, ...little] = await Promise.all([within(quoteAquarius(sell, buy, amountIn)), ...smalls.map((x) => (x > 0n ? within(quoteAquarius(sell, buy, x)) : null))]);
   if (!route) return null;
-  return { route, small: little.map((l) => (l && signable(l, sell, buy) ? BigInt(l.amountOut) : null)) };
+  return {
+    route,
+    own: little.map((l) => (l && l.chainXdr === route.chainXdr ? BigInt(l.amountOut) : null)),
+    small: little.map((l) => (l && signable(l, sell, buy) ? BigInt(l.amountOut) : null)),
+  };
 }
 
-/** The market rate a quote's routes are measured against, as (amount in, amount out): the best rate any venue gives
- *  any of the small trades (PROBE_SHARES) along a way both verifiers would sign. Each is a rate the market gives at
- *  least (rounding and a trade's own impact only lower it), so the best is the nearest to its price. Null only when
- *  no venue answers any small trade. */
+/** The rate small trades give, as (amount in, amount out): the best rate `answers` give any of the small trades
+ *  (PROBE_SHARES). For a route's own path or chain, the rate its impact is measured against; across every venue, along
+ *  ways both verifiers would sign, the market rate, for a route whose own is unknown. Each is a rate given at
+ *  least (rounding and a trade's own impact only lower it), so the best is the nearest to its price; the thousandth
+ *  counts only within what a pool's curve allows above the hundredth (`thousandthAllowance`). Null only when no venue
+ *  answers any small trade. */
 export function marketRate(amountIn: bigint, answers: { small: (bigint | null)[] }[]): { amount: bigint; out: bigint } | null {
   const amounts = probeAmounts(amountIn);
-  let best: { amount: bigint; out: bigint } | null = null;
-  amounts.forEach((amount, k) => {
+  const probes = amounts.map((amount, k) => {
     const out = most(answers.map((a) => a.small[k]));
-    if (amount <= 0n || out === null) return;
-    if (!best || out * best.amount > best.out * amount) best = { amount, out };
+    return amount > 0n && out !== null ? { amount, out } : null;
   });
+  const rate = (p: { amount: bigint; out: bigint }) => Number(p.out) / Number(p.amount);
+  const [thousandth, hundredth, tenth] = probes;
+  if (thousandth && hundredth && rate(thousandth) > rate(hundredth) * thousandthAllowance(hundredth && tenth ? rate(hundredth) / rate(tenth) : 1)) {
+    probes[0] = null; // more than a pool's curve allows: a few units of a mispriced offer, not the market
+  }
+  let best: { amount: bigint; out: bigint } | null = null;
+  for (const p of probes) if (p && (!best || p.out * best.amount > best.out * p.amount)) best = p;
   return best;
 }
 
+/** How much better than the hundredth's rate the thousandth's may be and still count: what a constant-product pool's
+ *  curve allows (rate(x) ∝ 1 / (depth + x)), its depth read from how the rate falls from the hundredth to the tenth
+ *  (`fall`, their rates' ratio), with PROBE_SLACK_BPS on top for a curve that isn't quite one. Unbounded when the fall
+ *  says nothing of a pool (9 or more). */
+function thousandthAllowance(fall: number): number {
+  const q = Math.max(1, fall);
+  if (!Number.isFinite(q) || q >= 9) return Infinity;
+  // rate(h/10) / rate(h) = (depth + h) / (depth + h/10) < 1 + h / depth, and depth = h × (10 − q) / (q − 1).
+  return 1 + (q - 1) / (10 - q) + Number(PROBE_SLACK_BPS) / 10_000;
+}
+
 /** A route's price impact in basis points, as Monad works it out for its pools: how much worse its rate for
- *  `amountIn` (`amountOut`) is than the market rate (`market`, the best rate any venue gives a small trade). So a
- *  route through several pools, or a venue that gives less than another, reads its whole cost. Null for no market
- *  rate, and for a route whose rate beats it even allowing for the probe's rounding: the market then misses that
- *  route's own small trade (find-path answers it along a chain nobody can sign), so its impact is unknown, never 0. */
+ *  `amountIn` (`amountOut`) is than a small trade's rate (`market`: its own path's or chain's, else the market rate).
+ *  Null for none, and for a route whose rate beats it even allowing for the probe's rounding: the market rate then
+ *  misses that route's own small trade (find-path answers it along a chain nobody can sign), so its impact is unknown,
+ *  never 0. */
 export function priceImpact(amountOut: string | bigint, amountIn: bigint, market: { amount: bigint; out: bigint } | null): number | null {
   if (!market || amountIn <= 0n) return null;
   const out = BigInt(amountOut);
@@ -334,16 +371,16 @@ async function sameWayOut(route: Route, sell: ResolvedAsset, buy: ResolvedAsset,
 /** At most how many amounts `maxAtImpact` asks the best route's venue for, one after another. */
 export const HINT_PROBES = 4;
 
-/** About the most of `amountIn` the best route sells under IMPACT_HINT_BPS of impact, measured against the quote's
- *  market rate as `priceImpact` measures it: at most HINT_PROBES amounts asked along the route's own path or chain,
+/** About the most of `amountIn` the best route sells at HINT_TARGET_BPS of impact or less, measured against the rate
+ *  its own impact is (`reference`) as `priceImpact` measures it: at most HINT_PROBES amounts asked along the route's own path or chain,
  *  the first where a pool's curve would put it (from the route's own impact), then halving the gap, all within one
  *  VENUE_WAIT. An amount that doesn't answer counts as too much, and a venue's output rounds down, so the hint can
  *  understate but never overstates. Null when the route's own impact is under it already, or no amount asked fits. */
-async function maxAtImpact(route: Route, market: { amount: bigint; out: bigint } | null, sell: ResolvedAsset, buy: ResolvedAsset,
+async function maxAtImpact(route: Route, reference: { amount: bigint; out: bigint } | null, sell: ResolvedAsset, buy: ResolvedAsset,
   amountIn: bigint, impactBps: number | null): Promise<string | null> {
-  if (impactBps === null || impactBps < IMPACT_HINT_BPS || !market) return null;
+  if (impactBps === null || impactBps < IMPACT_HINT_BPS || !reference) return null;
   const deadline = Date.now() + VENUE_WAIT.ms;
-  const h = BigInt(IMPACT_HINT_BPS);
+  const h = BigInt(HINT_TARGET_BPS);
   const i = BigInt(Math.min(impactBps, 9_999));
   // A constant-product pool's impact is x / (depth + x): from the impact at amountIn, the amount at the hint's.
   let next = (amountIn * (10_000n - i) * h) / (i * (10_000n - h));
@@ -352,8 +389,8 @@ async function maxAtImpact(route: Route, market: { amount: bigint; out: bigint }
     const left = deadline - Date.now();
     if (left <= 0 || next <= fits || next >= over) break;
     const out = await sameWayOut(route, sell, buy, next, left).catch(() => null);
-    const impact = out === null ? null : priceImpact(out, next, market);
-    if (impact !== null && impact < IMPACT_HINT_BPS) fits = next;
+    const impact = out === null ? null : priceImpact(out, next, reference);
+    if (impact !== null && impact <= HINT_TARGET_BPS) fits = next;
     else over = next;
     next = (fits + over) / 2n;
   }
@@ -411,7 +448,11 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     holder(user, buy),
   ]);
   const answers = asked.filter((a): a is Answer => a !== null);
+  // Each route against its own path's or chain's small trades; against the market rate (the best any venue gives a
+  // small trade) only where its own are unknown, as find-path's are when it answers a small trade along another chain.
+  // So a thin pool priced better elsewhere never makes a deep route read a high impact.
   const market = marketRate(amountIn, answers);
+  const reference = new Map(answers.map((a) => [a.route, marketRate(amountIn, [{ small: a.own }]) ?? market]));
   const routes = answers.map((a) => a.route).filter((r) => BigInt(r.amountOut) > 0n && signable(r, sell, buy));
   const best = pickBest(routes);
   if (!best) throw new ApiError(404, "no_route", `No route from ${sell.code} to ${buy.code} right now.`);
@@ -427,13 +468,14 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     return {
       ...r,
       minOut: minOut(r.amountOut, slippageBps),
-      priceImpactBps: priceImpact(r.amountOut, amountIn, market),
+      priceImpactBps: priceImpact(r.amountOut, amountIn, reference.get(r) ?? null),
       valueInUsd: cents(valueIn),
       valueOutUsd: cents(valueOut),
       totalLossBps: valueIn !== null && valueOut !== null && valueIn > 0 ? Math.round((1 - valueOut / valueIn) * 10_000) : null,
     };
   });
-  priced[0].maxAmountAtImpact = await maxAtImpact(best, market, sell, buy, amountIn, priced[0].priceImpactBps).catch(() => null);
+  priced[0].maxAmountAtImpact = await maxAtImpact(best, reference.get(best) ?? null, sell, buy, amountIn, priced[0].priceImpactBps)
+    .catch(() => null);
   impactSeen.quotes++;
   if (priced[0].priceImpactBps === null) {
     impactSeen.unknown++;

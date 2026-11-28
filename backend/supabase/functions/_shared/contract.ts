@@ -597,11 +597,12 @@ export interface QuoteRoute {
   venue: SwapVenue;
   amountOut: Units;
   minOut: Units;
-  /** The route's rate for the amount against the market rate: the best rate any venue gives a small trade (a
-   *  thousandth, a hundredth or a tenth of the amount) along a way both verifiers would sign; never more than the
-   *  truth (a venue rounds a small trade's output down). Null when unknown (no venue answers a small trade, or the
-   *  route beats the rate read, its own small trade gone another way): the swap is then allowed, and the phone says
-   *  the impact is unknown. */
+  /** The route's rate for the amount against its own path's or chain's best rate for a small trade (a thousandth, a
+   *  hundredth or a tenth of the amount); where that is unknown (find-path answered the small trade along another
+   *  chain), against the market rate, the best any venue gives a small trade along a way both verifiers would sign.
+   *  Never more than the truth (a venue rounds a small trade's output down). Null when unknown (no small trade
+   *  answered, or the route beats the market rate read): the swap is then allowed, and the phone says the impact is
+   *  unknown. */
   priceImpactBps: number | null;
   path: string[];
   best: boolean;

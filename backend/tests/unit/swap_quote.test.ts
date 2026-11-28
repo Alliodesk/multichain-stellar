@@ -264,35 +264,55 @@ function impactOf(out: bigint, smallOut: bigint, amountIn: bigint, small = amoun
   return Math.max(0, 10_000 - Number((out * small * 10_000n) / (smallOut * amountIn)));
 }
 
-Deno.test("each route's price impact is its rate for the amount against the best rate any venue gives a small trade", async () => {
+Deno.test("each route's price impact is its rate for the amount against its own path's rate for a small trade", async () => {
   aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
   const amountIn = 50n * ONE;
-  const small = amountIn / 1_000n;
   // The Stellar DEX's book and Soroswap's pool as 1,000 and 500 XLM deep curves; Aquarius at one rate for any size.
   depths.sdex = 1_000n * ONE;
   depths.soroswap = 500n * ONE;
   try {
-    const venues: Venue[] = ["sdex", "soroswap"];
-    const two = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, venues);
-    const impact = Object.fromEntries(two.routes!.map((r) => [r.venue, r.priceImpactBps]));
-    // The market: Soroswap's 1.8 for a thousandth beats the Stellar DEX's 1.7.
-    const market = along(small, rates.soroswap, depths.soroswap);
-    assertEquals(impact.soroswap, impactOf(along(amountIn, rates.soroswap, depths.soroswap), market, amountIn));
-    assertEquals(impact.sdex, impactOf(along(amountIn, rates.sdex, depths.sdex), market, amountIn), "its own curve and its lower rate");
-    // 50 XLM against 500 XLM of depth costs about 9.1%; the Stellar DEX's route gives about 10% less than the market.
-    assertEquals([impact.soroswap! > 900 && impact.soroswap! < 915, impact.sdex! > 1_000], [true, true], JSON.stringify(impact));
-    // With Aquarius's 3.0 at any size, the market is Aquarius's, and every other route reads what it gives up to it.
-    const all = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
-    const withAquarius = Object.fromEntries(all.routes!.map((r) => [r.venue, r.priceImpactBps]));
-    assertEquals(withAquarius.aquarius, 0, "the same rate at any size moves no price");
-    assertEquals(withAquarius.soroswap, impactOf(along(amountIn, rates.soroswap, depths.soroswap), small * rates.aquarius / ONE, amountIn));
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+    const impact = Object.fromEntries(q.routes!.map((r) => [r.venue, r.priceImpactBps]));
+    const own = (rate: bigint, depth: bigint) => impactOf(along(amountIn, rate, depth), along(amountIn / 1_000n, rate, depth), amountIn);
+    assertEquals(impact.sdex, own(rates.sdex, depths.sdex));
+    assertEquals(impact.soroswap, own(rates.soroswap, depths.soroswap));
+    assertEquals(impact.aquarius, 0, "the same rate at any size moves no price");
+    // 50 XLM against 1,000 XLM of depth costs about 4.8%, against 500 XLM about 9.1%: what the rows show, never the gap
+    // to Aquarius's better rate.
+    assertEquals([impact.sdex! > 470 && impact.sdex! < 480, impact.soroswap! > 900 && impact.soroswap! < 915], [true, true]);
   } finally {
     depths.sdex = null;
     depths.soroswap = null;
   }
 });
 
-Deno.test("a route through several pools reads its whole cost: a better path for the small trade is the market", async () => {
+Deno.test("a deep route beside a thin pool priced better elsewhere is never blocked", async () => {
+  // Soroswap 1,000,000 XLM deep at 1.8; the Stellar DEX a 20 XLM book at 47% more. Measured against the best small
+  // trade anywhere, 20, 50 and 200 XLM through Soroswap would read about 32% and be refused.
+  aquariusDown = true;
+  depths.soroswap = 1_000_000n * ONE;
+  depths.sdex = 20n * ONE;
+  const before = { ...rates };
+  rates.sdex = (rates.soroswap * 147n) / 100n;
+  try {
+    for (const xlm of [20n, 50n, 200n]) {
+      const amountIn = xlm * ONE;
+      const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100);
+      const soroswap = q.routes!.find((r) => r.venue === "soroswap")!;
+      assertEquals(q.routes![0].venue, "soroswap", `${xlm} XLM: the deep pool brings the most`);
+      assertEquals(soroswap.priceImpactBps! < 100, true, `${xlm} XLM reads ${soroswap.priceImpactBps}`);
+      const steps = await swapSteps(USER.publicKey(), q.quoteId);
+      assertEquals(steps.at(-1)!.spec.kind, "swap_soroswap", `${xlm} XLM: never refused`);
+    }
+  } finally {
+    aquariusDown = false;
+    Object.assign(rates, before);
+    depths.soroswap = null;
+    depths.sdex = null;
+  }
+});
+
+Deno.test("a Stellar DEX route is measured along its own path, not a better one for the small trade", async () => {
   aquariusChain = [{ tokens: [XLM_SAC, AQUA], out: AQUA }, { tokens: [AQUA, USDC.contract], out: USDC.contract }];
   const amountIn = 50n * ONE;
   // Direct: 1.7 at 1,000 XLM of depth. Through EURC: a better rate on a book so thin that 50 XLM gets less.
@@ -302,13 +322,33 @@ Deno.test("a route through several pools reads its whole cost: a better path for
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
     const sdex = q.routes!.find((r) => r.venue === "sdex")!;
     assertEquals(sdex.path, ["native", USDC.classic!], "50 XLM brings the most directly");
-    // The small trade's best is through EURC, 2.5 a XLM: the direct route's 1.6 is about 35% below it.
-    const small = amountIn / 1_000n;
-    assertEquals(sdex.priceImpactBps, impactOf(along(amountIn, rates.sdex, depths.sdex), along(small, 2_500_000n, 20n * ONE), amountIn));
-    assertEquals(sdex.priceImpactBps! > 3_000, true, `${sdex.priceImpactBps}`);
+    const direct = impactOf(along(amountIn, rates.sdex, depths.sdex), along(amountIn / 1_000n, rates.sdex, depths.sdex), amountIn);
+    assertEquals(sdex.priceImpactBps, direct, "its own path's 4.8%, not the 35% to the EURC book's small trade");
   } finally {
     depths.sdex = null;
     sdexViaEurc = null;
+  }
+});
+
+Deno.test("a route whose own small trade is unknown is measured against the market rate", async () => {
+  // Aquarius's direct pool at 3.0 for the amount, while find-path answers every small trade through BUSDC (listed) at
+  // 3.3: its own small trade is unknown, so the market rate, Aquarius's 3.3 through BUSDC, sets it: about 9.1%.
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  const amountIn = 50n * ONE;
+  aquariusSmall = {
+    below: amountIn,
+    chain: [{ tokens: [XLM_SAC, BUSDC], out: BUSDC }, { tokens: [BUSDC, USDC.contract], out: USDC.contract }],
+    rate: (rates.aquarius * 11n) / 10n,
+  };
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+    const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
+    assertEquals(aquarius.path, [XLM_SAC, USDC.contract]);
+    const small = amountIn / 1_000n;
+    assertEquals(aquarius.priceImpactBps, impactOf(amountIn * rates.aquarius / ONE, small * aquariusSmall.rate / ONE, amountIn));
+    assertEquals(aquarius.priceImpactBps! > 900 && aquarius.priceImpactBps! < 920, true, `${aquarius.priceImpactBps}`);
+  } finally {
+    aquariusSmall = null;
   }
 });
 
@@ -363,7 +403,7 @@ Deno.test("a venue that doesn't answer is left out, and the others still quote",
 });
 
 Deno.test("a small trade along a way nobody can sign never sets the market rate", async () => {
-  // Owner bug 8, as testnet answered it: 5,000 XLM goes through the direct XLM/USDC pool, while find-path answers 5 XLM
+  // As testnet answered it: 5,000 XLM goes through the direct XLM/USDC pool, while find-path answers 5 XLM
   // through AQUA and USDT at a far better rate for that size, and that other chain read as an impact of 64%.
   aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
   const amountIn = 5_000n * ONE;
@@ -534,10 +574,13 @@ Deno.test("past 5% impact the best route says the most it sells within it; withi
     assertEquals(best.venue, "soroswap");
     assertEquals(best.priceImpactBps! > 500, true, `impact ${best.priceImpactBps}`);
     const max = BigInt(best.maxAmountAtImpact!);
-    // Its impact at that amount (against the quote's small-trade rate) is under 5%; at twice that, it isn't.
+    // Its impact at that amount (against the quote's small-trade rate) is at most 4.9%, so it reads under 5% quoted
+    // again; at twice that, it isn't.
     const rateSmall = along(50n * ONE / 1_000n, rates.soroswap, depths.soroswap);
     const at = (x: bigint) => Math.max(0, 10_000 - Number((along(x, rates.soroswap, depths.soroswap) * (50n * ONE / 1_000n) * 10_000n) / (rateSmall * x)));
-    assertEquals(at(max) < 500, true, `${max}: ${at(max)}`);
+    assertEquals(at(max) <= 490, true, `${max}: ${at(max)}`);
+    const again = await quote(USER.publicKey(), "XLM", "USDC", max, 100);
+    assertEquals(again.routes![0].priceImpactBps! < 500, true, `quoted again at ${max}: ${again.routes![0].priceImpactBps}, out of the warning`);
     assertEquals(at(max * 2n) > 500, true, `${max * 2n}: ${at(max * 2n)}`);
     assertEquals(q.routes!.slice(1).every((r) => r.maxAmountAtImpact === null), true, "the best route's only");
     depths.soroswap = 1_000_000n * ONE;
@@ -613,8 +656,8 @@ Deno.test("a token of few base units still reads its impact: a larger small trad
     const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
     assertEquals(e.code, "price_impact_too_high");
   });
-  // 300 base units a XLM: even a tenth brings few units, so the rate reads a little low, and the impact with it: a
-  // floor, which still blocks. 400 XLM into the 108 XLM pool moves it about 79%; its small trades bring 119, 1,157 and
+  // 300 base units a XLM: even a tenth brings few units, so the rate reads a little low, and the impact with it. That
+  // floor is a lower bound on the true impact, no worse than unknown: past the block, it is refused. 400 XLM into the 108 XLM pool moves it about 79%; its small trades bring 119, 1,157 and
   // 8,756 units.
   await soroswapAlone(300n, 108n * ONE, async () => {
     const amountIn = 400n * ONE;
@@ -624,7 +667,7 @@ Deno.test("a token of few base units still reads its impact: a larger small trad
     assertEquals(q.routes![0].priceImpactBps, impactOf(out, along(amountIn / 1_000n, 300n, 108n * ONE), amountIn));
     assertEquals(q.routes![0].priceImpactBps! > 7_000, true, `${q.routes![0].priceImpactBps}`);
     const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
-    assertEquals(e.code, "price_impact_too_high", "a coarse token's buy is never let through for want of digits");
+    assertEquals(e.code, "price_impact_too_high", "the floor is past the block, so the buy is refused");
   });
 });
 
@@ -751,5 +794,31 @@ Deno.test("a starter swap's build holds its SDEX fallback to the block: dropped 
   } finally {
     Deno.env.delete("LITE_STARTER_SWAP");
     userXlm = "10000.0000000";
+  }
+});
+
+Deno.test("a few units of a mispriced offer, enough for a thousandth only, never set the market rate", async () => {
+  // Aquarius at 1.75 for any size, its small trades only through AQUA (unlisted): its own small trade is unknown, so
+  // it is measured against the market rate. A dust offer through EURC at 5 USDC a XLM, 0.1 XLM deep, gives the
+  // thousandth of 50 XLM (0.05 XLM) 3.3 a XLM and the hundredth (0.5 XLM) less than the direct book's 1.7: the market
+  // is Soroswap's 1.8 at any size, never the dust, or Aquarius would read about 47% and be refused.
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  const amountIn = 50n * ONE;
+  aquariusSmall = { below: amountIn, chain: [{ tokens: [XLM_SAC, AQUA], out: AQUA }, { tokens: [AQUA, USDC.contract], out: USDC.contract }], rate: rates.aquarius };
+  sdexViaEurc = { rate: 5_000_000n, depth: ONE / 10n };
+  const before = { ...rates };
+  rates.aquarius = 1_750_000n;
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+    const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
+    const hundredth = amountIn / 100n;
+    assertEquals(aquarius.priceImpactBps, impactOf(amountIn * rates.aquarius / ONE, hundredth * rates.soroswap / ONE, amountIn, hundredth));
+    assertEquals(aquarius.priceImpactBps! < 500, true, `${aquarius.priceImpactBps}`);
+    const steps = await swapSteps(USER.publicKey(), q.quoteId, "aquarius");
+    assertEquals(steps.at(-1)!.spec.kind, "swap_aquarius", "never refused for the dust");
+  } finally {
+    Object.assign(rates, before);
+    aquariusSmall = null;
+    sdexViaEurc = null;
   }
 });
