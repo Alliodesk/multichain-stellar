@@ -43,6 +43,19 @@ const depths: { sdex: bigint | null; soroswap: bigint | null; aquarius: bigint |
 /** A second Stellar DEX path, through EURC, that Horizon finds besides the direct one: its rate and depth, and the least
  *  it finds it for (in XLM base units; 0: any amount). */
 let sdexViaEurc: { rate: bigint; depth: bigint; from?: bigint } | null = null;
+/** Set to make the Stellar DEX's direct path an order book instead of a curve: levels of (size in XLM base units, rate),
+ *  the last one without end. */
+let sdexBook: [bigint, bigint][] | null = null;
+function alongBook(amount: bigint, book: [bigint, bigint][]): bigint {
+  let [left, out] = [amount, 0n];
+  for (const [i, [size, rate]] of book.entries()) {
+    const take = i === book.length - 1 || left < size ? left : size;
+    out += (take * rate) / ONE;
+    left -= take;
+    if (left === 0n) break;
+  }
+  return out;
+}
 const EURC_ISSUER = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(22) as any).publicKey();
 
 function along(amount: bigint, rate: bigint, depth: bigint | null): bigint {
@@ -95,6 +108,8 @@ function chainXdr(chain = aquariusChain): string {
 /** Soroswap's router_get_amounts_out: the direct XLM–USDC pair only. */
 /** The amounts Soroswap was asked for. */
 const simulated: bigint[] = [];
+/** Soroswap's answer for an amount instead of its pool's: an output (0 included), or null for no answer. */
+const soroswapForced = new Map<bigint, bigint | null>();
 function simulate(params: { transaction: string }) {
   const tx = TransactionBuilder.fromXDR(params.transaction, PASS) as Transaction;
   const call = (tx.operations[0] as any).func.invokeContract() as xdr.InvokeContractArgs;
@@ -102,10 +117,12 @@ function simulate(params: { transaction: string }) {
   const hops = (path.vec() ?? []).map((v) => Address.fromScAddress(v.address()).toString());
   const amountIn = BigInt(amount.i128().lo().toString());
   simulated.push(amountIn);
+  if (soroswapForced.has(amountIn) && soroswapForced.get(amountIn) === null) return { latestLedger: 1, error: "HostError: timed out" };
   if (call.functionName().toString() !== "router_get_amounts_out" || hops.join() !== [XLM_SAC, USDC.contract].join()) {
     return { latestLedger: 1, error: "HostError: Error(Contract, #2)" };
   }
-  const amounts = nativeToScVal([amountIn, along(amountIn, rates.soroswap, depths.soroswap)], { type: ["i128", "i128"] });
+  const out = soroswapForced.has(amountIn) ? soroswapForced.get(amountIn)! : along(amountIn, rates.soroswap, depths.soroswap);
+  const amounts = nativeToScVal([amountIn, out], { type: ["i128", "i128"] });
   const transactionData = new SorobanDataBuilder().setResources(1_000_000, 1_000, 1_000).setResourceFee(1_000).build().toXDR("base64");
   return { latestLedger: 1, minResourceFee: "1000", transactionData, results: [{ auth: [], xdr: amounts.toXDR("base64") }], events: [] };
 }
@@ -165,7 +182,7 @@ function strictSend(url: URL): Response {
     destination_amount: asUnits(out),
     path,
   });
-  const records = [record(along(amount, rates.sdex, depths.sdex), [])];
+  const records = [record(sdexBook ? alongBook(amount, sdexBook) : along(amount, rates.sdex, depths.sdex), [])];
   if (sdexViaEurc && amount >= (sdexViaEurc.from ?? 0n)) {
     const eurc = { asset_type: "credit_alphanum4", asset_code: "EURC", asset_issuer: EURC_ISSUER };
     records.push(record(along(amount, sdexViaEurc.rate, sdexViaEurc.depth), [eurc]));
@@ -264,6 +281,16 @@ function impactOf(out: bigint, smallOut: bigint, amountIn: bigint, small = amoun
   return Math.max(0, 10_000 - Number((out * small * 10_000n) / (smallOut * amountIn)));
 }
 
+/** A constant-product pool's true price impact for `amountIn` at `depth`: x / (depth + x), in basis points. */
+function trueImpact(amountIn: bigint, depth: bigint): number {
+  return (Number(amountIn) / Number(depth + amountIn)) * 10_000;
+}
+
+/** `actual` is within `bps` of `truth`. */
+function near(actual: number | null | undefined, truth: number, bps: number, what = ""): void {
+  assertEquals(actual !== null && actual !== undefined && Math.abs(actual - truth) <= bps, true, `${what} read ${actual}, truth ${truth.toFixed(1)}`);
+}
+
 Deno.test("each route's price impact is its rate for the amount against its own path's rate for a small trade", async () => {
   aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
   const amountIn = 50n * ONE;
@@ -273,9 +300,8 @@ Deno.test("each route's price impact is its rate for the amount against its own 
   try {
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
     const impact = Object.fromEntries(q.routes!.map((r) => [r.venue, r.priceImpactBps]));
-    const own = (rate: bigint, depth: bigint) => impactOf(along(amountIn, rate, depth), along(amountIn / 1_000n, rate, depth), amountIn);
-    assertEquals(impact.sdex, own(rates.sdex, depths.sdex));
-    assertEquals(impact.soroswap, own(rates.soroswap, depths.soroswap));
+    near(impact.sdex, trueImpact(amountIn, depths.sdex), 3, "the Stellar DEX");
+    near(impact.soroswap, trueImpact(amountIn, depths.soroswap), 3, "Soroswap");
     assertEquals(impact.aquarius, 0, "the same rate at any size moves no price");
     // 50 XLM against 1,000 XLM of depth costs about 4.8%, against 500 XLM about 9.1%: what the rows show, never the gap
     // to Aquarius's better rate.
@@ -322,8 +348,7 @@ Deno.test("a Stellar DEX route is measured along its own path, not a better one 
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
     const sdex = q.routes!.find((r) => r.venue === "sdex")!;
     assertEquals(sdex.path, ["native", USDC.classic!], "50 XLM brings the most directly");
-    const direct = impactOf(along(amountIn, rates.sdex, depths.sdex), along(amountIn / 1_000n, rates.sdex, depths.sdex), amountIn);
-    assertEquals(sdex.priceImpactBps, direct, "its own path's 4.8%, not the 35% to the EURC book's small trade");
+    near(sdex.priceImpactBps, trueImpact(amountIn, depths.sdex), 3, "its own path's 4.8%, not the 35% to the EURC book's small trade");
   } finally {
     depths.sdex = null;
     sdexViaEurc = null;
@@ -344,8 +369,7 @@ Deno.test("a route whose own small trade is unknown is measured against the mark
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
     const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
     assertEquals(aquarius.path, [XLM_SAC, USDC.contract]);
-    const small = amountIn / 1_000n;
-    assertEquals(aquarius.priceImpactBps, impactOf(amountIn * rates.aquarius / ONE, small * aquariusSmall.rate / ONE, amountIn));
+    near(aquarius.priceImpactBps, (1 - 10 / 11) * 10_000, 2, "3.0 against the venue's 3.3");
     assertEquals(aquarius.priceImpactBps! > 900 && aquarius.priceImpactBps! < 920, true, `${aquarius.priceImpactBps}`);
   } finally {
     aquariusSmall = null;
@@ -439,8 +463,7 @@ Deno.test("a route's impact is known while any venue answers a small trade, even
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
     const sdex = q.routes!.find((r) => r.venue === "sdex")!;
     assertEquals(sdex.path.length, 3, "50 XLM brings the most through EURC");
-    const tenth = amountIn / 10n;
-    assertEquals(sdex.priceImpactBps, impactOf(along(amountIn, 2_500_000n, 1_000_000n * ONE), along(tenth, 2_500_000n, 1_000_000n * ONE), amountIn, tenth));
+    near(sdex.priceImpactBps, trueImpact(amountIn, 1_000_000n * ONE), 2, "the tenth and the trade along its own path");
   } finally {
     sdexViaEurc = null;
   }
@@ -650,22 +673,18 @@ Deno.test("a token of few base units still reads its impact: a larger small trad
     const thousandth = impactOf(out, along(amountIn / 1_000n, 5_500n, 108n * ONE), amountIn);
     assertEquals(thousandth < IMPACT_BLOCK_BPS, true, `a thousandth alone reads ${thousandth}`);
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100);
-    const hundredth = amountIn / 100n;
-    assertEquals(q.routes![0].priceImpactBps, impactOf(out, along(hundredth, 5_500n, 108n * ONE), amountIn, hundredth), "a hundredth's rate");
+    near(q.routes![0].priceImpactBps, trueImpact(amountIn, 108n * ONE), 100, "read from the thousandth and the hundredth");
     assertEquals(q.routes![0].priceImpactBps! > IMPACT_BLOCK_BPS, true);
     const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
     assertEquals(e.code, "price_impact_too_high");
   });
   // 300 base units a XLM: even a tenth brings few units, so the rate reads a little low, and the impact with it. That
-  // floor is a lower bound on the true impact, no worse than unknown: past the block, it is refused. 400 XLM into the 108 XLM pool moves it about 79%; its small trades bring 119, 1,157 and
-  // 8,756 units.
+  // floor is a lower bound on the true impact, no worse than unknown: past the block, it is refused. 400 XLM into the
+  // 108 XLM pool moves it about 79%; its small trades bring 119, 1,157 and 8,756 units.
   await soroswapAlone(300n, 108n * ONE, async () => {
     const amountIn = 400n * ONE;
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100);
-    // The thousandth's 119 units still give the best rate the probes read: the market.
-    const out = along(amountIn, 300n, 108n * ONE);
-    assertEquals(q.routes![0].priceImpactBps, impactOf(out, along(amountIn / 1_000n, 300n, 108n * ONE), amountIn));
-    assertEquals(q.routes![0].priceImpactBps! > 7_000, true, `${q.routes![0].priceImpactBps}`);
+    near(q.routes![0].priceImpactBps, trueImpact(amountIn, 108n * ONE), 150, "the thousandth's 119 units and the hundredth's");
     const e = await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError);
     assertEquals(e.code, "price_impact_too_high", "the floor is past the block, so the buy is refused");
   });
@@ -838,13 +857,146 @@ Deno.test("a route whose own small trade is known only at a tenth is measured ag
   try {
     const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
     const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
-    const out = along(amountIn, rates.aquarius, depths.aquarius);
-    assertEquals(aquarius.priceImpactBps, impactOf(out, (amountIn / 1_000n) * rates.aquarius / ONE, amountIn), "against the market's thousandth");
+    near(aquarius.priceImpactBps, trueImpact(amountIn, depths.aquarius), 3, "against its venue's other chain at the pool's price");
     assertEquals(aquarius.priceImpactBps! > IMPACT_BLOCK_BPS, true, `${aquarius.priceImpactBps}`);
     const e = await assertRejects(() => swapSteps(USER.publicKey(), q.quoteId, "aquarius"), ApiError);
     assertEquals(e.code, "price_impact_too_high");
   } finally {
     depths.aquarius = null;
     aquariusSmall = null;
+  }
+});
+
+Deno.test("a deep Aquarius route whose own thousandth and hundredth are unknown, beside a thin better pool, is never blocked", async () => {
+  // Aquarius's direct pool at 3.0, 1,000,000 XLM deep; find-path answers the thousandth and the hundredth through AQUA
+  // (unlisted) and the tenth through the pool itself. The Stellar DEX: a 20 XLM book at 47% more.
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  depths.aquarius = 1_000_000n * ONE;
+  depths.sdex = 20n * ONE;
+  const before = { ...rates };
+  rates.sdex = (rates.aquarius * 147n) / 100n;
+  rates.soroswap = 0n;
+  try {
+    for (const xlm of [20n, 50n, 200n]) {
+      const amountIn = xlm * ONE;
+      aquariusSmall = { below: amountIn / 10n, chain: [{ tokens: [XLM_SAC, AQUA], out: AQUA }, { tokens: [AQUA, USDC.contract], out: USDC.contract }], rate: rates.aquarius };
+      const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+      const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
+      near(aquarius.priceImpactBps, trueImpact(amountIn, depths.aquarius), 5, `${xlm} XLM`);
+      assertEquals((await swapSteps(USER.publicKey(), q.quoteId, "aquarius")).at(-1)!.spec.kind, "swap_aquarius", `${xlm} XLM: never refused`);
+    }
+  } finally {
+    Object.assign(rates, before);
+    depths.aquarius = null;
+    depths.sdex = null;
+    aquariusSmall = null;
+  }
+});
+
+Deno.test("a mispriced offer that fills even the hundredth of a small trade never sets the market rate", async () => {
+  // As above (the dust test), at 2, 5 and 10 XLM: the 0.1 XLM offer at 5.0 fills the thousandth and the hundredth.
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  sdexViaEurc = { rate: 5_000_000n, depth: ONE / 10n };
+  const before = { ...rates };
+  rates.aquarius = 1_750_000n;
+  try {
+    for (const xlm of [2n, 5n, 10n]) {
+      const amountIn = xlm * ONE;
+      aquariusSmall = { below: amountIn, chain: [{ tokens: [XLM_SAC, AQUA], out: AQUA }, { tokens: [AQUA, USDC.contract], out: USDC.contract }], rate: rates.aquarius };
+      const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+      const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
+      near(aquarius.priceImpactBps, (1 - 1.75 / 1.8) * 10_000, 3, `${xlm} XLM, against Soroswap's 1.8`);
+      assertEquals((await swapSteps(USER.publicKey(), q.quoteId, "aquarius")).at(-1)!.spec.kind, "swap_aquarius", `${xlm} XLM: never refused`);
+    }
+  } finally {
+    Object.assign(rates, before);
+    aquariusSmall = null;
+    sdexViaEurc = null;
+  }
+});
+
+Deno.test("a route known only at its own tenth, its venue's other small trades unlisted, is read from its own curve and blocked at 16%", async () => {
+  aquariusChain = [{ tokens: [XLM_SAC, USDC.contract], out: USDC.contract }];
+  const amountIn = 50n * ONE;
+  depths.aquarius = 2_625n * ONE / 10n;
+  aquariusSmall = { below: amountIn / 10n, chain: [{ tokens: [XLM_SAC, AQUA], out: AQUA }, { tokens: [AQUA, USDC.contract], out: USDC.contract }], rate: rates.aquarius };
+  try {
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ALL);
+    const aquarius = q.routes!.find((r) => r.venue === "aquarius")!;
+    near(aquarius.priceImpactBps, trueImpact(amountIn, depths.aquarius), 5, "its tenth and its trade, never the tenth alone (14.4%)");
+    assertEquals((await assertRejects(() => swapSteps(USER.publicKey(), q.quoteId, "aquarius"), ApiError)).code, "price_impact_too_high");
+  } finally {
+    depths.aquarius = null;
+    aquariusSmall = null;
+  }
+});
+
+Deno.test("a coarse token at a true 16% is blocked", async () => {
+  // 5,500 base units a XLM, 105 XLM deep, 20 XLM: the thousandth brings 109 units, the hundredth 1,097.
+  await soroswapAlone(5_500n, 105n * ONE, async () => {
+    const amountIn = 20n * ONE;
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100);
+    near(q.routes![0].priceImpactBps, trueImpact(amountIn, 105n * ONE), 75, "the thousandth (109 units) and the hundredth");
+    assertEquals((await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError)).code, "price_impact_too_high");
+  });
+});
+
+Deno.test("a thousandth that brings 0 and a hundredth that times out are unknown: blocked at a true 16%", async () => {
+  await soroswapAlone(3_000_000n, 2_625n * ONE / 10n, async () => {
+    const amountIn = 50n * ONE;
+    soroswapForced.set(amountIn / 1_000n, 0n);
+    soroswapForced.set(amountIn / 100n, null);
+    try {
+      const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100);
+      near(q.routes![0].priceImpactBps, trueImpact(amountIn, 2_625n * ONE / 10n), 5, "its tenth and its trade");
+      assertEquals((await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError)).code, "price_impact_too_high");
+    } finally {
+      soroswapForced.clear();
+    }
+  });
+});
+
+Deno.test("over random constant-product pools the reading is within 1.5 points of the truth, and blocks only past it", async () => {
+  // A seeded generator: depth 10 to 1,000,000 XLM, 0 to 7 decimals at 0.01 to 1,000 tokens a XLM, a true impact of
+  // 0.2% to 60%.
+  let seed = 0x5eed;
+  const random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+  const between = (lo: number, hi: number) => Math.exp(Math.log(lo) + random() * (Math.log(hi) - Math.log(lo)));
+  let read = 0;
+  for (let i = 0; i < 250; i++) {
+    const depth = BigInt(Math.round(between(10, 1_000_000) * 1e7));
+    const decimals = Math.floor(random() * 8);
+    const rate = BigInt(Math.max(1, Math.round(between(0.01, 1_000) * 10 ** decimals)));
+    const impact = between(0.002, 0.6);
+    const amountIn = BigInt(Math.max(1, Math.round((impact * Number(depth)) / (1 - impact))));
+    const truth = trueImpact(amountIn, depth);
+    const got = await soroswapAlone(rate, depth, () => quote(USER.publicKey(), "XLM", "USDC", amountIn, 100).then((q) => q.routes![0].priceImpactBps, () => null));
+    if (got === null || got === undefined) continue;
+    read++;
+    const what = `pool ${i}: ${depth} deep, ${rate} a XLM, ${amountIn} in`;
+    near(got, truth, 150, what);
+    if (truth < 1_350) assertEquals(got <= IMPACT_BLOCK_BPS, true, `${what}: blocked at ${got}, truth ${truth}`);
+    if (truth > 1_650) assertEquals(got > IMPACT_BLOCK_BPS, true, `${what}: let through at ${got}, truth ${truth}`);
+  }
+  assertEquals(read > 150, true, `${read} of 250 read`);
+});
+
+Deno.test("a route's own order book is read from its top: levels it takes itself are never dropped as a mispriced offer", async () => {
+  // The Stellar DEX's direct book, as multiples of 1.70: 1 XLM at 1.00, 1.5 at 0.92, 7.5 at 0.85, then 0.80 without end.
+  // 50 XLM brings 69.28, 18.5% below its top; read from the tenth and the trade instead, it would say 10.6% and pass.
+  sdexBook = [[ONE, 1_700_000n], [15n * ONE / 10n, 1_564_000n], [75n * ONE / 10n, 1_445_000n], [ONE, 1_360_000n]];
+  try {
+    const amountIn = 50n * ONE;
+    const q = await quote(USER.publicKey(), "XLM", "USDC", amountIn, 100, ["sdex"]);
+    const truth = (1 - Number(alongBook(amountIn, sdexBook)) / Number(amountIn * 1_700_000n / ONE)) * 10_000;
+    near(q.routes![0].priceImpactBps, truth, 30, "against the top of its own book");
+    assertEquals((await assertRejects(() => buildSwap(USER.publicKey(), q.quoteId), ApiError)).code, "price_impact_too_high");
+  } finally {
+    sdexBook = null;
   }
 });

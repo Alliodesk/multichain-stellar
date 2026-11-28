@@ -204,15 +204,15 @@ function pickBest(routes: Route[]): Route | null {
   return valid.reduce((a, b) => (BigInt(b.amountOut) > BigInt(a.amountOut) ? b : a));
 }
 
-/** The small trades a quote's price impact is measured against, as shares of the amount: a thousandth, a hundredth and
- *  a tenth. Venues round their output down, so a small trade that brings few base units (a token of few decimals, or
- *  a small amount) reads its rate low; a larger one reads it low by its own impact. Each is a rate the market gives at
- *  least, so the best of them is the nearest to its price (`marketRate`), and an impact measured against it is never
- *  more than the truth: for the block, a floor. */
+/** The small trades a quote's price impact reads a route's spot rate from, as shares of the amount: a thousandth, a
+ *  hundredth and a tenth (`spotOf`). */
 export const PROBE_SHARES = [1_000n, 100n, 10n] as const;
-/** The slack, over what a pool's curve allows, that the thousandth's rate may have above the hundredth's and still
- *  count for the market rate (`thousandthAllowance`): a few units of a mispriced offer fill a thousandth only, and are
- *  never the market. */
+/** The least a small trade must bring, in base units of the token bought, to be used for the spot rate: a venue rounds
+ *  its output down, so a trade is read at the middle of what it may have brought (`rateOf`), off by up to half a unit,
+ *  0.5% at 100 units. 0 is unknown. */
+export const PROBE_MIN_UNITS = 100n;
+/** The slack over what a pool's curve allows that a smaller trade's rate may have over the next larger one's and still
+ *  be used (`onCurve`): a few units of a mispriced offer, or a thin pool's top, fill the small trades only. */
 export const PROBE_SLACK_BPS = 200n;
 
 /** A venue's answer to a quote: its route for the amount, and for each of the small trades (`PROBE_SHARES`) what the
@@ -221,7 +221,7 @@ export const PROBE_SLACK_BPS = 200n;
  *  trade is unknown). Null for a small trade it doesn't answer that way: a way off the allowlist never counts (testnet's
  *  Aquarius answers a small XLM → USDC trade through AQUA and USDT, a far better rate nobody can sign). Every call goes
  *  out at once, each within VENUE_WAIT. */
-interface Answer {
+export interface Answer {
   route: Route;
   own: (bigint | null)[];
   small: (bigint | null)[];
@@ -279,52 +279,114 @@ async function askAquarius(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bi
   };
 }
 
-/** The rate small trades give, as (amount in, amount out): the best rate `answers` give any of the small trades
- *  (PROBE_SHARES). For a route's own path or chain, the rate its impact is measured against; across every venue, along
- *  ways both verifiers would sign, the market rate, for a route whose own is unknown. Each is a rate given at
- *  least (rounding and a trade's own impact only lower it), so the best is the nearest to its price; the thousandth
- *  counts only within what a pool's curve allows above the hundredth (`thousandthAllowance`). Null only when no venue
- *  answers any small trade. */
-export function marketRate(amountIn: bigint, answers: { small: (bigint | null)[] }[]): { amount: bigint; out: bigint } | null {
-  const amounts = probeAmounts(amountIn);
-  const probes = amounts.map((amount, k) => {
-    const out = most(answers.map((a) => a.small[k]));
-    return amount > 0n && out !== null ? { amount, out } : null;
-  });
-  const rate = (p: { amount: bigint; out: bigint }) => Number(p.out) / Number(p.amount);
-  const [thousandth, hundredth, tenth] = probes;
-  if (thousandth && hundredth && rate(thousandth) > rate(hundredth) * thousandthAllowance(hundredth && tenth ? rate(hundredth) / rate(tenth) : 1)) {
-    probes[0] = null; // more than a pool's curve allows: a few units of a mispriced offer, not the market
-  }
-  let best: { amount: bigint; out: bigint } | null = null;
-  for (const p of probes) if (p && (!best || p.out * best.amount > best.out * p.amount)) best = p;
-  return best;
+/** A trade along one way: what `size` brings (`out`), in base units. */
+export interface Point {
+  size: bigint;
+  out: bigint;
 }
 
-/** How much better than the hundredth's rate the thousandth's may be and still count: what a constant-product pool's
- *  curve allows (rate(x) ∝ 1 / (depth + x)), its depth read from how the rate falls from the hundredth to the tenth
- *  (`fall`, their rates' ratio), with PROBE_SLACK_BPS on top for a curve that isn't quite one. Unbounded when the fall
- *  says nothing of a pool (9 or more). */
-function thousandthAllowance(fall: number): number {
-  const q = Math.max(1, fall);
-  if (!Number.isFinite(q) || q >= 9) return Infinity;
-  // rate(h/10) / rate(h) = (depth + h) / (depth + h/10) < 1 + h / depth, and depth = h × (10 − q) / (q − 1).
-  return 1 + (q - 1) / (10 - q) + Number(PROBE_SLACK_BPS) / 10_000;
+/** A spot rate read from small trades, in base units out per base unit in: `rate`, and `high`, the most it can be
+ *  given the venues' rounding (each output a whole unit more), for telling a route that beats it. */
+export interface Spot {
+  rate: number;
+  high: number;
+}
+
+/** `p`'s rate, read at the middle of what it may have brought before the venue rounded it down (`extra` ½ unit), or at
+ *  the most (1). */
+const rateOf = (p: Point, extra = 0.5) => (Number(p.out) + extra) / Number(p.size);
+
+/** `points` (one per small trade, unknown and 0 left out) that keep to a pool's curve, finest first. From the largest
+ *  down, each next larger trade (`anchor` first, the venue's own trade for the amount) is accepted, and a smaller one
+ *  only when its rate is above the next larger one's by no more than a constant-product curve allows, the depth read
+ *  from how the rate falls between the next two larger ones, plus PROBE_SLACK_BPS: a few units of a mispriced offer,
+ *  enough for the small trades only, never set a spot rate. */
+export function onCurve(points: Point[], anchor: Point | null): Point[] {
+  const known = points.filter((p) => p.size > 0n && p.out > 0n).sort((a, b) => (a.size < b.size ? -1 : 1));
+  const chain: Point[] = anchor && anchor.out > 0n ? [anchor] : [];
+  for (let i = known.length - 1; i >= 0; i--) {
+    const p = known[i];
+    const [c1, c2] = [chain.at(-1), chain.at(-2)];
+    if (!c1 || rateOf(p) <= rateOf(c1) * curveAllowance(p, c1, c2)) chain.push(p);
+  }
+  return chain.filter((p) => p !== anchor).reverse();
+}
+
+/** How much better than `y`'s rate the smaller `x`'s may be: on a constant-product curve, rate(v) ∝ 1 / (depth + v),
+ *  so rate(x) / rate(y) = (depth + y) / (depth + x), the depth read from y's and the larger z's rates. Unbounded without
+ *  z, or a fall that says nothing of a pool; PROBE_SLACK_BPS over it. */
+function curveAllowance(x: Point, y: Point, z: Point | undefined): number {
+  if (!z) return Infinity;
+  const slack = 1 + Number(PROBE_SLACK_BPS) / 10_000;
+  const q = rateOf(y) / rateOf(z);
+  if (!(q > 1)) return slack;
+  // (depth + z) / (depth + y) = q
+  const depth = (Number(z.size) - q * Number(y.size)) / (q - 1);
+  if (!(depth > 0)) return Infinity;
+  return ((depth + Number(y.size)) / (depth + Number(x.size))) * slack;
+}
+
+/** The spot rate small trades say a way has: the two smallest usable ones (`onCurve`, and bringing PROBE_MIN_UNITS),
+ *  extrapolated to a trade of size zero along a constant-product curve through both (to first order the line through
+ *  them: r0 = r_s + (r_s − r_b)·s/(b − s); exact for a constant-product pool, so a far point, the tenth or the trade
+ *  itself, reads true too). `check`: the trade for the amount the small trades are checked against (`onCurve`), for
+ *  another way's (a venue's other small trades, the market); none for the route's own, whose small trades it takes
+ *  itself, an order book's top levels included, checked only against one another. `own`: the route's own trade for the
+ *  amount, a point of its own when fewer than two small trades are usable, never alone. A lone thousandth is its own
+ *  spot; a lone hundredth or tenth says too little, and none is unknown: null. */
+export function spotOf(points: Point[], check: Point | null, own: Point | null, thousandth: bigint): Spot | null {
+  const usable = onCurve(points, check).filter((p) => p.out >= PROBE_MIN_UNITS);
+  if (own && own.out >= PROBE_MIN_UNITS && usable.length === 1) usable.push(own);
+  if (usable.length === 0) return null;
+  if (usable.length === 1) {
+    const [only] = usable;
+    return only.size === thousandth ? { rate: rateOf(only), high: rateOf(only, 1) } : null;
+  }
+  const [s, b] = usable;
+  return { rate: extrapolate(s, b, 0.5), high: extrapolate(s, b, 1) };
+}
+
+/** The rate at size zero of the constant-product curve through `s` and the larger `b`, each read with `extra` units
+ *  (`rateOf`). rate(v) = K / (D + v): out_b − out_s = K·(b/(D+b) − s/(D+s)), so rate(0) = r_s·(1 + s·(r_s − r_b)/(out_b
+ *  − out_s)). A curve that doesn't fall (the rounding can make it read so), or outputs that don't grow, give the better
+ *  of the two rates. */
+function extrapolate(s: Point, b: Point, extra: number): number {
+  const [rs, rb] = [rateOf(s, extra), rateOf(b, extra)];
+  const gain = Number(b.out) - Number(s.out);
+  if (!(rs > rb) || !(gain > 0)) return Math.max(rs, rb);
+  return rs * (1 + (Number(s.size) * (rs - rb)) / gain);
 }
 
 /** A route's price impact in basis points, as Monad works it out for its pools: how much worse its rate for
- *  `amountIn` (`amountOut`) is than a small trade's rate (`market`: its own path's or chain's, else the market rate).
- *  Null for none, and for a route whose rate beats it even allowing for the probe's rounding: the market rate then
- *  misses that route's own small trade (find-path answers it along a chain nobody can sign), so its impact is unknown,
- *  never 0. */
-export function priceImpact(amountOut: string | bigint, amountIn: bigint, market: { amount: bigint; out: bigint } | null): number | null {
-  if (!market || amountIn <= 0n) return null;
-  const out = BigInt(amountOut);
-  // rate(full) > (market.out + 1) / market.amount: better than the market's unrounded rate can be.
-  if (out * market.amount > (market.out + 1n) * amountIn) return null;
-  // rate(full) / rate(market) = (out × market.amount) / (market.out × amountIn)
-  const ratio = (out * market.amount * 10_000n) / (market.out * amountIn);
-  return Math.max(0, 10_000 - Number(ratio));
+ *  `amountIn` (`amountOut`) is than the spot rate it is measured against (`spot`). Null for none, and for a route
+ *  whose rate beats the spot's highest: that spot then misses the route's own way, so its impact is unknown, never 0. */
+export function priceImpact(amountOut: string | bigint, amountIn: bigint, spot: Spot | null): number | null {
+  if (!spot || amountIn <= 0n || !(spot.rate > 0)) return null;
+  const out = Number(BigInt(amountOut));
+  // Beats it even at the least the route may have brought: unknown.
+  if (out / Number(amountIn) > spot.high) return null;
+  // Read at the middle of its rounding, as the small trades are.
+  const rate = (out + 0.5) / Number(amountIn);
+  return Math.max(0, Math.round((1 - rate / spot.rate) * 10_000));
+}
+
+/** The spot rate each route is measured against: its own way's (its own small trades, its own trade for the amount a
+ *  point too); where that is unknown, its venue's other small trades along ways both verifiers would sign; and only
+ *  where its venue answered no small trade that way, the market's, the best spot of any venue. So a thin pool priced
+ *  better on another venue never makes a deep route read high. */
+export function references(amountIn: bigint, answers: Answer[]): Map<Route, Spot | null> {
+  const smalls = probeAmounts(amountIn);
+  const thousandth = smalls[0];
+  const points = (outs: (bigint | null)[]) => outs.flatMap((out, k) => (out !== null && out > 0n ? [{ size: smalls[k], out }] : []));
+  const anchor = (a: Answer): Point => ({ size: amountIn, out: BigInt(a.route.amountOut) });
+  const venue = new Map(answers.map((a) => [a, spotOf(points(a.small), anchor(a), null, thousandth)]));
+  const market = [...venue.values()].reduce<Spot | null>((m, v) => (v && (!m || v.rate > m.rate) ? v : m), null);
+  return new Map(answers.map((a) => {
+    const own = spotOf(points(a.own), null, anchor(a), thousandth);
+    if (own) return [a.route, own];
+    if (points(a.small).length > 0) return [a.route, venue.get(a) ?? null];
+    return [a.route, market];
+  }));
 }
 
 /** What one whole unit of `asset` is worth in US dollars, as the app shows it: a registry asset through its reference
@@ -376,7 +438,7 @@ export const HINT_PROBES = 4;
  *  the first where a pool's curve would put it (from the route's own impact), then halving the gap, all within one
  *  VENUE_WAIT. An amount that doesn't answer counts as too much, and a venue's output rounds down, so the hint can
  *  understate but never overstates. Null when the route's own impact is under it already, or no amount asked fits. */
-async function maxAtImpact(route: Route, reference: { amount: bigint; out: bigint } | null, sell: ResolvedAsset, buy: ResolvedAsset,
+async function maxAtImpact(route: Route, reference: Spot | null, sell: ResolvedAsset, buy: ResolvedAsset,
   amountIn: bigint, impactBps: number | null): Promise<string | null> {
   if (impactBps === null || impactBps < IMPACT_HINT_BPS || !reference) return null;
   const deadline = Date.now() + VENUE_WAIT.ms;
@@ -448,14 +510,7 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     holder(user, buy),
   ]);
   const answers = asked.filter((a): a is Answer => a !== null);
-  // Each route against its own path's or chain's small trades; against the market rate (the best any venue gives a
-  // small trade) only where its own are unknown, as find-path's are when it answers a small trade along another chain.
-  // So a thin pool priced better elsewhere never makes a deep route read a high impact.
-  // The route's own counts once its thousandth or hundredth is known: a tenth alone carries a tenth of the trade's own
-  // impact (it reads about 0.9 of the truth), so then the market rate stands in, and the own tenth only without one.
-  const market = marketRate(amountIn, answers);
-  const ownRate = (a: Answer) => marketRate(amountIn, [{ small: a.own }]);
-  const reference = new Map(answers.map((a) => [a.route, (a.own[0] ?? a.own[1]) !== null ? ownRate(a) : market ?? ownRate(a)]));
+  const reference = references(amountIn, answers);
   const routes = answers.map((a) => a.route).filter((r) => BigInt(r.amountOut) > 0n && signable(r, sell, buy));
   const best = pickBest(routes);
   if (!best) throw new ApiError(404, "no_route", `No route from ${sell.code} to ${buy.code} right now.`);
