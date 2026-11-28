@@ -532,7 +532,7 @@ final class StellarOnboardingStepsTests: XCTestCase {
             XCTAssertEqual(Routing.destination(for: .disperse, xlmBalance: xlm), .disperse)
         }
         XCTAssertEqual(OnboardingFeature.allCases.map { Routing.destination(for: $0, xlmBalance: landed).tab },
-                       [.earn, .earn, .launch, .disperse], "Swap is the Earn tab's Swap side")
+                       [.swap, .earn, .launch, nil], "Swap, Earn and Launch are tabs; Disperse opens over them")
     }
 
     func testEachSignInHasItsWayBackIn() throws {
@@ -620,7 +620,6 @@ final class StellarOnboardingStepsTests: XCTestCase {
         var model = ready(for: a)
         Routing.enter(nil, xlmBalance: landed, router: router, model: model)
         XCTAssertEqual(router.stellarTab, .home)
-        XCTAssertEqual(router.stellarTradeMode, .earn)
         XCTAssertNil(router.pendingStellar)
         XCTAssertNil(router.presented)
         XCTAssertTrue(model.entered)
@@ -628,31 +627,29 @@ final class StellarOnboardingStepsTests: XCTestCase {
         XCTAssertEqual(model.screen(for: a), .ready, "the departing screen stays Ready while it fades")
         XCTAssertTrue(model.trackModel(for: .ready, testnet: true).filled.contains(3), "waypoint 3 fills")
 
-        // Earn: its tab, on its Earn side, with nothing to open in it.
+        // Earn: its tab, with nothing to open in it.
         router = Router()
         model = ready(for: a)
         Routing.enter(.earn, xlmBalance: 0, router: router, model: model)
         XCTAssertEqual(router.stellarTab, .earn)
-        XCTAssertEqual(router.stellarTradeMode, .earn)
         XCTAssertNil(router.pendingStellar)
         XCTAssertTrue(model.entered)
 
-        // Swap: the Earn tab's Swap side, XLM to USDC once the account holds XLM.
+        // Swap: its tab, XLM to USDC once the account holds XLM.
         router = Router()
         model = ready(for: a)
         Routing.enter(.swap, xlmBalance: landed, router: router, model: model)
-        XCTAssertEqual(router.stellarTab, .earn)
-        XCTAssertEqual(router.stellarTradeMode, .swap)
+        XCTAssertEqual(router.stellarTab, .swap)
         XCTAssertEqual(router.pendingStellar, .swap(StellarSwapRequest(sell: "XLM", buy: "USDC")))
         XCTAssertTrue(model.entered)
 
         router = Router()
         model = ready(for: a)
         Routing.enter(.swap, xlmBalance: 0, router: router, model: model)
-        XCTAssertEqual(router.stellarTradeMode, .swap)
+        XCTAssertEqual(router.stellarTab, .swap)
         XCTAssertEqual(router.pendingStellar, .swap(StellarSwapRequest()))
 
-        // Launch and Disperse: their tabs.
+        // Launch: its tab. Disperse: Home, with Disperse's window over it.
         router = Router()
         model = ready(for: a)
         Routing.enter(.launch, xlmBalance: landed, router: router, model: model)
@@ -662,7 +659,8 @@ final class StellarOnboardingStepsTests: XCTestCase {
         router = Router()
         model = ready(for: a)
         Routing.enter(.disperse, xlmBalance: landed, router: router, model: model)
-        XCTAssertEqual(router.stellarTab, .disperse)
+        XCTAssertEqual(router.stellarTab, .home)
+        XCTAssertEqual(router.presented, .disperse)
         XCTAssertNil(router.pendingStellar)
         XCTAssertTrue(model.entered)
     }

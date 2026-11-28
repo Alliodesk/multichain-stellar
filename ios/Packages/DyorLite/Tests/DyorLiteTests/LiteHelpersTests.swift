@@ -753,6 +753,11 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("not_enough_xlm"), "Not enough XLM.")
         XCTAssertEqual(copy("fee_too_high", ["fee": "31000000", "max": "30000000"], status: 422),
                        "Not signed: the network fee is unusually high right now (3.1 XLM). Nothing was sent. Try again in a minute.")
+        XCTAssertEqual(copy("price_impact_too_high", ["impactBps": "1863", "maxBps": "1500"], status: 422),
+                       "This buy would move the price 18.63%, more than 15%. Nothing was sent. Swap a smaller amount.", "never the server's English")
+        XCTAssertEqual(copy("price_impact_too_high", status: 422), "This buy would move the price too much. Nothing was sent. Swap a smaller amount.")
+        XCTAssertEqual(copy("price_impact_too_high", ["impactBps": "-4", "maxBps": "1500"], status: 422),
+                       "This buy would move the price too much. Nothing was sent. Swap a smaller amount.", "a figure that can't be an impact")
         XCTAssertEqual(copy("fee_above_ceiling", ["fee": "40000100", "max": "1010000"], status: 422),
                        "Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.",
                        "its own size, not the network's rate: no try again")
@@ -893,6 +898,10 @@ final class LiteHelpersTests: XCTestCase {
         LiteL10n.locale = Locale(identifier: "es_ES")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_xlm", message: "x", detail: ["minBalance": "15000000"])),
                        "No hay suficiente XLM. 1,5 XLM se quedan en tu cuenta.")
+        // Spain writes a percentage with a space before the sign, a no-break one or a narrow one by OS version.
+        XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 422, code: "price_impact_too_high", message: "x", detail: ["impactBps": "1863", "maxBps": "1500"]))
+                           .replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " "),
+                       "Esta compra movería el precio un 18,63 %, más del 15 %. No se envió nada. Cambia una cantidad menor.")
         LiteL10n.locale = Locale(identifier: "ko_KR")
         XCTAssertEqual(LiteSession.Failure.cancelled.errorDescription, "완료되지 않았습니다. 다시 시도하십시오.")
         LiteL10n.locale = Locale(identifier: "zh-Hans_CN")

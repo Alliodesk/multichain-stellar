@@ -269,7 +269,7 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/tx/submit` | session | `{planId, stepId, signedXdr}` | `Submitted` | `tx-submit` | WP-10 |
 | `GET /v1/tx/:hash` | session | | `TxStatus` | `tx-status`, `tx-status.legacy` | WP-10 |
 | `POST /v1/swap/quote` | session | `{sell, buy, amount, slippageBps?}` | `SwapQuote` | `swap-quote`, `swap-quote.legacy` | WP-10 |
-| `POST /v1/swap/build` | session | `{quoteId, venue?}` | `PlanView` | `plan` | WP-10 |
+| `POST /v1/swap/build` | session | `{quoteId, venue?, acceptHighImpact?}` | `PlanView` | `plan` | WP-10 |
 | `GET /v1/markets` *added* | public | | `Markets` | `markets` | WP-13 |
 | `GET /v1/markets/:id` *added* | public | | `MarketDetail` | `market` | WP-13 |
 | `GET /v1/markets/:id/history?range=` *added* | public | | `PriceHistory` | `market-history` | WP-13 |
@@ -596,13 +596,13 @@ last amount, Soroswap's last `Vec<i128>` element, Aquarius's `u128`, a curve buy
 | `quoteId`, `sell`, `buy`, `amountIn`, `slippageBps`, `expiresAt` | |
 | `best` | `{venue, amountOut, path, minOut}`, kept for older clients. |
 | `alternatives[]` | `{venue, amountOut, path}`, kept for older clients. |
-| `routes[]` *added* | Every venue that answered: `{venue, amountOut, minOut, priceImpactBps, path, best}`. `venue` is `sdex`, `soroswap` or `aquarius`; the first is the best, the one that brings the most. A venue that doesn't answer within 8 s, or offers a route both verifiers would refuse, is left out. `priceImpactBps` compares the rate with the same path's rate for a thousandth of the amount, and is null where unknown, or where the venue answers that size along another path. |
+| `routes[]` *added* | Every venue that answered: `{venue, amountOut, minOut, priceImpactBps, path, best}`. `venue` is `sdex`, `soroswap` or `aquarius`; the first is the best, the one that brings the most. A venue that doesn't answer within 8 s, or offers a route both verifiers would refuse, is left out. `priceImpactBps` compares the rate with the spot rate of the route's own way, never another pool's, chain's or venue's: a Stellar DEX direct pair's best offer (its order book's or its liquidity pool's), else the route's own thousandth, hundredth and tenth of the amount (each bringing 100 base units or more), the two smallest extrapolated to size zero along a constant-product curve, a pool's trade for the amount a second point when only one is usable. It is null where unknown (too few of its own, no book, a trade of under 100 base units, or a route that beats its book); an unknown is never refused, and the phone holds it to a 1.5 s confirm. Also `valueInUsd` and `valueOutUsd` (what the amount sold and the amount bought are worth at the app's prices: mainnet reference prices, a launch coin through its quote asset; null where unknown), `totalLossBps` (1 − valueOut/valueIn, negative for a gain) and, for the best route, `maxAmountAtImpact` (about the most it sells at a price impact under 5%, never more; null when the amount is already under it). |
 | `needsEnable` *added* | Asset ids to enable before receiving (the build adds a user-paid `trust` step). |
 | `starterSwap` *added* | `{eligible, reason}`. `reason` when not eligible: `activation` (the network doesn't sponsor), `buy_not_xlm`, `sell_not_registry`, `has_xlm` (spendable ≥ 0.05 XLM), `too_small` (min out < 1 XLM), `used`. |
 
 No route: 404 `no_route`. Same asset twice: 400 `same_asset`.
 
-**`POST /v1/swap/build`** `{quoteId, venue?}` → `PlanView`. `venue` picks one of `routes`; the best when absent. An
+**`POST /v1/swap/build`** `{quoteId, venue?, acceptHighImpact?}` → `PlanView`. `venue` picks one of `routes`; the best when absent. A buy (selling the network's XLM or USDC) whose route's impact is above 15% is 422 `price_impact_too_high` (`detail.impactBps`, `detail.maxBps`) unless `acceptHighImpact` is true, the user's override, which the plan's step and its intent's `display.acceptedImpactBps` (kept in the transaction log) record; a starter swap's SDEX fallback is held to the same block; a sell, or a route stored without an impact, is never refused. An
 expired quote: 410 `quote_expired`.
 
 ---

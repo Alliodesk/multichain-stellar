@@ -270,10 +270,39 @@ struct StellarAppRoot: View {
     }
 }
 
-/// The signed-in app: the Stellar tabs, the covers above them (the side menu, Profile, Portfolio, Get Help, the
+/// Disperse over the tabs, opened from Home, the side menu, a stellar:disperse link or onboarding: itself once the
+/// account's figures are in, else what Swap, Earn and Launch rest on (`StellarRestingTab`: why the session is paused,
+/// with Try again, or a spinner while it opens), with its Close either way.
+struct StellarDisperseCover: View {
+    let session: LiteSession
+    let model: StellarDisperseModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if session.figuresReady {
+            StellarDisperseView(model: model, closes: true)
+        } else {
+            NavigationStack {
+                StellarRestingTab(session: session)
+                    .navigationTitle(StellarDisperseText.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { Haptics.tap(); dismiss() } label: { Image(systemName: "xmark").fontWeight(.semibold) }
+                                .accessibilityLabel(Text("Close"))
+                        }
+                    }
+            }
+        }
+    }
+}
+
+/// The signed-in app: the Stellar tabs, the covers above them (the side menu, Profile, Portfolio, Disperse, Get Help, the
 /// notification center) and what the shared Stellar pieces can ask of the screens around them (`StellarActions`).
 struct StellarShellView: View {
     let lite: LiteSession
+    /// Disperse's list, kept while the shell is up, per account.
+    @State private var disperseLists = StellarDisperseLists()
     @Environment(Session.self) private var session
     @Environment(AppEnvironment.self) private var env
     @Environment(AppSettings.self) private var settings
@@ -289,6 +318,7 @@ struct StellarShellView: View {
                 case .news, .help: GetHelpView()
                 case .profile: ProfileView(presented: true)
                 case .notifications: NotificationCenterView()
+                case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? ""))
                 }
             }
             .environment(\.stellarSession, lite)

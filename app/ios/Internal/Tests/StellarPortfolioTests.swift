@@ -249,18 +249,14 @@ final class StellarPortfolioTests: XCTestCase {
     // MARK: - Section headers
 
     func testASectionHeaderLandsOnItsStellarTabOrSide() {
-        let expected: [(StellarPortfolioModel.Section, StellarTab, StellarTradeMode?)] = [
-            (.spot, .earn, .swap), (.earn, .earn, .earn), (.launch, .launch, nil),
-        ]
-        for (section, tab, mode) in expected {
+        let expected: [(StellarPortfolioModel.Section, StellarTab)] = [(.spot, .swap), (.earn, .earn), (.launch, .launch)]
+        for (section, tab) in expected {
             let router = Router()
             router.stellarAvailable = true
-            router.stellarTab = tab == .home ? .launch : .home
-            router.stellarTradeMode = mode == .swap ? .earn : .swap
+            router.stellarTab = .home
             router.presented = .portfolio
             router.open(section.menuItem)
             XCTAssertEqual(router.stellarTab, tab, section.rawValue)
-            if let mode { XCTAssertEqual(router.stellarTradeMode, mode, section.rawValue) }
             XCTAssertNil(router.presented, "\(section.rawValue): over the tabs, nothing else")
         }
         XCTAssertEqual(StellarPortfolioModel.Section.earn.title, MenuItem.earnTitle)

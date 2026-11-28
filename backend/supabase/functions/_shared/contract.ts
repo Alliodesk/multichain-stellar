@@ -165,6 +165,8 @@ export type ErrorCode =
   | "bad_payouts"
   | "too_few_payouts"
   | "too_many_payouts"
+  // added: Swap (DESIGN-stellar-native §3.7): a buy whose price impact is above the block, without the user's override
+  | "price_impact_too_high"
   | "not_enough_balance"
   | "upload_budget"
   // added: the local media stand-in's second upload to one path
@@ -595,9 +597,25 @@ export interface QuoteRoute {
   venue: SwapVenue;
   amountOut: Units;
   minOut: Units;
+  /** The route's rate for the amount against the spot rate of its own way, never another pool's, chain's or venue's:
+   *  a Stellar DEX direct pair's best offer (its order book's or its liquidity pool's); else its own small trades (a thousandth, a hundredth or
+   *  a tenth of the amount, each bringing 100 base units or more), the two smallest extrapolated to size zero along a
+   *  constant-product curve, a pool's trade for the amount a second point when only one is usable. Null when unknown
+   *  (too few of its own, no book, a trade of under 100 base units, or a route that beats its book): never refused,
+   *  and the phone holds a swap whose impact is unknown to a 1.5 s confirm. */
   priceImpactBps: number | null;
   path: string[];
   best: boolean;
+  /** Added: what the amount sold and the amount bought are worth in US dollars at the prices the app shows (mainnet
+   *  reference prices, a launch coin through its quote asset); null where a price is unknown. */
+  valueInUsd?: number | null;
+  valueOutUsd?: number | null;
+  /** Added: 1 − valueOut/valueIn, in basis points (negative for a gain); null where either value is unknown. On
+   *  testnet it also holds the gap between testnet pools and mainnet prices, so it never drives a warning. */
+  totalLossBps?: number | null;
+  /** Added: about the most this route sells (base units) at a price impact under 5%, never more; null when the
+   *  amount is already within it, or when it can't be read. */
+  maxAmountAtImpact?: Units | null;
 }
 
 export interface SwapQuote {
@@ -622,6 +640,9 @@ export interface SwapBuildRequest {
   quoteId: string;
   /** Added: one of the quote's routes; the best when absent. */
   venue?: SwapVenue;
+  /** Added: the user's override (Settings, off by default) for a buy above the price-impact block; recorded on the
+   *  plan's step. Without it such a buy is 422 `price_impact_too_high`. A sell is never refused. */
+  acceptHighImpact?: boolean;
 }
 
 // ------------------------------------------------------------------------------------------------ markets and assets (public)

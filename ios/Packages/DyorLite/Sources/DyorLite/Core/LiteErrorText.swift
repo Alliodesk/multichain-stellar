@@ -65,6 +65,7 @@ public enum LiteErrorText {
         case "not_enough_xlm_for_reserve": return notEnoughForReserve
         case "not_enough_xlm": return notEnoughXLM(detail)
         case "fee_too_high": return feeTooHigh(detail["fee"])
+        case "price_impact_too_high": return impactTooHigh(detail["impactBps"], max: detail["maxBps"])
         // The transaction's own size, above its kind's ceiling, not the network's rate: trying again won't help.
         case "fee_above_ceiling": return tr("Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent.")
         // A later step's own cost above the ceiling its plan showed, within its kind's: it can pass later.
@@ -160,6 +161,21 @@ public enum LiteErrorText {
     private static func feeTooHigh(_ stroops: String?) -> String {
         guard let fee = xlm(stroops) else { return tr("Not signed: the network fee is unusually high right now. Nothing was sent. Try again in a minute.") }
         return tr("Not signed: the network fee is unusually high right now (\(fee) XLM). Nothing was sent. Try again in a minute.")
+    }
+
+    /// "This buy would move the price 18.63%, more than 15%…", with the two figures when the refusal carries them
+    /// (`detail.impactBps`, `detail.maxBps`, basis points).
+    private static func impactTooHigh(_ impact: String?, max: String?) -> String {
+        guard let impact = percent(impact), let max = percent(max) else {
+            return tr("This buy would move the price too much. Nothing was sent. Swap a smaller amount.")
+        }
+        return tr("This buy would move the price \(impact), more than \(max). Nothing was sent. Swap a smaller amount.")
+    }
+
+    /// Basis points as a percentage in the current language ("18.63%"); nil for anything else.
+    static func percent(_ bps: String?) -> String? {
+        guard let bps, let value = Int(bps), (0...10_000).contains(value) else { return nil }
+        return (Decimal(value) / 10_000).formatted(.percent.precision(.fractionLength(0...2)).locale(LiteL10n.locale))
     }
 
     /// Points at a swap into XLM: on mainnet an account's first is free (the add-funds card offers it).

@@ -54,13 +54,16 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// What the caller's screen called the assets it trades, by id and contract (Swap's two sides): they name the plan's
     /// rows for an asset the registry doesn't list (`StellarBoundRows.named`).
     var named: [String: StellarBoundRows.Name] = [:]
+    /// Set for a swap whose price impact is 10% or more: Confirm is held for `HoldToConfirmButton.duration`, not tapped,
+    /// and VoiceOver's action asks this question first.
+    var holdToConfirm: String? = nil
     @ViewBuilder var details: Details
 
     init(title: LocalizedStringResource, confirmTitle: LocalizedStringResource, build: @escaping () async throws -> PreparedAction,
          onDone: @escaping () -> Void, onEnded: ((PreparedAction, StellarPlanProgress) -> Void)? = nil,
          onCompleted: (([TxStatus]) -> Void)? = nil, onView: ((String) -> Void)? = nil,
          check: ((PreparedAction) -> LocalizedStringResource?)? = nil, receives: String? = nil, named: [String: StellarBoundRows.Name] = [:],
-         @ViewBuilder details: () -> Details) {
+         holdToConfirm: String? = nil, @ViewBuilder details: () -> Details) {
         self.title = title
         self.confirmTitle = confirmTitle
         self.build = build
@@ -71,6 +74,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         self.check = check
         self.receives = receives
         self.named = named
+        self.holdToConfirm = holdToConfirm
         self.details = details()
     }
 
@@ -196,10 +200,12 @@ struct StellarConfirmationSheet<Details: View>: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     } else {
-                        PrimaryButton(title: Text(verbatim: tr(confirmTitle)), isBusy: run.isRunning,
-                                      isDisabled: preparing || action == nil || buildError != nil || checkFailure != nil
-                                          || accountCheck != .read || shortage != nil) {
-                            Task { await confirm() }
+                        let off = preparing || action == nil || buildError != nil || checkFailure != nil || accountCheck != .read || shortage != nil
+                        let go = { Task { await confirm() } }
+                        if let holdToConfirm {
+                            HoldToConfirmButton(title: tr(confirmTitle), question: holdToConfirm, isBusy: run.isRunning, isDisabled: off) { _ = go() }
+                        } else {
+                            PrimaryButton(title: Text(verbatim: tr(confirmTitle)), isBusy: run.isRunning, isDisabled: off) { _ = go() }
                         }
                     }
                 }
@@ -811,6 +817,87 @@ struct StellarBoundRows: View {
         }
         if asset == "native" { return Name(code: "XLM") }
         return Name(code: StellarAccountID(asset)?.short ?? asset)
+    }
+}
+/// A Confirm that is held, not tapped: the brand's full fill while it can be held, a darker fill sweeping across while
+/// it is pressed, and it confirms once held for `duration`. VoiceOver's double tap asks `question` first, then confirms
+/// (`HoldToConfirmFlow`). Disabled, it takes the neutral fill PrimaryButton uses.
+struct HoldToConfirmButton: View {
+    static let duration: Double = 1.5
+    let title: String
+    let question: String
+    var isBusy = false
+    var isDisabled = false
+    let action: () -> Void
+    @State private var holding = false
+    @State private var flow = HoldToConfirmFlow()
+
+    var body: some View {
+        let unavailable = isDisabled && !isBusy
+        ZStack(alignment: .leading) {
+            // Enabled: the brand's full fill, as Confirm's own. Unavailable: the neutral fill PrimaryButton uses.
+            Capsule().fill(unavailable ? Color(.systemGray5) : Color.brand)
+            // While held, a darker fill sweeps across in `duration`: where it reaches the end, the swap is sent.
+            GeometryReader { geo in
+                Capsule().fill(Color.black.opacity(0.28))
+                    .frame(width: holding ? geo.size.width : 0)
+                    .animation(holding ? .linear(duration: Self.duration) : .easeOut(duration: 0.2), value: holding)
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                if isBusy { ProgressView().tint(.white) } else {
+                    Image(systemName: "hand.tap.fill")
+                    Text(verbatim: liteTr(LocalizedStringResource("Hold to \(title)", table: "StellarSwap", comment: "[tight] The Stellar review's button for a swap with a large price impact: it confirms only when held. The value is the button's action (Swap)")))
+                        .font(.headline)
+                }
+                Spacer()
+            }
+            .foregroundStyle(unavailable ? Color(.secondaryLabel) : Color.white)
+        }
+        .frame(height: 54)
+        .clipShape(Capsule())
+        .contentShape(Capsule())
+        .onLongPressGesture(minimumDuration: Self.duration, maximumDistance: 40) {
+            guard flow.held(enabled: !isDisabled && !isBusy) else { return }
+            Haptics.success()
+            action()
+        } onPressingChanged: { pressing in
+            holding = pressing && !isDisabled && !isBusy
+        }
+        .accessibilityElement()
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { flow.voiceOverActivate(enabled: !isDisabled && !isBusy) }
+        .confirmationDialog(Text(verbatim: question), isPresented: $flow.asking, titleVisibility: .visible) {
+            Button(title) { if flow.answer(confirm: true, enabled: !isDisabled && !isBusy) { action() } }
+        }
+        .disabled(isDisabled)
+    }
+}
+
+/// What HoldToConfirmButton does, apart from how it looks: a hold that lasts its whole duration confirms; VoiceOver's
+/// action never confirms on its own, it asks (`asking`), and only the question's own button confirms. Nothing happens
+/// while the button is disabled or busy.
+struct HoldToConfirmFlow {
+    /// The question is on screen (the dialog's own binding, which SwiftUI clears as it closes).
+    var asking = false
+    /// VoiceOver's action asked, and the question has had no answer yet.
+    private(set) var asked = false
+
+    /// A hold that lasted the whole duration: whether it confirms.
+    func held(enabled: Bool) -> Bool { enabled }
+
+    /// VoiceOver's activate: asks first.
+    mutating func voiceOverActivate(enabled: Bool) {
+        guard enabled else { return }
+        asked = true
+        asking = true
+    }
+
+    /// The question's answer: whether it confirms (only a yes to a question that was asked, while still enabled).
+    mutating func answer(confirm: Bool, enabled: Bool) -> Bool {
+        defer { asked = false; asking = false }
+        return asked && confirm && enabled
     }
 }
 #endif

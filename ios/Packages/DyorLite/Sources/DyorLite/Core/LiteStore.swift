@@ -458,10 +458,15 @@ public final class LiteStore {
     /// The swap `quote` prices, through `venue` (one of its routes; nil for the best). `selling` and `buying`: the two
     /// sides as the screen shows them, which the cap and the minimum are keyed by (`LiteSpendAsset`); without them, the
     /// quote's ids by the same rule (`spendAsset(id:)`).
-    public func swapPlan(_ quote: SwapQuote, venue: String? = nil, selling: LiteSpendAsset? = nil, buying: LiteSpendAsset? = nil) async throws -> PreparedAction {
+    /// `acceptHighImpact`: the user's override (Settings) for a buy above the price-impact block, which the review asked
+    /// for; the server records it on the step. Sent only while the setting itself is on (`highImpactOverrideKey`, in the
+    /// session's own defaults).
+    public func swapPlan(_ quote: SwapQuote, venue: String? = nil, selling: LiteSpendAsset? = nil, buying: LiteSpendAsset? = nil,
+                         acceptHighImpact: Bool = false) async throws -> PreparedAction {
         let cap = try limit(selling ?? spendAsset(id: quote.sell), quote.amountIn, step: tr("Swap"))
         try await ensureSession()
-        let plan = try await api.buildSwap(quoteId: quote.quoteId, venue: venue)
+        let accept = acceptHighImpact && (session?.defaults ?? .standard).bool(forKey: Self.highImpactOverrideKey)
+        let plan = try await api.buildSwap(quoteId: quote.quoteId, venue: venue, acceptHighImpact: accept)
         let sell = cap.names.values.first?.code ?? code(quote.sell)
         let buy = code(quote.buy)
         let route = venue.flatMap { v in quote.routes?.first { $0.venue == v } }
@@ -490,6 +495,10 @@ public final class LiteStore {
                            section: isLaunchToken(quote.sell) || isLaunchToken(quote.buy) ? .launch : .spot, reference: "stellar:swap",
                            summary: .swap(amountIn: Int64(quote.amountIn) ?? 0, sell: sell, buy: buy, quotedOut: Int64(out) ?? 0))
     }
+
+    /// Where the user's override for a buy above the price-impact block lives (Trading Preferences, off by default):
+    /// this iPhone's own setting.
+    public static let highImpactOverrideKey = "stellar.swap.allowHighImpact"
 
     /// Whether a swap of `sold` for `bought` (asset contracts) is the starter swap DyorHQ may pay, by what the phone
     /// pins and reads itself (docs/DESIGN-stellar-native.md §2.4): on mainnet, selling the network's USDC as the build

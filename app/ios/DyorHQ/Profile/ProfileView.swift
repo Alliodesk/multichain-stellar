@@ -96,6 +96,7 @@ struct ProfileView: View {
                         }
                     }
                     #if STELLAR_LITE
+                    NavigationLink { StellarSwapSettingsView() } label: { SettingsRow("Trading Preferences", symbol: "slider.horizontal.3", tint: .accent) }
                     #else
                     NavigationLink { TradingPreferencesView() } label: { SettingsRow("Trading Preferences", symbol: "slider.horizontal.3", tint: .accent) }
                     NavigationLink { PerplTradingView() } label: {

@@ -313,11 +313,11 @@ public actor LiteAPI {
         return try await request("POST", "swap/quote", body: Body(sell: sell, buy: buy, amount: String(amount), slippageBps: slippageBps))
     }
 
-    /// `venue`: one of the quote's `routes` ("sdex", "soroswap", "aquarius"); nil builds the best.
-    public func buildSwap(quoteId: String, venue: String? = nil) async throws -> PlanView {
-        var body = ["quoteId": quoteId]
-        if let venue { body["venue"] = venue }
-        return try await request("POST", "swap/build", body: body)
+    /// `venue`: one of the quote's `routes` ("sdex", "soroswap", "aquarius"); nil builds the best. `acceptHighImpact`:
+    /// the user's override for a buy above the price-impact block, sent only when true.
+    public func buildSwap(quoteId: String, venue: String? = nil, acceptHighImpact: Bool = false) async throws -> PlanView {
+        struct Body: Encodable { let quoteId: String; let venue: String?; let acceptHighImpact: Bool? }
+        return try await request("POST", "swap/build", body: Body(quoteId: quoteId, venue: venue, acceptHighImpact: acceptHighImpact ? true : nil))
     }
 
     /// Top Tokens, in Popular order. Public: no session needed.

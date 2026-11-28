@@ -378,9 +378,8 @@ final class StellarDisperseTests: XCTestCase {
 
     // MARK: - Routing
 
-    func testDisperseIsATabAndHomeOffersItWhereTheBuildSignsForIt() throws {
-        XCTAssertEqual(StellarTab.allCases.last, .disperse)
-        XCTAssertEqual(StellarDestination.disperse.tab, .disperse)
+    func testDisperseOpensOverTheTabsAndHomeOffersItWhereTheBuildSignsForIt() throws {
+        XCTAssertNil(StellarDestination.disperse.tab, "not a tab: a window over them")
         XCTAssertEqual(StellarDisperseView.isAvailable, !LiteGate.pinned.contracts("disperse").isEmpty)
         XCTAssertFalse(StellarDisperseText.title.isEmpty)
         var lite = URL(fileURLWithPath: #filePath)

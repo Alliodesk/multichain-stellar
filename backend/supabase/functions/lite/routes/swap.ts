@@ -14,9 +14,10 @@ export function register(router: Router): void {
 
   router.on("POST /v1/swap/build", async ({ req }) => {
     const u = await user(req);
-    const body = await readJson<{ quoteId?: unknown; venue?: unknown }>(req);
+    const body = await readJson<{ quoteId?: unknown; venue?: unknown; acceptHighImpact?: unknown }>(req);
     const venue = body.venue === undefined || body.venue === null ? undefined : String(body.venue);
     if (venue !== undefined && !(VENUES as string[]).includes(venue)) throw bad("bad_arg", "venue is sdex, soroswap or aquarius.");
-    return json(await buildSwap(u, stringArg(body.quoteId, "quoteId", 40), venue as Venue | undefined, clientIp(req)));
+    if (body.acceptHighImpact !== undefined && typeof body.acceptHighImpact !== "boolean") throw bad("bad_arg", "acceptHighImpact is true or false.");
+    return json(await buildSwap(u, stringArg(body.quoteId, "quoteId", 40), venue as Venue | undefined, clientIp(req), body.acceptHighImpact === true));
   });
 }

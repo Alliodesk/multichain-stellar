@@ -77,7 +77,7 @@ enum OnboardingFeature: CaseIterable, Hashable {
     /// The feature's name, shown.
     var name: Text {
         switch self {
-        case .swap: Text(verbatim: StellarTradeMode.swap.label)
+        case .swap: Text(verbatim: TradeMode.swap.label)
         case .earn: Text(verbatim: MenuItem.earnTitle)
         case .launch: Text("Launch")
         case .disperse: Text(verbatim: StellarDisperseText.title)
@@ -87,7 +87,7 @@ enum OnboardingFeature: CaseIterable, Hashable {
     /// The feature's name where a `String` is needed (VoiceOver, an announcement).
     var spokenName: String {
         switch self {
-        case .swap: StellarTradeMode.swap.label
+        case .swap: TradeMode.swap.label
         case .earn: MenuItem.earnTitle
         case .launch: tr("Launch")
         case .disperse: StellarDisperseText.title
