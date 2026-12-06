@@ -309,6 +309,17 @@ export interface NetworkConfig {
     aquarius: string | null;
     soroswap: string;
   };
+  /** The routers a starter swap may call where the sponsor signs through its signing service (env.sponsorSigning
+   *  `remote`: mainnet, or a stack rehearsing the service), by contract id: the signing service's own list
+   *  (backend/sponsor-signer DEFAULTS starterContracts, the default of its SIGNER_STARTER_CONTRACTS). Absent: none, so a
+   *  starter goes over the SDEX only. Once a deployment pins the Soroswap aggregator, its contract joins both lists. */
+  starterContracts?: string[];
+}
+
+/** The routers a starter swap may call on `net` where the sponsor signs through its signing service
+ *  (NetworkConfig.starterContracts). */
+export function starterContracts(net: NetworkConfig): Set<string> {
+  return new Set(net.starterContracts ?? []);
 }
 
 const LIMITS: Limits = {

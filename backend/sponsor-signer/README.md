@@ -37,7 +37,7 @@ Before it signs, in order:
 | `SIGNER_MAX_FEE_SETUP_TRUSTLINE` | no | 6,000,000 | the most a setup trustline's fee-bump may declare |
 | `SIGNER_MAX_FEE_STARTER` | no | 1,000,000 | the most a starter swap's fee-bump may declare |
 | `SIGNER_USDC` | no | the network's USDC | the setup's USDC, `CODE:ISSUER` |
-| `SIGNER_STARTER_CONTRACTS` | no | none | router contracts a starter swap may call, comma-separated; none means SDEX only |
+| `SIGNER_STARTER_CONTRACTS` | no | none | router contracts a starter swap may call, comma-separated, added to the network's own list (`DEFAULTS.starterContracts`, the same as the API's `starterContracts`; empty on both networks today); none means SDEX only |
 | `SIGNER_BASE_RESERVE` | no | 5,000,000 | the network's base reserve, in stroops |
 | `SIGNER_MAX_VALIDITY_S` | no | 900 | the latest a signed transaction may stay valid, from now |
 | `PORT` | no | 8788 | |

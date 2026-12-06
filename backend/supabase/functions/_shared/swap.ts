@@ -12,7 +12,7 @@ import { env } from "./env.ts";
 import { baseReserve, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
 import { ApiError, bad, notFound } from "./http.ts";
 import { priceOf } from "./launchpad.ts";
-import { assetById, contractAllowlist } from "./networks.ts";
+import { assetById, contractAllowlist, type NetworkConfig, starterContracts } from "./networks.ts";
 import { createPlan, registerBuilder, StepSpec } from "./plans.ts";
 import { referencePrices, usdOf } from "./refprices.ts";
 import { starterUsed } from "./sponsor.ts";
@@ -523,7 +523,10 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     impactSeen.unknown++;
     console.warn(`swap: the best route's price impact is unknown (${sell.id} → ${buy.id}; ${impactSeen.unknown} of ${impactSeen.quotes} quotes in this isolate)`);
   }
-  const starterSwap = await starterSwapFor(user, sell, buy, account.spendable, priced[0].minOut);
+  // The best route's starter, where the sponsor would sign one for it (a route it wouldn't is one it doesn't sponsor).
+  const starterSwap = starterSigned(priced[0].venue, env.network, env.sponsorSigning.kind) ?
+    await starterSwapFor(user, sell, buy, account.spendable, priced[0].minOut) :
+    { eligible: false, reason: "activation" as const };
   const request = { sell: sell.id, buy: buy.id, amountIn: amountIn.toString(), slippageBps };
   const [head, ...rest] = priced;
   const rows = await sql()`
@@ -621,13 +624,32 @@ export async function swapSteps(user: string, quoteId: string, venue?: Venue, ac
   if (account.enable) steps.push({ label: `Enable ${buy.code}`, spec: { kind: "trust", asset: account.enable } });
   const spec = swapSpec(req, route);
   if (over !== null) spec.acceptedImpactBps = over;
-  const starter = await starterSwapFor(user, sell, buy, account.spendable, route.minOut);
+  // A starter only on a route the sponsor would sign one for: built as one it would refuse, the swap could never go out.
+  const starter = starterSigned(route.venue, env.network, env.sponsorSigning.kind) ?
+    await starterSwapFor(user, sell, buy, account.spendable, route.minOut) :
+    { eligible: false };
   if (starter.eligible) {
     spec.starter = true;
     spec.fallback = starterFallbackStep(req, sell.contract, route, routes, acceptHighImpact);
   }
   steps.push({ label: swapLabel(route.venue), spec });
   return steps;
+}
+
+/** The router a route's swap calls: Soroswap's or Aquarius's; null for the SDEX's path payment (swap builders). */
+function routerOf(venue: string, net: NetworkConfig): string | null {
+  if (venue === "soroswap") return net.contracts.soroswapRouter;
+  if (venue === "aquarius") return net.contracts.aquariusRouter;
+  return null;
+}
+
+/** Whether DyorHQ's sponsor signs a starter swap of a `venue` route on `net`: a path payment over the SDEX always (the
+ *  signing service's own shape); a router's call where the sponsor signs here (`local`: testnet), or where its signing
+ *  service allows that router (`remote`: starterContracts, the service's list). */
+export function starterSigned(venue: string, net: NetworkConfig, signing: "local" | "remote"): boolean {
+  if (venue === "sdex" || signing === "local") return true;
+  const router = routerOf(venue, net);
+  return router !== null && starterContracts(net).has(router);
 }
 
 /** A starter swap's fallback step (`starterFallback`'s SDEX route) held to the same block as the picked route: none

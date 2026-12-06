@@ -10,17 +10,17 @@
 // chain from the token sold to the token bought, its path read from the chain.
 import { Address, Asset, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
+import { fakeSql, setTestEnv, SIGNER_TOKEN, SPONSOR, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { quote, buildSwap, swapSteps, starterFallbackStep, swapIntent, impactSeen, isBuy, priceImpact, references, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
+const { quote, buildSwap, swapSteps, starterFallbackStep, starterSigned, swapIntent, impactSeen, isBuy, priceImpact, references, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
   await import("../../supabase/functions/_shared/swap.ts");
 const { resolveAsset } = await import("../../supabase/functions/_shared/assets.ts");
 const { forgetReferencePrices } = await import("../../supabase/functions/_shared/refprices.ts");
 type Venue = import("../../supabase/functions/_shared/swap.ts").Venue;
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
-const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
+const { MAINNET, TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
 
 const PASS = TESTNET.passphrase;
 const ONE = 10_000_000n;
@@ -846,6 +846,46 @@ Deno.test("a starter swap's build holds its SDEX fallback to the block: dropped 
     Deno.env.delete("LITE_STARTER_SWAP");
     userXlm = "10000.0000000";
   }
+});
+
+Deno.test("a starter swap is offered only on a route the sponsor's signing service signs one for", async () => {
+  // A stack rehearsing the signing service on testnet: the service signs a starter over the SDEX, and on a router only
+  // where its list (the network's starterContracts, empty) holds it.
+  Deno.env.set("LITE_STARTER_SWAP", "1");
+  Deno.env.delete("SPONSOR_SECRET");
+  Deno.env.set("SPONSOR_SIGNER_URL", "http://127.0.0.1:8788");
+  Deno.env.set("SPONSOR_SIGNER_TOKEN", SIGNER_TOKEN);
+  Deno.env.set("SPONSOR_PUBLIC_KEY", SPONSOR.publicKey());
+  userXlm = "1.5000000";
+  const usdcIn = (5n * ONE).toString();
+  stored.push({
+    request: { sell: "USDC", buy: "XLM", amountIn: usdcIn, slippageBps: 100 },
+    best: { venue: "soroswap", amountOut: (25n * ONE).toString(), path: [USDC.contract, XLM_SAC], minOut: (24n * ONE).toString(), priceImpactBps: 200 } as any,
+    alternatives: [{ venue: "sdex", amountOut: (24n * ONE).toString(), path: [USDC.classic!, "native"], minOut: (23n * ONE).toString(), priceImpactBps: 900 } as any],
+  });
+  const id = "2a4e1f53-4f7a-4f0c-9d1e-6b0b7d9e7c11";
+  try {
+    const router = (await swapSteps(USER.publicKey(), id)).at(-1)!.spec;
+    assertEquals([router.kind, router.starter ?? false, router.fallback ?? null], ["swap_soroswap", false, null], "the Soroswap router: no starter");
+    const sdex = (await swapSteps(USER.publicKey(), id, "sdex")).at(-1)!.spec;
+    assertEquals([sdex.kind, sdex.starter], ["swap_sdex", true], "the SDEX: a starter");
+  } finally {
+    Deno.env.delete("LITE_STARTER_SWAP");
+    for (const name of ["SPONSOR_SIGNER_URL", "SPONSOR_SIGNER_TOKEN", "SPONSOR_PUBLIC_KEY"]) Deno.env.delete(name);
+    Deno.env.set("SPONSOR_SECRET", SPONSOR.secret());
+    userXlm = "10000.0000000";
+  }
+});
+
+Deno.test("which routes' starters the sponsor signs: the SDEX always, a router where it signs here or its service lists it", () => {
+  for (const net of [TESTNET, MAINNET]) {
+    for (const venue of ["sdex", "soroswap", "aquarius"]) assertEquals(starterSigned(venue, net, "local"), true, `${net.name} ${venue} local`);
+    assertEquals(starterSigned("sdex", net, "remote"), true, `${net.name} sdex remote`);
+    assertEquals([starterSigned("soroswap", net, "remote"), starterSigned("aquarius", net, "remote")], [false, false], `${net.name}: no router listed`);
+  }
+  // A deployment that lists a router (as one pinning the aggregator would) gets starters on it, and on no other.
+  const listed = { ...MAINNET, starterContracts: [MAINNET.contracts.soroswapRouter] };
+  assertEquals([starterSigned("soroswap", listed, "remote"), starterSigned("aquarius", listed, "remote")], [true, false]);
 });
 
 Deno.test("a mispriced offer on another venue never sets a route's spot, at any size", async () => {

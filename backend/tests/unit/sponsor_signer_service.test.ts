@@ -33,7 +33,7 @@ import {
 } from "../../supabase/functions/_shared/sponsor_protocol.ts";
 
 setTestEnv();
-const { MAINNET, TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
+const { MAINNET, TESTNET, starterContracts } = await import("../../supabase/functions/_shared/networks.ts");
 const { env } = await import("../../supabase/functions/_shared/env.ts");
 
 const seeded = (n: number) => Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(n) as never);
@@ -159,6 +159,8 @@ Deno.test("the service's defaults are the API's own limits, per network", () => 
       assertEquals(d.maxFee.setup_trustline, net.feePolicy.maxFee, `${name} setup trustline cap`);
       assertEquals(d.maxFee.starter, net.feePolicy.starterInnerFeeMax, `${name} starter cap`);
       assertEquals(d.baseReserve, net.feePolicy.baseReserve, `${name} base reserve`);
+      // The routers the API offers a starter on are the ones this service signs one for.
+      assertEquals([...d.starterContracts].sort(), [...starterContracts(net)].sort(), `${name} starter routers`);
       Deno.env.set("LITE_NETWORK", name);
       assertEquals(d.setupsPerDay, env.sponsorActivationsPerDay, `${name} setups per day`);
       assertEquals(d.startersPerDay, env.sponsorStartersPerDay, `${name} starters per day`);
@@ -322,6 +324,18 @@ Deno.test("a starter swap is refused when it pays someone else, buys something e
   for (const [code, build] of cases) refusedWith(code, () => checkRequest(request("starter", userTx(build)), CFG, nowS()));
   // Without an allowed router, a starter swap is SDEX only.
   refusedWith("not_a_starter", () => checkRequest(request("starter", userTx(routerStarter(ROUTER))), config({ SIGNER_STARTER_CONTRACTS: "" }), nowS()));
+  // A router the network's defaults pin (a deployment's aggregator) is allowed with nothing set, and SIGNER_STARTER_CONTRACTS
+  // only adds to it.
+  const pinned = DEFAULTS.testnet.starterContracts;
+  try {
+    DEFAULTS.testnet.starterContracts = [ROUTER];
+    for (const extra of ["", OTHER_CONTRACT]) {
+      const cfg = config({ SIGNER_STARTER_CONTRACTS: extra });
+      assertEquals(checkRequest(request("starter", userTx(routerStarter(ROUTER))), cfg, nowS()).kind, "starter", `with "${extra}" set`);
+    }
+  } finally {
+    DEFAULTS.testnet.starterContracts = pinned;
+  }
   refusedWith("fee_too_high", () => checkRequest(request("starter", userTx(sdexStarter), { feeRate: "600000" }), CFG, nowS()));
 });
 

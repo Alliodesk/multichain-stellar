@@ -24,7 +24,8 @@ export interface SignerConfig {
   startersPerDay: number;
   /** Everything the sponsor may commit per UTC day, fees and reserves, in stroops. */
   dailyStroops: bigint;
-  /** The contracts a starter swap may call (a swap router's); empty, only an SDEX path payment into XLM. */
+  /** The contracts a starter swap may call (a swap router's): the network's DEFAULTS starterContracts and any
+   *  SIGNER_STARTER_CONTRACTS adds; empty, only an SDEX path payment into XLM. */
   starterContracts: Set<string>;
   /** The latest a transaction it signs may stay valid, in seconds from now: plans give theirs 10 minutes. */
   maxValiditySec: number;
@@ -37,7 +38,10 @@ export interface SignerConfig {
 }
 
 /** Per network: the setup's USDC, the caps on what it signs (activationMaxFee, maxFee, starterInnerFeeMax), the base
- *  reserve and the daily limits (env.ts sponsorActivationsPerDay, sponsorStartersPerDay, sponsorDailyCeiling). */
+ *  reserve, the daily limits (env.ts sponsorActivationsPerDay, sponsorStartersPerDay, sponsorDailyCeiling) and the
+ *  routers a starter swap may call (networks.ts NetworkConfig.starterContracts: the API offers a starter on no other
+ *  router, so this service never sees one it would refuse; a deployment that pins the Soroswap aggregator adds it to
+ *  both). */
 export const DEFAULTS: Record<Network, {
   usdc: string;
   maxFee: Record<SignKind, bigint>;
@@ -45,6 +49,7 @@ export const DEFAULTS: Record<Network, {
   setupsPerDay: number;
   startersPerDay: number;
   dailyStroops: bigint;
+  starterContracts: string[];
 }> = {
   testnet: {
     usdc: "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
@@ -53,6 +58,7 @@ export const DEFAULTS: Record<Network, {
     setupsPerDay: 1000,
     startersPerDay: 1000,
     dailyStroops: 50_000_000_000n,
+    starterContracts: [],
   },
   mainnet: {
     usdc: "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
@@ -61,6 +67,7 @@ export const DEFAULTS: Record<Network, {
     setupsPerDay: 200,
     startersPerDay: 200,
     dailyStroops: 5_000_000_000n,
+    starterContracts: [],
   },
 };
 
@@ -127,7 +134,7 @@ export function loadConfig(get: Env = (n) => Deno.env.get(n)): SignerConfig {
     setupsPerDay: whole("SIGNER_SETUPS_PER_DAY", d.setupsPerDay),
     startersPerDay: whole("SIGNER_STARTERS_PER_DAY", d.startersPerDay),
     dailyStroops: stroops("SIGNER_DAILY_STROOPS", d.dailyStroops),
-    starterContracts: new Set(contracts),
+    starterContracts: new Set([...d.starterContracts, ...contracts]),
     maxValiditySec: whole("SIGNER_MAX_VALIDITY_S", 900),
     statePath: read("SIGNER_STATE_PATH") ?? "./sponsor-signer-state.json",
     dbUrl,
