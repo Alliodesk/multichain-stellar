@@ -134,7 +134,11 @@ struct StellarTestnetBand: View {
         .foregroundStyle(Color.attention)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Color.attention.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // Opaque: Home's list scrolls under the band, and a tint alone would let its rows show through the words.
+        .background {
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            shape.fill(Color(.systemGroupedBackground)).overlay(shape.fill(Color.attention.opacity(0.14)))
+        }
         .accessibilityElement(children: .combine)
     }
 
