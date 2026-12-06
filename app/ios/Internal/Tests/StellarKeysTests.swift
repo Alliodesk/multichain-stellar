@@ -6,6 +6,7 @@
 import DyorKit
 import DyorLite
 import StellarKit
+import UIKit
 import XCTest
 
 @MainActor
@@ -394,5 +395,17 @@ final class StellarKeysTests: XCTestCase {
         let onTestnet = try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app, owner: counted(Asked(), passcode: false), network: .testnet))
         let signed = await oneAction(onTestnet)
         XCTAssertNil(signed, "Testnet signs on the Confirm")
+    }
+
+    // MARK: - Export
+
+    /// A copied Monad private key (Export Private Key): local to this iPhone, never Universal Clipboard, and gone after a
+    /// minute.
+    func testACopiedPrivateKeyStaysOnThisIPhoneForAMinute() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let options = WalletExportView.copyOptions(now: now)
+        XCTAssertEqual(options[.localOnly] as? Bool, true)
+        XCTAssertEqual(options[.expirationDate] as? Date, now.addingTimeInterval(60))
+        XCTAssertEqual(options.count, 2)
     }
 }
