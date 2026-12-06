@@ -1736,9 +1736,10 @@ worded as the phone titles them when they settle, about the Moment its NFT names
 - approve and `bridge_out` → `bridge`.
 
 **Snapshots and ops:** Earn snapshots every 10 minutes. Ops every 10 minutes reads the sponsor and keeper XLM into
-`job_runs('ops')`, warning below `LITE_SPONSOR_MIN_XLM` and `LITE_KEEPER_MIN_XLM` ("ops: the sponsor G… holds 99.5 XLM,
-under 100 XLM: top it up": the role, the public key, the balance and the threshold, never a secret), and nothing at or
-above them. A balance Horizon can't answer is never taken for a low one: both accounts are read whatever the other's
+`job_runs('ops')`, warning when what either can spend (its balance less the reserves its entries and its
+sponsorships hold) is below `LITE_SPONSOR_MIN_XLM` and `LITE_KEEPER_MIN_XLM` ("ops: the sponsor G… holds 100.5 XLM,
+99.5 XLM of it free after its reserves, under 100 XLM: top it up": the role, the public key, the balance, what of it is
+free and the threshold, never a secret), and nothing at or above them. A balance Horizon can't answer is never taken for a low one: both accounts are read whatever the other's
 read does (a low one is still warned about), and the run fails with "couldn't read the sponsor's XLM (G…): Horizon
 answered 503" (its status, or why its answer couldn't be read), logged as well, so `job_runs` records it as failed. An
 account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is warned about. `ops.test.ts` covers each.
@@ -1787,7 +1788,7 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 |---|---|
 | `LITE_DAILY_FEE_BUDGET`, `LITE_MAX_FEE_PER_TX`, `MONAD_RELAYER_KEY`, `SOROSWAP_API_KEY` | Removed |
 | `LITE_DB_URL` | Required: the `lite_api` role's postgres URL. A database off this machine is reached over TLS only: sslmode (or ssl) `disable`, `allow`, `prefer` or `false` is refused there, and the pool asks for TLS whatever the URL says (the certificate is checked only when the URL asks for it: `verify-full`, `verify-ca` or `sslrootcert=system`). A database on this machine (127.0.0.1, localhost, [::1], as the URL's only host) is reached as its URL says; a URL listing several hosts counts as off this machine. Missing, not a postgres URL, or turning TLS off, the functions refuse to start. |
-| `STELLAR_RPC_URL` | The API's own RPC in place of the network's default (testnet: SDF's public RPC; mainnet has none, so it is set here to a provider's URL). It must be a URL and https: plain http only for a testnet RPC on this machine (127.0.0.1, localhost, [::1]). Off testnet it carries no user name or password. Anything else refuses to start, and the refusal never quotes the value. Never published: `/v1/config` answers the network's keyless public RPC (`phoneRpcUrl`), or an empty string where the network has none yet. |
+| `STELLAR_RPC_URL` | The API's own RPC in place of the network's default (testnet: SDF's public RPC; mainnet has none, so it is set here to a provider's URL, and the functions refuse to start on mainnet without it). It must be a URL and https: plain http only for a testnet RPC on this machine (127.0.0.1, localhost, [::1]). Off testnet it carries no user name or password. Anything else refuses to start, and the refusal never quotes the value. Never published: `/v1/config` answers the network's keyless public RPC (`phoneRpcUrl`), or an empty string where the network has none yet. |
 | `KEEPER_SECRET` | Testnet falls back to the sponsor, with a warning. Mainnet: required, and must differ from the sponsor. |
 | `LITE_ACTIVATION` | `friendbot` (testnet default); `sponsored` rehearses mainnet locally. Mainnet is always `sponsored`. |
 | `LITE_SPONSOR_ACTIVATIONS_PER_DAY` | 1000 / 200 |
