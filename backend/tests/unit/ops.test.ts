@@ -1,6 +1,7 @@
 // The indexer's ops job (lite-indexer/jobs/ops.ts; docs/DESIGN-stellar-parity.md §6.11): every 10 minutes it reads the
-// sponsor's and the keeper's XLM from Horizon and warns when either holds less than its threshold (LITE_SPONSOR_MIN_XLM,
-// LITE_KEEPER_MIN_XLM, 100 XLM each unless set). The warning names which account (its role and public key), what it
+// sponsor's and the keeper's XLM from Horizon and warns when what either can spend (its balance less the reserves its
+// entries and its sponsorships hold) is under its threshold (LITE_SPONSOR_MIN_XLM, LITE_KEEPER_MIN_XLM, 100 XLM each
+// unless set). The warning names which account (its role and public key), what it
 // holds and the threshold, and never a secret; at or above the threshold nothing is said. A balance Horizon can't answer
 // fails the run with that error, recorded as the job's failure (lite.job_runs ok false), never as a low balance; an
 // account Horizon doesn't know (a testnet reset removes it) holds nothing, and is warned about. Run records older than a
@@ -20,9 +21,15 @@ const { runJobs } = await import("../../supabase/functions/lite-indexer/index.ts
 /** What Horizon holds for each account: its XLM as Horizon writes it, "missing" (404), "down" (500 with Horizon's
  *  problem JSON) or "garbled" (502 with a body that isn't JSON, as a proxy in front of Horizon might answer). */
 let accounts: Record<string, string> = {};
+/** How many accounts each account sponsors (their reserves are held on it); none unless set. */
+let sponsoring: Record<string, number> = {};
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
   const url = new URL(req.url);
+  // The latest ledger's header: the network's base reserve, 0.5 XLM.
+  if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/ledgers") {
+    return Response.json({ _links: {}, _embedded: { records: [{ sequence: 9, base_reserve_in_stroops: 5_000_000, base_fee_in_stroops: 100 }] } });
+  }
   const id = url.pathname.split("/")[2];
   if (url.host !== "horizon-testnet.stellar.org" || !url.pathname.startsWith("/accounts/")) return new Response("offline", { status: 503 });
   const xlm = accounts[id] ?? "missing";
@@ -34,7 +41,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     account_id: id,
     sequence: "1",
     subentry_count: 0,
-    num_sponsoring: 0,
+    num_sponsoring: sponsoring[id] ?? 0,
     num_sponsored: 0,
     signers: [],
     balances: [{ balance: xlm, buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", asset_type: "native" }],
@@ -81,40 +88,54 @@ function noSecret(...texts: string[]): void {
 }
 
 Deno.test("a sponsor or keeper below its threshold is warned about, naming which account, what it holds and the threshold, never a secret", async () => {
-  accounts = { [S]: "99.9999999", [K]: "250.0000000" };
+  // Each account's own two base reserves hold 1 XLM: 100.9999999 XLM leaves 99.9999999 to spend.
+  accounts = { [S]: "100.9999999", [K]: "250.0000000" };
   const low = await watched({}, () => ops());
   assert(!(low.out instanceof Error), String(low.out));
-  assertEquals(low.warnings, [`ops: the sponsor ${S} holds 99.9999999 XLM, under 100 XLM: top it up`]);
+  assertEquals(low.warnings, [`ops: the sponsor ${S} holds 100.9999999 XLM, 99.9999999 XLM of it free after its reserves, under 100 XLM: top it up`]);
   assertEquals(low.out, {
-    sponsor: { address: S, xlm: "99.9999999", min: 100, low: true },
-    keeper: { address: K, xlm: "250", min: 100, low: false },
+    sponsor: { address: S, xlm: "100.9999999", available: "99.9999999", min: 100, low: true },
+    keeper: { address: K, xlm: "250", available: "249", min: 100, low: false },
     prunedRuns: 2,
   });
   noSecret(...low.warnings, JSON.stringify(low.out));
   // The keeper's own threshold: under 500 XLM it is the one warned about, by its role and key.
   const keeper = await watched({ LITE_KEEPER_MIN_XLM: "500" }, () => ops());
   assertEquals(keeper.warnings, [
-    `ops: the sponsor ${S} holds 99.9999999 XLM, under 100 XLM: top it up`,
-    `ops: the keeper ${K} holds 250 XLM, under 500 XLM: top it up`,
+    `ops: the sponsor ${S} holds 100.9999999 XLM, 99.9999999 XLM of it free after its reserves, under 100 XLM: top it up`,
+    `ops: the keeper ${K} holds 250 XLM, 249 XLM of it free after its reserves, under 500 XLM: top it up`,
   ]);
   noSecret(...keeper.warnings);
   // An account Horizon doesn't know (a testnet reset removed it) holds nothing: warned about as well.
   accounts = { [S]: "1000.0000000" };
   const gone = await watched({}, () => ops());
-  assertEquals(gone.warnings, [`ops: the keeper ${K} holds 0 XLM, under 100 XLM: top it up`]);
+  assertEquals(gone.warnings, [`ops: the keeper ${K} holds 0 XLM, 0 XLM of it free after its reserves, under 100 XLM: top it up`]);
+});
+
+Deno.test("the threshold is compared with what the account can spend: the reserves of the accounts the sponsor set up aren't float", async () => {
+  // 1,000 XLM, but 1,990 sponsored entries hold 995 XLM of it and its own two base reserves 1 XLM more.
+  accounts = { [S]: "1000.0000000", [K]: "500.0000000" };
+  sponsoring = { [S]: 1_990 };
+  try {
+    const held = await watched({}, () => ops());
+    assertEquals(held.warnings, [`ops: the sponsor ${S} holds 1000 XLM, 4 XLM of it free after its reserves, under 100 XLM: top it up`]);
+    assertEquals((held.out as { sponsor: unknown }).sponsor, { address: S, xlm: "1000", available: "4", min: 100, low: true });
+  } finally {
+    sponsoring = {};
+  }
 });
 
 Deno.test("at or above its threshold an account isn't warned about", async () => {
-  accounts = { [S]: "100.0000000", [K]: "100.0000001" };
+  accounts = { [S]: "101.0000000", [K]: "101.0000001" };
   const even = await watched({}, () => ops());
   assertEquals(even.warnings, []);
   assertEquals(even.out, {
-    sponsor: { address: S, xlm: "100", min: 100, low: false },
-    keeper: { address: K, xlm: "100.0000001", min: 100, low: false },
+    sponsor: { address: S, xlm: "101", available: "100", min: 100, low: false },
+    keeper: { address: K, xlm: "101.0000001", available: "100.0000001", min: 100, low: false },
     prunedRuns: 2,
   });
   // The thresholds as set: 40 and 60 XLM.
-  accounts = { [S]: "40.0000000", [K]: "60.0000000" };
+  accounts = { [S]: "41.0000000", [K]: "61.0000000" };
   assertEquals((await watched({ LITE_SPONSOR_MIN_XLM: "40", LITE_KEEPER_MIN_XLM: "60" }, () => ops())).warnings, []);
 });
 
@@ -137,7 +158,7 @@ Deno.test("a balance Horizon can't answer fails the run with an error saying who
   assert(both.out instanceof Error, "the run fails");
   assertEquals(both.warnings.sort(), [
     `ops: couldn't read the sponsor's XLM (${S}): Horizon answered 500`,
-    `ops: the keeper ${K} holds 5 XLM, under 100 XLM: top it up`,
+    `ops: the keeper ${K} holds 5 XLM, 4 XLM of it free after its reserves, under 100 XLM: top it up`,
   ]);
   // Through the indexer's run: the job's result is that error, and its run is recorded as failed.
   accounts = { [S]: "down", [K]: "500.0000000" };

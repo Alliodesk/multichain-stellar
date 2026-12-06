@@ -1,11 +1,13 @@
 // Every 10 minutes (docs/DESIGN-stellar-parity.md §6.11): the sponsor's and the keeper's XLM, recorded with the run in
-// lite.job_runs, and a warning when either is under LITE_SPONSOR_MIN_XLM or LITE_KEEPER_MIN_XLM, naming the account by
-// its role and public key, what it holds and the threshold (never a secret). A balance Horizon can't answer is never
+// lite.job_runs, and a warning when what either can spend (its balance less the reserves its entries and its
+// sponsorships hold) is under LITE_SPONSOR_MIN_XLM or LITE_KEEPER_MIN_XLM, naming the account by its role and public
+// key, what it holds, what of that is free and the threshold (never a secret). A balance Horizon can't answer is never
 // taken for a low one: the run fails with an error that says whose balance couldn't be read and why, logged too, while
 // the other account is still read and warned about. An account Horizon doesn't know (a testnet reset removes it) holds
 // nothing, and is warned about. Runs older than a week are dropped.
 import { sql, tableExists } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
+import { baseReserve, positionOf } from "../../_shared/fees.ts";
 import { errorText } from "../../_shared/http.ts";
 import { classicBalances, fromStroops, keeper, sponsorAddress } from "../../_shared/stellar.ts";
 
@@ -13,6 +15,10 @@ export interface Funds {
   address: string;
   /** XLM, as a decimal. */
   xlm: string;
+  /** The XLM it can spend, as a decimal: its balance less the minimum balance its own entries and the entries it
+   *  sponsors hold back, and less its offers' XLM on sale (fees.ts positionOf). The threshold is compared with this:
+   *  every setup the sponsor pays for holds reserves on it that it can't spend. */
+  available: string;
   /** The warning threshold, in XLM. */
   min: number;
   low: boolean;
@@ -36,9 +42,10 @@ async function funds(role: "sponsor" | "keeper", address: string, min: number): 
     throw new Error(`couldn't read the ${role}'s XLM (${address}): ${readFailure(err)}`);
   }
   const stroops = BigInt(acct?.balances.find((b) => b.asset === "native")?.balance ?? "0");
-  const low = stroops < BigInt(min) * 10_000_000n;
-  if (low) console.warn(`ops: the ${role} ${address} holds ${fromStroops(stroops)} XLM, under ${min} XLM: top it up`);
-  return { address, xlm: fromStroops(stroops), min, low };
+  const free = BigInt(positionOf(acct, await baseReserve())?.spendable ?? "0");
+  const low = free < BigInt(min) * 10_000_000n;
+  if (low) console.warn(`ops: the ${role} ${address} holds ${fromStroops(stroops)} XLM, ${fromStroops(free)} XLM of it free after its reserves, under ${min} XLM: top it up`);
+  return { address, xlm: fromStroops(stroops), available: fromStroops(free), min, low };
 }
 
 export async function ops(): Promise<{ sponsor: Funds; keeper: Funds; prunedRuns: number }> {

@@ -1,6 +1,7 @@
 // Every 10 minutes, on mainnet (LITE_SPONSOR_WATCH; DyorHQ on Stellar, plan step 2): watches the sponsor and sends an
 // alert to LITE_ALERT_WEBHOOK, when set, for each of these that is new since the last run:
-//   - float: the hot account holds less than LITE_SPONSOR_MIN_XLM, or Horizon doesn't know it;
+//   - float: the hot account can spend less than LITE_SPONSOR_MIN_XLM (its balance less the reserves its own entries
+//     and every account it sponsors hold), or Horizon doesn't know it;
 //   - spend: today's sponsorships (fees and reserves, lite.sponsorships) passed 80% of LITE_SPONSOR_DAILY_CEILING;
 //   - refusals: LITE_SPONSOR_REFUSAL_ALERT or more sponsorships failed or were released in the last hour;
 //   - keys: the hot account's signers or thresholds changed since the last run that read them, or, with no run before
@@ -13,6 +14,7 @@
 // accounts by address, amounts in XLM, the webhook never quoted.
 import { sql, tableExists } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
+import { baseReserve, xlmPosition } from "../../_shared/fees.ts";
 import { errorText } from "../../_shared/http.ts";
 import { fromStroops, horizon, sponsorAddress } from "../../_shared/stellar.ts";
 
@@ -29,6 +31,10 @@ export interface AccountRead {
   keys: Keys | null;
   /** XLM, as a decimal; null when Horizon doesn't know the account. */
   xlm: string | null;
+  /** The XLM it can spend, as a decimal: its balance less the minimum balance its own entries and the entries it
+   *  sponsors hold back, and less what its offers have on sale (fees.ts xlmPosition). Each sponsored setup holds
+   *  reserves on the hot account, so the float is this, not the balance. Null when Horizon doesn't know the account. */
+  available?: string | null;
 }
 
 export interface Alert {
@@ -73,11 +79,19 @@ async function readAccount(address: string): Promise<AccountRead> {
   }
   const t = a.thresholds ?? {};
   const signers = ((a.signers ?? []) as { key: string; weight: number }[]).map((s) => `${s.key}:${s.weight}`).sort();
-  const native = ((a.balances ?? []) as { asset_type: string; balance: string }[]).find((b) => b.asset_type === "native");
+  const native = ((a.balances ?? []) as { asset_type: string; balance: string; selling_liabilities?: string }[]).find((b) => b.asset_type === "native");
+  const position = xlmPosition({
+    balance: stroops(native?.balance ?? "0"),
+    sellingLiabilities: stroops(native?.selling_liabilities ?? "0"),
+    subentries: Number(a.subentry_count ?? 0),
+    sponsoring: Number(a.num_sponsoring ?? 0),
+    sponsored: Number(a.num_sponsored ?? 0),
+  }, await baseReserve());
   return {
     address,
     keys: { thresholds: [Number(t.low_threshold ?? 0), Number(t.med_threshold ?? 0), Number(t.high_threshold ?? 0)], signers },
     xlm: native?.balance ?? "0",
+    available: fromStroops(position.spendable),
   };
 }
 
@@ -114,8 +128,9 @@ export function alertsFor(
   const alerts: Alert[] = [];
   const hot = now.hot;
   if (hot.keys === null) alerts.push({ key: "float", text: `The sponsor's hot account ${hot.address} doesn't exist on the network: sponsored setups will fail.` });
-  else if (stroops(hot.xlm ?? "0") < BigInt(limits.minXlm) * 10_000_000n) {
-    alerts.push({ key: "float", text: `The sponsor's hot account ${hot.address} holds ${hot.xlm} XLM, under ${limits.minXlm} XLM: top it up.` });
+  else if (stroops(hot.available ?? hot.xlm ?? "0") < BigInt(limits.minXlm) * 10_000_000n) {
+    const free = hot.available == null ? "" : `, ${hot.available} XLM of it free after its reserves`;
+    alerts.push({ key: "float", text: `The sponsor's hot account ${hot.address} holds ${hot.xlm} XLM${free}, under ${limits.minXlm} XLM: top it up.` });
   }
   if (now.ceiling > 0n && now.spent * 100n >= now.ceiling * SPEND_ALERT_PCT) {
     alerts.push({ key: "spend", text: `Today's sponsorships have committed ${fromStroops(now.spent)} of the ${fromStroops(now.ceiling)} XLM daily ceiling.` });
