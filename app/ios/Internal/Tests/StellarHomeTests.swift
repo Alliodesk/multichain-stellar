@@ -8,6 +8,7 @@ import BigInt
 import DyorKit
 import DyorLite
 import StellarKit
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -18,6 +19,24 @@ final class StellarHomeTests: XCTestCase {
     private let xlmContract = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
     private let usdcContract = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
     private let coin = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
+
+    // MARK: - The Testnet band and the token picker's codes
+
+    func testTheTestnetBandIsOpaqueSoHomesListDoesNotShowThroughIt() throws {
+        // Home's list scrolls under the band (`safeAreaInset`): a tint alone lets a row's words show through the band's.
+        // A point of the band away from its words, in its empty right-hand part, is fully covered.
+        let renderer = ImageRenderer(content: StellarTestnetBand().frame(width: 320).environment(\.colorScheme, .light))
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        var bytes = [UInt8](repeating: 0, count: 4)
+        let point = CGPoint(x: 300, y: image.height / 2)
+        try bytes.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: -point.x, y: point.y + 1 - CGFloat(image.height), width: CGFloat(image.width), height: CGFloat(image.height)))
+        }
+        XCTAssertEqual(bytes[3], 255, "the band's background is opaque")
+    }
 
     private static let allRead: [LitePart: LiteReadStatus] = [.spot: .read, .earn: .read, .launch: .read]
 
