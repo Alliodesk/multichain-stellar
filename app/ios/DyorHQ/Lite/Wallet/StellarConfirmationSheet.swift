@@ -585,8 +585,15 @@ final class StellarReviewRun {
             return results
         } catch where Self.isCancellation(error) {
             await applied()
-            // A prompt the person dismissed: say plainly what did and didn't happen.
-            fail(progress.reachedNetwork ? tr("Stopped at \(BiometricGate.promptName). Only the steps above were sent.") : TransactionRun.notSent)
+            if progress.reachedNetwork {
+                // A prompt the person dismissed after a step was sent: say plainly what did and didn't happen.
+                fail(tr("Stopped at \(BiometricGate.promptName). Only the steps above were sent."))
+            } else {
+                // A prompt the person dismissed before anything was sent is their choice, not a failure: the sheet goes back
+                // to where it was before Confirm, with no error and no error haptic, and Confirm asks again.
+                phase = .idle
+                progress = StellarPlanProgress()
+            }
         } catch {
             await applied()
             fail(failure(error))

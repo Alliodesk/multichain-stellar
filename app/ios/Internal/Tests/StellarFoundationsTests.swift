@@ -230,6 +230,33 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertFalse(source.contains("Task { @MainActor in self.record"), "no task per event")
     }
 
+    func testADismissedPromptBeforeAnythingIsSentIsNoFailure() async throws {
+        // Face ID, the passcode or the passkey dismissed before any step reached the network: nothing happened, so the
+        // sheet goes back to before Confirm, with no error message and no error haptic (`failures` drives it).
+        for dismissed in [LiteSession.Failure.cancelled as Error, CancellationError()] {
+            let run = StellarReviewRun()
+            let results = await run.start(titles: ["s1": "Swap"], title: "Swap", passkey: true, failure: { _ in "failed" }) { onEvent in
+                await Task.detached {
+                    onEvent(.building(stepId: "s1", label: "Swap"))
+                    onEvent(.signing(stepId: "s1", label: "Swap"))
+                }.value
+                throw dismissed
+            }
+            XCTAssertNil(results)
+            XCTAssertEqual(run.phase, .idle, "\(dismissed): back to before Confirm")
+            XCTAssertEqual(run.failures, 0, "\(dismissed): no error haptic")
+            XCTAssertTrue(run.progress.isEmpty, "\(dismissed): no progress rows left from the dismissed run")
+        }
+
+        // Any other error before the network is still a failure, with its message and haptic.
+        let failed = StellarReviewRun()
+        _ = await failed.start(titles: [:], title: "Swap", passkey: false, failure: { _ in "failed" }) { _ in
+            throw LiteAPIError.decoding("the step")
+        }
+        XCTAssertEqual(failed.phase, .failed("failed"))
+        XCTAssertEqual(failed.failures, 1)
+    }
+
     func testASignedStepReadsAsSentUntilItsRunEnds() {
         // Every step passes through "signed" on a normal send: while the run goes on it reads as sent, and only a run that
         // ended with no answer for it says its outcome is unknown.
