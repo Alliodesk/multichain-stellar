@@ -127,4 +127,43 @@ final class StellarNetworkChoiceTests: XCTestCase {
         XCTAssertTrue(StellarSaved.shared(for: .testnet) === StellarSaved.shared(for: .testnet), "made once")
         XCTAssertFalse(StellarSaved.shared(for: .mainnet) === StellarSaved.shared(for: .testnet), "never the other network's")
     }
+
+    // MARK: - Each network's session
+
+    /// A stand-in for Mainnet's environment in a build without Mainnet's pins: Testnet's pins under Mainnet's name, and
+    /// an API nothing answers on.
+    static func mainnetStandIn() throws -> LiteEnvironment {
+        let t = PinnedContracts.testnet
+        let pins = PinnedContracts(network: .mainnet, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles,
+                                   setupAsset: t.setupAsset, feePolicy: t.feePolicy, rpcURL: t.rpcURL,
+                                   runtimeWasmHashes: t.runtimeWasmHashes, durations: t.durations,
+                                   maxLaunchFeeStroops: t.maxLaunchFeeStroops)
+        return LiteEnvironment(apiURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9/lite")), pinned: pins, buildNumber: 1)
+    }
+
+    /// The session made for a network is that network's, whatever network the app is on: it signs with that network's
+    /// pins and API, in this build or one with Mainnet's pins. In a build that can't run on Mainnet, no Mainnet session
+    /// is made at all.
+    func testASessionIsMadeWithTheNetworkItIsAskedFor() throws {
+        let app = Session(config: .current, backend: SocialSession(config: .current))
+        let sessions = StellarSessions()
+        defer { sessions.drop() }
+        let account = Session.Account(address: StellarOnlyStore.internalID(for: Self.address), method: .watchOnly, label: nil,
+                                      stellar: Self.address)
+        let settings = AppSettings(defaults: defaults())
+        let mainnet = try Self.mainnetStandIn()
+        let both: (StellarNetwork) -> LiteEnvironment? = { $0 == .mainnet ? mainnet : LiteGate.environment(for: $0) }
+
+        let onMainnet = try XCTUnwrap(sessions.session(for: account, app: app, settings: settings, network: .mainnet, environment: both))
+        XCTAssertEqual(onMainnet.env.pinned.network, .mainnet)
+        XCTAssertEqual(onMainnet.env.apiURL, mainnet.apiURL)
+        let onTestnet = try XCTUnwrap(sessions.session(for: account, app: app, settings: settings, network: .testnet, environment: both))
+        XCTAssertEqual(onTestnet.env.pinned.network, .testnet)
+        XCTAssertEqual(onTestnet.env.apiURL, LiteGate.apiURL(for: .testnet))
+        XCTAssertFalse(onTestnet === onMainnet, "a switch of network makes the new network's session")
+
+        #if !STELLAR_MAINNET_PINS
+        XCTAssertNil(sessions.session(for: account, app: app, settings: settings, network: .mainnet), "no Mainnet in this build")
+        #endif
+    }
 }

@@ -53,16 +53,18 @@ enum DyorHQLiteKeys {
     /// sign-in with no prompt and asks for Face ID or the passcode once per confirmed action, whatever App Lock says (App
     /// Lock governs opening the app; docs/DESIGN-stellar-native.md §2.4); a passkey account asks for its passkey once per
     /// confirmed action; a watched address signs nothing.
+    /// `network`: the network of the session it signs for (by default the one the app is on).
     @MainActor
-    static func provider(session: Session, settings: AppSettings) -> LiteKeyProvider? {
+    static func provider(session: Session, settings: AppSettings, network: StellarNetwork = LiteGate.network) -> LiteKeyProvider? {
         guard let account = session.account else { return nil }
-        return provider(for: account, session: session)
+        return provider(for: account, session: session, network: network)
     }
 
     /// `account`'s provider, as `provider(session:settings:)` makes it for the signed-in one; `owner` is the device
     /// owner's check its actions ask (the app's is `BiometricGate`; tests count theirs).
     @MainActor
-    static func provider(for account: Session.Account, session: Session, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider? {
+    static func provider(for account: Session.Account, session: Session, owner: StellarOwnerCheck = .biometricGate,
+                         network: StellarNetwork = LiteGate.network) -> LiteKeyProvider? {
         guard let stellar = stellarAddress(for: account.address) else { return nil }
         let evm = account.address
         if isPrivy(account.method) {
@@ -72,7 +74,8 @@ enum DyorHQLiteKeys {
             return privyProvider(session: session, method: account.method, evm: evm, wallet: wallet, recheck: true, owner: owner)
         }
         let mera = session.mera
-        return make(method: account.method, stellar: stellar, owner: owner, phrase: { _ in try await passkeyPhrase(mera, evm: evm) })
+        return make(method: account.method, stellar: stellar, owner: owner, network: network.name,
+                    phrase: { _ in try await passkeyPhrase(mera, evm: evm) })
     }
 
     /// The provider as hosts asked for it before decision 6.
@@ -89,7 +92,7 @@ enum DyorHQLiteKeys {
     /// email & password or imported account, which asks the device owner once per action; the passkey for a passkey
     /// account (`phrase` runs one ceremony and returns the words). Nil for the methods whose keys DyorHQ doesn't hold.
     /// `owner` is the device owner's check a seed account's actions ask (the app's is `BiometricGate`).
-    static func make(method: Session.Method, stellar: String, owner: StellarOwnerCheck = .biometricGate,
+    static func make(method: Session.Method, stellar: String, owner: StellarOwnerCheck = .biometricGate, network: String = DyorHQLiteKeys.network,
                      phrase: @escaping @Sendable (String) async throws -> String) -> LiteKeyProvider? {
         switch method {
         case .meraPasskey:

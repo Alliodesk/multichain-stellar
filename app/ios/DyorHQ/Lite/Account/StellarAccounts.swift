@@ -169,13 +169,16 @@ final class StellarSessions {
         return LiteSession.isSetUp(stellar, network: network, defaults: defaults)
     }
 
-    /// The session of `account`, the one signed in to `app`, on the network the app is on (`LiteGate.network`): nil for
-    /// an account that can't use the app yet (`blocked`). After a switch of network, the next read makes the account's
-    /// session for the new network with the same key, and the old one goes: nobody signs in again.
+    /// The session of `account`, the one signed in to `app`, on `network` (by default the one the app is on,
+    /// `LiteGate.network`), made with that network's pins and API: nil for an account that can't use the app yet
+    /// (`blocked`), and on a network this build can't run on. After a switch of network, the next read makes the
+    /// account's session for the new network with the same key, and the old one goes: nobody signs in again.
+    /// `environment` gives each network's environment (this build's, `LiteGate.environment(for:)`; a test's stand-in).
     func session(for account: Session.Account, app: Session, settings: AppSettings,
-                 network: StellarNetwork = LiteGate.network) -> LiteSession? {
+                 network: StellarNetwork = LiteGate.network,
+                 environment: (StellarNetwork) -> LiteEnvironment? = LiteGate.environment(for:)) -> LiteSession? {
         if let current, current.owner == account.address, current.network == network { return current.session }
-        guard Self.blocked(account) == nil else {
+        guard Self.blocked(account) == nil, let env = environment(network) else {
             drop()
             return nil
         }
@@ -184,7 +187,7 @@ final class StellarSessions {
             current.session.appDidEnterBackground()
             drop()
         }
-        let made = Self.make(for: account, app: app, settings: settings)
+        let made = Self.make(for: account, app: app, settings: settings, env: env)
         current = (account.address, network, made)
         StellarLiveSession.hold(made, owner: account.address)
         return made
@@ -214,7 +217,7 @@ final class StellarSessions {
         }
     }
 
-    private static func make(for account: Session.Account, app: Session, settings: AppSettings) -> LiteSession {
+    private static func make(for account: Session.Account, app: Session, settings: AppSettings, env: LiteEnvironment) -> LiteSession {
         let owner = account.address
         // Passkey accounts only: a seed account's key is in the Keychain, and its setup never needs a ceremony.
         var setupKey: (@Sendable (String) async throws -> LiteSession.UnlockResult)?
@@ -230,9 +233,9 @@ final class StellarSessions {
                 return keys
             }
         }
-        let lite = LiteSession(env: LiteGate.environment,
+        let lite = LiteSession(env: env,
                                stellarAddress: DyorHQLiteKeys.stellarAddress(for: owner),
-                               keys: DyorHQLiteKeys.provider(session: app, settings: settings),
+                               keys: DyorHQLiteKeys.provider(session: app, settings: settings, network: env.pinned.network),
                                setupKey: setupKey,
                                resolveKeys: resolveKeys)
         StellarActivityRecorder.install(on: lite, owner: owner)

@@ -256,7 +256,8 @@ final class StellarKeysTests: XCTestCase {
         }
         let keys = try source("DyorHQLiteKeys.swift")
         XCTAssertTrue(keys.contains("static let biometricGate = StellarOwnerCheck(canAuthenticate: { BiometricGate.canAuthenticateOwner }, authenticate: { reason in await BiometricGate.authenticate(reason: reason) })"))
-        XCTAssertTrue(keys.contains("static func provider(for account: Session.Account, session: Session, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider? {"))
+        XCTAssertTrue(keys.contains("static func provider(for account: Session.Account, session: Session, owner: StellarOwnerCheck = .biometricGate, "
+                                     + "network: StellarNetwork = LiteGate.network) -> LiteKeyProvider? {"))
         XCTAssertTrue(keys.contains("static func make(method: Session.Method, stellar: String, owner: StellarOwnerCheck = .biometricGate,"))
         XCTAssertTrue(try source("PrivyStellar.swift").contains("recheck: Bool, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider {"))
         XCTAssertEqual(keys.components(separatedBy: "owner: StellarOwnerCheck =").count - 1, 2, "no other default owner check")
