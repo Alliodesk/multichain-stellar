@@ -229,3 +229,17 @@ Deno.test("an edit of an XLM sell checks the XLM it would sell, counting the ord
   const plan = await editLimitOrder(ME, "4242", most, fraction);
   assertEquals([plan.steps.map((s) => s.stepKind), plan.steps[0].maxFee], [["limit_order"], fee.toString()]);
 });
+
+Deno.test("an order of an asset the network doesn't list is refused before any trustline is built", async () => {
+  seed(100n * ONE);
+  assertEquals(
+    await refusal(placeLimitOrder(ME, { side: "sell", sell: "XLM", buy: "BUSDC", amount: 10n * ONE, price: fraction })),
+    [400, "unsupported_asset"],
+  );
+  assertEquals(stored, null, "no plan, so no Enable step");
+  seed(100n * ONE, [[BUSDC, 50n * ONE]]);
+  assertEquals(
+    await refusal(placeLimitOrder(ME, { side: "sell", sell: "BUSDC", buy: "XLM", amount: 10n * ONE, price: fraction })),
+    [400, "unsupported_asset"],
+  );
+});

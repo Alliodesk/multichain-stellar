@@ -129,10 +129,11 @@ export function priceArg(v: unknown): Fraction {
 }
 
 /** A listed classic asset, the only kind a limit order may trade (the Stellar DEX holds classic assets only, and the
- *  verifiers bind both sides to the listed ones). */
+ *  verifiers bind both sides to the listed ones): one the registry holds and lists, never one it holds unlisted (testnet's
+ *  Blend USDC), so no plan enables an asset its order would then be refused for. */
 async function listedClassic(id: string): Promise<ResolvedAsset & { classic: string }> {
   const asset = await resolveAsset(id);
-  if (!asset.classic || !assetById(env.network, asset.id)) {
+  if (!asset.classic || !assetById(env.network, asset.id) || !listedClassicSpecs(env.network).has(asset.classic)) {
     throw bad("unsupported_asset", `${asset.code ?? id} can't be traded with a limit order. Pick a listed Stellar asset.`);
   }
   return asset as ResolvedAsset & { classic: string };
