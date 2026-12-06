@@ -974,3 +974,12 @@ Deno.test("LITE_PRIVY_WALLETS: on by default on testnet, off on mainnet; anythin
     console.warn = warn;
   }
 });
+
+Deno.test("SOROSWAP_RPS: the Soroswap plan's calls a second, 1 (the Free plan) when unset; anything but a whole number refuses to start", () => {
+  withEnv({ SOROSWAP_RPS: undefined }, () => assertEquals(env.soroswapRps, 1));
+  withEnv({ SOROSWAP_RPS: "10" }, () => assertEquals(env.soroswapRps, 10));
+  withEnv({ SOROSWAP_RPS: "0" }, () => assertEquals(env.soroswapRps, 0));
+  for (const value of ["1.5", "-1", "ten", "10/s"]) {
+    withEnv({ SOROSWAP_RPS: value, LITE_DB_URL: HOSTED_DB }, () => assertThrows(() => checkEnv(), Error, "SOROSWAP_RPS must be a whole number", value));
+  }
+});

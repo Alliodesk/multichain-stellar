@@ -65,3 +65,54 @@ Deno.test("a build sends the quote back for the user's own account and returns o
   await assertRejects(() => soroswapBuild(q, user, KEY), SoroswapError, "unreadable");
   replaceSoroswapFetch(null);
 });
+
+Deno.test("Pacer: calls to the API keep to its plan's rate, a second's worth at once; a call more than its wait away is refused", async () => {
+  const { Pacer } = await import("../../supabase/functions/_shared/soroswap.ts");
+  let now = 0;
+  const waits: number[] = [];
+  const clock = { now: () => now, sleep: (ms: number) => (waits.push(ms), Promise.resolve()) };
+  // The Free plan, 1 a second: the first at once, the next a second later, a third that would wait 2 s refused.
+  const free = new Pacer(clock);
+  assertEquals([await free.take(1, 1_000), await free.take(1, 1_000), await free.take(1, 1_000)], [true, true, false]);
+  assertEquals(waits, [1_000]);
+  // A second later the slot it waited for is used; the one after is a second away again.
+  now = 1_000;
+  waits.length = 0;
+  assertEquals(await free.take(1, 1_000), true);
+  assertEquals(waits, [1_000]);
+  // Starter, 10 a second: ten at once, the eleventh 100 ms later.
+  now = 50_000;
+  waits.length = 0;
+  const starter = new Pacer(clock);
+  for (let i = 0; i < 10; i++) assertEquals(await starter.take(10, 1_000), true);
+  assertEquals(waits, []);
+  assertEquals(await starter.take(10, 1_000), true);
+  assertEquals(waits, [100]);
+  // 0 a second: the aggregator is never asked.
+  assertEquals(await new Pacer(clock).take(0, 1_000), false);
+});
+
+Deno.test("SOROSWAP_RPS paces the client: at 0 nothing is asked and the call is refused as busy, so Swap uses its own venues", async () => {
+  const seen: { url: string; init: RequestInit }[] = [];
+  answer(200, { amountIn: "10000000", amountOut: "2500000" }, seen);
+  const before = Deno.env.get("SOROSWAP_RPS");
+  Deno.env.set("SOROSWAP_RPS", "0");
+  try {
+    const e = await assertRejects(() => soroswapQuote({ assetIn: XLM, assetOut: USDC, amount: 7n, slippageBps: 100 }, KEY), SoroswapError);
+    assertEquals(e.reason, "busy");
+    assertEquals(seen.length, 0);
+  } finally {
+    before === undefined ? Deno.env.delete("SOROSWAP_RPS") : Deno.env.set("SOROSWAP_RPS", before);
+  }
+  // At the default (the Free plan's 1 a second), a quote and its build back to back both go: the build waits its turn.
+  replaceSoroswapFetch(((url: string | URL | Request, init?: RequestInit) => {
+    seen.push({ url: String(url), init: init ?? {} });
+    const body = String(url).includes("/quote/build") ? { xdr: "AAAAAgAAAADjcmgwoLYMtfUshEz/zU7tZeulwVXomyZBFWJy" } : { amountIn: "10000000", amountOut: "2500000" };
+    return Promise.resolve(Response.json(body));
+  }) as typeof fetch);
+  const t0 = Date.now();
+  const q = await soroswapQuote({ assetIn: XLM, assetOut: USDC, amount: 10_000_000n, slippageBps: 100 }, KEY);
+  await soroswapBuild(q, XLM, KEY);
+  assert(Date.now() - t0 >= 900, "the second call waited for the next second");
+  assertEquals(seen.length, 2);
+});
