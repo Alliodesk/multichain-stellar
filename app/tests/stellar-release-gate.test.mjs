@@ -96,10 +96,11 @@ test("settings: a Debug build, the testnet-qa pins, a local or foreign API URL o
 
 const MAINNET = `https://${letters(20)}.supabase.co/functions/v1/lite`;
 
-test("settings: Mainnet's API passes empty (Mainnet not available yet) or as another hosted function, never Testnet's or a local one", () => {
+test("settings: Mainnet's API passes empty (Mainnet not available yet), never Testnet's, a local one or one without Mainnet's pins", () => {
   assertPassed(gate(["settings"], { ...SETTINGS, LITE_API_URL_MAINNET: "" }), "settings", "Mainnet's API empty");
-  assertPassed(gate(["settings"], { ...SETTINGS, LITE_API_URL_MAINNET: MAINNET }), "settings", "Mainnet's own hosted function");
   const refused = {
+    // The tracked tree has no Mainnet pins yet (with them, "the tree: Mainnet's API needs ..." below).
+    "Mainnet's own hosted function, no Mainnet pins": [{ ...SETTINGS, LITE_API_URL_MAINNET: MAINNET }, /LITE_API_URL_MAINNET is set but the tree has no Mainnet pins/],
     "Testnet's API as Mainnet's": [{ ...SETTINGS, LITE_API_URL_MAINNET: HOSTED }, /LITE_API_URL_MAINNET .* Testnet's API too/],
     "Testnet's with a trailing slash": [{ ...SETTINGS, LITE_API_URL_MAINNET: `${HOSTED}/` }, /Testnet's API too/],
     "the local service": [{ ...SETTINGS, LITE_API_URL_MAINNET: "http://127.0.0.1:8000/lite" }, /LITE_API_URL_MAINNET .* not https/],
@@ -229,9 +230,9 @@ test("usage errors exit 2 and check nothing", () => {
 
 /** The gate's refusals from its project.yml check and/or its pins-file check, with app/ios taken to be `ios` ("-": the
  *  real app/ios, whose tracked project.yml is all check_project reads). */
-function checks(ios, parts) {
+function checks(ios, parts, settings = {}) {
   const snippet = [
-    "import importlib.util, json, sys",
+    "import importlib.util, json, os, sys",
     "from pathlib import Path",
     "spec = importlib.util.spec_from_file_location('stellar_release_gate', sys.argv[1])",
     "gate = importlib.util.module_from_spec(spec)",
@@ -239,9 +240,11 @@ function checks(ios, parts) {
     "if sys.argv[2] != '-': gate.IOS = Path(sys.argv[2])",
     "if 'project' in sys.argv[3:]: gate.check_project()",
     "if 'pins' in sys.argv[3:]: gate.check_no_qa_pins(None)",
+    "if 'settings' in sys.argv[3:]: gate.check_settings(json.loads(os.environ['GATE_SETTINGS']))",
     "print(json.dumps(gate.refusals))",
   ].join("\n");
-  const r = spawnSync("python3", ["-I", "-c", snippet, GATE, ios, ...parts], { cwd: dir, env: { PATH: process.env.PATH }, encoding: "utf8" });
+  const env = { PATH: process.env.PATH, GATE_SETTINGS: JSON.stringify(settings) };
+  const r = spawnSync("python3", ["-I", "-c", snippet, GATE, ios, ...parts], { cwd: dir, env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return JSON.parse(r.stdout.trim().split("\n").at(-1));
 }
@@ -257,6 +260,9 @@ function iosTree(project) {
 const hostedRelease = `"https:/$()/${REF}.supabase.co/functions/v1/lite"`;
 const projectYml = ({ base = '"$(inherited) STELLAR_LITE $(DYOR_EXTRA_CONDITIONS)"', api = hostedRelease, mainnet = '""', pinned = '""', projectRelease = "" } = {}) => `
 name: DyorHQ
+packages:
+  StellarKit:
+    path: Packages/StellarKit
 settings:
   base:
     SWIFT_VERSION: "5.10"
@@ -284,8 +290,8 @@ test("project.yml: the tracked project's Release settings pass, and so does a ma
   assert.deepEqual(checks(iosTree(projectYml()), ["project"]), []);
   assert.deepEqual(checks(iosTree(projectYml({ pinned: '"testnet"' })), ["project"]), []);
   assert.deepEqual(checks(iosTree(projectYml({ mainnet: null })), ["project"]), [], "no Mainnet API set");
-  assert.deepEqual(checks(iosTree(projectYml({ mainnet: `"https:/$()/${letters(20)}.supabase.co/functions/v1/lite"` })), ["project"]), [],
-    "Mainnet's own hosted function");
+  assert.deepEqual(checks(withMainnetPins(iosTree(projectYml({ mainnet: mainnetRelease }))), ["project"]), [],
+    "Mainnet's own hosted function, with Mainnet's pins");
 });
 
 test("project.yml: a local or missing Release API URL, an unset or testnet-qa LitePinned and STELLAR_QA_PINS anywhere are refused", () => {
@@ -314,6 +320,56 @@ test("project.yml: a local or missing Release API URL, an unset or testnet-qa Li
   const got = checks(iosTree(releaseQa), ["project"]);
   assert.equal(got.length, 1, JSON.stringify(got));
   assert.match(got[0], /the Release config setting OTHER_SWIFT_FLAGS names STELLAR_QA_PINS/);
+});
+
+/** A made-up StellarKit's Mainnet pins file in `ios`'s packages (project.yml's Packages/StellarKit), with these lines
+ *  (gen-pinned.ts's shape); `ios`. */
+function withMainnetPins(ios, { aggregator = `"${AGGREGATOR}"`, partner = `"${PARTNER}"` } = {}) {
+  const folder = path.join(ios, "Packages/StellarKit/Sources/StellarCore/Network");
+  mkdirSync(folder, { recursive: true });
+  const lines = [aggregator === null ? null : `        aggregator: ${aggregator},`, partner === null ? null : `        partner: ${partner},`].filter(Boolean);
+  writeFileSync(path.join(folder, "PinnedContracts+Mainnet.swift"),
+    `extension PinnedContracts {\n    public static let mainnet = PinnedContracts(\n        network: .mainnet,\n${lines.join("\n")}\n    )\n}\n`);
+  return ios;
+}
+
+const mainnetRelease = `"https:/$()/${letters(20)}.supabase.co/functions/v1/lite"`;
+/** Public ids from the repository's testnet registry, standing in for the aggregator's contract and the partner. */
+const AGGREGATOR = "CCJUD55AG6W5HAI5LRVNKAE5WDP5XGZBUDS5WNTIVDU7O264UZZE7BRD";
+const PARTNER = "GCLISPGBIWUJWHLGA2A55XYURSDSKH26HQNVBAOFPHXMB3ITONIAWZVS";
+
+test("the tree: Mainnet's API needs Mainnet's pins naming the aggregator (a contract) and the partner (an account)", () => {
+  const set = { ...SETTINGS, LITE_API_URL_MAINNET: MAINNET };
+  const tree = (pins) => {
+    const ios = iosTree(projectYml({ mainnet: mainnetRelease }));
+    return pins === undefined ? ios : withMainnetPins(ios, pins);
+  };
+  const good = tree({});
+  assert.deepEqual(checks(good, ["project"]), []);
+  assert.deepEqual(checks(good, ["settings"], set), []);
+  const flipped = AGGREGATOR.slice(0, -1) + (AGGREGATOR.endsWith("A") ? "B" : "A");
+  const refused = {
+    "no Mainnet pins": [undefined, [/no Mainnet pins \(StellarKit\/Sources\/StellarCore\/Network\/PinnedContracts\+Mainnet\.swift\)/]],
+    "pins naming neither, as generated today": [{ aggregator: null, partner: null }, [/don't name the Soroswap aggregator's contract \(aggregator:\)/, /don't name DyorHQ's partner account \(partner:\)/]],
+    "no partner": [{ partner: null }, [/partner account \(partner:\)/]],
+    "nil for both": [{ aggregator: "nil", partner: "nil" }, [/aggregator:/, /partner:/]],
+    "an account as the aggregator, a contract as the partner": [{ aggregator: `"${PARTNER}"`, partner: `"${AGGREGATOR}"` }, [/aggregator:/, /partner:/]],
+    "an aggregator whose checksum is wrong": [{ aggregator: `"${flipped}"` }, [/aggregator:/]],
+  };
+  for (const [why, [pins, patterns]] of Object.entries(refused)) {
+    const ios = tree(pins);
+    for (const [part, extra, where] of [["project", {}, /project\.yml: the Release LITE_API_URL_MAINNET is set/], ["settings", set, /the build's LITE_API_URL_MAINNET is set/]]) {
+      const got = checks(ios, [part], extra);
+      assert.equal(got.length, patterns.length, `${why} (${part}): ${JSON.stringify(got)}`);
+      patterns.forEach((p, i) => {
+        assert.match(got[i], p, `${why} (${part})`);
+        assert.match(got[i], where, `${why} (${part})`);
+      });
+    }
+  }
+  // Without Mainnet's API, Mainnet's pins aren't looked for.
+  assert.deepEqual(checks(iosTree(projectYml()), ["project"]), []);
+  assert.deepEqual(checks(iosTree(projectYml()), ["settings"], SETTINGS), []);
 });
 
 test("the tree: a testnet-qa pins file is refused; the same file in derived data or a build folder is not the tree's", () => {

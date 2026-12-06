@@ -9,7 +9,8 @@ Four parts, each run where its inputs exist:
     python3 -I scripts/stellar-release-gate.py plist <built Info.plist>     # the archive's build phase, after the plist
 
 tree     project.yml's Release settings: LITE_API_URL is the hosted function (https://<project>.supabase.co/functions/
-         v1/lite), LITE_API_URL_MAINNET empty or another hosted function (never Testnet's), LitePinned
+         v1/lite), LITE_API_URL_MAINNET empty or another hosted function (never Testnet's) whose Mainnet pins name the
+         Soroswap aggregator and DyorHQ's partner account (see Mainnet's pins below), LitePinned
          (DYOR_DEBUG_LITE_PINNED) is empty or "testnet", and no Release setting names
          STELLAR_QA_PINS; no testnet-qa pins file (PinnedContracts+TestnetQA.swift) in the tree; scripts/dev/
          check-strings.py --enforce; StellarKit's and DyorLite's `swift test` (StellarKit's include the shared verifier
@@ -19,8 +20,8 @@ built    Internal/check-lite-strings.py --enforce on the build's .stringsdata (a
          and the passkey domain (webcredentials:accounts.dyorhq.fun).
 settings what only the build knows (scripts/testflight.sh and Xcode Cloud can't see a command-line override): the
          configuration is Release, SWIFT_ACTIVE_COMPILATION_CONDITIONS has no STELLAR_QA_PINS, LITE_API_URL is the hosted
-         function, LITE_API_URL_MAINNET is empty or another hosted function, and DYOR_DEBUG_LITE_PINNED is empty or
-         "testnet".
+         function, LITE_API_URL_MAINNET is empty or another hosted function with Mainnet's pins, and
+         DYOR_DEBUG_LITE_PINNED is empty or "testnet".
 plist    the Info.plist that ships: no App Transport Security exception (NSAllowsLocalNetworking, which the Debug build's
          script adds, or any arbitrary-loads key or exception domain), LITE_API_URL the hosted function,
          LITE_API_URL_MAINNET empty or another hosted function, LITE_MEDIA_BASE
@@ -29,6 +30,11 @@ plist    the Info.plist that ships: no App Transport Security exception (NSAllow
          where the build carries its setting (AppConfig.swift), so an archive made from a checkout whose
          Secrets.xcconfig lacks one would quietly ship without it; the owner decided every TestFlight build offers every
          way in (2026-11-17).
+
+Mainnet's pins: a build that sets LITE_API_URL_MAINNET would offer Mainnet, which the app does only with pins of
+Mainnet that name the Soroswap aggregator (`aggregator:`, a contract) and the account DyorHQ's partner fee is paid to
+(`partner:`, an account): LiteGate.mainnetPins. So the tree must hold StellarKit's PinnedContracts+Mainnet.swift with
+both; a build without them is refused, never shipped with Mainnet quietly off.
 
 app/tests/stellar-release-gate.test.mjs runs the settings and plist parts on made-up inputs, and project.yml's and the
 pins file's checks, with no Xcode and no network (node --test, as CI's release-gate job does).
@@ -39,6 +45,8 @@ fetches it from GitHub only on a machine that has neither (a fresh Xcode Cloud r
 Prints what it checks and why it refuses ("REFUSED: …"), never a secret: it reads project.yml, the String Catalogs,
 test output and the Info.plist's Stellar keys only. Exit 0: passed; 1: refused; 2: it can't run (bad arguments).
 """
+import base64
+import binascii
 import os
 import plistlib
 import re
@@ -57,6 +65,10 @@ ATS_EXCEPTIONS = ("NSAllowsLocalNetworking", "NSAllowsArbitraryLoads", "NSAllows
                   "NSAllowsArbitraryLoadsForMedia", "NSExceptionDomains")
 # AppConfig.swift's reading of a YES/NO key.
 TRUE_VALUES = ("yes", "true", "1")
+# Mainnet's pins (gen-pinned.ts's file for the mainnet deployment), under the Stellar packages folder.
+MAINNET_PINS = "StellarKit/Sources/StellarCore/Network/PinnedContracts+Mainnet.swift"
+# StrKey version bytes (SEP-23): an account (G…) and a contract (C…).
+ACCOUNT_VERSION, CONTRACT_VERSION = 6 << 3, 2 << 3
 # Passkey accounts' rpId (Mera.relyingParty in DyorKit, project.yml's entitlements): without it no passkey works.
 PASSKEY_DOMAIN = "webcredentials:accounts.dyorhq.fun"
 
@@ -132,6 +144,43 @@ def mainnet_api(url, testnet):
     return None
 
 
+def strkey(text, version):
+    """Whether `text` is a StrKey of `version` (SEP-23): base32 of the version byte, a 32-byte key and its CRC16-XModem,
+    little-endian."""
+    try:
+        raw = base64.b32decode(text)
+    except (binascii.Error, ValueError):
+        return False
+    if len(raw) != 35 or raw[0] != version:
+        return False
+    crc = 0
+    for byte in raw[:33]:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return raw[33] == crc & 0xFF and raw[34] == crc >> 8
+
+
+def check_mainnet_pins(packages, where):
+    """A build whose Mainnet API is set (`where` names that setting) has Mainnet's pins with the aggregator and the
+    partner (the module docstring's Mainnet's pins)."""
+    path = packages / MAINNET_PINS if packages else None
+    if not path or not path.is_file():
+        refuse(f"{where} is set but the tree has no Mainnet pins ({MAINNET_PINS}): the app would offer no Mainnet")
+        return
+    text = path.read_text(encoding="utf-8")
+    named = []
+    for field, version, what in (("aggregator", CONTRACT_VERSION, "the Soroswap aggregator's contract"),
+                                 ("partner", ACCOUNT_VERSION, "DyorHQ's partner account")):
+        match = re.search(rf'\b{field}:\s*"([A-Z2-7]{{56}})"', text)
+        if match and strkey(match.group(1), version):
+            named.append(field)
+        else:
+            refuse(f"{where} is set but Mainnet's pins don't name {what} ({field}:): the app would offer no Mainnet")
+    if len(named) == 2:
+        say("Mainnet's pins name the aggregator and the partner")
+
+
 def check_project():
     spec = IOS / "project.yml"
     values = yaml_values(spec)
@@ -149,6 +198,8 @@ def check_project():
     mainnet = expand(release.get("LITE_API_URL_MAINNET", ""))
     if problem := mainnet_api(mainnet, api):
         refuse(f"project.yml: the Release LITE_API_URL_MAINNET {problem}")
+    elif mainnet:
+        check_mainnet_pins(packages_dir(), "project.yml: the Release LITE_API_URL_MAINNET")
     pinned = release.get("DYOR_DEBUG_LITE_PINNED")
     if pinned is None:
         refuse("project.yml: the Release config doesn't set DYOR_DEBUG_LITE_PINNED (LitePinned) empty")
@@ -266,8 +317,11 @@ def check_settings(env):
     api = env.get("LITE_API_URL", "")
     if problem := hosted_api(api):
         refuse(f"the build's LITE_API_URL {problem}")
-    if problem := mainnet_api(env.get("LITE_API_URL_MAINNET", ""), api):
+    mainnet = env.get("LITE_API_URL_MAINNET", "")
+    if problem := mainnet_api(mainnet, api):
         refuse(f"the build's LITE_API_URL_MAINNET {problem}")
+    elif mainnet:
+        check_mainnet_pins(packages_dir(), "the build's LITE_API_URL_MAINNET")
     pinned = env.get("DYOR_DEBUG_LITE_PINNED", "")
     if pinned not in PINNED_OK:
         refuse(f"the build's LitePinned (DYOR_DEBUG_LITE_PINNED) is {pinned!r}, not empty or 'testnet'")

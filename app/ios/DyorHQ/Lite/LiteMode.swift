@@ -11,8 +11,9 @@ import SwiftUI
 /// kept by `LiteNetworkChoice`). Nothing gates the app: every account uses it.
 ///
 /// A network is available only when this build has both its pins and its API: Testnet always; Mainnet once its pins are
-/// generated (PinnedContracts+Mainnet.swift, compiled with STELLAR_MAINNET_PINS) and LITE_API_URL_MAINNET is set. Until
-/// then the pill shows Mainnet as not available yet, and the app stays on Testnet.
+/// generated (PinnedContracts+Mainnet.swift, compiled with STELLAR_MAINNET_PINS) naming the Soroswap aggregator and
+/// DyorHQ's partner account, and LITE_API_URL_MAINNET is set. Until then the pill shows Mainnet as not available yet,
+/// and the app stays on Testnet.
 enum LiteGate {
     /// The network the app is on now: the one picked, when this build can run on it (`LiteNetworkChoice.current`).
     static var network: StellarNetwork { LiteNetworkChoice.current }
@@ -41,16 +42,24 @@ enum LiteGate {
     /// Setup stops at its first check ("Update DyorHQ to use Stellar"), so each network's server is that network's.
     static var pinned: PinnedContracts { pins(for: network) ?? testnetPins }
 
-    /// `network`'s pins in this build; nil for a network it has none for (Mainnet until they are generated).
+    /// `network`'s pins in this build; nil for a network it has none for (Mainnet until they are generated, and while
+    /// they don't name the aggregator and the partner: `mainnetPins`).
     static func pins(for network: StellarNetwork) -> PinnedContracts? {
         if network == .mainnet {
             #if STELLAR_MAINNET_PINS
-            return PinnedContracts.mainnet
+            return mainnetPins(PinnedContracts.mainnet)
             #else
             return nil
             #endif
         }
         return testnetPins
+    }
+
+    /// Mainnet's pins as this build may run on them: pins of Mainnet that name the Soroswap aggregator and DyorHQ's
+    /// partner account (`PinnedContracts.namesSwapPartner`); nil for any other, so Mainnet isn't available.
+    static func mainnetPins(_ pins: PinnedContracts?) -> PinnedContracts? {
+        guard let pins, pins.network == .mainnet, pins.namesSwapPartner else { return nil }
+        return pins
     }
 
     /// Testnet's pins: Stellar's testnet deployment. A Debug build may pin testnet-qa instead (`LitePinned`, from
@@ -78,7 +87,8 @@ enum LiteGate {
         }
     }
 
-    /// Whether this build can run on `network`: it has the network's pins and its API.
+    /// Whether this build can run on `network`: it has the network's pins (Mainnet's naming the aggregator and the
+    /// partner) and its API.
     static func isAvailable(_ network: StellarNetwork) -> Bool { pins(for: network) != nil && apiURL(for: network) != nil }
 
     /// The networks this build can run on, in the pill's order.
