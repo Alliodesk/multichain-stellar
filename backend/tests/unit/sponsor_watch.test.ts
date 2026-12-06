@@ -191,9 +191,31 @@ Deno.test("a change to the hot account's signers or thresholds is alerted", asyn
   // The next run compares with what this one read: no change, no alert.
   lastResult = JSON.parse(JSON.stringify(w));
   assertEquals(((await run({})).out as Watch).alerts, []);
-  // A hot account address that changed in the settings isn't a change of keys.
-  lastResult = { ...JSON.parse(JSON.stringify(w)), hot: { address: OTHER, keys: null, xlm: null } };
-  assertEquals(((await run({})).out as Watch).alerts, []);
+  // A hot account address that changed in the settings isn't a change of keys: the new account has no baseline, so it
+  // is checked as on a first run, and its signer besides its own key (OTHER:2) is flagged.
+  lastResult = { ...JSON.parse(JSON.stringify(w)), hot: { address: OTHER, keys: null, xlm: null }, baseline: { address: OTHER, keys: null } };
+  const moved = (await run({})).out as Watch;
+  assertEquals(kinds(moved), ["keys"]);
+  assert(moved.alerts[0].text.includes(`has signers besides its own key: ${OTHER}:2`), moved.alerts[0].text);
+  assert(!moved.alerts[0].text.includes("changed: was"), "never compared with the other account's keys");
+});
+
+Deno.test("a new hot account is checked as on a first run: its own key alone is quiet, any other signer is flagged and sent", async () => {
+  // The last run watched another account (OTHER); the settings now name the sponsor's.
+  reset();
+  const other = { address: OTHER, keys: { thresholds: [0, 0, 0], signers: [`${OTHER}:1`] }, xlm: "500.0000000", available: "499" };
+  lastResult = { hot: other, baseline: { address: OTHER, keys: other.keys }, alerts: [] };
+  const quiet = (await run({})).out as Watch;
+  assertEquals(quiet.alerts, []);
+  assertEquals(quiet.baseline, { address: SPONSOR.publicKey(), keys: { thresholds: [0, 0, 0], signers: [`${SPONSOR.publicKey()}:1`] } });
+  // The same switch to a hot account that another key can also sign for.
+  reset();
+  lastResult = { hot: other, baseline: { address: OTHER, keys: other.keys }, alerts: [] };
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), signers: [...hotKeys().signers, { key: OTHER, weight: 1 }] };
+  const flagged = (await run({})).out as Watch;
+  assertEquals(kinds(flagged), ["keys"]);
+  assert(flagged.alerts[0].text.includes(`${SPONSOR.publicKey()} has signers besides its own key: ${OTHER}:1`), flagged.alerts[0].text);
+  assertEquals([flagged.sent, posted.length], [1, 1]);
 });
 
 Deno.test("a hot account the network doesn't know is alerted; one Horizon can't read fails the run", async () => {
