@@ -10,7 +10,8 @@
 // There is no sponsor vault: the owner tops the hot account up by hand, so the float alert is the cue to do it.
 // Every alert is logged too. An alert that still holds is sent again only once it has cleared and come back, so a low
 // float is one message, not one every 10 minutes. The run's result (lite.job_runs) keeps the accounts' signers and
-// thresholds and the alerts it raised, which is what the next run compares with. Nothing sent or logged holds a secret:
+// thresholds and the alerts it raised, which is what the next run compares with, and any change of keys the webhook
+// didn't take, which the next run sends again. Nothing sent or logged holds a secret:
 // accounts by address, amounts in XLM, the webhook never quoted.
 import { sql, tableExists } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
@@ -51,9 +52,11 @@ export interface Baseline {
 
 export interface SponsorWatch {
   hot: AccountRead;
-  /** What the next run compares the keys with: this run's read, or, while a change the webhook didn't take is still
-   *  to be sent, the baseline from before it. */
+  /** What the next run compares the keys with: this run's read. */
   baseline: Baseline | null;
+  /** Changes of keys the webhook didn't take: carried into the next run and sent again until it takes them, so a
+   *  change made and undone again while the webhook was down is still reported. */
+  pendingKeys?: Alert[];
   /** Today's fees and reserves, in XLM, and the ceiling. */
   spent: string;
   ceiling: string;
@@ -193,17 +196,27 @@ export async function sponsorWatch(): Promise<SponsorWatch | { skipped: string }
   const ceiling = env.sponsorDailyCeiling;
   const refusedLastHour = Number(today?.refused ?? 0);
   const alerts = alertsFor({ hot, spent, ceiling, refusedLastHour }, last, { minXlm: env.sponsorMinXlm, refusalAlert: env.sponsorRefusalAlert });
+  const held = Array.isArray(last?.pendingKeys) ? last.pendingKeys : [];
+  alerts.push(...held.filter((p) => !alerts.some((alert) => alert.key === p.key)));
   for (const a of alerts) console.warn(`sponsor_watch: ${a.text}`);
   const before = new Set((last?.alerts ?? []).map((a) => a.key));
   const fresh = alerts.filter((a) => !before.has(a.key));
   const webhook = env.alertWebhook;
   const delivered = fresh.length > 0 && webhook ? await send(webhook, fresh) : false;
-  // A new alert the webhook didn't take isn't recorded as raised, so the next run sends it again. For a change of keys
-  // that also means keeping the baseline from before it: the next run compares with that, not with this run's read,
-  // and so still sees the change.
+  // A new alert the webhook didn't take isn't recorded as raised, so the next run sends it again if it still holds. A
+  // change of keys is held as it is (pendingKeys) and sent until the webhook takes it, while the next run compares the
+  // keys with this run's read: so a change undone again before the webhook answers is reported, as is the undoing.
   const undelivered = Boolean(webhook) && !delivered;
   const raised = undelivered ? alerts.filter((a) => before.has(a.key)) : alerts;
-  const keysHeld = undelivered && fresh.some((a) => a.key.startsWith("keys:"));
-  const baseline = keysHeld ? baselineOf(last) : { address: hot.address, keys: hot.keys };
-  return { hot, baseline, spent: fromStroops(spent), ceiling: fromStroops(ceiling), refusedLastHour, alerts: raised, sent: delivered ? fresh.length : 0 };
+  const pendingKeys = undelivered ? fresh.filter((alert) => alert.key.startsWith("keys:")) : [];
+  return {
+    hot,
+    baseline: { address: hot.address, keys: hot.keys },
+    pendingKeys,
+    spent: fromStroops(spent),
+    ceiling: fromStroops(ceiling),
+    refusedLastHour,
+    alerts: raised,
+    sent: delivered ? fresh.length : 0,
+  };
 }
