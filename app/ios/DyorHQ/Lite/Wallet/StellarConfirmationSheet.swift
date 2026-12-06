@@ -168,7 +168,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                     Section { InlineError(message: buildError) }.listRowBackground(Color.clear)
                 }
                 if !run.progress.isEmpty {
-                    Section("Progress") { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }
+                    Section("Progress") { StellarTransactionProgress(steps: run.progress.steps, running: run.isRunning, onView: onView) }
                 }
                 if case .failed(let message) = run.phase {
                     Section { InlineError(message: message) }.listRowBackground(Color.clear)

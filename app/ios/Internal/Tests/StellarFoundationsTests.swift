@@ -230,6 +230,18 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertFalse(source.contains("Task { @MainActor in self.record"), "no task per event")
     }
 
+    func testASignedStepReadsAsSentUntilItsRunEnds() {
+        // Every step passes through "signed" on a normal send: while the run goes on it reads as sent, and only a run that
+        // ended with no answer for it says its outcome is unknown.
+        let signed = StellarStepProgress.signed("Swap", hash: "ab")
+        XCTAssertFalse(signed.outcomeUnknown(running: true), "on its way")
+        XCTAssertTrue(signed.outcomeUnknown(running: false), "the run ended with no answer for it")
+        for other in [StellarStepProgress.preparing("Swap"), .confirming("Swap"), .sent("Swap", hash: "ab"), .confirmed("Swap", hash: "ab")] {
+            XCTAssertFalse(other.outcomeUnknown(running: false), "\(other)")
+            XCTAssertFalse(other.outcomeUnknown(running: true), "\(other)")
+        }
+    }
+
     /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
     private static var removeTrustXDR: String {
         var bytes = [UInt8](Data(base64Encoded: trustXDR) ?? Data())
