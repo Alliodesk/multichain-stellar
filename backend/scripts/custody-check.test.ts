@@ -1,5 +1,6 @@
 // Tests for custody-check.ts against accounts held in memory: a file of placeholders fails, a complete file passes only
 // when every account reads back as its policy says, and nothing is ever signed or sent (the context can only read).
+// Every role is a single key; the 2-of-3 cases are the parked multisig rehearsal, which only testnet's file may use.
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { Buffer } from "node:buffer";
 import { Keypair } from "@stellar/stellar-sdk";
@@ -17,7 +18,7 @@ const SIGNERS = { admin: keys(10), guardian: keys(20), treasury: keys(30) };
 
 const plain = (id: string): AccountInfo => ({ id, sequence: "1", xlm: 100_0000000n, trustlines: [], signers: [{ key: id, weight: 1 }], thresholds: { low: 0, med: 0, high: 0 } });
 
-/** The testnet accounts as they are once the owner has converted all three. */
+/** Parked: the testnet accounts as they would be after a multisig rehearsal converted all three. */
 function converted(): Map<string, AccountInfo> {
   const m = new Map<string, AccountInfo>();
   for (const role of ["admin", "guardian", "treasury"] as const) {
@@ -55,13 +56,38 @@ async function completeFile(mutate?: (f: any) => void): Promise<string> {
   return path;
 }
 
-Deno.test("custody-check: testnet's file is placeholders, so it fails and reads no account", async () => {
-  const r = await run(["--network", "testnet"], new Map());
-  assertEquals(r.code, 1, r.out);
-  assertStringIncludes(r.out, "✗ admin.account is filled in: still a placeholder: waiting for the owner's account details");
+Deno.test("custody-check: testnet's file has its three single-key role accounts and passes when each is a plain single key", async () => {
+  const d = JSON.parse(await Deno.readTextFile(`${repo}backend/supabase/functions/_shared/deployments/testnet-v2.json`));
+  const ids = [d.roles.admin, d.roles.launchpadGuardian, d.roles.treasury] as string[];
+  const accounts = new Map(ids.map((id) => [id, plain(id)]));
+  accounts.get(d.roles.treasury)!.trustlines.push({ asset: USDC_TESTNET, balance: 0n, authorized: true });
+  const r = await run(["--network", "testnet"], accounts);
+  assertEquals(r.code, 0, r.out);
+  assertEquals(r.out.includes("still a placeholder"), false, r.out);
   assertStringIncludes(r.out, "✓ the roles keep the rules between them");
-  assertStringIncludes(r.out, "✗ Not ready");
-  assertEquals(r.reads, []);
+  assertStringIncludes(r.out, "✓ guardian has no other signer");
+  assertStringIncludes(r.out, "Every role is in place.");
+  assertEquals(r.reads.sort(), ids.map((id) => `testnet ${id}`).sort());
+  // One of them with another signer fails.
+  accounts.get(d.roles.admin)!.signers.push({ key: kp(99), weight: 1 });
+  const bad = await run(["--network", "testnet"], accounts);
+  assertEquals(bad.code, 1);
+  assertStringIncludes(bad.out, `✗ admin has no other signer: also signed by ${kp(99)} (weight 1)`);
+});
+
+Deno.test("custody-check: a mainnet file with a multisig role is refused before any account is read", async () => {
+  const path = await Deno.makeTempFile({ suffix: ".json" });
+  try {
+    const f = JSON.parse(await Deno.readTextFile(`${repo}backend/supabase/functions/_shared/deployments/custody-mainnet.json`));
+    f.roles.treasury = { policy: "2-of-3", account: f.roles.treasury.account, signers: keys(30) };
+    await Deno.writeTextFile(path, JSON.stringify(f));
+    const r = await run(["--network", "mainnet", "--file", path], new Map());
+    assertEquals(r.code, 1);
+    assertStringIncludes(r.out, 'treasury.policy must be "single-key": every mainnet role is a single key, and "2-of-3" is parked for later');
+    assertEquals(r.reads, []);
+  } finally {
+    await Deno.remove(path);
+  }
 });
 
 Deno.test("custody-check: mainnet's file has the owner's five accounts, no placeholder left; it reads exactly those five", async () => {
@@ -80,7 +106,7 @@ Deno.test("custody-check: mainnet's file has the owner's five accounts, no place
   assertEquals(m.reads.sort(), owner.map((id) => `mainnet ${id}`).sort());
 });
 
-Deno.test("custody-check: a complete file passes when every account reads back as its policy, and only then", async () => {
+Deno.test("custody-check (parked multisig rehearsal): a complete file passes when every account reads back as its policy, and only then", async () => {
   const file = await completeFile();
   try {
     const ok = await run(["--network", "testnet", "--file", file], converted());
@@ -109,7 +135,7 @@ Deno.test("custody-check: a complete file passes when every account reads back a
   }
 });
 
-Deno.test("custody-check: a broken rule between roles fails even when every account is right", async () => {
+Deno.test("custody-check (parked multisig rehearsal): a broken rule between roles fails even when every account is right", async () => {
   const file = await completeFile((f) => (f.roles.guardian.signers = [SIGNERS.admin[0], kp(21), kp(22)]));
   try {
     const accounts = converted();

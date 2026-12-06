@@ -1371,8 +1371,7 @@ Deno.test("multisig: the custody rules hold against custody-testnet.json: the gu
     const dir = `${k.root}backend/supabase/functions/_shared/deployments`;
     await Deno.mkdir(dir, { recursive: true });
     const file = JSON.parse(await Deno.readTextFile(`${repo}backend/supabase/functions/_shared/deployments/custody-testnet.json`));
-    file.roles.admin.account = roles.ADMIN_PUBLIC;
-    file.roles.admin.signers = keys;
+    file.roles.admin = { policy: "2-of-3", account: roles.ADMIN_PUBLIC, signers: keys };
     await Deno.writeTextFile(`${dir}/custody-testnet.json`, JSON.stringify(file));
     const r = await owner(k, ["multisig", "guardian", "--signers", [keys[0], Keypair.random().publicKey(), Keypair.random().publicKey()].join(","), "--decode-only"]);
     assertEquals(r.code, 1);
