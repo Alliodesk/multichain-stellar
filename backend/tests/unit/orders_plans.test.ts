@@ -10,7 +10,9 @@ setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
 const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
-const { placeLimitOrder, editLimitOrder, MAX_OPEN_ORDERS } = await import("../../supabase/functions/_shared/orders.ts");
+const { placeLimitOrder, editLimitOrder, cancelLimitOrder, MAX_OPEN_ORDERS } = await import(
+  "../../supabase/functions/_shared/orders.ts"
+);
 const { buildStep, submitStep } = await import("../../supabase/functions/_shared/plans.ts");
 // The Enable step's builder.
 await import("../../supabase/functions/_shared/account.ts");
@@ -131,7 +133,15 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   }
   if (url.host === "soroban-testnet.stellar.org") {
     const body = await req.json();
-    if (body.method === "sendTransaction") ledger.sent += 1;
+    if (body.method === "sendTransaction") {
+      ledger.sent += 1;
+      const hash = (TransactionBuilder.fromXDR(body.params.transaction, PASS) as Transaction).hash().toString("hex");
+      return Response.json({
+        jsonrpc: "2.0",
+        id: body.id,
+        result: { status: "PENDING", hash, latestLedger: 1, latestLedgerCloseTime: "0" },
+      });
+    }
     const result = body.method === "getLedgerEntries"
       ? { entries: (body.params.keys as string[]).flatMap(accountEntry), latestLedger: 1 }
       : body.method === "getFeeStats"
@@ -242,4 +252,62 @@ Deno.test("an order of an asset the network doesn't list is refused before any t
     await refusal(placeLimitOrder(ME, { side: "sell", sell: "BUSDC", buy: "XLM", amount: 10n * ONE, price: fraction })),
     [400, "unsupported_asset"],
   );
+});
+
+Deno.test(`an order is sent only while the account holds fewer than ${MAX_OPEN_ORDERS} open orders`, async () => {
+  const open = (n: number): Offer[] =>
+    Array.from({ length: n }, (_, i) => ({ id: String(1000 + i), selling: USDC, buying: "native", amount: ONE }));
+  // At 19 open orders a new one is placed and built; by the time it is sent another plan's order has gone out.
+  seed(100n * ONE, [[USDC, 100n * ONE]], open(MAX_OPEN_ORDERS - 1));
+  const plan = await placeLimitOrder(ME, {
+    side: "sell",
+    sell: "XLM",
+    buy: "USDC",
+    amount: 10n * ONE,
+    price: fraction,
+  });
+  const step = plan.steps[0];
+  const tx = TransactionBuilder.fromXDR(step.xdr!, PASS) as Transaction;
+  tx.sign(Keypair.fromSecret(USER.secret()));
+  ledger.offers = open(MAX_OPEN_ORDERS);
+  assertEquals(await refusal(submitStep(ME, PLAN_ID, step.id, tx.toEnvelope().toXDR("base64"), "198.51.100.7")), [
+    409,
+    "too_many_orders",
+  ]);
+  assertEquals(ledger.sent, 0, "nothing was sent");
+  assertEquals(
+    (stored as { status: string }[])[0].status,
+    "built",
+    "the step stays built, to send once an order closes",
+  );
+  // An order after an Enable step is counted again as it is built.
+  seed(100n * ONE, [], open(MAX_OPEN_ORDERS - 1));
+  const enabling = await placeLimitOrder(ME, {
+    side: "sell",
+    sell: "XLM",
+    buy: "USDC",
+    amount: 10n * ONE,
+    price: fraction,
+  });
+  assertEquals(enabling.steps.map((s) => s.stepKind), ["trust", "limit_order"]);
+  (stored as { status: string }[])[0].status = "done";
+  ledger.lines.set(USDC, 0n);
+  ledger.offers = open(MAX_OPEN_ORDERS);
+  assertEquals(await refusal(buildStep(ME, PLAN_ID, "s2")), [409, "too_many_orders"]);
+  // At the limit, a cancel and a change of an open order take no new place: each is built and sent.
+  seed(100n * ONE, [[USDC, 100n * ONE]], open(MAX_OPEN_ORDERS));
+  const cancel = () => cancelLimitOrder(ME, "1000");
+  const edit = () => editLimitOrder(ME, "1001", 2n * ONE, fraction);
+  for (const [name, change] of Object.entries({ cancel, edit })) {
+    const made = (await change()).steps[0];
+    const signed = TransactionBuilder.fromXDR(made.xdr!, PASS) as Transaction;
+    signed.sign(Keypair.fromSecret(USER.secret()));
+    const sent = ledger.sent;
+    const res = await submitStep(ME, PLAN_ID, made.id, signed.toEnvelope().toXDR("base64"), "198.51.100.7");
+    assertEquals(
+      [res.status, ledger.sent],
+      ["pending", sent + 1],
+      `the ${name} at ${MAX_OPEN_ORDERS} open orders is sent`,
+    );
+  }
 });

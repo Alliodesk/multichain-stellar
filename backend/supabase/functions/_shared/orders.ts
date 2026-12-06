@@ -15,7 +15,7 @@ import { env } from "./env.ts";
 import { baseReserve, positionOf } from "./fees.ts";
 import { ApiError, bad } from "./http.ts";
 import { assetById, listedClassicSpecs } from "./networks.ts";
-import { createPlan, registerBuilder, type StepSpec } from "./plans.ts";
+import { createPlan, registerBuilder, registerSendCheck, type StepSpec } from "./plans.ts";
 import { classicAsset, classicBalances, fromStroops, horizon, newTx, requireAccount, toStroops } from "./stellar.ts";
 import type { Intent, OrderIntent } from "./verify.ts";
 
@@ -250,9 +250,7 @@ export async function placeLimitOrder(user: string, input: LimitOrderInput, ip: 
   if (need <= 0n || need > MAX_AMOUNT) throw bad("bad_amount", "This order is too small or too large for the network.");
   const [acct, reserve, offers] = await Promise.all([classicBalances(user), baseReserve(), openOffers(user)]);
   if (!acct) throw new ApiError(409, "account_missing", "Set up your account first.");
-  if (offers.length >= MAX_OPEN_ORDERS) {
-    throw new ApiError(409, "too_many_orders", `You have ${offers.length} open orders. Cancel one to place another.`, { max: MAX_OPEN_ORDERS });
-  }
+  assertRoomForOrder(offers.length);
   // The asset bought is enabled first when the account doesn't hold it: its trustline holds a reserve too.
   const enable = buy.classic !== "native" && !acct.balances.some((b) => b.asset === buy.classic);
   const reserves = enable ? 2n * reserve : reserve;
@@ -295,6 +293,16 @@ export async function placeLimitOrder(user: string, input: LimitOrderInput, ip: 
   });
   return await createPlan(user, "limit_order", steps, ip);
 }
+
+/** Refuses a new order while the account holds MAX_OPEN_ORDERS open offers (`open`). */
+function assertRoomForOrder(open: number): void {
+  if (open >= MAX_OPEN_ORDERS) {
+    throw new ApiError(409, "too_many_orders", `You have ${open} open orders. Cancel one to place another.`, { max: MAX_OPEN_ORDERS });
+  }
+}
+
+/** Whether `order` opens a new offer (offer id 0, an amount), which takes a place among the MAX_OPEN_ORDERS. */
+const opensOffer = (order: { offerId: string; amount: string }) => order.offerId === "0" && order.amount !== "0";
 
 /** The account's own open offer `offerId`, or 404. */
 async function ownOffer(user: string, offerId: string): Promise<OpenOffer> {
@@ -377,6 +385,8 @@ registerBuilder("limit_order", async (user, spec) => {
   const op = spec.op === "manageBuyOffer" ? "manageBuyOffer" : "manageSellOffer";
   const amount = String(spec.amount);
   const offerId = String(spec.offerId ?? "0");
+  // Counted again as the order is built (after an Enable step, another plan's order may have gone out meanwhile).
+  if (opensOffer({ offerId, amount })) assertRoomForOrder((await openOffers(user)).length);
   const acct = await requireAccount(user);
   const params = { selling: classicAsset(selling), buying: classicAsset(buying), price: { n: price.n, d: price.d }, offerId };
   const operation = op === "manageSellOffer" ?
@@ -385,4 +395,10 @@ registerBuilder("limit_order", async (user, spec) => {
   const tx = newTx(acct).addOperation(operation).build();
   const intent = orderIntent({ op, selling, buying, amount, price: { n: price.n, d: price.d }, offerId }, sellCode, buyCode);
   return { tx, intent };
+});
+
+// And once more as it is sent: two plans placed at MAX_OPEN_ORDERS - 1 open orders are both built, but only the first
+// one sent finds room. A change or a cancel takes no new place.
+registerSendCheck("limit_order", async (user, intent) => {
+  if (intent.order && opensOffer(intent.order)) assertRoomForOrder((await openOffers(user)).length);
 });

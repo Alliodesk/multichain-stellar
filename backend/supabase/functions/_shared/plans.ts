@@ -104,6 +104,17 @@ export function registerBuilder(kind: string, builder: Builder): void {
   builders.set(kind, builder);
 }
 
+/** A check a built step must pass again just before it is sent, by its intent's kind: what the account held when the
+ *  step was built may have changed since (orders.ts: room for one more open order, once another plan's order is out).
+ *  It throws the refusal; nothing is sent, and the step stays built. */
+export type SendCheck = (user: string, intent: Intent) => Promise<void>;
+
+const sendChecks = new Map<string, SendCheck>();
+
+export function registerSendCheck(kind: string, check: SendCheck): void {
+  sendChecks.set(kind, check);
+}
+
 export function verifyContext(user: string, extra: string[] = []) {
   const allow = contractAllowlist(env.network);
   return {
@@ -655,6 +666,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
     if (!(err instanceof VerifyError)) throw err;
     throw new ApiError(500, "self_check_failed", "We built a transaction that didn't pass our own checks. Nothing was sent.", { reason: err.message });
   }
+  await sendChecks.get(step.intent.kind)?.(user, step.intent);
 
   const reserves = step.sponsoredReserves ? BigInt(step.sponsoredReserves) * (await baseReserve()) : 0n;
   let sponsorship: string | null = null;
