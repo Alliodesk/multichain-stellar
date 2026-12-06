@@ -207,7 +207,7 @@ struct StellarHomeView: View {
                             onShowQR: { showReceive = true },
                             onFriendbot: { try await store.faucet() },
                             onSwap: { sell, buy in router.openStellarSwap(sell: sell, buy: buy) },
-                            onClose: { funding.close(address: store.address) })
+                            onClose: { funding.close(address: store.address, network: store.env.pinned.network) })
     }
 
     // MARK: Hero

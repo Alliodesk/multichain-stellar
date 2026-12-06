@@ -507,10 +507,25 @@ final class StellarHomeTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         let watch = StellarFundingWatch()
-        watch.close(address: stellar, defaults: defaults)
+        watch.close(address: stellar, network: .testnet, defaults: defaults)
         XCTAssertEqual(watch.phase, .done)
-        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar)))
-        XCTAssertTrue(StellarFundingWatch.closedKey(stellar).hasPrefix("lite."), "every Lite default starts with lite. (§3.10 rule 9)")
+        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .testnet)))
+        XCTAssertTrue(StellarFundingWatch.closedKey(stellar, network: .testnet).hasPrefix("lite."), "every Lite default starts with lite. (§3.10 rule 9)")
+    }
+
+    /// The card's ✕ is each network's: closed on Testnet, Mainnet's card still shows, and the reverse. Testnet keeps the
+    /// key earlier builds wrote, every one of them on Testnet.
+    func testClosingTheCardOnOneNetworkLeavesTheOthers() throws {
+        let suite = "stellar-home-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        StellarFundingWatch().close(address: stellar, network: .testnet, defaults: defaults)
+        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .testnet)))
+        XCTAssertFalse(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .mainnet)), "Mainnet's card still shows")
+        XCTAssertEqual(StellarFundingWatch.closedKey(stellar, network: .testnet), "lite.funding.\(stellar)", "the key earlier builds wrote")
+        XCTAssertEqual(StellarFundingWatch.closedKey(stellar, network: .mainnet), "lite.funding.mainnet.\(stellar)")
+        StellarFundingWatch().close(address: stellar, network: .mainnet, defaults: defaults)
+        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .mainnet)))
     }
 
     // MARK: - Source rules

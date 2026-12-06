@@ -43,7 +43,7 @@ final class StellarPublicProfileTests: XCTestCase {
         UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(address))
         addTeardownBlock {
             StellarKeychain.erase(account: address)
-            for key in [LiteSession.activatedKey(address), LiteSession.signedOutKey(address), ProfileStore.savedKey(address)] {
+            for key in [LiteSession.activatedKey(address), LiteSession.signedOutKey(address), ProfileStore.savedKey(address, network: .testnet)] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
@@ -726,10 +726,10 @@ final class StellarPublicProfileTests: XCTestCase {
         let other = try newAddress()
         let saved = try JSONSerialization.data(withJSONObject: ["blocked": [other]])
         UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(address))
-        UserDefaults.standard.set(saved, forKey: ProfileStore.savedKey(address))
+        UserDefaults.standard.set(saved, forKey: ProfileStore.savedKey(address, network: .testnet))
         addTeardownBlock {
             StellarKeychain.erase(account: address)
-            for key in [LiteSession.activatedKey(address), LiteSession.signedOutKey(address), ProfileStore.savedKey(address)] {
+            for key in [LiteSession.activatedKey(address), LiteSession.signedOutKey(address), ProfileStore.savedKey(address, network: .testnet)] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }
@@ -801,17 +801,34 @@ final class StellarPublicProfileTests: XCTestCase {
         let stellar = try newAddress()
         let defaults = UserDefaults.standard
         addTeardownBlock {
-            for key in [ProfileStore.savedKey(stellar), LiteSession.activatedKey(stellar)] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in [ProfileStore.savedKey(stellar, network: .testnet), LiteSession.activatedKey(stellar)] { UserDefaults.standard.removeObject(forKey: key) }
         }
         DyorHQLiteKeys.store(stellar, for: evm)
-        defaults.set(try JSONEncoder().encode(["profile": ["address": stellar, "handle": "joy"]]), forKey: ProfileStore.savedKey(stellar))
+        defaults.set(try JSONEncoder().encode(["profile": ["address": stellar, "handle": "joy"]]), forKey: ProfileStore.savedKey(stellar, network: .testnet))
         defaults.set(true, forKey: LiteSession.activatedKey(stellar))
         XCTAssertEqual(DyorHQLiteKeys.stellarAddress(for: evm), stellar)
 
         DyorHQLiteKeys.forget(evm: evm)
-        XCTAssertNil(defaults.object(forKey: ProfileStore.savedKey(stellar)), "the saved profile and blocks go")
+        XCTAssertNil(defaults.object(forKey: ProfileStore.savedKey(stellar, network: .testnet)), "the saved profile and blocks go")
         XCTAssertNil(defaults.object(forKey: LiteSession.activatedKey(stellar)))
         XCTAssertNil(DyorHQLiteKeys.stellarAddress(for: evm))
+    }
+
+    /// Sign-out and erasing this device also remove what each network kept for the account: its profile and blocks on
+    /// Mainnet, the Add funds card closed, its slippage, and a setup found gone, on Mainnet and on Testnet.
+    func testSignOutForgetsEachNetworksSettingsForTheAccount() throws {
+        let evm = try XCTUnwrap(Address(data: Data((0..<20).map { _ in UInt8.random(in: 0...255) })))
+        let stellar = try newAddress()
+        let defaults = UserDefaults.standard
+        let notes = ["lite.profile.\(stellar)", "lite.profile.mainnet.\(stellar)", "lite.funding.\(stellar)",
+                     "lite.funding.mainnet.\(stellar)", "lite.slippage.\(stellar)", "lite.slippage.mainnet.\(stellar)",
+                     "lite.setUpGone.testnet.\(stellar)", "lite.setUpGone.mainnet.\(stellar)"]
+        addTeardownBlock { for note in notes { UserDefaults.standard.removeObject(forKey: note) } }
+        DyorHQLiteKeys.store(stellar, for: evm)
+        for note in notes { defaults.set(true, forKey: note) }
+
+        DyorHQLiteKeys.forget(evm: evm)
+        for note in notes { XCTAssertNil(defaults.object(forKey: note), note) }
     }
 
     // MARK: - Account deletion
@@ -2004,7 +2021,7 @@ final class StellarPublicProfileTests: XCTestCase {
             LiteKeyBootstrap.forget(evm: address)
             guard let stellar else { return }
             StellarKeychain.erase(account: stellar)
-            for key in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), ProfileStore.savedKey(stellar)] {
+            for key in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), ProfileStore.savedKey(stellar, network: .testnet)] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
         }

@@ -511,7 +511,7 @@ public final class LiteSession {
         // The own profile, the blocks and every profile read go with the store, and what this iPhone saved of them too;
         // an answer still under way changes nothing once they are forgotten (`ProfileStore.forget()`).
         store?.profiles.forget()
-        if let address { defaults.removeObject(forKey: ProfileStore.savedKey(address)) }
+        if let address { defaults.removeObject(forKey: ProfileStore.savedKey(address, network: env.pinned.network)) }
         store = nil
         steps = []
         ledgerStart = .unknown
@@ -525,7 +525,7 @@ public final class LiteSession {
         if let refresh { await api.revoke(refreshToken: refresh) }
         if let address {
             // Once more now that the session's token is gone: nothing that was under way can save the profile again.
-            defaults.removeObject(forKey: ProfileStore.savedKey(address))
+            defaults.removeObject(forKey: ProfileStore.savedKey(address, network: env.pinned.network))
             vault.erase(account: address, network: network)
             onSignOut?(address)
         }

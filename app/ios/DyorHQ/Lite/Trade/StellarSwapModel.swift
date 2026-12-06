@@ -16,6 +16,8 @@ import StellarKit
 protocol StellarSwapSource: AnyObject {
     /// The account's Stellar address (G…).
     var address: String { get }
+    /// The network the account's session is on: the slippage is kept per network.
+    var network: StellarNetwork { get }
     var config: LiteConfig? { get }
     var account: AccountView? { get }
     var holdings: StellarHoldings? { get }
@@ -26,7 +28,9 @@ protocol StellarSwapSource: AnyObject {
     func readActivity(section: String?, kind: String?, period: VolumePeriodKey?) async -> (items: [StellarActivityItem], status: LiteReadStatus)
 }
 
-extension LiteStore: StellarSwapSource {}
+extension LiteStore: StellarSwapSource {
+    var network: StellarNetwork { env.pinned.network }
+}
 
 /// A side of the swap: what the API calls it (a registry id such as "XLM", a coin's contract, or CODE:ISSUER) and how its
 /// row shows it, from the best of what the phone has read about it (Top Tokens, the holdings, the account, the registry).
@@ -292,6 +296,8 @@ final class StellarSwapModel {
     @ObservationIgnored private let network: StellarNetwork
     /// The account the quotes are asked for: part of `quoteKey`, so no quote made for another account stays reviewable.
     private(set) var account: String?
+    /// The network of the account's session (`StellarSwapSource.network`): its slippage is that network's.
+    private(set) var accountNetwork: StellarNetwork?
     /// Rows looked up for sides Top Tokens doesn't list.
     private(set) var found: [String: StellarMarketRow] = [:]
     private(set) var result: SwapQuote?
@@ -347,7 +353,8 @@ final class StellarSwapModel {
         guard self.source !== source else { return }
         self.source = source
         account = source.address
-        slippageBps = Self.storedSlippage(for: source.address, defaults: defaults)
+        accountNetwork = source.network
+        slippageBps = Self.storedSlippage(for: source.address, network: source.network, defaults: defaults)
         result = nil
         resultKey = nil
         error = nil
@@ -358,20 +365,23 @@ final class StellarSwapModel {
 
     // MARK: Slippage
 
-    /// Where the account's slippage is kept: per address, as every Stellar default, under "lite." (§3.10 rule 9).
-    static func slippageKey(_ address: String) -> String { "lite.slippage.\(address)" }
+    /// Where the account's slippage is kept: per address and per network, as every Stellar default, under "lite."
+    /// (§3.10 rule 9). A tolerance tried on Testnet is never Mainnet's (`LiteNetworkDefaults`).
+    nonisolated static func slippageKey(_ address: String, network: StellarNetwork) -> String {
+        LiteNetworkDefaults.name("lite.slippage", address, network: network)
+    }
 
-    /// The slippage kept for `address`; the default when none is, or when the one kept is outside what a swap takes (an
-    /// earlier build saved any custom value, and the quote refuses those).
-    static func storedSlippage(for address: String, defaults: UserDefaults) -> Int {
-        let stored = defaults.integer(forKey: slippageKey(address))
+    /// The slippage kept for `address` on `network`; the default when none is, or when the one kept is outside what a
+    /// swap takes (an earlier build saved any custom value, and the quote refuses those).
+    static func storedSlippage(for address: String, network: StellarNetwork, defaults: UserDefaults) -> Int {
+        let stored = defaults.integer(forKey: slippageKey(address, network: network))
         return slippageRange.contains(stored) ? stored : defaultSlippageBps
     }
 
-    /// Keeps the slippage picked for the account.
+    /// Keeps the slippage picked for the account, on its network.
     func saveSlippage() {
-        guard let account else { return }
-        defaults.set(slippageBps, forKey: Self.slippageKey(account))
+        guard let account, let accountNetwork else { return }
+        defaults.set(slippageBps, forKey: Self.slippageKey(account, network: accountNetwork))
     }
 
     // MARK: The sides
