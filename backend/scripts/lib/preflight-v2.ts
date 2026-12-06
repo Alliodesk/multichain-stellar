@@ -23,6 +23,7 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
+import { isLoopbackHost } from "../../supabase/functions/_shared/env.ts";
 import type { ContractReader } from "./contract-ids.ts";
 import type { V2Roles } from "./v2-profile.ts";
 
@@ -164,13 +165,27 @@ export type RpcLike = Pick<
   "getNetwork" | "getLedgerEntries" | "getLatestLedger" | "simulateTransaction" | "getAccount" | "sendTransaction" | "getTransaction"
 >;
 
+/** Why the scripts may not use `url` as their RPC, or null when they may: https, or plain http only to this machine (a
+ *  local stack). Any other http would send every request, and a provider's key in the URL, in the clear. The value is
+ *  never quoted. */
+function rpcUrlProblem(url: string): string | null {
+  let u: URL | null = null;
+  try {
+    u = new URL(url);
+  } catch {
+    // refused below
+  }
+  if (u?.protocol === "https:" || (u?.protocol === "http:" && isLoopbackHost(u.hostname))) return null;
+  return "STELLAR_RPC_URL must be https (plain http only for an RPC on this machine); nothing was read or sent";
+}
+
 /** `server`, each call made only once the RPC has said it serves `passphrase`'s network (getNetwork, asked once): a
  *  STELLAR_RPC_URL left pointing at another network's RPC would otherwise answer a preflight with that network's
  *  accounts and contracts. The refusal names the RPC by its host only, since a provider's key can sit in its path. */
-function onNetwork(server: RpcLike, passphrase: string, rpcUrl: string): RpcLike {
+function onNetwork(server: RpcLike, passphrase: string, rpcUrl: string, urlProblem: string | null = null): RpcLike {
   let checked: Promise<void> | null = null;
   const check = () =>
-    checked ??= server.getNetwork().then((n) => {
+    checked ??= (urlProblem ? Promise.reject(new Error(urlProblem)) : server.getNetwork()).then((n) => {
       if (n.passphrase !== passphrase) {
         const host = (() => {
           try {
@@ -226,11 +241,13 @@ export function accountInfo(id: string, a: any): AccountInfo {
   };
 }
 
-/** Stellar testnet through its public endpoints (or STELLAR_RPC_URL for RPC, as the functions use it). The RPC must
- *  answer that it serves testnet before anything is read from it or sent (onNetwork). `deps` replaces the RPC and
- *  Horizon clients (tests). */
+/** Stellar testnet through its public endpoints (or STELLAR_RPC_URL for RPC, as the functions use it). The RPC's URL
+ *  must be https, or plain http only on this machine (rpcUrlProblem), and the RPC must answer that it serves testnet,
+ *  before anything is read from it or sent (onNetwork). `deps` replaces the RPC and Horizon clients (tests). */
 export function testnetChain(urls: TestnetUrls, deps: { server?: RpcLike; horizon?: Pick<Horizon.Server, "loadAccount"> } = {}): Chain {
-  const server = onNetwork(deps.server ?? new rpc.Server(urls.rpcUrl, { allowHttp: urls.rpcUrl.startsWith("http://") }), TESTNET_PASSPHRASE, urls.rpcUrl);
+  const urlProblem = rpcUrlProblem(urls.rpcUrl);
+  const client = deps.server ?? (urlProblem ? ({} as RpcLike) : new rpc.Server(urls.rpcUrl, { allowHttp: urls.rpcUrl.startsWith("http://") }));
+  const server = onNetwork(client, TESTNET_PASSPHRASE, urls.rpcUrl, urlProblem);
   const horizon = deps.horizon ?? new Horizon.Server(urls.horizonUrl);
   const instance = async (id: string) => {
     const r = await server.getLedgerEntries(instanceKey(id));
