@@ -6,14 +6,31 @@
 //     backend/scripts/mainnet-env-check.ts
 //   deno run --allow-env --config backend/supabase/functions/deno.json backend/scripts/mainnet-env-check.ts --list
 //
+// --health (with --allow-net) also asks the signing service's public GET /v1/health, which needs no token, and checks
+// that it signs on mainnet as SPONSOR_PUBLIC_KEY: a service started with another key would refuse nothing here but
+// sign as an account the custody file doesn't name.
+//
 // One ✓ or ✗ line per setting, through the functions' own checks (_shared/env.ts), so it fails exactly where they would
-// refuse to start or to sign. Exit 0 only when every needed line passes; the recommended ones are reported only.
+// refuse to start or to sign; the sponsor's and the keeper's addresses are also compared with the reviewed custody
+// file (custody-mainnet.json). Exit 0 only when every needed line passes; the recommended ones are reported only.
 // --list prints every variable by name, what it is and whether it is needed, and checks nothing.
 import { Keypair } from "@stellar/stellar-sdk";
 import { checkEnv, env } from "../supabase/functions/_shared/env.ts";
+import custodyFile from "../supabase/functions/_shared/deployments/custody-mainnet.json" with { type: "json" };
+import { type Custody, type CustodyRole, parseCustody } from "./lib/custody.ts";
+import { isAccountKey } from "./lib/multisig.ts";
 import { type CheckLine, renderCheck } from "./lib/preflight-v2.ts";
+import { HEALTH_PATH } from "../supabase/functions/_shared/sponsor_protocol.ts";
 
-export const USAGE = "usage: mainnet-env-check.ts [--list]\nRead-only: it reads its own environment, prints no value, and never signs or sends.";
+/** The reviewed mainnet custody file (custody-mainnet.json): the sponsor and keeper addresses set here must be its
+ *  sponsor hot and keeper accounts, so no other account signs for those roles. */
+export const MAINNET_CUSTODY: Custody = parseCustody(JSON.stringify(custodyFile), "mainnet");
+
+export const USAGE =
+  "usage: mainnet-env-check.ts [--list | --health]\nRead-only: it reads its own environment (and with --health the signing service's public health check), prints no value, and never signs or sends.";
+
+/** How long the signing service's health check gets. */
+export const HEALTH_TIMEOUT_MS = 5_000;
 
 export type Need = "needed" | "recommended" | "never";
 
@@ -45,9 +62,21 @@ function check(label: string, needed: boolean, fn: () => string): CheckLine {
   }
 }
 
+/** That `address` (an env setting's account, null when it couldn't be read) is the custody file's account for `role`. */
+function custodyMatch(custody: Custody, role: CustodyRole, setting: string, address: string | null): () => string {
+  return () => {
+    const account = custody.slots.find((slot) => slot.role === role)?.account ?? null;
+    if (account === null) throw new Error(`the custody file's ${role}.account is still a placeholder`);
+    if (address === null) throw new Error(`${setting} couldn't be read (its own line says why)`);
+    if (address !== account) throw new Error(`${setting} is ${address}, the custody file's ${role}.account is ${account}`);
+    return address;
+  };
+}
+
 /** The lines for the environment as it is now (Deno.env, read through env.ts). `get` is only for the presence checks;
- *  no line carries a value but an address. */
-export function mainnetEnvLines(get: Env = (n) => Deno.env.get(n)): CheckLine[] {
+ *  no line carries a value but an address. The sponsor and keeper are compared with `custody`, the repository's mainnet
+ *  custody file unless a test passes another. */
+export function mainnetEnvLines(get: Env = (n) => Deno.env.get(n), custody: Custody = MAINNET_CUSTODY): CheckLine[] {
   const set = (name: string) => (get(name) ?? "").trim() !== "";
   const lines: CheckLine[] = [];
   const mainnet = get("LITE_NETWORK")?.trim() === "mainnet";
@@ -73,11 +102,15 @@ export function mainnetEnvLines(get: Env = (n) => Deno.env.get(n)): CheckLine[] 
     sponsor = s.publicKey;
     return `${new URL(s.url).host}, sponsor ${s.publicKey}`;
   }));
+  lines.push(check("SPONSOR_PUBLIC_KEY is the custody file's sponsor hot account", true, custodyMatch(custody, "sponsorHot", "SPONSOR_PUBLIC_KEY", sponsor)));
+  let keeper: string | null = null;
   lines.push(check("KEEPER_SECRET", true, () => {
-    const keeper = Keypair.fromSecret(env.keeperSecret).publicKey();
-    if (keeper === sponsor) throw new Error("the keeper's account is the sponsor's: give the keeper an account of its own");
-    return `keeper ${keeper}`;
+    const key = Keypair.fromSecret(env.keeperSecret).publicKey();
+    if (key === sponsor) throw new Error("the keeper's account is the sponsor's: give the keeper an account of its own");
+    keeper = key;
+    return `keeper ${key}`;
   }));
+  lines.push(check("the keeper is the custody file's keeper account", true, custodyMatch(custody, "keeper", "KEEPER_SECRET's account", keeper)));
   lines.push(check("SOROSWAP_API_KEY", true, () => {
     if (!env.soroswapApiKey) throw new Error("not set: swaps skip the Soroswap aggregator and its partner fee");
     return "set";
@@ -101,8 +134,39 @@ export function mainnetEnvLines(get: Env = (n) => Deno.env.get(n)): CheckLine[] 
   return lines;
 }
 
-export function main(args: string[], out: (line: string) => void = console.log): number {
-  if (args.includes("--help") || args.some((a) => a !== "--list")) {
+/** The signing service's public health check (GET /v1/health, no token) names mainnet and SPONSOR_PUBLIC_KEY. */
+export async function healthLine(fetcher: typeof fetch = fetch): Promise<CheckLine> {
+  const label = "the signing service's health check names mainnet and SPONSOR_PUBLIC_KEY";
+  const fail = (detail: string): CheckLine => ({ ok: false, label, detail, needed: true });
+  let signing;
+  try {
+    signing = env.sponsorSigning;
+  } catch {
+    return fail("the signing service's settings couldn't be read (their own line says why)");
+  }
+  if (signing.kind !== "remote") return fail("SPONSOR_SIGNER_URL is not set");
+  const host = new URL(signing.url).host;
+  try {
+    const res = await fetcher(`${signing.url}${HEALTH_PATH}`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS), redirect: "error" });
+    const body = await res.json().catch(() => null) as { network?: unknown; sponsor?: unknown } | null;
+    if (!res.ok || !body) return fail(`${host} answered ${res.status}`);
+    // Only what is known to be safe is quoted back: a network name DyorHQ uses, an address.
+    if (body.network !== "mainnet") return fail(`${host} doesn't sign on mainnet`);
+    if (body.sponsor !== signing.publicKey) {
+      return fail(`${host} signs as ${isAccountKey(body.sponsor) ? body.sponsor : "an unreadable key"}, SPONSOR_PUBLIC_KEY is ${signing.publicKey}`);
+    }
+    return { ok: true, label, detail: `${host}, sponsor ${signing.publicKey}`, needed: true };
+  } catch {
+    return fail(`${host} didn't answer`);
+  }
+}
+
+export async function main(
+  args: string[],
+  out: (line: string) => void = console.log,
+  opts: { custody?: Custody; fetcher?: typeof fetch } = {},
+): Promise<number> {
+  if (args.includes("--help") || args.some((a) => a !== "--list" && a !== "--health") || args.length > 1) {
     out(USAGE);
     return args.includes("--help") ? 0 : 2;
   }
@@ -110,9 +174,10 @@ export function main(args: string[], out: (line: string) => void = console.log):
     for (const v of MAINNET_FUNCTION_ENV) out(`${v.name} (${v.need}): ${v.what}`);
     return 0;
   }
-  const lines = mainnetEnvLines();
+  const lines = mainnetEnvLines(undefined, opts.custody ?? MAINNET_CUSTODY);
+  if (args.includes("--health") && lines[0].ok) lines.push(await healthLine(opts.fetcher));
   for (const l of lines) out(renderCheck(l));
   return lines.every((l) => l.ok || !l.needed) ? 0 : 1;
 }
 
-if (import.meta.main) Deno.exit(main(Deno.args));
+if (import.meta.main) Deno.exit(await main(Deno.args));
