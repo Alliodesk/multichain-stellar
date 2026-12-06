@@ -15,7 +15,9 @@
 // Soroswap's plans limit calls a second (Free 1, Starter 10, Professional 50), so calls are paced at SOROSWAP_RPS a
 // second (Pacer), beside the per-minute ceiling on quotes (ratelimit.ts `quote`): a call waits for its turn when that
 // is at most PACE_WAIT_MS away, and is refused as busy, without asking the API, when it is further. The pace is kept
-// per isolate: each instance of the function keeps to it on its own.
+// per isolate: each instance of the function keeps to it on its own. Soroswap's limits are token buckets too
+// (GET /rate-limits/tiers: Free burst 5, refill 1/s; Starter 20, 10/s; Professional 100, 50/s), so the Pacer's burst
+// of SOROSWAP_RPS fits inside a bucket of twice that.
 import { env } from "./env.ts";
 
 /** How long a call may take before Swap goes on without it. */
