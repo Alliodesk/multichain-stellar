@@ -225,6 +225,11 @@ public struct PinnedContracts: Equatable, Sendable {
     /// The most a v2 launch's fee may be, in stroops. The verifier refuses terms that state a higher `launch_fee`, so a
     /// server can't make the phone sign a larger fee than the owner set (decision O6, F18).
     public let maxLaunchFeeStroops: Int64
+    /// The Soroswap aggregator's contract (C…) whose swaps carry DyorHQ's partner fee, and the account (G…) that fee is
+    /// paid to: a build offers Mainnet only with pins that name both (`namesSwapPartner`). Nil on testnet and until a
+    /// deployment pins them; nothing else reads them yet.
+    public let aggregator: String?
+    public let partner: String?
 
     public init(
         network: StellarNetwork,
@@ -237,7 +242,9 @@ public struct PinnedContracts: Equatable, Sendable {
         rpcURL: URL = PinnedContracts.testnetRPC,
         runtimeWasmHashes: [String: String] = [:],
         durations: PinnedDurations? = nil,
-        maxLaunchFeeStroops: Int64 = PinnedContracts.standardMaxLaunchFeeStroops
+        maxLaunchFeeStroops: Int64 = PinnedContracts.standardMaxLaunchFeeStroops,
+        aggregator: String? = nil,
+        partner: String? = nil
     ) {
         self.network = network
         self.sponsor = sponsor
@@ -250,6 +257,14 @@ public struct PinnedContracts: Equatable, Sendable {
         self.runtimeWasmHashes = runtimeWasmHashes
         self.durations = durations
         self.maxLaunchFeeStroops = maxLaunchFeeStroops
+        self.aggregator = aggregator
+        self.partner = partner
+    }
+
+    /// Whether these pins name the aggregator as a contract id and the partner as an account: what Mainnet is offered with.
+    public var namesSwapPartner: Bool {
+        guard let aggregator, let partner else { return false }
+        return StrKey.isValid(.contract, aggregator) && StrKey.isValid(.accountID, partner)
     }
 
     /// The Stellar Development Foundation's public testnet RPC.
