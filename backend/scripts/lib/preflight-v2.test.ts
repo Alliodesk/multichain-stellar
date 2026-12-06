@@ -324,3 +324,23 @@ Deno.test("testnetChain checks the RPC is on testnet before it reads or sends an
   assertEquals([await testnet.latestLedger(), await testnet.latestLedger()], [7, 7]);
   assertEquals(calls, ["getNetwork", "getLatestLedger", "getLatestLedger"]);
 });
+
+Deno.test("testnetChain takes an RPC over https, or plain http only on this machine; another is refused before anything is asked", async () => {
+  const calls: string[] = [];
+  const server = {
+    getNetwork() {
+      calls.push("getNetwork");
+      return Promise.resolve({ passphrase: "Test SDF Network ; September 2015", protocolVersion: 23 });
+    },
+    getLatestLedger: () => Promise.resolve({ id: "x", protocolVersion: 23, sequence: 7 }),
+  } as never;
+  for (const rpcUrl of ["https://rpc.invalid", "http://127.0.0.1:8000/rpc", "http://localhost:8000/rpc", "http://[::1]:8000/rpc"]) {
+    assertEquals(await testnetChain({ ...urls, rpcUrl }, { server }).latestLedger(), 7, rpcUrl);
+  }
+  calls.length = 0;
+  for (const rpcUrl of ["http://rpc.provider.invalid/v1/key", "http://localhost.provider.invalid/rpc", "ftp://rpc.invalid/", "not a url"]) {
+    const e = await assertRejects(() => testnetChain({ ...urls, rpcUrl }, { server }).latestLedger(), Error, "STELLAR_RPC_URL must be https (plain http only for an RPC on this machine)", rpcUrl);
+    assert(!e.message.includes("provider") && !e.message.includes("key"), "the URL isn't quoted");
+  }
+  assertEquals(calls, [], "nothing is asked of an RPC reached in the clear");
+});
