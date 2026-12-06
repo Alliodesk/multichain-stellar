@@ -57,6 +57,7 @@ enum StellarOnlyStore {
         DyorHQLiteKeys.store(stellar, for: id, defaults: defaults)
         // Nothing to set up, on Mainnet or Testnet: watching reads at once on either.
         defaults.set(true, forKey: LiteSession.activatedKey(stellar))
+        for network in LiteGate.networks { defaults.removeObject(forKey: LiteSession.setUpGoneKey(stellar, network: network)) }
         let account = Session.Account(address: id, method: .watchOnly, label: nil, stellar: stellar)
         save(account, defaults: defaults)
         return account
@@ -157,12 +158,15 @@ final class StellarSessions {
         }
     }
 
-    /// Whether `account` is set up on this iPhone: its Stellar address is known and its setup finished here, on either
-    /// network. One account feeds Mainnet and Testnet, so a switch of network never shows the setup again: it only
-    /// changes the mode, and an account the new network's ledger doesn't have yet sees Home's Add funds card.
-    static func isSetUp(_ account: Session.Account, defaults: UserDefaults = .standard) -> Bool {
+    /// Whether `account` is set up on this iPhone for `network`: its Stellar address is known and its setup finished
+    /// here, on either network. One account feeds Mainnet and Testnet, so a switch of network never shows the setup
+    /// again: it only changes the mode, and an account the new network's ledger doesn't have yet sees Home's Add funds
+    /// card. The one exception is `network`'s own: a testnet reset found the account gone there
+    /// (`LiteSession.setUpGoneKey`), which sends it back to its setup on Testnet only.
+    static func isSetUp(_ account: Session.Account, network: StellarNetwork = LiteGate.network,
+                        defaults: UserDefaults = .standard) -> Bool {
         guard let stellar = account.stellar else { return false }
-        return defaults.bool(forKey: LiteSession.activatedKey(stellar))
+        return LiteSession.isSetUp(stellar, network: network, defaults: defaults)
     }
 
     /// The session of `account`, the one signed in to `app`, on the network the app is on (`LiteGate.network`): nil for
