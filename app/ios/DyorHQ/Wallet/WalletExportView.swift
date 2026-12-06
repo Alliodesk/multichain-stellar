@@ -191,14 +191,18 @@ struct WalletExportView: View {
     }
 
     private func copyKey(_ key: String) {
-        // Auto-expiring, device-local clipboard: the key doesn't linger for other apps to read, and never syncs to the
-        // user's other devices through Universal Clipboard.
-        UIPasteboard.general.setItems(
-            [[UTType.utf8PlainText.identifier: key]],
-            options: [.expirationDate: Date().addingTimeInterval(90), .localOnly: true]
-        )
+        UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: key]], options: Self.copyOptions(now: Date()))
         copied = true
         Haptics.selection()
+    }
+
+    /// How long a copied key stays on the clipboard.
+    static let copyLifetime: TimeInterval = 60
+
+    /// The clipboard options for a copied key: device-local, so it never syncs to the user's other devices through
+    /// Universal Clipboard, and gone after `copyLifetime`, so it doesn't linger for other apps to read.
+    static func copyOptions(now: Date) -> [UIPasteboard.OptionsKey: Any] {
+        [.expirationDate: now.addingTimeInterval(copyLifetime), .localOnly: true]
     }
 }
 
