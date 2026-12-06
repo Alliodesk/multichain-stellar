@@ -413,6 +413,13 @@ export const TESTNET: NetworkConfig = {
   },
 };
 
+/** `net`'s listed classic assets, by spec ("native" or CODE:ISSUER): what a new or changed limit order may name on either
+ *  side. The server's own list (verify.ts) and the phone's (gen-pinned.ts writes it into PinnedContracts.listedClassic)
+ *  are this one. */
+export function listedClassicSpecs(net: NetworkConfig): Set<string> {
+  return new Set(net.assets.filter((a) => a.classic && a.listed !== false).map((a) => a.classic as string));
+}
+
 const MAINNET_USDC = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75";
 
 /** Mainnet is described so the code paths are typed and reviewed; it is not enabled (see docs/ARCHITECTURE.md §7). */

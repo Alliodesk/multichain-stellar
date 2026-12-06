@@ -206,6 +206,10 @@ public struct PinnedContracts: Equatable, Sendable {
     /// network config at build time, never from the server's answer. The setup may enable it and nothing else. It has
     /// no default, so pins made without it don't build; empty (tests' pins) lets a setup enable nothing.
     public let setupAsset: String
+    /// The classic assets a limit order may trade, as "native" or CODE:ISSUER: the network's listed assets, from the
+    /// network config at build time (verify.ts `listedClassicSpecs`, which the server checks with), never from the server's
+    /// answer. Empty (tests' pins) lists nothing, so no order of any asset passes.
+    public let listedClassic: [String]
     /// The fee caps every transaction is checked against before it is signed. It has no default: pins built without
     /// naming a policy don't build, so a missing policy can never fall back to one without user fee ceilings
     /// (testnet's), on mainnet or anywhere else.
@@ -228,6 +232,7 @@ public struct PinnedContracts: Equatable, Sendable {
         launchTokenWasmHash: String,
         roles: [String: [String]],
         setupAsset: String,
+        listedClassic: [String] = [],
         feePolicy: FeePolicy,
         rpcURL: URL = PinnedContracts.testnetRPC,
         runtimeWasmHashes: [String: String] = [:],
@@ -239,6 +244,7 @@ public struct PinnedContracts: Equatable, Sendable {
         self.launchTokenWasmHash = launchTokenWasmHash
         self.roles = roles
         self.setupAsset = setupAsset
+        self.listedClassic = listedClassic
         self.feePolicy = feePolicy
         self.rpcURL = rpcURL
         self.runtimeWasmHashes = runtimeWasmHashes

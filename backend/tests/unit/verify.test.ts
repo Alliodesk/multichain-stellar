@@ -56,6 +56,8 @@ interface Vector {
   enables?: string[] | null;
   /** The classic assets a limit order may trade, by spec; absent where no order is judged. */
   listedClassic?: string[];
+  /** The pins' listed classic assets, for an order the caller passes no list for (the verifier then takes the pins'). */
+  pinnedListed?: string[];
   expect: { ok: boolean; reason?: string; outflow?: Record<string, string>; step?: { ok: boolean; payer?: string; reason?: string } };
 }
 
@@ -88,7 +90,7 @@ function judge(v: Vector, change: Partial<VerifyContext> = {}) {
     disperse: v.disperse,
     enables: v.enables ? new Set(v.enables) : null,
     launchTokens: new Set(v.launchTokens),
-    ...(v.listedClassic ? { listedClassic: new Set(v.listedClassic) } : {}),
+    ...(v.listedClassic ?? v.pinnedListed ? { listedClassic: new Set(v.listedClassic ?? v.pinnedListed) } : {}),
     ...change,
   };
   let verdict: Vector["expect"];

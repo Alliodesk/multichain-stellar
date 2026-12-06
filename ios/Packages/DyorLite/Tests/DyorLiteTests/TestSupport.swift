@@ -84,6 +84,42 @@ enum TestEnvelope {
         return Data(w.bytes).base64EncodedString()
     }
 
+    /// From `source`, sequence 41, one ManageSellOffer (`buy`: ManageBuyOffer) of `selling` for `buying` ("native" or
+    /// CODE:ISSUER with a four-letter code), expiring in five minutes.
+    static func offer(from source: String, selling: String, buying: String, amount: Int64, price: (n: Int32, d: Int32), offerID: Int64 = 0,
+                      buy: Bool = false, fee: UInt32 = 100) -> String {
+        var w = XDRWriter()
+        w.uint32(2) // ENVELOPE_TYPE_TX
+        account(&w, source)
+        w.uint32(fee)
+        w.int64(41)
+        w.uint32(1) // PRECOND_TIME
+        w.uint64(0)
+        w.uint64(UInt64(Date().timeIntervalSince1970 + 300))
+        w.uint32(0) // MEMO_NONE
+        w.uint32(1) // one operation
+        w.uint32(0) // no operation source
+        w.uint32(buy ? 12 : 3) // MANAGE_BUY_OFFER / MANAGE_SELL_OFFER
+        asset(&w, selling)
+        asset(&w, buying)
+        w.int64(amount)
+        w.uint32(UInt32(bitPattern: price.n))
+        w.uint32(UInt32(bitPattern: price.d))
+        w.int64(offerID)
+        w.uint32(0) // ext
+        w.uint32(0) // signatures
+        return Data(w.bytes).base64EncodedString()
+    }
+
+    private static func asset(_ w: inout XDRWriter, _ spec: String) {
+        guard spec != "native" else { return w.uint32(0) } // ASSET_TYPE_NATIVE
+        let parts = spec.split(separator: ":")
+        precondition(parts.count == 2 && parts[0].utf8.count == 4, "a four-letter code")
+        w.uint32(1) // ASSET_TYPE_CREDIT_ALPHANUM4
+        w.raw(Array(parts[0].utf8))
+        account(&w, String(parts[1]))
+    }
+
     private static func account(_ w: inout XDRWriter, _ address: String) {
         w.uint32(0) // KEY_TYPE_ED25519 (a MuxedAccount's first arm)
         w.raw(try! StrKey.decode(.accountID, address))
@@ -298,6 +334,8 @@ final class FakeLite: @unchecked Sendable {
         var privyWallets = true
         /// Whether the registry holds Blend's test USDC, unlisted under Circle's code, as testnet's does.
         var blendTestUSDC = false
+        /// A plan to answer the limit-order routes with (else one unbuilt order step, after an Enable step for a new one).
+        var orderPlan: String?
     }
 
     func update(_ change: (inout State) -> Void) { lock.withLock { change(&state) } }
@@ -420,6 +458,10 @@ final class FakeLite: @unchecked Sendable {
             update { $0.claimed = true }
             return (200, Self.json(["hash": String(repeating: "f0", count: 32)]))
         case ("POST", "/v1/account/trust"): return (200, Data(Self.plan(id: "trust1", steps: [("s1", "trust", "Enable USDC", 10_000)]).utf8))
+        case ("POST", "/v1/orders/limit"):
+            return (200, Data((s.orderPlan ?? Self.plan(id: "order1", steps: [("s1", "trust", "Enable USDC", 10_000), ("s2", "limit_order", "Limit sell", 10_000)])).utf8))
+        case ("POST", "/v1/orders/edit"), ("POST", "/v1/orders/cancel"):
+            return (200, Data((s.orderPlan ?? Self.plan(id: "order2", steps: [("s1", "limit_order", "Edit order", 10_000)])).utf8))
         case ("POST", "/v1/swap/quote"): return (200, Self.fixture("swap-quote"))
         case ("POST", "/v1/swap/build"): return (200, Data(Self.plan(id: "swap1", steps: [("s1", "trust", "Enable USDC", 10_000), ("s2", "swap_soroswap", "Swap", 400_000)]).utf8))
         case ("POST", "/v1/earn/build"):

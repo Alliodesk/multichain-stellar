@@ -70,8 +70,11 @@ private struct VerifierVector: Decodable {
     let step: Step?
     /// The assets a changeTrust may enable (`TxVerifier.enables`); nil binds nothing.
     let enables: [String]?
-    /// The classic assets a limit order may trade (`TxVerifier.listedClassic`); nil takes the pinned tokens.
+    /// The classic assets a limit order may trade as the caller passes them (`TxVerifier.listedClassic`); nil takes the
+    /// pins' own list.
     let listedClassic: [String]?
+    /// The pins' listed classic assets (`PinnedContracts.listedClassic`, gen-pinned.ts); nil where no order is judged.
+    let pinnedListed: [String]?
     let expect: Expect
     let decoded: Decoded
 
@@ -93,7 +96,8 @@ private struct VerifierVector: Decodable {
         roles["all"] = allowed
         if let disperse { roles["disperse"] = [disperse] }
         guard withV2, let v2 else {
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees)
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "",
+                                   listedClassic: pinnedListed ?? [], feePolicy: fees)
         }
         let c = v2.contracts
         roles["launchpadV2"] = [c.launchpadV2]
@@ -111,8 +115,8 @@ private struct VerifierVector: Decodable {
             )
         )
         return PinnedContracts(
-            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees,
-            runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
+            network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "",
+            listedClassic: pinnedListed ?? [], feePolicy: fees, runtimeWasmHashes: v2.runtimeWasmHashes, durations: durations, maxLaunchFeeStroops: try XCTUnwrap(Int64(v2.maxLaunchFeeStroops))
         )
     }
 

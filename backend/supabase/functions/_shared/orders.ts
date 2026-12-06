@@ -14,7 +14,7 @@ import { resolveAsset, type ResolvedAsset } from "./assets.ts";
 import { env } from "./env.ts";
 import { baseReserve, positionOf } from "./fees.ts";
 import { ApiError, bad } from "./http.ts";
-import { assetById } from "./networks.ts";
+import { assetById, listedClassicSpecs } from "./networks.ts";
 import { createPlan, registerBuilder, type StepSpec } from "./plans.ts";
 import { classicAsset, classicBalances, fromStroops, horizon, newTx, requireAccount, toStroops } from "./stellar.ts";
 import type { Intent, OrderIntent } from "./verify.ts";
@@ -141,7 +141,7 @@ async function listedClassic(id: string): Promise<ResolvedAsset & { classic: str
 /** The listed classic assets, by spec ("native" or CODE:ISSUER): what a limit order may name on either side. Both
  *  verifiers take this list from the pins (OrderIntent.listed is never trusted alone). */
 export function listedSpecs(): string[] {
-  return env.network.assets.filter((a) => a.classic && a.listed !== false).map((a) => a.classic as string);
+  return [...listedClassicSpecs(env.network)];
 }
 
 /** A Horizon asset ({asset_type, asset_code, asset_issuer}) as a spec. */

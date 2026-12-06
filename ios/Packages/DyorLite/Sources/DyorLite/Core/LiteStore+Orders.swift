@@ -58,7 +58,10 @@ extension LiteStore {
     /// an order of listed assets: one placed elsewhere can only be cancelled here.
     public func editOrderPlan(_ order: StellarOrders.Order, amount: Int64, price: String) async throws -> PreparedAction {
         let step = tr("Edit order")
-        guard order.listed else { throw PlanRunner.Failure.refused(step: step, reason: "the order trades an asset this app doesn't list") }
+        // Listed by the pins, not only by the server's word (`order.listed`).
+        guard order.listed, isListed(order.selling), isListed(order.buying) else {
+            throw PlanRunner.Failure.refused(step: step, reason: "the order trades an asset this app doesn't list")
+        }
         let typed = try Self.orderPrice(price, step: step)
         guard amount > 0 else { throw PlanRunner.Failure.refused(step: step, reason: "the order's amount isn't positive") }
         try await ensureSession()
@@ -71,14 +74,22 @@ extension LiteStore {
                            section: .spot, reference: "stellar:swap", summary: .order(kind: "limit_edit", title: tr("Order changed"), body: body))
     }
 
-    /// The two sides of a new order as the phone pins them: listed classic assets (`spendAsset(id:)` derives each one's
-    /// contract and finds it among the pinned tokens), never the server's word, and never the same asset twice.
+    /// The two sides of a new order as the phone pins them: classic assets (`spendAsset(id:)`) the pins list
+    /// (`PinnedContracts.listedClassic`), never the server's word, a pasted CODE:ISSUER or a pinned token the network
+    /// doesn't list, and never the same asset twice.
     func orderAssets(sell: String, buy: String, step: String) throws -> (selling: String, buying: String) {
-        guard case let .classic(selling)? = spendAsset(id: sell), case let .classic(buying)? = spendAsset(id: buy) else {
+        guard case let .classic(selling)? = spendAsset(id: sell), case let .classic(buying)? = spendAsset(id: buy),
+              isListed(selling), isListed(buying) else {
             throw PlanRunner.Failure.refused(step: step, reason: "the order trades an asset this app doesn't list")
         }
         guard selling != buying else { throw PlanRunner.Failure.refused(step: step, reason: "the order sells and buys the same asset") }
         return (selling, buying)
+    }
+
+    /// Whether a limit order may trade the classic asset `classic` ("native" or CODE:ISSUER): one the pins list, as the
+    /// verifier holds the order's transaction to (`TxVerifier.isListed`).
+    func isListed(_ classic: String) -> Bool {
+        env.pinned.listedClassic.contains(classic)
     }
 
     /// A typed price as a positive decimal: digits with at most one point, as the server reads it (orders.ts priceArg).
