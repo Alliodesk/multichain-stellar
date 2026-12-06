@@ -127,4 +127,25 @@ final class StellarNetworkChoiceTests: XCTestCase {
         XCTAssertTrue(StellarSaved.shared(for: .testnet) === StellarSaved.shared(for: .testnet), "made once")
         XCTAssertFalse(StellarSaved.shared(for: .mainnet) === StellarSaved.shared(for: .testnet), "never the other network's")
     }
+
+    // MARK: - Each network's session
+
+    /// The session made for a network is that network's, whatever network the app is on: it signs with that network's
+    /// pins and API. In a build that can't run on Mainnet, no Mainnet session is made at all.
+    func testASessionIsMadeWithTheNetworkItIsAskedFor() throws {
+        #if STELLAR_MAINNET_PINS
+        throw XCTSkip("this build has Mainnet's pins")
+        #else
+        let app = Session(config: .current, backend: SocialSession(config: .current))
+        let sessions = StellarSessions()
+        defer { sessions.drop() }
+        let account = Session.Account(address: StellarOnlyStore.internalID(for: Self.address), method: .watchOnly, label: nil,
+                                      stellar: Self.address)
+        let settings = AppSettings(defaults: defaults())
+        XCTAssertNil(sessions.session(for: account, app: app, settings: settings, network: .mainnet), "no Mainnet in this build")
+        let testnet = try XCTUnwrap(sessions.session(for: account, app: app, settings: settings, network: .testnet))
+        XCTAssertEqual(testnet.env.pinned.network, .testnet)
+        XCTAssertEqual(testnet.env.apiURL, LiteGate.apiURL(for: .testnet))
+        #endif
+    }
 }
