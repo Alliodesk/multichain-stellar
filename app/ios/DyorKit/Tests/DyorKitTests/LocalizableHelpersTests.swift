@@ -136,6 +136,7 @@ final class LocalizableHelpersTests: XCTestCase {
             "Portfolio/AssetsModel.swift tokenRow note", // the run-time overload: a curve route's note from DyorKit
             "Profile/AccountDeletion.swift DeletionNoticeView message", // the deletion's notice, worded by the Session
             "Lite/Wallet/StellarConfirmationSheet.swift HoldToConfirmButton title", // the review's action, already translated (tr)
+            "Lite/Design/StellarTransactionProgress.swift sentRow title", // the step's title, from Activity (`PreparedAction.title(of:)`)
         ]
         let textName = #"(title|label|subtitle|detail|caption|message|text|placeholder|note|header|side)"#
         let helper = try NSRegularExpression(pattern: #"func (\w+)(<[^>]*>)?\((.*)\) -> some View"#)

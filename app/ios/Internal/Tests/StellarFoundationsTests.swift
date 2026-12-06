@@ -230,6 +230,41 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertFalse(source.contains("Task { @MainActor in self.record"), "no task per event")
     }
 
+    func testASignedStepReadsAsSentUntilItsRunEnds() {
+        // Every step passes through "signed" on a normal send: while the run goes on it reads as sent, and only a run that
+        // ended with no answer for it says its outcome is unknown.
+        let signed = StellarStepProgress.signed("Swap", hash: "ab")
+        XCTAssertFalse(signed.outcomeUnknown(running: true), "on its way")
+        XCTAssertTrue(signed.outcomeUnknown(running: false), "the run ended with no answer for it")
+        for other in [StellarStepProgress.preparing("Swap"), .confirming("Swap"), .sent("Swap", hash: "ab"), .confirmed("Swap", hash: "ab")] {
+            XCTAssertFalse(other.outcomeUnknown(running: false), "\(other)")
+            XCTAssertFalse(other.outcomeUnknown(running: true), "\(other)")
+        }
+    }
+
+    func testTheProgressShowsASignedStepAsSentWhileItsRunGoesOn() throws {
+        // The row the progress shows: "Swap sent" while the run goes on, "Swap: sent, outcome unknown" once it ended.
+        let signed = StellarStepProgress.signed("Swap", hash: "ab")
+        XCTAssertEqual(StellarTransactionProgress.row(signed, running: true), .sent("Swap", hash: "ab"), "on its way: sent")
+        XCTAssertEqual(StellarTransactionProgress.row(signed, running: false), signed, "no answer came: outcome unknown")
+        for other in [StellarStepProgress.preparing("Swap"), .confirming("Swap"), .sent("Swap", hash: "ab"), .confirmed("Swap", hash: "ab")] {
+            XCTAssertEqual(StellarTransactionProgress.row(other, running: true), other, "\(other)")
+            XCTAssertEqual(StellarTransactionProgress.row(other, running: false), other, "\(other)")
+        }
+
+        // The view shows that row, and the review sheet and Claim All say whether their run is going.
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarFoundationsTests.swift → Tests → Internal → ios
+        let lite = folder.appendingPathComponent("DyorHQ/Lite")
+        let progress = try String(contentsOf: lite.appendingPathComponent("Design/StellarTransactionProgress.swift"), encoding: .utf8)
+        XCTAssertTrue(progress.contains("switch Self.row(step, running: running) {"), "the view switches on the row")
+        XCTAssertTrue(progress.contains("    let running: Bool\n"), "no default: every caller says whether its run is going")
+        for file in ["Wallet/StellarConfirmationSheet.swift", "Launch/StellarLaunchpadProfileView.swift"] {
+            let text = try String(contentsOf: lite.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(text.contains("StellarTransactionProgress(steps: run.progress.steps, running: run.isRunning"), file)
+        }
+    }
+
     /// `trustXDR` with its changeTrust's limit set to 0: the same transaction removing the trustline.
     private static var removeTrustXDR: String {
         var bytes = [UInt8](Data(base64Encoded: trustXDR) ?? Data())

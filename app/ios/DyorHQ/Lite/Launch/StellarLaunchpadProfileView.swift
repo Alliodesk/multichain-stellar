@@ -1497,7 +1497,7 @@ struct StellarClaimAllSheet: View {
                 }
                 ForEach(model.claims) { claim in
                     if let run = runs[claim.id], !run.progress.isEmpty {
-                        Section { StellarTransactionProgress(steps: run.progress.steps) } header: { claim.allLabel }
+                        Section { StellarTransactionProgress(steps: run.progress.steps, running: run.isRunning) } header: { claim.allLabel }
                     }
                 }
                 if let failure = model.failure {

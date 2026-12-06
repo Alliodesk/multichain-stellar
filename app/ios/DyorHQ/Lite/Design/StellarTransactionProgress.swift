@@ -20,6 +20,12 @@ enum StellarStepProgress: Equatable {
     /// Confirmed on the network: "Swap confirmed", with View.
     case confirmed(String, hash: String)
 
+    /// Whether the row says its outcome is unknown: a signed step whose run has ended with no answer for it. While the run
+    /// goes on, a signed step is on its way and reads as sent.
+    func outcomeUnknown(running: Bool) -> Bool {
+        if case .signed = self { !running } else { false }
+    }
+
     /// Whether the step reached the network: from then on its fee may be spent.
     var reachedNetwork: Bool {
         switch self {
@@ -97,13 +103,16 @@ private extension StellarStepProgress {
 /// Progress of a Stellar plan, shown in the review sheet.
 struct StellarTransactionProgress: View {
     let steps: [StellarStepProgress]
+    /// Whether the run is still going: a signed step reads as sent until the run ends, and only then, if no answer came
+    /// for it, as sent with its outcome unknown. No default: every caller says whether its run is going.
+    let running: Bool
     /// When set, a sent or confirmed row's "View" calls this with the transaction's hash instead of opening StellarExpert.
     var onView: ((String) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
-                switch step {
+                switch Self.row(step, running: running) {
                 case .preparing(let title):
                     Label {
                         Text("\(title) · Preparing…", tableName: "StellarReview", comment: "The review's progress row: this step's transaction is being built and checked before it is signed. The value is the step (Swap XLM for USDC)")
@@ -130,13 +139,7 @@ struct StellarTransactionProgress: View {
                         viewLink(hash)
                     }
                 case .sent(let title, let hash):
-                    HStack {
-                        Label("\(title) sent", systemImage: "paperplane").foregroundStyle(.secondary)
-                        Spacer()
-                        // Until it confirms, the explorer is the only way to see whether a sent step landed — which the
-                        // user must check before trying again after an error.
-                        viewLink(hash)
-                    }
+                    sentRow(title, hash: hash)
                 case .confirmed(let title, let hash):
                     HStack {
                         Label("\(title) confirmed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.positive)
@@ -148,6 +151,24 @@ struct StellarTransactionProgress: View {
         }
         .font(.subheadline)
         .symbolRenderingMode(.hierarchical)
+    }
+
+    /// What `step`'s row shows while its run is `running` or once it ended: a signed step on its way reads as sent, and
+    /// stays signed (sent, outcome unknown) only when the run ended with no answer for it. Every other step as it is.
+    static func row(_ step: StellarStepProgress, running: Bool) -> StellarStepProgress {
+        if case .signed(let title, let hash) = step, !step.outcomeUnknown(running: running) { return .sent(title, hash: hash) }
+        return step
+    }
+
+    /// A step on its way to the network or sent to it, not seen confirmed yet: "Swap sent", with View.
+    private func sentRow(_ title: String, hash: String) -> some View {
+        HStack {
+            Label("\(title) sent", systemImage: "paperplane").foregroundStyle(.secondary)
+            Spacer()
+            // Until it confirms, the explorer is the only way to see whether a sent step landed — which the user must
+            // check before trying again after an error.
+            viewLink(hash)
+        }
     }
 
     @ViewBuilder private func viewLink(_ hash: String) -> some View {
