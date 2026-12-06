@@ -30,7 +30,7 @@ export const MAINNET_FUNCTION_ENV: { name: string; need: Need; what: string }[] 
   { name: "KEEPER_SECRET", need: "needed", what: "the keeper's key: its own account, never the sponsor's" },
   { name: "SOROSWAP_API_KEY", need: "needed", what: "the Soroswap aggregator API's key, with DyorHQ's partner fee set on it in Soroswap's console; unset, swaps skip the aggregator" },
   { name: "SPONSOR_SECRET", need: "never", what: "the sponsor's key lives only in its signing service on mainnet" },
-  { name: "STELLAR_RPC_URL", need: "recommended", what: "a provider's RPC for the API (https, key in the path only); unset, the public one" },
+  { name: "STELLAR_RPC_URL", need: "needed", what: "a provider's RPC for the API (https, key in the path only): mainnet has no public one" },
   { name: "LITE_ALERT_WEBHOOK", need: "recommended", what: "where the sponsor watch sends alerts (https); unset, they are only logged" },
   { name: "LITE_SPONSOR_WATCH", need: "recommended", what: "leave unset (on); off stops the sponsor alerts" },
 ];
@@ -82,8 +82,8 @@ export function mainnetEnvLines(get: Env = (n) => Deno.env.get(n)): CheckLine[] 
     if (!env.soroswapApiKey) throw new Error("not set: swaps skip the Soroswap aggregator and its partner fee");
     return "set";
   }));
-  lines.push(check("STELLAR_RPC_URL", false, () => {
-    if (!env.network.rpcUrl || !set("STELLAR_RPC_URL")) throw new Error("not set: the API uses the public RPC");
+  lines.push(check("STELLAR_RPC_URL", true, () => {
+    if (!set("STELLAR_RPC_URL") || !env.network.rpcUrl) throw new Error("not set: mainnet has no public RPC, so every RPC route would fail");
     return "set, https";
   }));
   lines.push(check("LITE_ALERT_WEBHOOK", false, () => {
