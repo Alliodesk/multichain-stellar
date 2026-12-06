@@ -1104,6 +1104,8 @@ Deno.test("a starter swap refused at the send is the starter's own refusal, sayi
       const e = await assertRejects(() => submitStep(user, planId, step.id, tx.toEnvelope().toXDR("base64"), "198.51.100.10"), ApiError);
       // Never the setup's sponsor_limit; and an account with no XLM can't pay the swap's fee itself.
       assertEquals([e.status, e.code, (e.detail as { canPay?: boolean }).canPay], [429, "starter_unavailable", false], at);
+      // What the phone reads, and nothing of the sponsor's own reasons (the network's code for its short balance).
+      assertEquals(e.detail, at === "limit" ? { limit: "ceiling", kind: "starter", canPay: false } : { kind: "starter", canPay: false }, at);
       if (at === "sponsor_short") assertEquals(released.length, 1, "the sponsorship goes back when nothing reached the network");
     } finally {
       Deno.env.delete("LITE_STARTER_SWAP");

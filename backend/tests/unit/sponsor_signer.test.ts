@@ -74,9 +74,21 @@ function useLocal() {
   Deno.env.set("SPONSOR_SECRET", SPONSOR.secret());
 }
 
+/** The refusal when the sponsor can't sign: the client gets sponsor_limit with no detail, and the signer's reason is
+ *  only logged. */
 async function expectCantSign(p: Promise<unknown>, reason: string) {
-  const err = await assertRejects(() => p, ApiError);
-  assertEquals([err.status, err.code, err.detail], [429, "sponsor_limit", { signer: reason }]);
+  const logged: string[] = [];
+  const [warn, error] = [console.warn, console.error];
+  console.warn = console.error = (...args: unknown[]) => void logged.push(args.join(" "));
+  let err: InstanceType<typeof ApiError>;
+  try {
+    err = await assertRejects(() => p, ApiError);
+  } finally {
+    [console.warn, console.error] = [warn, error];
+  }
+  assertEquals([err.status, err.code, err.detail ?? null], [429, "sponsor_limit", null]);
+  assert(!JSON.stringify(err).includes(reason), "the signer's reason stays out of the answer");
+  assert(logged.some((l) => l === `sponsor: not signed (${reason})`), `${reason}: logged ${logged.join(" | ")}`);
 }
 
 const realFetch = globalThis.fetch;

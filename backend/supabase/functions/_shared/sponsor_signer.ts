@@ -36,9 +36,11 @@ export interface Sponsoring {
 }
 
 /** The refusal when the sponsor can't sign: nothing was sent, and to the user it is DyorHQ not paying right now (the
- *  same 429 sponsor_limit a sponsor short of XLM gives; a starter swap's reads as starter_unavailable). */
+ *  same 429 sponsor_limit a sponsor short of XLM gives; a starter swap's reads as starter_unavailable). The reason (the
+ *  signing service's refusal code, unreachable, bad_answer) is logged here and never answered. */
 function cantSign(reason: string): ApiError {
-  return new ApiError(429, "sponsor_limit", "DyorHQ can't pay network fees right now. Nothing was sent. Try again later.", { signer: reason });
+  console.warn(`sponsor: not signed (${reason})`);
+  return new ApiError(429, "sponsor_limit", "DyorHQ can't pay network fees right now. Nothing was sent. Try again later.");
 }
 
 /** Signs `s` as the sponsor and answers what to send: the setup with the sponsor's signature added, or the sponsor's
@@ -69,7 +71,7 @@ function signLocally(s: Sponsoring): Transaction | FeeBumpTransaction {
 }
 
 /** Through the signing service: one signed request (sponsor_protocol.ts), one answer. Any failure to answer, or a
- *  refusal, is cantSign; the service's own reason is logged and carried in the refusal's detail, never the token. */
+ *  refusal, is cantSign; the service's own reason is logged, never answered, and never the token. */
 async function signRemotely(s: Sponsoring, signing: Extract<SponsorSigning, { kind: "remote" }>): Promise<Transaction | FeeBumpTransaction> {
   if (s.kind !== "activate") sponsorFeeBumpTx(s.tx, s.bid, s.maxFee); // fee_too_high before the service is asked
   const request: SignRequest = {

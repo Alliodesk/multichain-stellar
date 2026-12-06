@@ -212,11 +212,12 @@ function feeAboveCeiling(fee: bigint, max: bigint): ApiError {
 
 /** A starter swap refused at the send, in its own words: the sponsor short of XLM for the fee-bump is the starter's
  *  unavailability (starter_unavailable, not the setup's sponsor_limit), and a used or unavailable starter says whether
- *  the account could pay the swap's fee itself (`canPay`), so the copy never tells an account with no XLM to. */
+ *  the account could pay the swap's fee itself (`canPay`), so the copy never tells an account with no XLM to. The
+ *  sponsor's own reasons (the network's code for its balance, the signing service's refusal) stay out of it. */
 async function starterRefusal(user: string, step: PlanStep, err: unknown): Promise<unknown> {
   if (!(err instanceof ApiError)) return err;
   const own = err.code === "sponsor_limit"
-    ? new ApiError(429, "starter_unavailable", "DyorHQ's free first swap isn't available right now. Nothing was sent.", { ...(err.detail as object), kind: "starter" })
+    ? new ApiError(429, "starter_unavailable", "DyorHQ's free first swap isn't available right now. Nothing was sent.", { kind: "starter" })
     : err;
   if (own.code !== "starter_unavailable" && own.code !== "starter_used") return own;
   const position = positionOf(await classicBalances(user), await baseReserve());
