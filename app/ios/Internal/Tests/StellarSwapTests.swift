@@ -837,6 +837,15 @@ final class StellarSwapTests: XCTestCase {
     /// A typed amount reads the keyboard's decimal mark as the decimal point everywhere it is typed: "0,5" is one half on
     /// Limit Order and a launch's first buy, as on Swap, Send and Transfer, never 5. No Stellar screen reads a typed amount
     /// with StellarKit's parser, which keeps only the server's plain "12.5".
+    func testAWatchedAddressIsToldToSignInRatherThanAskedForAPasskey() throws {
+        // A watched address has no passkey: its quote's failure says what it can do, as every review does for it.
+        XCTAssertEqual(StellarSwapModel.describe(LiteSession.Failure.needsPasskey, watching: true), SessionError.readOnly.localizedDescription)
+        XCTAssertEqual(StellarSwapModel.describe(LiteSession.Failure.needsPasskey, watching: false), LiteErrorText.describe(LiteSession.Failure.needsPasskey),
+                       "a passkey account is still asked to sign in with its passkey")
+        XCTAssertEqual(StellarSwapModel.describe(LiteSession.Failure.cancelled, watching: true), LiteErrorText.describe(LiteSession.Failure.cancelled),
+                       "other failures read as before")
+    }
+
     func testATypedAmountReadsADecimalCommaAsTheDecimalPoint() throws {
         XCTAssertEqual(StellarFormat.typedUnits("0,5"), 5_000_000)
         XCTAssertEqual(StellarFormat.typedUnits("0.5"), 5_000_000)

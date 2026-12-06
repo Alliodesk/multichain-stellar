@@ -283,6 +283,9 @@ final class StellarSwapModel {
     var slippageBps = StellarSwapModel.defaultSlippageBps
     /// Top Tokens (`LitePublicReads.markets`): the sides' names, logos, prices and a coin's phase.
     var markets: [StellarMarketRow] = []
+    /// Whether the account on screen is a watched address, which can't sign in: its quotes say so rather than asking for
+    /// a passkey it doesn't have.
+    var watching = false
 
     /// The account's store; set by the view (`attach`).
     @ObservationIgnored private(set) weak var source: (any StellarSwapSource)?
@@ -710,7 +713,7 @@ final class StellarSwapModel {
                 if Task.isCancelled { return }
                 result = nil
                 resultKey = key
-                self.error = Self.describe(error)
+                self.error = Self.describe(error, watching: watching)
             }
             quoting = false
             do { try await sleep(wait) } catch { return }
@@ -750,8 +753,10 @@ final class StellarSwapModel {
 
     /// A failed quote, as a person reads it: the server finding no route at all reads as Monad's Swap words it; anything
     /// else as every Stellar error does (`LiteErrorText`).
-    static func describe(_ error: Error) -> String {
+    static func describe(_ error: Error, watching: Bool = false) -> String {
         if case .server(_, "no_route", _, _)? = error as? LiteAPIError { return noRoute }
+        // A watched address has no passkey to sign in with: say what it can do instead.
+        if watching, error as? LiteSession.Failure == .needsPasskey { return SessionError.readOnly.localizedDescription }
         return LiteErrorText.describe(error)
     }
 
