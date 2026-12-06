@@ -30,7 +30,7 @@ import {
 } from "@stellar/stellar-sdk";
 import postgres from "postgres";
 import { DURATION_SETS_V2, parseDeploymentV2 } from "../../supabase/functions/_shared/deployments/index.ts";
-import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, NetworkConfig, STEP_KIND_CLASSES, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
+import { CALL_CLASSES, contractAllowlist, FEE_CLASSES, listedClassicSpecs, NetworkConfig, STEP_KIND_CLASSES, TESTNET, V2_ONLY_ROLES, withDeployment, withDeploymentV2 } from "../../supabase/functions/_shared/networks.ts";
 import { DEFAULT_ESTIMATES } from "../../supabase/functions/_shared/fees.ts";
 import { FeeCaps, Intent, runtimeWasmHashOf, V2PinSource, v2Pins, verifyFeePayer, verifyTransaction } from "../../supabase/functions/_shared/verify.ts";
 import { SEP53_PREFIX, sha256 } from "../../supabase/functions/_shared/auth.ts";
@@ -86,8 +86,11 @@ interface Vector {
   step?: Step;
   /** The assets (contract ids) a changeTrust may enable, as the phone's form implies them; null binds nothing. */
   enables: string[] | null;
-  /** The classic assets a limit order may trade, by spec ("native" or CODE:ISSUER); absent where no order is judged. */
+  /** The classic assets a limit order may trade, by spec ("native" or CODE:ISSUER), as the caller passes them
+   *  (TxVerifier.listedClassic); absent where the caller passes none and the pins' list decides. */
   listedClassic?: string[];
+  /** The pins' listed classic assets (PinnedContracts.listedClassic), on every limit order's vector. */
+  pinnedListed?: string[];
   expect: {
     ok: boolean;
     reason?: string;
@@ -164,6 +167,9 @@ interface Pins {
   allowed: string[];
   v2: VectorV2 | null;
   disperse: string | null;
+  /** The classic assets a limit order may trade (PinnedContracts.listedClassic, gen-pinned.ts): the network's listed
+   *  ones, by spec. */
+  listed: string[];
 }
 
 /** `net`'s pins as the app has them: contractAllowlist's roles (never testnet-qa's test contracts, finding F4) and v2's
@@ -182,6 +188,7 @@ function pinsOf(net: NetworkConfig): Pins {
       }
       : null,
     disperse: net.contracts.disperse,
+    listed: [...listedClassicSpecs(net)].sort(),
   };
 }
 
@@ -236,7 +243,8 @@ function judge(j: Judged): Vector {
     disperse: j.pins.disperse,
     enables: j.enables ? new Set(j.enables) : null,
     launchTokens: new Set(launchTokens),
-    ...(j.listedClassic ? { listedClassic: new Set(j.listedClassic) } : {}),
+    // The caller's list, else the pins' own: the server's listedClassicSpecs of its network, as the phone pins it.
+    listedClassic: new Set(j.listedClassic ?? j.pins.listed),
   };
   let expect: Vector["expect"];
   try {
@@ -270,6 +278,7 @@ function judge(j: Judged): Vector {
     ...(j.step ? { step: j.step } : {}),
     enables: j.enables ?? null,
     ...(j.listedClassic ? { listedClassic: j.listedClassic } : {}),
+    ...(j.intent.kind === "limit_order" ? { pinnedListed: j.pins.listed } : {}),
     expect,
     decoded: decodedOf(j.tx),
   };
@@ -1353,7 +1362,11 @@ for (const [name, t, intent, extra] of syn) {
   const EURC_SPEC = `EURC:${USDC_ASSET.getIssuer()}`;
   const EURC_ASSET = new Asset("EURC", USDC_ASSET.getIssuer());
   const LISTED = ["native", USDC_SPEC];
-  const assetOf = (spec: string) => spec === "native" ? Asset.native() : spec === USDC_SPEC ? USDC_ASSET : EURC_ASSET;
+  // Blend's test USDC: a token testnet pins, by its contract, that the network doesn't list.
+  const BLEND_USDC = TESTNET.assets.find((a) => a.id === "BUSDC")!.classic!;
+  const BLEND_ASSET = new Asset("USDC", BLEND_USDC.split(":")[1]);
+  const assetOf = (spec: string) =>
+    spec === "native" ? Asset.native() : spec === USDC_SPEC ? USDC_ASSET : spec === BLEND_USDC ? BLEND_ASSET : EURC_ASSET;
   type O = { op: "manageSellOffer" | "manageBuyOffer"; selling: string; buying: string; amount: string; price: { n: number; d: number }; offerId: string };
   const offer = (o: O) => {
     const common = { selling: assetOf(o.selling), buying: assetOf(o.buying), price: o.price, offerId: o.offerId };
@@ -1381,6 +1394,20 @@ for (const [name, t, intent, extra] of syn) {
     ["limit order selling and buying the same asset", tx([offer({ ...SELL, buying: "native" })]), oIntent({ ...SELL, buying: "native" })],
   ];
   for (const [name, t, intent] of cases) vectors.push(judge({ name, tx: t, intent, user, sponsor, pins: SYNTHETIC, now: NOW, listedClassic: LISTED }));
+
+  // The app passes no list: the pins' own decides (testnet's: XLM and Circle's test USDC, not Blend's); pins that list
+  // nothing let no order through.
+  const BLEND_SELL: O = { ...SELL, buying: BLEND_USDC };
+  const BLEND_CANCEL: O = { ...CANCEL, selling: BLEND_USDC, buying: "native" };
+  const pinnedCases: [string, Transaction, Intent, Pins][] = [
+    ["limit order on the pinned list ok", tx([offer(SELL)]), oIntent(SELL), SYNTHETIC],
+    ["limit buy order on the pinned list ok", tx([offer(BUY)]), oIntent(BUY), SYNTHETIC],
+    ["limit order of a pinned token the pinned list doesn't hold", tx([offer(BLEND_SELL)]), oIntent(BLEND_SELL), SYNTHETIC],
+    ["limit order of an asset nobody pins, on the pinned list", tx([offer({ ...SELL, buying: EURC_SPEC })]), oIntent({ ...SELL, buying: EURC_SPEC }), SYNTHETIC],
+    ["cancel of an order of a pinned token the pinned list doesn't hold ok", tx([offer(BLEND_CANCEL)]), oIntent(BLEND_CANCEL), SYNTHETIC],
+    ["limit order where the pins list nothing", tx([offer(SELL)]), oIntent(SELL), { ...SYNTHETIC, listed: [] }],
+  ];
+  for (const [name, t, intent, pins] of pinnedCases) vectors.push(judge({ name, tx: t, intent, user, sponsor, pins, now: NOW }));
 }
 
 await Deno.mkdir(out, { recursive: true });

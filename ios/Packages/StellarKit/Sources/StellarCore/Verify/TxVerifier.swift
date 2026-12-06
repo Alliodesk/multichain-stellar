@@ -205,8 +205,8 @@ public struct TxVerifier {
     /// doesn't need, whatever its intent declares. Nil binds nothing.
     public var enables: Set<String>?
     /// The classic assets a limit order may trade, as CODE:ISSUER or "native": the network's listed assets. Nil takes
-    /// every asset whose Stellar Asset Contract the pins name as a token (`isListed(_:)`). verify.ts
-    /// `listedClassicSpecs` is the server's list.
+    /// the pinned list (`PinnedContracts.listedClassic`, which gen-pinned.ts writes from verify.ts `listedClassicSpecs`,
+    /// the server's list); pins that list nothing let no order through (`isListed(_:)`).
     public var listedClassic: Set<String>?
     public var now: () -> Date
 
@@ -425,11 +425,11 @@ public struct TxVerifier {
         guard Int64(price.n) == order.price.n, Int64(price.d) == order.price.d, price.n > 0, price.d > 0 else { throw fail(Self.order) }
     }
 
-    /// Whether a limit order may trade `asset`: one of `listedClassic` when the app passes that list, else an asset whose
-    /// Stellar Asset Contract the pins name as a `token` (the pins hold contract ids, not CODE:ISSUER).
+    /// Whether a limit order may trade `asset`: one of `listedClassic` when the app passes that list, else one the pins
+    /// list (`PinnedContracts.listedClassic`). A token the pins hold only by its contract (a pinned token the network
+    /// doesn't list, like testnet's Blend USDC) is not listed: an empty list lets nothing through.
     func isListed(_ asset: Asset) throws -> Bool {
-        if let listedClassic { return listedClassic.contains(asset.spec) }
-        return try pinned.contracts("token").contains(sac(asset))
+        (listedClassic ?? Set(pinned.listedClassic)).contains(asset.spec)
     }
 
     /// One changeTrust: of an asset the intent declares and the user's action needs (`enables`), at the maximum limit,

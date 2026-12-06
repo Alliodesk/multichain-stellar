@@ -29,6 +29,7 @@ import {
   assetById,
   contractAllowlist,
   FEE_CLASSES,
+  listedClassicSpecs,
   networkByName,
   type NetworkConfig,
   withDeployment,
@@ -99,6 +100,9 @@ export function renderPins(net: NetworkConfig, name: string, sponsor: string): s
     roles,
     "        ],",
     `        setupAsset: "${setupAsset}",`,
+    // The classic assets a limit order may trade: the server's own list (listedClassicSpecs), so the phone refuses an
+    // order of any other asset, a pinned token the network doesn't list (testnet's Blend USDC) included.
+    `        listedClassic: ${swiftArray([...listedClassicSpecs(net)].sort())},`,
     `        feePolicy: FeePolicy(`,
     `            maxFee: ${grouped(fees.maxFee)}, maxInclusionFeePerOp: ${grouped(fees.maxInclusionPerOp)},`,
     // A network without user fee ceilings (userCaps null: testnet) pins none: the phone checks a user-paid step for what

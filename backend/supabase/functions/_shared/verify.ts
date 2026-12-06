@@ -33,7 +33,7 @@
 import { Address, Asset, scValToNative, Transaction, xdr } from "@stellar/stellar-sdk";
 import { DeploymentV2, LAUNCH_DURATION_KEYS, LaunchDurationsV2 } from "./deployments/index.ts";
 import { env } from "./env.ts";
-import { CALL_CLASSES, contractAllowlist, type FeeCap, type FeeClass, type NetworkConfig, V2_ONLY_ROLES } from "./networks.ts";
+import { CALL_CLASSES, contractAllowlist, type FeeCap, type FeeClass, listedClassicSpecs, type NetworkConfig, V2_ONLY_ROLES } from "./networks.ts";
 export { CALL_CLASSES, FEE_CLASSES } from "./networks.ts";
 export type { FeeCap, FeeClass } from "./networks.ts";
 
@@ -225,10 +225,7 @@ export interface VerifyContext {
   listedClassic?: Set<string>;
 }
 
-/** `net`'s listed classic assets, by spec: what a new or changed limit order may name on either side. */
-export function listedClassicSpecs(net: NetworkConfig): Set<string> {
-  return new Set(net.assets.filter((a) => a.classic && a.listed !== false).map((a) => a.classic as string));
-}
+export { listedClassicSpecs };
 
 /** The token-spend functions (SEP-41 and the SAC), with the position of the account the tokens leave, of the amount,
  *  and their arity: transfer(from, to, amount) · burn(from, amount) · transfer_from(spender, from, to, amount) ·

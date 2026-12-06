@@ -1482,6 +1482,8 @@ enum SharedVectors {
         let feePolicy: Fees
         /// The pinned Disperse contract; nil where the vector has none.
         let disperse: String?
+        /// The pins' listed classic assets (`PinnedContracts.listedClassic`); nil where no order is judged.
+        let pinnedListed: [String]?
         let now: Double
         let expect: Expect
 
@@ -1500,7 +1502,8 @@ enum SharedVectors {
             roles["disperse"] = nil
             roles["all"] = allowed
             if let disperse { roles["disperse"] = [disperse] }
-            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "", feePolicy: fees)
+            return PinnedContracts(network: .testnet, sponsor: sponsor, launchTokenWasmHash: launchTokenWasmHash, roles: roles, setupAsset: "",
+                                   listedClassic: pinnedListed ?? [], feePolicy: fees)
         }
     }
 
