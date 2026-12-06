@@ -1,0 +1,220 @@
+// Limit orders as plans (orders.ts, plans.ts): what an order may name, what it must leave the account, and how many an
+// account may hold through DyorHQ. The account is read from a ledger held here (Horizon for its balances and offers,
+// the RPC for its sequence), the database answers from memory, and nothing reaches the network.
+import { Keypair, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { fakeSql, setTestEnv, USER } from "../fixtures/routes/harness.ts";
+
+setTestEnv();
+
+const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
+const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
+const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
+const { placeLimitOrder, editLimitOrder, MAX_OPEN_ORDERS } = await import("../../supabase/functions/_shared/orders.ts");
+const { buildStep, submitStep } = await import("../../supabase/functions/_shared/plans.ts");
+// The Enable step's builder.
+await import("../../supabase/functions/_shared/account.ts");
+
+const PASS = TESTNET.passphrase;
+const ME = USER.publicKey();
+const ONE = 10_000_000n;
+const USDC = TESTNET.assets.find((a) => a.id === "USDC")!.classic!;
+const BUSDC = TESTNET.assets.find((a) => a.id === "BUSDC")!.classic!;
+const PLAN_ID = "3f1c2a9e-0000-4000-8000-0000000000aa";
+
+interface Offer {
+  id: string;
+  selling: string;
+  buying: string;
+  amount: bigint;
+}
+
+/** The account as the ledger holds it: its XLM, its trustlines and its open offers. */
+const ledger = {
+  xlm: 0n,
+  lines: new Map<string, bigint>(),
+  offers: [] as Offer[],
+  /** Transactions sent to the network. */
+  sent: 0,
+};
+
+/** The one plan the database holds, as the last statement wrote it. */
+let stored: unknown[] | null = null;
+
+const stroops = (n: bigint) => `${n / ONE}.${(n % ONE).toString().padStart(7, "0")}`;
+const asset = (spec: string) =>
+  spec === "native"
+    ? { asset_type: "native" }
+    : { asset_type: "credit_alphanum4", asset_code: spec.split(":")[0], asset_issuer: spec.split(":")[1] };
+
+function selling(spec: string): bigint {
+  return ledger.offers.filter((o) => o.selling === spec).reduce((sum, o) => sum + o.amount, 0n);
+}
+
+function horizonAccount() {
+  const lines = [...ledger.lines].map(([spec, balance]) => ({
+    ...asset(spec),
+    balance: stroops(balance),
+    limit: "922337203685.4775807",
+    selling_liabilities: stroops(selling(spec)),
+    buying_liabilities: "0.0000000",
+  }));
+  return {
+    id: ME,
+    account_id: ME,
+    sequence: "22096910953218050",
+    subentry_count: lines.length + ledger.offers.length,
+    num_sponsoring: 0,
+    num_sponsored: 0,
+    signers: [],
+    balances: [...lines, {
+      asset_type: "native",
+      balance: stroops(ledger.xlm),
+      selling_liabilities: stroops(selling("native")),
+      buying_liabilities: "0.0000000",
+    }],
+  };
+}
+
+function horizonOffer(o: Offer) {
+  const side = (spec: string) => spec === "native" ? { asset_type: "native" } : asset(spec);
+  return {
+    id: o.id,
+    seller: ME,
+    selling: side(o.selling),
+    buying: side(o.buying),
+    amount: stroops(o.amount),
+    price_r: { n: 1, d: 5 },
+    price: "0.2",
+    last_modified_time: "2026-12-05T10:00:00Z",
+  };
+}
+
+/** The account's ledger entry, as the RPC answers getLedgerEntries (its sequence, for the builders). */
+function accountEntry(key: string) {
+  const k = xdr.LedgerKey.fromXDR(key, "base64");
+  if (
+    k.switch() !== xdr.LedgerEntryType.account() ||
+    StrKey.encodeEd25519PublicKey(k.account().accountId().ed25519()) !== ME
+  ) return [];
+  const data = xdr.LedgerEntryData.account(
+    new xdr.AccountEntry({
+      accountId: k.account().accountId(),
+      balance: xdr.Int64.fromString(ledger.xlm.toString()),
+      seqNum: xdr.Int64.fromString("22096910953218050"),
+      numSubEntries: ledger.lines.size + ledger.offers.length,
+      inflationDest: null,
+      flags: 0,
+      homeDomain: "",
+      thresholds: Buffer.from([1, 0, 0, 0]),
+      signers: [],
+      ext: new xdr.AccountEntryExt(0),
+    }),
+  );
+  return [{ key, xdr: data.toXDR("base64"), lastModifiedLedgerSeq: 1 }];
+}
+
+globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+  const req = input instanceof Request ? input : new Request(String(input), init);
+  const url = new URL(req.url);
+  if (url.host === "horizon-testnet.stellar.org") {
+    if (url.pathname === `/accounts/${ME}`) return Response.json(horizonAccount());
+    if (url.pathname === `/accounts/${ME}/offers`) {
+      return Response.json({ _embedded: { records: ledger.offers.map(horizonOffer) }, _links: {} });
+    }
+    if (url.pathname === "/ledgers") {
+      return Response.json({
+        _embedded: { records: [{ base_reserve_in_stroops: 5_000_000, base_fee_in_stroops: 100 }] },
+        _links: {},
+      });
+    }
+  }
+  if (url.host === "soroban-testnet.stellar.org") {
+    const body = await req.json();
+    if (body.method === "sendTransaction") ledger.sent += 1;
+    const result = body.method === "getLedgerEntries"
+      ? { entries: (body.params.keys as string[]).flatMap(accountEntry), latestLedger: 1 }
+      : body.method === "getFeeStats"
+      ? { sorobanInclusionFee: { p90: "150" }, inclusionFee: { p90: "100" }, latestLedger: 1 }
+      : null;
+    return Response.json({ jsonrpc: "2.0", id: body.id, result });
+  }
+  return new Response("offline", { status: 503 });
+}) as typeof fetch;
+
+replaceSql(fakeSql((q, params) => {
+  if (q.startsWith("select step_kind, percentile_disc(0.9)")) return [];
+  if (q.startsWith("insert into lite.plans")) {
+    stored = params[2] as unknown[];
+    return [{ id: PLAN_ID, expires_at: new Date(Date.now() + 1_800_000) }];
+  }
+  if (q.startsWith("select kind, steps, expires_at from lite.plans")) {
+    return stored
+      ? [{ kind: "limit_order", steps: structuredClone(stored), expires_at: new Date(Date.now() + 1_800_000) }]
+      : [];
+  }
+  if (q.startsWith("update lite.plans set steps")) {
+    stored = params[0] as unknown[];
+    return [];
+  }
+  if (q.startsWith("insert into lite.tx_log")) return [];
+  throw new Error(`unexpected query: ${q}`);
+}));
+
+/** The ledger as each test starts: `xlm` XLM, the given trustlines, no offers, nothing stored or sent. */
+function seed(xlm: bigint, lines: [string, bigint][] = [], offers: Offer[] = []): void {
+  ledger.xlm = xlm;
+  ledger.lines = new Map(lines);
+  ledger.offers = offers;
+  ledger.sent = 0;
+  stored = null;
+}
+
+const fraction = { n: 1, d: 5 };
+const refusal = async (p: Promise<unknown>) => {
+  const e = await assertRejects(() => p, ApiError);
+  return [e.status, e.code];
+};
+
+Deno.test("an XLM sell that needs the asset bought enabled must leave both reserves: the order's and the trustline's", async () => {
+  // 11.6 XLM, no subentries: 1 XLM is the minimum balance, 10.6 XLM spendable. Selling 10 XLM for USDC, not yet enabled,
+  // holds 0.5 XLM for the order and 0.5 XLM for the trustline: 11 XLM.
+  seed(116n * ONE / 10n);
+  assertEquals(
+    await refusal(placeLimitOrder(ME, { side: "sell", sell: "XLM", buy: "USDC", amount: 10n * ONE, price: fraction })),
+    [409, "not_enough_xlm"],
+  );
+  // With USDC enabled, only the order's reserve: 10.5 XLM (the trustline is a subentry, so 1.5 XLM is the minimum).
+  seed(121n * ONE / 10n, [[USDC, 0n]]);
+  const plan = await placeLimitOrder(ME, {
+    side: "sell",
+    sell: "XLM",
+    buy: "USDC",
+    amount: 10n * ONE,
+    price: fraction,
+  });
+  assertEquals(plan.steps.map((s) => s.stepKind), ["limit_order"]);
+});
+
+Deno.test("an XLM sell is counted in what the plan takes from the account, with its fee and reserve", async () => {
+  // USDC enabled: 1.5 XLM minimum. Exactly the order and its reserve spendable (10.5 XLM), nothing for the fee.
+  seed(12n * ONE, [[USDC, 0n]]);
+  assertEquals(
+    await refusal(placeLimitOrder(ME, { side: "sell", sell: "XLM", buy: "USDC", amount: 10n * ONE, price: fraction })),
+    [409, "not_enough_xlm"],
+  );
+  // A buy that pays in XLM: 50 USDC at 0.2 XLM each costs 10 XLM, counted the same way.
+  assertEquals(
+    await refusal(placeLimitOrder(ME, { side: "buy", sell: "XLM", buy: "USDC", amount: 50n * ONE, price: fraction })),
+    [409, "not_enough_xlm"],
+  );
+});
+
+Deno.test("an edit of an XLM sell checks the XLM it would sell, counting the order's own as free", async () => {
+  // 20 XLM, one open order selling 10 XLM (one subentry: 1.5 XLM minimum): 18.5 XLM free for the edited order.
+  const open: Offer = { id: "4242", selling: "native", buying: USDC, amount: 10n * ONE };
+  seed(20n * ONE, [], [open]);
+  assertEquals(await refusal(editLimitOrder(ME, "4242", 19n * ONE, fraction)), [409, "not_enough_xlm"]);
+  const plan = await editLimitOrder(ME, "4242", 18n * ONE, fraction);
+  assertEquals(plan.steps.map((s) => s.stepKind), ["limit_order"]);
+});
