@@ -1556,6 +1556,35 @@
         }
       }
     },
+    "That isn't an amount." : {
+      "comment" : "Under the developer buy's field on Stellar's Launch a Coin screen: what was typed can't be read as an amount (1,,5), so the launch can't be reviewed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es una cantidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas un montant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금액이 아니에요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是金额。"
+          }
+        }
+      }
+    },
     "The creator earns the creator tax plus a share of the %@ curve fee on every curve trade. Fees wait in the launchpad until the creator claims them." : {
       "comment" : "Footer of a Stellar coin's creator fees. The value is the curve fee as a percent (1%)",
       "localizations" : {

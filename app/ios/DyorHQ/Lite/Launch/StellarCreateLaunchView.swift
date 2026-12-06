@@ -138,8 +138,16 @@ struct StellarCreateLaunchView: View {
     private var quoteCode: String { quote?.code ?? "" }
     private var quoteIsXLM: Bool { quote.map { $0.contract == economics?.launchFee.contract } ?? false }
     private var launchFee: Int64 { terms.flatMap { Int64($0.launchFee) } ?? economics.flatMap { Int64($0.launchFee.amount) } ?? 0 }
-    private var initialBuy: Int64 { StellarAmount.parse(initialBuyText) ?? 0 }
+    private var initialBuy: Int64 { Self.developerBuy(initialBuyText) ?? 0 }
+    /// Text in the developer buy's field that isn't an amount: Review stays off, and the field says so.
+    private var initialBuyUnreadable: Bool { Self.developerBuy(initialBuyText) == nil }
     private var firstBuy: LaunchV2FirstBuy? { terms.flatMap { LaunchV2Store.firstBuy(initialBuy, terms: $0, creatorFeeBps: creatorFeeBps) } }
+
+    /// The developer buy typed, in base units (`StellarFormat.typedUnits`): 0 for an empty field, which is no developer
+    /// buy, and nil for text that isn't an amount ("1,,5"), which must never launch the coin without the buy typed.
+    static func developerBuy(_ text: String) -> Int64? {
+        text.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : StellarFormat.typedUnits(text)
+    }
 
     private var recipient: StellarAccountID? { StellarAccountID(recipientText.trimmingCharacters(in: .whitespacesAndNewlines)) }
     private var recipientInvalid: Bool { !recipientText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && recipient == nil }
@@ -206,7 +214,7 @@ struct StellarCreateLaunchView: View {
     /// While it is missing the footer always says why: checking, or the read's error with Retry.
     private var valid: Bool {
         trimmedName.count >= 2 && ticker != nil && refusal == nil && reservedTicker == nil && terms != nil && blocker == nil && !recipientInvalid && linksValid
-            && currentPreview != nil && shortfall == nil && (initialBuy == 0 || firstBuy != nil) && (session?.canSign ?? false)
+            && currentPreview != nil && shortfall == nil && !initialBuyUnreadable && (initialBuy == 0 || firstBuy != nil) && (session?.canSign ?? false)
     }
 
     var body: some View {
@@ -395,6 +403,9 @@ struct StellarCreateLaunchView: View {
         Section {
             StellarAmountField(title: "0" as String, text: $initialBuyText, code: quoteCode.isEmpty ? nil : quoteCode) {
                 if let max = currentPreview.flatMap({ Int64($0.maxInitialBuy) }) { initialBuyText = StellarFormat.plain(units: max) }
+            }
+            if initialBuyUnreadable {
+                InlineError(message: LocalizedStringResource("That isn't an amount.", table: "StellarLaunch", comment: "Under the developer buy's field on Stellar's Launch a Coin screen: what was typed can't be read as an amount (1,,5), so the launch can't be reviewed"))
             }
             if let firstBuy {
                 DetailRow("You receive", verbatim: "\(StellarFormat.units(firstBuy.tokensOut, compact: true)) \(ticker ?? symbol)")

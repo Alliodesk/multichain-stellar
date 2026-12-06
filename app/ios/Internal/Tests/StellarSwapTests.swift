@@ -833,6 +833,31 @@ final class StellarSwapTests: XCTestCase {
 
     // MARK: - Max, percents and the amount
 
+    /// A typed amount reads the keyboard's decimal mark as the decimal point everywhere it is typed: "0,5" is one half on
+    /// Limit Order and a launch's first buy, as on Swap, Send and Transfer, never 5. No Stellar screen reads a typed amount
+    /// with StellarKit's parser, which keeps only the server's plain "12.5".
+    func testATypedAmountReadsADecimalCommaAsTheDecimalPoint() throws {
+        XCTAssertEqual(StellarFormat.typedUnits("0,5"), 5_000_000)
+        XCTAssertEqual(StellarFormat.typedUnits("0.5"), 5_000_000)
+        XCTAssertEqual(StellarFormat.typedUnits(" 12,25 "), 122_500_000)
+        XCTAssertEqual(StellarFormat.typedUnits("1.234,5"), 12_345_000_000, "grouped with a point, the comma is the decimal")
+        XCTAssertEqual(StellarFormat.typedUnits("1,5", decimals: 6), 1_500_000, "the asset's own decimals")
+        XCTAssertNil(StellarFormat.typedUnits("0,5,1"), "ambiguous: neither one half nor 51")
+        XCTAssertNil(StellarFormat.typedUnits("-1"))
+        XCTAssertNil(StellarFormat.typedUnits(""))
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarSwapTests.swift → Tests → Internal → ios
+        let root = folder.appendingPathComponent("DyorHQ/Lite")
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        for url in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            XCTAssertFalse(text.contains("StellarAmount.parse("), "\(url.lastPathComponent) reads a typed amount with StellarKit's parser")
+        }
+        let limit = try String(contentsOf: root.appendingPathComponent("Trade/StellarLimitOrderView.swift"), encoding: .utf8)
+        XCTAssertTrue(limit.contains("StellarFormat.typedUnits(amountText)"), "Limit Order's amount")
+    }
+
     func testMaxOfXLMKeepsTheMinimumBalanceAndTheFee() async throws {
         let source = FakeSwapSource()
         let model = try model(source)

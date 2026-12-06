@@ -496,6 +496,24 @@ final class StellarLaunchTests: XCTestCase {
         XCTAssertNil(StellarCreateLaunchView.curveRefund(initialBuy: 250_000_000, firstBuy: part), "the curve takes all of it")
     }
 
+    /// A developer buy typed in a way no amount reads ("1,,5", "1,000,00") keeps Review off and says so under the field,
+    /// rather than launching the coin with no developer buy. An empty field is still no developer buy.
+    func testADeveloperBuyThatIsntAnAmountKeepsReviewOff() throws {
+        XCTAssertEqual(StellarCreateLaunchView.developerBuy(""), 0, "no developer buy")
+        XCTAssertEqual(StellarCreateLaunchView.developerBuy("  "), 0, "no developer buy")
+        XCTAssertEqual(StellarCreateLaunchView.developerBuy("0"), 0)
+        XCTAssertEqual(StellarCreateLaunchView.developerBuy("0,5"), 5_000_000)
+        XCTAssertEqual(StellarCreateLaunchView.developerBuy("12"), 120_000_000)
+        for unreadable in ["1,,5", "1..5", "1,000,00", "0,5,1", "abc"] {
+            XCTAssertNil(StellarCreateLaunchView.developerBuy(unreadable), "\(unreadable) isn't an amount, never 0")
+        }
+
+        let create = try XCTUnwrap(launchSources().first { $0.name == "StellarCreateLaunchView.swift" }?.text)
+        XCTAssertTrue(create.contains("private var initialBuyUnreadable: Bool { Self.developerBuy(initialBuyText) == nil }"))
+        XCTAssertTrue(create.contains("&& shortfall == nil && !initialBuyUnreadable &&"), "Review stays off")
+        XCTAssertTrue(create.contains("if initialBuyUnreadable {\n                InlineError("), "the field says so")
+    }
+
     /// The launch preview of an XLM launch on Soroswap (venue 0) for an account that can spend `spendable` on its first buy.
     private func preview(spendable: String, shortfall: String?, quoteBalance: String = "0") throws -> StellarLaunchPreviewV2 {
         try decode(StellarLaunchPreviewV2.self, """
