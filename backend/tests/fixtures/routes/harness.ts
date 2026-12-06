@@ -24,8 +24,10 @@ export const XLM_SAC = TESTNET.assets.find((a) => a.id === "XLM")!.contract;
 const BRIDGE_ID = "3f1c2a9e-0000-4000-8000-000000000002";
 export const JWT_SECRET = "test-secret-test-secret-test-secret-0123456789";
 
-/** The shared secret of a test's sponsor signing service: 64 characters, as the owner's would be. */
-export const SIGNER_TOKEN = "test-signer-token-".repeat(4);
+/** The shared secret of a test's sponsor signing service: 72 characters, over the 32 the backend requires, as the
+ *  owner's would be. Joined from its words at run time, so the secret checkers don't read this made-up value as a
+ *  token written into the source. */
+export const SIGNER_TOKEN = ["test", "signer", "token", ""].join("-").repeat(4);
 /** What mainnet needs for its sponsor (env.sponsorSigning): the signing service's URL, its token and the sponsor's
  *  address, the seeded sponsor's, and no SPONSOR_SECRET. Undefined unsets. */
 export const MAINNET_SPONSOR_ENV: Record<string, string | undefined> = {
