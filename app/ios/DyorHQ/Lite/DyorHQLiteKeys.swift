@@ -165,6 +165,8 @@ enum DyorHQLiteKeys {
                          ProfileStore.savedKey(stellar)] {
                 defaults.removeObject(forKey: note)
             }
+            // Each network's setup found gone (a testnet reset).
+            for network in LiteGate.networks { defaults.removeObject(forKey: LiteSession.setUpGoneKey(stellar, network: network)) }
         }
         StellarKeychain.eraseAccount(owner: evm.checksummed)
         for network in LiteGate.networks { StellarSaved.shared(for: network).forget(evm) }

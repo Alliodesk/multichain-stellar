@@ -599,11 +599,53 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertTrue(gone)
         XCTAssertEqual(reset.state, .idle)
         XCTAssertEqual(reset.home, .loading)
-        XCTAssertFalse(defaults.bool(forKey: LiteSession.activatedKey(seedAddress)))
+        XCTAssertEqual(reset.plan(), .setup([.signIn, .setUp]), "Testnet's setup runs again")
         await reset.run()
         XCTAssertEqual(reset.state, .waiting(.setUp))
         XCTAssertEqual(reset.ledgerStart, .missing, "the setup runs again")
         XCTAssertEqual(backend.plans, [], "nothing written by the check or the read")
+    }
+
+    /// A Mainnet session of the seed account, with Testnet's pins under Mainnet's name.
+    private func mainnetSession() -> LiteSession {
+        let t = PinnedContracts.testnet
+        let mainnet = PinnedContracts(network: .mainnet, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles,
+                                      setupAsset: t.setupAsset, feePolicy: t.feePolicy, rpcURL: t.rpcURL,
+                                      runtimeWasmHashes: t.runtimeWasmHashes, durations: t.durations,
+                                      maxLaunchFeeStroops: t.maxLaunchFeeStroops)
+        return LiteSession(env: LiteEnvironment(apiURL: server.base, pinned: mainnet, buildNumber: 23), stellarAddress: seedAddress,
+                           keys: TestAccount.seedKeys(passcode: true, tally: tally), setupKey: nil, backend: backend, vault: vault,
+                           defaults: defaults)
+    }
+
+    /// Testnet's setup check after a setup made on Mainnet only: the account isn't on Testnet's ledger, so Testnet sends
+    /// it back to its setup there, and Mainnet keeps it set up (no onboarding, no setup again). Testnet's next setup
+    /// ends its note.
+    func testATestnetSetupCheckAfterAMainnetOnlySetupKeepsMainnetSetUp() async throws {
+        server.update {
+            $0.exists = false
+            $0.usdc = false
+        }
+        activate(seedAddress)
+        XCTAssertEqual(mainnetSession().plan(), .instant, "set up on Mainnet")
+        vault.save(server.issueSession(), account: seedAddress, network: "testnet")
+        let onTestnet = seedSession()
+        await onTestnet.resumeAtLaunch()
+        let gone = await onTestnet.forgetSetUpIfGone()
+        XCTAssertTrue(gone, "Testnet's ledger doesn't have the account")
+        XCTAssertEqual(onTestnet.plan(), .setup([.signIn, .setUp]), "Testnet runs its setup")
+        XCTAssertEqual(seedSession().plan(), .setup([.signIn, .setUp]), "and keeps saying so at the next launch")
+        XCTAssertEqual(mainnetSession().plan(), .instant, "Mainnet stays set up: Testnet's ledger says nothing about Mainnet")
+        XCTAssertTrue(LiteSession.isSetUp(seedAddress, network: .mainnet, defaults: defaults))
+        XCTAssertFalse(LiteSession.isSetUp(seedAddress, network: .testnet, defaults: defaults))
+
+        // Testnet's setup again: set up on both networks.
+        await onTestnet.run()
+        XCTAssertEqual(onTestnet.state, .waiting(.setUp))
+        await onTestnet.setUp()
+        XCTAssertEqual(onTestnet.state, .ready, "\(onTestnet.steps)")
+        XCTAssertEqual(seedSession().plan(), .instant)
+        XCTAssertEqual(mainnetSession().plan(), .instant)
     }
 
     /// One account feeds Mainnet and Testnet: an account set up on this iPhone on either network switches to the other

@@ -374,8 +374,9 @@ public final class LiteSession {
 
     /// An account set up on this iPhone may be gone from the ledger: testnet resets remove every account. Once per
     /// launch, for a session that is ready from this iPhone's note and hasn't read the account yet, one read: when the
-    /// server says the account doesn't exist (a definite answer, never an error or a timeout), the note goes and the
-    /// session goes back to `.idle`, so the host runs the setup again. True when that happened. Never for a session that
+    /// server says the account doesn't exist (a definite answer, never an error or a timeout), this network's gone note
+    /// is set (`setUpGoneKey`) and the session goes back to `.idle`, so the host runs the setup again here. True when
+    /// that happened. The note is this network's only: the account stays set up on the other network. Never for a session that
     /// can't set an account up (a watched address: nothing signs, and its note means only "nothing to set up"), and only
     /// on Testnet (`forgetsSetUpWhenGone`): on Mainnet an account the ledger doesn't have yet is one nobody has funded,
     /// and Home's Add funds card is its next step, not the setup again.
@@ -387,7 +388,7 @@ public final class LiteSession {
         guard let account = try? await api.account(timeout: Self.readTimeout), gen == generation, state == .ready,
               !account.exists else { return false }
         generation += 1
-        defaults.removeObject(forKey: Self.activatedKey(address))
+        defaults.set(true, forKey: Self.setUpGoneKey(address, network: env.pinned.network))
         renewalTimer?.cancel()
         renewalTimer = nil
         steps = []
@@ -1254,7 +1255,7 @@ public final class LiteSession {
         await api.setViewer(address: address)
     }
 
-    func isActivated(_ address: String) -> Bool { defaults.bool(forKey: Self.activatedKey(address)) }
+    func isActivated(_ address: String) -> Bool { Self.isSetUp(address, network: env.pinned.network, defaults: defaults) }
     func isSignedOut(_ address: String) -> Bool { defaults.bool(forKey: Self.signedOutKey(address)) }
 
     /// Where "this account is set up on this iPhone" is cached, per Stellar address (spec §2.3), for every network
@@ -1262,6 +1263,19 @@ public final class LiteSession {
     /// network only changes the mode. The key is the one earlier builds wrote, so nothing set up before the network
     /// switch is set up again. The host removes it at sign-out and erase.
     public nonisolated static func activatedKey(_ address: String) -> String { "lite.activated.\(address)" }
+
+    /// Set on `network` when its ledger no longer has an account set up on this iPhone (`forgetSetUpIfGone`, a testnet
+    /// reset), cleared by its next setup there. The account stays set up on every other network: a reset of Testnet's
+    /// ledger never sends a Mainnet account back to onboarding. The host removes it with `lite.activated.*`.
+    public nonisolated static func setUpGoneKey(_ address: String, network: StellarNetwork) -> String {
+        "lite.setUpGone.\(network.name).\(address)"
+    }
+
+    /// Whether `address` is set up on this iPhone for `network`: its setup finished here (on either network), and
+    /// `network`'s ledger wasn't found without it since.
+    public nonisolated static func isSetUp(_ address: String, network: StellarNetwork, defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: activatedKey(address)) && !defaults.bool(forKey: setUpGoneKey(address, network: network))
+    }
 
     /// Whether an account set up on this iPhone goes back to its setup when the ledger no longer has it
     /// (`forgetSetUpIfGone`): on Testnet only, whose resets remove every account. On Mainnet an account not on the
@@ -1275,6 +1289,7 @@ public final class LiteSession {
     private func markActivated() {
         guard let address else { return }
         defaults.set(true, forKey: Self.activatedKey(address))
+        defaults.removeObject(forKey: Self.setUpGoneKey(address, network: env.pinned.network))
     }
 
     nonisolated static func isSetUp(_ account: AccountView) -> Bool {

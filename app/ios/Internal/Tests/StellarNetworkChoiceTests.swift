@@ -95,6 +95,20 @@ final class StellarNetworkChoiceTests: XCTestCase {
         XCTAssertTrue(StellarSessions.isSetUp(account, defaults: defaults), "set up once, whichever network it was on")
     }
 
+    /// A testnet reset found the account gone from Testnet's ledger (`LiteSession.setUpGoneKey`): onboarding's setup on
+    /// Testnet, and Mainnet keeps the account set up. Testnet's next setup ends the note; sign-out removes it.
+    func testAnAccountGoneFromTestnetsLedgerStaysSetUpOnMainnet() {
+        let defaults = defaults()
+        let account = Session.Account(address: StellarOnlyStore.internalID(for: Self.address), method: .imported, label: nil,
+                                      stellar: Self.address)
+        defaults.set(true, forKey: LiteSession.activatedKey(Self.address))
+        defaults.set(true, forKey: LiteSession.setUpGoneKey(Self.address, network: .testnet))
+        XCTAssertFalse(StellarSessions.isSetUp(account, network: .testnet, defaults: defaults), "Testnet runs its setup again")
+        XCTAssertTrue(StellarSessions.isSetUp(account, network: .mainnet, defaults: defaults), "Mainnet still has it")
+        XCTAssertEqual(LiteSession.setUpGoneKey(Self.address, network: .testnet), "lite.setUpGone.testnet.\(Self.address)")
+        XCTAssertTrue(LiteSession.setUpGoneKey(Self.address, network: .mainnet).hasPrefix("lite."), "every Lite default starts with lite.")
+    }
+
     func testOnlyTestnetSendsAnAccountTheLedgerLostBackToItsSetup() {
         XCTAssertTrue(LiteSession.forgetsSetUpWhenGone(on: .testnet), "a testnet reset removes every account")
         XCTAssertFalse(LiteSession.forgetsSetUpWhenGone(on: .mainnet), "not funded yet: Home's Add funds, not the setup")
