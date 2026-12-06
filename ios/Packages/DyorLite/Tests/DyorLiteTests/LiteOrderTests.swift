@@ -5,6 +5,7 @@ import XCTest
 
 /// Limit orders in the store (`LiteStore+Orders`): what the phone lets the server build an order of, and what each plan
 /// is bound to (`PlanBindings.order`) before the review shows it.
+@MainActor
 final class LiteOrderTests: XCTestCase {
     private var server: FakeLite!
     private var backend: TestBackend!
@@ -94,5 +95,92 @@ final class LiteOrderTests: XCTestCase {
             XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Edit order", reason: "the order trades an asset this app doesn't list"))
         }
         XCTAssertEqual(asked("/v1/orders/edit"), 0)
+    }
+
+    // MARK: - What each plan is bound to
+
+    func testANewOrderIsBoundToWhatTheUserTyped() async throws {
+        let store = try await readyStore()
+        let sell = try await store.limitOrderPlan(side: "sell", sell: "XLM", buy: "USDC", amount: 100_000_000, price: "0.2")
+        XCTAssertEqual(sell.bindings.order, PlanBindings.OrderBinding(op: "manageSellOffer", selling: "native", buying: usdc, amount: 100_000_000,
+                                                                       price: price("0.2"), offerId: nil))
+        XCTAssertEqual(sell.bindings.enables, [usdcContract], "the asset bought may be enabled first, and no other")
+        let body = try XCTUnwrap(server.seen.last { $0.path == "/v1/orders/limit" }?.json)
+        XCTAssertEqual(body, ["side": "sell", "sell": "XLM", "buy": "USDC", "amount": "100000000", "price": "0.2"])
+        let buy = try await store.limitOrderPlan(side: "buy", sell: "USDC", buy: "XLM", amount: 50_000_000, price: "0.42857142857142")
+        XCTAssertEqual(buy.bindings.order, PlanBindings.OrderBinding(op: "manageBuyOffer", selling: usdc, buying: "native", amount: 50_000_000,
+                                                                      price: price("0.42857142857142"), offerId: nil))
+        XCTAssertEqual(buy.bindings.enables, [], "XLM needs no trustline")
+        // Nothing the form can't place reaches the server.
+        for (side, amount, typed) in [("hold", Int64(1), "1"), ("sell", 0, "1"), ("sell", 1, "0"), ("sell", 1, "1e3")] {
+            do {
+                _ = try await store.limitOrderPlan(side: side, sell: "XLM", buy: "USDC", amount: amount, price: typed)
+                XCTFail("\(side) \(amount) at \(typed)")
+            } catch {
+                XCTAssertNotNil(error as? PlanRunner.Failure)
+            }
+        }
+        do {
+            _ = try await store.limitOrderPlan(side: "sell", sell: "USDC", buy: usdc, amount: 1, price: "1")
+            XCTFail("the same asset twice")
+        } catch {
+            XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Limit sell", reason: "the order sells and buys the same asset"))
+        }
+        XCTAssertEqual(asked("/v1/orders/limit"), 2)
+    }
+
+    func testAnEditIsBoundToTheOfferTheNewAmountAndPrice() async throws {
+        let store = try await readyStore()
+        let order = try openOrder(selling: "native", buying: usdc)
+        let edit = try await store.editOrderPlan(order, amount: 50_000_000, price: "0.25")
+        XCTAssertEqual(edit.bindings.order, PlanBindings.OrderBinding(op: "manageSellOffer", selling: "native", buying: usdc, amount: 50_000_000,
+                                                                       price: price("0.25"), offerId: "4242"))
+        XCTAssertEqual(server.seen.last { $0.path == "/v1/orders/edit" }?.json, ["offerId": "4242", "amount": "50000000", "price": "0.25"])
+        // An order the server lists as unlisted is never edited, only cancelled.
+        do {
+            _ = try await store.editOrderPlan(try openOrder(selling: "native", buying: usdc, listed: false), amount: 1, price: "1")
+            XCTFail("unlisted")
+        } catch {
+            XCTAssertNotNil(error as? PlanRunner.Failure)
+        }
+        XCTAssertEqual(asked("/v1/orders/edit"), 1)
+    }
+
+    /// A cancel binds the offer at amount 0 and no price, whatever it trades: one placed elsewhere may be taken down too.
+    func testACancelBindsTheOfferAtAmountZero() async throws {
+        let store = try await readyStore()
+        let elsewhere = try openOrder(selling: usdc, buying: eurc, listed: false, offerId: "777")
+        let cancel = try await store.cancelOrderPlan(elsewhere)
+        XCTAssertEqual(cancel.bindings.order, PlanBindings.OrderBinding(op: "manageSellOffer", selling: usdc, buying: eurc, amount: 0, price: nil, offerId: "777"))
+        XCTAssertEqual(server.seen.last { $0.path == "/v1/orders/cancel" }?.json, ["offerId": "777"])
+    }
+
+    /// A plan whose order travels in two steps would place it twice: refused before the review, and so is a built order
+    /// that isn't the one typed. The same plan with one order step passes.
+    func testAPlanCarryingTheOrderTwiceIsRefusedBeforeTheReview() async throws {
+        let store = try await readyStore()
+        let me = TestAccount.seedSigner.address
+        func step(_ id: String, amount: Int64 = 100_000_000) -> String {
+            let xdr = TestEnvelope.offer(from: me, selling: "native", buying: usdc, amount: amount, price: (1, 5))
+            return #"{"id":"\#(id)","label":"Limit sell","status":"built","xdr":"\#(xdr)","#
+                + #""intent":{"kind":"limit_order","summary":"Sell 10 XLM at 0.2 USDC each","spend":{},"ops":["manageSellOffer"],"#
+                + #""order":{"op":"manageSellOffer","selling":"native","buying":"\#(usdc)","amount":"\#(amount)","price":{"n":1,"d":5},"offerId":"0"}},"#
+                + #""stepKind":"limit_order","maxFee":"100","feePayer":"user","reserveDelta":1}"#
+        }
+        func plan(_ steps: [String]) -> String {
+            #"{"planId":"p","kind":"limit_order","expiresAt":"2030-01-01T00:00:00.000Z","steps":[\#(steps.joined(separator: ","))]}"#
+        }
+        server.update { $0.orderPlan = plan([step("s1")]) }
+        let once = try await store.limitOrderPlan(side: "sell", sell: "XLM", buy: "USDC", amount: 100_000_000, price: "0.2")
+        XCTAssertEqual(once.plan.steps.count, 1)
+        for steps in [[step("s1"), step("s2")], [step("s1", amount: 100_000_001)]] {
+            server.update { $0.orderPlan = plan(steps) }
+            do {
+                _ = try await store.limitOrderPlan(side: "sell", sell: "XLM", buy: "USDC", amount: 100_000_000, price: "0.2")
+                XCTFail("\(steps.count) steps")
+            } catch {
+                XCTAssertNotNil(error as? PlanRunner.Failure, "\(error)")
+            }
+        }
     }
 }
