@@ -277,7 +277,7 @@ Deno.test("a change to the hot account's keys the webhook didn't take is sent ag
   const failed = (await run({})).out as Watch;
   assertEquals([failed.sent, failed.alerts], [0, []]);
   assertEquals(posted.length, 1);
-  // The next run still compares with the keys from before the change, so the change is raised again and sent.
+  // The change is held until the webhook takes it: the next run raises it again and sends it.
   lastResult = JSON.parse(JSON.stringify(failed));
   webhookStatus = 200;
   const resent = (await run({})).out as Watch;
@@ -285,8 +285,35 @@ Deno.test("a change to the hot account's keys the webhook didn't take is sent ag
   assertEquals(kinds(resent), ["keys"]);
   assertEquals(posted.length, 2);
   assert(posted[1].body.text.includes(`${OTHER}:1`));
-  // Delivered: the change is now the baseline, so the run after is quiet.
+  // Delivered: nothing is held, and the keys haven't changed since, so the run after is quiet.
   lastResult = JSON.parse(JSON.stringify(resent));
+  assertEquals(((await run({})).out as Watch).alerts, []);
+  assertEquals(posted.length, 2);
+});
+
+Deno.test("a signer added and removed again while the webhook was down is still reported once it answers", async () => {
+  // Run N-1 reads K1 (its own key).
+  reset();
+  lastResult = JSON.parse(JSON.stringify((await run({})).out));
+  // Run N reads K2 (OTHER added); the webhook is down.
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), signers: [...hotKeys().signers, { key: OTHER, weight: 1 }] };
+  webhookStatus = 503;
+  const down = (await run({})).out as Watch;
+  assertEquals([down.sent, posted.length], [0, 1]);
+  // Run N+1 reads K1 again (OTHER removed), with the webhook up: the change to K2 is sent, and the change back.
+  lastResult = JSON.parse(JSON.stringify(down));
+  accounts[SPONSOR.publicKey()] = hotKeys();
+  webhookStatus = 200;
+  const up = (await run({})).out as Watch;
+  assertEquals(posted.length, 2);
+  const sent = posted[1].body.text;
+  const k1 = `thresholds 0/0/0, signers ${SPONSOR.publicKey()}:1`;
+  const k2 = `thresholds 0/0/0, signers ${[SPONSOR.publicKey(), OTHER].map((k) => `${k}:1`).sort().join(", ")}`;
+  assert(sent.includes(`changed: was ${k1}, now ${k2}.`), sent);
+  assert(sent.includes(`changed: was ${k2}, now ${k1}.`), sent);
+  assertEquals([up.sent, kinds(up)], [2, ["keys", "keys"]]);
+  // Delivered: nothing is held any more, and the run after is quiet.
+  lastResult = JSON.parse(JSON.stringify(up));
   assertEquals(((await run({})).out as Watch).alerts, []);
   assertEquals(posted.length, 2);
 });
