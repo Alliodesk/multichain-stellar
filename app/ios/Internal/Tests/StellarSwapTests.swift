@@ -23,6 +23,8 @@ private final class FakeSwapSource: StellarSwapSource {
     var activityStatus: LiteReadStatus = .read
     /// The quotes to answer, in order; the last one answers every request after it.
     var quotes: [SwapQuote] = []
+    /// What every quote throws instead, when set.
+    var failure: Error?
     private(set) var quoted: [(sell: String, buy: String, amount: Int64, slippageBps: Int)] = []
     private(set) var built: [String?] = []
     /// Whether each build asked for the user's high-impact override.
@@ -45,6 +47,7 @@ private final class FakeSwapSource: StellarSwapSource {
 
     func swapQuote(sell: String, buy: String, amount: Int64, slippageBps: Int) async throws -> SwapQuote {
         quoted.append((sell, buy, amount, slippageBps))
+        if let failure { throw failure }
         guard let next = quotes.first else { throw NoRoute() }
         if quotes.count > 1 { quotes.removeFirst() }
         return next
@@ -829,6 +832,32 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(StellarSwapModel.describe(none), StellarSwapModel.noRoute)
         let offline = LiteAPIError.transport("offline")
         XCTAssertEqual(StellarSwapModel.describe(offline), LiteErrorText.describe(offline))
+    }
+
+    /// A watched address has no passkey: a quote that needs one says what it can do, as every review does for it, and a
+    /// passkey account is still asked to sign in with its passkey. The screen says which it is (`watching`, from the
+    /// session's `canSign`).
+    func testAWatchedAddressIsToldToSignInRatherThanAskedForAPasskey() async throws {
+        for watching in [true, false] {
+            let source = FakeSwapSource()
+            source.failure = LiteSession.Failure.needsPasskey
+            let model = try model(source)
+            model.watching = watching
+            model.amountText = "10"
+            await quoteOnce(model)
+            XCTAssertEqual(source.quoted.count, 1)
+            XCTAssertEqual(model.currentError, watching ? SessionError.readOnly.localizedDescription : LiteErrorText.describe(LiteSession.Failure.needsPasskey),
+                           watching ? "watched: sign in to trade" : "a passkey account: its passkey")
+            XCTAssertNil(model.review)
+        }
+        XCTAssertEqual(StellarSwapModel.describe(LiteSession.Failure.cancelled, watching: true), LiteErrorText.describe(LiteSession.Failure.cancelled),
+                       "other failures read as before")
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarSwapTests.swift → Tests → Internal → ios
+        let view = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Trade/StellarSwapView.swift"), encoding: .utf8)
+        XCTAssertTrue(view.contains(".onChange(of: session?.canSign, initial: true) { _, canSign in model.watching = canSign == false }"),
+                      "the screen tells the model a watched address is on screen")
     }
 
     // MARK: - Max, percents and the amount

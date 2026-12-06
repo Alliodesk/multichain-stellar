@@ -98,6 +98,7 @@ struct StellarSwapView: View {
                 }
             }
             .onChange(of: session?.publicReads.markets) { _, rows in model.markets = rows ?? [] }
+            .onChange(of: session?.canSign, initial: true) { _, canSign in model.watching = canSign == false }
             .task(id: "\(model.sell)|\(model.buy)|\(model.account ?? "")") { await model.learnSides() }
             .task(id: model.quoteKey) { await model.quote() }
             .onChange(of: router.pendingStellar, initial: true) { _, pending in
