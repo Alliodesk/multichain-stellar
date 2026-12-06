@@ -70,6 +70,8 @@ Deno.test("each needed setting that is missing or wrong fails the check", () => 
     [{ KEEPER_SECRET: SPONSOR.secret() }, "✗ KEEPER_SECRET: the keeper's account is the sponsor's"],
     [{ SOROSWAP_API_KEY: undefined }, "✗ SOROSWAP_API_KEY: not set: swaps skip the Soroswap aggregator and its partner fee"],
     [{ SOROSWAP_API_KEY: "s".repeat(5) }, "✗ SOROSWAP_API_KEY: " + "SOROSWAP_API_KEY doesn't look like an API key"],
+    [{ STELLAR_RPC_URL: undefined }, "✗ STELLAR_RPC_URL: not set: mainnet has no public RPC"],
+    [{ STELLAR_RPC_URL: "" }, "✗ STELLAR_RPC_URL: not set: mainnet has no public RPC"],
   ];
   for (const [change, want] of cases) {
     const { code, out } = run({ ...GOOD, ...change });
@@ -79,9 +81,9 @@ Deno.test("each needed setting that is missing or wrong fails the check", () => 
 });
 
 Deno.test("the recommended settings are reported, never fatal", () => {
-  const { code, out } = run({ ...GOOD, STELLAR_RPC_URL: undefined, LITE_ALERT_WEBHOOK: undefined, LITE_SPONSOR_WATCH: "off" });
+  const { code, out } = run({ ...GOOD, LITE_ALERT_WEBHOOK: undefined, LITE_SPONSOR_WATCH: "off" });
   assertEquals(code, 0);
-  assertEquals(failing(out).length, 3);
+  assertEquals(failing(out).length, 2);
   assert(failing(out).every((l) => l.endsWith("(reported only)")));
 });
 

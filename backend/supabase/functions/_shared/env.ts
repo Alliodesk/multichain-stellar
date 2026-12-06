@@ -89,6 +89,11 @@ function rpcOverride(): string | undefined {
   return value;
 }
 
+/** The refusal for a network with no RPC URL: mainnet has no public RPC, so the API's comes from STELLAR_RPC_URL. */
+export function rpcMissing(network: string): string {
+  return `STELLAR_RPC_URL is not set: ${network} has no public RPC`;
+}
+
 /** How DyorHQ's sponsor signs (DyorHQ on Stellar, plan step 2): `local`, with SPONSOR_SECRET in these functions, as
  *  testnet always has; or `remote`, through the sponsor signing service (backend/sponsor-signer), which holds the hot
  *  key outside Supabase and signs only setups and starter swaps within its own limits. */
@@ -635,7 +640,7 @@ export const env = {
  *  characters (env.jwtSecret), named but never its value or length. For both: the database URL: the lite_api role's, a
  *  postgres URL, over TLS off this machine (env.dbUrl); the network and its RPC: a known LITE_NETWORK and deployment,
  *  and a STELLAR_RPC_URL that is https, plain http only for a testnet RPC on this machine, with no user name or password
- *  off testnet (env.network); the minimum app build, a whole number
+ *  off testnet (env.network), and set on a network with no public RPC (mainnet); the minimum app build, a whole number
  *  (env.minBuild); and every ceiling, each a whole number when set: the rate ceilings over every caller
  *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _METADATA_GLOBAL, _STATE_GLOBAL,
  *  _STATE_PUBLIC_GLOBAL, _LIVE_GLOBAL, _LIVE_PUBLIC_GLOBAL and _PROFILE_READ_GLOBAL), read when a request is counted,
@@ -649,7 +654,8 @@ export const env = {
 export function checkEnv(opts: { sessions?: boolean } = {}): void {
   if (opts.sessions) env.jwtSecret;
   env.dbUrl;
-  env.network;
+  const net = env.network;
+  if (!net.rpcUrl) throw new Error(rpcMissing(net.name));
   env.minBuild;
   env.rateAuthGlobal;
   env.rateQuoteGlobal;

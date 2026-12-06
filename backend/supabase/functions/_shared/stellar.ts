@@ -24,7 +24,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { sql, tableExists } from "./db.ts";
-import { env, isLoopbackHost } from "./env.ts";
+import { env, isLoopbackHost, rpcMissing } from "./env.ts";
 import { ApiError, errorText } from "./http.ts";
 import { NetworkConfig } from "./networks.ts";
 
@@ -44,7 +44,11 @@ export function rpcAllowsHttp(url: string): boolean {
   }
 }
 
+/** The API's RPC client, made once. A network with no RPC URL (mainnet has no public one: STELLAR_RPC_URL sets it) is
+ *  refused here with the variable to set, rather than as an unreadable URL error on every call; checkEnv refuses it at
+ *  start already. */
 export function rpcServer(net: NetworkConfig = env.network): rpc.Server {
+  if (!net.rpcUrl) throw new Error(rpcMissing(net.name));
   if (!rpcClient) rpcClient = new rpc.Server(net.rpcUrl, { allowHttp: rpcAllowsHttp(net.rpcUrl) });
   return rpcClient;
 }

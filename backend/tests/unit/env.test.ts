@@ -227,6 +227,12 @@ Deno.test("the functions refuse to start on a missing LITE_DB_URL, one that turn
   // The network and its RPC: an unknown name, an RPC reached in the clear, and off testnet one with a user name and
   // password, each refused, the URL never quoted.
   withEnv({ LITE_NETWORK: "devnet", LITE_DB_URL: HOSTED_DB }, () => assertThrows(() => checkEnv(), Error, 'Unknown network "devnet"'));
+  // Mainnet has no public RPC: without STELLAR_RPC_URL the functions refuse to start, rather than answering every RPC
+  // route with an error. Testnet keeps its public one.
+  withEnv({ LITE_NETWORK: "mainnet", LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: undefined }, () => {
+    assertThrows(() => checkEnv(), Error, "STELLAR_RPC_URL is not set: mainnet has no public RPC");
+  });
+  withEnv({ LITE_NETWORK: "testnet", LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: undefined }, () => checkEnv());
   const unsafeRpc = [
     { LITE_NETWORK: "testnet", STELLAR_RPC_URL: `http://rpc.provider.example/${RPC_KEY}` },
     { LITE_NETWORK: "testnet", STELLAR_RPC_URL: "ws://127.0.0.1:8000/rpc" },
@@ -302,8 +308,10 @@ Deno.test("the functions refuse to start on a rate ceiling or a daily media budg
   };
   const unset = Object.fromEntries(Object.keys(ceilings).map((name) => [name, undefined]));
   for (const network of ["testnet", "mainnet"]) {
-    withEnv({ ...unset, LITE_NETWORK: network, LITE_DB_URL: HOSTED_DB }, () => checkEnv());
-    withEnv({ ...ceilings, LITE_NETWORK: network, LITE_DB_URL: HOSTED_DB }, () => checkEnv());
+    // Mainnet has no public RPC, so its functions start only with STELLAR_RPC_URL set.
+    const rpc = network === "mainnet" ? `https://rpc.provider.example/v1/${RPC_KEY}` : undefined;
+    withEnv({ ...unset, LITE_NETWORK: network, LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: rpc }, () => checkEnv());
+    withEnv({ ...ceilings, LITE_NETWORK: network, LITE_DB_URL: HOSTED_DB, STELLAR_RPC_URL: rpc }, () => checkEnv());
   }
   // Each malformed on its own, the others valid: what count() refuses would otherwise pass here and fail every request
   // on its routes.
@@ -727,6 +735,10 @@ function rpcAt(latest: number): void {
   server.getLatestLedger = () => Promise.resolve({ id: "l", protocolVersion: 23, sequence: latest });
   server.getEvents = () => Promise.resolve({ events: [], latestLedger: latest, cursor: "" });
 }
+
+Deno.test("rpcServer: a network with no RPC URL is refused with the variable to set, before any client is made", () => {
+  assertThrows(() => rpcServer({ ...MAINNET, rpcUrl: "" }), Error, "STELLAR_RPC_URL is not set: mainnet has no public RPC");
+});
 
 Deno.test("rpcAllowsHttp: plain http only to an RPC on this machine; never to another host, never for a URL that doesn't parse", async () => {
   for (const url of ["http://127.0.0.1:8000/rpc", "http://localhost:8000/rpc", "http://LocalHost:8000/rpc", "http://[::1]:8000/rpc"]) {
