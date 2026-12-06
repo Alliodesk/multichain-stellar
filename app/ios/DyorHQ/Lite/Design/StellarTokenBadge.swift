@@ -24,6 +24,15 @@ struct StellarTokenBadge: View {
         case testAsset
         /// A coin under a day old, which has no 24h change yet.
         case new
+
+        /// Whether the badge warns about the asset (unlisted, a look-alike, a test asset): a warning is read whole, even
+        /// before a long code. A launch or New badge gives way to the code.
+        var isWarning: Bool {
+            switch self {
+            case .unverified, .imitation, .testAsset: true
+            case .launch, .new: false
+            }
+        }
     }
 
     let kind: Kind
