@@ -512,4 +512,25 @@ final class StellarOnboardingModelTests: XCTestCase {
         XCTAssertTrue(fees.steps.contains(where: \.built))
         return fees
     }
+
+    /// Onboarding's way back to a network where the account is set up already (a testnet reset sent it to Testnet's
+    /// setup, and Mainnet still has it): offered only in a build that can run there, and a switch to it lets the account
+    /// go to its app there. A switch to a network where it isn't set up keeps the setup going.
+    func testOnboardingOffersTheNetworkSwitchOnlyWhereTheAccountCanGoBack() throws {
+        let both: [StellarNetwork] = [.mainnet, .testnet]
+        XCTAssertTrue(Model.offersNetworkSwitch(current: .testnet, available: both) { $0 == .mainnet }, "gone from Testnet, set up on Mainnet")
+        XCTAssertFalse(Model.offersNetworkSwitch(current: .testnet, available: [.testnet]) { $0 == .mainnet }, "a build without Mainnet")
+        XCTAssertFalse(Model.offersNetworkSwitch(current: .testnet, available: both) { _ in false }, "set up nowhere: the setup is network-free")
+        XCTAssertFalse(Model.offersNetworkSwitch(current: .mainnet, available: both) { $0 == .mainnet }, "only the network it is on")
+
+        let a = try owner(1)
+        let model = Model()
+        model.began(for: a)
+        let before = model.letGo
+        model.switchedNetwork(setUpThere: false)
+        XCTAssertEqual(model.holding, a, "not set up there: its setup goes on")
+        model.switchedNetwork(setUpThere: true)
+        XCTAssertNil(model.holding, "set up there: onboarding lets it go")
+        XCTAssertNotEqual(model.letGo, before, "the root draws again")
+    }
 }
