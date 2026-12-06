@@ -246,7 +246,7 @@ final class ProfileStoreTests: XCTestCase {
         let (_, store) = try await ready()
         routes.update { $0.profiles[self.owner] = .init(handle: "mine") }
         await store.profiles.refresh()
-        XCTAssertNotNil(defaults.data(forKey: ProfileStore.savedKey(owner)))
+        XCTAssertNotNil(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)))
 
         // The next launch, with the server out of reach: the Home avatar's name shows before anything is read.
         routes.update { $0.offline = true }
@@ -272,7 +272,7 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertTrue(session.profiles === profiles)
 
         await session.signOut()
-        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner)), "nothing of the profile stays on this iPhone")
+        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)), "nothing of the profile stays on this iPhone")
         XCTAssertNil(session.store)
         XCTAssertNil(session.profiles)
         XCTAssertNil(profiles.own)
@@ -299,10 +299,10 @@ final class ProfileStoreTests: XCTestCase {
         _ = profiles.profile(for: later)
 
         await session.signOut()
-        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner)))
+        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)))
         await reading.value
         try await Task.sleep(for: .milliseconds(800))
-        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner)), "the answer that landed after sign-out saved nothing")
+        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)), "the answer that landed after sign-out saved nothing")
         XCTAssertNil(profiles.own)
         XCTAssertEqual(profiles.blocked, [])
         XCTAssertEqual(profiles.cache.count, 0, "nor the public read that landed after it")
@@ -310,12 +310,77 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertNil(profiles.profile(for: other))
     }
 
+    // MARK: - Each network's own
+
+    /// Each network's server keeps its own profile and blocks: what this iPhone saved for Testnet never shows on
+    /// Mainnet, and the reverse. Testnet keeps the key earlier builds wrote, every one of them on Testnet.
+    func testTheSavedProfileAndBlocksAreEachNetworksOwn() throws {
+        let blocked = Self.others(1)
+        let saved = try JSONEncoder().encode(ProfileStore.Saved(profile: StellarProfile(address: owner, handle: "tester"), blocked: blocked))
+        defaults.set(saved, forKey: ProfileStore.savedKey(owner, network: .testnet))
+        let onTestnet = LiteStore(env: env, backend: backend, address: owner, config: nil, defaults: defaults)
+        XCTAssertEqual(onTestnet.profiles.own?.handle, "tester")
+        XCTAssertEqual(onTestnet.profiles.blocked, Set(blocked))
+
+        let t = PinnedContracts.testnet
+        let mainnetPins = PinnedContracts(network: .mainnet, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles,
+                                          setupAsset: t.setupAsset, feePolicy: t.feePolicy, rpcURL: t.rpcURL,
+                                          runtimeWasmHashes: t.runtimeWasmHashes, durations: t.durations,
+                                          maxLaunchFeeStroops: t.maxLaunchFeeStroops)
+        let mainnet = LiteEnvironment(apiURL: server.base, pinned: mainnetPins, buildNumber: 23)
+        let onMainnet = LiteStore(env: mainnet, backend: backend, address: owner, config: nil, defaults: defaults)
+        XCTAssertNil(onMainnet.profiles.own, "Testnet's handle isn't Mainnet's")
+        XCTAssertTrue(onMainnet.profiles.blocked.isEmpty, "nor its blocks")
+        XCTAssertEqual(ProfileStore.savedKey(owner, network: .testnet), "lite.profile.\(owner)", "the key earlier builds wrote")
+        XCTAssertEqual(ProfileStore.savedKey(owner, network: .mainnet), "lite.profile.mainnet.\(owner)")
+    }
+
+    /// What a Mainnet session saves and forgets is Mainnet's own: a block made there is saved for Mainnet's next launch,
+    /// while what Testnet saved stays as it was and Testnet's store still reads it; Sign out of Stellar on Mainnet leaves
+    /// it too.
+    func testWhatMainnetSavesAndForgetsLeavesTestnetsProfileAndBlocks() async throws {
+        let (other, blockedOnTestnet) = (Self.others(2)[0], Self.others(2)[1])
+        let testnetSaved = try JSONEncoder().encode(ProfileStore.Saved(profile: StellarProfile(address: owner, handle: "tester"),
+                                                                       blocked: [blockedOnTestnet]))
+        defaults.set(testnetSaved, forKey: ProfileStore.savedKey(owner, network: .testnet))
+
+        // Mainnet's session, with Testnet's pins under Mainnet's name, against the same server: its config names Testnet,
+        // so the session pauses, and its store and saved session stay.
+        let t = PinnedContracts.testnet
+        let mainnetPins = PinnedContracts(network: .mainnet, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles,
+                                          setupAsset: t.setupAsset, feePolicy: t.feePolicy, rpcURL: t.rpcURL,
+                                          runtimeWasmHashes: t.runtimeWasmHashes, durations: t.durations,
+                                          maxLaunchFeeStroops: t.maxLaunchFeeStroops)
+        let mainnet = LiteEnvironment(apiURL: server.base, pinned: mainnetPins, buildNumber: 23)
+        let keys = TestAccount.seedKeys(tally: tally)
+        defaults.set(true, forKey: LiteSession.activatedKey(keys.address))
+        vault.save(server.issueSession(), account: keys.address, network: "mainnet")
+        let session = LiteSession(env: mainnet, stellarAddress: keys.address, keys: keys, setupKey: nil, backend: backend, vault: vault, defaults: defaults)
+        sessions.append(session)
+        await session.resumeAtLaunch()
+        let onMainnet = try XCTUnwrap(session.store)
+        XCTAssertNil(onMainnet.profiles.own, "Testnet's handle isn't Mainnet's")
+
+        try await onMainnet.profiles.block(other)
+        XCTAssertEqual(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)), testnetSaved, "Testnet's saved profile and blocks are as they were")
+        let relaunched = LiteStore(env: mainnet, backend: backend, address: owner, config: nil, defaults: defaults)
+        XCTAssertEqual(relaunched.profiles.blocked, [other], "Mainnet's next launch reads Mainnet's block")
+        XCTAssertNil(relaunched.profiles.own)
+        let onTestnet = LiteStore(env: env, backend: backend, address: owner, config: nil, defaults: defaults)
+        XCTAssertEqual(onTestnet.profiles.blocked, [blockedOnTestnet], "Testnet's store reads Testnet's blocks only")
+        XCTAssertEqual(onTestnet.profiles.own?.handle, "tester")
+
+        await session.signOut()
+        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner, network: .mainnet)), "Mainnet's goes with Mainnet's sign-out")
+        XCTAssertEqual(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)), testnetSaved, "Testnet's stays")
+    }
+
     // MARK: - A server without profiles yet
 
     func testA404MakesProfilesUnavailableAndEveryAddressShowsShort() async throws {
         // A profile this iPhone saved before, and a server that answers every profile route 404.
         let saved = try JSONEncoder().encode(ProfileStore.Saved(profile: StellarProfile(address: owner, handle: "mine")))
-        defaults.set(saved, forKey: ProfileStore.savedKey(owner))
+        defaults.set(saved, forKey: ProfileStore.savedKey(owner, network: .testnet))
         routes.update { $0.deployed = false }
         let (_, store) = try await ready()
         let profiles = store.profiles
@@ -460,7 +525,7 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertEqual(profiles.status, .failed)
         XCTAssertEqual(profiles.blocked, [other, another])
         XCTAssertNil(profiles.profile(for: another))
-        let saved = try JSONDecoder().decode(ProfileStore.Saved.self, from: XCTUnwrap(defaults.data(forKey: ProfileStore.savedKey(owner))))
+        let saved = try JSONDecoder().decode(ProfileStore.Saved.self, from: XCTUnwrap(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet))))
         XCTAssertEqual(saved.blocked, [other, another].sorted())
     }
 
@@ -480,7 +545,7 @@ final class ProfileStoreTests: XCTestCase {
         }
         XCTAssertEqual(profiles.blocked, [other], "still blocked on the server: hidden again")
         XCTAssertNil(profiles.profile(for: other))
-        let saved = try JSONDecoder().decode(ProfileStore.Saved.self, from: XCTUnwrap(defaults.data(forKey: ProfileStore.savedKey(owner))))
+        let saved = try JSONDecoder().decode(ProfileStore.Saved.self, from: XCTUnwrap(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet))))
         XCTAssertEqual(saved.blocked, [other])
     }
 
@@ -535,7 +600,7 @@ final class ProfileStoreTests: XCTestCase {
         try await profiles.save(handle: "after")
         await reading.value
         XCTAssertEqual(profiles.own?.handle, "after", "the read answered from before the save: the save's stays")
-        let saved = try JSONDecoder().decode(ProfileStore.Saved.self, from: XCTUnwrap(defaults.data(forKey: ProfileStore.savedKey(owner))))
+        let saved = try JSONDecoder().decode(ProfileStore.Saved.self, from: XCTUnwrap(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet))))
         XCTAssertEqual(saved.profile?.handle, "after")
 
         routes.update { $0.pause = [:]; $0.blocked = [formerly] }
@@ -775,7 +840,7 @@ final class ProfileStoreTests: XCTestCase {
         XCTAssertTrue(server.seen.contains { $0.method == "DELETE" && $0.path == "/v1/profile" && $0.token != nil })
         XCTAssertNil(profiles.own)
         XCTAssertEqual(profiles.blocked, [])
-        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner)))
+        XCTAssertNil(defaults.data(forKey: ProfileStore.savedKey(owner, network: .testnet)))
         XCTAssertNil(routes.current.profiles[owner])
 
         routes.update { $0.deployed = false }

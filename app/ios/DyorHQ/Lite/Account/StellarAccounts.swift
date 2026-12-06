@@ -239,7 +239,11 @@ final class StellarSessions {
         // Sign out of Stellar signs out of both networks: the other network's session goes too, and its figures.
         let network = lite.env.pinned.network
         lite.onSignOut = { stellar in
-            for other in LiteGate.networks where other != network { DyorHQLiteKeys.endSession(of: stellar, network: other) }
+            for other in LiteGate.networks where other != network {
+                DyorHQLiteKeys.endSession(of: stellar, network: other)
+                // The other network's profile and blocks, as this iPhone saved them (the session removed its own).
+                UserDefaults.standard.removeObject(forKey: ProfileStore.savedKey(stellar, network: other))
+            }
             for each in LiteGate.networks { StellarSaved.shared(for: each).forget(owner) }
         }
         return lite

@@ -15,6 +15,7 @@ import XCTest
 @MainActor
 private final class FakeSwapSource: StellarSwapSource {
     let address = "GCLJGH5ZEKQ4G5FLKD6Z5667CUAWQZCNZRMDZLSZKARC6GMOTN46BNYH"
+    var network: StellarNetwork = .testnet
     var config: LiteConfig?
     var account: AccountView?
     var holdings: StellarHoldings?
@@ -1160,10 +1161,10 @@ final class StellarSwapTests: XCTestCase {
         let defaults = try temporaryDefaults()
         let source = FakeSwapSource()
         for (saved, read) in [(1_500, 100), (0, 100), (-5, 100), (1_000, 1_000), (1, 1)] {
-            defaults.set(saved, forKey: StellarSwapModel.slippageKey(source.address))
-            XCTAssertEqual(StellarSwapModel.storedSlippage(for: source.address, defaults: defaults), read, "saved \(saved)")
+            defaults.set(saved, forKey: StellarSwapModel.slippageKey(source.address, network: source.network))
+            XCTAssertEqual(StellarSwapModel.storedSlippage(for: source.address, network: source.network, defaults: defaults), read, "saved \(saved)")
         }
-        defaults.set(1_500, forKey: StellarSwapModel.slippageKey(source.address))
+        defaults.set(1_500, forKey: StellarSwapModel.slippageKey(source.address, network: source.network))
         source.account = try account()
         source.fees = try fees()
         source.quotes = [try quote([("sdex", 18_938_032, 18_748_651)])]
@@ -1210,8 +1211,31 @@ final class StellarSwapTests: XCTestCase {
         let again = StellarSwapModel(defaults: defaults)
         again.attach(source)
         XCTAssertEqual(again.slippageBps, 300)
-        XCTAssertTrue(StellarSwapModel.slippageKey(source.address).hasPrefix("lite."), "every Lite default starts with lite. (§3.10 rule 9)")
-        XCTAssertTrue(StellarSwapModel.slippageKey(source.address).hasSuffix(source.address), "per address")
+        XCTAssertTrue(StellarSwapModel.slippageKey(source.address, network: .testnet).hasPrefix("lite."), "every Lite default starts with lite. (§3.10 rule 9)")
+        XCTAssertTrue(StellarSwapModel.slippageKey(source.address, network: .testnet).hasSuffix(source.address), "per address")
+    }
+
+    /// The slippage is each network's: a tolerance tried on Testnet never carries to Mainnet, where the default holds
+    /// until the person picks one there. Testnet keeps the key earlier builds wrote, every one of them on Testnet.
+    func testSlippageIsKeptPerNetwork() throws {
+        let defaults = try temporaryDefaults()
+        let testnet = FakeSwapSource()
+        let model = StellarSwapModel(defaults: defaults)
+        model.attach(testnet)
+        model.slippageBps = 1_000
+        model.saveSlippage()
+        let mainnet = FakeSwapSource()
+        mainnet.network = .mainnet
+        let onMainnet = StellarSwapModel(defaults: defaults)
+        onMainnet.attach(mainnet)
+        XCTAssertEqual(onMainnet.slippageBps, 100, "Testnet's 10% isn't Mainnet's")
+        onMainnet.slippageBps = 50
+        onMainnet.saveSlippage()
+        let backOnTestnet = StellarSwapModel(defaults: defaults)
+        backOnTestnet.attach(testnet)
+        XCTAssertEqual(backOnTestnet.slippageBps, 1_000)
+        XCTAssertEqual(StellarSwapModel.slippageKey(testnet.address, network: .testnet), "lite.slippage.\(testnet.address)", "the key earlier builds wrote")
+        XCTAssertEqual(StellarSwapModel.slippageKey(testnet.address, network: .mainnet), "lite.slippage.mainnet.\(testnet.address)")
     }
 
     // MARK: - Swap History

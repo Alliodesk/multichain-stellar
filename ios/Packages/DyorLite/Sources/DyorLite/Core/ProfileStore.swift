@@ -7,9 +7,9 @@ import StellarKit
 /// also `LiteSession.profiles`) and gone with it at Sign out of Stellar.
 ///
 /// - The own profile and the blocked addresses are read with the account (`LiteStore.refreshAll`, or `refresh()` on
-///   demand) and saved on this iPhone per account (`savedKey(_:)`), so Home's avatar shows at launch before anything is
-///   read, and a blocked account stays hidden even when a read goes out without the session's token. Sign out of
-///   Stellar forgets them, and nothing still under way brings them back.
+///   demand) and saved on this iPhone per account and network (`savedKey(_:network:)`), so Home's avatar shows at
+///   launch before anything is read, and a blocked account stays hidden even when a read goes out without the session's
+///   token. Sign out of Stellar forgets them, and nothing still under way brings them back.
 /// - Someone else's profile (`profile(for:)`) comes from memory, kept 5 minutes; asking schedules a read. The addresses
 ///   asked within a short window (`batchWindow`, 50 ms) go out together, at most 50 per request. A read that fails
 ///   leaves what is known as it is. The own address is answered from the own profile, which shows to its owner even
@@ -85,8 +85,8 @@ public final class ProfileStore {
     /// Public profiles by address. Observed, so a row that asked redraws when its answer lands.
     private(set) var cache: [String: Cached] = [:]
 
-    /// What this iPhone keeps of the account between launches (`savedKey(_:)`): its own profile and the addresses it
-    /// blocked.
+    /// What this iPhone keeps of the account on a network between launches (`savedKey(_:network:)`): its own profile
+    /// and the addresses it blocked.
     struct Saved: Codable, Equatable {
         var profile: StellarProfile?
         var blocked: [String]?
@@ -95,6 +95,8 @@ public final class ProfileStore {
     // MARK: - Inside
 
     let api: LiteAPI
+    /// The network of the session's server, which keeps this profile and these blocks: what is saved here is its own.
+    let network: StellarNetwork
     /// Where the own profile and the blocks are saved between launches, per account: the session's defaults (nil saves
     /// nothing).
     @ObservationIgnored let defaults: UserDefaults?
@@ -132,11 +134,12 @@ public final class ProfileStore {
     /// The most addresses one public read asks for: the server's cap.
     static let batchSize = 50
 
-    init(owner: String, api: LiteAPI, defaults: UserDefaults?) {
+    init(owner: String, network: StellarNetwork, api: LiteAPI, defaults: UserDefaults?) {
         self.owner = owner
+        self.network = network
         self.api = api
         self.defaults = defaults
-        let saved = Self.saved(owner: owner, defaults: defaults)
+        let saved = Self.saved(owner: owner, network: network, defaults: defaults)
         own = saved?.profile
         blocked = Set(saved?.blocked ?? [])
     }
@@ -377,7 +380,7 @@ public final class ProfileStore {
         guard !retired else { return }
         own = nil
         blocked = []
-        defaults?.removeObject(forKey: Self.savedKey(owner))
+        defaults?.removeObject(forKey: Self.savedKey(owner, network: network))
     }
 
     /// A save: signed in first, the answer kept as the own profile and saved on this iPhone. Once it ends, a read of
@@ -535,12 +538,16 @@ public final class ProfileStore {
 
     // MARK: - Saved, and forgotten
 
-    /// Where the own profile and the blocked addresses are saved between launches, per Stellar address. Sign out of
-    /// Stellar removes it; the host removes `lite.profile.*` with `lite.activated.*` at sign-out and erase.
-    public nonisolated static func savedKey(_ address: String) -> String { "lite.profile.\(address)" }
+    /// Where the own profile and the blocked addresses are saved between launches, per Stellar address and per network:
+    /// each network's server keeps its own profile and blocks, so Testnet's handle, avatar and blocks never show on
+    /// Mainnet (`LiteNetworkDefaults`). Sign out of Stellar removes them; the host removes every network's with
+    /// `lite.activated.*` at sign-out and erase.
+    public nonisolated static func savedKey(_ address: String, network: StellarNetwork) -> String {
+        LiteNetworkDefaults.name("lite.profile", address, network: network)
+    }
 
-    private static func saved(owner: String, defaults: UserDefaults?) -> Saved? {
-        guard let data = defaults?.data(forKey: savedKey(owner)), var saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+    private static func saved(owner: String, network: StellarNetwork, defaults: UserDefaults?) -> Saved? {
+        guard let data = defaults?.data(forKey: savedKey(owner, network: network)), var saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
         if saved.profile?.address != owner { saved.profile = nil }
         saved.blocked = saved.blocked?.filter { $0 != owner && StrKey.isValid(.accountID, $0) }
         return saved
@@ -555,8 +562,8 @@ public final class ProfileStore {
     /// nothing to keep removes what was saved.
     private func remember() {
         guard !retired, let defaults else { return }
-        guard own != nil || !blocked.isEmpty else { return defaults.removeObject(forKey: Self.savedKey(owner)) }
-        if let data = try? JSONEncoder().encode(Saved(profile: own, blocked: blocked.sorted())) { defaults.set(data, forKey: Self.savedKey(owner)) }
+        guard own != nil || !blocked.isEmpty else { return defaults.removeObject(forKey: Self.savedKey(owner, network: network)) }
+        if let data = try? JSONEncoder().encode(Saved(profile: own, blocked: blocked.sorted())) { defaults.set(data, forKey: Self.savedKey(owner, network: network)) }
     }
 
     /// Sign out of Stellar: the own profile, the blocks and every profile read go, here and on this iPhone, and for
@@ -574,7 +581,7 @@ public final class ProfileStore {
         cache = [:]
         failedAt = [:]
         status = .unread
-        defaults?.removeObject(forKey: Self.savedKey(owner))
+        defaults?.removeObject(forKey: Self.savedKey(owner, network: network))
     }
 
     // MARK: - Helpers

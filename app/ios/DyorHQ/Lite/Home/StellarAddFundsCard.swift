@@ -487,17 +487,23 @@ struct StellarAddFundsCard: View {
 final class StellarFundingWatch {
     private(set) var phase: StellarFunding.Phase = .checking
     @ObservationIgnored private var owner: String?
+    @ObservationIgnored private var ownerNetwork: StellarNetwork?
     /// The last read that answered: a rise since it is a deposit that arrived.
     @ObservationIgnored private var last: StellarFunding.Reading?
 
-    /// Where the card's ✕ is remembered for the address: it never shows again there.
-    static func closedKey(_ address: String) -> String { "lite.funding.\(address)" }
+    /// Where the card's ✕ is remembered for the address on `network`: it never shows again there. Each network's own,
+    /// so closing the card on Testnet leaves Mainnet's (`LiteNetworkDefaults`).
+    nonisolated static func closedKey(_ address: String, network: StellarNetwork) -> String {
+        LiteNetworkDefaults.name("lite.funding", address, network: network)
+    }
 
     func watch(store: LiteStore, markets: LitePublicReads, isTestnet: Bool, defaults: UserDefaults = .standard) async {
-        if owner != store.address {
+        let network = store.env.pinned.network
+        if owner != store.address || ownerNetwork != network {
             owner = store.address
+            ownerNetwork = network
             last = nil
-            phase = defaults.bool(forKey: Self.closedKey(store.address)) ? .done : .checking
+            phase = defaults.bool(forKey: Self.closedKey(store.address, network: network)) ? .done : .checking
         }
         while phase.isWatching, !Task.isCancelled {
             let reading = await read(store, markets: markets, isTestnet: isTestnet)
@@ -520,9 +526,9 @@ final class StellarFundingWatch {
         }
     }
 
-    /// The first trade was offered and the person closed it: never again for this address.
-    func close(address: String, defaults: UserDefaults = .standard) {
-        defaults.set(true, forKey: Self.closedKey(address))
+    /// The first trade was offered and the person closed it: never again for this address on `network`.
+    func close(address: String, network: StellarNetwork, defaults: UserDefaults = .standard) {
+        defaults.set(true, forKey: Self.closedKey(address, network: network))
         phase = .done
     }
 

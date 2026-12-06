@@ -149,9 +149,10 @@ enum DyorHQLiteKeys {
 
     /// Sign-out and erase (`LiteKeyBootstrap.forget`): the session's refresh token family is revoked (in the background,
     /// best effort), then the Stellar seed, session and account kept for `evm` go, with DyorHQLite's notes about the account (set up,
-    /// signed out of Stellar, the transfers it was told about, its own public profile and the accounts it blocked as
-    /// `ProfileStore` saved them), the Stellar figures saved for it (`StellarSaved`), the remembered address, and what the
-    /// network switch of earlier builds remembered for it. Call before UserDefaults is wiped: it holds the Stellar address
+    /// signed out of Stellar, the transfers it was told about, and on each network: its setup found gone, its own public
+    /// profile and the accounts it blocked as `ProfileStore` saved them, the Add funds card closed, its slippage), the
+    /// Stellar figures saved for it (`StellarSaved`), the remembered address, and what the network switch of earlier
+    /// builds remembered for it. Call before UserDefaults is wiped: it holds the Stellar address
     /// the Keychain items are filed under.
     static func forget(evm: Address) {
         let defaults = UserDefaults.standard
@@ -161,12 +162,17 @@ enum DyorHQLiteKeys {
             // Every network's: the app's sign-out signs out of Mainnet and Testnet alike.
             for network in LiteGate.networks { revokeSession(of: stellar, network: network) }
             StellarKeychain.erase(account: stellar)
-            for note in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), "lite.notified.\(stellar)",
-                         ProfileStore.savedKey(stellar)] {
+            for note in [LiteSession.activatedKey(stellar), LiteSession.signedOutKey(stellar), "lite.notified.\(stellar)"] {
                 defaults.removeObject(forKey: note)
             }
-            // Each network's setup found gone (a testnet reset).
-            for network in LiteGate.networks { defaults.removeObject(forKey: LiteSession.setUpGoneKey(stellar, network: network)) }
+            // Each network's notes and settings for the account: its profile and blocks there, the Add funds card closed,
+            // its slippage.
+            for network in LiteGate.networks {
+                for note in [LiteSession.setUpGoneKey(stellar, network: network), ProfileStore.savedKey(stellar, network: network),
+                             StellarFundingWatch.closedKey(stellar, network: network), StellarSwapModel.slippageKey(stellar, network: network)] {
+                    defaults.removeObject(forKey: note)
+                }
+            }
         }
         StellarKeychain.eraseAccount(owner: evm.checksummed)
         for network in LiteGate.networks { StellarSaved.shared(for: network).forget(evm) }

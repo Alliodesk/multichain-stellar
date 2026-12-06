@@ -507,10 +507,75 @@ final class StellarHomeTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
         let watch = StellarFundingWatch()
-        watch.close(address: stellar, defaults: defaults)
+        watch.close(address: stellar, network: .testnet, defaults: defaults)
         XCTAssertEqual(watch.phase, .done)
-        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar)))
-        XCTAssertTrue(StellarFundingWatch.closedKey(stellar).hasPrefix("lite."), "every Lite default starts with lite. (§3.10 rule 9)")
+        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .testnet)))
+        XCTAssertTrue(StellarFundingWatch.closedKey(stellar, network: .testnet).hasPrefix("lite."), "every Lite default starts with lite. (§3.10 rule 9)")
+    }
+
+    /// The card's ✕ is each network's: closed on Testnet, Mainnet's card still shows, and the reverse. Testnet keeps the
+    /// key earlier builds wrote, every one of them on Testnet.
+    func testClosingTheCardOnOneNetworkLeavesTheOthers() throws {
+        let suite = "stellar-home-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        StellarFundingWatch().close(address: stellar, network: .testnet, defaults: defaults)
+        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .testnet)))
+        XCTAssertFalse(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .mainnet)), "Mainnet's card still shows")
+        XCTAssertEqual(StellarFundingWatch.closedKey(stellar, network: .testnet), "lite.funding.\(stellar)", "the key earlier builds wrote")
+        XCTAssertEqual(StellarFundingWatch.closedKey(stellar, network: .mainnet), "lite.funding.mainnet.\(stellar)")
+        StellarFundingWatch().close(address: stellar, network: .mainnet, defaults: defaults)
+        XCTAssertTrue(defaults.bool(forKey: StellarFundingWatch.closedKey(stellar, network: .mainnet)))
+    }
+
+    /// The account's session on `network`, resumed as an account set up on this iPhone with no key and no session here
+    /// (the public view), its server out of reach. Mainnet is Testnet's pins under Mainnet's name.
+    private func session(on network: StellarNetwork, address: String) async throws -> LiteSession {
+        let t = PinnedContracts.testnet
+        let pinned = network == .testnet ? t : PinnedContracts(
+            network: network, sponsor: t.sponsor, launchTokenWasmHash: t.launchTokenWasmHash, roles: t.roles, setupAsset: t.setupAsset,
+            feePolicy: t.feePolicy, rpcURL: t.rpcURL, runtimeWasmHashes: t.runtimeWasmHashes, durations: t.durations,
+            maxLaunchFeeStroops: t.maxLaunchFeeStroops)
+        let env = LiteEnvironment(apiURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9/lite")), pinned: pinned, buildNumber: 1)
+        let session = LiteSession(env: env, stellarAddress: address, keys: nil)
+        await session.resumeAtLaunch()
+        XCTAssertEqual(session.store?.env.pinned.network, network)
+        return session
+    }
+
+    /// The card as Home's watch shows it for `session`'s store: its first decision, made before anything is read (the
+    /// watch's task is cancelled before it reads).
+    private func watched(_ watch: StellarFundingWatch, _ session: LiteSession, defaults: UserDefaults) async throws -> StellarFunding.Phase {
+        let store = try XCTUnwrap(session.store)
+        let task = Task { await watch.watch(store: store, markets: session.publicReads, isTestnet: store.env.pinned.network == .testnet, defaults: defaults) }
+        task.cancel()
+        await task.value
+        return watch.phase
+    }
+
+    /// Home's watch reads the ✕ of the network its store is on: the card closed on Testnet still shows on Mainnet, and
+    /// the card closed on Mainnet still shows on Testnet, for the same account and the same watch switching networks.
+    func testTheCardClosedOnOneNetworkStillShowsOnTheOther() async throws {
+        let address = try StellarSigner(seed: (0..<32).map { _ in UInt8.random(in: 0...255) }).address
+        UserDefaults.standard.set(true, forKey: LiteSession.activatedKey(address))
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: LiteSession.activatedKey(address)) }
+        let onTestnet = try await session(on: .testnet, address: address)
+        let onMainnet = try await session(on: .mainnet, address: address)
+
+        for closed in [StellarNetwork.testnet, .mainnet] {
+            let suite = "stellar-home-tests-\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+            let watch = StellarFundingWatch()
+            watch.close(address: address, network: closed, defaults: defaults)
+            let (here, other) = closed == .testnet ? (onTestnet, onMainnet) : (onMainnet, onTestnet)
+            let shownOnOther = try await watched(watch, other, defaults: defaults)
+            XCTAssertNotEqual(shownOnOther, .done, "closed on \(closed.name): the other network's card still shows")
+            let shownHere = try await watched(watch, here, defaults: defaults)
+            XCTAssertEqual(shownHere, .done, "closed on \(closed.name): not there")
+            let shownAgain = try await watched(watch, other, defaults: defaults)
+            XCTAssertNotEqual(shownAgain, .done, "back on the other network: it shows again")
+        }
     }
 
     // MARK: - Source rules

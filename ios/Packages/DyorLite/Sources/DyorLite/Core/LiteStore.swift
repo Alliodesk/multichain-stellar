@@ -75,7 +75,7 @@ public final class LiteStore {
         self.backend = backend
         self.address = address
         self.config = config
-        profiles = ProfileStore(owner: address, api: backend.api, defaults: defaults)
+        profiles = ProfileStore(owner: address, network: env.pinned.network, api: backend.api, defaults: defaults)
         profiles.store = self
     }
 
