@@ -329,4 +329,35 @@ final class StellarKeysTests: XCTestCase {
         XCTAssertEqual(DyorHQLiteKeys.make(method: .imported, stellar: address, phrase: { _ in "" })?.approvalAuthenticates,
                        BiometricGate.canAuthenticateOwner)
     }
+
+    // MARK: - A key kept on this iPhone, on Mainnet
+
+    /// On Mainnet, where the balances are real, a seed kept on this iPhone signs only where the device can check its
+    /// owner: with no passcode an action is refused before the seed is read, saying how to fix it, and with no Try again.
+    /// With a passcode it asks once, as on Testnet. Testnet without a passcode still signs on the Confirm.
+    func testOnMainnetASeedSignsNothingWithoutADevicePasscode() async throws {
+        final class Reads: @unchecked Sendable { var count = 0 }
+        let reads = Reads()
+        let asked = Asked()
+        let mainnet = GatedSeedKeyProvider(address: address, methodLabel: "Imported wallet", network: "mainnet",
+                                           seed: { [seed] in reads.count += 1; return seed }, ownerCheck: counted(asked, passcode: false))
+        let refused = await oneAction(mainnet)
+        XCTAssertEqual(refused, .ownerCheckUnavailable)
+        XCTAssertEqual(asked.prompts, 0)
+        XCTAssertEqual(reads.count, 0, "the seed isn't read")
+        XCTAssertFalse(LiteSession.Failure.ownerCheckUnavailable.canRetry, "Close, not Try again: a passcode has to be set first")
+        XCTAssertNotNil(LiteSession.Failure.ownerCheckUnavailable.errorDescription)
+
+        let withPasscode = Asked()
+        let checked = GatedSeedKeyProvider(address: address, methodLabel: "Imported wallet", network: "mainnet",
+                                           seed: { [seed] in seed }, ownerCheck: counted(withPasscode))
+        let ran = await oneAction(checked)
+        XCTAssertNil(ran)
+        XCTAssertEqual(withPasscode.prompts, 1, "Face ID or the passcode once")
+
+        let onTestnet = Asked()
+        XCTAssertNil(await oneAction(seedKeys(passcode: false, asked: onTestnet)), "Testnet signs on the Confirm")
+        XCTAssertTrue(GatedSeedKeyProvider.requiresOwnerCheck(network: "mainnet"))
+        XCTAssertFalse(GatedSeedKeyProvider.requiresOwnerCheck(network: "testnet"))
+    }
 }

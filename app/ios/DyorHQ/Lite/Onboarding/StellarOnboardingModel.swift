@@ -533,6 +533,9 @@ final class StellarOnboardingModel {
         case .accessRevoked: return .accessRevoked
         case .inviteRejected: return .inviteNeeded
         case .setUpFailed: return .generic
+        // On Mainnet a key kept on this iPhone signs only where it has a passcode: the package's words say so, in the
+        // user's language, and that nothing was signed.
+        case .ownerCheckUnavailable: return .serverText(failure.errorDescription ?? "")
         case .server(let message):
             // At the sign-in, nothing was sent. The package's own words for the refusal, and the app's for a sign-in
             // that can't have a Stellar wallet yet (`signInRefusals`), are in the user's language and say what stopped
