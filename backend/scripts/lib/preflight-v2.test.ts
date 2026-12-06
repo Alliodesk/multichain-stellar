@@ -226,6 +226,9 @@ const LEDGER_COST = xdr.ConfigSettingEntry.configSettingContractLedgerCostV0(
 function fakeRpc(opts: { resources: [number, number, number]; settings?: "ok" | "missing" | "down" }) {
   const calls: string[] = [];
   const server = {
+    getNetwork() {
+      return Promise.resolve({ passphrase: "Test SDF Network ; September 2015", protocolVersion: 23 });
+    },
     getLedgerEntries(...keys: xdr.LedgerKey[]) {
       calls.push(`getLedgerEntries ${keys.map((k) => k.switch().name).join(",")}`);
       if (opts.settings === "down") return Promise.reject(new Error("503 Service Unavailable"));
@@ -288,6 +291,7 @@ Deno.test("liveUntil() reads each instance's and WASM's live-until ledger; a mis
   const missing = "CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR";
   const hash = "ab".repeat(32);
   const server = {
+    getNetwork: () => Promise.resolve({ passphrase: "Test SDF Network ; September 2015", protocolVersion: 23 }),
     getLedgerEntries(...keys: xdr.LedgerKey[]) {
       const entries = keys
         .filter((k) => k.switch().name === "contractCode" || Address.fromScAddress(k.contractData().contract()).toString() === id)
@@ -297,4 +301,26 @@ Deno.test("liveUntil() reads each instance's and WASM's live-until ledger; a mis
   };
   const live = await testnetChain(urls, { server: server as never }).liveUntil([id, missing], [hash]);
   assertEquals([...live.entries()], [[id, 600_000], [missing, null], [hash, 700_000]]);
+});
+
+Deno.test("testnetChain checks the RPC is on testnet before it reads or sends anything, once", async () => {
+  const calls: string[] = [];
+  const onNetwork = (passphrase: string) => ({
+    getNetwork() {
+      calls.push("getNetwork");
+      return Promise.resolve({ passphrase, protocolVersion: 23 });
+    },
+    getLatestLedger() {
+      calls.push("getLatestLedger");
+      return Promise.resolve({ id: "x", protocolVersion: 23, sequence: 7 });
+    },
+  });
+  const mainnet = testnetChain({ ...urls, rpcUrl: "https://rpc.provider.invalid/v1/a-provider-key" }, { server: onNetwork("Public Global Stellar Network ; September 2015") as never });
+  const e = await assertRejects(() => mainnet.latestLedger(), Error, "the RPC at rpc.provider.invalid is on another network, not testnet");
+  assert(!e.message.includes("a-provider-key"), "the RPC's path, where a provider's key sits, isn't quoted");
+  assertEquals(calls, ["getNetwork"], "nothing is read from an RPC on another network");
+  calls.length = 0;
+  const testnet = testnetChain(urls, { server: onNetwork("Test SDF Network ; September 2015") as never });
+  assertEquals([await testnet.latestLedger(), await testnet.latestLedger()], [7, 7]);
+  assertEquals(calls, ["getNetwork", "getLatestLedger", "getLatestLedger"]);
 });

@@ -161,8 +161,46 @@ export interface TestnetUrls {
 /** The RPC calls the chain makes (rpc.Server's), so tests can stand in for the network. */
 export type RpcLike = Pick<
   rpc.Server,
-  "getLedgerEntries" | "getLatestLedger" | "simulateTransaction" | "getAccount" | "sendTransaction" | "getTransaction"
+  "getNetwork" | "getLedgerEntries" | "getLatestLedger" | "simulateTransaction" | "getAccount" | "sendTransaction" | "getTransaction"
 >;
+
+/** `server`, each call made only once the RPC has said it serves `passphrase`'s network (getNetwork, asked once): a
+ *  STELLAR_RPC_URL left pointing at another network's RPC would otherwise answer a preflight with that network's
+ *  accounts and contracts. The refusal names the RPC by its host only, since a provider's key can sit in its path. */
+function onNetwork(server: RpcLike, passphrase: string, rpcUrl: string): RpcLike {
+  let checked: Promise<void> | null = null;
+  const check = () =>
+    checked ??= server.getNetwork().then((n) => {
+      if (n.passphrase !== passphrase) {
+        const host = (() => {
+          try {
+            return new URL(rpcUrl).host;
+          } catch {
+            return "STELLAR_RPC_URL";
+          }
+        })();
+        throw new Error(`the RPC at ${host} is on another network, not testnet ("${n.passphrase}"): nothing was read or sent. Unset STELLAR_RPC_URL or point it at a testnet RPC.`);
+      }
+    }).catch((e) => {
+      checked = null;
+      throw e;
+    });
+  // deno-lint-ignore no-explicit-any
+  const after = <K extends keyof RpcLike>(name: K) => (async (...args: any[]) => {
+    await check();
+    // deno-lint-ignore no-explicit-any
+    return (server[name] as any)(...args);
+  }) as RpcLike[K];
+  return {
+    getNetwork: (...args) => server.getNetwork(...args),
+    getLedgerEntries: after("getLedgerEntries"),
+    getLatestLedger: after("getLatestLedger"),
+    simulateTransaction: after("simulateTransaction"),
+    getAccount: after("getAccount"),
+    sendTransaction: after("sendTransaction"),
+    getTransaction: after("getTransaction"),
+  };
+}
 
 /** An account as Horizon's loadAccount reports it, in the kit's terms (balances in stroops, signers, thresholds). */
 export function accountInfo(id: string, a: any): AccountInfo {
@@ -188,10 +226,11 @@ export function accountInfo(id: string, a: any): AccountInfo {
   };
 }
 
-/** Stellar testnet through its public endpoints (or STELLAR_RPC_URL for RPC, as the functions use it). `deps` replaces
- *  the RPC and Horizon clients (tests). */
+/** Stellar testnet through its public endpoints (or STELLAR_RPC_URL for RPC, as the functions use it). The RPC must
+ *  answer that it serves testnet before anything is read from it or sent (onNetwork). `deps` replaces the RPC and
+ *  Horizon clients (tests). */
 export function testnetChain(urls: TestnetUrls, deps: { server?: RpcLike; horizon?: Pick<Horizon.Server, "loadAccount"> } = {}): Chain {
-  const server: RpcLike = deps.server ?? new rpc.Server(urls.rpcUrl, { allowHttp: urls.rpcUrl.startsWith("http://") });
+  const server = onNetwork(deps.server ?? new rpc.Server(urls.rpcUrl, { allowHttp: urls.rpcUrl.startsWith("http://") }), TESTNET_PASSPHRASE, urls.rpcUrl);
   const horizon = deps.horizon ?? new Horizon.Server(urls.horizonUrl);
   const instance = async (id: string) => {
     const r = await server.getLedgerEntries(instanceKey(id));
