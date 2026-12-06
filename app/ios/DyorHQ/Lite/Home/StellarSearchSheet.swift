@@ -507,15 +507,22 @@ struct StellarSearchSheet: View {
         }
     }
 
+    /// Whether a code is short enough to be shown whole beside any badge: a ticker of up to five characters.
+    static func wholeCode(_ code: String) -> Bool { code.count <= 5 }
+
     private func label(_ entry: StellarSearchEntry) -> some View {
         HStack(spacing: 12) {
             StellarTokenLogo.init(symbol: entry.code, classic: entry.classic, image: entry.image, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
+                    // A short code is always read whole ("SGH", never "S…"); a long one gives way to a warning.
                     Text(verbatim: entry.code).font(.headline).lineLimit(1)
-                    // The label is read whole, Unverified above all: a long code gives way to it ("USDC-XTAR-SOROSWAP-LP"
-                    // left "No…" of Spanish's "No verificado").
-                    if let badge = entry.badge { StellarTokenBadge(badge).fixedSize() }
+                        .fixedSize(horizontal: Self.wholeCode(entry.code), vertical: false)
+                    // A warning is read whole, Unverified above all: a long code gives way to it ("USDC-XTAR-SOROSWAP-LP"
+                    // left "No…" of Spanish's "No verificado"). A launch's badge gives way to the code.
+                    if let badge = entry.badge {
+                        StellarTokenBadge(badge).fixedSize(horizontal: badge.isWarning, vertical: false)
+                    }
                 }
                 (offers(entry)
                     ? Text(verbatim: entry.detail)

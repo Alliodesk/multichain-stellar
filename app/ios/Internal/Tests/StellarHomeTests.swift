@@ -38,6 +38,26 @@ final class StellarHomeTests: XCTestCase {
         XCTAssertEqual(bytes[3], 255, "the band's background is opaque")
     }
 
+    func testThePickerShowsAShortCodeWholeAndOnlyAWarningBeatsALongOne() throws {
+        // "SGH" beside "DyorHQ Launch" read "S…": a short code is always whole, and a launch's badge gives way to the code.
+        XCTAssertTrue(StellarSearchSheet.wholeCode("SGH"))
+        XCTAssertTrue(StellarSearchSheet.wholeCode("TLYW"))
+        XCTAssertTrue(StellarSearchSheet.wholeCode("USDC5"))
+        XCTAssertFalse(StellarSearchSheet.wholeCode("USDC-XTAR-SOROSWAP-LP"), "a long code gives way to a warning")
+        XCTAssertTrue(StellarTokenBadge.Kind.unverified.isWarning)
+        XCTAssertTrue(StellarTokenBadge.Kind.imitation("USDC").isWarning)
+        XCTAssertTrue(StellarTokenBadge.Kind.testAsset.isWarning)
+        XCTAssertFalse(StellarTokenBadge.Kind.launch.isWarning, "a launch's badge gives way")
+        XCTAssertFalse(StellarTokenBadge.Kind.new.isWarning)
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() } // StellarHomeTests.swift → Tests → Internal → ios
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Home/StellarSearchSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains(".fixedSize(horizontal: Self.wholeCode(entry.code), vertical: false)"), "the code's width")
+        XCTAssertTrue(sheet.contains("StellarTokenBadge(badge).fixedSize(horizontal: badge.isWarning, vertical: false)"), "the badge's width")
+        XCTAssertFalse(sheet.contains("StellarTokenBadge(badge).fixedSize()"), "no badge always wins over the code")
+    }
+
     private static let allRead: [LitePart: LiteReadStatus] = [.spot: .read, .earn: .read, .launch: .read]
 
     private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
