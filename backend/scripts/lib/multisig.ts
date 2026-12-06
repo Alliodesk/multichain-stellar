@@ -1,6 +1,10 @@
 // Multisig custody for DyorHQ's role accounts on Stellar (mainnet plan, section 1: every role that can move money or
 // change a rule is a classic account that only the owner controls, with several signer keys).
 //
+// Parked for later: every role is a single key for now (custody.ts, MAINNET_POLICIES), so on mainnet only the
+// single-key shape below is used. The 2-of-3 and hot-with-owners shapes, and the tooling built on them (owner-v2.ts
+// multisig and sign --cosign), stay tested and ready, and run only against testnet's rehearsal.
+//
 // Three shapes, one per kind of role:
 //   2-of-3            Admin, Guardian, Treasury. Three signer keys of weight 1, the account's own master
 //                     key at weight 0, and the low, medium and high thresholds all at 2: any two keys act, one alone

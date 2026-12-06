@@ -27,6 +27,7 @@ import { type DeployCtx, main as deployMain, TESTNET_MAX_ENTRY_TTL, TTL_EXTEND_D
 import { TESTNET } from "../supabase/functions/_shared/networks.ts";
 import { main as ownerMain, type OwnerCtx } from "./owner-v2.ts";
 import { contractIdFor, normalize } from "./lib/contract-ids.ts";
+import { parseCustody } from "./lib/custody.ts";
 import { KEYS_FILE, QA_KEYS_FILE, recordingIo, ROLES_FILE } from "./lib/owner-files.ts";
 import { tallySignatures } from "./lib/multisig.ts";
 import type { AccountInfo, Chain, TxOutcome } from "./lib/preflight-v2.ts";
@@ -1351,6 +1352,16 @@ Deno.test("multisig: the admin becomes a 2-of-3 after a yes in a terminal; the p
     assertEquals(a.signers.find((x) => x.key === roles.ADMIN_PUBLIC)?.weight, 0);
     for (const x of keys) assertEquals(a.signers.find((y) => y.key === x.publicKey())?.weight, 1);
     assertStringIncludes(yes.out, `"signers": [${keys.map((x) => `"${x.publicKey()}"`).join(", ")}]`);
+    // The lines it prints for custody-testnet.json, put in place of the admin's entry there, give a file that parses,
+    // with the admin as the 2-of-3 of these keys.
+    const lines = yes.out.split("\n");
+    const from = lines.findIndex((l) => l.startsWith('Put these in custody-testnet.json under "admin"'));
+    const to = lines.findIndex((l, i) => i > from && l.startsWith("From now on"));
+    assert(from >= 0 && to > from, yes.out);
+    const custody = JSON.parse(await Deno.readTextFile(`${repo}backend/supabase/functions/_shared/deployments/custody-testnet.json`));
+    custody.roles.admin = { ...custody.roles.admin, ...JSON.parse(`{${lines.slice(from + 1, to).join("\n")}}`) };
+    const pasted = parseCustody(JSON.stringify(custody), "testnet").slots.find((s) => s.role === "admin");
+    assertEquals(pasted, { role: "admin", policy: "2-of-3", account: roles.ADMIN_PUBLIC, signers: keys.map((x) => x.publicKey()), hot: null });
     // Again: already done, nothing sent.
     const again = await owner(k, ["multisig", "admin", "--signers", list], { terminal: true, answer: "y" });
     assertEquals(again.code, 0);
@@ -1371,8 +1382,7 @@ Deno.test("multisig: the custody rules hold against custody-testnet.json: the gu
     const dir = `${k.root}backend/supabase/functions/_shared/deployments`;
     await Deno.mkdir(dir, { recursive: true });
     const file = JSON.parse(await Deno.readTextFile(`${repo}backend/supabase/functions/_shared/deployments/custody-testnet.json`));
-    file.roles.admin.account = roles.ADMIN_PUBLIC;
-    file.roles.admin.signers = keys;
+    file.roles.admin = { policy: "2-of-3", account: roles.ADMIN_PUBLIC, signers: keys };
     await Deno.writeTextFile(`${dir}/custody-testnet.json`, JSON.stringify(file));
     const r = await owner(k, ["multisig", "guardian", "--signers", [keys[0], Keypair.random().publicKey(), Keypair.random().publicKey()].join(","), "--decode-only"]);
     assertEquals(r.code, 1);

@@ -6,26 +6,42 @@
 // A slot the owner hasn't sent yet is null, a placeholder. Nothing here invents an address: a script that needs a role
 // refuses to run while its slot is empty (requireComplete), and custody-check.ts lists every empty slot.
 //
-// Each role names its policy in the file, from the ones CUSTODY_ROLES allows for it: a multisig (the plan's default),
-// or a single key, its own account for that one function. Either way the rules between roles hold: every role is a
-// different account, and no key signs for two roles. Code reads the role's account from here and never cares which
-// policy it has, so switching a role between the two is an edit to this file and nothing else.
+// Every role is a single key: its own account for that one function, with no other signer (the owner's choice for
+// mainnet, and the default everywhere). The rules between roles hold: every role is a different account, and no key
+// signs for two roles. Code reads the role's account from here and never cares which policy it has.
+//
+// Parked for later: the multisig policies (2-of-3, and hot-with-owners for the sponsor hot account) and their tooling
+// (multisig.ts, owner-v2.ts multisig and sign --cosign). A mainnet file may not use them; testnet's file may, for a
+// rehearsal of that tooling only. Moving mainnet to multisig later is a change here (MAINNET_POLICIES) and in the file.
 import { isAccountKey, type MultisigSpec, type Policy, specErrors } from "./multisig.ts";
 
 export const CUSTODY_FORMAT = "dyorhq-custody/1";
 
-/** Every role a custody file may name: the policies it may have (the first is the plan's default) and what it is for. */
+/** Every role a custody file may name: the policies it may have and what it is for. The first policy, single-key, is
+ *  every role's default; the others are parked (PARKED_POLICIES). */
 export const CUSTODY_ROLES = {
-  admin: { policies: ["2-of-3", "single-key"], what: "admin of DyorHQ's contracts (pause, fee ceiling, asset and venue lists, the DCA beta allowlist and caps) and deployer" },
-  guardian: { policies: ["2-of-3", "single-key"], what: "can only cancel a pending treasury, venue or guardian change, or pause new DCA plans and runs; never moves funds" },
-  treasury: { policies: ["2-of-3", "single-key"], what: "receives every fee: the Soroswap partner payout and the DCA fee" },
-  sponsorHot: { policies: ["hot-with-owners", "single-key"], what: "pays new accounts' reserves and setup fee-bumps; the owner tops it up by hand (there is no sponsor vault)" },
+  admin: { policies: ["single-key", "2-of-3"], what: "admin of DyorHQ's contracts (pause, fee ceiling, asset and venue lists, the DCA beta allowlist and caps) and deployer" },
+  guardian: { policies: ["single-key", "2-of-3"], what: "can only cancel a pending treasury, venue or guardian change, or pause new DCA plans and runs; never moves funds" },
+  treasury: { policies: ["single-key", "2-of-3"], what: "receives every fee: the Soroswap partner payout and the DCA fee" },
+  sponsorHot: { policies: ["single-key", "hot-with-owners"], what: "pays new accounts' reserves and setup fee-bumps; the owner tops it up by hand (there is no sponsor vault)" },
   keeper: { policies: ["single-key"], what: "runs due recurring buys and extends contract lifetimes; holds a little XLM, no fees, no admin" },
 } as const satisfies Record<string, { policies: readonly Policy[]; what: string }>;
 export type CustodyRole = keyof typeof CUSTODY_ROLES;
 
-/** The roles each network's file must name. Testnet's rehearsal covers the three roles its v2 contracts use; its
- *  sponsor stays the single Friendbot-funded key it has today. */
+/** The only policy a mainnet role may have: every mainnet role is a single key. */
+export const MAINNET_POLICIES: readonly Policy[] = ["single-key"];
+
+/** Parked for later: the multisig policies. Only testnet's file may use them, to rehearse the multisig tooling. */
+export const PARKED_POLICIES: readonly Policy[] = ["2-of-3", "hot-with-owners"];
+
+/** The policies a role may have in a network's file: on mainnet a single key only; on testnet also the parked ones. */
+export function allowedPolicies(role: CustodyRole, network: "mainnet" | "testnet"): readonly Policy[] {
+  const all = CUSTODY_ROLES[role].policies as readonly Policy[];
+  return network === "mainnet" ? all.filter((p) => MAINNET_POLICIES.includes(p)) : all;
+}
+
+/** The roles each network's file must name. Testnet's file covers the three roles its v2 contracts use; its sponsor
+ *  stays the single Friendbot-funded key it has today. */
 export const NETWORK_ROLES: Record<"mainnet" | "testnet", CustodyRole[]> = {
   mainnet: ["admin", "guardian", "treasury", "sponsorHot", "keeper"],
   testnet: ["admin", "guardian", "treasury"],
@@ -52,8 +68,8 @@ const fail = (file: string, why: string): never => {
 };
 
 /** Reads a custody file and checks its form: the format, the network, exactly that network's roles, each role's policy
- *  one CUSTODY_ROLES allows for it, and every value null or a valid G-address. Throws on anything else. The rules
- *  between roles are custodyErrors'. */
+ *  one allowedPolicies gives it on that network (a single key on mainnet), and every value null or a valid G-address.
+ *  Throws on anything else. The rules between roles are custodyErrors'. */
 export function parseCustody(text: string, network: "mainnet" | "testnet", file = `custody-${network}.json`): Custody {
   let raw: any;
   try {
@@ -83,13 +99,16 @@ export function parseCustody(text: string, network: "mainnet" | "testnet", file 
   for (const role of want) {
     const r = roles[role];
     if (typeof r !== "object" || r === null) fail(file, `the ${role} role is missing`);
-    const allowedPolicies = CUSTODY_ROLES[role].policies as readonly Policy[];
-    if (!allowedPolicies.includes(r.policy)) {
-      fail(file, `${role}.policy must be ${allowedPolicies.map((p) => JSON.stringify(p)).join(" or ")}`);
+    const allowed = allowedPolicies(role, network);
+    if (!allowed.includes(r.policy)) {
+      const parked = network === "mainnet" && PARKED_POLICIES.includes(r.policy)
+        ? `: every mainnet role is a single key, and ${JSON.stringify(r.policy)} is parked for later`
+        : "";
+      fail(file, `${role}.policy must be ${allowed.map((p) => JSON.stringify(p)).join(" or ")}${parked}`);
     }
     const policy = r.policy as Policy;
-    const allowed = new Set(["policy", "account", "signers", "hot", "note"]);
-    const unknown = Object.keys(r).filter((k) => !allowed.has(k));
+    const fields = new Set(["policy", "account", "signers", "hot", "note"]);
+    const unknown = Object.keys(r).filter((k) => !fields.has(k));
     if (unknown.length) fail(file, `${role} has fields a custody file doesn't use: ${unknown.join(", ")}`);
     const account = key(r.account, `${role}.account`);
     const wantSigners = policy === "single-key" ? 0 : 3;
@@ -112,8 +131,9 @@ const filled = (s: CustodySlot) => [s.account, ...s.signers, s.hot].filter((v): 
 /** The rules between roles, on the values that are filled in (placeholders are never an error here):
  *  - each role's own spec is well-formed (no repeated key, the account isn't its own signer);
  *  - every role account is a different account, and no role account signs for another role;
- *  - the guardian's keys are none of the admin's, so one set of keys can't both propose and wave through a change;
  *  - the keeper's key signs for no other role;
+ *  and, for the parked multisig policies:
+ *  - the guardian's keys are none of the admin's, so one set of keys can't both propose and wave through a change;
  *  - the sponsor hot account's hot key is nobody else's. */
 export function custodyErrors(c: Custody): string[] {
   const out: string[] = [];
@@ -164,6 +184,16 @@ export function requireComplete(c: Custody): Map<CustodyRole, MultisigSpec> {
     throw new Error(`the ${c.network} custody file isn't complete, so nothing runs against it:\n  ${problems.join("\n  ")}`);
   }
   return new Map(c.slots.map((s) => [s.role, { policy: s.policy, account: s.account!, signers: s.signers as string[], hot: s.hot ?? undefined }]));
+}
+
+/** A role's entry in a custody file for a spec, as the lines that replace what the file holds for that role: its
+ *  policy, account and signers (owner-v2.ts multisig prints them for the account it has just converted). */
+export function custodyEntryLines(spec: MultisigSpec): string[] {
+  return [
+    `"policy": ${JSON.stringify(spec.policy)},`,
+    `"account": ${JSON.stringify(spec.account)},`,
+    `"signers": [${spec.signers.map((k) => JSON.stringify(k)).join(", ")}]`,
+  ];
 }
 
 /** Where the custody files live, from the repository root. */

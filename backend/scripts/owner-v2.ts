@@ -34,7 +34,7 @@ import { Address, Asset, BASE_FEE, FeeBumpTransaction, type Keypair, Operation, 
 import { TESTNET } from "../supabase/functions/_shared/networks.ts";
 import { ADMIN_FNS, type AdminFn, adminFn, type AdminTarget, type ArgValue, decodeAdminArgs, describeAdminCall, MAX_VALID_FOR } from "./admin-v2.ts";
 import { aquariusLiveCheck, loadAquariusFixtures } from "./lib/aqua-float.ts";
-import { custodyErrors, custodyPath, parseCustody } from "./lib/custody.ts";
+import { custodyEntryLines, custodyErrors, custodyPath, parseCustody } from "./lib/custody.ts";
 import { afterSetup, checkMultisig, isAccountKey, type MultisigSpec, requiredWeight, setupBlockers, setupOperations, specErrors, tallySignatures, weights } from "./lib/multisig.ts";
 import {
   completeRoles,
@@ -905,9 +905,8 @@ async function multisig(ctx: OwnerCtx, args: string[]): Promise<number> {
     say("✗ The account doesn't read back as planned: check it on StellarExpert before you rely on it.");
     return 1;
   }
-  say(`Put these in custody-testnet.json under "${role}":`);
-  say(`  "account": "${address}",`);
-  say(`  "signers": [${signers.map((k) => `"${k}"`).join(", ")}]`);
+  say(`Put these in custody-testnet.json under "${role}", in place of what it holds:`);
+  for (const l of custodyEntryLines(spec)) say(`  ${l}`);
   say(`From now on the ${role} signs admin calls with: owner-v2.ts sign <file> --as ${role} --cosign (two of the three signers, each with their own SIGNER_SECRET).`);
   return 0;
 }
