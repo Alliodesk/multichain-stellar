@@ -138,7 +138,7 @@ struct StellarCreateLaunchView: View {
     private var quoteCode: String { quote?.code ?? "" }
     private var quoteIsXLM: Bool { quote.map { $0.contract == economics?.launchFee.contract } ?? false }
     private var launchFee: Int64 { terms.flatMap { Int64($0.launchFee) } ?? economics.flatMap { Int64($0.launchFee.amount) } ?? 0 }
-    private var initialBuy: Int64 { StellarAmount.parse(initialBuyText) ?? 0 }
+    private var initialBuy: Int64 { StellarFormat.typedUnits(initialBuyText) ?? 0 }
     private var firstBuy: LaunchV2FirstBuy? { terms.flatMap { LaunchV2Store.firstBuy(initialBuy, terms: $0, creatorFeeBps: creatorFeeBps) } }
 
     private var recipient: StellarAccountID? { StellarAccountID(recipientText.trimmingCharacters(in: .whitespacesAndNewlines)) }

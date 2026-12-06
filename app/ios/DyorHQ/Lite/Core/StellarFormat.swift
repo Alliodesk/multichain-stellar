@@ -13,6 +13,13 @@ enum StellarFormat {
     /// Every Stellar asset's decimals unless it says otherwise: XLM, the classic assets and the launches' coins.
     static let decimals = 7
 
+    /// A typed amount in base units, whatever the keyboard's decimal mark: "0,5" and "0.5" are both one half, as Swap,
+    /// Send and Transfer read theirs (DyorKit's `Amount.parse`). Nil for anything that isn't a plain positive decimal or
+    /// doesn't fit.
+    static func typedUnits(_ text: String, decimals: Int = decimals) -> Int64? {
+        Amount.parse(text, decimals: decimals).flatMap { Int64(exactly: $0) }
+    }
+
     /// An amount for display, from base units: "1,250.5", "0.0₆42", or compact "1.2M".
     static func units(_ units: Int64, decimals: Int = decimals, compact: Bool = false) -> String {
         NumberStyle.units(BigUInt(max(0, units)), decimals: decimals, compact: compact)

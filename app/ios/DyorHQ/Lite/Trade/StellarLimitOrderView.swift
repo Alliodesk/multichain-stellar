@@ -52,7 +52,7 @@ struct StellarLimitOrderView: View {
             ? LocalizedStringResource("\(buy.code) per \(sell.code)", table: "StellarSwap", comment: "A limit order's price field, its unit: how much of the first asset one of the second brings (USDC per XLM). The values are asset codes, never translated")
             : LocalizedStringResource("\(sell.code) per \(buy.code)", table: "StellarSwap", comment: "A limit order's price field, its unit: how much of the first asset one of the second brings (USDC per XLM). The values are asset codes, never translated")
     }
-    private var amount: Int64? { StellarAmount.parse(amountText).flatMap { $0 > 0 ? $0 : nil } }
+    private var amount: Int64? { StellarFormat.typedUnits(amountText).flatMap { $0 > 0 ? $0 : nil } }
     /// The price as the server reads it: digits and one point, whatever the keyboard's decimal mark.
     private var price: String? {
         let text = priceText.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
