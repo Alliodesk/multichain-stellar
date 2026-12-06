@@ -3,8 +3,9 @@
 //   - float: the hot account holds less than LITE_SPONSOR_MIN_XLM, or Horizon doesn't know it;
 //   - spend: today's sponsorships (fees and reserves, lite.sponsorships) passed 80% of LITE_SPONSOR_DAILY_CEILING;
 //   - refusals: LITE_SPONSOR_REFUSAL_ALERT or more sponsorships failed or were released in the last hour;
-//   - keys: the hot account's signers or thresholds changed since the last run that read them. A change nobody
-//     planned is someone else holding the account.
+//   - keys: the hot account's signers or thresholds changed since the last run that read them, or, with no run before
+//     it to compare with, the hot account has signers besides its own key. A change nobody planned is someone else
+//     holding the account.
 // There is no sponsor vault: the owner tops the hot account up by hand, so the float alert is the cue to do it.
 // Every alert is logged too. An alert that still holds is sent again only once it has cleared and come back, so a low
 // float is one message, not one every 10 minutes. The run's result (lite.job_runs) keeps the accounts' signers and
@@ -87,10 +88,11 @@ const stroops = (xlm: string) => {
   return BigInt(whole) * 10_000_000n + BigInt((frac + "0000000").slice(0, 7));
 };
 
-/** The last recorded run's result that read the accounts, if any. */
+/** The last recorded run's result that read the accounts, if any: a skipped run (LITE_SPONSOR_WATCH=off) read none,
+ *  so it's never what this run compares with. */
 async function lastRun(): Promise<Partial<SponsorWatch> | null> {
   if (!(await tableExists("lite.job_runs"))) return null;
-  const rows = await sql()`select result from lite.job_runs where job = 'sponsor_watch' and ok order by started_at desc limit 1`;
+  const rows = await sql()`select result from lite.job_runs where job = 'sponsor_watch' and ok and result -> 'hot' is not null order by started_at desc limit 1`;
   const result = rows[0]?.result;
   return result && typeof result === "object" ? result as Partial<SponsorWatch> : null;
 }
@@ -122,11 +124,23 @@ export function alertsFor(
     alerts.push({ key: "refusals", text: `${now.refusedLastHour} sponsorships failed or were released in the last hour.` });
   }
   const before = baselineOf(last);
-  if (before && before.address === hot.address && !sameKeys(before.keys, hot.keys)) {
-    alerts.push({
-      key: `keys:${hot.address}:${describe(hot.keys)}`,
-      text: `The sponsor's hot account ${hot.address} changed: was ${describe(before.keys)}, now ${describe(hot.keys)}. If nobody planned this, act now.`,
-    });
+  if (before && before.address === hot.address) {
+    if (!sameKeys(before.keys, hot.keys)) {
+      alerts.push({
+        key: `keys:${hot.address}:${describe(hot.keys)}`,
+        text: `The sponsor's hot account ${hot.address} changed: was ${describe(before.keys)}, now ${describe(hot.keys)}. If nobody planned this, act now.`,
+      });
+    }
+  } else if (hot.keys) {
+    // No baseline for this account yet (the first run, or a new hot account): the hot account is a single key, so any
+    // signer besides its own key is flagged rather than taken as the baseline.
+    const others = hot.keys.signers.filter((s) => !s.startsWith(`${hot.address}:`));
+    if (others.length > 0) {
+      alerts.push({
+        key: `keys:${hot.address}:${describe(hot.keys)}`,
+        text: `The sponsor's hot account ${hot.address} has signers besides its own key: ${others.join(", ")} (${describe(hot.keys)}). If nobody planned this, act now.`,
+      });
+    }
   }
   return alerts;
 }

@@ -46,10 +46,17 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 }) as typeof fetch;
 
 let lastResult: unknown = null;
+/** The run recorded before lastResult, if any. */
+let earlierResult: unknown = null;
 let today = { spent: "0", refused: 0 };
 replaceSql(fakeSql((q) => {
   if (q === "select to_regclass(?) is not null as present") return [{ present: true }];
-  if (q.startsWith("select result from lite.job_runs where job = 'sponsor_watch' and ok")) return lastResult ? [{ result: lastResult }] : [];
+  if (q.startsWith("select result from lite.job_runs where job = 'sponsor_watch' and ok")) {
+    // The recorded runs, newest first; a query that asks for one that read the accounts skips a skipped run's.
+    const runs = [lastResult, earlierResult].filter((r) => r !== null);
+    const read = q.includes("result -> 'hot' is not null") ? runs.filter((r) => (r as Record<string, unknown>).hot) : runs;
+    return read.length ? [{ result: read[0] }] : [];
+  }
   if (q.startsWith("select coalesce(sum(coalesce(fee_charged, fee_reserved) + reserves)")) return [today];
   throw new Error(`unexpected query: ${q}`);
 }));
@@ -76,6 +83,7 @@ async function run(vars: Record<string, string | undefined>): Promise<{ out: Awa
 function reset() {
   accounts = { [SPONSOR.publicKey()]: hotKeys() };
   lastResult = null;
+  earlierResult = null;
   today = { spent: "0", refused: 0 };
   webhookStatus = 200;
   posted.length = 0;
@@ -228,4 +236,32 @@ Deno.test("a change to the hot account's keys the webhook didn't take is sent ag
   lastResult = JSON.parse(JSON.stringify(resent));
   assertEquals(((await run({})).out as Watch).alerts, []);
   assertEquals(posted.length, 2);
+});
+
+Deno.test("the first run flags signers besides the hot account's own key; its own key alone is quiet", async () => {
+  reset();
+  assertEquals(((await run({})).out as Watch).alerts, []);
+  reset();
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), signers: [...hotKeys().signers, { key: OTHER, weight: 1 }] };
+  const w = (await run({})).out as Watch;
+  assertEquals(kinds(w), ["keys"]);
+  assert(w.alerts[0].text.includes(`${OTHER}:1`));
+  assert(w.alerts[0].text.includes("besides its own key"));
+  assertEquals(w.sent, 1);
+  // Once sent it's the baseline: the next run, the same keys, is quiet.
+  lastResult = JSON.parse(JSON.stringify(w));
+  assertEquals(((await run({})).out as Watch).alerts, []);
+});
+
+Deno.test("a skipped run never becomes the baseline: the change after it is still compared with the last run that read the keys", async () => {
+  reset();
+  const read = JSON.parse(JSON.stringify((await run({})).out));
+  // The watch was off for a run: its result holds no accounts, so it's never what the next run compares with.
+  const skipped = (await run({ LITE_SPONSOR_WATCH: "off" })).out;
+  assertEquals(skipped, { skipped: "LITE_SPONSOR_WATCH=off" });
+  [lastResult, earlierResult] = [skipped, read];
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), thresholds: [2, 2, 2] };
+  const w = (await run({})).out as Watch;
+  assertEquals(kinds(w), ["keys"]);
+  assert(w.alerts[0].text.includes("now thresholds 2/2/2"));
 });
