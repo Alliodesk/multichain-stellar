@@ -172,6 +172,8 @@ test("every secret pattern and heuristic fires, and no value is printed", () => 
     ["Telegram bot token", `bot ${digits(10)}:AA${fake(alnum(33))}`],
     ["known secret variable with a literal value", `AURORA_API_KEY=${fake(alnum(32))}`],
     ["known secret variable with a literal value", `SOROSWAP_API_KEY="${fake(alnum(40))}"`],
+    ["known secret variable with a literal value", `SIGNER_TOKEN=${fake(alnum(48))}`],
+    ["known secret variable with a literal value", `  SPONSOR_SIGNER_TOKEN: "${fake(alnum(40))}"`],
     ["UUID given to a key-named variable", `let auroraKey = "${fake(uuid())}"`],
     ["BIP-39 seed phrase (12+ wordlist words)", `const phrase = "${fake(seedPhrase(12))}";`],
     ["32-byte hex key passed to a key or wallet constructor", `const account = privateKeyToAccount("0x${fake(hex(32))}");`],
@@ -211,6 +213,29 @@ test("every secret pattern and heuristic fires, and no value is printed", () => 
   }
 });
 
+test("gitleaks' known-secret rule names the same variables as the scanner, and fires on the same lines", () => {
+  const toml = readFileSync(path.join(root, ".gitleaks.toml"), "utf8");
+  const rule = toml.split("[[rules]]").find((b) => /^id = "dyorhq-known-secret-variable"$/m.test(b));
+  assert.ok(rule, ".gitleaks.toml has no dyorhq-known-secret-variable rule");
+  const regex = rule.match(/^regex = '''(.+)'''$/m)[1];
+  const keywords = JSON.parse(rule.match(/^keywords = (\[.+\])$/m)[1]);
+  const scanner = readFileSync(path.join(root, "scripts/dev/secret-scan.sh"), "utf8");
+  const listed = scanner.match(/add_pattern "known secret variable with a literal value" \\\n\s*"\(([A-Z_|]+)\)/);
+  assert.ok(listed, "secret-scan.sh has no known-secret pattern");
+  const names = listed[1].split("|");
+  assert.deepEqual(regex.match(/^\(\?:([A-Z_|]+)\)/)[1].split("|"), names);
+  // gitleaks only runs a rule on text holding one of its keywords (case-insensitive substrings).
+  for (const n of names) assert.ok(keywords.some((k) => n.toLowerCase().includes(k)), `no gitleaks keyword covers ${n}`);
+  // The rule (RE2; the syntax it uses means the same as a JavaScript RegExp) fires on the signing service's token.
+  const re = new RegExp(regex);
+  for (const line of [`SIGNER_TOKEN=${alnum(48)}`, `SPONSOR_SIGNER_TOKEN: "${alnum(40)}"`, `SOROSWAP_API_KEY="${alnum(40)}"`]) {
+    assert.ok(re.test(line), "the gitleaks rule misses a SIGNER_TOKEN/SOROSWAP_API_KEY literal");
+  }
+  for (const line of ["SPONSOR_SIGNER_TOKEN=<the signing service's token>", 'const SIGNER_TOKEN = Deno.env.get("SIGNER_TOKEN");']) {
+    assert.ok(!re.test(line), line);
+  }
+});
+
 test("public identifiers, placeholders, prose and UI word lists do not fire", () => {
   const repo = newRepo("public");
   const [anvil0] = publicKeys;
@@ -240,6 +265,9 @@ test("public identifiers, placeholders, prose and UI word lists do not fire", ()
     `const tokenForDocs = "${exampleJwt}";`,
     `static let publicKey = 0x${hex(32)}`,
     'const AURORA_API_KEY = Deno.env.get("AURORA_API_KEY");',
+    'const SIGNER_TOKEN = Deno.env.get("SIGNER_TOKEN");',
+    "SPONSOR_SIGNER_TOKEN=<the signing service's token>",
+    "SPONSOR_SIGNER_TOKEN=${SPONSOR_SIGNER_TOKEN}",
     `const tabs = [${tabs.map((w) => `"${w}"`).join(", ")}];`,
     "// You can also sell any token that you hold, open more long or short order limit",
     "Recovery words are shown once: write them down and keep them offline, never in a screenshot.",

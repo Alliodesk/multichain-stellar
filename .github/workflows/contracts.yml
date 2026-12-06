@@ -1,9 +1,23 @@
 name: contracts
+# Besides contracts/: the deployment record budgets.rs reads, and what the reviewed-hash check runs on (its library and
+# the Deno config and lock it runs with).
 on:
   push:
-    paths: ["contracts/**", ".github/workflows/contracts.yml"]
+    paths:
+      - contracts/**
+      - backend/supabase/functions/_shared/deployments/testnet.json
+      - backend/scripts/lib/reviewed-hashes.ts
+      - backend/supabase/functions/deno.json
+      - backend/supabase/functions/deno.lock
+      - .github/workflows/contracts.yml
   pull_request:
-    paths: ["contracts/**", ".github/workflows/contracts.yml"]
+    paths:
+      - contracts/**
+      - backend/supabase/functions/_shared/deployments/testnet.json
+      - backend/scripts/lib/reviewed-hashes.ts
+      - backend/supabase/functions/deno.json
+      - backend/supabase/functions/deno.lock
+      - .github/workflows/contracts.yml
 # The job reads the repository and nothing else; upload-artifact v4 needs no further permission.
 permissions:
   contents: read
@@ -20,6 +34,16 @@ jobs:
         with: { toolchain: "1.99.0", targets: wasm32v1-none }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { workspaces: "contracts -> target\ncontracts/tools/spec-shake -> target" }
+      # The committed dist against the reviewed hashes, before build.sh writes over dist. The Linux build here doesn't
+      # yet reproduce every reviewed WASM byte for byte (macOS does), so CI checks what is committed, not its rebuild
+      # (contracts/review/check-reviewed.ts).
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with: { deno-version: v2.9.7 }
+      - name: The committed dist matches the reviewed hashes
+        working-directory: .
+        run: |
+          deno test --allow-read --allow-write --frozen --config backend/supabase/functions/deno.json contracts/review/
+          deno run --allow-read --frozen --config backend/supabase/functions/deno.json contracts/review/check-reviewed.ts
       - name: binaryen 133 (build.sh runs its wasm-opt on the v2 contracts)
         working-directory: ${{ runner.temp }}
         run: |

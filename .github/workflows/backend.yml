@@ -1,9 +1,36 @@
 name: backend
+# Besides backend/: the files outside it that the tests read and compare with the backend (the phone's pins, sources,
+# fixtures and vectors, the reserved tickers, the contracts' shared types and durations, dist and the reviewed hashes,
+# the contract test fixtures).
 on:
   push:
-    paths: ["backend/**", "ios/Packages/StellarKit/Tests/LiteClientTests/Fixtures/**", ".github/workflows/backend.yml"]
+    paths:
+      - backend/**
+      - ios/Packages/StellarKit/Sources/**
+      - ios/Packages/StellarKit/Tests/LiteClientTests/**
+      - ios/Packages/StellarKit/Tests/StellarCoreTests/Vectors/**
+      - ios/Packages/DyorLite/Tests/DyorLiteTests/LiteStoreTests.swift
+      - app/ios/DyorHQ/Lite/Launch/StellarCreateLaunchView.swift
+      - contracts/build.sh
+      - contracts/common/src/**
+      - contracts/dist/**
+      - contracts/review/**
+      - contracts/testdata/**
+      - .github/workflows/backend.yml
   pull_request:
-    paths: ["backend/**", "ios/Packages/StellarKit/Tests/LiteClientTests/Fixtures/**", ".github/workflows/backend.yml"]
+    paths:
+      - backend/**
+      - ios/Packages/StellarKit/Sources/**
+      - ios/Packages/StellarKit/Tests/LiteClientTests/**
+      - ios/Packages/StellarKit/Tests/StellarCoreTests/Vectors/**
+      - ios/Packages/DyorLite/Tests/DyorLiteTests/LiteStoreTests.swift
+      - app/ios/DyorHQ/Lite/Launch/StellarCreateLaunchView.swift
+      - contracts/build.sh
+      - contracts/common/src/**
+      - contracts/dist/**
+      - contracts/review/**
+      - contracts/testdata/**
+      - .github/workflows/backend.yml
   workflow_dispatch:
 # The job reads the repository and nothing else: no step writes to it or needs a token.
 permissions:

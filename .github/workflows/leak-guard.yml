@@ -3,8 +3,9 @@
 # (scripts/dev/install-hooks.sh), plus gitleaks, for pushes that never ran the hooks: cloud sessions, other clones, the
 # GitHub web editor, --no-verify.
 # Every check runs the DEFAULT BRANCH's copy of the guard (scripts, .leakguard, .gitleaks.toml), never the pushed one,
-# so a push cannot switch off its own check; a push that changes the guard fails the "Guard changes" step until the
-# change has been reviewed (expected, once, for a reviewed change to the guard).
+# so a push cannot switch off its own check; a push or pull request that changes the guard fails the "Guard changes"
+# step until the change has been reviewed (expected, once, for a reviewed change to the guard). The push that merges
+# such a pull request into the default branch passes it.
 # A nightly run, which GitHub always takes from the default branch, scans every branch and tag since .leakguard's
 # @history-base commits, so editing this file on a branch hides nothing from it; when it fails it opens an issue. It
 # starts once this file is on the default branch.
@@ -37,6 +38,11 @@ jobs:
   leak-guard:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    # pull-requests: read lets the Guard changes step see whether a push to the default branch is a merged pull
+    # request (the commit's pull requests, through the API); nothing here writes.
+    permissions:
+      contents: read
+      pull-requests: read
     timeout-minutes: 20
     steps:
       - name: Check out the full history
@@ -104,19 +110,46 @@ jobs:
           echo "range=$range" >> "$GITHUB_OUTPUT"
           echo "Commits to check: $range ($(git rev-list --count $range) commits)"
 
+      # A change to the guard fails this step on its pull request (and on any other push) until it has been reviewed.
+      # The one exception is the push that merges that pull request into the default branch: the pushed commit is the
+      # merge commit of a merged pull request, and every commit here that changes the guard belongs to that pull
+      # request, whose own run already flagged the change. Anything else, a direct push to the default branch
+      # included, still fails.
       - name: Guard changes (review required)
         if: ${{ !cancelled() && steps.range.outputs.range != '' }}
         env:
           RANGE: ${{ steps.range.outputs.range }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          AFTER: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           changed=$(git log --format= --name-only $RANGE -- $GUARD_PATHS | sort -u)
-          if [ -n "$changed" ]; then
-            echo "::error::These commits change the leak guard. This run used the default branch's copy; review the change before it merges:"
-            printf '  %s\n' $changed
-            exit 1
+          if [ -z "$changed" ]; then
+            echo "No change to the leak guard."
+            exit 0
           fi
-          echo "No change to the leak guard."
+          if [ "$EVENT" = push ] && [ "$REF" = "refs/heads/$DEFAULT_BRANCH" ]; then
+            merged=
+            for c in $(git log --format=%H $RANGE -- $GUARD_PATHS); do
+              # The merged pull request into the default branch whose merge commit is the pushed commit, if this
+              # commit belongs to one. An API error leaves it empty, so the step fails as before.
+              n=$(gh api "repos/$REPO/commits/$c/pulls" --jq "[.[] | select(.merged_at != null and .merge_commit_sha == \"$AFTER\" and .base.ref == \"$DEFAULT_BRANCH\") | .number] | first // empty" 2>/dev/null || true)
+              if [ -z "$n" ]; then merged=; break; fi
+              merged="$n"
+            done
+            if [ -n "$merged" ]; then
+              echo "::notice::These guard changes arrive through merged pull request #$merged, whose own run flagged them for review:"
+              printf '  %s\n' $changed
+              exit 0
+            fi
+          fi
+          echo "::error::These commits change the leak guard. This run used the default branch's copy; review the change before it merges:"
+          printf '  %s\n' $changed
+          exit 1
 
       - name: Forbidden paths in the tree
         if: ${{ !cancelled() && steps.guard.outputs.dir != '' }}
