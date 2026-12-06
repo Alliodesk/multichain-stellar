@@ -232,3 +232,45 @@ Deno.test("an order of an asset the network doesn't list is refused before any t
     [400, "unsupported_asset"],
   );
 });
+
+Deno.test(`an order is sent only while the account holds fewer than ${MAX_OPEN_ORDERS} open orders`, async () => {
+  const open = (n: number): Offer[] =>
+    Array.from({ length: n }, (_, i) => ({ id: String(1000 + i), selling: USDC, buying: "native", amount: ONE }));
+  // At 19 open orders a new one is placed and built; by the time it is sent another plan's order has gone out.
+  seed(100n * ONE, [[USDC, 100n * ONE]], open(MAX_OPEN_ORDERS - 1));
+  const plan = await placeLimitOrder(ME, {
+    side: "sell",
+    sell: "XLM",
+    buy: "USDC",
+    amount: 10n * ONE,
+    price: fraction,
+  });
+  const step = plan.steps[0];
+  const tx = TransactionBuilder.fromXDR(step.xdr!, PASS) as Transaction;
+  tx.sign(Keypair.fromSecret(USER.secret()));
+  ledger.offers = open(MAX_OPEN_ORDERS);
+  assertEquals(await refusal(submitStep(ME, PLAN_ID, step.id, tx.toEnvelope().toXDR("base64"), "198.51.100.7")), [
+    409,
+    "too_many_orders",
+  ]);
+  assertEquals(ledger.sent, 0, "nothing was sent");
+  assertEquals(
+    (stored as { status: string }[])[0].status,
+    "built",
+    "the step stays built, to send once an order closes",
+  );
+  // An order after an Enable step is counted again as it is built.
+  seed(100n * ONE, [], open(MAX_OPEN_ORDERS - 1));
+  const enabling = await placeLimitOrder(ME, {
+    side: "sell",
+    sell: "XLM",
+    buy: "USDC",
+    amount: 10n * ONE,
+    price: fraction,
+  });
+  assertEquals(enabling.steps.map((s) => s.stepKind), ["trust", "limit_order"]);
+  (stored as { status: string }[])[0].status = "done";
+  ledger.lines.set(USDC, 0n);
+  ledger.offers = open(MAX_OPEN_ORDERS);
+  assertEquals(await refusal(buildStep(ME, PLAN_ID, "s2")), [409, "too_many_orders"]);
+});
