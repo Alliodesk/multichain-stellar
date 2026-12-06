@@ -11,6 +11,11 @@
 // there (the aggregator is pinned only once its contract and call shape are confirmed with backend/scripts/
 // soroswap-check.ts). When the API fails, times out or answers something unreadable, Swap falls back to its own venues
 // (swap.ts: the Stellar DEX, the Soroswap router, Aquarius).
+//
+// Soroswap's plans limit calls a second (Free 1, Starter 10, Professional 50), so calls are paced at SOROSWAP_RPS a
+// second (Pacer), beside the per-minute ceiling on quotes (ratelimit.ts `quote`): a call waits for its turn when that
+// is at most PACE_WAIT_MS away, and is refused as busy, without asking the API, when it is further. The pace is kept
+// per isolate: each instance of the function keeps to it on its own.
 import { env } from "./env.ts";
 
 /** How long a call may take before Swap goes on without it. */
@@ -18,6 +23,8 @@ export const SOROSWAP_WAIT_MS = 4_000;
 /** How long a quote is reused for the same pair and amount: long enough to absorb a double tap, short enough that a
  *  price never goes stale under the user. */
 const CACHE_MS = 5_000;
+/** The longest a call waits for its turn under SOROSWAP_RPS before it is refused as busy. */
+export const PACE_WAIT_MS = 1_000;
 /** The liquidity sources a quote may route through. */
 export const SOROSWAP_PROTOCOLS = ["soroswap", "phoenix", "aqua", "sdex"] as const;
 
@@ -42,10 +49,35 @@ export interface SoroswapQuote {
 
 /** Why a call gave nothing usable. `status` is the HTTP status where there was one; the key never appears here. */
 export class SoroswapError extends Error {
-  constructor(readonly reason: "no_key" | "http" | "timeout" | "unreadable", readonly status: number | null = null) {
+  constructor(readonly reason: "no_key" | "busy" | "http" | "timeout" | "unreadable", readonly status: number | null = null) {
     super(reason === "http" ? `Soroswap API answered ${status}` : `Soroswap API: ${reason}`);
   }
 }
+
+/** Spaces calls at `rps` a second, as a bucket that holds a second's worth (the generic cell rate algorithm): up to
+ *  `rps` calls go at once, then one every 1/rps s. take() answers whether the call may go, after waiting its turn when
+ *  that is at most `maxWaitMs` away; a call further away is refused and takes no turn. At 0 a second nothing goes. */
+export class Pacer {
+  /** When the next call is due at the steady rate, in ms. */
+  private due = 0;
+  constructor(private readonly clock: { now(): number; sleep(ms: number): Promise<void> } = {
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  }) {}
+  async take(rps: number, maxWaitMs: number): Promise<boolean> {
+    if (rps <= 0) return false;
+    const interval = 1_000 / rps;
+    const now = this.clock.now();
+    const due = Math.max(this.due, now);
+    const wait = Math.max(0, due - (1_000 - interval) - now);
+    if (wait > maxWaitMs) return false;
+    this.due = due + interval;
+    if (wait > 0) await this.clock.sleep(wait);
+    return true;
+  }
+}
+
+let pacer = new Pacer();
 
 type Fetch = typeof fetch;
 let fetcher: Fetch = (...a) => fetch(...a);
@@ -53,6 +85,7 @@ let fetcher: Fetch = (...a) => fetch(...a);
 export function replaceSoroswapFetch(f: Fetch | null): void {
   fetcher = f ?? ((...a) => fetch(...a));
   cache.clear();
+  pacer = new Pacer();
 }
 
 const cache = new Map<string, { at: number; quote: SoroswapQuote }>();
@@ -71,6 +104,7 @@ function wholeUnits(v: unknown): bigint | null {
 
 async function call(path: string, body: unknown, key: string | undefined): Promise<unknown> {
   if (!key) throw new SoroswapError("no_key");
+  if (!(await pacer.take(env.soroswapRps, PACE_WAIT_MS))) throw new SoroswapError("busy");
   const url = `${env.network.apis.soroswap}${path}${path.includes("?") ? "&" : "?"}network=${env.network.name === "mainnet" ? "mainnet" : "testnet"}`;
   let res: Response;
   try {

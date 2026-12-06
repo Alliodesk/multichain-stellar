@@ -48,6 +48,7 @@ export const MAINNET_FUNCTION_ENV: { name: string; need: Need; what: string }[] 
   { name: "SOROSWAP_API_KEY", need: "needed", what: "the Soroswap aggregator API's key, with DyorHQ's partner fee set on it in Soroswap's console; unset, swaps skip the aggregator" },
   { name: "SPONSOR_SECRET", need: "never", what: "the sponsor's key lives only in its signing service on mainnet" },
   { name: "STELLAR_RPC_URL", need: "needed", what: "a provider's RPC for the API (https, key in the path only): mainnet has no public one" },
+  { name: "SOROSWAP_RPS", need: "recommended", what: "the Soroswap plan's calls a second: 10 on Starter, 50 on Professional; unset, 1 (the Free plan's)" },
   { name: "LITE_ALERT_WEBHOOK", need: "recommended", what: "where the sponsor watch sends alerts (https); unset, they are only logged" },
   { name: "LITE_SPONSOR_WATCH", need: "recommended", what: "leave unset (on); off stops the sponsor alerts" },
 ];

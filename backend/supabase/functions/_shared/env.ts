@@ -304,6 +304,11 @@ export const env = {
   /** SOROSWAP_API_KEY: the Soroswap aggregator API's key (soroswap.ts), an Edge Function secret of the Supabase project
    *  that runs these functions; DyorHQ's partner fee is set on it in Soroswap's console. Unset, Swap uses its own
    *  venues only (mainnet-env-check.ts lists it as needed on mainnet). Never logged, returned or quoted in an error. */
+  /** SOROSWAP_RPS: calls a second the Soroswap plan allows (soroswap.ts paces its calls to it, per isolate): 1, the Free
+   *  plan's, when unset; 10 on Starter, 50 on Professional. 0 stops asking the aggregator (Swap uses its own venues). */
+  get soroswapRps(): number {
+    return count("SOROSWAP_RPS", 1, 1);
+  },
   get soroswapApiKey(): string | undefined {
     const value = read("SOROSWAP_API_KEY");
     if (value === undefined) return undefined;
@@ -645,7 +650,7 @@ export const env = {
  *  (LITE_RATE_AUTH_GLOBAL, _QUOTE_GLOBAL, _BUILD_GLOBAL, _UPLOAD_GLOBAL, _METADATA_GLOBAL, _STATE_GLOBAL,
  *  _STATE_PUBLIC_GLOBAL, _LIVE_GLOBAL, _LIVE_PUBLIC_GLOBAL and _PROFILE_READ_GLOBAL), read when a request is counted,
  *  and lite-media's daily budgets over every user (LITE_MEDIA_UPLOADS_PER_DAY and _BYTES_PER_DAY), read when an upload
- *  ticket is issued. Those
+ *  ticket is issued, and SOROSWAP_RPS, a whole number when set. Those
  *  sent to Postgres as an int (the rate ceilings and LITE_MEDIA_UPLOADS_PER_DAY) are also at most PG_INT_MAX. A value
  *  such as "600/min", "60.5", "600 x" or "3000000000" would otherwise pass here and make every request on those routes
  *  fail. A rate ceiling that still can't be read when a request is counted (one changed after start) is handled there,
@@ -669,4 +674,5 @@ export function checkEnv(opts: { sessions?: boolean } = {}): void {
   env.rateProfileReadGlobal;
   env.mediaUploadsPerDay;
   env.mediaBytesPerDay;
+  env.soroswapRps;
 }

@@ -6,6 +6,8 @@ import { Buffer } from "node:buffer";
 import { Account, Address, Keypair, nativeToScVal, Operation, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 
 Deno.env.set("LITE_NETWORK", "testnet");
+// The client paces its calls to the Soroswap plan (SOROSWAP_RPS, 1 a second by default); these answer in memory.
+Deno.env.set("SOROSWAP_RPS", "50");
 const { main, render, baseUnits } = await import("./soroswap-check.ts");
 const { replaceSoroswapFetch } = await import("../supabase/functions/_shared/soroswap.ts");
 const { TESTNET } = await import("../supabase/functions/_shared/networks.ts");
