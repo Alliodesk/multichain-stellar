@@ -15,6 +15,9 @@ type Watch = Exclude<Awaited<ReturnType<typeof sponsorWatch>>, { skipped: string
 
 interface Horizon {
   xlm: string;
+  /** Entries the account's own reserves hold (its subentries) and the reserves it pays for others (its sponsorships). */
+  subentries?: number;
+  sponsoring?: number;
   signers: { key: string; weight: number }[];
   thresholds: [number, number, number];
 }
@@ -29,6 +32,10 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     posted.push({ url: req.url, body: await req.json() });
     return new Response("ok", { status: webhookStatus });
   }
+  // The latest ledger's header: the network's base reserve, 0.5 XLM.
+  if (url.host === "horizon-testnet.stellar.org" && url.pathname === "/ledgers") {
+    return Response.json({ _links: {}, _embedded: { records: [{ sequence: 9, base_reserve_in_stroops: 5_000_000, base_fee_in_stroops: 100 }] } });
+  }
   if (url.host !== "horizon-testnet.stellar.org" || !url.pathname.startsWith("/accounts/")) return new Response("offline", { status: 503 });
   const id = url.pathname.split("/")[2];
   const a = accounts[id] ?? "missing";
@@ -38,7 +45,9 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     id,
     account_id: id,
     sequence: "1",
-    subentry_count: 0,
+    subentry_count: a.subentries ?? 0,
+    num_sponsoring: a.sponsoring ?? 0,
+    num_sponsored: 0,
     thresholds: { low_threshold: a.thresholds[0], med_threshold: a.thresholds[1], high_threshold: a.thresholds[2] },
     signers: a.signers.map((s) => ({ ...s, type: "ed25519_public_key" })),
     balances: [{ balance: a.xlm, buying_liabilities: "0.0000000", selling_liabilities: "0.0000000", asset_type: "native" }],
@@ -101,7 +110,8 @@ Deno.test("all well: the accounts are read and recorded, nothing is sent", async
   const w = out as Watch;
   assertEquals(w.alerts, []);
   assertEquals(w.sent, 0);
-  assertEquals(w.hot, { address: SPONSOR.publicKey(), keys: { thresholds: [0, 0, 0], signers: [`${SPONSOR.publicKey()}:1`] }, xlm: "800.0000000" });
+  // 800 XLM, 1 XLM of it the account's own two base reserves.
+  assertEquals(w.hot, { address: SPONSOR.publicKey(), keys: { thresholds: [0, 0, 0], signers: [`${SPONSOR.publicKey()}:1`] }, xlm: "800.0000000", available: "799" });
   assertEquals("vault" in w, false);
   assertEquals(w.ceiling, "5000");
   assertEquals(warnings, []);
@@ -120,7 +130,7 @@ Deno.test("each alert is sent once while it holds, and again once it clears and 
   const text = posted[0].body.text;
   assertEquals(posted[0].body.content, text);
   assert(text.startsWith("DyorHQ sponsor (testnet):\n"));
-  assert(text.includes(`${SPONSOR.publicKey()} holds 40.5000000 XLM, under 100 XLM`));
+  assert(text.includes(`${SPONSOR.publicKey()} holds 40.5000000 XLM, 39.5 XLM of it free after its reserves, under 100 XLM`), text);
   assert(text.includes("4100 of the 5000 XLM daily ceiling"));
   assert(text.includes("25 sponsorships failed or were released in the last hour"));
   assertEquals(first.warnings.length, 3);
@@ -144,7 +154,28 @@ Deno.test("each alert is sent once while it holds, and again once it clears and 
   const fourth = (await run({})).out as Watch;
   assertEquals(fourth.sent, 1);
   assertEquals(posted.length, 2);
-  assert(posted[1].body.text.includes("holds 1.0000000 XLM"));
+  assert(posted[1].body.text.includes("holds 1.0000000 XLM, 0 XLM of it free after its reserves"));
+});
+
+Deno.test("the float alert counts what the hot account can spend: the reserves its sponsorships hold aren't float", async () => {
+  // 1,000 XLM, but 1,990 sponsored entries hold 995 XLM of it (0.5 XLM each), and its own two base reserves 1 XLM more:
+  // 4 XLM to pay the next setups with.
+  reset();
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), xlm: "1000.0000000", sponsoring: 1_990 };
+  const w = (await run({})).out as Watch;
+  assertEquals(w.alerts.map((alert) => alert.text), [
+    `The sponsor's hot account ${SPONSOR.publicKey()} holds 1000.0000000 XLM, 4 XLM of it free after its reserves, under 100 XLM: top it up.`,
+  ]);
+  assertEquals(w.hot.available, "4");
+  // Its own entries count too: 10 subentries hold 5 XLM.
+  reset();
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), xlm: "105.0000000", subentries: 10 };
+  const sub = (await run({})).out as Watch;
+  assertEquals([sub.hot.available, sub.alerts.length], ["99", 1]);
+  // Free XLM at the threshold is enough.
+  reset();
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), xlm: "106.0000000", subentries: 10 };
+  assertEquals(((await run({})).out as Watch).alerts, []);
 });
 
 Deno.test("a change to the hot account's signers or thresholds is alerted", async () => {
