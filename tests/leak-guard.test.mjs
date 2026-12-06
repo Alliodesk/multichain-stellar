@@ -172,6 +172,8 @@ test("every secret pattern and heuristic fires, and no value is printed", () => 
     ["Telegram bot token", `bot ${digits(10)}:AA${fake(alnum(33))}`],
     ["known secret variable with a literal value", `AURORA_API_KEY=${fake(alnum(32))}`],
     ["known secret variable with a literal value", `SOROSWAP_API_KEY="${fake(alnum(40))}"`],
+    ["known secret variable with a literal value", `SIGNER_TOKEN=${fake(alnum(48))}`],
+    ["known secret variable with a literal value", `  SPONSOR_SIGNER_TOKEN: "${fake(alnum(40))}"`],
     ["UUID given to a key-named variable", `let auroraKey = "${fake(uuid())}"`],
     ["BIP-39 seed phrase (12+ wordlist words)", `const phrase = "${fake(seedPhrase(12))}";`],
     ["32-byte hex key passed to a key or wallet constructor", `const account = privateKeyToAccount("0x${fake(hex(32))}");`],
@@ -211,6 +213,29 @@ test("every secret pattern and heuristic fires, and no value is printed", () => 
   }
 });
 
+test("gitleaks' known-secret rule names the same variables as the scanner, and fires on the same lines", () => {
+  const toml = readFileSync(path.join(root, ".gitleaks.toml"), "utf8");
+  const rule = toml.split("[[rules]]").find((b) => /^id = "dyorhq-known-secret-variable"$/m.test(b));
+  assert.ok(rule, ".gitleaks.toml has no dyorhq-known-secret-variable rule");
+  const regex = rule.match(/^regex = '''(.+)'''$/m)[1];
+  const keywords = JSON.parse(rule.match(/^keywords = (\[.+\])$/m)[1]);
+  const scanner = readFileSync(path.join(root, "scripts/dev/secret-scan.sh"), "utf8");
+  const listed = scanner.match(/add_pattern "known secret variable with a literal value" \\\n\s*"\(([A-Z_|]+)\)/);
+  assert.ok(listed, "secret-scan.sh has no known-secret pattern");
+  const names = listed[1].split("|");
+  assert.deepEqual(regex.match(/^\(\?:([A-Z_|]+)\)/)[1].split("|"), names);
+  // gitleaks only runs a rule on text holding one of its keywords (case-insensitive substrings).
+  for (const n of names) assert.ok(keywords.some((k) => n.toLowerCase().includes(k)), `no gitleaks keyword covers ${n}`);
+  // The rule (RE2; the syntax it uses means the same as a JavaScript RegExp) fires on the signing service's token.
+  const re = new RegExp(regex);
+  for (const line of [`SIGNER_TOKEN=${alnum(48)}`, `SPONSOR_SIGNER_TOKEN: "${alnum(40)}"`, `SOROSWAP_API_KEY="${alnum(40)}"`]) {
+    assert.ok(re.test(line), "the gitleaks rule misses a SIGNER_TOKEN/SOROSWAP_API_KEY literal");
+  }
+  for (const line of ["SPONSOR_SIGNER_TOKEN=<the signing service's token>", 'const SIGNER_TOKEN = Deno.env.get("SIGNER_TOKEN");']) {
+    assert.ok(!re.test(line), line);
+  }
+});
+
 test("public identifiers, placeholders, prose and UI word lists do not fire", () => {
   const repo = newRepo("public");
   const [anvil0] = publicKeys;
@@ -240,6 +265,9 @@ test("public identifiers, placeholders, prose and UI word lists do not fire", ()
     `const tokenForDocs = "${exampleJwt}";`,
     `static let publicKey = 0x${hex(32)}`,
     'const AURORA_API_KEY = Deno.env.get("AURORA_API_KEY");',
+    'const SIGNER_TOKEN = Deno.env.get("SIGNER_TOKEN");',
+    "SPONSOR_SIGNER_TOKEN=<the signing service's token>",
+    "SPONSOR_SIGNER_TOKEN=${SPONSOR_SIGNER_TOKEN}",
     `const tabs = [${tabs.map((w) => `"${w}"`).join(", ")}];`,
     "// You can also sell any token that you hold, open more long or short order limit",
     "Recovery words are shown once: write them down and keep them offline, never in a screenshot.",
@@ -258,6 +286,44 @@ test("public identifiers, placeholders, prose and UI word lists do not fire", ()
   git(repo, "commit", "-q", "--no-verify", "-m", "public values");
   const all = scan(repo, "--all");
   assert.equal(all.status, 0, all.out);
+});
+
+test("the route tests' old made-up signing token is no finding for either checker, in the history or the tree", () => {
+  // backend/tests/fixtures/routes/harness.ts once wrote its made-up token as one literal, and the history keeps that
+  // line. Both checkers let exactly that value through; a longer one that starts the same way is still a finding.
+  const file = "backend/tests/fixtures/routes/harness.ts";
+  const old = 'export const SIGNER_TOKEN = "test-signer-token-".repeat(4);';
+  const start = "test-signer-token-";
+  const longer = `export const SIGNER_TOKEN = "${start}${fake(alnum(24))}";`;
+  const repo = newRepo("made-up-token");
+  write(repo, file, `${old}\nconst other = { SPONSOR_SIGNER_TOKEN: 'test-signer-token-' };\n`);
+  git(repo, "add", file);
+  git(repo, "commit", "-q", "-m", "the route tests' harness");
+  let r = scan(repo, "--history", "HEAD~1..HEAD");
+  assert.equal(r.status, 0, r.out);
+  r = scan(repo, "--all");
+  assert.equal(r.status, 0, r.out);
+  write(repo, file, `${old}\n${longer}\n`);
+  git(repo, "commit", "-q", "-am", "a longer token");
+  r = scan(repo, "--history", "HEAD~1..HEAD");
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, new RegExp(`^[0-9a-f]{7,}:${file.replaceAll(".", "\\.")}:2: known secret variable with a literal value$`, "m"));
+  assert.doesNotMatch(r.out, /:1: known secret variable/);
+
+  // gitleaks: the secret its known-secret rule takes from the old line is allowed by a top-level [[allowlists]] entry
+  // for that rule that no path narrows (so it holds in every commit), and the longer line's secret is not.
+  const toml = readFileSync(path.join(root, ".gitleaks.toml"), "utf8");
+  const rule = toml.split("[[rules]]").find((b) => /^id = "dyorhq-known-secret-variable"$/m.test(b));
+  const secret = (line) => line.match(new RegExp(rule.match(/^regex = '''(.+)'''$/m)[1]))[1];
+  const allowed = (value) => toml.split(/^(?=\[)/m).filter((b) => b.startsWith("[[allowlists]]\n")).some((b) => {
+    const rules = JSON.parse(b.match(/^targetRules = (\[.*\])$/m)?.[1] ?? "null");
+    if (rules && !rules.includes("dyorhq-known-secret-variable")) return false;
+    if (/^(?:paths|condition|stopwords) = /m.test(b) || (b.match(/^regexTarget = "(\w+)"$/m)?.[1] ?? "secret") !== "secret") return false;
+    return [...(b.match(/^regexes = \[([\s\S]*?)\]$/m)?.[1] ?? "").matchAll(/'''(.+?)'''/g)].some(([, re]) => (re.startsWith("(?i)") ? new RegExp(re.slice(4), "i") : new RegExp(re)).test(value));
+  });
+  assert.equal(secret(old), "test-signer-token-");
+  assert.ok(allowed(secret(old)), ".gitleaks.toml does not allow the route tests' old made-up token");
+  assert.ok(!allowed(secret(longer)), ".gitleaks.toml allows a longer token that starts the same way");
 });
 
 test("test vectors need a reviewed @allow line, committed before them", () => {
@@ -777,4 +843,325 @@ test("the scanner fails closed when a helper is broken, and reads odd file names
   git(repo, "commit", "-q", "--no-verify", "-m", "odd name");
   const all = scan(repo, "--all");
   assert.match(all.out, /(^|\n)a=b\.ts:1: 32-byte hex key in a key-named array/);
+});
+
+// A workflow step's `run: |` script, found by the step's name. Throws when the step or its script isn't there, so a
+// renamed or reshaped step fails the test that reads it rather than testing nothing.
+function workflowScript(file, name) {
+  const lines = readFileSync(path.join(root, file), "utf8").split("\n");
+  const at = lines.findIndex((l) => l.trim() === `- name: ${name}`);
+  if (at < 0) throw new Error(`${file} has no step named "${name}"`);
+  const keys = lines[at].indexOf("-") + 2; // the indentation of the step's keys
+  const indent = (l) => l.length - l.trimStart().length;
+  let run = -1;
+  for (let i = at + 1; i < lines.length && (!lines[i].trim() || indent(lines[i]) >= keys); i++) {
+    if (lines[i] === `${" ".repeat(keys)}run: |`) {
+      run = i;
+      break;
+    }
+  }
+  if (run < 0) throw new Error(`the step "${name}" in ${file} has no run: | script`);
+  const body = [];
+  for (const l of lines.slice(run + 1)) {
+    if (l.trim() && indent(l) <= keys) break;
+    body.push(l);
+  }
+  const strip = Math.min(...body.filter((l) => l.trim()).map(indent));
+  const script = body.map((l) => l.slice(strip)).join("\n").trim();
+  if (!script) throw new Error(`the step "${name}" in ${file} has an empty script`);
+  return `${script}\n`;
+}
+
+test("CI's Guard changes step passes a merge push only for a merged pull request whose own run flagged the change", () => {
+  const workflow = ".github/workflows/leak-guard.yml";
+  const script = path.join(dir, "guard-changes-step.sh");
+  writeFileSync(script, workflowScript(workflow, "Guard changes (review required)"));
+  const guardPaths = readFileSync(path.join(root, workflow), "utf8").match(/^ {2}GUARD_PATHS: (.+)$/m);
+  assert.ok(guardPaths, `${workflow} has no GUARD_PATHS`);
+  assert.equal(spawnSync("jq", ["--version"]).status, 0, "this test needs jq: the stand-in gh runs --jq with it");
+
+  // A stand-in gh: `gh api <endpoint> --jq <filter>` answers from a file per endpoint path (the query ignored, so the
+  // step's own filter does the work), through jq as gh --jq does. A path with no file is an API error. Every call is
+  // logged.
+  const bin = path.join(dir, "fake-gh-bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(path.join(bin, "gh"), `#!/bin/sh
+printf '%s\\n' "$2" >> "$FAKE_GH_LOG"
+[ $# -eq 4 ] && [ "$1" = api ] && [ "$3" = --jq ] || { echo "fake gh: unexpected arguments" >&2; exit 2; }
+f="$FAKE_GH_ANSWERS/$(printf '%s' "$2" | cut -d '?' -f 1 | tr / _).json"
+[ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+exec jq -r "$4" < "$f"
+`);
+  chmodSync(path.join(bin, "gh"), 0o755);
+  const answersDir = path.join(dir, "fake-gh-answers");
+  const logFile = path.join(dir, "fake-gh-calls.log");
+
+  // main, a pull request's branch that changes the guard, and the merge commit that brings it into main.
+  const repo = newRepo("ci-guard-step", { withGuard: false });
+  const head = () => git(repo, "rev-parse", "HEAD").out.trim();
+  write(repo, "README.md", "base\n");
+  git(repo, "add", "README.md");
+  git(repo, "commit", "-q", "-m", "base");
+  const base = head();
+  git(repo, "checkout", "-q", "-b", "guard-change");
+  write(repo, ".leakguard", "# a reviewed change to the guard\n");
+  git(repo, "add", ".leakguard");
+  git(repo, "commit", "-q", "-m", "change the guard");
+  const change = head();
+  git(repo, "checkout", "-q", "main");
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "-m", "Merge pull request #5", "guard-change").status, 0);
+  const merge = head();
+
+  const REPO = "example/app";
+  const pulls = (pr = {}) => [{ number: 5, merged_at: "2026-12-01T00:00:00Z", merge_commit_sha: merge, base: { ref: "main" }, head: { sha: change }, ...pr }];
+  const run71 = (r = {}) => ({ id: 71, event: "pull_request", head_sha: change, status: "completed", conclusion: "failure", ...r });
+  const jobs = (conclusion, scan = "success") => ({
+    jobs: [{ name: "leak-guard", steps: [{ name: "Work out the commit range", conclusion: "success" }, { name: "Guard changes (review required)", conclusion }, { name: "Secret patterns in the tree", conclusion: scan }] }],
+  });
+  const answers = (over = {}) => {
+    const a = {
+      [`repos/${REPO}/commits/${change}/pulls`]: pulls(),
+      [`repos/${REPO}/actions/workflows/leak-guard.yml/runs`]: { total_count: 1, workflow_runs: [run71()] },
+      [`repos/${REPO}/actions/runs/71/jobs`]: jobs("failure"),
+      ...over,
+    };
+    for (const k of Object.keys(a)) if (a[k] === undefined) delete a[k];
+    return a;
+  };
+  // The push's range is BEFORE..AFTER, as the range step gives it for a push whose previous commit is known, and a
+  // pull request's is PR_BASE..PR_HEAD.
+  const step = (api, { event = "push", ref = "refs/heads/main", after = merge, range = `${base}..${after}`, before = range.split("..")[0] } = {}) => {
+    const pr = event === "pull_request" ? { PR_BASE: range.split("..")[0], PR_HEAD: range.split("..")[1] } : {};
+    rmSync(answersDir, { recursive: true, force: true });
+    mkdirSync(answersDir);
+    for (const [endpoint, body] of Object.entries(api)) writeFileSync(path.join(answersDir, `${endpoint.replaceAll("/", "_")}.json`), JSON.stringify(body));
+    writeFileSync(logFile, "");
+    const r = run("/bin/bash", ["--noprofile", "--norc", "-eo", "pipefail", script], repo, {
+      PATH: `${bin}:${process.env.PATH}`, FAKE_GH_ANSWERS: answersDir, FAKE_GH_LOG: logFile, GUARD_PATHS: guardPaths[1],
+      RANGE: range, EVENT: event, REF: ref, BEFORE: before, AFTER: after, DEFAULT_BRANCH: "main", REPO, ...pr,
+    });
+    return { ...r, calls: readFileSync(logFile, "utf8").split("\n").filter(Boolean) };
+  };
+  const flagged = (r, why) => {
+    assert.equal(r.status, 1, `${why}: the step passed\n${r.out}`);
+    assert.match(r.out, /::error::These commits change the leak guard/, why);
+    assert.doesNotMatch(r.out, /::notice::/, why);
+  };
+
+  // The merge push of pull request #5, whose own run failed this step on its head commit: passes.
+  const ok = step(answers());
+  assert.equal(ok.status, 0, ok.out);
+  assert.match(ok.out, /::notice::These guard changes arrive through merged pull request #5, whose own run flagged them/);
+  assert.match(ok.out, /^ {2}\.leakguard$/m);
+  assert.deepEqual(ok.calls.map((c) => c.split("?")[0]), [
+    `repos/${REPO}/commits/${change}/pulls`, `repos/${REPO}/actions/workflows/leak-guard.yml/runs`, `repos/${REPO}/actions/runs/71/jobs`,
+  ]);
+
+  // No change to the guard: passes without asking the API.
+  write(repo, "README.md", "more\n");
+  git(repo, "commit", "-q", "-am", "readme");
+  const readme = head();
+  const none = step(answers(), { after: readme, range: `${merge}..${readme}` });
+  assert.equal(none.status, 0, none.out);
+  assert.match(none.out, /No change to the leak guard\./);
+  assert.deepEqual(none.calls, []);
+
+  // A pull request's own run, a push to another branch: flagged without asking the API.
+  for (const [why, opts] of [["a pull request", { event: "pull_request", ref: "refs/pull/5/merge" }], ["a push to another branch", { ref: "refs/heads/guard-change" }]]) {
+    const r = step(answers(), opts);
+    flagged(r, why);
+    assert.deepEqual(r.calls, [], why);
+  }
+
+  // The commit's pull request isn't the merged pull request that the pushed commit merges into the default branch.
+  flagged(step(answers({ [`repos/${REPO}/commits/${change}/pulls`]: pulls({ merge_commit_sha: base }) })), "another merge commit");
+  flagged(step(answers({ [`repos/${REPO}/commits/${change}/pulls`]: pulls({ base: { ref: "release" } }) })), "merged into another branch");
+  flagged(step(answers({ [`repos/${REPO}/commits/${change}/pulls`]: pulls({ merged_at: null }) })), "not merged");
+  flagged(step(answers({ [`repos/${REPO}/commits/${change}/pulls`]: [] })), "in no pull request");
+
+  // Its own run didn't flag the change: there is none ([skip ci], a fork's run never approved), it passed, another
+  // step failed it, it was cancelled or hasn't finished, or it ran on another commit or for another event.
+  const runs = (...workflowRuns) => ({ [`repos/${REPO}/actions/workflows/leak-guard.yml/runs`]: { total_count: workflowRuns.length, workflow_runs: workflowRuns } });
+  flagged(step(answers(runs())), "no run");
+  flagged(step(answers({ ...runs(run71({ conclusion: "success" })), [`repos/${REPO}/actions/runs/71/jobs`]: jobs("success") })), "a passing run");
+  flagged(step(answers({ [`repos/${REPO}/actions/runs/71/jobs`]: jobs("success", "failure") })), "another step failed the run");
+  flagged(step(answers(runs(run71({ conclusion: "cancelled" })))), "a cancelled run");
+  flagged(step(answers(runs(run71({ status: "in_progress", conclusion: null })))), "an unfinished run");
+  flagged(step(answers(runs(run71({ conclusion: "action_required" })))), "a fork's run never approved");
+  flagged(step(answers(runs(run71({ head_sha: base })))), "a run on another commit");
+  flagged(step(answers(runs(run71({ event: "push" })))), "a push run");
+
+  // An API error at any of the three calls.
+  for (const k of Object.keys(answers())) flagged(step(answers({ [k]: undefined })), `no answer for ${k}`);
+
+  // A direct push of a guard change to the default branch.
+  write(repo, ".gitleaks.toml", "# changed directly on main\n");
+  git(repo, "add", ".gitleaks.toml");
+  git(repo, "commit", "-q", "-m", "direct guard change");
+  const direct = head();
+  flagged(step(answers({ [`repos/${REPO}/commits/${direct}/pulls`]: [] }), { after: direct, range: `${readme}..${direct}` }), "a direct push");
+
+  // The merge of pull request #5 pushed with a guard change beside it that isn't in the pull request: the merge
+  // passes alone, and fails with the other change, whether that change is in no pull request or in another one.
+  git(repo, "checkout", "-q", "-b", "beside", base);
+  write(repo, ".githooks/pre-commit", "#!/bin/sh\n");
+  git(repo, "add", ".githooks/pre-commit");
+  git(repo, "commit", "-q", "-m", "a guard change outside the pull request");
+  const beside = head();
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "-m", "Merge pull request #5", "guard-change").status, 0);
+  const merge2 = head();
+  // The merge commit changes the guard against both its parents, so the step asks about it too: it is the pull
+  // request's own merge commit.
+  const withMerge2 = (more) => answers({
+    [`repos/${REPO}/commits/${change}/pulls`]: pulls({ merge_commit_sha: merge2 }),
+    [`repos/${REPO}/commits/${merge2}/pulls`]: pulls({ merge_commit_sha: merge2 }),
+    ...more,
+  });
+  const opts = { after: merge2, range: `${base}..${merge2}` };
+  flagged(step(withMerge2({ [`repos/${REPO}/commits/${beside}/pulls`]: [] }), opts), "a change beside the merge, in no pull request");
+  flagged(step(withMerge2({ [`repos/${REPO}/commits/${beside}/pulls`]: pulls({ number: 4 }) }), opts), "a change beside the merge, from another pull request");
+  const alone = step(withMerge2({}), { after: merge2, range: `${beside}..${merge2}` });
+  assert.equal(alone.status, 0, alone.out);
+
+  // A merge commit made by hand and pushed, which GitHub records as the merge commit of pull request #5 (whose own
+  // run flagged its change), but which changes the guard beyond what the pull request's head brings: each fails,
+  // before the runs are asked about.
+  const handMerge = (name, from, prepare) => {
+    git(repo, "checkout", "-q", "-B", name, from);
+    assert.equal(git(repo, "merge", "-q", "--no-ff", "--no-commit", "guard-change").status, 0);
+    prepare();
+    assert.equal(git(repo, "commit", "-q", "-m", "Merge pull request #5").status, 0);
+    return head();
+  };
+  const asMergeOf5 = (m) => answers({
+    [`repos/${REPO}/commits/${change}/pulls`]: pulls({ merge_commit_sha: m }),
+    [`repos/${REPO}/commits/${m}/pulls`]: pulls({ merge_commit_sha: m }),
+  });
+  const beyond = (r, why, file) => {
+    flagged(r, why);
+    assert.match(r.out, /This push changes the guard beyond what pull request #5 brings to main\./, why);
+    assert.ok(r.out.split("\n").includes(`  ${file}`), `${why}: ${file} is not listed\n${r.out}`);
+    assert.deepEqual(r.calls.filter((c) => !c.includes("/commits/")), [], `${why}: the runs were asked about`);
+  };
+  // A guard file the merge commit itself adds.
+  const evil = handMerge("evil", base, () => {
+    write(repo, ".gitleaks.toml", "# changed in the merge commit\n");
+    git(repo, "add", ".gitleaks.toml");
+  });
+  beyond(step(asMergeOf5(evil), { after: evil }), "a guard change made in the merge commit", ".gitleaks.toml");
+  // The pull request's own guard file, otherwise than its head has it.
+  const edited = handMerge("edited", base, () => {
+    write(repo, ".leakguard", "# not what was reviewed\n");
+    git(repo, "add", ".leakguard");
+  });
+  beyond(step(asMergeOf5(edited), { after: edited }), "the pull request's guard file edited in the merge", ".leakguard");
+  // The pull request's side's stale copy of a guard file the default branch changed after it branched: no file differs
+  // from both parents, yet the push changes the guard.
+  const stale = handMerge("stale", beside, () => git(repo, "rm", "-q", ".githooks/pre-commit"));
+  beyond(step(asMergeOf5(stale), { after: stale, range: `${beside}..${stale}` }), "a stale copy of a guard file", ".githooks/pre-commit");
+  // A guard file both sides changed, the two joined in the merge commit: not the file the pull request's run saw.
+  git(repo, "checkout", "-q", "-B", "both", base);
+  write(repo, ".leakguard", "# a line changed on main\n");
+  git(repo, "add", ".leakguard");
+  git(repo, "commit", "-q", "-m", "a guard change on main too");
+  const both = head();
+  git(repo, "checkout", "-q", "-B", "both-merge", both);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "--no-commit", "guard-change").status, 1, "the two changes conflict");
+  write(repo, ".leakguard", "# a reviewed change to the guard\n# a line changed on main\n");
+  git(repo, "add", ".leakguard");
+  assert.equal(git(repo, "commit", "-q", "-m", "Merge pull request #5").status, 0);
+  const bothMerge = head();
+  beyond(step(asMergeOf5(bothMerge), { after: bothMerge, range: `${both}..${bothMerge}` }), "a guard file both sides changed", ".leakguard");
+  // The same conflict resolved with the pull request's copy, which drops main's change to that file.
+  git(repo, "checkout", "-q", "-B", "both-theirs", both);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "--no-commit", "guard-change").status, 1, "the two changes conflict");
+  git(repo, "checkout", "-q", "--theirs", ".leakguard");
+  git(repo, "add", ".leakguard");
+  assert.equal(git(repo, "commit", "-q", "-m", "Merge pull request #5").status, 0);
+  const bothTheirs = head();
+  beyond(step(asMergeOf5(bothTheirs), { after: bothTheirs, range: `${both}..${bothTheirs}` }), "main's change to a shared guard file dropped", ".leakguard");
+
+  // A pull request with no guard change of its own, merged by a merge commit that changes the guard: flagged, and the
+  // change is listed.
+  git(repo, "checkout", "-q", "-B", "docs", base);
+  write(repo, "docs.md", "docs\n");
+  git(repo, "add", "docs.md");
+  git(repo, "commit", "-q", "-m", "docs");
+  const docs = head();
+  git(repo, "checkout", "-q", "-B", "docs-merge", base);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "--no-commit", "docs").status, 0);
+  write(repo, ".gitleaks.toml", "# changed in the merge commit\n");
+  git(repo, "add", ".gitleaks.toml");
+  assert.equal(git(repo, "commit", "-q", "-m", "Merge pull request #6").status, 0);
+  const docsMerge = head();
+  const pr6 = pulls({ number: 6, merge_commit_sha: docsMerge, head: { sha: docs } });
+  const onlyMerge = step(answers({ [`repos/${REPO}/commits/${docsMerge}/pulls`]: pr6, [`repos/${REPO}/commits/${docs}/pulls`]: pr6 }), { after: docsMerge });
+  flagged(onlyMerge, "a guard change made only in the merge commit");
+  assert.ok(onlyMerge.out.split("\n").includes("  .gitleaks.toml"), onlyMerge.out);
+  // The same merge commit in a pull request's own commits: its run flags it.
+  const prRun = step(answers(), { event: "pull_request", ref: "refs/pull/6/merge", after: docsMerge });
+  flagged(prRun, "a pull request with a merge commit that changes the guard");
+  assert.deepEqual(prRun.calls, []);
+  // Pushed to another branch, where only the commits are read: the merge commit's own change is listed.
+  const branchPush = step(answers(), { ref: "refs/heads/docs-merge", after: docsMerge });
+  flagged(branchPush, "a push to another branch with a merge commit that changes the guard");
+  assert.ok(branchPush.out.split("\n").includes("  .gitleaks.toml"), branchPush.out);
+  assert.deepEqual(branchPush.calls, []);
+  // And a merge commit that takes the pull request's stale copy of a guard file main changed after it branched (here:
+  // drops it), though neither the pull request nor the merge commit changes it against both parents.
+  git(repo, "checkout", "-q", "-B", "docs-stale", beside);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "--no-commit", "docs").status, 0);
+  git(repo, "rm", "-q", ".githooks/pre-commit");
+  assert.equal(git(repo, "commit", "-q", "-m", "Merge pull request #6").status, 0);
+  const docsStale = head();
+  const pr6Stale = pulls({ number: 6, merge_commit_sha: docsStale, head: { sha: docs } });
+  const staleOnly = step(answers({ [`repos/${REPO}/commits/${docsStale}/pulls`]: pr6Stale, [`repos/${REPO}/commits/${docs}/pulls`]: pr6Stale }),
+    { after: docsStale, range: `${beside}..${docsStale}` });
+  flagged(staleOnly, "a stale copy taken in the merge of a pull request with no guard change");
+  assert.ok(staleOnly.out.split("\n").includes("  .githooks/pre-commit"), staleOnly.out);
+  // A pull request that merges main into itself and keeps its own stale copy of a guard file main changed: no commit of
+  // it changes that file against each of its parents, but merging the pull request would, so its own run lists it.
+  git(repo, "checkout", "-q", "-B", "keeps-stale", docs);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "--no-commit", beside).status, 0);
+  assert.equal(git(repo, "rm", "-q", "-f", ".githooks/pre-commit").status, 0);
+  assert.equal(git(repo, "commit", "-q", "-m", "Merge main into the pull request").status, 0);
+  const keepsStale = head();
+  const prKeeps = step(answers(), { event: "pull_request", ref: "refs/pull/6/merge", after: keepsStale, range: `${beside}..${keepsStale}` });
+  flagged(prKeeps, "a pull request that keeps a stale copy of a guard file");
+  assert.ok(prKeeps.out.split("\n").includes("  .githooks/pre-commit"), prKeeps.out);
+  assert.deepEqual(prKeeps.calls, []);
+  // A pull request whose base and head share no history: the step fails rather than list less.
+  git(repo, "checkout", "-q", "--orphan", "unrelated");
+  git(repo, "rm", "-q", "-r", "-f", ".");
+  write(repo, "other.md", "other\n");
+  git(repo, "add", "other.md");
+  git(repo, "commit", "-q", "-m", "unrelated history");
+  const unrelated = head();
+  const noBase = step(answers(), { event: "pull_request", ref: "refs/pull/7/merge", after: docs, range: `${unrelated}..${docs}` });
+  assert.notEqual(noBase.status, 0, `no merge base: the step passed\n${noBase.out}`);
+  assert.doesNotMatch(noBase.out, /No change to the leak guard|::notice::/);
+
+  // Passes: a squash merge (GitHub's own commit, with the head out of its history), and a pull request brought up to
+  // date with main (main's own guard change included) before it merged.
+  git(repo, "checkout", "-q", "-B", "squashed", base);
+  write(repo, ".leakguard", "# a reviewed change to the guard\n");
+  git(repo, "add", ".leakguard");
+  git(repo, "commit", "-q", "-m", "change the guard (#5)");
+  const squash = head();
+  const squashed = step(answers({ [`repos/${REPO}/commits/${squash}/pulls`]: pulls({ merge_commit_sha: squash }) }), { after: squash });
+  assert.equal(squashed.status, 0, squashed.out);
+  git(repo, "checkout", "-q", "-B", "updated", change);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "-m", "Merge main into the pull request", beside).status, 0);
+  const updated = head();
+  git(repo, "checkout", "-q", "-B", "updated-merge", beside);
+  assert.equal(git(repo, "merge", "-q", "--no-ff", "-m", "Merge pull request #5", "updated").status, 0);
+  const updatedMerge = head();
+  const upToDate = pulls({ merge_commit_sha: updatedMerge, head: { sha: updated } });
+  const brought = step(answers({
+    [`repos/${REPO}/commits/${change}/pulls`]: upToDate,
+    [`repos/${REPO}/commits/${updated}/pulls`]: upToDate,
+    [`repos/${REPO}/actions/workflows/leak-guard.yml/runs`]: { total_count: 1, workflow_runs: [run71({ head_sha: updated })] },
+  }), { after: updatedMerge, range: `${beside}..${updatedMerge}` });
+  assert.equal(brought.status, 0, brought.out);
+  assert.match(brought.out, /::notice::These guard changes arrive through merged pull request #5/);
 });
