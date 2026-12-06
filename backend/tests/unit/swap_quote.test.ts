@@ -10,17 +10,17 @@
 // chain from the token sold to the token bought, its path read from the chain.
 import { Address, Asset, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assertEquals, assertRejects } from "jsr:@std/assert@1";
-import { fakeSql, setTestEnv, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
+import { fakeSql, setTestEnv, SIGNER_TOKEN, SPONSOR, USER, XLM_SAC } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
-const { quote, buildSwap, swapSteps, starterFallbackStep, swapIntent, impactSeen, isBuy, priceImpact, references, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
+const { quote, buildSwap, swapSteps, starterFallbackStep, starterSigned, swapIntent, impactSeen, isBuy, priceImpact, references, SWAP_VENUES, VENUE_WAIT, IMPACT_BLOCK_BPS, HINT_PROBES } =
   await import("../../supabase/functions/_shared/swap.ts");
 const { resolveAsset } = await import("../../supabase/functions/_shared/assets.ts");
 const { forgetReferencePrices } = await import("../../supabase/functions/_shared/refprices.ts");
 type Venue = import("../../supabase/functions/_shared/swap.ts").Venue;
 const { ApiError } = await import("../../supabase/functions/_shared/http.ts");
-const { TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
+const { MAINNET, TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
 
 const PASS = TESTNET.passphrase;
 const ONE = 10_000_000n;
@@ -113,7 +113,8 @@ function chainXdr(chain = aquariusChain): string {
   return xdr.ScVal.scvVec(hops).toXDR("base64");
 }
 
-/** Soroswap's router_get_amounts_out: the direct XLM–USDC pair only. */
+/** Soroswap's router_get_amounts_out: the direct XLM–USDC pair only, either way at `rates.soroswap` (a starter's test
+ *  sells USDC for XLM). */
 /** The amounts Soroswap was asked for. */
 const simulated: bigint[] = [];
 /** Soroswap's pool fee, taken from the amount in, in basis points. */
@@ -128,7 +129,8 @@ function simulate(params: { transaction: string }) {
   const amountIn = BigInt(amount.i128().lo().toString());
   simulated.push(amountIn);
   if (soroswapForced.has(amountIn) && soroswapForced.get(amountIn) === null) return { latestLedger: 1, error: "HostError: timed out" };
-  if (call.functionName().toString() !== "router_get_amounts_out" || hops.join() !== [XLM_SAC, USDC.contract].join()) {
+  const pair = [hops.join(), [...hops].reverse().join()].includes([XLM_SAC, USDC.contract].join());
+  if (call.functionName().toString() !== "router_get_amounts_out" || hops.length !== 2 || !pair) {
     return { latestLedger: 1, error: "HostError: Error(Contract, #2)" };
   }
   const out = soroswapForced.has(amountIn) ? soroswapForced.get(amountIn)! : along((amountIn * (10_000n - soroswapFeeBps.bps)) / 10_000n, rates.soroswap, depths.soroswap);
@@ -846,6 +848,127 @@ Deno.test("a starter swap's build holds its SDEX fallback to the block: dropped 
     Deno.env.delete("LITE_STARTER_SWAP");
     userXlm = "10000.0000000";
   }
+});
+
+/** Runs `run` where the sponsor signs through a signing service (a stack rehearsing it on testnet), and the user's USDC
+ *  into XLM is a starter: nothing spendable. */
+async function withSigningService(run: () => Promise<void>): Promise<void> {
+  Deno.env.set("LITE_STARTER_SWAP", "1");
+  Deno.env.delete("SPONSOR_SECRET");
+  Deno.env.set("SPONSOR_SIGNER_URL", "http://127.0.0.1:8788");
+  Deno.env.set("SPONSOR_SIGNER_TOKEN", SIGNER_TOKEN);
+  Deno.env.set("SPONSOR_PUBLIC_KEY", SPONSOR.publicKey());
+  userXlm = "1.5000000";
+  try {
+    await run();
+  } finally {
+    Deno.env.delete("LITE_STARTER_SWAP");
+    for (const name of ["SPONSOR_SIGNER_URL", "SPONSOR_SIGNER_TOKEN", "SPONSOR_PUBLIC_KEY"]) Deno.env.delete(name);
+    Deno.env.set("SPONSOR_SECRET", SPONSOR.secret());
+    userXlm = "10000.0000000";
+  }
+}
+
+/** The route a swap step's starter goes out on as DyorHQ's, as plans.ts build() takes it: the step's own, or only its
+ *  fallback's (`fallbackOnly`); null for no starter. */
+function starterOn(spec: { kind: string; starter?: boolean; fallbackOnly?: boolean; fallback?: { spec: { kind: string } } | null }): string | null {
+  if (spec.starter !== true) return null;
+  return spec.fallbackOnly ? spec.fallback?.spec.kind ?? null : spec.kind;
+}
+
+Deno.test("a starter swap is DyorHQ's only on a route the sponsor's signing service signs: from a router, on the SDEX route only", async () => {
+  // The service signs a starter over the SDEX, and on a router only where its list (the network's starterContracts,
+  // empty) holds it: a starter picked on Soroswap is DyorHQ's on the quote's SDEX route only, and the step stays
+  // Soroswap's, the user's own swap there when DyorHQ won't pay it (plans.ts build).
+  const usdcIn = (5n * ONE).toString();
+  const soroswap = { venue: "soroswap", amountOut: (25n * ONE).toString(), path: [USDC.contract, XLM_SAC], minOut: (24n * ONE).toString(), priceImpactBps: 200 };
+  const sdexRoute = { venue: "sdex", amountOut: (24n * ONE).toString(), path: [USDC.classic!, "native"], minOut: (23n * ONE).toString(), priceImpactBps: 900 };
+  const id = "2a4e1f53-4f7a-4f0c-9d1e-6b0b7d9e7c11";
+  await withSigningService(async () => {
+    stored.push({ request: { sell: "USDC", buy: "XLM", amountIn: usdcIn, slippageBps: 100 }, best: soroswap as any, alternatives: [sdexRoute as any] });
+    for (const venue of [undefined, "soroswap" as const]) {
+      const [step, ...more] = await swapSteps(USER.publicKey(), id, venue);
+      assertEquals(more, []);
+      assertEquals([step.label, step.spec.kind, step.spec.minOut, step.spec.starter, step.spec.fallbackOnly], ["Swap via Soroswap", "swap_soroswap", soroswap.minOut, true, true], `picked ${venue ?? "best"}`);
+      const fallback = step.spec.fallback;
+      assertEquals([fallback?.label, fallback?.spec.kind, fallback?.spec.minOut, starterOn(step.spec)], ["Swap via SDEX", "swap_sdex", sdexRoute.minOut, "swap_sdex"], `picked ${venue ?? "best"}: DyorHQ's on the SDEX route`);
+    }
+    const sdex = (await swapSteps(USER.publicKey(), id, "sdex")).at(-1)!.spec;
+    assertEquals([sdex.kind, sdex.starter, sdex.fallbackOnly ?? false], ["swap_sdex", true, false], "the SDEX: a starter on its own route");
+    // No SDEX route in the quote: the router's swap, the user's own.
+    stored.push({ request: { sell: "USDC", buy: "XLM", amountIn: usdcIn, slippageBps: 100 }, best: soroswap as any, alternatives: [] });
+    const router = (await swapSteps(USER.publicKey(), id)).at(-1)!.spec;
+    assertEquals([router.kind, router.starter ?? false, router.fallback ?? null, router.fallbackOnly ?? false], ["swap_soroswap", false, null, false], "the Soroswap router: no starter");
+  });
+});
+
+Deno.test("a quote's starter is the one its build makes: from a router the signing service won't sign, the SDEX route's", async () => {
+  // USDC into XLM: Soroswap at 5 XLM a USDC beats the Stellar DEX at 4.8. The quote says what the build then does.
+  const before = { ...rates };
+  const asked = async (venues: Venue[], amountIn = 5n * ONE) => {
+    const q = await quote(USER.publicKey(), "USDC", "XLM", amountIn, 100, venues);
+    const spec = (await swapSteps(USER.publicKey(), q.quoteId)).at(-1)!.spec;
+    return { best: q.best.venue, starterSwap: q.starterSwap, built: [spec.kind, starterOn(spec)] };
+  };
+  try {
+    Object.assign(rates, { sdex: 48_000_000n, soroswap: 50_000_000n });
+    await withSigningService(async () => {
+      assertEquals(await asked(["sdex", "soroswap"]), { best: "soroswap", starterSwap: { eligible: true, reason: null }, built: ["swap_soroswap", "swap_sdex"] }, "a router's starter on the SDEX route");
+      assertEquals(await asked(["soroswap"]), { best: "soroswap", starterSwap: { eligible: false, reason: "activation" }, built: ["swap_soroswap", null] }, "no SDEX route: no starter");
+      // The SDEX route's own verdict: an account with XLM to spend has no starter there either.
+      userXlm = "100.0000000";
+      assertEquals(await asked(["sdex", "soroswap"]), { best: "soroswap", starterSwap: { eligible: false, reason: "has_xlm" }, built: ["swap_soroswap", null] }, "has XLM");
+      userXlm = "1.5000000";
+      // The SDEX route's own minimum: 0.25 USDC brings at least 1.2375 XLM on Soroswap, a starter's least is 1 XLM,
+      // but at 3 XLM a USDC the SDEX route's 0.7425: no starter there.
+      rates.sdex = 30_000_000n;
+      assertEquals(await asked(["sdex", "soroswap"], 2_500_000n), { best: "soroswap", starterSwap: { eligible: false, reason: "too_small" }, built: ["swap_soroswap", null] }, "the SDEX route's minimum too small");
+      rates.sdex = 48_000_000n;
+      // The SDEX route's own impact: its pair's pool at 4.8 XLM a USDC, its path only 20 USDC deep, so 5 USDC is a buy
+      // past the block: without the user's override no starter there. With it, the build makes one, which the quote
+      // (asked without it) never promised.
+      sdexPool = { xlm: 4_800n * ONE, usdc: 1_000n * ONE };
+      depths.sdex = 20n * ONE;
+      try {
+        const thin = await quote(USER.publicKey(), "USDC", "XLM", 5n * ONE, 100, ["sdex", "soroswap"]);
+        assertEquals(thin.routes!.find((r) => r.venue === "sdex")!.priceImpactBps! > IMPACT_BLOCK_BPS, true, "the SDEX route past the block");
+        assertEquals(thin.starterSwap, { eligible: false, reason: "activation" }, "the SDEX route past the block: no starter");
+        assertEquals(starterOn((await swapSteps(USER.publicKey(), thin.quoteId)).at(-1)!.spec), null, "built without the override");
+        const overridden = (await swapSteps(USER.publicKey(), thin.quoteId, undefined, true)).at(-1)!.spec;
+        assertEquals([starterOn(overridden), typeof overridden.fallback?.spec.acceptedImpactBps], ["swap_sdex", "number"], "built with it");
+      } finally {
+        depths.sdex = null;
+        sdexPool = null;
+      }
+      // The Stellar DEX the best: its own starter.
+      rates.sdex = 52_000_000n;
+      assertEquals(await asked(["sdex", "soroswap"]), { best: "sdex", starterSwap: { eligible: true, reason: null }, built: ["swap_sdex", "swap_sdex"] }, "the SDEX the best");
+    });
+    // Where these functions sign (testnet), a router's starter is its own, the SDEX route its fallback.
+    rates.sdex = 48_000_000n;
+    Deno.env.set("LITE_STARTER_SWAP", "1");
+    userXlm = "1.5000000";
+    try {
+      assertEquals(await asked(["sdex", "soroswap"]), { best: "soroswap", starterSwap: { eligible: true, reason: null }, built: ["swap_soroswap", "swap_soroswap"] }, "signed here");
+      assertEquals((await swapSteps(USER.publicKey(), "2a4e1f53-4f7a-4f0c-9d1e-6b0b7d9e7c11")).at(-1)!.spec.fallback?.spec.kind, "swap_sdex");
+    } finally {
+      Deno.env.delete("LITE_STARTER_SWAP");
+      userXlm = "10000.0000000";
+    }
+  } finally {
+    Object.assign(rates, before);
+  }
+});
+
+Deno.test("which routes' starters the sponsor signs: the SDEX always, a router where it signs here or its service lists it", () => {
+  for (const net of [TESTNET, MAINNET]) {
+    for (const venue of ["sdex", "soroswap", "aquarius"]) assertEquals(starterSigned(venue, net, "local"), true, `${net.name} ${venue} local`);
+    assertEquals(starterSigned("sdex", net, "remote"), true, `${net.name} sdex remote`);
+    assertEquals([starterSigned("soroswap", net, "remote"), starterSigned("aquarius", net, "remote")], [false, false], `${net.name}: no router listed`);
+  }
+  // A deployment that lists a router (as one pinning the aggregator would) gets starters on it, and on no other.
+  const listed = { ...MAINNET, starterContracts: [MAINNET.contracts.soroswapRouter] };
+  assertEquals([starterSigned("soroswap", listed, "remote"), starterSigned("aquarius", listed, "remote")], [true, false]);
 });
 
 Deno.test("a mispriced offer on another venue never sets a route's spot, at any size", async () => {

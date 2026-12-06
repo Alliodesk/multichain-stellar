@@ -53,6 +53,9 @@ export interface StepSpec {
   /** The SDEX route a starter swap takes instead when its own would cost DyorHQ more than starterInnerFeeMax, and the
    *  step's label then. */
   fallback?: { label: string; spec: StepSpec } | null;
+  /** A starter swap DyorHQ pays only on its `fallback`: its own route is a router the sponsor's signing service signs
+   *  no starter for (swap.ts starterOf). Not paid there, it is the user's own swap on its own route. */
+  fallbackOnly?: boolean;
   [k: string]: unknown;
 }
 
@@ -286,6 +289,12 @@ async function starterVerdict(user: string, spec: StepSpec) {
   return starterSwapEligibility({ ...input, used: await starterUsed(user) }, env.network.feePolicy);
 }
 
+/** A starter-swap spec as the user's own swap on its own route: no starter, nothing to fall back on. */
+function usersOwn(spec: StepSpec): StepSpec {
+  const { fallbackOnly: _, ...own } = spec;
+  return { ...own, starter: false, fallback: null };
+}
+
 /** The network's going bid for `tx`'s kind of transaction, per operation. */
 function bidFor(tx: Transaction): Promise<bigint> {
   return inclusionFee(sorobanDataOf(tx) ? "soroban" : "classic");
@@ -304,14 +313,16 @@ async function sponsorBid(tx: Transaction, starter: boolean): Promise<bigint> {
  *  fee must fit its fee class's ceiling and, for a later step, the ceiling the plan advertised for it (422 fee_too_high
  *  or fee_above_ceiling otherwise, before anyone signs); without them (testnet), a user-paid step is checked for what it
  *  calls only. A starter swap stays DyorHQ's only while it qualifies
- *  and its fee-bump fits starterInnerFeeMax; when its route's doesn't fit it takes its SDEX route, the quote's own,
- *  which must qualify too, and failing that the user pays it. What DyorHQ would pay must fit its cap and its limits,
- *  the IP's included when the request's `ip` is known (otherwise the starter is the user's own swap). */
+ *  and its fee-bump fits starterInnerFeeMax; when its route's doesn't fit (or DyorHQ pays it only there,
+ *  `fallbackOnly`) it takes its SDEX route, the quote's own, which must qualify too, and failing that the user pays it
+ *  on its own route. What DyorHQ would pay must fit its cap and its limits, the IP's included when the request's `ip`
+ *  is known (otherwise the starter is the user's own swap on its own route). */
 async function build(user: string, step: PlanStep, ip: string | null = null): Promise<PlanStep> {
   let { label, spec } = step;
-  if (spec.starter && !(await starterVerdict(user, spec)).eligible) spec = { ...spec, starter: false, fallback: null };
-  let made = await make(user, spec);
-  if (spec.starter && !(await starterFits(made.tx))) {
+  // A starter DyorHQ pays only on its fallback is judged there, below, and never built as DyorHQ's on its own route.
+  if (spec.starter && !spec.fallbackOnly && !(await starterVerdict(user, spec)).eligible) spec = usersOwn(spec);
+  let made = spec.starter && spec.fallbackOnly ? null : await make(user, spec);
+  if (!made || (spec.starter && !(await starterFits(made.tx)))) {
     // Its SDEX route, as the quote listed it: the phone holds a starter step its review held built to the lesser of
     // the two routes' minimums (the figure the review shows for the asset), and one built after the review to the
     // picked route's (LiteStore.swapPlan, PlanBindings.starterMinimums).
@@ -321,8 +332,8 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
       ({ label, spec } = fallback);
       made = alt;
     } else {
-      // The user's own swap after all, at the user's own fee.
-      spec = { ...spec, starter: false, fallback: null };
+      // The user's own swap after all, on its own route, at the user's own fee.
+      spec = usersOwn(spec);
       made = await make(user, spec);
     }
   }
@@ -345,10 +356,11 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
       // built the same way again on every retry.
       await assertSponsorAvailable(user, starter ? "starter" : "activate", ip, paid, reserves);
     } catch (err) {
-      // DyorHQ won't pay this starter swap now (used, or a limit reached): the user's own swap at the user's own fee,
-      // which assertPlanAffordable then weighs against the account's XLM.
+      // DyorHQ won't pay this starter swap now (used, or a limit reached): the user's own swap on the step's own route
+      // (never its fallback, whose path payment the phone takes in a router's swap only as DyorHQ's), at the user's own
+      // fee, which assertPlanAffordable then weighs against the account's XLM.
       if (!starter || !(err instanceof ApiError)) throw err;
-      return await build(user, { ...step, label, spec: { ...spec, starter: false, fallback: null } });
+      return await build(user, { ...step, spec: usersOwn(step.spec) });
     }
   } else {
     // The user's own: within its fee class's ceiling (what it calls), the resource fee's and the inclusion bid's, and
