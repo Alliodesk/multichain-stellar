@@ -446,14 +446,29 @@ async function buildAt(user: string, steps: PlanStep[], idx: number, ip: string 
 
 const XLM_ID = "XLM";
 
-/** XLM an unbuilt step will send or spend, from its spec (a send, a swap or a dispersal of XLM); built steps say it in
- *  their intent. */
+/** XLM an unbuilt step will send or spend, from its spec (a send, a swap or a dispersal of XLM, or the XLM a new limit
+ *  order sells, which its offer holds as the account's selling liabilities, and what a change of an XLM sell adds to
+ *  it); built steps say it in their intent. */
 function specXlmSpend(spec: StepSpec): bigint {
   const xlm = (id: unknown) => assetById(env.network, String(id))?.id === XLM_ID;
   if (spec.kind === "payment" && xlm(spec.asset)) return BigInt(String(spec.amount ?? "0"));
   if (spec.kind.startsWith("swap_") && xlm(spec.sell)) return BigInt(String(spec.amountIn ?? "0"));
   if (spec.kind === "disperse" && xlm(spec.asset)) {
     return ((spec.payouts ?? []) as { amount: string }[]).reduce((sum, p) => sum + BigInt(String(p.amount)), 0n);
+  }
+  if (spec.kind === "limit_order" && spec.offerId === "0" && xlm(spec.sell)) {
+    // A sell offer holds its amount; a buy offer what that amount costs at its price, rounded up (orders.ts sellNeed).
+    const amount = BigInt(String(spec.amount ?? "0"));
+    if (spec.op !== "manageBuyOffer") return amount;
+    const price = spec.price as { n: number; d: number };
+    const d = BigInt(price.d);
+    return (amount * BigInt(price.n) + d - 1n) / d;
+  }
+  if (spec.kind === "limit_order" && spec.offerId !== "0" && spec.sellSpec === "native") {
+    // A change of an XLM sell: what it adds to the XLM its offer holds (`held`, orders.ts editLimitOrder). Less, or a
+    // cancel, adds nothing.
+    const more = BigInt(String(spec.amount ?? "0")) - BigInt(String(spec.held ?? spec.amount ?? "0"));
+    return more > 0n ? more : 0n;
   }
   return 0n;
 }
@@ -469,7 +484,8 @@ async function needOf(steps: PlanStep[], reserve: () => Promise<bigint>): Promis
     // A built step at its own fee; an unbuilt one at the ceiling the plan advertised for it (the build holds it there).
     if (payerOf(kind, s.spec).feePayer === "user") fee += s.maxFee ? BigInt(s.maxFee) : s.ceiling ? BigInt(s.ceiling) : await ceilingOf(kind);
     reserves += BigInt(s.reserveDelta ?? reserveDeltaOf(kind, s.spec));
-    amount += s.intent ? BigInt(s.intent.spend[xlm] ?? "0") : specXlmSpend(s.spec);
+    // A limit order's intent spends nothing (its offer holds the amount as selling liabilities): its spec says what.
+    amount += s.intent && s.intent.kind !== "limit_order" ? BigInt(s.intent.spend[xlm] ?? "0") : specXlmSpend(s.spec);
   }
   return { fee, reserve: reserves > 0n ? reserves * (await reserve()) : 0n, amount };
 }

@@ -252,24 +252,32 @@ export async function placeLimitOrder(user: string, input: LimitOrderInput, ip: 
   if (offers.length >= MAX_OPEN_ORDERS) {
     throw new ApiError(409, "too_many_orders", `You have ${offers.length} open orders. Cancel one to place another.`, { max: MAX_OPEN_ORDERS });
   }
+  // The asset bought is enabled first when the account doesn't hold it: its trustline holds a reserve too.
+  const enable = buy.classic !== "native" && !acct.balances.some((b) => b.asset === buy.classic);
+  const reserves = enable ? 2n * reserve : reserve;
   // The amount sold must be free: the balance less what the account's other offers already hold (and, for XLM, its
-  // reserves and the new order's own).
+  // reserves and what the new order and the trustline it may need hold).
   const position = positionOf(acct, reserve);
   if (sell.classic === "native") {
     const spendable = BigInt(position?.spendable ?? "0");
-    if (need + reserve > spendable) {
-      throw new ApiError(409, "not_enough_xlm", "Not enough XLM for this order and its 0.5 XLM reserve.", { need: (need + reserve).toString(), spendable: spendable.toString() });
+    if (need + reserves > spendable) {
+      throw new ApiError(409, "not_enough_xlm", `Not enough XLM for this order and the ${fromStroops(reserves)} XLM it holds in reserve.`, {
+        need: (need + reserves).toString(),
+        spendable: spendable.toString(),
+      });
     }
   } else {
     const line = acct.balances.find((b) => b.asset === sell.classic);
     const free = line ? BigInt(line.balance) - BigInt(line.selling ?? "0") : 0n;
     if (need > free) throw new ApiError(409, "insufficient_balance", `Not enough ${sell.code} for this order.`, { need: need.toString(), free: free.toString() });
-    if (reserve > BigInt(position?.spendable ?? "0")) {
-      throw new ApiError(409, "not_enough_xlm_for_reserve", "Each open order holds 0.5 XLM until it closes. Add a little XLM first.", { need: reserve.toString() });
+    if (reserves > BigInt(position?.spendable ?? "0")) {
+      throw new ApiError(409, "not_enough_xlm_for_reserve", `This order holds ${fromStroops(reserves)} XLM in reserve until it closes. Add a little XLM first.`, {
+        need: reserves.toString(),
+      });
     }
   }
   const steps: { label: string; spec: StepSpec }[] = [];
-  if (buy.classic !== "native" && !acct.balances.some((b) => b.asset === buy.classic)) {
+  if (enable) {
     steps.push({ label: `Enable ${buy.code}`, spec: { kind: "trust", asset: buy.classic } });
   }
   steps.push({
@@ -306,22 +314,30 @@ export async function cancelLimitOrder(user: string, offerId: string, ip: string
 }
 
 /** POST /v1/orders/edit: the account's own open offer, with a new amount left to sell and a new price (both as Horizon
- *  keeps the offer: `selling` sold, `buying` per `selling`). Only an order of listed assets may be edited. */
+ *  keeps the offer: `selling` sold, `buying` per `selling`). Only an order of listed assets may be edited. The step
+ *  keeps the amount the offer holds now (`held`): the plan counts what an XLM sell's change adds to it with the
+ *  change's own fee, which the network takes from the balance before it changes the offer (plans.ts specXlmSpend). */
 export async function editLimitOrder(user: string, offerId: string, amount: bigint, price: Fraction, ip: string | null = null) {
   const offer = await ownOffer(user, offerId);
   const listed = new Set(listedSpecs());
   if (!listed.has(offer.selling) || !listed.has(offer.buying)) throw bad("unsupported_asset", "This order trades an asset DyorHQ doesn't list. Cancel it instead.");
   if (amount <= 0n || amount > MAX_AMOUNT) throw bad("bad_amount", "amount is out of range.");
   const acct = await classicBalances(user);
-  if (offer.selling !== "native") {
+  // This offer's own liabilities are freed by the edit: count them as free.
+  if (offer.selling === "native") {
+    // XLM: the balance less the account's minimum balance and what its other offers hold (and, as the plan counts it,
+    // the change's own fee).
+    const position = positionOf(acct, await baseReserve());
+    const free = position ? BigInt(position.balance) - BigInt(position.minBalance) - BigInt(position.sellingLiabilities) + BigInt(offer.amount) : 0n;
+    if (amount > free) throw new ApiError(409, "not_enough_xlm", "Not enough XLM for this order.", { need: amount.toString(), spendable: (free > 0n ? free : 0n).toString() });
+  } else {
     const line = acct?.balances.find((b) => b.asset === offer.selling);
-    // This offer's own liabilities are freed by the edit: count them as free.
     const free = line ? BigInt(line.balance) - BigInt(line.selling ?? "0") + BigInt(offer.amount) : 0n;
     if (amount > free) throw new ApiError(409, "insufficient_balance", "Not enough balance for this order.", { need: amount.toString(), free: free.toString() });
   }
   return await createPlan(user, "limit_edit", [{
     label: "Edit order",
-    spec: { kind: "limit_order", op: "manageSellOffer", sellSpec: offer.selling, buySpec: offer.buying, amount: amount.toString(), price, offerId: offer.id },
+    spec: { kind: "limit_order", op: "manageSellOffer", sellSpec: offer.selling, buySpec: offer.buying, amount: amount.toString(), price, offerId: offer.id, held: offer.amount },
   }], ip);
 }
 
