@@ -2,6 +2,7 @@
 // Stellar's Testnet badge goes below the name where it doesn't fit beside it.
 @testable import DyorHQ
 import DyorKit
+import StellarKit
 import SwiftUI
 import UIKit
 import XCTest
@@ -27,5 +28,14 @@ final class StellarNetworkNameTests: XCTestCase {
             XCTAssertLessThanOrEqual(stacked.width, name.width + 10.5, "\(type)")
             XCTAssertEqual(stacked.height, name.height + 4 + badge.height, accuracy: 1, "the name whole, the badge below, at \(type)")
         }
+    }
+
+    /// A review names the network of the session it was opened from, not the app's: a sheet that outlived a switch of
+    /// network still says its own. With no session, the app's network.
+    func testTheNetworkLineNamesItsSessionsNetwork() {
+        XCTAssertFalse(StellarNetworkLine.isTestnet(session: .mainnet, app: true), "a Mainnet session's review says Mainnet")
+        XCTAssertTrue(StellarNetworkLine.isTestnet(session: .testnet, app: false), "a Testnet session's review says Testnet")
+        XCTAssertTrue(StellarNetworkLine.isTestnet(session: nil, app: true))
+        XCTAssertFalse(StellarNetworkLine.isTestnet(session: nil, app: false))
     }
 }
