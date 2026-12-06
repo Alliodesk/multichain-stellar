@@ -3,6 +3,7 @@
 import DyorKit
 import DyorLite
 import Foundation
+import StellarKit
 
 /// Posts a Stellar action to the app's notification center once it has settled, as Monad's settled actions post theirs:
 /// once per plan, in the account's own center (its Monad address), with a banner when the user allows them. A tap opens
@@ -12,7 +13,8 @@ import Foundation
 ///   review sheet. `NetworkRoot.makeSession` installs the recorder on each account's session.
 /// - **Kind.** A swap and the bridge are `.swap`, everything else `.transaction`. Enabling an asset,
 ///   a restore and the faucet post nothing: Activity lists them.
-/// - **Route** `.home` with a `stellar:` reference: a build without Stellar that restores the row opens Monad Home.
+/// - **Route** `.home` with a `stellar:` reference that names the network it happened on (`StellarReference`), so a tap
+///   opens it there: a build without Stellar that restores the row opens Monad Home.
 /// - **Body.** The action's own words, then the network: " · Stellar testnet" on testnet, " · Stellar" on mainnet.
 /// - **Once.** By plan id, and for a background tracker (`notify(id:…)`) by its transfer id, remembered per Stellar
 ///   address under `lite.notified.<G>`, which signing out of the app erases (`DyorHQLiteKeys.forget`).
@@ -37,7 +39,9 @@ final class StellarActivityRecorder {
 
     /// The account whose center the notifications go to.
     let owner: Address
-    private let isTestnet: Bool
+    /// The network of the session it posts for: each notification names it, and opens on it.
+    let network: StellarNetwork
+    private var isTestnet: Bool { network != .mainnet }
     private let defaults: UserDefaults
     private let deliver: @MainActor (Post) -> Void
     /// Ids posted while no Stellar address was known (a passkey account before its setup): this launch only.
@@ -46,10 +50,11 @@ final class StellarActivityRecorder {
     /// - Parameters:
     ///   - owner: the account's Monad address.
     ///   - deliver: hands a notification to the center: `NotificationHub.shared` in the app.
-    init(owner: Address, isTestnet: Bool = StellarChain.isTestnet, defaults: UserDefaults = .standard,
+    ///   - network: the network of the session it posts for.
+    init(owner: Address, network: StellarNetwork, defaults: UserDefaults = .standard,
          deliver: @escaping @MainActor (Post) -> Void = StellarActivityRecorder.post) {
         self.owner = owner
-        self.isTestnet = isTestnet
+        self.network = network
         self.defaults = defaults
         self.deliver = deliver
     }
@@ -57,7 +62,7 @@ final class StellarActivityRecorder {
     /// The recorder for `owner`'s account, as `session`'s settled actions' poster.
     @discardableResult
     static func install(on session: LiteSession, owner: Address) -> StellarActivityRecorder {
-        let recorder = StellarActivityRecorder(owner: owner)
+        let recorder = StellarActivityRecorder(owner: owner, network: session.env.pinned.network)
         session.onSettled = { [weak session] action in recorder.record(action, account: session?.address) }
         return recorder
     }
@@ -81,7 +86,7 @@ final class StellarActivityRecorder {
     func notify(id: String, kind: AppNotification.Kind, title: String, body: String, reference: String?, account: String?) -> Bool {
         guard remember(id, account: account) else { return false }
         deliver(Post(kind: kind, title: title, body: withNetwork(body), route: .home,
-                     reference: reference ?? StellarDestination.home.reference, owner: owner))
+                     reference: StellarReference.tagged(reference ?? StellarDestination.home.reference, network: network), owner: owner))
         return true
     }
 
