@@ -165,6 +165,23 @@ final class StellarOnboardingModel {
         letGo &+= 1
     }
 
+    /// Whether onboarding offers Home's network switch: in a build that can run on more than one network, when the
+    /// account is set up already on a network other than `current` (a testnet reset sent it back to Testnet's setup, and
+    /// Mainnet still has it), so it can go back there. Otherwise the setup is network-free, and there is nowhere to go.
+    static func offersNetworkSwitch(current: StellarNetwork, available: [StellarNetwork],
+                                    isSetUp: (StellarNetwork) -> Bool) -> Bool {
+        available.contains { $0 != current && isSetUp($0) }
+    }
+
+    /// The app switched network from onboarding: an account set up on the new network leaves onboarding for its app
+    /// there, as a returning account does; one that isn't stays in its setup.
+    func switchedNetwork(setUpThere: Bool) {
+        guard setUpThere else { return }
+        holding = nil
+        connected = nil
+        letGo &+= 1
+    }
+
     /// The account's setup was found gone from the ledger (a testnet reset) and its session forgot it
     /// (`LiteSession.forgetSetUpIfGone`): the root draws again, and onboarding runs the setup.
     func setUpGone() {

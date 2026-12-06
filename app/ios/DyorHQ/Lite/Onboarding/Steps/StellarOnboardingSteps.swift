@@ -95,6 +95,11 @@ struct StellarOnboardingSteps: View {
         .onChange(of: step) { _, _ in hideCard() }
         .onChange(of: touching) { _, _ in releaseCardIfFree() }
         .onChange(of: voiceOverOn) { _, _ in releaseCardIfFree() }
+        // A switch to a network where the account is set up already: onboarding lets it go, and its app comes on there.
+        .onChange(of: LiteNetworkChoice.shared.selected) { _, network in
+            guard let account = session.account else { return }
+            model.switchedNetwork(setUpThere: StellarSessions.isSetUp(account, network: network))
+        }
         // Each step's arrival (and the first): VoiceOver starts again from the top, Progress, once the move has settled.
         .task(id: step) {
             guard await OnboardingTiming.pause(OnboardingTiming.screenSettled) else { return }
@@ -117,6 +122,23 @@ struct StellarOnboardingSteps: View {
     /// The step's content. A new step's items enter by themselves, 24 pt from trailing, 40 ms apart; the step that
     /// goes leaves 24 pt toward leading with a fade. A crossfade with Reduce Motion.
     private var content: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            // The way back to a network where the account is set up already (a testnet reset sent it to Testnet's setup):
+            // only in a build that can run on Mainnet too.
+            if showsNetworkSwitch { StellarNetworkPill() }
+            steps
+        }
+    }
+
+    /// Whether onboarding offers the network switch for the account signed in (`StellarOnboardingModel.offersNetworkSwitch`).
+    private var showsNetworkSwitch: Bool {
+        guard let account = session.account else { return false }
+        return StellarOnboardingModel.offersNetworkSwitch(current: LiteNetworkChoice.shared.selected, available: LiteGate.available) {
+            StellarSessions.isSetUp(account, network: $0)
+        }
+    }
+
+    private var steps: some View {
         ZStack(alignment: .topLeading) {
             switch step {
             case .landing, .settingUp:
