@@ -13,6 +13,7 @@ import { Address, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-
 import { env } from "../supabase/functions/_shared/env.ts";
 import { contractAllowlist } from "../supabase/functions/_shared/networks.ts";
 import { soroswapBuild, soroswapQuote, SoroswapError } from "../supabase/functions/_shared/soroswap.ts";
+import { sorobanDataOf } from "../supabase/functions/_shared/stellar.ts";
 
 export const USAGE =
   "usage: SOROSWAP_API_KEY=… LITE_NETWORK=mainnet|testnet soroswap-check.ts --from G… [--sell XLM] [--buy USDC] [--amount 1]\n" +
@@ -95,14 +96,14 @@ export function describe(tx: Transaction, roles: Record<string, string[]>): stri
       invocationLines(entry.rootInvocation(), roleOf, "  ", out);
     }
   }
-  const data = tx.toEnvelope().v1().tx().ext();
-  if (data.switch() === 1) {
-    const fp = data.sorobanData().resources().footprint();
+  const data = sorobanDataOf(tx);
+  if (data) {
+    const fp = data.resources().footprint();
     const contractsOf = (keys: xdr.LedgerKey[]) =>
       [...new Set(keys.filter((k) => k.switch() === xdr.LedgerEntryType.contractData()).map((k) => Address.fromScAddress(k.contractData().contract()).toString()))];
     out.push(`footprint reads ${contractsOf(fp.readOnly()).map((c) => `${c} (${roleOf(c)})`).join(", ") || "no contract"}`);
     out.push(`footprint writes ${contractsOf(fp.readWrite()).map((c) => `${c} (${roleOf(c)})`).join(", ") || "no contract"}`);
-    out.push(`resource fee ${data.sorobanData().resourceFee().toString()} stroops`);
+    out.push(`resource fee ${data.resourceFee().toString()} stroops`);
   }
   return out;
 }

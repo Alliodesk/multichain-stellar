@@ -8,7 +8,7 @@ import { Account, Address, Keypair, nativeToScVal, Operation, StrKey, Transactio
 Deno.env.set("LITE_NETWORK", "testnet");
 // The client paces its calls to the Soroswap plan (SOROSWAP_RPS, 1 a second by default); these answer in memory.
 Deno.env.set("SOROSWAP_RPS", "50");
-const { main, render, baseUnits } = await import("./soroswap-check.ts");
+const { main, render, baseUnits, describe } = await import("./soroswap-check.ts");
 const { replaceSoroswapFetch } = await import("../supabase/functions/_shared/soroswap.ts");
 const { TESTNET } = await import("../supabase/functions/_shared/networks.ts");
 
@@ -76,4 +76,25 @@ Deno.test("it needs --from and a key, and reads amounts as whole units", async (
   assertEquals(out.at(-1), "SOROSWAP_API_KEY is not set in this shell (see the comment at the top of this script)");
   assertEquals([baseUnits("1"), baseUnits("0.5"), baseUnits("0"), baseUnits("1.12345678"), baseUnits("x")], [10_000_000n, 5_000_000n, null, null, null]);
   assertEquals(render(nativeToScVal(-5n, { type: "i128" })), "i128 -5");
+});
+
+Deno.test("a transaction in the older v0 envelope is described too: its footprint is read only where it has one", () => {
+  const classic = new TransactionBuilder(new Account(user, "1"), { fee: "100", networkPassphrase: TESTNET.passphrase, timebounds: { minTime: 0, maxTime: 1_800_000_300 } })
+    .addOperation(Operation.bumpSequence({ bumpTo: "5" })).build();
+  const v1 = classic.toEnvelope().v1().tx();
+  const v0 = xdr.TransactionEnvelope.envelopeTypeTxV0(new xdr.TransactionV0Envelope({
+    tx: new xdr.TransactionV0({
+      sourceAccountEd25519: StrKey.decodeEd25519PublicKey(user),
+      fee: v1.fee(),
+      seqNum: v1.seqNum(),
+      timeBounds: v1.cond().timeBounds(),
+      memo: v1.memo(),
+      operations: v1.operations(),
+      ext: new xdr.TransactionV0Ext(0),
+    }),
+    signatures: [],
+  }));
+  const tx = TransactionBuilder.fromXDR(v0.toXDR("base64"), TESTNET.passphrase) as InstanceType<typeof import("@stellar/stellar-sdk").Transaction>;
+  const lines = describe(tx, {});
+  assertEquals(lines, [`source ${user}`, "fee 100 stroops, 1 operation(s): bumpSequence"]);
 });
