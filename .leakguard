@@ -251,6 +251,10 @@
 @allow app/tests/leak-guard.test.mjs internal audit finding ID (public repository)
 @allow docs/DESIGN-stellar-parity.md internal audit finding ID (public repository)
 
+# The route tests' made-up sponsor signing token (SIGNER_TOKEN in backend/tests/fixtures/routes/harness.ts): a fixed
+# test string, never a real token. Reviewed when the known-secret pattern came to cover SIGNER_TOKEN.
+@allow backend/tests/fixtures/routes/harness.ts known secret variable with a literal value
+
 # Secrets and credentials beyond the built-in list (.secrets/ holds the local testnet keys)
 .secrets/*
 */.secrets/*

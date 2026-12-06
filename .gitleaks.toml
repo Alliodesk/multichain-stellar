@@ -270,6 +270,16 @@ paths = [
 ]
 
 [[allowlists]]
+description = "The route tests' made-up sponsor signing token (SIGNER_TOKEN in backend/tests/fixtures/routes/harness.ts), the same file as its @allow line in .leakguard. Matched by file and the line that defines it, so a real value elsewhere in the file is still a finding."
+targetRules = ["dyorhq-known-secret-variable"]
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^backend/tests/fixtures/routes/harness\.ts$''',
+]
+regexes = ['''^\s*export const SIGNER_TOKEN = "[a-z0-9-]+"\.repeat\([0-9]+\);\s*$''']
+
+[[allowlists]]
 description = "The backend tests' made-up secrets and keys: the cron secret's test value in the indexer tests (SQL and TypeScript share it for their HMAC vector), and the made-up RPC provider keys that prove a key is never printed or published. Matched by file and the line that names them, so a real value elsewhere in these files is still a finding."
 targetRules = ["generic-api-key"]
 condition = "AND"
