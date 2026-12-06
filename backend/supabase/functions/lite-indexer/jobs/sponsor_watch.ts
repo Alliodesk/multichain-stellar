@@ -36,8 +36,17 @@ export interface Alert {
   text: string;
 }
 
+/** The hot account's signers and thresholds that the next run compares with. */
+export interface Baseline {
+  address: string;
+  keys: Keys | null;
+}
+
 export interface SponsorWatch {
   hot: AccountRead;
+  /** What the next run compares the keys with: this run's read, or, while a change the webhook didn't take is still
+   *  to be sent, the baseline from before it. */
+  baseline: Baseline | null;
   /** Today's fees and reserves, in XLM, and the ceiling. */
   spent: string;
   ceiling: string;
@@ -86,6 +95,14 @@ async function lastRun(): Promise<Partial<SponsorWatch> | null> {
   return result && typeof result === "object" ? result as Partial<SponsorWatch> : null;
 }
 
+/** The keys the last run left to compare with: its baseline, or what it read (a result from before baselines were
+ *  recorded). */
+function baselineOf(last: Partial<SponsorWatch> | null): Baseline | null {
+  if (!last) return null;
+  if ("baseline" in last) return last.baseline ?? null;
+  return last.hot ? { address: last.hot.address, keys: last.hot.keys } : null;
+}
+
 /** What the alerts are, from what this run read and what the last one recorded. */
 export function alertsFor(
   now: { hot: AccountRead; spent: bigint; ceiling: bigint; refusedLastHour: number },
@@ -104,7 +121,7 @@ export function alertsFor(
   if (now.refusedLastHour >= limits.refusalAlert) {
     alerts.push({ key: "refusals", text: `${now.refusedLastHour} sponsorships failed or were released in the last hour.` });
   }
-  const before = last?.hot;
+  const before = baselineOf(last);
   if (before && before.address === hot.address && !sameKeys(before.keys, hot.keys)) {
     alerts.push({
       key: `keys:${hot.address}:${describe(hot.keys)}`,
@@ -152,7 +169,12 @@ export async function sponsorWatch(): Promise<SponsorWatch | { skipped: string }
   const fresh = alerts.filter((a) => !before.has(a.key));
   const webhook = env.alertWebhook;
   const delivered = fresh.length > 0 && webhook ? await send(webhook, fresh) : false;
-  // A new alert the webhook didn't take isn't recorded as raised, so the next run sends it again.
-  const raised = webhook && !delivered ? alerts.filter((a) => before.has(a.key)) : alerts;
-  return { hot, spent: fromStroops(spent), ceiling: fromStroops(ceiling), refusedLastHour, alerts: raised, sent: delivered ? fresh.length : 0 };
+  // A new alert the webhook didn't take isn't recorded as raised, so the next run sends it again. For a change of keys
+  // that also means keeping the baseline from before it: the next run compares with that, not with this run's read,
+  // and so still sees the change.
+  const undelivered = Boolean(webhook) && !delivered;
+  const raised = undelivered ? alerts.filter((a) => before.has(a.key)) : alerts;
+  const keysHeld = undelivered && fresh.some((a) => a.key.startsWith("keys:"));
+  const baseline = keysHeld ? baselineOf(last) : { address: hot.address, keys: hot.keys };
+  return { hot, baseline, spent: fromStroops(spent), ceiling: fromStroops(ceiling), refusedLastHour, alerts: raised, sent: delivered ? fresh.length : 0 };
 }

@@ -204,3 +204,28 @@ Deno.test("alertsFor: the thresholds are inclusive where they should be", () => 
   );
   assertEquals(alertsFor({ hot, spent: 10n, ceiling: 0n, refusedLastHour: 0 }, null, limits), []);
 });
+
+/** What each alert is about, without the account and keys a keys alert names. */
+const kinds = (w: Watch) => w.alerts.map((alert) => alert.key.split(":")[0]);
+
+Deno.test("a change to the hot account's keys the webhook didn't take is sent again next run, until it is delivered", async () => {
+  reset();
+  lastResult = JSON.parse(JSON.stringify((await run({})).out));
+  accounts[SPONSOR.publicKey()] = { ...hotKeys(), signers: [...hotKeys().signers, { key: OTHER, weight: 1 }] };
+  webhookStatus = 500;
+  const failed = (await run({})).out as Watch;
+  assertEquals([failed.sent, failed.alerts], [0, []]);
+  assertEquals(posted.length, 1);
+  // The next run still compares with the keys from before the change, so the change is raised again and sent.
+  lastResult = JSON.parse(JSON.stringify(failed));
+  webhookStatus = 200;
+  const resent = (await run({})).out as Watch;
+  assertEquals(resent.sent, 1);
+  assertEquals(kinds(resent), ["keys"]);
+  assertEquals(posted.length, 2);
+  assert(posted[1].body.text.includes(`${OTHER}:1`));
+  // Delivered: the change is now the baseline, so the run after is quiet.
+  lastResult = JSON.parse(JSON.stringify(resent));
+  assertEquals(((await run({})).out as Watch).alerts, []);
+  assertEquals(posted.length, 2);
+});
