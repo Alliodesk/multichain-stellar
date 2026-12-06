@@ -5305,6 +5305,35 @@
         }
       }
     },
+    "Set a passcode on this iPhone to sign on Mainnet. Nothing was signed." : {
+      "comment" : "An error: on Stellar's main network, a key kept on this iPhone signs only after Face ID or the passcode, and this iPhone has no passcode set. Mainnet as the app's network switch names it",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura un código en este iPhone para firmar en Mainnet. No se firmó nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définissez un code sur cet iPhone pour signer sur Mainnet. Rien n'a été signé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mainnet에서 서명하려면 이 iPhone에 암호를 설정하십시오. 서명된 항목이 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在此 iPhone 上设置密码，以便在 Mainnet 上签名。未签署任何内容。"
+          }
+        }
+      }
+    },
     "Set up your Stellar account" : {
       "comment" : "The Face ID or passkey prompt's reason when the Stellar account is set up.",
       "localizations" : {

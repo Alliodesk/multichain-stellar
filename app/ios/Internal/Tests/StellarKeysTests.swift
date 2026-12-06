@@ -260,6 +260,8 @@ final class StellarKeysTests: XCTestCase {
                                      + "network: StellarNetwork = LiteGate.network) -> LiteKeyProvider? {"))
         XCTAssertTrue(keys.contains("static func make(method: Session.Method, stellar: String, owner: StellarOwnerCheck = .biometricGate,"))
         XCTAssertTrue(try source("PrivyStellar.swift").contains("recheck: Bool, owner: StellarOwnerCheck = .biometricGate) -> LiteKeyProvider {"))
+        XCTAssertTrue(try source("Account/StellarAccounts.swift").contains("Self.make(for: account, app: app, settings: settings, env: env, ownerCheck: .biometricGate)"),
+                      "a signed-in account's session asks BiometricGate's check")
         XCTAssertEqual(keys.components(separatedBy: "owner: StellarOwnerCheck =").count - 1, 2, "no other default owner check")
     }
 
@@ -329,5 +331,68 @@ final class StellarKeysTests: XCTestCase {
                        BiometricGate.canAuthenticateOwner)
         XCTAssertEqual(DyorHQLiteKeys.make(method: .imported, stellar: address, phrase: { _ in "" })?.approvalAuthenticates,
                        BiometricGate.canAuthenticateOwner)
+    }
+
+    // MARK: - A key kept on this iPhone, on Mainnet
+
+    /// On Mainnet, where the balances are real, a seed kept on this iPhone signs only where the device can check its
+    /// owner: with no passcode an action is refused before the seed is read, saying how to fix it, and with no Try again.
+    /// With a passcode it asks once, as on Testnet. Testnet without a passcode still signs on the Confirm.
+    func testOnMainnetASeedSignsNothingWithoutADevicePasscode() async throws {
+        final class Reads: @unchecked Sendable { var count = 0 }
+        let reads = Reads()
+        let asked = Asked()
+        let mainnet = GatedSeedKeyProvider(address: address, methodLabel: "Imported wallet", network: "mainnet",
+                                           seed: { [seed] in reads.count += 1; return seed }, ownerCheck: counted(asked, passcode: false))
+        let refused = await oneAction(mainnet)
+        XCTAssertEqual(refused, .ownerCheckUnavailable)
+        XCTAssertEqual(asked.prompts, 0)
+        XCTAssertEqual(reads.count, 0, "the seed isn't read")
+        XCTAssertFalse(LiteSession.Failure.ownerCheckUnavailable.canRetry, "Close, not Try again: a passcode has to be set first")
+        XCTAssertNotNil(LiteSession.Failure.ownerCheckUnavailable.errorDescription)
+
+        let withPasscode = Asked()
+        let checked = GatedSeedKeyProvider(address: address, methodLabel: "Imported wallet", network: "mainnet",
+                                           seed: { [seed] in seed }, ownerCheck: counted(withPasscode))
+        let ran = await oneAction(checked)
+        XCTAssertNil(ran)
+        XCTAssertEqual(withPasscode.prompts, 1, "Face ID or the passcode once")
+
+        let onTestnet = Asked()
+        let testnetRun = await oneAction(seedKeys(passcode: false, asked: onTestnet))
+        XCTAssertNil(testnetRun, "Testnet signs on the Confirm")
+        XCTAssertTrue(GatedSeedKeyProvider.requiresOwnerCheck(network: "mainnet"))
+        XCTAssertFalse(GatedSeedKeyProvider.requiresOwnerCheck(network: "testnet"))
+    }
+
+    /// The app's factories hand the network they're given to a seed's provider, which the Mainnet gate reads:
+    /// `make(method:stellar:owner:network:)` for each seed method, and `provider(for:session:owner:network:)` for an
+    /// account. With no passcode, an action on Mainnet is refused and one on Testnet signs on the Confirm.
+    func testTheAppsFactoriesGiveASeedTheNetworkItSignsFor() async throws {
+        let none: @Sendable (String) async throws -> String = { _ in "" }
+        for method in [Session.Method.emailPassword, .imported] {
+            let asked = Asked()
+            let mainnet = try XCTUnwrap(DyorHQLiteKeys.make(method: method, stellar: address, owner: counted(asked, passcode: false),
+                                                            network: "mainnet", phrase: none))
+            let refused = await oneAction(mainnet)
+            XCTAssertEqual(refused, .ownerCheckUnavailable, "\(method)")
+            let testnet = try XCTUnwrap(DyorHQLiteKeys.make(method: method, stellar: address, owner: counted(asked, passcode: false),
+                                                            network: "testnet", phrase: none))
+            let signed = await oneAction(testnet)
+            XCTAssertNil(signed, "\(method): Testnet signs on the Confirm")
+            XCTAssertEqual(asked.prompts, 0, "\(method)")
+        }
+
+        let app = Session(config: .current, backend: SocialSession(config: .current))
+        let evm = Address(literal: "0x00000000000000000000000000000000000000ef")
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: "lite.stellar.\(evm)") }
+        DyorHQLiteKeys.store(address, for: evm)
+        let account = Session.Account(address: evm, method: .imported, label: nil, stellar: address)
+        let onMainnet = try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app, owner: counted(Asked(), passcode: false), network: .mainnet))
+        let refused = await oneAction(onMainnet)
+        XCTAssertEqual(refused, .ownerCheckUnavailable)
+        let onTestnet = try XCTUnwrap(DyorHQLiteKeys.provider(for: account, session: app, owner: counted(Asked(), passcode: false), network: .testnet))
+        let signed = await oneAction(onTestnet)
+        XCTAssertNil(signed, "Testnet signs on the Confirm")
     }
 }

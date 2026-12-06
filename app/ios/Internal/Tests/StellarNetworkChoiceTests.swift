@@ -166,4 +166,35 @@ final class StellarNetworkChoiceTests: XCTestCase {
         XCTAssertNil(sessions.session(for: account, app: app, settings: settings, network: .mainnet), "no Mainnet in this build")
         #endif
     }
+
+    /// A network's session hands that network to its key provider, whatever network the app is on: a key kept on this
+    /// iPhone signs for the session's network. With an owner check that finds no passcode, the Mainnet session's provider
+    /// refuses an action before the key is read, and the Testnet session's signs on the Confirm, never asking.
+    func testASessionsKeyKeptOnThisIPhoneSignsForTheSessionsNetwork() async throws {
+        let app = Session(config: .current, backend: SocialSession(config: .current))
+        let evm = Address(literal: "0x00000000000000000000000000000000000000ee")
+        addTeardownBlock { UserDefaults.standard.removeObject(forKey: "lite.stellar.\(evm)") }
+        DyorHQLiteKeys.store(Self.address, for: evm)
+        let account = Session.Account(address: evm, method: .imported, label: nil, stellar: Self.address)
+        let settings = AppSettings(defaults: defaults())
+        let mainnet = try Self.mainnetStandIn()
+        let plan = try JSONDecoder().decode(PlanView.self, from: Data(#"{"planId": "p1", "kind": "swap", "expiresAt": "2026-10-15T09:56:00.000Z", "steps": []}"#.utf8))
+        let noPasscode = StellarOwnerCheck(canAuthenticate: { false }, authenticate: { _ in false })
+
+        let onMainnet = StellarSessions.make(for: account, app: app, settings: settings, env: mainnet, ownerCheck: noPasscode)
+        XCTAssertEqual(onMainnet.env.pinned.network, .mainnet)
+        XCTAssertTrue(onMainnet.canSign, "the key kept on this iPhone")
+        do {
+            _ = try await onMainnet.approve(plan, reason: "Confirm Swap")
+            XCTFail("on Mainnet, nothing signs without a device passcode")
+        } catch {
+            XCTAssertEqual(error as? LiteSession.Failure, .ownerCheckUnavailable)
+        }
+
+        let onTestnet = StellarSessions.make(for: account, app: app, settings: settings, env: try XCTUnwrap(LiteGate.environment(for: .testnet)),
+                                             ownerCheck: noPasscode)
+        XCTAssertEqual(onTestnet.env.pinned.network, .testnet)
+        let approval = try await onTestnet.approve(plan, reason: "Confirm Swap")
+        approval.end()
+    }
 }

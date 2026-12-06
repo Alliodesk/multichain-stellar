@@ -58,11 +58,13 @@ public final class LiteSession {
     public enum Failure: Error, Equatable, Sendable, LocalizedError {
         case offline, cancelled, otherAccountsKey, keyNotOnDevice, paused, updateRequired,
              inviteRejected, accessRevoked, rateLimited, setUpFailed, server(String)
+        /// A key kept on this iPhone signs on Mainnet only where the device can check its owner: this one has no passcode.
+        case ownerCheckUnavailable
 
         /// Whether trying again can help. When it can't, the sheet shows Close instead of Try again (spec §4).
         public var canRetry: Bool {
             switch self {
-            case .paused, .updateRequired, .accessRevoked, .keyNotOnDevice: false
+            case .paused, .updateRequired, .accessRevoked, .keyNotOnDevice, .ownerCheckUnavailable: false
             default: true
             }
         }
@@ -79,6 +81,7 @@ public final class LiteSession {
             case .accessRevoked: tr("Access to Stellar was turned off for this account.")
             case .rateLimited: tr("Too many tries. Wait a moment and try again.")
             case .setUpFailed: tr("Couldn't set up your Stellar account. Nothing was spent.")
+            case .ownerCheckUnavailable: tr("Set a passcode on this iPhone to sign on Mainnet. Nothing was signed.")
             case .server(let message): message
             }
         }

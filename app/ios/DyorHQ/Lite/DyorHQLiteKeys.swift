@@ -210,9 +210,10 @@ enum DyorHQLiteKeys {
 /// The sign-in challenge is signed with no prompt, as a SEP-53 message signature that can't stand for a transaction's
 /// (§5.8); an action asks for Face ID or the passcode once, as it starts, whatever App Lock says
 /// (docs/DESIGN-stellar-native.md §2.4), through `BiometricGate` so the privacy cover stays off behind the prompt
-/// (RootView); a phone with no passcode can't check its owner, and its actions sign on the user's own Confirm
-/// (`approvalAuthenticates`). Showing the secret key always asks. The seed is read for each signature and dropped with
-/// its signer, so nothing secret outlives one signature.
+/// (RootView). A phone with no passcode can't check its owner: on Testnet its actions sign on the user's own Confirm
+/// (`approvalAuthenticates`); on Mainnet, where the balances are real, a seed signs nothing until a passcode is set
+/// (`LiteSession.Failure.ownerCheckUnavailable`). Showing the secret key always asks. The seed is read for each
+/// signature and dropped with its signer, so nothing secret outlives one signature.
 struct GatedSeedKeyProvider: LiteKeyProvider {
     let address: String
     let methodLabel: String
@@ -243,15 +244,22 @@ struct GatedSeedKeyProvider: LiteKeyProvider {
     /// Whether an action asks for Face ID or the passcode: wherever this iPhone can check its owner (a passcode is set).
     @MainActor var approvalAuthenticates: Bool { ownerCheck.canAuthenticate() }
 
-    /// One confirmed action: Face ID or the passcode once, whatever App Lock says; a phone with no passcode asks nothing,
-    /// and the action signs on the user's own Confirm (the screens wait for it: `approvalAuthenticates`). A cancelled
-    /// prompt throws `.cancelled`: nothing was signed.
+    /// One confirmed action: Face ID or the passcode once, whatever App Lock says. A phone with no passcode asks
+    /// nothing: on Testnet the action signs on the user's own Confirm (the screens wait for it: `approvalAuthenticates`);
+    /// on Mainnet it is refused before the seed is read (`requiresOwnerCheck`). A cancelled prompt throws `.cancelled`:
+    /// nothing was signed.
     func beginSigning(reason: String) async throws -> LiteSigningRun {
         if await ownerCheck.canAuthenticate() {
             guard await ownerCheck.authenticate(reason) else { throw LiteSession.Failure.cancelled }
+        } else if Self.requiresOwnerCheck(network: network) {
+            throw LiteSession.Failure.ownerCheckUnavailable
         }
         return StellarSeedSigningRun(address: address, seed: seed)
     }
+
+    /// Whether a seed signs on `network` only after the device owner's check: Mainnet, where the balances are real. On
+    /// Testnet a phone with no passcode still signs on the user's Confirm.
+    static func requiresOwnerCheck(network: String) -> Bool { network != StellarNetwork.testnet.name }
 
     /// The Stellar secret key (S…): always the device owner's check first, whatever App Lock says.
     func revealSecret(reason: String) async throws -> String {

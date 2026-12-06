@@ -187,7 +187,7 @@ final class StellarSessions {
             current.session.appDidEnterBackground()
             drop()
         }
-        let made = Self.make(for: account, app: app, settings: settings, env: env)
+        let made = Self.make(for: account, app: app, settings: settings, env: env, ownerCheck: .biometricGate)
         current = (account.address, network, made)
         StellarLiveSession.hold(made, owner: account.address)
         return made
@@ -217,7 +217,10 @@ final class StellarSessions {
         }
     }
 
-    private static func make(for account: Session.Account, app: Session, settings: AppSettings, env: LiteEnvironment) -> LiteSession {
+    /// `account`'s session on `env`'s network: its key provider, made for `account` (the one signed in to `app`), signs
+    /// for that network, and its actions ask `ownerCheck`, the device owner's check (the app's is `BiometricGate`).
+    static func make(for account: Session.Account, app: Session, settings: AppSettings, env: LiteEnvironment,
+                     ownerCheck: StellarOwnerCheck) -> LiteSession {
         let owner = account.address
         // Passkey accounts only: a seed account's key is in the Keychain, and its setup never needs a ceremony.
         var setupKey: (@Sendable (String) async throws -> LiteSession.UnlockResult)?
@@ -235,7 +238,7 @@ final class StellarSessions {
         }
         let lite = LiteSession(env: env,
                                stellarAddress: DyorHQLiteKeys.stellarAddress(for: owner),
-                               keys: DyorHQLiteKeys.provider(session: app, settings: settings, network: env.pinned.network),
+                               keys: DyorHQLiteKeys.provider(for: account, session: app, owner: ownerCheck, network: env.pinned.network),
                                setupKey: setupKey,
                                resolveKeys: resolveKeys)
         StellarActivityRecorder.install(on: lite, owner: owner)
