@@ -75,7 +75,7 @@ struct StellarLimitOrderView: View {
             }
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(Text(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")))
+            .navigationTitle(tr(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
