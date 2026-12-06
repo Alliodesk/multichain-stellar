@@ -454,7 +454,7 @@ final class StellarRoutingTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         var posts: [StellarActivityRecorder.Post] = []
-        let recorder = StellarActivityRecorder(owner: owner, isTestnet: testnet, defaults: defaults) { posts.append($0) }
+        let recorder = StellarActivityRecorder(owner: owner, network: testnet ? .testnet : .mainnet, defaults: defaults) { posts.append($0) }
         return (recorder, { posts }, defaults)
     }
 
@@ -464,11 +464,11 @@ final class StellarRoutingTests: XCTestCase {
         recorder.record(settled(kind: "swap", section: .spot), account: account)
         recorder.record(settled(kind: "swap", section: .spot), account: account)
         XCTAssertEqual(posts(), [StellarActivityRecorder.Post(kind: .swap, title: "Swap complete", body: "Swapped 10 XLM → 1.2 USDC · Stellar testnet",
-                                                              route: .home, reference: "stellar:swap", owner: owner)])
+                                                              route: .home, reference: "stellar:swap@testnet", owner: owner)])
         XCTAssertEqual(defaults.stringArray(forKey: "lite.notified.\(account)"), ["plan.p1"], "erased with the account (forget)")
         // A recorder made at the next launch remembers it.
         var again: [StellarActivityRecorder.Post] = []
-        StellarActivityRecorder(owner: owner, isTestnet: true, defaults: defaults) { again.append($0) }
+        StellarActivityRecorder(owner: owner, network: .testnet, defaults: defaults) { again.append($0) }
             .record(settled(kind: "swap", section: .spot), account: account)
         XCTAssertEqual(again, [])
     }
@@ -504,7 +504,7 @@ final class StellarRoutingTests: XCTestCase {
         let (recorder, posts, _) = recorder()
         XCTAssertTrue(recorder.notify(id: "bridge.t1", kind: .swap, title: "Bridge complete", body: "", reference: nil, account: "G1"))
         XCTAssertFalse(recorder.notify(id: "bridge.t1", kind: .swap, title: "Bridge complete", body: "", reference: nil, account: "G1"))
-        XCTAssertEqual(posts().map(\.reference), ["stellar:home"])
+        XCTAssertEqual(posts().map(\.reference), ["stellar:home@testnet"])
         XCTAssertEqual(posts().map(\.route), [.home])
     }
 
@@ -513,7 +513,7 @@ final class StellarRoutingTests: XCTestCase {
         recorder.record(settled(kind: "launch_buy", section: .launch, reference: "stellar:launch/\(token)"), account: nil)
         recorder.record(settled(kind: "launch_buy", section: .launch, reference: "stellar:launch/\(token)"), account: nil)
         XCTAssertEqual(posts().count, 1)
-        XCTAssertEqual(posts().first?.reference, "stellar:launch/\(token)")
+        XCTAssertEqual(posts().first?.reference, "stellar:launch/\(token)@testnet")
     }
 
     func testTheRecorderRemembersALimitedNumberOfIds() {
@@ -535,7 +535,7 @@ final class StellarRoutingTests: XCTestCase {
         let bellKey = "notifications.v1." + account.hex.lowercased()
         defer { UserDefaults.standard.removeObject(forKey: bellKey) }
         let (_, _, notified) = recorder()
-        let recorder = StellarActivityRecorder(owner: account, isTestnet: true, defaults: notified)
+        let recorder = StellarActivityRecorder(owner: account, network: .testnet, defaults: notified)
         let stellar = StrKey.accountID([UInt8](repeating: 4, count: 32))
         recorder.record(settled("swap-1", kind: "swap", section: .spot), account: stellar)
         recorder.record(settled("swap-1", kind: "swap", section: .spot), account: stellar)
@@ -561,6 +561,50 @@ final class StellarRoutingTests: XCTestCase {
         router.open(route: post.route, reference: post.reference)
         XCTAssertEqual(router.stellarTab, .launch)
         XCTAssertEqual(router.pendingStellar, .launch(token: token))
+    }
+
+    /// Each notification names the network it was posted on, and a tap opens it there: a Testnet notification tapped
+    /// on Mainnet switches to Testnet first (and the reverse), never opening its screen on the other network. One posted
+    /// by an earlier build names no network: every one of those was on Testnet. A network the build can't run on opens
+    /// Stellar Home where the app is.
+    func testANotificationOpensOnTheNetworkItWasPostedOn() throws {
+        let (onMainnet, mainnetPosts, _) = recorder(testnet: false)
+        onMainnet.record(settled("m1", kind: "swap", section: .spot, reference: "stellar:swap/XLM,USDC"), account: "G1")
+        XCTAssertEqual(mainnetPosts().map(\.reference), ["stellar:swap/XLM,USDC@mainnet"])
+        let (onTestnet, testnetPosts, _) = recorder(testnet: true)
+        onTestnet.record(settled("t1", kind: "launch_buy", section: .launch, reference: "stellar:launch/\(token)"), account: "G1")
+        XCTAssertEqual(testnetPosts().map(\.reference), ["stellar:launch/\(token)@testnet"])
+
+        XCTAssertEqual(StellarReference("stellar:swap/XLM,USDC@mainnet"),
+                       StellarReference(destination: .swap(StellarSwapRequest(sell: "XLM", buy: "USDC")), network: .mainnet))
+        XCTAssertEqual(StellarReference("stellar:swap")?.network, .testnet, "an earlier build's: Testnet")
+        XCTAssertEqual(StellarReference("stellar:swap@futurenet"), StellarReference(destination: nil, network: nil), "a later build's network: Home, where the app is")
+        XCTAssertNil(StellarReference("perp:1"), "not Stellar's")
+
+        let suite = "StellarRoutingTests.networks.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        var available: [StellarNetwork] = [.mainnet, .testnet]
+        let networks = LiteNetworkChoice(defaults: defaults, available: { available })
+        XCTAssertEqual(networks.selected, .mainnet)
+        let router = makeRouter()
+        XCTAssertTrue(router.openStellar(reference: testnetPosts()[0].reference, networks: networks))
+        XCTAssertEqual(networks.selected, .testnet, "a Testnet notification opens on Testnet")
+        XCTAssertEqual(router.stellarTab, .launch)
+        XCTAssertEqual(router.pendingStellar, .launch(token: token))
+        XCTAssertTrue(router.openStellar(reference: mainnetPosts()[0].reference, networks: networks))
+        XCTAssertEqual(networks.selected, .mainnet, "a Mainnet one on Mainnet")
+        XCTAssertEqual(router.stellarTab, .swap)
+        XCTAssertTrue(router.openStellar(reference: "stellar:earn", networks: networks))
+        XCTAssertEqual(networks.selected, .testnet, "an earlier build's, on Testnet")
+        XCTAssertEqual(router.stellarTab, .earn)
+
+        // A build that can't run on Mainnet: a Mainnet notification opens Stellar Home on Testnet.
+        available = [.testnet]
+        XCTAssertTrue(router.openStellar(reference: mainnetPosts()[0].reference, networks: networks))
+        XCTAssertEqual(networks.selected, .testnet)
+        XCTAssertEqual(router.stellarTab, .home)
+        XCTAssertNil(router.pendingStellar)
     }
     // MARK: - The app's sign-out
 

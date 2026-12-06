@@ -343,7 +343,7 @@ final class StellarActivityTests: XCTestCase {
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         var posts: [StellarActivityRecorder.Post] = []
         let owner = Address(data: Data(repeating: 4, count: 20))!
-        let recorder = StellarActivityRecorder(owner: owner, isTestnet: true, defaults: defaults) { posts.append($0) }
+        let recorder = StellarActivityRecorder(owner: owner, network: .testnet, defaults: defaults) { posts.append($0) }
         let account = StrKey.accountID([UInt8](repeating: 9, count: 32))
         let actions: [(String, LiteSection, AppNotification.Kind)] = [
             ("swap", .spot, .swap), ("earn_deposit", .earn, .transaction), ("earn_withdraw", .earn, .transaction),

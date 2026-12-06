@@ -29,6 +29,9 @@ struct StellarSwapRequest: Hashable {
 /// A reference this build has no screen for names no destination, so it opens Stellar Home
 /// (`Router.openStellar(reference:)`): a bridge's ("stellar:bridge[/<id>]"), or any other a notification posted by an
 /// earlier build carries.
+///
+/// A notification's reference also names the network it was posted on, after an `@` (`StellarReference`):
+/// "stellar:swap/XLM,USDC@mainnet".
 enum StellarDestination: Hashable {
     case home
     case swap(StellarSwapRequest)
@@ -99,6 +102,52 @@ enum StellarDestination: Hashable {
     }
 }
 
+/// A Stellar notification's reference with the network it was posted on: "<destination's reference>@<network>". A tap
+/// opens it on that network, switching first (`Router.openStellar(reference:)`), so a Testnet notification never opens
+/// on Mainnet, or the reverse. A reference with no network was posted by an earlier build, and every one of those ran on
+/// Testnet only.
+struct StellarReference: Equatable {
+    /// The screen it names; nil for one this build has no screen for (Stellar Home opens).
+    let destination: StellarDestination?
+    /// The network it was posted on; nil for one this build doesn't know (a later build's), which opens where the app is.
+    let network: StellarNetwork?
+
+    /// What separates the network from the destination's reference: no destination's reference holds it.
+    static let separator: Character = "@"
+
+    /// The networks a reference may name.
+    static let networks: [StellarNetwork] = [.mainnet, .testnet]
+
+    init(destination: StellarDestination?, network: StellarNetwork?) {
+        self.destination = destination
+        self.network = network
+    }
+
+    /// `reference` (a destination's, or any "stellar:" one) tagged with `network`; any other reference as it is.
+    static func tagged(_ reference: String, network: StellarNetwork) -> String {
+        reference.hasPrefix(StellarDestination.scheme) ? "\(reference)\(separator)\(network.name)" : reference
+    }
+
+    /// The reference read back; nil for one that isn't Stellar's ("stellar:…"). A network this build doesn't know names
+    /// neither a destination nor a network.
+    init?(_ reference: String) {
+        guard reference.hasPrefix(StellarDestination.scheme) else { return nil }
+        guard let at = reference.lastIndex(of: Self.separator) else {
+            destination = StellarDestination(reference: reference)
+            network = .testnet
+            return
+        }
+        let name = reference[reference.index(after: at)...]
+        guard let known = Self.networks.first(where: { $0.name == name }) else {
+            destination = nil
+            network = nil
+            return
+        }
+        destination = StellarDestination(reference: String(reference[..<at]))
+        network = known
+    }
+}
+
 extension Router {
     /// How long a cover takes to close: SwiftUI drops a presentation asked for while another is still closing, so the
     /// next one waits this long (the side menu waits the same).
@@ -146,11 +195,17 @@ extension Router {
     }
 
     /// Follows a Stellar notification's reference: true when `reference` is Stellar's ("stellar:…"), whether or not it
-    /// could open (`ensureStellar`). One a later build wrote that this one can't read opens Stellar Home.
-    func openStellar(reference: String?) -> Bool {
-        guard let reference, reference.hasPrefix(StellarDestination.scheme) else { return false }
+    /// could open (`ensureStellar`). It opens on the network it was posted on (`StellarReference`): the app switches to
+    /// it first when it is on the other one. On a network this build can't run on, and for a reference a later build
+    /// wrote that this one can't read, Stellar Home opens on the network the app is on.
+    func openStellar(reference: String?, networks: LiteNetworkChoice = .shared) -> Bool {
+        guard let reference, let tapped = StellarReference(reference) else { return false }
         guard ensureStellar() else { return true }
-        openStellar(StellarDestination(reference: reference) ?? .home)
+        if let network = tapped.network, networks.selected != network, !networks.select(network) {
+            openStellar(.home)
+            return true
+        }
+        openStellar(tapped.destination ?? .home)
         return true
     }
 
