@@ -4,20 +4,28 @@
 // swap pays its user (`to` and the minimum out are bound, as the verifiers' call rules check). Where activation is
 // sponsored, a swap of a registry asset into XLM by an account with no XLM to spend is the account's one starter swap,
 // which DyorHQ pays for (§4.3).
-import { Address, Asset, Operation, xdr } from "@stellar/stellar-sdk";
+//
+// On testnet, with the Soroswap API's key set, a quote also asks the API (soroswap.ts) at the same time as the venues:
+// a quote it answers along Soroswap's router, sell asset to buy asset, takes the place of the app's own Soroswap route
+// (`provider: "soroswap_api"`), and building that route asks the API for its transaction, used only when it is exactly
+// the router call the quote showed (routerSwapRefusal), otherwise the app builds the router call itself along the same
+// path. Without the key, or when the API fails, is slow or answers anything else, the venues' routes stand as they are.
+// Mainnet doesn't ask the API until the aggregator is pinned and verified.
+import { Address, Asset, Operation, Transaction, xdr } from "@stellar/stellar-sdk";
 import type { QuoteRoute, QuoteRouteSplit, StarterSwapReason, SwapQuote, SwapRoute, SwapVenue } from "./contract.ts";
 import { resolveAsset, ResolvedAsset } from "./assets.ts";
 import { num, sql } from "./db.ts";
 import { env } from "./env.ts";
-import { baseReserve, feeEstimates, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
-import { ApiError, bad, notFound } from "./http.ts";
+import { baseReserve, feeCeiling, feeEstimates, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
+import { ApiError, bad, errorText, notFound } from "./http.ts";
 import { priceOf } from "./launchpad.ts";
 import { assetById, contractAllowlist } from "./networks.ts";
-import { createPlan, registerBuilder, StepSpec } from "./plans.ts";
+import { createPlan, registerBuilder, StepSpec, verifyContext } from "./plans.ts";
 import { referencePrices, usdOf } from "./refprices.ts";
+import { ROUTER_DEADLINE_MAX_S, routerRouteOf, routerSwapRefusal, SOROSWAP_WAIT, soroswapApiUsed, soroswapBuild, SoroswapError, soroswapQuote } from "./soroswap.ts";
 import { starterUsed } from "./sponsor.ts";
-import { classicAsset, classicBalances, fromStroops, horizon, invoke, newTx, requireAccount, sv, view } from "./stellar.ts";
-import { Intent } from "./verify.ts";
+import { Account, classicAsset, classicBalances, fromStroops, horizon, invoke, newTx, requireAccount, sv, view } from "./stellar.ts";
+import { Intent, verifyTransaction } from "./verify.ts";
 
 export type Venue = SwapVenue;
 
@@ -28,6 +36,12 @@ export interface Route {
   path: string[];
   /** Aquarius: the swap chain from find-path. */
   chainXdr?: string;
+  /** Set when the Soroswap API quoted this route (testnet): its build asks the API first. */
+  provider?: "soroswap_api";
+  /** How the route splits, where its quote said (the API's routePlan); else one way, along `path` (planOf). */
+  plan?: QuoteRouteSplit[];
+  /** The API's own quote, kept with the stored quote to build it (never sent to the phone). */
+  apiQuote?: Record<string, unknown>;
 }
 
 /** A route as a quote stores it: its minimum out at the quote's slippage, and its price impact where known. */
@@ -110,10 +124,28 @@ async function soroswapOut(path: string[], amountIn: bigint): Promise<bigint | n
   }
 }
 
-/** How a route splits, as the phone shows it: the whole amount along its own path through its venue, one pool (or
- *  order book) a hop. */
+/** What the Soroswap API answers for the pair (testnet, with the key): its route along Soroswap's router, and the price
+ *  impact it states, or why it is left out (no key, a failure, a timeout, an unreadable answer, another platform or
+ *  path, a token both verifiers would refuse). Within the client's own wait (SOROSWAP_WAIT). */
+async function askSoroswapApi(sell: ResolvedAsset, buy: ResolvedAsset, amountIn: bigint, slippageBps: number): Promise<{ route: Route; impactBps: number | null } | string> {
+  try {
+    const asked = soroswapQuote({ assetIn: sell.contract, assetOut: buy.contract, amount: amountIn, slippageBps }).catch((e: unknown) => (e instanceof Error ? e : new Error("unreadable")));
+    const q = await within(asked, SOROSWAP_WAIT.ms);
+    if (!q) return "Soroswap API: timeout";
+    if (q instanceof Error) throw q;
+    const read = routerRouteOf(q.raw, sell.contract, buy.contract);
+    if (typeof read === "string") return read;
+    const route: Route = { venue: "soroswap", amountOut: q.amountOut.toString(), path: read.path, provider: "soroswap_api", plan: read.plan, apiQuote: q.raw };
+    return signable(route, sell, buy) ? { route, impactBps: q.priceImpactBps } : "a path through a token off the allowlist";
+  } catch (e) {
+    return e instanceof SoroswapError ? e.message : "unreadable";
+  }
+}
+
+/** How a route splits, as the phone shows it: the API's routePlan where it quoted the route, else the whole amount
+ *  along its own path through its venue, one pool (or order book) a hop. */
 function planOf(route: Route): QuoteRouteSplit[] {
-  return [{ percent: 100, venues: [route.venue], pools: Math.max(0, route.path.length - 1) }];
+  return route.plan ?? [{ percent: 100, venues: [route.venue], pools: Math.max(0, route.path.length - 1) }];
 }
 
 /** The paths Soroswap is asked along: direct, and through XLM or USDC. */
@@ -491,18 +523,31 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
   // One round: every venue's route and its price impact's small trades are asked at once, each within VENUE_WAIT.
   const smalls = probeAmounts(amountIn);
   const ask = (venue: Venue, find: () => Promise<Answer | null>) => (venues.includes(venue) ? find() : Promise.resolve(null));
-  const [asked, account, estimates] = await Promise.all([
+  // The Soroswap API (testnet, with its key), at the same time.
+  const viaApi = venues.includes("soroswap") && soroswapApiUsed() ? askSoroswapApi(sell, buy, amountIn, slippageBps) : Promise.resolve(null);
+  const [asked, account, api, estimates] = await Promise.all([
     Promise.all([
       ask("sdex", () => askSdex(sell, buy, amountIn, smalls)),
       ask("soroswap", () => askSoroswap(sell, buy, amountIn, smalls)),
       ask("aquarius", () => askAquarius(sell, buy, amountIn, smalls)),
     ]),
     holder(user, buy),
+    viaApi,
     feeEstimates().then((f) => f.estimates).catch(() => null),
   ]);
   const answers = asked.filter((a): a is Answer => a !== null);
   const reference = references(amountIn, answers);
-  const routes = answers.map((a) => a.route).filter((r) => BigInt(r.amountOut) > 0n && signable(r, sell, buy));
+  let routes = answers.map((a) => a.route).filter((r) => BigInt(r.amountOut) > 0n && signable(r, sell, buy));
+  // The API's route takes the place of the app's own Soroswap route: measured against that route's spot when it goes
+  // the same way, else at the impact the API states.
+  const apiImpact = new Map<Route, number | null>();
+  if (typeof api === "string") console.warn(`swap: the Soroswap API's quote isn't used (${api}); the app's own routes stand`);
+  else if (api) {
+    const own = routes.find((r) => r.venue === "soroswap");
+    if (own && own.path.join() === api.route.path.join()) reference.set(api.route, reference.get(own) ?? null);
+    else apiImpact.set(api.route, api.impactBps);
+    routes = [...routes.filter((r) => r.venue !== "soroswap"), api.route];
+  }
   const best = pickBest(routes);
   if (!best) throw new ApiError(404, "no_route", `No route from ${sell.code} to ${buy.code} right now.`);
   const ranked = [best, ...routes.filter((r) => r !== best).sort((a, b) => (BigInt(b.amountOut) > BigInt(a.amountOut) ? 1 : -1))];
@@ -517,7 +562,7 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     return {
       ...r,
       minOut: minOut(r.amountOut, slippageBps),
-      priceImpactBps: priceImpact(r.amountOut, amountIn, reference.get(r) ?? null),
+      priceImpactBps: apiImpact.has(r) ? apiImpact.get(r)! : priceImpact(r.amountOut, amountIn, reference.get(r) ?? null),
       valueInUsd: cents(valueIn),
       valueOutUsd: cents(valueOut),
       totalLossBps: valueIn !== null && valueOut !== null && valueIn > 0 ? Math.round((1 - valueOut / valueIn) * 10_000) : null,
@@ -540,6 +585,7 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
   const legacy = ({ venue, amountOut, path, chainXdr }: PricedRoute): SwapRoute => ({ venue, amountOut, path, ...(chainXdr ? { chainXdr } : {}) });
   const routeView = (r: PricedRoute, i: number): QuoteRoute => ({
     venue: r.venue,
+    ...(r.provider ? { provider: r.provider } : {}),
     amountOut: r.amountOut,
     minOut: r.minOut,
     priceImpactBps: r.priceImpactBps,
@@ -572,7 +618,16 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
 export const impactSeen = { quotes: 0, unknown: 0 };
 
 function swapSpec(req: { sell: string; buy: string; amountIn: string }, r: PricedRoute | (Route & { minOut: string })): StepSpec {
-  return { kind: `swap_${r.venue}`, sell: req.sell, buy: req.buy, amountIn: req.amountIn, minOut: r.minOut, path: r.path, chainXdr: r.chainXdr ?? null };
+  return {
+    kind: `swap_${r.venue}`,
+    sell: req.sell,
+    buy: req.buy,
+    amountIn: req.amountIn,
+    minOut: r.minOut,
+    path: r.path,
+    chainXdr: r.chainXdr ?? null,
+    ...(r.venue === "soroswap" && r.apiQuote ? { apiQuote: r.apiQuote } : {}),
+  };
 }
 
 /** A swap step's label: the venue it goes through. */
@@ -702,13 +757,50 @@ registerBuilder("swap_sdex", async (user, spec) => {
   return { tx, intent };
 });
 
+/** The transaction the Soroswap API builds for a route it quoted (`spec.apiQuote`, testnet), when it is exactly the
+ *  router call the quote showed (routerSwapRefusal) and both verifiers' rules pass it as this swap: handed out as the
+ *  API built it (its sequence number, time bounds, resources and auth; the plan sets only its inclusion bid). Null
+ *  otherwise, the reason logged (never the key), and the app builds the router call itself along the same path. */
+async function apiSwapTx(user: string, spec: StepSpec, acct: Account, intent: Intent): Promise<Transaction | null> {
+  if (!spec.apiQuote || typeof spec.apiQuote !== "object" || !soroswapApiUsed()) return null;
+  let reason: string;
+  try {
+    const envelope = await soroswapBuild({ amountIn: 0n, amountOut: 0n, minOut: null, priceImpactBps: null, raw: spec.apiQuote as Record<string, unknown> }, user);
+    const now = Math.floor(Date.now() / 1000);
+    const judged = routerSwapRefusal(envelope, {
+      user,
+      passphrase: env.network.passphrase,
+      router: env.network.contracts.soroswapRouter,
+      amountIn: BigInt(String(spec.amountIn)),
+      minOut: BigInt(String(spec.minOut)),
+      path: spec.path as string[],
+      maxFee: await feeCeiling("swap_soroswap"),
+      sequence: BigInt(acct.sequenceNumber()) + 1n,
+      now,
+    });
+    if (typeof judged !== "string") {
+      verifyTransaction(judged.tx, intent, verifyContext(user));
+      return judged.tx;
+    }
+    reason = judged;
+  } catch (e) {
+    reason = errorText(e, 200);
+  }
+  console.warn(`swap: the Soroswap API's transaction isn't used (${reason}); building the router call here`);
+  return null;
+}
+
 registerBuilder("swap_soroswap", async (user, spec) => {
   const sell = await resolveAsset(String(spec.sell));
   const buy = await resolveAsset(String(spec.buy));
   const router = env.network.contracts.soroswapRouter;
   const path = spec.path as string[];
-  const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
+  const intent = swapIntent(user, sell, buy, spec, VENUE_NAMES.soroswap);
+  intent.calls = [{ contract: router, fn: "swap_exact_tokens_for_tokens" }];
   const acct = await requireAccount(user);
+  const fromApi = await apiSwapTx(user, spec, acct, intent);
+  if (fromApi) return { tx: fromApi, intent };
+  const deadline = BigInt(Math.floor(Date.now() / 1000) + ROUTER_DEADLINE_MAX_S);
   const tx = await invoke(acct, router, "swap_exact_tokens_for_tokens", [
     sv.i128(String(spec.amountIn)),
     sv.i128(String(spec.minOut)),
@@ -716,8 +808,6 @@ registerBuilder("swap_soroswap", async (user, spec) => {
     sv.addr(user),
     sv.u64(deadline),
   ]);
-  const intent = swapIntent(user, sell, buy, spec, VENUE_NAMES.soroswap);
-  intent.calls = [{ contract: router, fn: "swap_exact_tokens_for_tokens" }];
   return { tx, intent };
 });
 

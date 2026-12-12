@@ -5,7 +5,8 @@ import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { setTestEnv } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
-const { soroswapQuote, soroswapBuild, replaceSoroswapFetch, SoroswapError, soroswapConfigured, SOROSWAP_PROTOCOLS } = await import("../../supabase/functions/_shared/soroswap.ts");
+const { soroswapQuote, soroswapBuild, replaceSoroswapFetch, SoroswapError, soroswapConfigured, soroswapProtocols, SOROSWAP_PROTOCOLS } = await import("../../supabase/functions/_shared/soroswap.ts");
+const { MAINNET, TESTNET } = await import("../../supabase/functions/_shared/networks.ts");
 
 const KEY = "soroswap-unit-test-".repeat(2);
 const XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
@@ -26,7 +27,9 @@ Deno.test("a quote asks the pinned API with the key as a bearer token, and reads
   assertEquals(seen[0].url, "https://api.soroswap.finance/quote?network=testnet");
   assert((seen[0].init.headers as Record<string, string>).authorization === `Bearer ${KEY}`);
   const body = JSON.parse(String(seen[0].init.body));
-  assertEquals(body, { assetIn: XLM, assetOut: USDC, amount: "10000000", tradeType: "EXACT_IN", protocols: [...SOROSWAP_PROTOCOLS], slippageBps: 100 });
+  // Testnet's quotes come from Soroswap's pools only; mainnet's may route through every source.
+  assertEquals(body, { assetIn: XLM, assetOut: USDC, amount: "10000000", tradeType: "EXACT_IN", protocols: ["soroswap"], slippageBps: 100 });
+  assertEquals([soroswapProtocols(TESTNET), soroswapProtocols(MAINNET)], [["soroswap"], SOROSWAP_PROTOCOLS]);
   // The same pair and amount, a moment later: no second call.
   await soroswapQuote({ assetIn: XLM, assetOut: USDC, amount: 10_000_000n, slippageBps: 100 }, KEY);
   assertEquals(seen.length, 1);
