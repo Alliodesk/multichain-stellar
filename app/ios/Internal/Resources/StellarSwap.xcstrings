@@ -36,13 +36,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ por %@"
+            "value" : "%1$@ por %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ par %@"
+            "value" : "%1$@ par %2$@"
           }
         },
         "ko" : {
@@ -1022,13 +1022,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "a %@ %@ cada uno"
+            "value" : "a %1$@ %2$@ cada uno"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "à %@ %@ l'unité"
+            "value" : "à %1$@ %2$@ l'unité"
           }
         },
         "ko" : {
