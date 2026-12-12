@@ -19,6 +19,10 @@ struct DyorHQApp: App {
                 .environment(environment.social)
                 .environment(router)
                 .tint(.brand)
+                #if DEBUG && targetEnvironment(simulator)
+                // `-SwapDemo <state>`: Swap's screens on fixtures, over whatever the session shows (DEBUG + Simulator only).
+                .modifier(SwapDemoCover())
+                #endif
             #else
             RootView()
                 .environment(environment)
