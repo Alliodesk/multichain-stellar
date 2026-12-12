@@ -3,7 +3,7 @@
 // and it refuses to run without --from or a key.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { Buffer } from "node:buffer";
-import { Account, Address, Keypair, nativeToScVal, Operation, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
+import { Account, Address, Keypair, nativeToScVal, Operation, SorobanDataBuilder, StrKey, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 
 Deno.env.set("LITE_NETWORK", "testnet");
 const { main, render, baseUnits } = await import("./soroswap-check.ts");
@@ -64,6 +64,72 @@ Deno.test("it prints what the built transaction calls, and never the key", async
   assert(out.includes("Nothing was signed or sent. This output holds no secret."), text);
   replaceSoroswapFetch(null);
   Deno.env.delete("SOROSWAP_API_KEY");
+});
+
+/** The router call testnet's API builds for a quote along Soroswap's router: swap_exact_tokens_for_tokens(amount_in,
+ *  amount_out_min, path, to, deadline), valid 180 s; `to` the given recipient. */
+function routerBuilt(to = user): string {
+  const now = Math.floor(Date.now() / 1000);
+  const args = [
+    nativeToScVal(10_000_000n, { type: "i128" }),
+    nativeToScVal(2_475_000n, { type: "i128" }),
+    xdr.ScVal.scvVec([new Address(XLM).toScVal(), new Address(USDC).toScVal()]),
+    new Address(to).toScVal(),
+    nativeToScVal(BigInt(now + 180), { type: "u64" }),
+  ];
+  const call = new xdr.InvokeContractArgs({ contractAddress: new Address(TESTNET.contracts.soroswapRouter).toScAddress(), functionName: "swap_exact_tokens_for_tokens", args });
+  const op = Operation.invokeHostFunction({
+    func: xdr.HostFunction.hostFunctionTypeInvokeContract(call),
+    auth: [
+      new xdr.SorobanAuthorizationEntry({
+        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
+        rootInvocation: new xdr.SorobanAuthorizedInvocation({ function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(call), subInvocations: [] }),
+      }),
+    ],
+  });
+  const data = new SorobanDataBuilder().setResourceFee(200_000).build();
+  return new TransactionBuilder(new Account(user, "1"), { fee: "100", networkPassphrase: TESTNET.passphrase, timebounds: { minTime: 0, maxTime: now + 180 } })
+    .setSorobanData(data).addOperation(op).build().toEnvelope().toXDR("base64");
+}
+
+function routerApi(to = user): void {
+  replaceSoroswapFetch(((url: string | URL | Request) => {
+    const body = String(url).includes("/quote/build") ? { xdr: routerBuilt(to) } : {
+      amountIn: "10000000",
+      amountOut: "2500000",
+      otherAmountThreshold: "2475000",
+      platform: "router",
+      routePlan: [{ swapInfo: { protocol: "soroswap", path: [XLM, USDC] }, percent: "100" }],
+    };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  }) as typeof fetch);
+}
+
+Deno.test("on testnet it prints the platform, the routePlan, the router call and whether Swap would use it as built", async () => {
+  Deno.env.set("SOROSWAP_API_KEY", KEY);
+  try {
+    routerApi();
+    const out: string[] = [];
+    assertEquals(await main(["--from", user], (l) => out.push(l)), 0, out.join("\n"));
+    const text = out.join("\n");
+    assert(!text.includes(KEY), "the key was printed");
+    assert(out.includes("quote platform: router"), text);
+    assert(out.includes(`quote routePlan[0]: 100% soroswap, path ${XLM} → ${USDC} (1 hop(s))`), text);
+    assert(out.includes(`swap would use this quote: router path ${XLM} → ${USDC}`), text);
+    assert(out.includes(`calls ${TESTNET.contracts.soroswapRouter} (soroswapRouter)`), text);
+    assert(out.includes("function swap_exact_tokens_for_tokens"), text);
+    assert(out.includes(`  arg 2: [${XLM}, ${USDC}]`), text);
+    assert(out.includes("swap would hand this transaction out as the API built it (both verifiers still judge it)"), text);
+    // Proceeds to another account: refused, and said why.
+    const other = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 72)).publicKey();
+    routerApi(other);
+    const refused: string[] = [];
+    assertEquals(await main(["--from", user], (l) => refused.push(l)), 0);
+    assert(refused.includes("swap would refuse this transaction (proceeds to another account) and build the router call itself"), refused.join("\n"));
+  } finally {
+    replaceSoroswapFetch(null);
+    Deno.env.delete("SOROSWAP_API_KEY");
+  }
 });
 
 Deno.test("it needs --from and a key, and reads amounts as whole units", async () => {
