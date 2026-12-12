@@ -103,7 +103,7 @@ struct NewsView: View {
         Button { Haptics.selection(); action() } label: {
             title
                 .font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : Color.primary)
+                .foregroundStyle(selected ? Color.onBrand : Color.primary)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
         }

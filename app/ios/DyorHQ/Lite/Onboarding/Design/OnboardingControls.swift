@@ -184,18 +184,17 @@ private struct OnboardingLinkBody: View {
     }
 }
 
-/// DyorHQ's wordmark, 120 × 40 in TextPrimary: the launch screen's and Landing's, in the same frame. VoiceOver reads
-/// the app's name as a header.
+/// The brand's lockup in its own colours (Signal Blue and Midnight, or Sky and white in dark), taken from the brand guide
+/// unchanged: the launch screen's and Landing's, in the same frame. VoiceOver reads the app's name as a header.
 struct OnboardingWordmark: View {
     init() {}
 
     var body: some View {
         Image(.wordmark)
-            .renderingMode(.template)
+            .renderingMode(.original)
             .resizable()
             .scaledToFit()
             .frame(width: OnboardingLayout.wordmark.width, height: OnboardingLayout.wordmark.height)
-            .foregroundStyle(OnboardingColor.textPrimary)
             .accessibilityLabel(Text(verbatim: SupportLinks.name))
             .accessibilityAddTraits(.isHeader)
     }

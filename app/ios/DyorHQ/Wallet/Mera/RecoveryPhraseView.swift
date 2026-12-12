@@ -208,7 +208,7 @@ struct RecoveryPhraseView: View {
                 .font(.body.monospaced())
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .foregroundStyle(selected ? Color.white : Color.primary)
+                .foregroundStyle(selected ? Color.onBrand : Color.primary)
                 .background(selected ? Color.brand : Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
         }

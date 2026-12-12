@@ -198,7 +198,7 @@ struct LaunchpadView: View {
                             Button { if sort != option { Haptics.selection(); sort = option } } label: {
                                 Text(option.title)
                                     .font(.footnote.weight(selected ? .semibold : .regular))
-                                    .foregroundStyle(selected ? Color.white : Color.primary)
+                                    .foregroundStyle(selected ? Color.onBrand : Color.primary)
                                     .padding(.horizontal, 12).padding(.vertical, 6)
                                     .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
                             }

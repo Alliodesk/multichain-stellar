@@ -482,26 +482,26 @@ struct PrimaryButton: View {
     var image: String?
     var isBusy = false
     var isDisabled = false
-    /// Label/spinner color on the prominent fill. Defaults to white, which reads on the brand purple in both themes.
+    /// Label/spinner color on the prominent fill. Defaults to `onBrand`, which reads on the brand colour in both themes.
     /// When the caller tints the button with a status color (`.positive`/`.negative`), pass `.onStatus` instead — the
     /// dark-mode status hues are light mint/rose where white fails WCAG contrast.
-    var foreground: Color = .white
+    var foreground: Color = .onBrand
     let action: () -> Void
 
     init(title: LocalizedStringKey, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false,
-         foreground: Color = .white, action: @escaping () -> Void) {
+         foreground: Color = .onBrand, action: @escaping () -> Void) {
         self.init(title: Text(title), systemImage: systemImage, image: image, isBusy: isBusy, isDisabled: isDisabled, foreground: foreground, action: action)
     }
 
     @_disfavoredOverload
     init<S: StringProtocol>(title: S, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false,
-                            foreground: Color = .white, action: @escaping () -> Void) {
+                            foreground: Color = .onBrand, action: @escaping () -> Void) {
         self.init(title: Text(verbatim: String(title)), systemImage: systemImage, image: image, isBusy: isBusy, isDisabled: isDisabled,
                   foreground: foreground, action: action)
     }
 
     init(title: Text, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false,
-         foreground: Color = .white, action: @escaping () -> Void) {
+         foreground: Color = .onBrand, action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.image = image

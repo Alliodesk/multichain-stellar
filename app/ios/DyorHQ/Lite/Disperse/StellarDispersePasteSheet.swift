@@ -223,7 +223,7 @@ struct StellarDisperseImportReview: View {
             .padding(.horizontal, Space.close)
             .frame(minHeight: 44)
             .background(selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)), in: Capsule())
-            .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .foregroundStyle(selected ? AnyShapeStyle(Color.onBrand) : AnyShapeStyle(.primary))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -334,7 +334,7 @@ struct StellarDisperseImportReview: View {
                 .padding(.horizontal, Space.base)
                 .frame(minHeight: 36)
                 .background(on ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Capsule())
-                .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .foregroundStyle(on ? AnyShapeStyle(Color.onBrand) : AnyShapeStyle(.primary))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

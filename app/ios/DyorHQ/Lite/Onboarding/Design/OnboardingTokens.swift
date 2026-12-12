@@ -22,17 +22,17 @@ enum OnboardingToken: String, CaseIterable, Sendable {
 
     private var values: (light: UInt32, dark: UInt32) {
         switch self {
-        case .canvas: (0xF7F7F5, 0x18191B)
-        case .surface: (0xFFFFFF, 0x222326)
-        case .surface2: (0xEFEFEC, 0x2C2D30)
-        case .hairline: (0xDADAD6, 0x303135)
-        case .controlBorder: (0x8A8B90, 0x7A7B80)
-        case .textPrimary: (0x18191B, 0xF7F7F5)
-        case .textSecondary: (0x5D5E63, 0xA3A4A8)
-        case .brandAct: (0x5E48E0, 0x8B78FA)
-        case .onBrandAct: (0xFFFFFF, 0x18191B)
-        case .disabledFill: (0xE6E6E3, 0x2C2D30)
-        case .disabledLabel: (0x5D5E63, 0xA3A4A8)
+        case .canvas: (0xF7FBFF, 0x0C1C35)
+        case .surface: (0xFFFFFF, 0x15294A)
+        case .surface2: (0xE7F2FF, 0x1F3761)
+        case .hairline: (0xC9DBF0, 0x2A4470)
+        case .controlBorder: (0x6E81A3, 0x7E95BB)
+        case .textPrimary: (0x0C1C35, 0xF7FBFF)
+        case .textSecondary: (0x4F6180, 0xA9BEDA)
+        case .brandAct: (0x214DD8, 0xBFDFFF)
+        case .onBrandAct: (0xFFFFFF, 0x0C1C35)
+        case .disabledFill: (0xE7F2FF, 0x1F3761)
+        case .disabledLabel: (0x4F6180, 0xA9BEDA)
         case .testnetBadgeFill: (0xF2EBDA, 0x2E2919)
         case .testnetBadgeText: (0x775812, 0xE4C67D)
         case .positive: (0x126A4B, 0x77D8AC)
@@ -57,7 +57,7 @@ enum OnboardingToken: String, CaseIterable, Sendable {
 }
 
 /// The colours onboarding draws with: one per token, plus the translucent ones (the scrim, the pressed overlays and the
-/// sheet's shadow). Onboarding never uses the system's secondary colours, materials or the app's brand purple
+/// sheet's shadow). Onboarding never uses the system's secondary colours, materials or another accent
 /// (#836EF9).
 enum OnboardingColor {
     static let canvas = OnboardingToken.canvas.color
@@ -160,7 +160,8 @@ enum OnboardingLayout {
     static let nextLineGap: CGFloat = 8
 
     // The top of the screen
-    static let wordmark = CGSize(width: 120, height: 40)
+    /// The brand lockup's frame: the lockup fits its width (156 × 28) and sits centred in the 40 pt the layout keeps.
+    static let wordmark = CGSize(width: 156, height: 40)
     /// The wordmark below the safe area's top (launch and Landing alike, so it never moves).
     static let wordmarkTop: CGFloat = 16
     static let trackSize = CGSize(width: 112, height: 20)

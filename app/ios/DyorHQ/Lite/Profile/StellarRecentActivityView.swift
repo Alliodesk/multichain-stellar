@@ -147,7 +147,7 @@ struct StellarRecentActivityView: View {
         Button { Haptics.selection(); action() } label: {
             Text(verbatim: filter.title)
                 .font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.white : Color.primary)
+                .foregroundStyle(selected ? Color.onBrand : Color.primary)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
         }
