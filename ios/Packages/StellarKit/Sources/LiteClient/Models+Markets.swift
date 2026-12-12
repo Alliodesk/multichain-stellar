@@ -161,6 +161,23 @@ public struct StellarQuoteRoute: Codable, Equatable, Sendable {
     public var totalLossBps: Int?
     /// The most this route sells (base units) at a price impact of 5% or less; nil when the amount is already within it.
     public var maxAmountAtImpact: String?
+    /// How the route splits the amount, the percents adding up to 100: one way for the app's own venues. nil from an
+    /// older server.
+    public var plan: [Split]?
+    /// About what the route's transaction costs in network fees, stroops of XLM, before it is built: the server's
+    /// estimate for its step kind. nil when unknown, and from an older server. The built step's own fee is what is signed.
+    public var networkFee: String?
+
+    /// One way a route goes (`plan`).
+    public struct Split: Codable, Equatable, Sendable {
+        /// Its share of the amount, in percent.
+        public let percent: Double
+        /// The venue of each hop where the quote names them, else the route's venue once ("soroswap", "sdex",
+        /// "aquarius"); may be empty.
+        public let venues: [String]
+        /// The pools or order books it goes through.
+        public let pools: Int
+    }
 }
 
 /// `GET /v1/earn/history?pool=&asset=&range=`: a market's supply rate and utilization over time, oldest first.

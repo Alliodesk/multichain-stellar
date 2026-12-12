@@ -617,6 +617,26 @@ export interface QuoteRoute {
   /** Added: about the most this route sells (base units) at a price impact under 5%, never more; null when the
    *  amount is already within it, or when it can't be read. */
   maxAmountAtImpact?: Units | null;
+  /** Added: how the route splits the amount, for the swap screens: one entry per way it goes, their percents adding
+   *  up to 100. A route of the app's own venues goes one way: `[{ percent: 100, venues: [venue], pools }]`, `pools`
+   *  its path's hops (a Stellar DEX path payment's order books and pools counted the same way). Absent from an older
+   *  server. */
+  plan?: QuoteRouteSplit[];
+  /** Added: about what this route's transaction costs in network fees, in stroops of XLM: the server's current
+   *  estimate for its step kind (GET /v1/fees `estimates.swap_<venue>`), before anything is built. Null or absent when
+   *  unknown. The step's own fee, once built, is what the user signs. */
+  networkFee?: Units | null;
+}
+
+/** One way a quote route splits the amount (QuoteRoute.plan). */
+export interface QuoteRouteSplit {
+  /** Its share of the amount, in percent (0 < percent ≤ 100). */
+  percent: number;
+  /** The venue of each hop where the quote names them hop by hop, else the route's venue once: `soroswap`, `sdex` or
+   *  `aquarius`. */
+  venues: string[];
+  /** How many pools or order books this way goes through: its path's hops. */
+  pools: number;
 }
 
 export interface SwapQuote {

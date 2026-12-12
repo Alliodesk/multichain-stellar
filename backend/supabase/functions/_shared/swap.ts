@@ -5,11 +5,11 @@
 // sponsored, a swap of a registry asset into XLM by an account with no XLM to spend is the account's one starter swap,
 // which DyorHQ pays for (§4.3).
 import { Address, Asset, Operation, xdr } from "@stellar/stellar-sdk";
-import type { QuoteRoute, StarterSwapReason, SwapQuote, SwapRoute, SwapVenue } from "./contract.ts";
+import type { QuoteRoute, QuoteRouteSplit, StarterSwapReason, SwapQuote, SwapRoute, SwapVenue } from "./contract.ts";
 import { resolveAsset, ResolvedAsset } from "./assets.ts";
 import { num, sql } from "./db.ts";
 import { env } from "./env.ts";
-import { baseReserve, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
+import { baseReserve, feeEstimates, positionOf, starterSwapEligibility, starterSwapOffered } from "./fees.ts";
 import { ApiError, bad, notFound } from "./http.ts";
 import { priceOf } from "./launchpad.ts";
 import { assetById, contractAllowlist } from "./networks.ts";
@@ -108,6 +108,12 @@ async function soroswapOut(path: string[], amountIn: bigint): Promise<bigint | n
   } catch {
     return null;
   }
+}
+
+/** How a route splits, as the phone shows it: the whole amount along its own path through its venue, one pool (or
+ *  order book) a hop. */
+function planOf(route: Route): QuoteRouteSplit[] {
+  return [{ percent: 100, venues: [route.venue], pools: Math.max(0, route.path.length - 1) }];
 }
 
 /** The paths Soroswap is asked along: direct, and through XLM or USDC. */
@@ -485,13 +491,14 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
   // One round: every venue's route and its price impact's small trades are asked at once, each within VENUE_WAIT.
   const smalls = probeAmounts(amountIn);
   const ask = (venue: Venue, find: () => Promise<Answer | null>) => (venues.includes(venue) ? find() : Promise.resolve(null));
-  const [asked, account] = await Promise.all([
+  const [asked, account, estimates] = await Promise.all([
     Promise.all([
       ask("sdex", () => askSdex(sell, buy, amountIn, smalls)),
       ask("soroswap", () => askSoroswap(sell, buy, amountIn, smalls)),
       ask("aquarius", () => askAquarius(sell, buy, amountIn, smalls)),
     ]),
     holder(user, buy),
+    feeEstimates().then((f) => f.estimates).catch(() => null),
   ]);
   const answers = asked.filter((a): a is Answer => a !== null);
   const reference = references(amountIn, answers);
@@ -542,6 +549,8 @@ export async function quote(user: string, sellId: string, buyId: string, amountI
     valueOutUsd: r.valueOutUsd ?? null,
     totalLossBps: r.totalLossBps ?? null,
     maxAmountAtImpact: r.maxAmountAtImpact ?? null,
+    plan: planOf(r),
+    networkFee: estimates?.[`swap_${r.venue}`]?.toString() ?? null,
   });
   return {
     quoteId: rows[0].id as string,
