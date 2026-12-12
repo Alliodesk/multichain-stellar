@@ -99,6 +99,8 @@ struct StellarTransactionProgress: View {
     let steps: [StellarStepProgress]
     /// When set, a sent or confirmed row's "View" calls this with the transaction's hash instead of opening StellarExpert.
     var onView: ((String) -> Void)? = nil
+    /// The rows' type: the review list's subheadline, or the brand's on the swap's screens.
+    var font: Font = .subheadline
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -146,7 +148,7 @@ struct StellarTransactionProgress: View {
                 }
             }
         }
-        .font(.subheadline)
+        .font(font)
         .symbolRenderingMode(.hierarchical)
     }
 

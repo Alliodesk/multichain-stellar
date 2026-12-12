@@ -1,31 +1,60 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ locked" : {
-      "comment" : "Swap on Stellar, after the XLM balance under 'You Pay': how much of it Stellar keeps in the account (its minimum balance), which can't be swapped. The value is an amount of XLM (1.5)",
+    "%@ available" : {
+      "comment" : "Swap on Stellar, at the top right of 'You sell': how much of the asset can be swapped (for XLM, the balance less what Stellar keeps in the account). The value is an amount with its code (1,432.43 XLM)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ bloqueados"
+            "value" : "%@ disponibles"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ bloqués"
+            "value" : "%@ disponibles"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 잠김"
+            "value" : "%@ 사용 가능"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 已锁定"
+            "value" : "可用 %@"
+          }
+        }
+      }
+    },
+    "%@ network fee" : {
+      "comment" : "Swap on Stellar, under the cards once quoted: about what the swap's network fee costs. The value is an amount of XLM with its dollar value (0.05 XLM ($0.0125))",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comisión de red: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frais de réseau : %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네트워크 수수료 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络费 %@"
           }
         }
       }
@@ -55,6 +84,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%lld pools" : {
+      "comment" : "[tight] Swap's Route sheet: how many pools a path goes through (2 or more)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pools"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pools"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "풀 %lld개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个池"
+          }
+        }
+      }
+    },
+    "%lld providers" : {
+      "comment" : "[tight] Swap's Details, the Route row: how many venues quoted this swap (2 or more)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld proveedores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fournisseurs"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공처 %lld곳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个提供方"
+          }
+        }
+      }
+    },
+    "1 pool" : {
+      "comment" : "[tight] Swap's Route sheet: a path that goes through a single pool",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pool"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "풀 1개"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个池"
           }
         }
       }
@@ -117,31 +233,31 @@
         }
       }
     },
-    "Balance %@ XLM, of which %@ XLM is locked as Stellar's minimum balance" : {
-      "comment" : "VoiceOver: the XLM balance under Swap's 'You Pay' on Stellar. The values are amounts of XLM: the balance, then the part Stellar keeps in the account as its minimum balance. Stellar and XLM are never translated",
+    "Best route by rate and fees. Quotes refresh every 15 seconds." : {
+      "comment" : "The footnote of Swap's Details: the route shown is the best one found, and quotes are asked for again every 15 seconds",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saldo de %1$@ XLM, de los cuales %2$@ XLM están bloqueados como saldo mínimo de Stellar"
+            "value" : "Mejor ruta por tasa y comisiones. Las cotizaciones se actualizan cada 15 segundos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solde de %1$@ XLM, dont %2$@ XLM bloqués comme solde minimum de Stellar"
+            "value" : "Meilleur itinéraire selon le taux et les frais. Les prix sont actualisés toutes les 15 secondes."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "잔액 %1$@ XLM 중 %2$@ XLM은 Stellar 최소 잔액으로 잠겨 있어요"
+            "value" : "환율과 수수료로 고른 최적 경로예요. 견적은 15초마다 새로 고쳐져요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "余额 %1$@ XLM，其中 %2$@ XLM 作为 Stellar 最低余额被锁定"
+            "value" : "按汇率和费用选出的最佳路由。报价每 15 秒刷新一次。"
           }
         }
       }
@@ -233,6 +349,64 @@
         }
       }
     },
+    "Details" : {
+      "comment" : "[tight] The title of Swap's sheet with the network fee, rate, minimum received, price impact and route",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세부 정보"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "详情"
+          }
+        }
+      }
+    },
+    "Enabling %@ holds %@ XLM" : {
+      "comment" : "Swap on Stellar, under the cards, when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar %1$@ retiene %2$@ XLM"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer %1$@ bloque %2$@ XLM"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@을(를) 활성화하면 %2$@ XLM이 보관돼요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用 %1$@ 会占用 %2$@ XLM"
+          }
+        }
+      }
+    },
     "Enabling %@ holds %@ XLM. It's part of this review." : {
       "comment" : "Swap on Stellar, under 'You Receive', when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much of the account's XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated",
       "localizations" : {
@@ -258,6 +432,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用 %1$@ 会占用 %2$@ XLM，已包含在本次确认中。"
+          }
+        }
+      }
+    },
+    "Fetching quote…" : {
+      "comment" : "Swap on Stellar, under the cards: every venue is being asked for a quote for the amount typed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obteniendo cotización…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche du prix…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "견적 가져오는 중…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在获取报价…"
           }
         }
       }
@@ -407,6 +610,35 @@
         }
       }
     },
+    "Network fee" : {
+      "comment" : "[tight] Swap's Details: the row with about what the swap's network fee costs",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comisión de red"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frais de réseau"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네트워크 수수료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网络费"
+          }
+        }
+      }
+    },
     "No DyorHQ fee. Each open order keeps %@ XLM until it fills or you cancel it." : {
       "comment" : "Under the limit order form: DyorHQ charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and DyorHQ are never translated",
       "localizations" : {
@@ -494,6 +726,35 @@
         }
       }
     },
+    "One path" : {
+      "comment" : "[tight] Swap's Route sheet, under the pair: the whole amount goes one way",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul chemin"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단일 경로"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "单一路径"
+          }
+        }
+      }
+    },
     "Open Orders" : {
       "comment" : "[tight] The header of the list of the account's limit orders still on the Stellar DEX",
       "localizations" : {
@@ -523,6 +784,35 @@
         }
       }
     },
+    "Open the Launch page" : {
+      "comment" : "[tight] Swap on Stellar, the button when one side is a DyorHQ coin still on its launchpad: opens the coin's Launch page, where it trades",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la página de Launch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la page Launch"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launch 페이지 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开 Launch 页面"
+          }
+        }
+      }
+    },
     "Place Order" : {
       "comment" : "[tight] The review's button that signs and sends a new limit order",
       "localizations" : {
@@ -548,35 +838,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提交订单"
-          }
-        }
-      }
-    },
-    "Price Impact Too High" : {
-      "comment" : "[tight] Swap on Stellar, the button when a buy would move the price more than the app allows: it is off",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impacto en el precio demasiado alto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impact sur le prix trop élevé"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가격 영향이 너무 커요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "价格影响过大"
           }
         }
       }
@@ -639,6 +900,93 @@
         }
       }
     },
+    "Price impact too high" : {
+      "comment" : "[tight] Swap on Stellar, the button when a buy would move the price more than the app allows: it is off",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impacto en el precio demasiado alto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impact sur le prix trop élevé"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격 영향이 너무 커요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格影响过大"
+          }
+        }
+      }
+    },
+    "Price impact too high. Try a smaller amount." : {
+      "comment" : "Swap on Stellar, under the cards, when a buy is blocked for its price impact",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impacto en el precio demasiado alto. Prueba con una cantidad menor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impact sur le prix trop élevé. Essayez un montant plus petit."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격 영향이 너무 커요. 더 적은 금액으로 해 보세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格影响过大。请尝试更小的数额。"
+          }
+        }
+      }
+    },
+    "Price impact too high. Try up to %@." : {
+      "comment" : "Swap on Stellar, under the cards, when a buy is blocked for its price impact: the most that moves the price less than 5%. The value is an amount with its code (427 USDC)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impacto en el precio demasiado alto. Prueba hasta %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impact sur le prix trop élevé. Essayez jusqu'à %@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격 영향이 너무 커요. 최대 %@까지 해 보세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格影响过大。最多可试 %@。"
+          }
+        }
+      }
+    },
     "Price impact unknown" : {
       "comment" : "Swap on Stellar: the price impact couldn't be read for this amount; it is never shown as zero",
       "localizations" : {
@@ -664,6 +1012,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "价格影响未知"
+          }
+        }
+      }
+    },
+    "Providers" : {
+      "comment" : "[tight] Swap's Route sheet: the heading of the venues that quoted this swap",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proveedores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fournisseurs"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공처"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供方"
+          }
+        }
+      }
+    },
+    "Rate" : {
+      "comment" : "[tight] Swap's Details and the Stellar swap review: the row with what one unit of an asset brings of the other",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tasa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taux"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "환율"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "汇率"
           }
         }
       }
@@ -697,6 +1103,64 @@
         }
       }
     },
+    "Review swap" : {
+      "comment" : "[tight] Swap on Stellar, the button under the cards that opens the swap's review",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar intercambio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier l'échange"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑 검토"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看兑换"
+          }
+        }
+      }
+    },
+    "See details" : {
+      "comment" : "[tight] Swap on Stellar, at the end of the line under the cards: opens Details (fee, rate, minimum received, price impact, route)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver detalles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir les détails"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자세히 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看详情"
+          }
+        }
+      }
+    },
     "Sell %@" : {
       "comment" : "[tight] A limit order's side: sell the asset (its code, never translated) at a price you set",
       "localizations" : {
@@ -726,7 +1190,94 @@
         }
       }
     },
-    "Swap Anyway" : {
+    "Shows the rate the other way round" : {
+      "comment" : "VoiceOver hint on the Rate row of Swap's Details and of the Stellar swap review: tapping it inverts the rate",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra la tasa a la inversa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche le taux dans l'autre sens"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "환율을 반대로 보여 줘요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "反向显示汇率"
+          }
+        }
+      }
+    },
+    "Shows the route" : {
+      "comment" : "VoiceOver hint on the Route row of Swap's Details: opens Route",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra la ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche l'itinéraire"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경로를 보여 줘요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示路由"
+          }
+        }
+      }
+    },
+    "Split across %lld paths" : {
+      "comment" : "Swap's Route sheet, under the pair: the amount is split between several ways. The value is how many (4)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dividido en %lld rutas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réparti sur %lld chemins"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld개 경로로 분할"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拆分至 %lld 条路径"
+          }
+        }
+      }
+    },
+    "Swap anyway" : {
       "comment" : "[tight] Swap on Stellar, the button that opens the review when the swap moves the price a lot (5% or more) or its price impact couldn't be read",
       "localizations" : {
         "es" : {
@@ -1016,6 +1567,64 @@
         }
       }
     },
+    "You receive" : {
+      "comment" : "[tight] Swap on Stellar: the label of the card with what the swap brings, as quoted",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous recevez"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到"
+          }
+        }
+      }
+    },
+    "You sell" : {
+      "comment" : "[tight] Swap on Stellar: the label of the card with the amount and asset the swap sells",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vendes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous vendez"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "판매"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卖出"
+          }
+        }
+      }
+    },
     "at %@ %@ each" : {
       "comment" : "Under an open limit order's amount: the price it sells at, per unit (%1$@), and the asset it is paid in (%2$@, its code, never translated)",
       "localizations" : {
@@ -1045,37 +1654,31 @@
         }
       }
     },
-    "via %@" : {
-      "comment" : "Swap on Stellar, under what the swap brings: the venue the best price was found on, which the swap goes through. The value is its name (Aquarius, Soroswap, Stellar DEX), never translated",
+    "at %@ slippage" : {
+      "comment" : "Swap's Details, under Minimum received: the slippage it is worked out at. The value is a percentage (1%)",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "via %@"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "vía %@"
+            "value" : "con %@ de deslizamiento"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "via %@"
+            "value" : "à %@ de glissement"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 경유"
+            "value" : "슬리피지 %@ 기준"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过 %@"
+            "value" : "滑点 %@"
           }
         }
       }

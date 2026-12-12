@@ -1,0 +1,165 @@
+// The figures every Swap surface reads from the one quote on screen: the line under the cards, Details, Route, the
+// review and the receipt (docs/DESIGN-stellar-parity.md §8.6.1). Internal builds only (STELLAR_LITE).
+#if STELLAR_LITE
+import DyorKit
+import DyorLite
+import Foundation
+import StellarKit
+
+/// What the one line under Swap's cards says, from the quote on screen: nothing until there is an amount, then that a
+/// quote is on its way, or the one thing to know before Review (a coin still on its launchpad, a failed quote, a blocked
+/// or high price impact, an asset the swap enables), else the network fee. Every line once quoted opens Details.
+enum StellarSwapNotice: Equatable {
+    case none
+    /// A quote is on its way.
+    case fetching
+    /// A side is a coin still on its launchpad: no venue routes it.
+    case curve
+    /// The quote failed, or answered nothing the phone would sign.
+    case error(String)
+    /// A buy past the price-impact block: the most that stays under the warning, when the route says.
+    case blocked(maxText: String?)
+    /// The impact warns (5% or more) or couldn't be read: its figure, nil for unknown.
+    case impact(Int?)
+    /// The bought asset is enabled in the same review: its code and the reserve that holds.
+    case enable(code: String, reserve: String)
+    /// The network fee, as Details writes it; nil when no estimate is known.
+    case fee(String?)
+
+    /// Whether the line opens Details.
+    var opensDetails: Bool {
+        switch self {
+        case .blocked, .impact, .enable, .fee: true
+        case .none, .fetching, .curve, .error: false
+        }
+    }
+}
+
+/// A rate between the two sides of a quote, as Details and the review write it: "1 XLM ≈ 0.14897 USDC", or inverted
+/// "1 USDC ≈ 6.7128 XLM".
+struct StellarSwapRate: Equatable {
+    let sellCode: String
+    let buyCode: String
+    /// The amount sold and the amount it brings, in base units at each side's decimals.
+    let amountIn: Int64
+    let inDecimals: Int
+    let amountOut: Int64
+    let outDecimals: Int
+
+    /// What one unit of the side sold brings; nil while either amount is zero.
+    var value: Double? {
+        let sold = Double(amountIn) / pow(10, Double(inDecimals))
+        let bought = Double(amountOut) / pow(10, Double(outDecimals))
+        guard sold > 0, bought > 0 else { return nil }
+        return bought / sold
+    }
+
+    /// "1 XLM ≈ 0.14897 USDC", or for `inverted` what one unit of the side bought costs; "—" with no rate.
+    func text(inverted: Bool = false) -> String {
+        guard let value else { return "—" }
+        let (from, to, rate) = inverted ? (buyCode, sellCode, 1 / value) : (sellCode, buyCode, value)
+        return "1 \(from) ≈ \(NumberStyle.number(rate)) \(to)" // not localized: a rate between two codes
+    }
+}
+
+/// One path of a route, as Route lists it: the share of the amount it carries, the venues of its hops in order, how many
+/// pools it goes through and the assets it passes.
+struct StellarSwapPath: Equatable, Identifiable {
+    let id: Int
+    /// Whole percent of the amount sold.
+    let percent: Int
+    /// The venue of each hop, in order ("soroswap", "sdex", "aquarius", "phoenix").
+    let venues: [String]
+    let pools: Int
+    /// The assets it goes through, by code: "XLM → USDC".
+    let assets: String
+
+    /// A route's paths. Until quotes carry a split (a later server adds a plan of `{percent, venues, pools}` to each
+    /// route), a route is one path at 100% through its own venue, with one pool per hop of its path.
+    static func paths(_ route: StellarSwapRoute, assets: String) -> [StellarSwapPath] {
+        [StellarSwapPath(id: 0, percent: 100, venues: [route.venue], pools: max(1, route.path.count - 1), assets: assets)]
+    }
+}
+
+/// What a settled swap brought, as its receipt says it.
+enum StellarSwapReceipt {
+    /// The amount the swap's transaction delivered, read from its result (the last step that reports one); nil when no
+    /// step's result says, and the receipt then names the quoted amount as quoted.
+    static func received(_ statuses: [TxStatus]) -> Int64? {
+        statuses.reversed().lazy.compactMap { $0.result?.amountOut.flatMap { Int64($0) } }.first { $0 >= 0 }
+    }
+
+    /// The hash the receipt's "View transaction" opens: the last step's, the swap itself.
+    static func hash(_ statuses: [TxStatus]) -> String? { statuses.last?.hash }
+}
+
+extension StellarSwapRoute {
+    /// The step kind a swap through this route is priced at (`/v1/fees`): "swap_soroswap", "swap_sdex", "swap_aquarius".
+    var stepKind: String { "swap_\(venue.lowercased())" }
+}
+
+extension StellarSwapModel {
+    /// The network fee of the swap on screen, in stroops: its route's step at the fees' current estimate (else the
+    /// shipped default), and an Enable step's when the bought asset must be enabled, as the review prices the steps it
+    /// hasn't built (`StellarFeeSummary.estimatedTotal`). Nil without a route, or for a step nothing prices.
+    var networkFee: Int64? {
+        guard let route = shownRoute else { return nil }
+        let kinds = [route.stepKind] + (needsEnable ? ["trust"] : [])
+        var total: Int64 = 0
+        for kind in kinds {
+            guard let each = source?.fees?.estimate(kind) ?? StellarFeeDefaults.estimate(kind) else { return nil }
+            total += max(0, each)
+        }
+        return total
+    }
+
+    /// The network fee as the line and Details write it: "0.05 XLM ($0.0125)", the dollars where XLM's price is known.
+    var networkFeeText: String? {
+        guard let stroops = networkFee else { return nil }
+        return Self.feeText(stroops: stroops, xlmPrice: token("XLM").priceUsd)
+    }
+
+    static func feeText(stroops: Int64, xlmPrice: Double?) -> String {
+        let xlm = StellarFormat.xlm(stroops: stroops)
+        guard let xlmPrice else { return xlm }
+        let usd = PriceFormat.usdValue(StellarFeeSummary.xlm(stroops) * xlmPrice, fractionDigits: 2...4)
+        return "\(xlm) (\(usd))" // not localized: an amount with its dollar value
+    }
+
+    /// The rate of the route on screen.
+    var rate: StellarSwapRate? {
+        shownRoute.map { StellarSwapRate(sellCode: tokenIn.code, buyCode: tokenOut.code, amountIn: amountIn, inDecimals: tokenIn.decimals,
+                                         amountOut: $0.amountOut, outDecimals: tokenOut.decimals) }
+    }
+
+    /// The venues that quoted the swap on screen, best first: Route's providers.
+    var providers: [String] {
+        var seen = Set<String>()
+        return routes.map(\.venue).filter { seen.insert($0.lowercased()).inserted }
+    }
+
+    /// What the sold side has that can be swapped: XLM's spendable part (its balance less what Stellar keeps in the
+    /// account), any other asset's balance; nil until read.
+    var available: Int64? {
+        isXLM(sell) ? xlmReserve?.spendable : balance(sell)
+    }
+
+    /// The line under the cards (`StellarSwapNotice`).
+    var notice: StellarSwapNotice {
+        guard amountIn > 0, sell != buy else { return .none }
+        if curveToken != nil { return .curve }
+        if let error = currentError { return .error(error) }
+        guard let route = shownRoute else { return awaitingQuote ? .fetching : .none }
+        switch impact {
+        case .blocked:
+            return .blocked(maxText: route.maxAmountAtImpact.map { StellarFormat.amount($0, code: tokenIn.code, decimals: tokenIn.decimals) })
+        case .warning, .confirm, .unknown:
+            return .impact(impactBps)
+        case .low, .notable:
+            break
+        }
+        if needsEnable, let reserve = baseReserve { return .enable(code: tokenOut.code, reserve: StellarFormat.units(reserve)) }
+        return .fee(networkFeeText)
+    }
+}
+#endif

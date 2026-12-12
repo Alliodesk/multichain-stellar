@@ -111,6 +111,7 @@ struct StellarSwapRoute: Equatable, Identifiable {
         case "sdex": "Stellar DEX" // not localized: the network's exchange, by name
         case "soroswap": "Soroswap"
         case "aquarius": "Aquarius"
+        case "phoenix": "Phoenix"
         default: venue.prefix(1).uppercased() + venue.dropFirst()
         }
     }

@@ -74,16 +74,70 @@ struct StellarSwapHistoryRow: View {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.footnote.weight(.bold))
                 .frame(width: 34, height: 34)
-                .background(Color.brand.opacity(0.14), in: Circle())
-                .foregroundStyle(Color.brand)
+                .background(Color.brandControl, in: Circle())
+                .foregroundStyle(Color.brandAction)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.text).font(.subheadline.weight(.medium)).monospacedDigit()
-                Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(.tertiary)
+                Text(verbatim: item.text).font(.brandBody).monospacedDigit().foregroundStyle(Color.brandInk)
+                Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.brandFootnote).foregroundStyle(Color.brandInkSecondary)
             }
             Spacer(minLength: 8)
             if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary) }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// Swap History, in a sheet from Swap's clock: all the account's swaps over the selected range, Alliodesk's activity, each
+/// with what it really brought, newest first. A passkey account whose session ended signs in for it only when it taps to
+/// (decision 6).
+struct StellarSwapHistorySheet: View {
+    @Environment(\.stellarSession) private var session
+    @Environment(\.dismiss) private var dismiss
+    let model: StellarSwapModel
+    @Binding var window: SwapHistoryService.Window
+    /// Counts the swaps settled on Swap: the history reads again after each.
+    let settledSwaps: Int
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Picker("Range", selection: $window) {
+                        ForEach(SwapHistoryService.Window.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+                Section {
+                    if model.historyStatus == .needsSignIn {
+                        StellarSignInRow()
+                    } else if model.historyStatus == .failed, model.history.isEmpty {
+                        InlineError(message: session?.store?.lastError ?? tr("No connection. Check your network and try again."))
+                    } else if model.history.isEmpty, model.loadingHistory || model.historyStatus == .unread {
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading swaps…").font(.brandCallout).foregroundStyle(Color.brandInkSecondary) }
+                    } else if model.history.isEmpty {
+                        Text("No swaps in this range yet.").font(.brandCallout).foregroundStyle(Color.brandInkSecondary)
+                    } else {
+                        ForEach(model.history) { StellarSwapHistoryRow(item: $0) }
+                    }
+                }
+                .listRowBackground(Color.brandCard)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Color.brandCanvas.ignoresSafeArea())
+            .navigationTitle(Text("Swap History"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            // Again after each swap settles, and once a passkey account's sign-in brings its session back.
+            .task(id: "\(window.rawValue)-\(model.account ?? "")-\(settledSwaps)-\(session?.access == .session)") {
+                await model.loadHistory(window)
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Color.brandCanvas)
     }
 }
 #endif
