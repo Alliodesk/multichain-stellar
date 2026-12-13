@@ -18,6 +18,15 @@ import SwiftUI
 /// The figures are DyorHQ's history (`/v1/portfolio`): a passkey account whose session is gone sees them unread, with
 /// "Sign in with your passkey" under the hero, and nothing prompts until it is tapped; the holdings fill in either way.
 struct StellarPortfolioView: View {
+    /// The server's coverage note (`coverage.note`) in the app's own words when it is the one the API sends (under
+    /// either name the app has had), so it is translated and names Alliodesk; any other note as the server wrote it.
+    static func coverageNote(_ note: String) -> Paragraph {
+        let known = ["Swaps made outside Alliodesk between non-launch assets aren't counted.",
+                     "Swaps made outside DyorHQ between non-launch assets aren't counted."]
+        guard known.contains(note) else { return Paragraph(verbatim: note) }
+        return Paragraph(LocalizedStringResource("Swaps made outside Alliodesk between non-launch assets aren't counted.", table: "StellarPortfolio", comment: "Stellar Portfolio, under the activity card: swaps between two non-launch assets made in another app aren't in these figures. Alliodesk is never translated"))
+    }
+
     @Environment(\.stellarSession) private var session
     @Environment(Session.self) private var account
     @Environment(Router.self) private var router
@@ -52,7 +61,7 @@ struct StellarPortfolioView: View {
                     if status != .needsSignIn {
                         activityCard
                         if let note = live?.coverage.note {
-                            Paragraph(verbatim: note).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                            Self.coverageNote(note).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 4)
                         }

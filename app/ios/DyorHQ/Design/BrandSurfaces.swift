@@ -13,6 +13,7 @@ struct BrandList<Content: View>: View {
     var body: some View {
         List { content.listRowBackground(Color.brandCard) }
             .brandListGround()
+            .labeledContentStyle(BrandLabeledContentStyle())
     }
 }
 
@@ -23,6 +24,22 @@ struct BrandForm<Content: View>: View {
     var body: some View {
         Form { content.listRowBackground(Color.brandCard) }
             .brandListGround()
+            .labeledContentStyle(BrandLabeledContentStyle())
+    }
+}
+
+/// `LabeledContent` in the brand's inks, laid out as the system lays it out: the label in ink, the value in the brand's
+/// secondary ink. The system's value colour is its own secondary label grey (or the ink at reduced opacity under a
+/// foreground style), which reads under 4.5:1 on a brand card. A label or value that sets its own colour keeps it.
+struct BrandLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            configuration.content.foregroundStyle(Color.brandInkSecondary)
+        } label: {
+            configuration.label.foregroundStyle(Color.brandInk)
+        }
+        // The system's layout for the inner one: this style again would draw itself forever.
+        .labeledContentStyle(.automatic)
     }
 }
 
@@ -35,9 +52,55 @@ extension View {
             .toolbarBackground(Color.brandCanvas, for: .navigationBar)
     }
 
-    /// A section header's or footer's text in the brand's secondary ink (the system's grey reads under 4.5:1 on Paper).
+    /// A section header's or footer's text: the serif at the footnote size, in the brand's secondary ink (the system's
+    /// grey reads under 4.5:1 on Paper). The grouped list style sets its own font on headers and footers, nearer than the
+    /// app's root font, so each one sets the serif here; text inside that sets its own font or colour keeps it.
     func brandSectionNote() -> some View {
-        foregroundStyle(Color.brandInkSecondary)
+        font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+    }
+
+    /// A `ContentUnavailableView`'s title in the brand's type and ink: the view's own is the system's title2 bold in SF.
+    func brandUnavailableTitle() -> some View {
+        font(.brandHeadline).foregroundStyle(Color.brandInk)
+    }
+
+    /// A `ContentUnavailableView`'s description in the serif callout and the brand's secondary ink (the system's grey
+    /// reads under 4.5:1 on Paper and on a card).
+    func brandUnavailableNote() -> some View {
+        font(.brandCallout).foregroundStyle(Color.brandInkSecondary)
+    }
+}
+
+/// A destructive button's label in the brand's Negative (5.6:1 on a light card, 6.8:1 on a dark one), where the role's
+/// own system red reads under 4.5:1 on brand cards; in the secondary ink while the button is disabled. The role stays on
+/// the button, for VoiceOver and the system's dialogs.
+private struct BrandDestructiveLabel: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isEnabled ? Color.negative : Color.brandInkSecondary)
+    }
+}
+
+extension View {
+    /// The label of a `Button(role: .destructive)` in the brand's Negative (`BrandDestructiveLabel`).
+    func brandDestructive() -> some View { modifier(BrandDestructiveLabel()) }
+}
+
+/// `ContentUnavailableView.search` in the brand's type and inks, for a search that found nothing.
+struct BrandSearchUnavailable: View {
+    let query: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text("No Results for “\(query)”", comment: "A search that found nothing, as a heading. The value is what was typed").brandUnavailableTitle()
+            } icon: {
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInkSecondary)
+            }
+        } description: {
+            Text("Check the spelling or try a new search.", comment: "Under No Results for “…”: what to do next").brandUnavailableNote()
+        }
     }
 }
 

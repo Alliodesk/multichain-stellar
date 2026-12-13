@@ -798,9 +798,10 @@ struct StellarLaunchDetailView: View {
             LabeledContent("P&L") {
                 // Nil in the public view (no session) and for coins received by transfer: unread, never 0.
                 if let pnl = detail?.you?.pnlQuote.flatMap({ Int64($0) }) {
-                    Text(verbatim: "\(pnl < 0 ? "−" : "+")\(StellarFormat.units(pnl == .min ? .max : abs(pnl))) \(quoteCode)")
+                    // Zero is unsigned and in the secondary ink: neither a gain nor a loss.
+                    Text(verbatim: "\(pnl < 0 ? "−" : pnl > 0 ? "+" : "")\(StellarFormat.units(pnl == .min ? .max : abs(pnl))) \(quoteCode)")
                         .monospacedDigit()
-                        .foregroundStyle(pnl < 0 ? Color.negative : Color.positive)
+                        .foregroundStyle(pnl < 0 ? Color.negative : pnl > 0 ? Color.positive : Color.brandInkSecondary)
                 } else {
                     Text(verbatim: "—").foregroundStyle(Color.brandInkSecondary)
                 }
@@ -959,6 +960,7 @@ struct StellarLaunchDetailView: View {
                     review = .recipient(.cancel)
                 } label: {
                     Label { Text("Veto", tableName: "StellarLaunch", comment: "[tight] Button on a Stellar coin's page, for its fee recipient: refuse a proposed change of the account that receives its creator fees") } icon: { Image(systemName: "hand.raised") }
+                        .brandDestructive()
                 }
                 .disabled(!canAct)
             }
@@ -1441,9 +1443,13 @@ struct StellarPriceChart: View {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ContentUnavailableView {
-                Label("No Price History", systemImage: "chart.line.downtrend.xyaxis")
+                Label {
+                    Text("No Price History").brandUnavailableTitle()
+                } icon: {
+                    Image(systemName: "chart.line.downtrend.xyaxis").foregroundStyle(Color.brandInkSecondary)
+                }
             } description: {
-                Paragraph("This token has no pool with enough liquidity to chart.")
+                Paragraph("This token has no pool with enough liquidity to chart.").brandUnavailableNote()
             }
         }
     }

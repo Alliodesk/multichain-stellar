@@ -67,6 +67,7 @@ struct StellarDispersePasteSheet: View {
                                 text = ""
                             } label: {
                                 Text("Clear", tableName: "StellarDisperse", comment: "[tight] Disperse on Stellar, a button: empties the list of recipients (after asking), or the box a list is pasted in")
+                                    .brandDestructive()
                             }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)

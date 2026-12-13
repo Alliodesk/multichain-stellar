@@ -143,7 +143,7 @@ final class PlanFeesTests: XCTestCase {
         for flag in ["user", "sponsor"] {
             let plan = TestPlan.view([TestPlan.step("s1", "Send", xdr: payment(fee: 0), intent: paymentIntent, feePayer: flag)])
             XCTAssertThrowsError(try PlanFees(plan: plan, pinned: pinned), flag) { error in
-                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Send", reason: "DyorHQ pays the network fee only of an account's setup and a starter swap."))
+                XCTAssertEqual(error as? PlanRunner.Failure, .refused(step: "Send", reason: "Alliodesk pays the network fee only of an account's setup and a starter swap."))
             }
         }
         // Every other step is its signer's to pay, at the fee it declares or, unbuilt, at its ceiling.

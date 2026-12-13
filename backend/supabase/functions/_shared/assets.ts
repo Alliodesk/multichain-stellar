@@ -21,7 +21,7 @@ export interface ResolvedAsset extends AssetInfo {
 }
 
 export function unsupported(id: string): ApiError {
-  return new ApiError(400, "unsupported_asset", "DyorHQ doesn't support that token on Stellar.", { asset: id.slice(0, 80) });
+  return new ApiError(400, "unsupported_asset", "Alliodesk doesn't support that token on Stellar.", { asset: id.slice(0, 80) });
 }
 
 /** A registry asset as a resolved one. */

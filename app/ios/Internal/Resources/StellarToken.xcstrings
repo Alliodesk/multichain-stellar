@@ -761,31 +761,31 @@
         }
       }
     },
-    "Stellar holds %@ XLM for your minimum balance and open offers, returned when you remove them." : {
+    "Stellar holds %@ XLM for your minimum balance and open offers; removing an asset or closing an offer returns its part." : {
       "comment" : "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar retiene %@ XLM para tu saldo mínimo y tus ofertas abiertas; se devuelven al quitarlos."
+            "value" : "Stellar retiene %@ XLM para tu saldo mínimo y tus ofertas abiertas; al quitar un activo o cerrar una oferta se devuelve su parte."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar garde %@ XLM pour votre solde minimum et vos offres ouvertes, rendus quand vous les retirez."
+            "value" : "Stellar garde %@ XLM pour votre solde minimum et vos offres ouvertes ; retirer un actif ou fermer une offre rend sa part."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar는 최소 잔액과 열린 주문용으로 %@ XLM을 보관하며, 이를 제거하면 돌려받아요."
+            "value" : "Stellar는 최소 잔액과 열린 주문용으로 %@ XLM을 보관해요. 자산을 제거하거나 주문을 닫으면 해당 몫을 돌려받아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar 会为你的最低余额和未完成挂单保留 %@ XLM，移除后即退还。"
+            "value" : "Stellar 会为你的最低余额和未完成挂单保留 %@ XLM；移除资产或关闭挂单会退还相应部分。"
           }
         }
       }

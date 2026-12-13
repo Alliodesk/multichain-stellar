@@ -40,13 +40,13 @@ struct StellarBlockedAccountsView: View {
             if blocked.isEmpty {
                 Section {
                     ContentUnavailableView {
-                        Label { Text(Self.emptyTitle) } icon: { Image(systemName: "hand.raised") }
+                        Label { Text(Self.emptyTitle).brandUnavailableTitle() } icon: { Image(systemName: "hand.raised").foregroundStyle(Color.brandInkSecondary) }
                     } description: {
-                        Paragraph(Self.emptyMessage)
+                        Paragraph(Self.emptyMessage).brandUnavailableNote()
                     }
                     .listRowBackground(Color.clear)
                 } footer: {
-                    outcome
+                    outcome.brandSectionNote()
                 }
             } else {
                 Section {

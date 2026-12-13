@@ -166,7 +166,7 @@ struct StellarLaunchpadView: View {
                     // A search that found nothing says so: a coin the board doesn't list (the retired launchpad's) is
                     // reached from My Launchpad, not found here. Only the first load hides this: a poll leaves it on screen.
                     // A board with nothing read shows the error above, never "no coins".
-                    if searching { ContentUnavailableView.search(text: query).padding(.top, 40) } else if model.error == nil { emptyState }
+                    if searching { BrandSearchUnavailable(query: query).padding(.top, 40) } else if model.error == nil { emptyState }
                 } else {
                     if !sections.graduated.isEmpty {
                         section(title: Text("Graduated"), subtitle: Text("Cleared the graduation threshold"), coins: sections.graduated)

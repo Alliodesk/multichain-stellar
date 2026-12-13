@@ -853,6 +853,7 @@ struct DeleteAccountView: View {
                         }
                         LearnMoreLink(.exportSignOutDelete)
                     }
+                    .brandSectionNote()
                 }
 
                 if method == .apple {
@@ -896,6 +897,7 @@ struct DeleteAccountView: View {
                             Spacer()
                             if deleting { ProgressView().controlSize(.small) }
                         }
+                        .brandDestructive()
                     }
                     .disabled(!ready)
                 } footer: {

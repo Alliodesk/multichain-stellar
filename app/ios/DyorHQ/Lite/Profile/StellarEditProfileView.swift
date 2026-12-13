@@ -130,6 +130,7 @@ struct StellarEditProfileView: View {
                         Button(role: .destructive) { Task { await model.removePhoto(profiles) } } label: {
                             Label { Text(StellarEditProfileModel.removePhoto) } icon: { Image(systemName: "trash") }
                                 .font(.brand(.subheadline, weight: .medium))
+                                .brandDestructive()
                         }
                         .disabled(!available || model.photoBusy)
                     }

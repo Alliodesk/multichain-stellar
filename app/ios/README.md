@@ -88,6 +88,11 @@ The app's Xcode Cloud workflow archives `ios/Alliodesk.xcodeproj` on every push 
 `Secrets.xcconfig` from the workflow's environment variables, runs `xcodegen generate`, and copies the pinned
 `Package.resolved` into the project (Xcode Cloud never resolves packages on its own).
 
+- Project and scheme: the workflow keeps them in App Store Connect, not in this repository. The project was
+  `ios/DyorHQ.xcodeproj` with scheme `DyorHQ` before the Alliodesk rename; before the rename reaches the workflow's
+  branch, the owner sets App Store Connect → Xcode Cloud → Manage Workflows → the app's workflow → General (and the
+  Archive action) to `ios/Alliodesk.xcodeproj` and scheme `Alliodesk`. A workflow still on the old names stops at
+  "Project DyorHQ.xcodeproj does not exist".
 - Environment variables: App Store Connect → Xcode Cloud → Manage Workflows → the app's workflow → Environment. Add
   `PRIVY_APP_ID` and `PRIVY_CLIENT_ID` with Secret ticked, plus any optional key the script lists. The Aurora API key
   is not a build variable: it lives only in the `aurora-proxy` Edge Function's secrets, so it never ships in the app.

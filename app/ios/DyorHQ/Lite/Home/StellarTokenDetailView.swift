@@ -379,7 +379,7 @@ struct StellarTokenDetailView: View {
             Group {
                 if isXLM, let xlm, let split = Self.xlmSplit(xlm), split.locked > 0 {
                     let locked = StellarFormat.units(split.locked)
-                    Paragraph(LocalizedStringResource("Stellar holds \(locked) XLM for your minimum balance and open offers, returned when you remove them.", table: "StellarToken", comment: "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated"))
+                    Paragraph(LocalizedStringResource("Stellar holds \(locked) XLM for your minimum balance and open offers; removing an asset or closing an offer returns its part.", table: "StellarToken", comment: "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated"))
                 }
             }
             .brandSectionNote()

@@ -221,7 +221,7 @@ const BAD_IMAGE: Record<Exclude<UploadState, "ok"> | "format", string> = {
   pending: "The photo is still uploading. Try again in a moment.",
   missing: "The photo didn't finish uploading. Choose it again.",
   rejected: "That photo didn't upload as a picture. Choose it again.",
-  legacy: "Upload the photo through DyorHQ first.",
+  legacy: "Upload the photo through Alliodesk first.",
 };
 
 /** `url` as the storage path of a photo `user` uploaded (a JPEG, PNG or WebP in their own folder), or 400 bad_image

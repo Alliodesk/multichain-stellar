@@ -636,6 +636,35 @@
         }
       }
     },
+    "Alliodesk on Stellar isn't answering. Try again in a minute." : {
+      "comment" : "An error: the server answered with an HTTP error and no explanation (a gateway's 502 or 503). Alliodesk and Stellar are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk en Stellar no responde. Inténtalo de nuevo en un minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk sur Stellar ne répond pas. Réessayez dans une minute."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar의 Alliodesk가 응답하지 않습니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 上的 Alliodesk 没有响应。请稍后重试。"
+          }
+        }
+      }
+    },
     "Alliodesk on Stellar sent an answer this version can't read. Try again, or update Alliodesk." : {
       "comment" : "An error: the server's answer couldn't be read by this version of the app.",
       "localizations" : {
@@ -6384,6 +6413,35 @@
         }
       }
     },
+    "That image couldn't be used. Choose it again." : {
+      "comment" : "An error on Launch a Coin: the server didn't take the coin's image as this account's finished upload. The user picks the image again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo usar esa imagen. Elígela de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette image n'a pas pu être utilisée. Choisissez-la à nouveau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 이미지를 사용할 수 없습니다. 다시 선택하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用该图片。请重新选择。"
+          }
+        }
+      }
+    },
     "That passkey is for a different account. Use this account's passkey." : {
       "comment" : "An error: the unlock gave another account's key.",
       "localizations" : {
@@ -6496,6 +6554,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该上传已过期。请重新选择照片。"
+          }
+        }
+      }
+    },
+    "The coin's details weren't saved. Try again." : {
+      "comment" : "An error on Launch a Coin: the server has no saved details (name, ticker, image) of this account's coin. Trying again saves them first.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardaron los datos de la moneda. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les détails du jeton n'ont pas été enregistrés. Réessayez."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코인 정보가 저장되지 않았습니다. 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代币信息未保存。请重试。"
           }
         }
       }

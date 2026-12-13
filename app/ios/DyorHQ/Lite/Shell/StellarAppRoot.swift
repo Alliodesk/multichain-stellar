@@ -84,6 +84,8 @@ struct StellarAppRoot: View {
         .overlay(alignment: .bottom) { linkNotice }
         // The brand serif for every text that sets no font of its own, in every screen and sheet below.
         .font(.brandBody)
+        // LabeledContent's values in the brand's secondary ink everywhere below, in lists, cards and sheets alike.
+        .labeledContentStyle(BrandLabeledContentStyle())
         .animation(.default, value: router.linkNotice)
         // A tapped banner's screen opens once the app may navigate: the account it names signed in, its Stellar screens
         // on (not onboarding), and no review, approved action or prompt on screen (RootView's `NotificationRouteGate`).
@@ -367,6 +369,9 @@ struct StellarShellView: View {
             .environment(\.stellarSession, lite)
             .environment(\.stellarActions, actions)
             .tint(.brand)
+            // The root's type and LabeledContent inks don't reach a controller UIKit presents: given here, as at the root.
+            .font(.brandBody)
+            .labeledContentStyle(BrandLabeledContentStyle())
         StellarPresenter.present(UIHostingController(rootView: receive))
     }
 }

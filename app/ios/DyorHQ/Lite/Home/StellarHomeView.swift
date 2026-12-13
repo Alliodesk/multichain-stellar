@@ -292,7 +292,8 @@ struct StellarHomeView: View {
             HStack(spacing: 8) {
                 Text(PriceFormat.usdValue(model.changeAmount, signed: true))
                     .font(.brand(.subheadline, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(unread ? Color.brandInkSecondary : model.changeAmount < 0 ? Color.negative : Color.positive)
+                    // No change is neither a gain nor a loss: "$0.00" carries no sign, so it isn't green either.
+                    .foregroundStyle(unread || model.changeAmount == 0 ? Color.brandInkSecondary : model.changeAmount < 0 ? Color.negative : Color.positive)
                 ChangeBadge(value: unread ? 0 : model.change24hPercent ?? 0)
             }
             .figureLine()

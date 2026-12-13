@@ -38,7 +38,7 @@ export interface Sponsoring {
 /** The refusal when the sponsor can't sign: nothing was sent, and to the user it is DyorHQ not paying right now (the
  *  same 429 sponsor_limit a sponsor short of XLM gives; a starter swap's reads as starter_unavailable). */
 function cantSign(reason: string): ApiError {
-  return new ApiError(429, "sponsor_limit", "DyorHQ can't pay network fees right now. Nothing was sent. Try again later.", { signer: reason });
+  return new ApiError(429, "sponsor_limit", "Alliodesk can't pay network fees right now. Nothing was sent. Try again later.", { signer: reason });
 }
 
 /** Signs `s` as the sponsor and answers what to send: the setup with the sponsor's signature added, or the sponsor's

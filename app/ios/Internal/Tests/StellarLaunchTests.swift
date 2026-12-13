@@ -481,7 +481,7 @@ final class StellarLaunchTests: XCTestCase {
         for ticker in ["XLMDOG", "AQUAMAN", "WPLTN", "ECAT", "HARBOR", "QALNCH"] {
             XCTAssertNil(Create.reservedLookAlike(ticker, registry: registry), ticker)
         }
-        XCTAssertEqual(Create.reservedTickerMessage("AQUA").key, "This ticker looks like %@, a widely traded token this coin isn't. Choose another ticker.")
+        XCTAssertEqual(Create.reservedTickerMessage("AQUA").key, "This ticker looks like %@. Choose another.")
     }
 
     /// A developer buy that fills the curve says what comes back, as the launch page says it of a buy: the launch takes only

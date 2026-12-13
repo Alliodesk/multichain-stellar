@@ -54,7 +54,7 @@ struct StellarSelectMarketSheet: View {
                 }
                 .padding(.horizontal, 12).padding(.top, 6)
                 if filtered.isEmpty, !markets.isEmpty {
-                    ContentUnavailableView.search(text: query).padding(.top, 24)
+                    BrandSearchUnavailable(query: query).padding(.top, 24)
                 }
             }
         }

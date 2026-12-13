@@ -26,7 +26,7 @@ public enum LiteAPIError: Error, Equatable, LocalizedError {
         switch self {
         case .server(_, _, let message, _): return message
         case .notSignedIn: return "Sign in on Stellar to continue."
-        case .transport: return "DyorHQ on Stellar isn't reachable right now. Check your connection and try again."
+        case .transport: return "Alliodesk on Stellar isn't reachable right now. Check your connection and try again."
         case .decoding(let what): return "Couldn't read \(what) from the server."
         }
     }
@@ -634,7 +634,7 @@ public actor LiteAPI {
             if let e = try? JSONDecoder().decode(ErrorBody.self, from: data) {
                 throw LiteAPIError.server(status: status, code: e.error.contractCode ?? e.error.code, message: e.error.message, detail: e.error.facts)
             }
-            throw LiteAPIError.server(status: status, code: "http_\(status)", message: "DyorHQ on Stellar answered \(status).")
+            throw LiteAPIError.server(status: status, code: "http_\(status)", message: "Alliodesk on Stellar answered \(status).")
         }
         return data
     }

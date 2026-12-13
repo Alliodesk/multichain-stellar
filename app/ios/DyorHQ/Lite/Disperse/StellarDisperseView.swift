@@ -103,11 +103,13 @@ struct StellarDisperseView: View {
         ContentUnavailableView {
             Label {
                 Text("Disperse isn't on this network yet", tableName: "StellarDisperse", comment: "Disperse on Stellar, when this build has no Disperse contract to sign for on the network it uses")
+                    .brandUnavailableTitle()
             } icon: {
-                Image(systemName: "arrow.triangle.branch")
+                Image(systemName: "arrow.triangle.branch").foregroundStyle(Color.brandInkSecondary)
             }
         } description: {
             Text("It opens here once its contract is live.", tableName: "StellarDisperse", comment: "Disperse on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed")
+                .brandUnavailableNote()
         }
     }
 
@@ -135,6 +137,7 @@ struct StellarDisperseView: View {
                     confirmClear = true
                 } label: {
                     Text("Clear", tableName: "StellarDisperse", comment: "[tight] Disperse on Stellar, a button: empties the list of recipients (after asking), or the box a list is pasted in")
+                        .brandDestructive()
                 }
                 .disabled(model.list.isEmpty)
             }

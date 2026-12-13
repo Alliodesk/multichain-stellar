@@ -416,13 +416,13 @@ struct StellarCreateLaunchView: View {
                     HStack(alignment: .firstTextBaseline) {
                         InlineError(message: previewError)
                         Spacer(minLength: 8)
-                        Button("Retry") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold))
+                        Button("Retry") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold)).foregroundStyle(.tint)
                     }
                 } else if let shortfall {
                     HStack(alignment: .firstTextBaseline) {
                         Paragraph(verbatim: shortfall).foregroundStyle(Color.attention)
                         Spacer(minLength: 8)
-                        Button("Check Again") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold))
+                        Button("Check Again") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold)).foregroundStyle(.tint)
                     }
                 } else if previewPending {
                     HStack(spacing: 6) {
@@ -433,6 +433,7 @@ struct StellarCreateLaunchView: View {
                 }
                 Paragraph("Buy your own coin in the same transaction — snipe-tax exempt.")
             }
+            .brandSectionNote()
         }
     }
 

@@ -62,11 +62,17 @@ struct StellarRecentActivityView: View {
             case .empty:
                 if model.filter == .all {
                     ContentUnavailableView {
-                        Label("No Activity Yet", systemImage: "clock.arrow.circlepath")
+                        Label {
+                            Text("No Activity Yet").brandUnavailableTitle()
+                        } icon: {
+                            Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.brandInkSecondary)
+                        }
                     } description: {
-                        Paragraph(LocalizedStringResource("Your swaps, launches, sends and Earn deposits on Stellar show up here.", table: "StellarProfile", comment: "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated"))
+                        Paragraph(LocalizedStringResource("Your swaps, launches, sends and Earn deposits on Stellar show up here.", table: "StellarProfile", comment: "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated")).brandUnavailableNote()
                     } actions: {
-                        Button("Start Trading") { Haptics.tap(); router.openStellarSwap() }
+                        Button { Haptics.tap(); router.openStellarSwap() } label: {
+                            Text("Start Trading").font(.brandButton).foregroundStyle(Color.brandAction)
+                        }
                     }
                 } else {
                     // A filter with none of its kind: the chips stay to pick another.

@@ -279,7 +279,7 @@ final class StellarPortfolioTests: XCTestCase {
         let bridge = try XCTUnwrap(try fixture(ActivityPage.self, "activity.json").items.first { $0.id == pastBridge.id })
         XCTAssertEqual(StellarActivityPresenter.present(bridge).title, .bridged(code: "USDC"), "Bridged USDC")
         XCTAssertTrue(rows.allSatisfy { $0.time != nil })
-        XCTAssertEqual(read.coverage.note, "Swaps made outside DyorHQ between non-launch assets aren't counted.", "shown verbatim under Activity")
+        XCTAssertEqual(read.coverage.note, "Swaps made outside Alliodesk between non-launch assets aren't counted.", "the API's coverage note")
 
         let other = try decode(StellarPortfolio.self, """
             {"period": "all", "since": null, "asOf": "2026-10-15T09:41:00.000Z",

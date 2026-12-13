@@ -310,7 +310,7 @@ export async function cancelLimitOrder(user: string, offerId: string, ip: string
 export async function editLimitOrder(user: string, offerId: string, amount: bigint, price: Fraction, ip: string | null = null) {
   const offer = await ownOffer(user, offerId);
   const listed = new Set(listedSpecs());
-  if (!listed.has(offer.selling) || !listed.has(offer.buying)) throw bad("unsupported_asset", "This order trades an asset DyorHQ doesn't list. Cancel it instead.");
+  if (!listed.has(offer.selling) || !listed.has(offer.buying)) throw bad("unsupported_asset", "This order trades an asset Alliodesk doesn't list. Cancel it instead.");
   if (amount <= 0n || amount > MAX_AMOUNT) throw bad("bad_amount", "amount is out of range.");
   const acct = await classicBalances(user);
   if (offer.selling !== "native") {

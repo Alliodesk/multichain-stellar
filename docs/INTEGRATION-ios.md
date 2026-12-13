@@ -149,7 +149,7 @@ opens a bridge. Past bridges still show in Portfolio's Activity, as plain histor
 1. This repo: `backend/scripts/local-stack.sh start`. That gives Postgres on 127.0.0.1:54329, the API at
    `http://127.0.0.1:8000/lite`, and the indexer with its 60 s loop. `local-stack.sh invite <label>` writes a
    single-use invite to `.secrets/local-invites.txt`; it is never printed.
-2. The app: `xcodegen generate --spec project.local.yml`, then build the `DyorHQ` scheme of `DyorHQ.xcodeproj`
+2. The app: `xcodegen generate --spec project.local.yml`, then build the `Alliodesk` scheme of `Alliodesk.xcodeproj`
    (Debug) for an iOS Simulator. The simulator shares the Mac's loopback, so the Debug
    `LITE_API_URL` reaches the local stack.
 3. Face ID on the simulator:
@@ -163,7 +163,7 @@ opens a bridge. Past bridges still show in Portfolio's Activity, as plain histor
   - every changed Swift file, with its `STELLAR_LITE` branches removed (and their `#else` kept), is byte-identical to
     `d387a64`;
   - every `Lite/` file compiles to nothing without the flag;
-  - `nm` on a `DyorHQ.xcodeproj` Release build shows no `DyorLite`, `StellarCore` or `LiteClient` symbols, and the
+  - `nm` on an App Store Release build (then `DyorHQ.xcodeproj`) shows no `DyorLite`, `StellarCore` or `LiteClient` symbols, and the
     `.app` has no `StellarKit_StellarCore.bundle`.
 - **Internal build, new account:**
   - it starts on Monad;

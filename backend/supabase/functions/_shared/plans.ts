@@ -205,7 +205,7 @@ function feeAboveCeiling(fee: bigint, max: bigint): ApiError {
 async function starterRefusal(user: string, step: PlanStep, err: unknown): Promise<unknown> {
   if (!(err instanceof ApiError)) return err;
   const own = err.code === "sponsor_limit"
-    ? new ApiError(429, "starter_unavailable", "DyorHQ's free first swap isn't available right now. Nothing was sent.", { ...(err.detail as object), kind: "starter" })
+    ? new ApiError(429, "starter_unavailable", "Alliodesk's free first swap isn't available right now. Nothing was sent.", { ...(err.detail as object), kind: "starter" })
     : err;
   if (own.code !== "starter_unavailable" && own.code !== "starter_used") return own;
   const position = positionOf(await classicBalances(user), await baseReserve());

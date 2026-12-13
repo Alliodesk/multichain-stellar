@@ -65,26 +65,35 @@ struct StellarRestingTab: View {
     @Environment(\.stellarActions) private var actions
 
     var body: some View {
-        switch session.home {
-        case .paused(let failure):
-            ContentUnavailableView {
-                Label {
-                    Text(verbatim: LiteErrorText.describe(failure))
-                } icon: {
-                    Image(systemName: "pause.circle")
-                }
-            } actions: {
-                if failure.canRetry {
-                    PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while Alliodesk on Stellar is paused or couldn't be reached: looks again")) {
-                        Task { await actions.retry() }
-                    }
-                    .fixedSize()
-                }
+        Group {
+            switch session.home {
+            case .paused(let failure):
+                paused(failure)
+            case .loading, .ready:
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(Color.brandInkSecondary)
             }
-        case .loading, .ready:
-            ProgressView()
-                .controlSize(.large)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        // On the brand's ground, as every other screen: the tab's own hosting view is the system's white or black.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.brandCanvas.ignoresSafeArea())
+    }
+
+    private func paused(_ failure: LiteSession.Failure) -> some View {
+        ContentUnavailableView {
+            Label {
+                Text(verbatim: LiteErrorText.describe(failure)).brandUnavailableTitle()
+            } icon: {
+                Image(systemName: "pause.circle").foregroundStyle(Color.brandInkSecondary)
+            }
+        } actions: {
+            if failure.canRetry {
+                PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while Alliodesk on Stellar is paused or couldn't be reached: looks again")) {
+                    Task { await actions.retry() }
+                }
+                .fixedSize()
+            }
         }
     }
 }

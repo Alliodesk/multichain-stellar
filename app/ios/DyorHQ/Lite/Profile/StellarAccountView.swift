@@ -118,6 +118,7 @@ struct StellarAccountView: View {
                     Spacer()
                     if signingOut { ProgressView().controlSize(.small) }
                 }
+                .brandDestructive()
             }
             .disabled(signingOut)
         } footer: {

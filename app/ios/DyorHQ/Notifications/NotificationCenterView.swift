@@ -44,7 +44,16 @@ struct NotificationCenterView: View {
         NavigationStack {
             Group {
                 if hub.items.isEmpty {
-                    ContentUnavailableView("No Notifications", systemImage: "bell", description: Text(settings.notificationsEnabled ? "Trades, claims, fees, fills and price alerts show up here." : "Notifications are off. Turn them on in Profile → Notifications to be alerted; events are still recorded here."))
+                    ContentUnavailableView {
+                        Label {
+                            Text("No Notifications").brandUnavailableTitle()
+                        } icon: {
+                            Image(systemName: "bell").foregroundStyle(Color.brandInkSecondary)
+                        }
+                    } description: {
+                        Text(settings.notificationsEnabled ? "Trades, claims, fees, fills and price alerts show up here." : "Notifications are off. Turn them on in Profile → Notifications to be alerted; events are still recorded here.")
+                            .brandUnavailableNote()
+                    }
                 } else {
                     BrandList {
                         if presentKinds.count > 1 {
@@ -163,7 +172,8 @@ private struct NotificationRow: View {
         case .swap, .transaction: return .allocationSpot
         case .perp: return .allocationPerps
         case .moments: return .allocationMoments
-        case .priceAlert: return .attention
+        // A price alert the user set is news, not a warning: amber is for caution only.
+        case .priceAlert: return .brand
         case .system: return .brandInkSecondary
         }
     }

@@ -1207,7 +1207,7 @@ export function verifyFeePayer(
       return "setup";
     }
     if (intent?.kind === "swap") return "starter_swap";
-    fail("DyorHQ pays the network fee only of an account's setup and a starter swap");
+    fail("Alliodesk pays the network fee only of an account's setup and a starter swap");
   }
   if (step.feePayer === "sponsor") fail("the sponsored step's own network fee is not zero");
   return "user";

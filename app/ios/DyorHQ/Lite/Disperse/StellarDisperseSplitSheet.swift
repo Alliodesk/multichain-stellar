@@ -255,7 +255,7 @@ struct StellarDisperseResultView: View {
         switch state {
         case .paid: .positive
         case .sent, .unknown: .attention
-        case .notSent: .secondary
+        case .notSent: .brandInkSecondary
         }
     }
 

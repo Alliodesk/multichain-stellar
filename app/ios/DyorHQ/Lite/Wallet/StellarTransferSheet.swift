@@ -301,7 +301,7 @@ struct StellarTransferSheet: View {
                     }
                     .brandSectionNote()
                 } footer: {
-                    footer
+                    footer.brandSectionNote()
                 }
             }
             .navigationTitle(tr("Transfer"))

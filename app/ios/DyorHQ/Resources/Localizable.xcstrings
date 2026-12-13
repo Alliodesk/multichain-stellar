@@ -10037,6 +10037,35 @@
         }
       }
     },
+    "Check the spelling or try a new search." : {
+      "comment" : "Under No Results for “…”: what to do next",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa la ortografía o prueba otra búsqueda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez l'orthographe ou essayez une autre recherche."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "철자를 확인하거나 다른 검색어를 입력하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查拼写或换个搜索词。"
+          }
+        }
+      }
+    },
     "Check this is the address you expect before importing." : {
       "localizations" : {
         "es" : {
@@ -26449,6 +26478,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暂无价格历史"
+          }
+        }
+      }
+    },
+    "No Results for “%@”" : {
+      "comment" : "A search that found nothing, as a heading. The value is what was typed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay resultados para “%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat pour « %@ »"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”에 대한 결과 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有“%@”的结果"
           }
         }
       }

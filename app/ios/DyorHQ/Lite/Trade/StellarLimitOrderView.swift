@@ -106,11 +106,13 @@ struct StellarLimitOrderView: View {
             .pickerStyle(.segmented)
             LabeledContent {
                 TextField("0" as String, text: $amountText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .foregroundStyle(Color.brandInk)
             } label: {
                 Text(LocalizedStringResource("Amount (\(amountCode))", table: "StellarSwap", comment: "[tight] A limit order's amount field: how much of the asset (its code, never translated) the order sells or buys"))
             }
             LabeledContent {
                 TextField("0" as String, text: $priceText).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    .foregroundStyle(Color.brandInk)
             } label: {
                 Text(priceUnit)
             }
@@ -142,6 +144,7 @@ struct StellarLimitOrderView: View {
                     Spacer()
                     Button(role: .destructive) { cancel(order) } label: {
                         Text(LocalizedStringResource("Cancel", table: "StellarSwap", comment: "[tight] The button beside an open limit order that takes it off the Stellar DEX"))
+                            .brandDestructive()
                     }
                     .buttonStyle(.borderless)
                 }

@@ -147,7 +147,7 @@ struct ProfileView: View {
                 if session.isPasskeyAccount {
                     Section {
                         Button(role: .destructive) { confirmForget = true } label: {
-                            Label("Forget This Device", systemImage: "iphone.slash")
+                            Label("Forget This Device", systemImage: "iphone.slash").brandDestructive()
                         }
                         .disabled(signingOut)
                     } footer: {
@@ -158,12 +158,12 @@ struct ProfileView: View {
                 Section {
                     if !session.isPasskeyAccount {
                         Button(role: .destructive) { confirmSignOut = true } label: {
-                            Label(session.canSign ? "Sign Out" : "Stop Watching", systemImage: "rectangle.portrait.and.arrow.right")
+                            Label(session.canSign ? "Sign Out" : "Stop Watching", systemImage: "rectangle.portrait.and.arrow.right").brandDestructive()
                         }
                         .disabled(signingOut)
                     }
                     Button(role: .destructive) { showDeleteAccount = true } label: {
-                        Label("Delete Account", systemImage: "person.crop.circle.badge.xmark")
+                        Label("Delete Account", systemImage: "person.crop.circle.badge.xmark").brandDestructive()
                     }
                     .disabled(signingOut)
                 } footer: {

@@ -84,7 +84,7 @@ struct StellarTokenBadge: View {
         switch kind {
         case .launch, .new: return .brand
         case .unverified, .imitation: return .attention
-        case .testAsset: return .secondary
+        case .testAsset: return .brandInkSecondary
         }
     }
 }

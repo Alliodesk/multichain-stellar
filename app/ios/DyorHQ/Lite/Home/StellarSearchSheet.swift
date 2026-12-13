@@ -383,23 +383,26 @@ struct StellarSearchSheet: View {
                 Section {
                     ForEach(main) { row($0) }
                 } footer: {
-                    switch StellarSearchList.footer(noMatch: noMatch, lookingUp: lookingUp || StellarSearchList.isPending(text, searched: searched),
-                                                    failure: currentFailure, address: StellarSearchList.isAddress(text)) {
-                    case .none:
-                        EmptyView()
-                    case .lookingUp:
-                        Text("Looking up this token…")
-                    case .searching:
-                        Text("Searching…", tableName: "StellarToken", comment: "The Stellar token search, under an empty list while the server looks for what was typed (Alliodesk's launches by name or ticker): nothing is found yet, which isn't the same as no match")
-                    case .noMatch:
-                        Paragraph(LocalizedStringResource("No match. Paste a contract address to add a token.", table: "StellarToken", comment: "The Stellar token search, when nothing matches what was typed: any Stellar token can be found by pasting its contract address"))
-                    case .failed(let message):
-                        HStack(alignment: .firstTextBaseline) {
-                            InlineError(message: message)
-                            Spacer(minLength: 8)
-                            Button("Retry") { retries += 1 }.font(.brand(.footnote, weight: .semibold))
+                    Group {
+                        switch StellarSearchList.footer(noMatch: noMatch, lookingUp: lookingUp || StellarSearchList.isPending(text, searched: searched),
+                                                        failure: currentFailure, address: StellarSearchList.isAddress(text)) {
+                        case .none:
+                            EmptyView()
+                        case .lookingUp:
+                            Text("Looking up this token…")
+                        case .searching:
+                            Text("Searching…", tableName: "StellarToken", comment: "The Stellar token search, under an empty list while the server looks for what was typed (Alliodesk's launches by name or ticker): nothing is found yet, which isn't the same as no match")
+                        case .noMatch:
+                            Paragraph(LocalizedStringResource("No match. Paste a contract address to add a token.", table: "StellarToken", comment: "The Stellar token search, when nothing matches what was typed: any Stellar token can be found by pasting its contract address"))
+                        case .failed(let message):
+                            HStack(alignment: .firstTextBaseline) {
+                                InlineError(message: message)
+                                Spacer(minLength: 8)
+                                Button("Retry") { retries += 1 }.font(.brand(.footnote, weight: .semibold)).foregroundStyle(.tint)
+                            }
                         }
                     }
+                    .brandSectionNote()
                 }
                 if !launches.isEmpty {
                     Section {

@@ -83,7 +83,10 @@ public enum LiteErrorText {
         case "starter_unavailable":
             if detail["canPay"] == "false" { return tr("Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.") }
             return tr("Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
-        case "unsupported_asset": return tr("Alliodesk doesn't support that token on Stellar.")
+        case "unsupported_asset", "bad_asset": return tr("Alliodesk doesn't support that token on Stellar.")
+        // A launch's image or details the server didn't take as this account's own upload (Launch a Coin).
+        case "bad_media": return tr("That image couldn't be used. Choose it again.")
+        case "bad_uri": return tr("The coin's details weren't saved. Try again.")
         case "bad_symbol": return tr("Use 2 to 10 letters or digits for the symbol.")
         case "look_alike_symbol": return tr("That ticker looks like another token's. Choose another.")
         case "faucet_used": return tr("You already claimed your test XLM.")
@@ -125,6 +128,8 @@ public enum LiteErrorText {
         case "bad_invite": return LiteSession.Failure.inviteRejected.errorDescription ?? message
         case "not_invited": return tr("Enter your invite code to continue.")
         case "unauthorized", "refresh_invalid", "refresh_reused": return tr("Sign in on Stellar to continue.")
+        // A status with no API body (a gateway's 502 or 503, LiteAPI's `http_<status>`): the server isn't answering.
+        case let http where http.hasPrefix("http_"): return tr("Alliodesk on Stellar isn't answering. Try again in a minute.")
         default: return message
         }
     }

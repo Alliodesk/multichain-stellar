@@ -3755,7 +3755,7 @@ Saved figures never animate in. With Reduce Motion, no transitions are added.
 |---|---|---|
 | StellarKit (`swift test`, also Linux CI) | renames; fixtures decode (public views and old auth answers included); XLMReserve; PlanFees; PlanRunner with fakes (fee above confirmed, sponsor outside activation, sponsored inner fee cap, limits); verifier vectors; LiteSessionAPITests (WP-03b: challenge shape refusals never call `sign`; a non-SEP-53 signature is refused before verify; one shared renewal for concurrent 401s, then one retry; a viewer request falls back to `?address=`; a session request throws `notSignedIn`; refresh stores the rotated token) | `cd $S/ios/Packages/StellarKit && swift test` |
 | DyorLite (xcodebuild on the agent simulator) | LiteSessionTests, journey, titles, l10n, with a fake provider that counts prompts (decision 6: zero prompts on resume, renewal, 401 and reads; no `locked` state reachable; App Lock prompt once per run only when its closure says so; passkey setup is one ceremony; no signer held after a run or the background); LiteDerived (totals gating, maxAmount); LiteMediaPolicy; LiteSettled (once per plan, fires with no view, carries section and reference); LiteErrorText codes; StellarMarketRanking; StellarMomentState; StellarLaunchMath; StellarActivityPresenter (never "TOKEN"); StellarPercent (0.0123 → 1.23) | `xcodebuild -scheme DyorLite -destination "platform=iOS Simulator,id=$SIM" test` |
-| AlliodeskInternalTests (new hosted target, WP-20) | StellarRouting (menu order, tab mapping, `StellarDestination` round trip, refuses Monad references, `openOnStellar`); tab order; StellarFormat (fee summary strings: one step, more steps, unpriced, sponsored); StellarAccountID (checksum); StellarImages; StellarSaved (separate directory, erase on forget, epoch guard); StellarActivityRecorder (kind, route `.home`, reference, owner, dedupe); StellarKeys (WP-20: `GatedSeedKeyProvider` signs the sign-in with no gate call; `beginSigning` calls the gate only when App Lock applies and fails closed with no passcode; `revealSecret` always calls it; the passkey provider never calls it); per-area model tests | `xcodebuild -project DyorHQInternal.xcodeproj -scheme DyorHQ … test -only-testing:DyorHQInternalTests` |
+| AlliodeskInternalTests (new hosted target, WP-20) | StellarRouting (menu order, tab mapping, `StellarDestination` round trip, refuses Monad references, `openOnStellar`); tab order; StellarFormat (fee summary strings: one step, more steps, unpriced, sponsored); StellarAccountID (checksum); StellarImages; StellarSaved (separate directory, erase on forget, epoch guard); StellarActivityRecorder (kind, route `.home`, reference, owner, dedupe); StellarKeys (WP-20: `GatedSeedKeyProvider` signs the sign-in with no gate call; `beginSigning` calls the gate only when App Lock applies and fails closed with no passcode; `revealSecret` always calls it; the passkey provider never calls it); per-area model tests | `xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk … test -only-testing:AlliodeskInternalTests` |
 | DyorKit (`swift test`) | the source lints over Lite/ (§3.10) | `cd $A/ios/DyorKit && swift test`, then restore `Package.resolved` |
 | Deno unit (`backend/tests/unit/`) | §12.5 | `deno test -A --config backend/supabase/functions/deno.json backend/tests/unit/` |
 | SQL (`backend/tests/sql/*.sql`, each inside `begin … rollback`) | reserve_sponsorship (once, released retry, attempts, daily count, daily fee, IP); token_candles merge; token_price_at; ref_usd_at preference; launch_holders exclusion; `lite.auth_refresh` (unique hash, single use, family revoke, a leftover token of an ended family refused, revoked rows kept while the family could still renew; `anon` can't read it); `lite_api` executes new functions and `anon` can't; the RLS loop | `backend/scripts/schema-test.sh <port>` |
@@ -3767,16 +3767,11 @@ copy (owner decision 2026-10-14). `$SIM` is the agent simulator
 `3672E24D-0458-4181-B351-94A3D1FCDB01`. `$WP` is the package id.
 
 ```sh
-# V-APP (every netswitch package)
-cd $A/ios && python3 -I Internal/generate.py --spec project.local.yml --lite $S/ios/Packages
-for c in Debug Release; do xcodebuild -project DyorHQInternal.xcodeproj -scheme DyorHQ -configuration $c \
+# V-APP (every netswitch package; one project since docs/DESIGN-stellar-native.md §2.6, as scripts/agent/verify-app.sh runs it)
+cd $A/ios && xcodegen generate --spec project.local.yml
+for c in Debug Release; do xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk -configuration $c \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-$WP -skipPackagePluginValidation \
   CODE_SIGNING_ALLOWED=NO build; done
-xcodegen generate --spec project.local.yml
-xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -configuration Release -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath DerivedData-$WP-as CODE_SIGNING_ALLOWED=NO build
-python3 -I Internal/check-build23.py --app DerivedData-$WP-as/Build/Products/Release-iphonesimulator/DyorHQ.app
-python3 -I Internal/check-copies.py
 # V-STR
 python3 -I Internal/check-lite-strings.py --derived DerivedData-$WP --enforce
 (cd $A && python3 -I scripts/dev/check-strings.py --enforce)
@@ -3784,8 +3779,8 @@ python3 -I Internal/check-lite-strings.py --derived DerivedData-$WP --enforce
 (cd $A/ios/DyorKit && swift test); git -C $A checkout -- ios/DyorKit/Package.resolved
 # V-INT (hosted tests; sim lock)
 $S/scripts/agent/lock.sh acquire sim $WP
-xcodebuild -project $A/ios/DyorHQInternal.xcodeproj -scheme DyorHQ -configuration Debug \
-  -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $A/ios/DerivedData-$WP test -only-testing:DyorHQInternalTests
+xcodebuild -project $A/ios/Alliodesk.xcodeproj -scheme Alliodesk -configuration Debug \
+  -destination "platform=iOS Simulator,id=$SIM" -derivedDataPath $A/ios/DerivedData-$WP test -only-testing:AlliodeskInternalTests
 $S/scripts/agent/lock.sh release sim $WP
 # V-KIT
 (cd $S/ios/Packages/StellarKit && swift test)

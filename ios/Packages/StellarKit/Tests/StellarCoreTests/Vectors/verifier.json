@@ -16060,7 +16060,7 @@
    },
    "step": {
     "ok": false,
-    "reason": "DyorHQ pays the network fee only of an account's setup and a starter swap"
+    "reason": "Alliodesk pays the network fee only of an account's setup and a starter swap"
    }
   },
   "decoded": {
@@ -16953,7 +16953,7 @@
    },
    "step": {
     "ok": false,
-    "reason": "DyorHQ pays the network fee only of an account's setup and a starter swap"
+    "reason": "Alliodesk pays the network fee only of an account's setup and a starter swap"
    }
   },
   "decoded": {
@@ -20192,7 +20192,7 @@
    },
    "step": {
     "ok": false,
-    "reason": "DyorHQ pays the network fee only of an account's setup and a starter swap"
+    "reason": "Alliodesk pays the network fee only of an account's setup and a starter swap"
    }
   },
   "decoded": {

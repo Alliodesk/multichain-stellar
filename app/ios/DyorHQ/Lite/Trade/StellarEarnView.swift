@@ -78,14 +78,20 @@ struct StellarEarnView: View {
                     ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ContentUnavailableView {
-                        Label("No Markets", systemImage: "chart.bar.xaxis")
+                        Label {
+                            Text("No Markets").brandUnavailableTitle()
+                        } icon: {
+                            Image(systemName: "chart.bar.xaxis").foregroundStyle(Color.brandInkSecondary)
+                        }
                     } description: {
-                        Paragraph(LocalizedStringResource("Blend's markets couldn't be loaded. Try again.", table: "StellarEarn", comment: "Stellar Earn with no market to show: Blend's lending markets couldn't be read. A Try Again button follows. Blend is a protocol's name, never translated"))
+                        Paragraph(LocalizedStringResource("Blend's markets couldn't be loaded. Try again.", table: "StellarEarn", comment: "Stellar Earn with no market to show: Blend's lending markets couldn't be read. A Try Again button follows. Blend is a protocol's name, never translated")).brandUnavailableNote()
                     } actions: {
-                        Button("Try Again") {
+                        Button {
                             Haptics.tap()
                             guard let store else { return }
                             Task { await model.load(store: store) }
+                        } label: {
+                            Text("Try Again").font(.brandButton).foregroundStyle(Color.brandAction)
                         }
                     }
                 }
@@ -845,7 +851,7 @@ struct StellarEarnMarketView: View {
     /// markets' assets.
     private var assetsList: some View {
         let totals = StellarEarnModel.totals(positions: positions, markets: store.earnMarkets, spot: store.holdings?.spot)
-        let earnedTint: Color = (totals.earned ?? 0) < 0 ? .negative : (totals.earned ?? 0) > 0 ? .positive : .primary
+        let earnedTint: Color = (totals.earned ?? 0) < 0 ? .negative : (totals.earned ?? 0) > 0 ? .positive : Color.brandInk
         return DetailRows {
             assetRow(StellarEarnWords.totalSupplied, assetFigure(positionsRead ? PriceFormat.usdValue(totals.supplied) : nil))
             // What every position has earned so far, in dollars ("*": a position's earnings aren't known).

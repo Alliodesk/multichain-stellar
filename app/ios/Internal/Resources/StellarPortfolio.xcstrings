@@ -87,6 +87,35 @@
           }
         }
       }
+    },
+    "Swaps made outside Alliodesk between non-launch assets aren't counted." : {
+      "comment" : "Stellar Portfolio, under the activity card: swaps between two non-launch assets made in another app aren't in these figures. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cuentan los intercambios entre activos que no son de lanzamientos hechos fuera de Alliodesk."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les échanges hors Alliodesk entre actifs qui ne sont pas des lancements ne sont pas comptés."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 밖에서 한 런치 외 자산 간 스왑은 포함되지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Alliodesk 之外进行的非发行资产之间的兑换不计入。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
