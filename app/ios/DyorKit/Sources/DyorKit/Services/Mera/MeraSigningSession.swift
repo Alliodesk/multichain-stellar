@@ -23,8 +23,8 @@ extension Mera {
         public var errorDescription: String? {
             switch self {
             case .sessionEnded: return L10n.tr("Your passkey session ended before this finished. Nothing was signed; try again.")
-            case .noUtilityOutput: return L10n.tr("This passkey hasn’t unlocked DyorHQ’s trading key yet. Try again to confirm with your passkey.")
-            case .malformedOutput: return L10n.tr("The passkey returned an output DyorHQ can’t use.")
+            case .noUtilityOutput: return L10n.tr("This passkey hasn’t unlocked Alliodesk’s trading key yet. Try again to confirm with your passkey.")
+            case .malformedOutput: return L10n.tr("The passkey returned an output Alliodesk can’t use.")
             }
         }
     }

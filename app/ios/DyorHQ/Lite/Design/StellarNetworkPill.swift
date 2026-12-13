@@ -115,7 +115,7 @@ struct StellarNetworkPill: View {
     }
 
     static var unavailableMessage: LocalizedStringResource {
-        LocalizedStringResource("This version of DyorHQ runs on Testnet only. Mainnet comes in an update.", table: "Lite", comment: "Under the title that Mainnet isn't available yet. DyorHQ is the app's name, never translated")
+        LocalizedStringResource("This version of Alliodesk runs on Testnet only.", table: "Lite", comment: "Under the title that Mainnet isn't available yet. Alliodesk is the app's name, never translated")
     }
 }
 

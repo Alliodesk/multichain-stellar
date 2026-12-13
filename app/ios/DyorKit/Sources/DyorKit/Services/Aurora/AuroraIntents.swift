@@ -128,7 +128,7 @@ public enum AuroraError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .notConfigured: return L10n.tr("The bridge is temporarily unavailable. Please try again shortly.")
-        case .signInRequired: return L10n.tr("Connect your wallet to DyorHQ to use the bridge.")
+        case .signInRequired: return L10n.tr("Connect your wallet to Alliodesk to use the bridge.")
         case .api(_, let message): return message
         case .transport(let m): return m
         case .decoding(let m): return L10n.tr("Couldn't read Aurora's response: \(m)")

@@ -40,12 +40,12 @@ public extension PriceInfo {
         return L10n.string(LocalizedStringResource("vs \(pairSymbol) \(change)", bundle: L10n.kit, comment: "A coin's 24h change measured in the asset it trades against: “vs MON 1.20%”. The values are the asset's symbol and the change."))
     }
 
-    /// Where a DyorHQ coin's price comes from, in one line for its token page: "Priced from its DyorHQ curve", "…its
+    /// Where a DyorHQ coin's price comes from, in one line for its token page: "Priced from its Alliodesk curve", "…its
     /// Uniswap v4 pool", "…its Monday Trade pool" or "…its Moment pool", in the app's language. Nil for every other token.
     var sourceLine: String? {
         guard isDyorVenue else { return nil }
         switch source {
-        case DyorListing.curveLabel: return L10n.tr("Priced from its DyorHQ curve")
+        case DyorListing.curveLabel: return L10n.tr("Priced from its Alliodesk curve")
         case DyorListing.v4Label: return L10n.tr("Priced from its Uniswap v4 pool")
         case DyorListing.mondayLabel: return L10n.tr("Priced from its Monday Trade pool")
         case DyorListing.momentLabel: return L10n.tr("Priced from its Moment pool")

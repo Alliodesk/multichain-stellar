@@ -132,7 +132,7 @@ final class MeraAccountDeletionTests: XCTestCase {
     func testDoneScreenCopy() {
         typealias Done = Mera.AccountDeletion.Done
         let steps = [
-            "Open the Passwords app › Passkeys › search \"dyorhq\" › tap the DyorHQ passkey › Edit › Delete.",
+            "Open the Passwords app › Passkeys › search \"dyorhq\" › tap the passkey › Edit › Delete.",
             "If your passkey is in 1Password or another app, delete it there.",
             "If you signed in with a passkey from another phone, delete it on that phone.",
         ]
@@ -171,7 +171,7 @@ final class MeraAccountDeletionTests: XCTestCase {
         XCTAssertEqual(Set(keys), [
             "That passkey belongs to %@, not to this account (%@). Nothing was deleted.",
             "Couldn't delete your data. Nothing on this phone was changed. Try again.",
-            "Open the Passwords app › Passkeys › search \"dyorhq\" › tap the DyorHQ passkey › Edit › Delete.",
+            "Open the Passwords app › Passkeys › search \"dyorhq\" › tap the passkey › Edit › Delete.",
             "If your passkey is in 1Password or another app, delete it there.",
             "If you signed in with a passkey from another phone, delete it on that phone.",
             "Account deleted.",

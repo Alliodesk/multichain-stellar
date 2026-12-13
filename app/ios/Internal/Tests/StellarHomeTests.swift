@@ -339,7 +339,7 @@ final class StellarHomeTests: XCTestCase {
     /// (`HomeTotals`): Stellar's Spot lists the launch coins in the account beside the assets, each opening its own page,
     /// while Spot's figure stays the server's, which leaves them out.
     /// A launch coin someone sent the account whose ticker reads as a listed asset's keeps the server's warning in Spot,
-    /// naming what it reads as, as the search, Swap and Send show it; any other launch coin is "DyorHQ Launch".
+    /// naming what it reads as, as the search, Swap and Send show it; any other launch coin is "Alliodesk Launch".
     func testSpotWarnsOfALookAlikeLaunchCoin() throws {
         func coin(_ symbol: String, lookAlike: Bool?, imitates: String?) throws -> StellarHoldings.LaunchHolding {
             let flags = [lookAlike.map { #""lookAlike": \#($0)"# }, imitates.map { #""imitates": "\#($0)""# }].compactMap { $0 }

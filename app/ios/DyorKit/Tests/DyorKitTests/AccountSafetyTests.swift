@@ -16,7 +16,7 @@ final class AccountSafetyTests: XCTestCase {
         XCTAssertFalse(SupabaseError.isOutage(SupabaseError.rateLimited(retryAfter: 60)))
         XCTAssertFalse(SupabaseError.isOutage(EmailPepperError.verificationExpired))
         XCTAssertFalse(SupabaseError.isOutage(URLError(.cancelled)))
-        XCTAssertEqual(SupabaseError.http(503, "").errorDescription, "DyorHQ's server isn't answering right now (503). Try again in a minute.")
+        XCTAssertEqual(SupabaseError.http(503, "").errorDescription, "Alliodesk's server isn't answering right now (503). Try again in a minute.")
     }
 
     // MARK: Email & Password inputs (IOSK-9, GE-1)

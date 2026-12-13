@@ -26,7 +26,7 @@ import Foundation
 /// (`Multicall.readItems`: 20 coins a read, 4 reads in flight, a coin whose read fails read again on its own), decoded
 /// leniently (U+FFFD for bytes that aren't text), and a text call that fails however it is read stands in as
 /// `ChainText.unreadable`. Once its factory's record names a coin, the coin is admitted whatever its text — the
-/// unreadable text then makes its badge a warning (`TokenBadge`), never "DyorHQ Launch" — so no creator's text can hold
+/// unreadable text then makes its badge a warning (`TokenBadge`), never "Alliodesk Launch" — so no creator's text can hold
 /// a factory's list back. Only the factory's own answer can: a record that is empty or names another coin (a node
 /// behind the chain) or that couldn't be read stops that list there, to be read again at the next refresh. A count
 /// below what was read is a node behind the chain too (the app's failover RPC can land on one): that factory's coins

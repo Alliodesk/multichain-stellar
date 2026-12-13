@@ -364,23 +364,6 @@ enum MenuItem: String, CaseIterable, Identifiable {
         #endif
         }
     }
-
-    /// What the section holds, under its name in the menu, in the app's language.
-    var subtitle: String {
-        switch self {
-        case .home: return tr("Balances and markets")
-        case .spot: return tr("Swap across every Monad venue")
-        case .perps: return tr("Perpetuals on Perpl")
-        case .launch: return tr("Launch and trade new coins")
-        case .moments: return tr("Collect moments, graduate coins")
-        case .news: return tr("Crypto headlines")
-        case .portfolio: return tr("Volume, fees and P&L across DyorHQ")
-        case .help: return tr("Support and community")
-        #if STELLAR_LITE
-        case .earn, .disperse: return stellarSubtitle
-        #endif
-        }
-    }
 }
 #if STELLAR_LITE
 
@@ -404,20 +387,6 @@ extension MenuItem {
     /// Stellar's Earn, the row's name (and the tab's).
     static var earnTitle: String {
         liteTr(LocalizedStringResource("stellarTab.earn", defaultValue: "Earn", table: "Lite", comment: "[tight] The Stellar section for lending to earn interest: its side menu row and its tab"))
-    }
-
-    /// What the section holds, under its name in the menu: Stellar's sections' own lines; News's and Get Help's are the
-    /// app's.
-    var stellarSubtitle: String {
-        switch self {
-        case .home: return liteTr(LocalizedStringResource("Balances and markets", table: "StellarShell", comment: "The side menu on Stellar: what its Home holds (the account's balances and Stellar's markets), under the row's name"))
-        case .spot: return liteTr(LocalizedStringResource("Swap across Stellar's venues", table: "StellarShell", comment: "The side menu on Stellar: what its Spot row does (swaps at the best price across Stellar's exchanges), under the row's name. Stellar is a network's name, never translated"))
-        case .earn: return liteTr(LocalizedStringResource("Lend XLM and USDC on Blend", table: "Lite", comment: "The side menu on Stellar: what Earn does, under the row's name. “Blend” is a lending protocol's name"))
-        case .launch: return liteTr(LocalizedStringResource("Launch and trade coins on Stellar", table: "Lite", comment: "The side menu on Stellar: what its Launch tab does, under the row's name"))
-        case .portfolio: return liteTr(LocalizedStringResource("Volume, fees and P&L on Stellar", table: "StellarShell", comment: "The side menu on Stellar: what its Portfolio holds (the account's trading volume, fees paid and profit and loss on Stellar), under the row's name. Stellar is a network's name, never translated"))
-        case .disperse: return liteTr(LocalizedStringResource("Pay many addresses at once", table: "StellarShell", comment: "The side menu: what its Disperse row does (sends one token to many addresses in one confirmation), under the row's name"))
-        case .perps, .moments, .news, .help: return subtitle
-        }
     }
 }
 #endif

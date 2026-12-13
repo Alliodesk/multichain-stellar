@@ -6,7 +6,7 @@ import Foundation
    launchpad's `getLaunchedToken(coin)` naming it, or a cohort's `momentIdByCoin(coin)` and `getMoment(id).coin` agreeing —
    never because of anything the token says about itself: a look-alike can answer `factory()` or copy a name. Launching
    and publishing are open to anyone (5 MON), so being one says where a coin was made, not that DyorHQ vouches for it:
-   the label is "DyorHQ Launch" or "DyorHQ Moment", never "Verified" (`TokenBadge`), and a look-alike of a curated token
+   the label is "Alliodesk Launch" or "Alliodesk Moment", never "Verified" (`TokenBadge`), and a look-alike of a curated token
    or a symbol that isn't display-safe (`SymbolSafety`) keeps its warning whatever made it.
 
    `DyorCoinRegistry` holds them (read from the factories, kept in `DyorCoinStore`); `TokenBadge` and `CoinIcon` decide

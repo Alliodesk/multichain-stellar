@@ -2,7 +2,7 @@ import BigInt
 import XCTest
 @testable import DyorKit
 
-/// The badge a token shows: DyorHQ's own coins say where they were made — "DyorHQ Launch" or "DyorHQ Moment", a Chinese,
+/// The badge a token shows: DyorHQ's own coins say where they were made — "Alliodesk Launch" or "Alliodesk Moment", a Chinese,
 /// Japanese or Korean symbol included — instead of "Unverified", while a look-alike keeps its warning whatever made it,
 /// and what counts as received (a send's default, Top Tokens, the picker) is unchanged (IOST-12).
 final class TokenBadgeTests: XCTestCase {
@@ -62,10 +62,10 @@ final class TokenBadgeTests: XCTestCase {
 
     func testTitles() {
         XCTAssertNil(TokenBadge.none.title)
-        XCTAssertEqual(TokenBadge.dyorLaunch.title, "DyorHQ Launch")
-        XCTAssertEqual(TokenBadge.dyorMoment.title, "DyorHQ Moment")
+        XCTAssertEqual(TokenBadge.dyorLaunch.title, "Alliodesk Launch")
+        XCTAssertEqual(TokenBadge.dyorMoment.title, "Alliodesk Moment")
         XCTAssertEqual(TokenBadge.unverified.title, "Unverified")
-        XCTAssertEqual(TokenBadge.imitates(.usdc).title, "Not the USDC DyorHQ lists")
+        XCTAssertEqual(TokenBadge.imitates(.usdc).title, "Not the USDC Alliodesk lists")
         XCTAssertFalse(TokenBadge.dyorLaunch.isWarning || TokenBadge.dyorMoment.isWarning || TokenBadge.none.isWarning)
         XCTAssertTrue(TokenBadge.unverified.isWarning && TokenBadge.imitates(.mon).isWarning)
         for title in [TokenBadge.none, .dyorLaunch, .dyorMoment, .unverified, .imitates(.usdc)].compactMap(\.title) {

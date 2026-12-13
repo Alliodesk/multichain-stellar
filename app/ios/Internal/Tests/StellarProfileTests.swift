@@ -216,7 +216,7 @@ final class StellarProfileTests: XCTestCase {
         XCTAssertFalse(swap.paidByDyorHQ)
         XCTAssertEqual(StellarFormat.xlm(stroops: try XCTUnwrap(swap.feeStroops)), "0.0154 XLM")
         let setup = StellarActivityPresenter.present(store.activity[1])
-        XCTAssertTrue(setup.paidByDyorHQ, "the setup's fee: Fee paid by DyorHQ")
+        XCTAssertTrue(setup.paidByDyorHQ, "the setup's fee: Fee paid by Alliodesk")
         XCTAssertNil(setup.feeStroops)
         let page = try XCTUnwrap(store.activity[0].hash.flatMap { StellarExplorer.transaction($0, network: .testnet) })
         XCTAssertEqual(page.absoluteString, "https://stellar.expert/explorer/testnet/tx/\(ProfileServer.swapHash)")

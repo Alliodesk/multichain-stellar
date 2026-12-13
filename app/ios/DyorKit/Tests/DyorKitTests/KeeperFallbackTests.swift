@@ -44,7 +44,7 @@ final class KeeperFallbackTests: XCTestCase {
             XCTAssertEqual(graduate.first?.request?.data, LaunchpadABI.calldata(LaunchpadABI.Factory.graduate, [.address(token)]))
         }
         let message = LaunchpadError.graduateFallbackByKeepers.errorDescription ?? ""
-        XCTAssertTrue(message.hasPrefix("DyorHQ's keepers will finish this graduation"), message)
+        XCTAssertTrue(message.hasPrefix("Alliodesk's keepers will finish this graduation"), message)
         XCTAssertTrue(message.hasSuffix("Nothing was sent."), message)
     }
 
@@ -78,7 +78,7 @@ final class KeeperFallbackTests: XCTestCase {
             }
             XCTAssertEqual(Mera.SigningPolicy.refusal(prepared(stack.factory, gasLimit: 22_100_000), intent: .ask, account: account), .networkFee)
         }
-        XCTAssertEqual(Mera.SigningPolicy.Reason.graduateFallback.summary, "a graduation fallback, which only DyorHQ’s keepers send")
+        XCTAssertEqual(Mera.SigningPolicy.Reason.graduateFallback.summary, "a graduation fallback, which only Alliodesk’s keepers send")
         // The plain graduate is not refused (it is on no list, so it asks like any unlisted call).
         let graduate = Mera.SigningPolicy.Call(from: account, to: V2Fixture.launchpad.factory, data: LaunchpadABI.calldata(LaunchpadABI.Factory.graduate, [.address(token)]))
         XCTAssertNil(Mera.SigningPolicy.refusal(graduate, intent: .ask, account: account))

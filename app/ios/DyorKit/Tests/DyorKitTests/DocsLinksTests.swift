@@ -115,15 +115,15 @@ final class DocsLinksTests: XCTestCase {
         let learn = try XCTUnwrap(help.range(of: "group(\"Learn\")"), "Get Help has a Learn group")
         let getHelp = try XCTUnwrap(help.range(of: "group(\"Get Help\")"))
         XCTAssertLessThan(learn.lowerBound, getHelp.lowerBound, "Learn comes first")
-        // Each row whole, in order: its title and description with the page it opens, so no two rows can trade links.
+        // Each row whole, in order: its title (no description) with the page it opens, so no two rows can trade links.
         let rows = help[learn.upperBound..<getHelp.lowerBound].split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.hasPrefix("HelpRow(") }
         XCTAssertEqual(rows, [
-            #"HelpRow(symbol: "book", title: "Help Center", detail: "Guides to every part of DyorHQ") { openURL(SupportLinks.helpCenter) }"#,
-            #"HelpRow(symbol: "flag", title: "Getting Started", detail: "From sign-in to your first trade") { openURL(DocsLinks.quickstart.url) }"#,
-            #"HelpRow(symbol: "exclamationmark.triangle", title: "Risk Disclosures", detail: "Read these before you trade") { openURL(DocsLinks.riskDisclosures.url) }"#,
-            #"HelpRow(symbol: "checkmark.seal", title: "Contracts & Addresses", detail: "Verify every contract DyorHQ uses") { openURL(DocsLinks.contractsAndAddresses.url) }"#,
+            #"HelpRow(symbol: "book", title: "Help Center") { openURL(SupportLinks.helpCenter) }"#,
+            #"HelpRow(symbol: "flag", title: "Getting Started") { openURL(DocsLinks.quickstart.url) }"#,
+            #"HelpRow(symbol: "exclamationmark.triangle", title: "Risk Disclosures") { openURL(DocsLinks.riskDisclosures.url) }"#,
+            #"HelpRow(symbol: "checkmark.seal", title: "Contracts & Addresses") { openURL(DocsLinks.contractsAndAddresses.url) }"#,
         ])
         let profile = try Self.appSource("Profile/ProfileView.swift")
         XCTAssertTrue(profile.contains("Link(destination: SupportLinks.helpCenter) { SettingsRow(\"Help Center\""))
@@ -251,7 +251,7 @@ final class DocsLinksTests: XCTestCase {
         }
     }
 
-    /// Get Help's "Verify every contract DyorHQ uses" row opens Contracts & Addresses, which names the contracts people
+    /// Get Help's Contracts & Addresses row opens that page, which names the contracts people
     /// may check: the v2 launchpad's modules other than its router, the v2 Moments' seven, and the shared PoolManager,
     /// Permit2 and USDC. The router and the Moments platform and treasury wallets are kept off the page on purpose (owner
     /// decision 2026-10-01). Off by default: set DYOR_LIVE_DOCS=1. The page never gates a release:

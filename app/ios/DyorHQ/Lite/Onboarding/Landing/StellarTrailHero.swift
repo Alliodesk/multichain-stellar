@@ -1,5 +1,5 @@
 // Landing's trail hero (the approved "Trailhead" spec, "One line, four stops", and its tour): an
-// ink line through the four things DyorHQ does (Swap, Earn, Launch, Disperse) and the purple "you" traveller. Once
+// ink line through the four things Alliodesk does (Swap, Earn, Launch, Disperse) and the purple "you" traveller. Once
 // Landing is in place the traveller tours the line on its own: from the start dot it travels to each stop in turn, the
 // stop's ring lights up and the caption under the line says what that feature does, then it goes on; after Disperse it
 // starts again from the dot, for as long as Landing shows it. Where the caption has no room under the line
@@ -289,7 +289,7 @@ extension OnboardingFeature {
     var tourLine: LocalizedStringResource {
         switch self {
         case .swap:
-            LocalizedStringResource("Swap assets easily, with prices compared across Stellar venues.", table: "StellarOnboarding", comment: "Onboarding's first screen, under the picture while its moving dot rests on Swap (shown under the word Swap): what Swap does. DyorHQ compares the quotes of Stellar's trading venues (the Stellar DEX and Soroswap) for the swap; call them by the word used in 'Compares Stellar venues for your swap.' (es plataformas, fr plateformes, ko 거래소, zh-Hans 交易场所). The prices are those venues' quotes for the swap, not the price of Stellar or XLM; never promise the best price. Stellar is a network's name, never translated. Up to 2 lines")
+            LocalizedStringResource("Swap assets easily, with prices compared across Stellar venues.", table: "StellarOnboarding", comment: "Onboarding's first screen, under the picture while its moving dot rests on Swap (shown under the word Swap): what Swap does. Alliodesk compares the quotes of Stellar's trading venues (the Stellar DEX and Soroswap) for the swap; call them by the word used in 'Compares Stellar venues for your swap.' (es plataformas, fr plateformes, ko 거래소, zh-Hans 交易场所). The prices are those venues' quotes for the swap, not the price of Stellar or XLM; never promise the best price. Stellar is a network's name, never translated. Up to 2 lines")
         case .earn:
             LocalizedStringResource("Earn yield on the assets you deposit. Rates change.", table: "StellarOnboarding", comment: "Onboarding's first screen, under the picture while its moving dot rests on Earn (shown under the word Earn): what Earn does. Deposited assets are lent on Blend and earn interest (the yield), at rates that change: no promise of a return. 'Rates change' as in 'Lend on Blend to earn interest. Rates change.' Up to 2 lines")
         case .launch:

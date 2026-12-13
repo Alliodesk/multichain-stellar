@@ -335,34 +335,6 @@
         }
       }
     },
-    "A DyorHQ coin couldn't be read from the chain just now. Try again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer una moneda de DyorHQ de la cadena en este momento. Vuelve a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire un jeton DyorHQ sur la blockchain pour le moment. Réessayez."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금은 체인에서 DyorHQ 코인을 읽지 못했습니다. 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂时无法从链上读取某个 DyorHQ 币。再试一次。"
-          }
-        }
-      }
-    },
     "A Moment couldn't be read from the chain just now. Try again." : {
       "localizations" : {
         "es" : {
@@ -1102,6 +1074,204 @@
         }
       }
     },
+    "Alliodesk Launch" : {
+      "comment" : "[tight] A coin's badge: launched on the Alliodesk launchpad. Alliodesk is never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Launch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Launch"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 런칭"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 发射"
+          }
+        }
+      }
+    },
+    "Alliodesk Moment" : {
+      "comment" : "[tight] A coin's badge: the coin of an Alliodesk Moment. Alliodesk is never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Moment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Moment"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Moment"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Moment"
+          }
+        }
+      }
+    },
+    "Alliodesk couldn't check this coin's launchpad just now, so buying it isn't offered. Try again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk no pudo comprobar el launchpad de esta moneda en este momento, así que no se ofrece comprarla. Vuelve a intentarlo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk n'a pas pu vérifier le launchpad de ce jeton pour le moment : son achat n'est donc pas proposé. Réessayez dans un instant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 지금 이 코인의 런치패드를 확인하지 못해 매수를 제공하지 않습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 暂时无法检查此币的 Launchpad，因此不提供买入。稍后重试。"
+          }
+        }
+      }
+    },
+    "Alliodesk couldn't check whether this coin is still on a launchpad's bonding curve just now. If it is, it trades on its Launch page, not on Swap: check again in a moment." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk no pudo comprobar en este momento si esta moneda sigue en la curva de bonding de un launchpad. Si es así, se opera en su página de lanzamiento, no en Intercambio: vuelve a comprobarlo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk n'a pas pu vérifier pour le moment si ce jeton est encore sur la bonding curve d'un launchpad. Si c'est le cas, il s'échange sur sa page de lancement, pas sur l'écran Échange : vérifiez à nouveau dans un instant."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 지금 이 코인이 아직 런치패드의 본딩 커브에 있는지 확인하지 못했습니다. 그렇다면 이 코인은 스왑이 아닌 런칭 페이지에서 거래됩니다. 잠시 후 다시 확인하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 暂时无法检查此币是否仍在 Launchpad 的联合曲线上。如果是，它会在其发射页面上交易，而不是在兑换中：稍后再检查一次。"
+          }
+        }
+      }
+    },
+    "Alliodesk refused to sign Perpl's trading-key request because %@. Nothing was signed. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk se negó a firmar la solicitud de clave de trading de Perpl porque %@. No se firmó nada. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk a refusé de signer la demande de clé de trading de Perpl, car %@. Rien n'a été signé. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 Perpl의 거래 키 요청에 서명하기를 거부했습니다. 이유: %@. 아무것도 서명되지 않았습니다. 나중에 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 拒绝签署 Perpl 的交易密钥请求，原因是%@。未签署任何内容。稍后重试。"
+          }
+        }
+      }
+    },
+    "Alliodesk's keepers will finish this graduation: they retry it with the gas it needs and, if Monday Trade still refuses it, move it to a locked Uniswap v4 pool. Nothing was sent." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los keepers de Alliodesk completarán esta graduación: la reintentan con el gas que necesita y, si Monday Trade la sigue rechazando, la pasan a un pool bloqueado de Uniswap v4. No se envió nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les keepers d'Alliodesk finaliseront cette graduation : ils la relancent avec le gaz nécessaire et, si Monday Trade la refuse encore, transfèrent le jeton vers un pool Uniswap v4 verrouillé. Rien n'a été envoyé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk의 키퍼가 이 졸업을 마무리합니다. 필요한 가스로 다시 시도하고, Monday Trade가 계속 거부하면 잠긴 Uniswap v4 풀로 옮깁니다. 아무것도 전송되지 않았습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 的 Keeper 会完成此次毕业：它们会使用所需的 Gas 重试；如果 Monday Trade 仍然拒绝，就将其转移到锁定的 Uniswap v4 池子。未发送任何内容。"
+          }
+        }
+      }
+    },
+    "Alliodesk's server isn't answering right now (%@). Try again in a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor de Alliodesk no responde en este momento (%@). Vuelve a intentarlo en un minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur d'Alliodesk ne répond pas pour le moment (%@). Réessayez dans une minute."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금 Alliodesk 서버가 응답하지 않습니다(%@). 1분 후 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 的服务器暂时没有响应（%@）。一分钟后重试。"
+          }
+        }
+      }
+    },
     "Allow the Universal Router to spend %@" : {
       "localizations" : {
         "es" : {
@@ -1126,6 +1296,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许 Universal Router 花费 %@"
+          }
+        }
+      }
+    },
+    "An Alliodesk coin couldn't be read from the chain just now. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer una moneda de Alliodesk de la cadena en este momento. Vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire un jeton Alliodesk sur la blockchain pour le moment. Réessayez."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 체인에서 Alliodesk 코인을 읽지 못했습니다. 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂时无法从链上读取某个 Alliodesk 币。再试一次。"
           }
         }
       }
@@ -2428,30 +2626,30 @@
         }
       }
     },
-    "Connect your wallet to DyorHQ to use the bridge." : {
+    "Connect your wallet to Alliodesk to use the bridge." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conecta tu billetera a DyorHQ para usar el puente."
+            "value" : "Conecta tu billetera a Alliodesk para usar el puente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connectez votre portefeuille à DyorHQ pour utiliser le bridge."
+            "value" : "Connectez votre portefeuille à Alliodesk pour utiliser le bridge."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "브리지를 사용하려면 DyorHQ에 지갑을 연결하십시오."
+            "value" : "브리지를 사용하려면 Alliodesk에 지갑을 연결하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将你的钱包连接到 DyorHQ 以使用跨链桥。"
+            "value" : "将你的钱包连接到 Alliodesk 以使用跨链桥。"
           }
         }
       }
@@ -2593,204 +2791,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "分配池子手续费"
-          }
-        }
-      }
-    },
-    "DyorHQ Launch" : {
-      "comment" : "[tight] A coin's badge: launched on the DyorHQ launchpad. DyorHQ is never translated.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Launch"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Launch"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 런칭"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 发射"
-          }
-        }
-      }
-    },
-    "DyorHQ Moment" : {
-      "comment" : "[tight] A coin's badge: the coin of a DyorHQ Moment. DyorHQ is never translated.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Moment"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Moment"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Moment"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Moment"
-          }
-        }
-      }
-    },
-    "DyorHQ couldn't check this coin's launchpad just now, so buying it isn't offered. Try again in a moment." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ no pudo comprobar el launchpad de esta moneda en este momento, así que no se ofrece comprarla. Vuelve a intentarlo en un momento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ n'a pas pu vérifier le launchpad de ce jeton pour le moment : son achat n'est donc pas proposé. Réessayez dans un instant."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 지금 이 코인의 런치패드를 확인하지 못해 매수를 제공하지 않습니다. 잠시 후 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 暂时无法检查此币的 Launchpad，因此不提供买入。稍后重试。"
-          }
-        }
-      }
-    },
-    "DyorHQ couldn't check whether this coin is still on a launchpad's bonding curve just now. If it is, it trades on its Launch page, not on Swap: check again in a moment." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ no pudo comprobar en este momento si esta moneda sigue en la curva de bonding de un launchpad. Si es así, se opera en su página de lanzamiento, no en Intercambio: vuelve a comprobarlo en un momento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ n'a pas pu vérifier pour le moment si ce jeton est encore sur la bonding curve d'un launchpad. Si c'est le cas, il s'échange sur sa page de lancement, pas sur l'écran Échange : vérifiez à nouveau dans un instant."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 지금 이 코인이 아직 런치패드의 본딩 커브에 있는지 확인하지 못했습니다. 그렇다면 이 코인은 스왑이 아닌 런칭 페이지에서 거래됩니다. 잠시 후 다시 확인하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 暂时无法检查此币是否仍在 Launchpad 的联合曲线上。如果是，它会在其发射页面上交易，而不是在兑换中：稍后再检查一次。"
-          }
-        }
-      }
-    },
-    "DyorHQ refused to sign Perpl's trading-key request because %@. Nothing was signed. Try again later." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ se negó a firmar la solicitud de clave de trading de Perpl porque %@. No se firmó nada. Vuelve a intentarlo más tarde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ a refusé de signer la demande de clé de trading de Perpl, car %@. Rien n'a été signé. Réessayez plus tard."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 Perpl의 거래 키 요청에 서명하기를 거부했습니다. 이유: %@. 아무것도 서명되지 않았습니다. 나중에 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 拒绝签署 Perpl 的交易密钥请求，原因是%@。未签署任何内容。稍后重试。"
-          }
-        }
-      }
-    },
-    "DyorHQ's keepers will finish this graduation: they retry it with the gas it needs and, if Monday Trade still refuses it, move it to a locked Uniswap v4 pool. Nothing was sent." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los keepers de DyorHQ completarán esta graduación: la reintentan con el gas que necesita y, si Monday Trade la sigue rechazando, la pasan a un pool bloqueado de Uniswap v4. No se envió nada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les keepers de DyorHQ finaliseront cette graduation : ils la relancent avec le gaz nécessaire et, si Monday Trade la refuse encore, transfèrent le jeton vers un pool Uniswap v4 verrouillé. Rien n'a été envoyé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ의 키퍼가 이 졸업을 마무리합니다. 필요한 가스로 다시 시도하고, Monday Trade가 계속 거부하면 잠긴 Uniswap v4 풀로 옮깁니다. 아무것도 전송되지 않았습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 的 Keeper 会完成此次毕业：它们会使用所需的 Gas 重试；如果 Monday Trade 仍然拒绝，就将其转移到锁定的 Uniswap v4 池子。未发送任何内容。"
-          }
-        }
-      }
-    },
-    "DyorHQ's server isn't answering right now (%@). Try again in a minute." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El servidor de DyorHQ no responde en este momento (%@). Vuelve a intentarlo en un minuto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le serveur de DyorHQ ne répond pas pour le moment (%@). Réessayez dans une minute."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금 DyorHQ 서버가 응답하지 않습니다(%@). 1분 후 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 的服务器暂时没有响应（%@）。一分钟后重试。"
           }
         }
       }
@@ -4691,31 +4691,31 @@
         }
       }
     },
-    "Not the %@ DyorHQ lists" : {
-      "comment" : "[tight] A warning badge on a look-alike: the value is the symbol of the token DyorHQ lists (USDC).",
+    "Not the %@ Alliodesk lists" : {
+      "comment" : "[tight] A warning badge on a look-alike: the value is the symbol of the token Alliodesk lists (USDC).",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No es el %@ de DyorHQ"
+            "value" : "No es el %@ de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas le %@ de DyorHQ"
+            "value" : "Pas le %@ d'Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 등록 %@ 아님"
+            "value" : "Alliodesk 등록 %@ 아님"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "非 DyorHQ 收录的 %@"
+            "value" : "非 Alliodesk 收录的 %@"
           }
         }
       }
@@ -5062,31 +5062,31 @@
         }
       }
     },
-    "Open the Passwords app › Passkeys › search \"dyorhq\" › tap the DyorHQ passkey › Edit › Delete." : {
-      "comment" : "A step to delete a passkey by hand. Passwords, Passkeys, Edit and Delete are iOS's own names: use iOS's words for them in this language; “dyorhq” is typed as it is.",
+    "Open the Passwords app › Passkeys › search \"dyorhq\" › tap the passkey › Edit › Delete." : {
+      "comment" : "A step to delete a passkey by hand. Passwords, Passkeys, Edit and Delete are iOS's own names: use iOS's words for them in this language; “dyorhq” is typed as it is: passkeys are listed under the app's old domain.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre la app Contraseñas › Llaves de acceso › busca “dyorhq” › toca la llave de acceso de DyorHQ › Editar › Eliminar."
+            "value" : "Abre la app Contraseñas › Llaves de acceso › busca “dyorhq” › toca la llave de acceso › Editar › Eliminar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrez l'app Mots de passe › Clés d'accès › recherchez « dyorhq » › touchez la clé d'accès DyorHQ › Modifier › Supprimer."
+            "value" : "Ouvrez l'app Mots de passe › Clés d'accès › recherchez « dyorhq » › touchez la clé d'accès › Modifier › Supprimer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘암호’ 앱 열기 › 패스키 › “dyorhq” 검색 › DyorHQ 패스키 탭 › 편집 › 삭제."
+            "value" : "‘암호’ 앱 열기 › 패스키 › “dyorhq” 검색 › 패스키 탭 › 편집 › 삭제."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开“密码”App › 通行密钥 › 搜索“dyorhq” › 轻点 DyorHQ 通行密钥 › 编辑 › 删除。"
+            "value" : "打开“密码”App › 通行密钥 › 搜索“dyorhq” › 轻点该通行密钥 › 编辑 › 删除。"
           }
         }
       }
@@ -5492,58 +5492,58 @@
         }
       }
     },
-    "Past cohort · trading closed. %@ is a retired Moment coin, so DyorHQ never trades it." : {
+    "Past cohort · trading closed. %@ is a retired Moment coin, so Alliodesk never trades it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cohorte anterior · trading cerrado. %@ es una moneda de Moment retirada, así que DyorHQ nunca la opera."
+            "value" : "Cohorte anterior · trading cerrado. %@ es una moneda de Moment retirada, así que Alliodesk nunca la opera."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cohorte précédente · trading fermé. %@ est un jeton de Moment retiré : DyorHQ ne l'échange donc jamais."
+            "value" : "Cohorte précédente · trading fermé. %@ est un jeton de Moment retiré : Alliodesk ne l'échange donc jamais."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이전 기수 · 거래 종료. %@: 운영 종료된 Moment 코인이므로 DyorHQ는 절대 거래하지 않습니다."
+            "value" : "이전 기수 · 거래 종료. %@: 운영 종료된 Moment 코인이므로 Alliodesk는 절대 거래하지 않습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "往期批次 · 交易已关闭。%@ 是已退役的 Moment 币，因此 DyorHQ 绝不会交易它。"
+            "value" : "往期批次 · 交易已关闭。%@ 是已退役的 Moment 币，因此 Alliodesk 绝不会交易它。"
           }
         }
       }
     },
-    "Past cohort · trading closed. %@ is a retired Moment pool, so DyorHQ never trades it." : {
+    "Past cohort · trading closed. %@ is a retired Moment pool, so Alliodesk never trades it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cohorte anterior · trading cerrado. %@ es un pool de Moment retirado, así que DyorHQ nunca lo opera."
+            "value" : "Cohorte anterior · trading cerrado. %@ es un pool de Moment retirado, así que Alliodesk nunca lo opera."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cohorte précédente · trading fermé. %@ est un pool de Moment retiré : DyorHQ n'y échange donc jamais."
+            "value" : "Cohorte précédente · trading fermé. %@ est un pool de Moment retiré : Alliodesk n'y échange donc jamais."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이전 기수 · 거래 종료. %@: 운영 종료된 Moment 풀이므로 DyorHQ는 절대 거래하지 않습니다."
+            "value" : "이전 기수 · 거래 종료. %@: 운영 종료된 Moment 풀이므로 Alliodesk는 절대 거래하지 않습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "往期批次 · 交易已关闭。%@ 是已退役的 Moment 池子，因此 DyorHQ 绝不会交易它。"
+            "value" : "往期批次 · 交易已关闭。%@ 是已退役的 Moment 池子，因此 Alliodesk 绝不会交易它。"
           }
         }
       }
@@ -6611,30 +6611,30 @@
         }
       }
     },
-    "Priced from its DyorHQ curve" : {
+    "Priced from its Alliodesk curve" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Precio según su curva de DyorHQ"
+            "value" : "Precio según su curva de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prix issu de sa courbe DyorHQ"
+            "value" : "Prix issu de sa courbe Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 커브 기준 가격"
+            "value" : "Alliodesk 커브 기준 가격"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按其 DyorHQ 曲线定价"
+            "value" : "按其 Alliodesk 曲线定价"
           }
         }
       }
@@ -7377,30 +7377,30 @@
         }
       }
     },
-    "Sign in to DyorHQ to continue." : {
+    "Sign in to Alliodesk to continue." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Inicia sesión en DyorHQ para continuar."
+            "value" : "Inicia sesión en Alliodesk para continuar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connectez-vous à DyorHQ pour continuer."
+            "value" : "Connectez-vous à Alliodesk pour continuer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "계속하려면 DyorHQ에 로그인하십시오."
+            "value" : "계속하려면 Alliodesk에 로그인하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录 DyorHQ 以继续。"
+            "value" : "登录 Alliodesk 以继续。"
           }
         }
       }
@@ -9388,30 +9388,30 @@
         }
       }
     },
-    "The launchpad's contracts aren't the ones this version of DyorHQ was built for, so launching is off. Update the app." : {
+    "The launchpad's contracts aren't the ones this version of Alliodesk was built for, so launching is off. Update the app." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los contratos del launchpad no son los que espera esta versión de DyorHQ, así que no se puede lanzar. Actualiza la app."
+            "value" : "Los contratos del launchpad no son los que espera esta versión de Alliodesk, así que no se puede lanzar. Actualiza la app."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les contrats du launchpad ne sont pas ceux pour lesquels cette version de DyorHQ a été conçue : le lancement est donc désactivé. Mettez à jour l'app."
+            "value" : "Les contrats du launchpad ne sont pas ceux pour lesquels cette version d'Alliodesk a été conçue : le lancement est donc désactivé. Mettez à jour l'app."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "런치패드 컨트랙트가 이 버전의 DyorHQ가 지원하는 컨트랙트가 아니어서 런칭이 꺼져 있습니다. 앱을 업데이트하십시오."
+            "value" : "런치패드 컨트랙트가 이 버전의 Alliodesk가 지원하는 컨트랙트가 아니어서 런칭이 꺼져 있습니다. 앱을 업데이트하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Launchpad 的合约与此版本 DyorHQ 适配的合约不同，因此发射已关闭。更新应用。"
+            "value" : "Launchpad 的合约与此版本 Alliodesk 适配的合约不同，因此发射已关闭。更新应用。"
           }
         }
       }
@@ -9678,30 +9678,30 @@
         }
       }
     },
-    "The passkey returned an output DyorHQ can’t use." : {
+    "The passkey returned an output Alliodesk can’t use." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La llave de acceso devolvió un resultado que DyorHQ no puede usar."
+            "value" : "La llave de acceso devolvió un resultado que Alliodesk no puede usar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La clé d'accès a renvoyé un résultat que DyorHQ ne peut pas utiliser."
+            "value" : "La clé d'accès a renvoyé un résultat qu'Alliodesk ne peut pas utiliser."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "패스키가 DyorHQ에서 사용할 수 없는 결과를 반환했습니다."
+            "value" : "패스키가 Alliodesk에서 사용할 수 없는 결과를 반환했습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通行密钥返回了 DyorHQ 无法使用的输出。"
+            "value" : "通行密钥返回了 Alliodesk 无法使用的输出。"
           }
         }
       }
@@ -11377,30 +11377,30 @@
         }
       }
     },
-    "This name looks like %@, a token DyorHQ already lists. Choose another name." : {
+    "This name looks like %@, a token Alliodesk already lists. Choose another name." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este nombre se parece a %@, un token que DyorHQ ya incluye en su lista. Elige otro nombre."
+            "value" : "Este nombre se parece a %@, un token que Alliodesk ya incluye en su lista. Elige otro nombre."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce nom ressemble à %@, un jeton déjà répertorié par DyorHQ. Choisissez un autre nom."
+            "value" : "Ce nom ressemble à %@, un jeton déjà répertorié par Alliodesk. Choisissez un autre nom."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 이름은 DyorHQ에 이미 등록된 토큰(%@)과 비슷합니다. 다른 이름을 선택하십시오."
+            "value" : "이 이름은 Alliodesk에 이미 등록된 토큰(%@)과 비슷합니다. 다른 이름을 선택하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此名称看起来像 %@（DyorHQ 已收录的代币）。换一个名称。"
+            "value" : "此名称看起来像 %@（Alliodesk 已收录的代币）。换一个名称。"
           }
         }
       }
@@ -11517,30 +11517,30 @@
         }
       }
     },
-    "This passkey hasn’t unlocked DyorHQ’s trading key yet. Try again to confirm with your passkey." : {
+    "This passkey hasn’t unlocked Alliodesk’s trading key yet. Try again to confirm with your passkey." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta llave de acceso aún no ha desbloqueado la clave de trading de DyorHQ. Vuelve a intentarlo para confirmar con tu llave de acceso."
+            "value" : "Esta llave de acceso aún no ha desbloqueado la clave de trading de Alliodesk. Vuelve a intentarlo para confirmar con tu llave de acceso."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette clé d'accès n'a pas encore déverrouillé la clé de trading de DyorHQ. Réessayez pour confirmer avec votre clé d'accès."
+            "value" : "Cette clé d'accès n'a pas encore déverrouillé la clé de trading d'Alliodesk. Réessayez pour confirmer avec votre clé d'accès."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 패스키로 아직 DyorHQ의 거래 키가 잠금 해제되지 않았습니다. 다시 시도하여 패스키로 확인하십시오."
+            "value" : "이 패스키로 아직 Alliodesk의 거래 키가 잠금 해제되지 않았습니다. 다시 시도하여 패스키로 확인하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此通行密钥尚未解锁 DyorHQ 的交易密钥。再试一次，用你的通行密钥确认。"
+            "value" : "此通行密钥尚未解锁 Alliodesk 的交易密钥。再试一次，用你的通行密钥确认。"
           }
         }
       }
@@ -11657,30 +11657,30 @@
         }
       }
     },
-    "This symbol looks like %@, a token DyorHQ already lists. Choose another symbol." : {
+    "This symbol looks like %@, a token Alliodesk already lists. Choose another symbol." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este símbolo se parece a %@, un token que DyorHQ ya incluye en su lista. Elige otro símbolo."
+            "value" : "Este símbolo se parece a %@, un token que Alliodesk ya incluye en su lista. Elige otro símbolo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce symbole ressemble à %@, un jeton déjà répertorié par DyorHQ. Choisissez un autre symbole."
+            "value" : "Ce symbole ressemble à %@, un jeton déjà répertorié par Alliodesk. Choisissez un autre symbole."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 심볼은 DyorHQ에 이미 등록된 토큰(%@)과 비슷합니다. 다른 심볼을 선택하십시오."
+            "value" : "이 심볼은 Alliodesk에 이미 등록된 토큰(%@)과 비슷합니다. 다른 심볼을 선택하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此符号看起来像 %@（DyorHQ 已收录的代币）。换一个符号。"
+            "value" : "此符号看起来像 %@（Alliodesk 已收录的代币）。换一个符号。"
           }
         }
       }
@@ -12444,30 +12444,30 @@
         }
       }
     },
-    "You're watching this wallet: DyorHQ can't change its positions." : {
+    "You're watching this wallet: Alliodesk can't change its positions." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Estás observando esta billetera: DyorHQ no puede cambiar sus posiciones."
+            "value" : "Estás observando esta billetera: Alliodesk no puede cambiar sus posiciones."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous surveillez ce portefeuille : DyorHQ ne peut pas modifier ses positions."
+            "value" : "Vous surveillez ce portefeuille : Alliodesk ne peut pas modifier ses positions."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 지갑을 지켜보는 중입니다. DyorHQ는 이 지갑의 포지션을 변경할 수 없습니다."
+            "value" : "이 지갑을 지켜보는 중입니다. Alliodesk는 이 지갑의 포지션을 변경할 수 없습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你正在观察此钱包：DyorHQ 无法更改其仓位。"
+            "value" : "你正在观察此钱包：Alliodesk 无法更改其仓位。"
           }
         }
       }
@@ -12853,31 +12853,31 @@
         }
       }
     },
-    "a contract call DyorHQ doesn’t sign on its own" : {
+    "a contract call Alliodesk doesn’t sign on its own" : {
       "comment" : "Why a passkey prompt or a refusal appears, completing “Face ID required: <this>.” and “Blocked for your safety: <this>. This transaction wasn’t signed.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "una llamada a un contrato que DyorHQ no firma por sí solo"
+            "value" : "una llamada a un contrato que Alliodesk no firma por sí solo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "un appel de contrat que DyorHQ ne signe pas de lui-même"
+            "value" : "un appel de contrat qu'Alliodesk ne signe pas de lui-même"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 자체적으로 서명하지 않는 컨트랙트 호출"
+            "value" : "Alliodesk가 자체적으로 서명하지 않는 컨트랙트 호출"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 不会自动签名的合约调用"
+            "value" : "Alliodesk 不会自动签名的合约调用"
           }
         }
       }
@@ -12911,60 +12911,60 @@
         }
       }
     },
-    "a graduation fallback, which only DyorHQ’s keepers send" : {
+    "a graduation fallback, which only Alliodesk’s keepers send" : {
       "comment" : "Why a passkey prompt or a refusal appears, completing “Face ID required: <this>.” and “Blocked for your safety: <this>. This transaction wasn’t signed.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "una alternativa de graduación, que solo envían los keepers de DyorHQ"
+            "value" : "una alternativa de graduación, que solo envían los keepers de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "une solution de repli de graduation, que seuls les keepers de DyorHQ envoient"
+            "value" : "une solution de repli de graduation, que seuls les keepers d'Alliodesk envoient"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 키퍼만 보내는 졸업 대체 트랜잭션"
+            "value" : "Alliodesk 키퍼만 보내는 졸업 대체 트랜잭션"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅由 DyorHQ 的 Keeper 发送的毕业备用方案"
+            "value" : "仅由 Alliodesk 的 Keeper 发送的毕业备用方案"
           }
         }
       }
     },
-    "a launchpad curve DyorHQ can’t verify" : {
+    "a launchpad curve Alliodesk can’t verify" : {
       "comment" : "Why a passkey prompt or a refusal appears, completing “Face ID required: <this>.” and “Blocked for your safety: <this>. This transaction wasn’t signed.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "una curva de launchpad que DyorHQ no puede verificar"
+            "value" : "una curva de launchpad que Alliodesk no puede verificar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "une courbe de launchpad que DyorHQ ne peut pas vérifier"
+            "value" : "une courbe de launchpad qu'Alliodesk ne peut pas vérifier"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 확인할 수 없는 런치패드 커브"
+            "value" : "Alliodesk가 확인할 수 없는 런치패드 커브"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 无法验证的 Launchpad 曲线"
+            "value" : "Alliodesk 无法验证的 Launchpad 曲线"
           }
         }
       }
@@ -13057,7 +13057,7 @@
       }
     },
     "a signed-in wallet session is required" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13173,7 +13173,7 @@
       }
     },
     "account deletion failed — contact support" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13202,7 +13202,7 @@
       }
     },
     "account deletion is unavailable right now — try again in a minute" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13840,7 +13840,7 @@
       }
     },
     "it adds a builder fee you never agreed to" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13869,7 +13869,7 @@
       }
     },
     "it asks for permissions the app did not request" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13898,7 +13898,7 @@
       }
     },
     "it changes the key's terms (%@)" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.” The value is a term of the request, in English.",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.” The value is a term of the request, in English.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13927,7 +13927,7 @@
       }
     },
     "it is expired or this device's clock is off" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13956,7 +13956,7 @@
       }
     },
     "it is for a different network" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -13985,7 +13985,7 @@
       }
     },
     "it is malformed (%@)" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.” The value names the part of the request, in English.",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.” The value names the part of the request, in English.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14014,7 +14014,7 @@
       }
     },
     "it is not an API-key registration" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14043,7 +14043,7 @@
       }
     },
     "it names a different wallet" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14072,7 +14072,7 @@
       }
     },
     "it registers a key this device did not create" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14101,7 +14101,7 @@
       }
     },
     "its fields are not an API-key registration's" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14130,7 +14130,7 @@
       }
     },
     "its hash does not match its contents" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14159,7 +14159,7 @@
       }
     },
     "its signing domain is not Perpl's (%@)" : {
-      "comment" : "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.” The value is a field of the request, in English.",
+      "comment" : "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.” The value is a field of the request, in English.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14275,7 +14275,7 @@
       }
     },
     "launchpad" : {
-      "comment" : "In a swap's route, the fee of a DyorHQ launchpad pool: “v4 · USDC → MON → TOKEN · 0.05% + launchpad”.",
+      "comment" : "In a swap's route, the fee of an Alliodesk launchpad pool: “v4 · USDC → MON → TOKEN · 0.05% + launchpad”.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14456,7 +14456,7 @@
       }
     },
     "missing access token" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14485,7 +14485,7 @@
       }
     },
     "moments 1.5%" : {
-      "comment" : "In a swap's route, the fee of a DyorHQ Moment's pool: “v4 · USDC → COIN · moments 1.5%”.",
+      "comment" : "In a swap's route, the fee of an Alliodesk Moment's pool: “v4 · USDC → COIN · moments 1.5%”.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14804,7 +14804,7 @@
       }
     },
     "server not configured" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14862,7 +14862,7 @@
       }
     },
     "sign in again to delete your account" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -15210,7 +15210,7 @@
       }
     },
     "too many attempts — try again in a few minutes" : {
-      "comment" : "DyorHQ's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
+      "comment" : "Alliodesk's server's reason, inside parentheses in a sentence about deleting the account (“… didn't work (<this>).”): lowercase, no full stop",
       "localizations" : {
         "es" : {
           "stringUnit" : {

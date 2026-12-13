@@ -4,7 +4,7 @@ import StellarCore
 import XCTest
 
 /// A plan's fees as the phone works them out (DESIGN-stellar-parity §4.4; DESIGN-stellar-native §2.4): built steps from
-/// their own transaction, unbuilt ones from their ceiling, nothing the verifier's fee caps refuse, and "Paid by DyorHQ"
+/// their own transaction, unbuilt ones from their ceiling, nothing the verifier's fee caps refuse, and "Paid by Alliodesk"
 /// read from the transaction (a fee of 0, or the sponsor's own setup), never from the server's word.
 final class PlanFeesTests: XCTestCase {
     private let user = try! StellarSigner(seed: [UInt8](repeating: 7, count: 32)).address

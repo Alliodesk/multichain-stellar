@@ -1,9 +1,12 @@
 import DyorKit
+#if STELLAR_LITE
+import DyorLite
+#endif
 import SwiftUI
 
 /// The app's section menu, opened from the three-line button on Home. A full-screen page in the style of the
 /// reference trading apps: a close control and the wordmark on top, the signed-in profile (tap to open it), then
-/// one row per section of DyorHQ — Home, Spot, Perps, Launch, Moments, News, Portfolio, Get Help.
+/// one row per section of Alliodesk — Home, Spot, Perps, Launch, Moments, News, Portfolio, Get Help.
 struct SideMenuView: View {
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
@@ -50,7 +53,11 @@ struct SideMenuView: View {
     private var header: some View {
         ZStack {
             Text(verbatim: SupportLinks.name)
+                #if STELLAR_LITE
+                .font(.brandHeadline)
+                #else
                 .font(.system(.title2, design: .serif).weight(.semibold))
+                #endif
                 .foregroundStyle(.white)
             HStack {
                 Button { Haptics.tap(); dismiss() } label: {
@@ -106,7 +113,7 @@ struct SideMenuView: View {
     }
 
     private var footer: some View {
-        Paragraph("DyorHQ \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Monad mainnet")
+        Paragraph("Alliodesk \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Monad mainnet")
             .font(.caption)
             .foregroundStyle(.tertiary)
             .padding(.top, 8)
@@ -118,9 +125,9 @@ struct SideMenuView: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         Group {
             if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("DyorHQ \(version) · Stellar testnet", table: "Lite", comment: "The side menu's footer on Stellar's test network. %@ is the app's version (1.1)"))
+                Paragraph(LocalizedStringResource("Alliodesk \(version) · Stellar testnet", table: "Lite", comment: "The side menu's footer on Stellar's test network. %@ is the app's version (1.1)"))
             } else {
-                Paragraph(verbatim: "DyorHQ \(version) · \(StellarChain.name)")
+                Paragraph(verbatim: "Alliodesk \(version) · \(StellarChain.name)")
             }
         }
         .font(.caption)
@@ -224,7 +231,7 @@ struct SideMenuView: View {
     }
 }
 
-/// One menu row: a tinted symbol tile, the section name and what it holds, a chevron. The current section is marked.
+/// One menu row: a tinted symbol tile, the section name, a chevron. The current section is marked.
 private struct MenuRow: View {
     let item: MenuItem
     let isCurrent: Bool
@@ -238,14 +245,7 @@ private struct MenuRow: View {
                     .foregroundStyle(Color.brand)
                     .frame(width: 36, height: 36)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                    #if STELLAR_LITE
-                    Text(item.stellarSubtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    #else
-                    Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    #endif
-                }
+                Text(item.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
                 Spacer()
                 if isCurrent {
                     Text("Now", comment: "What is current: the side menu's badge on the section on screen now, and in the TP/SL sheet the label of the trigger set now [tight]")

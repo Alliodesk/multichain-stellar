@@ -78,7 +78,7 @@ struct StellarWatchView: View {
                 .padding(.top, Space.base)
                 .transition(.onboardingRise(StellarFormLayout.cardRise, reduceMotion: reduceMotion))
         }
-        Paragraph(LocalizedStringResource("You'll see its balances and activity. Nothing can be sent from it here.", table: "StellarOnboarding", comment: "Watch an address: always under the field, what watching an account shows, and that it can't send"))
+        Paragraph(LocalizedStringResource("View only: nothing can be sent from it here.", table: "StellarOnboarding", comment: "Watch an address: always under the field: watching an account only shows it (View only, as the preview card's chip says), and nothing can be sent from it"))
             .font(.body)
             .foregroundStyle(OnboardingColor.textSecondary)
             .padding(.top, Space.base)

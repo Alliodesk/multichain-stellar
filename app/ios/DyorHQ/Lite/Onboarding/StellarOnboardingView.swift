@@ -171,7 +171,7 @@ struct StellarOnboardingView: View {
                     .tint(OnboardingColor.textSecondary)
                     .padding(.top, Space.group)
                     .transition(.opacity)
-                    .accessibilityLabel(Text("Loading DyorHQ", tableName: "StellarOnboarding", comment: "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. DyorHQ is never translated"))
+                    .accessibilityLabel(Text("Loading Alliodesk", tableName: "StellarOnboarding", comment: "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. Alliodesk is never translated"))
             }
             Spacer(minLength: 0)
         }

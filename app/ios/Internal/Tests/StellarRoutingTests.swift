@@ -74,16 +74,16 @@ final class StellarRoutingTests: XCTestCase {
         for item in MenuItem.allCases { XCTAssertEqual(item.stellarTab, tabs[item] ?? nil, "\(item)") }
     }
 
-    func testTheRowsLines() {
-        XCTAssertEqual(MenuItem.home.stellarSubtitle, "Balances and markets")
-        XCTAssertEqual(MenuItem.spot.stellarSubtitle, "Swap across Stellar's venues")
-        XCTAssertEqual(MenuItem.earn.stellarSubtitle, "Lend XLM and USDC on Blend")
-        XCTAssertEqual(MenuItem.launch.stellarSubtitle, "Launch and trade coins on Stellar")
-        XCTAssertEqual(MenuItem.disperse.stellarSubtitle, "Pay many addresses at once")
-        XCTAssertEqual(MenuItem.portfolio.stellarSubtitle, "Volume, fees and P&L on Stellar")
-        XCTAssertEqual(MenuItem.help.stellarSubtitle, MenuItem.help.subtitle, "Get Help is the app's")
-        XCTAssertEqual(MenuItem.news.stellarSubtitle, MenuItem.news.subtitle, "News is the app's")
+    /// A menu row is its section's name alone: no line under it says what the section holds.
+    func testTheRowsAreTheirNamesAlone() throws {
         XCTAssertEqual(MenuItem.disperse.title, StellarDisperseText.title)
+        var ios = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { ios.deleteLastPathComponent() } // StellarRoutingTests.swift → Tests → Internal → ios
+        let menu = try String(contentsOf: ios.appendingPathComponent("DyorHQ/Menu/SideMenuView.swift"), encoding: .utf8)
+        let router = try String(contentsOf: ios.appendingPathComponent("DyorHQ/App/Router.swift"), encoding: .utf8)
+        XCTAssertFalse(menu.contains("subtitle"), "the menu's rows have no subtitle")
+        XCTAssertFalse(router.contains("var subtitle"), "MenuItem has no subtitle")
+        XCTAssertFalse(router.contains("var stellarSubtitle"))
     }
 
     // MARK: - References

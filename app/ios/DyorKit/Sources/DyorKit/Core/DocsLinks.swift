@@ -37,7 +37,7 @@ public enum DocsLinks: String, CaseIterable, Sendable {
     /// The page's topic, for a link's accessibility label ("Learn more about …"), in the app's language.
     public var topic: String {
         switch self {
-        case .home: return "DyorHQ" // not localized: the app's name
+        case .home: return "Alliodesk" // not localized: the app's name
         case .quickstart: return L10n.string(LocalizedStringResource("getting started", bundle: L10n.kit, comment: "The topic of a docs page, completing the accessibility label “Learn more about <topic>”."))
         case .selfCustodyAndSecurity: return L10n.string(LocalizedStringResource("self-custody and security", bundle: L10n.kit, comment: "The topic of a docs page, completing the accessibility label “Learn more about <topic>”."))
         case .slippageAndPriceImpact: return L10n.string(LocalizedStringResource("slippage and price impact", bundle: L10n.kit, comment: "The topic of a docs page, completing the accessibility label “Learn more about <topic>”."))

@@ -53,7 +53,7 @@ struct StellarSignedInCard: View {
             case .emailCode:
                 LocalizedStringResource("Signed in with email", table: "StellarOnboarding", comment: "Onboarding, Setting up: the title of the small card that confirms the sign-in went through with a 6-digit code emailed to the person (Continue with email, no password), and VoiceOver's announcement of it")
             case .emailPassword:
-                LocalizedStringResource("Signed in with email and password", table: "StellarOnboarding", comment: "Onboarding, Setting up: the title of the small card that confirms the sign-in went through with an email and a password (an account made in an earlier version of DyorHQ), and VoiceOver's announcement of it")
+                LocalizedStringResource("Signed in with email and password", table: "StellarOnboarding", comment: "Onboarding, Setting up: the title of the small card that confirms the sign-in went through with an email and a password (an account made in an earlier version of Alliodesk), and VoiceOver's announcement of it")
             }
         }
 
@@ -67,7 +67,7 @@ struct StellarSignedInCard: View {
             case .phrase, .secretKey:
                 LocalizedStringResource("Your key stays on this iPhone, in the Keychain.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under 'Signed in with your recovery phrase' or 'Signed in with your secret key' on the small sign-in card, and in VoiceOver's announcement of it: the imported key is kept only in this iPhone's Keychain (Apple's secure storage)")
             case .emailPassword:
-                LocalizedStringResource("DyorHQ never holds your keys.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under 'Signed in with email and password' on the small sign-in card, and in VoiceOver's announcement of it: the email-and-password account's custody fact, DyorHQ never has the user's keys. DyorHQ is never translated")
+                LocalizedStringResource("Alliodesk never holds your keys.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under 'Signed in with email and password' on the small sign-in card, and in VoiceOver's announcement of it: the email-and-password account's custody fact, Alliodesk never has the user's keys. Alliodesk is never translated")
             }
         }
 

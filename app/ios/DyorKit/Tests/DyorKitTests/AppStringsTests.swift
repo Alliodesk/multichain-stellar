@@ -231,11 +231,11 @@ final class AppStringsTests: XCTestCase {
             XCTAssertFalse(text.contains(#"Text("\(Text("#), "\(path): a key made only of other text")
         }
         let help = try Self.source("Support/GetHelpView.swift")
-        XCTAssertTrue(help.contains(#".accessibilityLabel(title + Text(verbatim: ". ") + detail)"#))
+        XCTAssertTrue(help.contains(#".accessibilityLabel(detail.map { title + Text(verbatim: ". ") + $0 } ?? title)"#))
         XCTAssertTrue(help.contains(#"HelpRow(symbol: "at", title: Text(verbatim: "X"), detail: Text(verbatim: SupportLinks.xHandle))"#), "a name")
-        XCTAssertTrue(help.contains(#"title: Text(verbatim: "dyorhq.fun")"#), "an address")
-        XCTAssertTrue(help.contains(#"detail: Text(verbatim: "dyorhq.fun/terms")"#))
-        XCTAssertTrue(help.contains(#"detail: Text(verbatim: "dyorhq.fun/privacy")"#))
+        XCTAssertTrue(help.contains(#"title: Text(verbatim: "alliodesk.com")"#), "an address")
+        XCTAssertTrue(help.contains(#"detail: Text(verbatim: "alliodesk.com/terms")"#))
+        XCTAssertTrue(help.contains(#"detail: Text(verbatim: "alliodesk.com/privacy")"#))
         XCTAssertTrue(try Self.source("Menu/SideMenuView.swift").contains("Text(verbatim: SupportLinks.name)"), "the app's name")
         XCTAssertTrue(try Self.source("Onboarding/OnboardingView.swift").contains(#".accessibilityLabel(Text(verbatim: "\(SupportLinks.name). \(SupportLinks.tagline)."))"#))
     }
@@ -243,7 +243,7 @@ final class AppStringsTests: XCTestCase {
     // MARK: Labels
 
     /// A label that used to be written in English per case, or derived from a raw value, is a `tr()` per case (the app's
-    /// name, DyorHQ, excepted), and a picker shows a case's title, never its raw value.
+    /// name, Alliodesk, excepted), and a picker shows a case's title, never its raw value.
     func testLabelsAreLocalizedPerCase() throws {
         let labels: [(file: String, after: String?, declaration: String, cases: Int)] = [
             ("Design/Theme.swift", "enum AppearanceMode", "var label: String", 3),
@@ -251,7 +251,6 @@ final class AppStringsTests: XCTestCase {
             ("App/Router.swift", "enum VolumePeriod", "var label: String", 4),
             ("App/Router.swift", "enum VolumePeriod", "var shortLabel: String", 4),
             ("App/Router.swift", "enum MenuItem", "var title: String", 8),
-            ("App/Router.swift", "enum MenuItem", "var subtitle: String", 8),
             ("Notifications/NotificationHub.swift", "enum Kind", "var title: String", 5),
             ("Onboarding/OnboardingView.swift", "struct StrengthMeter", "private var label: String", 4),
         ]
@@ -265,7 +264,7 @@ final class AppStringsTests: XCTestCase {
             }
         }
         XCTAssertTrue(try Self.body(of: "var title: String", after: "enum Kind", in: "Notifications/NotificationHub.swift")
-            .contains(#"case .system: return "DyorHQ""#), "the app's name is never translated")
+            .contains(#"case .system: return "Alliodesk""#), "the app's name is never translated")
         for (path, text) in try Self.sources() {
             XCTAssertFalse(text.contains(".capitalized"), "\(path): a label derived from a raw value")
             XCTAssertNil(text.range(of: #"Text\(\$0\.rawValue\)"#, options: .regularExpression), "\(path): a raw value shown as text")
@@ -524,8 +523,8 @@ final class AppStringsTests: XCTestCase {
 
         // A mail to support: its subject and the device details are for the support team; the body is the user's.
         let help = try Self.source("Support/GetHelpView.swift")
-        XCTAssertTrue(help.contains(#"mail(subject: "DyorHQ support")"#))
-        XCTAssertTrue(help.contains(#"mail(subject: "DyorHQ bug report", body: tr("What happened:\n\nWhat I expected:\n\nSteps to reproduce:\n"))"#))
+        XCTAssertTrue(help.contains(#"mail(subject: "Alliodesk support")"#))
+        XCTAssertTrue(help.contains(#"mail(subject: "Alliodesk bug report", body: tr("What happened:\n\nWhat I expected:\n\nSteps to reproduce:\n"))"#))
     }
 
     // MARK: Update screen and the Google button

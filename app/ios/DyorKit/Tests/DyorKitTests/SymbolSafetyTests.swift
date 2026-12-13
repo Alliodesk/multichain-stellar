@@ -52,7 +52,7 @@ final class SymbolSafetyTests: XCTestCase {
         XCTAssertNil(SymbolSafety.createRefusal(name: "", symbol: ""), "an empty field is the form's own check")
         XCTAssertTrue(SymbolSafety.CreateRefusal.symbolNotDisplaySafe.isAboutSymbol)
         XCTAssertFalse(SymbolSafety.CreateRefusal.nameImitates(.mon).isAboutSymbol)
-        XCTAssertEqual(SymbolSafety.CreateRefusal.symbolImitates(.usdc).message, "This symbol looks like USDC, a token DyorHQ already lists. Choose another symbol.")
+        XCTAssertEqual(SymbolSafety.CreateRefusal.symbolImitates(.usdc).message, "This symbol looks like USDC, a token Alliodesk already lists. Choose another symbol.")
         // A name with hidden characters, or Latin letters mixed with Cyrillic or Greek look-alikes.
         XCTAssertEqual(SymbolSafety.createRefusal(name: "Do\u{200B}ge", symbol: "DOGE"), .nameHasHiddenCharacters)
         XCTAssertEqual(SymbolSafety.createRefusal(name: "D\u{043E}ge", symbol: "DOGE"), .nameMixesAlphabets, "a Cyrillic о")

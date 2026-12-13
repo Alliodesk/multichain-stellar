@@ -59,11 +59,11 @@ struct StellarBlockedView: View {
     private var reason: LocalizedStringResource {
         switch blocked {
         case .signInAgain:
-            LocalizedStringResource("Sign out, then sign in again with your email and password to use this account.", table: "StellarOnboarding", comment: "An account made with email and password in an earlier version; signing out and in again creates its key on this iPhone. DyorHQ is never translated")
+            LocalizedStringResource("Sign out, then sign in again with your email and password to use this account.", table: "StellarOnboarding", comment: "An account made with email and password in an earlier version; signing out and in again creates its key on this iPhone. Alliodesk is never translated")
         case .importAgain:
             LocalizedStringResource("Sign out, then import your recovery phrase or secret key again to use this wallet.", table: "StellarOnboarding", comment: "A wallet imported in an earlier version; covers a recovery phrase and a secret key")
         case .notConfigured:
-            LocalizedStringResource("This build of DyorHQ can't set up accounts.", table: "StellarOnboarding", comment: "A developer build without DyorHQ's account service. DyorHQ is never translated")
+            LocalizedStringResource("This build of Alliodesk can't set up accounts.", table: "StellarOnboarding", comment: "A developer build without Alliodesk's account service. Alliodesk is never translated")
         }
     }
 

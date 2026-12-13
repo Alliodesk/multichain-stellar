@@ -394,12 +394,12 @@ public final class LaunchV2Store {
 
     nonisolated static var notPinned: LiteAPIError {
         .server(status: 409, code: "launchpad_v2_unpinned",
-                message: words("This version of DyorHQ can't sign on Stellar's new launchpad yet. Update DyorHQ to continue."))
+                message: words("This version of Alliodesk can't sign on Stellar's new launchpad yet. Update Alliodesk to continue."))
     }
 
     nonisolated static var termsRefused: LiteAPIError {
         .server(status: 409, code: "launch_terms_unpinned",
-                message: words("The launchpad's terms aren't the ones this version of DyorHQ signs. Update DyorHQ to launch."))
+                message: words("The launchpad's terms aren't the ones this version of Alliodesk signs. Update Alliodesk to launch."))
     }
 
     nonisolated static var formChanged: LiteAPIError {

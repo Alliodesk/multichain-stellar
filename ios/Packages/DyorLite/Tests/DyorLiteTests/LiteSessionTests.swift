@@ -1056,7 +1056,7 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertEqual(tally.prompts, 1)
         XCTAssertEqual(backend.plans, [], "already set up: nothing is sent")
         XCTAssertFalse(s.holdsSigner)
-        XCTAssertEqual(tally("reason:\(tr("Sign in to DyorHQ on Stellar"))"), 1, "the prompt says it only signs in")
+        XCTAssertEqual(tally("reason:\(tr("Sign in to Alliodesk on Stellar"))"), 1, "the prompt says it only signs in")
         XCTAssertEqual(tally("reason:\(tr("Set up your Stellar account"))"), 0)
     }
 
@@ -1080,7 +1080,7 @@ final class LiteSessionTests: XCTestCase {
         XCTAssertFalse(server.paths.contains { $0.hasPrefix("POST /v1/account/") }, "nothing claimed or activated before the tap")
         XCTAssertEqual(backend.plans, [])
         XCTAssertEqual(tally.prompts, 1)
-        XCTAssertEqual(tally("reason:\(tr("Sign in to DyorHQ on Stellar"))"), 1, "the prompt said it only signs in")
+        XCTAssertEqual(tally("reason:\(tr("Sign in to Alliodesk on Stellar"))"), 1, "the prompt said it only signs in")
         XCTAssertFalse(s.holdsSigner, "nothing is held while it waits")
 
         // The tap: the sign-in's session serves it, and Enable USDC asks for the passkey itself.

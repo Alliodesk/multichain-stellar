@@ -256,7 +256,7 @@ final class StellarOnboardingEmailCodeTests: XCTestCase {
     /// bundle has it.
     func testTheEmailDoorsWordsAreInEveryLanguage() throws {
         let keys = ["Continue with email", "A 6-digit code goes to your email. No password.",
-                    "Made an account with an email and a password before? It won't open here: use Email and password in More options.",
+                    "For an email-and-password account, use Email and password in More options.",
                     "Send code", "Sending…", "Enter your email first.", "Check the email address and try again.",
                     "Email sign-in isn't available right now. Try again later, or choose another way.",
                     "Couldn't sign in with email. Try again, or choose another way.",
@@ -265,7 +265,7 @@ final class StellarOnboardingEmailCodeTests: XCTestCase {
                     "This email has an account with a password.", "Use Email and password",
                     // The passkey door's choice and hint.
                     "Continue with a passkey", "Create a new account", "Use a passkey from another device",
-                    "Uses your DyorHQ passkey on this iPhone, or makes a new one."]
+                    "Uses your Alliodesk passkey on this iPhone, or makes a new one."]
         let data = try XCTUnwrap(try Self.source("Internal/Resources/StellarOnboarding.xcstrings").data(using: .utf8))
         let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])

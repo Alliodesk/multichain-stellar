@@ -20,7 +20,7 @@ final class TokenPagePriceTests: XCTestCase {
     /// One line for where a DyorHQ coin's price comes from, from its venue's label; none for a token priced from the
     /// deepest pool found, whatever that pool's label.
     func testPriceSourceLine() {
-        let lines: [(String, String)] = [(DyorListing.curveLabel, "Priced from its DyorHQ curve"), (DyorListing.v4Label, "Priced from its Uniswap v4 pool"),
+        let lines: [(String, String)] = [(DyorListing.curveLabel, "Priced from its Alliodesk curve"), (DyorListing.v4Label, "Priced from its Uniswap v4 pool"),
                                          (DyorListing.mondayLabel, "Priced from its Monday Trade pool"), (DyorListing.momentLabel, "Priced from its Moment pool")]
         for (label, line) in lines {
             XCTAssertEqual(PriceInfo(usd: 1, change24h: 0, source: label, pairChange: 0, pairSymbol: "MON").sourceLine, line, label)

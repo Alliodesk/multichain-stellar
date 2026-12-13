@@ -668,7 +668,7 @@ final class LaunchV2StoreTests: XCTestCase {
                 let unit = try XCTUnwrap(localizations[language]?["stringUnit"] as? [String: Any], "\(language): \(key)")
                 let value = try XCTUnwrap(unit["value"] as? String)
                 XCTAssertEqual(values(value), values(key), "\(language): \(key)")
-                for name in ["DyorHQ", "Stellar"] where key.contains(name) { XCTAssertTrue(value.contains(name), "\(language): \(key)") }
+                for name in ["Alliodesk", "DyorHQ", "Stellar"] where key.contains(name) { XCTAssertTrue(value.contains(name), "\(language): \(key)") }
             }
         }
     }

@@ -184,10 +184,10 @@ struct StellarActivityRow: View {
         }
     }
 
-    /// "Fee 0.0154 XLM", or "Fee paid by DyorHQ"; nil when the fee isn't known.
+    /// "Fee 0.0154 XLM", or "Fee paid by Alliodesk"; nil when the fee isn't known.
     static func fee(_ presentation: StellarActivityPresentation) -> Text? {
         if presentation.paidByDyorHQ {
-            return Text("Fee paid by DyorHQ", tableName: "StellarCommon", comment: "A row of Stellar activity: DyorHQ paid this transaction's network fee (a new account's setup, or a first swap into XLM). DyorHQ is never translated")
+            return Text("Fee paid by Alliodesk", tableName: "StellarCommon", comment: "A row of Stellar activity: Alliodesk paid this transaction's network fee (a new account's setup, or a first swap into XLM). Alliodesk is never translated")
         }
         guard let stroops = presentation.feeStroops else { return nil }
         return Text("Fee \(StellarFormat.xlm(stroops: stroops))", tableName: "StellarCommon", comment: "A row of Stellar activity: the network fee the account paid for this transaction. The value is an amount in XLM (0.0154 XLM)")

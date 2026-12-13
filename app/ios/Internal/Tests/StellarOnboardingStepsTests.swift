@@ -382,8 +382,8 @@ final class StellarOnboardingStepsTests: XCTestCase {
         let track = model.trackModel(for: .ready, testnet: true)
         XCTAssertEqual(track.skipped, [2], "none was received or claimed: the waypoint is ringed")
         XCTAssertEqual(track.filled, [1])
-        let lines = Routing.infoLines(testnet: true, backIn: .apple, skipped: model.testXLMSkipped)
-        XCTAssertEqual(lines, [.testnet, .backIn(.apple)], "Ready's skipped line follows Later only")
+        let lines = Routing.infoLines(backIn: .apple, skipped: model.testXLMSkipped)
+        XCTAssertEqual(lines, [.backIn(.apple)], "Ready's skipped line follows Later only")
 
         // Claimed before: Continue records the first task as done.
         let claimed = firstTask(for: try owner(2))
@@ -568,14 +568,15 @@ final class StellarOnboardingStepsTests: XCTestCase {
         XCTAssertFalse(file.contains("payer"), "nothing on Ready depends on who pays fees")
     }
 
-    func testReadySaysWhatIsTrueInOrderAndNothingElse() {
-        XCTAssertEqual(Routing.infoLines(testnet: true, backIn: .passkey, skipped: true),
-                       [.testnet, .backIn(.passkey), .skipped])
-        XCTAssertEqual(Routing.infoLines(testnet: true, backIn: .apple, skipped: false),
-                       [.testnet, .backIn(.apple)], "the skipped line only after Later")
-        XCTAssertEqual(Routing.infoLines(testnet: false, backIn: nil, skipped: false), [],
-                       "off testnet, with an import whose kind isn't known: no line")
-        XCTAssertEqual(Routing.infoLines(testnet: true, backIn: nil, skipped: true), [.testnet, .skipped])
+    /// Ready says how to get back in and that test XLM was put off; testnet is said on Landing and Home, not again here.
+    func testReadySaysWhatIsTrueInOrderAndNothingElse() throws {
+        XCTAssertEqual(Routing.infoLines(backIn: .passkey, skipped: true), [.backIn(.passkey), .skipped])
+        XCTAssertEqual(Routing.infoLines(backIn: .apple, skipped: false), [.backIn(.apple)], "the skipped line only after Later")
+        XCTAssertEqual(Routing.infoLines(backIn: nil, skipped: false), [], "an import whose kind isn't known: no line")
+        XCTAssertEqual(Routing.infoLines(backIn: nil, skipped: true), [.skipped])
+        let file = code(try Self.source(Self.readyStep))
+        XCTAssertFalse(file.contains("OnboardingTestnetBadge"), "no testnet line on Ready")
+        XCTAssertFalse(file.contains("have no value"))
     }
 
     /// The dock's Continue goes through `goOn`, which tells test XLM that wasn't available apart from Later, and the
@@ -606,7 +607,7 @@ final class StellarOnboardingStepsTests: XCTestCase {
         model.skipFirstTask()
         XCTAssertEqual(model.screen(for: a), .ready)
         XCTAssertTrue(model.testXLMSkipped)
-        XCTAssertEqual(Routing.infoLines(testnet: true, backIn: nil, skipped: model.testXLMSkipped).last, .skipped)
+        XCTAssertEqual(Routing.infoLines(backIn: nil, skipped: model.testXLMSkipped).last, .skipped)
         let track = model.trackModel(for: .ready, testnet: true)
         XCTAssertFalse(track.filled.contains(2), "a skipped waypoint never fills")
         XCTAssertTrue(track.skipped.contains(2))

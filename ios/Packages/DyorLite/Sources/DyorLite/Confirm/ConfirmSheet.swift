@@ -83,7 +83,7 @@ struct ConfirmSheet: View {
         let summary = StellarFeeSummary(action.fees)
         switch summary.value {
         case .paidByDyorHQ where action.sponsorVerified:
-            LabeledContent(tr("Network fee"), value: tr("Paid by DyorHQ"))
+            LabeledContent(tr("Network fee"), value: tr("Paid by Alliodesk"))
         case .upTo(let stroops):
             LabeledContent(tr("Max network fee"), value: tr("Up to \(Self.xlm(stroops))"))
         case let .upToAndMore(stroops, steps):
@@ -196,7 +196,7 @@ struct IntentLines: View {
     private var unbound: [String] {
         (intent.receive ?? [:]).sorted(by: { $0.key < $1.key }).compactMap { asset, units in
             guard (Int64(units) ?? 0) <= 0 else { return nil }
-            return tr("No minimum to receive in \(store.asset(asset)?.code ?? symbol(asset)): DyorHQ won't sign this.")
+            return tr("No minimum to receive in \(store.asset(asset)?.code ?? symbol(asset)): Alliodesk won't sign this.")
         }
     }
 

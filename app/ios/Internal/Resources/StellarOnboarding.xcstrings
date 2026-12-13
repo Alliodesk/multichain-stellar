@@ -120,7 +120,7 @@
       }
     },
     "A 6-digit code goes to your email. No password." : {
-      "comment" : "Onboarding, Continue with email: under the title. The address typed gets a 6-digit code (from DyorHQ's sign-in service) that signs up or signs in; there is no password to make or remember",
+      "comment" : "Onboarding, Continue with email: under the title. The address typed gets a 6-digit code (from Alliodesk's sign-in service) that signs up or signs in; there is no password to make or remember",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -322,6 +322,93 @@
         }
       }
     },
+    "Alliodesk is paused for maintenance. Nothing was spent. Try again later." : {
+      "comment" : "Onboarding, Setting up: an error when Alliodesk's service is paused for maintenance; nothing was charged, and Try again works once it is back. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk está en pausa por mantenimiento. No se gastó nada. Vuelve a intentarlo más tarde."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk est en pause pour maintenance. Rien n’a été dépensé. Réessayez plus tard."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 점검을 위해 일시 중지되었어요. 아무 비용도 들지 않았어요. 나중에 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 因维护暂停服务。未花费任何资金。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Alliodesk never holds your keys." : {
+      "comment" : "Onboarding, Setting up: under 'Signed in with email and password' on the small sign-in card, and in VoiceOver's announcement of it: the email-and-password account's custody fact, Alliodesk never has the user's keys. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk nunca guarda tus claves."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk ne détient jamais vos clés."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk는 내 키를 절대 보관하지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 从不持有你的密钥。"
+          }
+        }
+      }
+    },
+    "Alliodesk pays it." : {
+      "comment" : "Onboarding, Setting up: under 'Checking the network fee', shown from the start: Alliodesk pays the network fee of the account's setup. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk la paga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk les paie."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 부담해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由 Alliodesk 支付。"
+          }
+        }
+      }
+    },
     "Bring a Stellar wallet you already have." : {
       "comment" : "Onboarding: under Recovery phrase or secret key in More options, and under the title of Import a wallet. Stellar is a network's name, never translated",
       "localizations" : {
@@ -439,7 +526,7 @@
       }
     },
     "Checking the network fee" : {
-      "comment" : "Onboarding, Setting up, the checklist's third row: the phone checks that the setup's network fee is DyorHQ's to pay, not the user's",
+      "comment" : "Onboarding, Setting up, the checklist's third row: the phone checks that the setup's network fee is Alliodesk's to pay, not the user's",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -526,7 +613,7 @@
       }
     },
     "Compares Stellar venues for your swap." : {
-      "comment" : "Onboarding's last step, under Swap in the list of what to try first: DyorHQ compares the places on Stellar that can make the swap. Stellar is a network's name, never translated",
+      "comment" : "Onboarding's last step, under Swap in the list of what to try first: Alliodesk compares the places on Stellar that can make the swap. Stellar is a network's name, never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -700,7 +787,7 @@
       }
     },
     "Continue with a passkey" : {
-      "comment" : "Onboarding's first screen: the main sign-in button, which signs in with a DyorHQ passkey already on this iPhone or, with none, makes a new passkey account (Face ID or Touch ID, no recovery phrase to write down); also the title of the choice shown after its passkey sheet was closed. The label wraps onto more lines, never cut. DyorHQ, Face ID and Touch ID are never translated",
+      "comment" : "Onboarding's first screen: the main sign-in button, which signs in with an Alliodesk passkey already on this iPhone or, with none, makes a new passkey account (Face ID or Touch ID, no recovery phrase to write down); also the title of the choice shown after its passkey sheet was closed. The label wraps onto more lines, never cut. Alliodesk, Face ID and Touch ID are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -782,6 +869,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法完成设置。未花费任何资金。“重试”会从中断的地方继续。"
+          }
+        }
+      }
+    },
+    "Couldn't reach Alliodesk to check your password. Try again in a few minutes, and don't reset it: a reset makes a new, empty wallet." : {
+      "comment" : "Onboarding, Sign in with email: an error when the app's service didn't answer the password check (an outage, never a wrong password). The password may be right, so it must not be reset: a reset makes a new wallet with nothing in it. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo contactar con Alliodesk para comprobar tu contraseña. Inténtalo en unos minutos y no la restablezcas: un restablecimiento crea una billetera nueva y vacía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre Alliodesk pour vérifier votre mot de passe. Réessayez dans quelques minutes et ne le réinitialisez pas : une réinitialisation crée un nouveau portefeuille vide."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비밀번호를 확인하려고 Alliodesk에 연결하지 못했어요. 몇 분 후 다시 시도하고 비밀번호를 재설정하지 마세요. 재설정하면 비어 있는 새 지갑이 만들어져요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 Alliodesk 验证你的密码。请几分钟后再试，不要重置密码：重置会创建一个新的空钱包。"
           }
         }
       }
@@ -932,7 +1048,7 @@
       }
     },
     "Create a new account" : {
-      "comment" : "Onboarding's first screen, the choice after the passkey sheet was closed: makes a new DyorHQ account with a new passkey. DyorHQ is never translated",
+      "comment" : "Onboarding's first screen, the choice after the passkey sheet was closed: makes a new Alliodesk account with a new passkey. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1076,93 +1192,6 @@
         }
       }
     },
-    "DyorHQ is paused for maintenance. Nothing was spent. Try again later." : {
-      "comment" : "Onboarding, Setting up: an error when DyorHQ's service is paused for maintenance; nothing was charged, and Try again works once it is back. DyorHQ is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ está en pausa por mantenimiento. No se gastó nada. Vuelve a intentarlo más tarde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ est en pause pour maintenance. Rien n’a été dépensé. Réessayez plus tard."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 점검을 위해 일시 중지되었어요. 아무 비용도 들지 않았어요. 나중에 다시 시도하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 因维护暂停服务。未花费任何资金。请稍后重试。"
-          }
-        }
-      }
-    },
-    "DyorHQ never holds your keys." : {
-      "comment" : "Onboarding, Setting up: under 'Signed in with email and password' on the small sign-in card, and in VoiceOver's announcement of it: the email-and-password account's custody fact, DyorHQ never has the user's keys. DyorHQ is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ nunca guarda tus claves."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ne détient jamais vos clés."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ는 내 키를 절대 보관하지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 从不持有你的密钥。"
-          }
-        }
-      }
-    },
-    "DyorHQ pays it." : {
-      "comment" : "Onboarding, Setting up: under 'Checking the network fee', shown from the start: DyorHQ pays the network fee of the account's setup. DyorHQ is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ la paga."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ les paie."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 부담해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由 DyorHQ 支付。"
-          }
-        }
-      }
-    },
     "Earn yield on the assets you deposit. Rates change." : {
       "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Earn (shown under the word Earn): what Earn does. Deposited assets are lent on Blend and earn interest (the yield), at rates that change: no promise of a return. 'Rates change' as in 'Lend on Blend to earn interest. Rates change.' Up to 2 lines",
       "localizations" : {
@@ -1193,7 +1222,7 @@
       }
     },
     "Email and password" : {
-      "comment" : "Onboarding, More options: a row of the sheet that signs in to an account made with an email and a password in an earlier version of DyorHQ",
+      "comment" : "Onboarding, More options: a row of the sheet that signs in to an account made with an email and a password in an earlier version of Alliodesk",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1250,31 +1279,31 @@
         }
       }
     },
-    "Enter DyorHQ" : {
-      "comment" : "Onboarding's last button when nothing is chosen: enters the app on Home. DyorHQ is never translated",
+    "Enter Alliodesk" : {
+      "comment" : "Onboarding's last button when nothing is chosen: enters the app on Home. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entrar en DyorHQ"
+            "value" : "Entrar en Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entrer dans DyorHQ"
+            "value" : "Entrer dans Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 시작하기"
+            "value" : "Alliodesk 시작하기"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "进入 DyorHQ"
+            "value" : "进入 Alliodesk"
           }
         }
       }
@@ -1453,31 +1482,60 @@
         }
       }
     },
-    "For accounts made with an email in an earlier version of DyorHQ." : {
-      "comment" : "Onboarding, Sign in with email: under the title, who the screen is for. DyorHQ is never translated",
+    "For accounts made with an email in DyorHQ, as Alliodesk was called before." : {
+      "comment" : "Onboarding, Sign in with email: under the title, who the screen is for: accounts made with an email and a password when the app was called DyorHQ, its former name. Alliodesk and DyorHQ are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para cuentas creadas con un correo en una versión anterior de DyorHQ."
+            "value" : "Para cuentas creadas con un correo en DyorHQ, el nombre anterior de Alliodesk."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour les comptes créés avec un e-mail dans une version précédente de DyorHQ."
+            "value" : "Pour les comptes créés avec un e-mail dans DyorHQ, l’ancien nom d’Alliodesk."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이전 버전의 DyorHQ에서 이메일로 만든 계정용이에요."
+            "value" : "Alliodesk의 이전 이름인 DyorHQ에서 이메일로 만든 계정용이에요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "适用于在早期版本的 DyorHQ 中用邮箱创建的账户。"
+            "value" : "适用于在 DyorHQ（Alliodesk 的旧名）中用邮箱创建的账户。"
+          }
+        }
+      }
+    },
+    "For an email-and-password account, use Email and password in More options." : {
+      "comment" : "Onboarding, Continue with email: under the email field, for someone whose account was made with an email and a password in an earlier version: that account opens from the first screen's More options, row Email and password (its title as that row shows it), not on this screen. Quote the screen names as the language quotes interface names",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para una cuenta con correo y contraseña, usa Correo y contraseña en Más opciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour un compte avec e-mail et mot de passe, utilisez « E-mail et mot de passe » dans « Plus d’options »."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이메일·비밀번호 계정은 ‘더 많은 옵션’에서 ‘이메일 및 비밀번호’를 사용하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "邮箱和密码账户请在“更多选项”中使用“邮箱和密码”。"
           }
         }
       }
@@ -1540,31 +1598,31 @@
         }
       }
     },
-    "Get test XLM to try Swap, Earn, Launch and Disperse. You can get it once, now or later from Home." : {
-      "comment" : "Onboarding's first task, under its title: what the free test XLM is for, and that each address can get it once, now or later from Home. XLM is never translated; Swap, Earn, Launch and Disperse are the app's features, named as its tabs name them",
+    "Get free test XLM to try the app, once per address." : {
+      "comment" : "Onboarding's first task, under its title: the free test XLM is for trying the app, and each address can get it once. XLM is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obtén XLM de prueba para probar Intercambio, Rendimientos, Lanzamientos y Dispersar. Puedes obtenerlo una vez, ahora o más tarde desde Inicio."
+            "value" : "Obtén XLM de prueba gratis para probar la app, una vez por dirección."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obtenez des XLM de test pour essayer Échange, Rendement, Lancement et Disperser. Vous ne pouvez en obtenir qu’une fois, maintenant ou plus tard depuis l’Accueil."
+            "value" : "Obtenez des XLM de test gratuits pour essayer l’app, une fois par adresse."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트 XLM을 받아 스왑, 예치, 런칭, 일괄 전송을 사용해 보세요. 지금 또는 나중에 홈에서 한 번만 받을 수 있어요."
+            "value" : "주소당 한 번, 앱을 써 볼 무료 테스트 XLM을 받으세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "领取测试 XLM，试用“兑换”、“理财”、“发射”和“批量发送”。仅限领取一次，可现在领取，也可稍后在首页领取。"
+            "value" : "领取免费测试 XLM 试用 App，每个地址限一次。"
           }
         }
       }
@@ -1628,7 +1686,7 @@
       }
     },
     "I already have a passkey" : {
-      "comment" : "Onboarding, More options: a row of the sheet that signs in with a DyorHQ passkey the user made before. Use the system's word for passkey, naming no provider",
+      "comment" : "Onboarding, More options: a row of the sheet that signs in with an Alliodesk passkey the user made before. Use the system's word for passkey, naming no provider",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1888,60 +1946,31 @@
         }
       }
     },
-    "Loading DyorHQ" : {
-      "comment" : "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. DyorHQ is never translated",
+    "Loading Alliodesk" : {
+      "comment" : "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cargando DyorHQ"
+            "value" : "Cargando Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chargement de DyorHQ"
+            "value" : "Chargement d'Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 불러오는 중"
+            "value" : "Alliodesk 불러오는 중"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在加载 DyorHQ"
-          }
-        }
-      }
-    },
-    "Made an account with an email and a password before? It won't open here: use Email and password in More options." : {
-      "comment" : "Onboarding, Continue with email: under the email field, for someone whose account was made with an email and a password in an earlier version: that account opens from the first screen's More options, row Email and password (its title as that row shows it). That account doesn't open on this screen; going on here makes a different account. Quote the screen names as the language quotes interface names",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Creaste antes una cuenta con correo y contraseña? No se abre aquí: usa Correo y contraseña en Más opciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez déjà créé un compte avec un e-mail et un mot de passe ? Il ne s’ouvre pas ici : utilisez « E-mail et mot de passe » dans « Plus d’options »."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예전에 이메일과 비밀번호로 계정을 만들었나요? 그 계정은 여기서 열리지 않아요. ‘더 많은 옵션’에서 ‘이메일 및 비밀번호’를 사용하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以前用邮箱和密码创建过账户？该账户无法在此打开，请在“更多选项”中使用“邮箱和密码”。"
+            "value" : "正在加载 Alliodesk"
           }
         }
       }
@@ -2004,60 +2033,60 @@
         }
       }
     },
-    "Next: DyorHQ gets this account ready." : {
-      "comment" : "Import a wallet: the line above the Import button saying what comes after it (setting the account up), and at the largest text sizes the button's VoiceOver hint. DyorHQ is never translated",
+    "Next: Alliodesk gets this account ready." : {
+      "comment" : "Import a wallet: the line above the Import button saying what comes after it (setting the account up), and at the largest text sizes the button's VoiceOver hint. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A continuación: DyorHQ prepara esta cuenta."
+            "value" : "A continuación: Alliodesk prepara esta cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ensuite : DyorHQ prépare ce compte."
+            "value" : "Ensuite : Alliodesk prépare ce compte."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다음: DyorHQ가 이 계정을 준비해요."
+            "value" : "다음: Alliodesk가 이 계정을 준비해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一步：DyorHQ 会设置好此账户。"
+            "value" : "下一步：Alliodesk 会设置好此账户。"
           }
         }
       }
     },
-    "Next: DyorHQ gets your account ready." : {
-      "comment" : "Onboarding, the email screens: the line above the bottom button, saying what comes after it (the account's setup). DyorHQ is never translated",
+    "Next: Alliodesk gets your account ready." : {
+      "comment" : "Onboarding, the email screens: the line above the bottom button, saying what comes after it (the account's setup). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A continuación: DyorHQ prepara tu cuenta."
+            "value" : "A continuación: Alliodesk prepara tu cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ensuite : DyorHQ prépare votre compte."
+            "value" : "Ensuite : Alliodesk prépare votre compte."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다음: DyorHQ가 계정을 준비해요."
+            "value" : "다음: Alliodesk가 계정을 준비해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下一步：DyorHQ 会设置好你的账户。"
+            "value" : "下一步：Alliodesk 会设置好你的账户。"
           }
         }
       }
@@ -2324,7 +2353,7 @@
       }
     },
     "Only for accounts made with an email before." : {
-      "comment" : "Onboarding, More options: under Email and password, a row of the sheet. It is only for accounts made with an email and a password in an earlier version of DyorHQ; new accounts by email use Continue with email, a door of the first screen, with a code",
+      "comment" : "Onboarding, More options: under Email and password, a row of the sheet. It is only for accounts made with an email and a password in an earlier version of Alliodesk; new accounts by email use Continue with email, a door of the first screen, with a code",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2497,31 +2526,31 @@
         }
       }
     },
-    "Optional. Enter DyorHQ goes to Home." : {
-      "comment" : "VoiceOver hint on onboarding's question of what to try first: answering is optional, and the Enter DyorHQ button opens Home. DyorHQ is never translated",
+    "Optional. Enter Alliodesk goes to Home." : {
+      "comment" : "VoiceOver hint on onboarding's question of what to try first: answering is optional, and the Enter Alliodesk button opens Home. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opcional. Entrar en DyorHQ lleva a Inicio."
+            "value" : "Opcional. Entrar en Alliodesk lleva a Inicio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Facultatif. Entrer dans DyorHQ mène à l’Accueil."
+            "value" : "Facultatif. Entrer dans Alliodesk mène à l’Accueil."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "선택 사항이에요. ‘DyorHQ 시작하기’를 누르면 홈이 열려요."
+            "value" : "선택 사항이에요. ‘Alliodesk 시작하기’를 누르면 홈이 열려요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可选。“进入 DyorHQ”会前往首页。"
+            "value" : "可选。“进入 Alliodesk”会前往首页。"
           }
         }
       }
@@ -2874,31 +2903,31 @@
         }
       }
     },
-    "Setting up costs you nothing. It usually takes a few seconds." : {
-      "comment" : "Onboarding, Setting up: under the title, that the user pays nothing for the account's setup (no XLM needed first) and how long it usually takes",
+    "Setting up is free and takes a few seconds." : {
+      "comment" : "Onboarding, Setting up: under the title, that the user pays nothing for the account's setup (no XLM needed first) and that it usually takes a few seconds",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La configuración no te cuesta nada. Suele tardar unos segundos."
+            "value" : "La configuración es gratis y tarda unos segundos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La configuration ne vous coûte rien. Elle prend généralement quelques secondes."
+            "value" : "La configuration est gratuite et prend quelques secondes."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "설정에는 비용이 들지 않아요. 보통 몇 초면 끝나요."
+            "value" : "설정은 무료이고 몇 초면 끝나요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设置无需你支付任何费用。通常需要几秒钟。"
+            "value" : "设置免费，只需几秒钟。"
           }
         }
       }
@@ -3223,7 +3252,7 @@
       }
     },
     "Sign out" : {
-      "comment" : "A button: signs the account out of DyorHQ on this iPhone",
+      "comment" : "A button: signs the account out of Alliodesk on this iPhone",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3281,7 +3310,7 @@
       }
     },
     "Sign out, then sign in again with your email and password to use this account." : {
-      "comment" : "An account made with email and password in an earlier version; signing out and in again creates its key on this iPhone. DyorHQ is never translated",
+      "comment" : "An account made with email and password in an earlier version; signing out and in again creates its key on this iPhone. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3455,7 +3484,7 @@
       }
     },
     "Signed in with email and password" : {
-      "comment" : "Onboarding, Setting up: the title of the small card that confirms the sign-in went through with an email and a password (an account made in an earlier version of DyorHQ), and VoiceOver's announcement of it",
+      "comment" : "Onboarding, Setting up: the title of the small card that confirms the sign-in went through with an email and a password (an account made in an earlier version of Alliodesk), and VoiceOver's announcement of it",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3919,7 +3948,7 @@
       }
     },
     "Swap assets easily, with prices compared across Stellar venues." : {
-      "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Swap (shown under the word Swap): what Swap does. DyorHQ compares the quotes of Stellar's trading venues (the Stellar DEX and Soroswap) for the swap; call them by the word used in 'Compares Stellar venues for your swap.' (es plataformas, fr plateformes, ko 거래소, zh-Hans 交易场所). The prices are those venues' quotes for the swap, not the price of Stellar or XLM; never promise the best price. Stellar is a network's name, never translated. Up to 2 lines",
+      "comment" : "Onboarding's first screen, under the picture while its moving dot rests on Swap (shown under the word Swap): what Swap does. Alliodesk compares the quotes of Stellar's trading venues (the Stellar DEX and Soroswap) for the swap; call them by the word used in 'Compares Stellar venues for your swap.' (es plataformas, fr plateformes, ko 거래소, zh-Hans 交易场所). The prices are those venues' quotes for the swap, not the price of Stellar or XLM; never promise the best price. Stellar is a network's name, never translated. Up to 2 lines",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3948,7 +3977,7 @@
       }
     },
     "Swap, earn, launch coins and pay many addresses at once." : {
-      "comment" : "Onboarding's first screen, under DyorHQ's tagline: what the app does, in the order of the picture above it (swap tokens, earn interest, launch coins, send to many addresses in one go). Up to 3 lines",
+      "comment" : "Onboarding's first screen, under Alliodesk's tagline: what the app does, in the order of the picture above it (swap tokens, earn interest, launch coins, send to many addresses in one go). Up to 3 lines",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4034,60 +4063,31 @@
         }
       }
     },
-    "Test XLM balance, %@ XLM. Testnet. Test XLM has no value." : {
+    "Test XLM balance, %@ XLM. Testnet." : {
       "comment" : "VoiceOver, onboarding's first task: the balance card read as one. %@ is the account's test XLM balance, formatted for the language. Testnet is Stellar's test network. XLM is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saldo de XLM de prueba: %@ XLM. Testnet. El XLM de prueba no tiene valor."
+            "value" : "Saldo de XLM de prueba: %@ XLM. Testnet."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solde XLM de test, %@ XLM. Testnet. Les XLM de test n’ont aucune valeur."
+            "value" : "Solde XLM de test, %@ XLM. Testnet."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트 XLM 잔액, %@ XLM. 테스트넷. 테스트 XLM은 가치가 없어요."
+            "value" : "테스트 XLM 잔액, %@ XLM. 테스트넷."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "测试 XLM 余额，%@ XLM。测试网。测试 XLM 没有价值。"
-          }
-        }
-      }
-    },
-    "Test XLM has no value." : {
-      "comment" : "Onboarding's first task, on the balance card under the test XLM balance: test XLM is worth nothing. XLM is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El XLM de prueba no tiene valor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les XLM de test n’ont aucune valeur."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "테스트 XLM은 가치가 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "测试 XLM 没有价值。"
+            "value" : "测试 XLM 余额，%@ XLM。测试网。"
           }
         }
       }
@@ -4146,64 +4146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已收到测试 XLM。"
-          }
-        }
-      }
-    },
-    "Test assets have no value, and Stellar resets testnet from time to time." : {
-      "comment" : "Onboarding's first screen, the note the network line opens, its second line: what the test network holds is worth nothing, and Stellar erases its test network now and then. Stellar is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los activos de prueba no tienen valor y Stellar reinicia la testnet de vez en cuando."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les actifs de test n’ont aucune valeur, et Stellar réinitialise le testnet de temps en temps."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "테스트 자산은 가치가 없으며, Stellar는 테스트넷을 때때로 초기화해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "测试资产没有价值，且 Stellar 会不定期重置测试网。"
-          }
-        }
-      }
-    },
-    "Test assets have no value." : {
-      "comment" : "Onboarding's last step, an info line beside the Testnet badge: what the account holds on Stellar's test network is worth nothing",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los activos de prueba no tienen valor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les actifs de test n’ont aucune valeur."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "테스트 자산은 가치가 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "测试资产没有价值。"
           }
         }
       }
@@ -4498,124 +4440,124 @@
         }
       }
     },
-    "The field was cleared when DyorHQ went to the background." : {
-      "comment" : "Import a wallet: under the field when the user comes back to the app. What was typed (a recovery phrase or a secret key) was erased while the app was in the background. DyorHQ is never translated",
+    "The field was cleared when Alliodesk went to the background." : {
+      "comment" : "Import a wallet: under the field when the user comes back to the app. What was typed (a recovery phrase or a secret key) was erased while the app was in the background. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El campo se borró cuando DyorHQ pasó a segundo plano."
+            "value" : "El campo se borró cuando Alliodesk pasó a segundo plano."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le champ a été effacé quand DyorHQ est passé en arrière-plan."
+            "value" : "Le champ a été effacé quand Alliodesk est passé en arrière-plan."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 백그라운드로 전환될 때 입력란이 지워졌어요."
+            "value" : "Alliodesk가 백그라운드로 전환될 때 입력란이 지워졌어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 进入后台时，输入框已被清空。"
+            "value" : "Alliodesk 进入后台时，输入框已被清空。"
           }
         }
       }
     },
-    "This account needs an invite code, and this version of DyorHQ can't take one. Nothing was spent." : {
-      "comment" : "Onboarding, Setting up: an error when the server asks this account for an invite code, which this version of the app has no way to enter; the button under it is Sign out. DyorHQ is never translated",
+    "This account needs an invite code, and this version of Alliodesk can't take one. Nothing was spent." : {
+      "comment" : "Onboarding, Setting up: an error when the server asks this account for an invite code, which this version of the app has no way to enter; the button under it is Sign out. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta cuenta necesita un código de invitación, y esta versión de DyorHQ no permite introducirlo. No se gastó nada."
+            "value" : "Esta cuenta necesita un código de invitación, y esta versión de Alliodesk no permite introducirlo. No se gastó nada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce compte nécessite un code d’invitation, et cette version de DyorHQ ne peut pas en accepter. Rien n’a été dépensé."
+            "value" : "Ce compte nécessite un code d’invitation, et cette version d’Alliodesk ne peut pas en accepter. Rien n’a été dépensé."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 계정에는 초대 코드가 필요한데, 이 버전의 DyorHQ에서는 초대 코드를 입력할 수 없어요. 아무 비용도 들지 않았어요."
+            "value" : "이 계정에는 초대 코드가 필요한데, 이 버전의 Alliodesk에서는 초대 코드를 입력할 수 없어요. 아무 비용도 들지 않았어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此账户需要邀请码，但此版本的 DyorHQ 无法输入邀请码。未花费任何资金。"
+            "value" : "此账户需要邀请码，但此版本的 Alliodesk 无法输入邀请码。未花费任何资金。"
           }
         }
       }
     },
-    "This account's first wallet, from before September 24, 2026, still holds funds. This version of DyorHQ can't move them, so it can't open this account." : {
-      "comment" : "Onboarding, email sign-in: the user's email account was made before the security upgrade of September 24, 2026, and its original wallet still holds funds, which this version can't move. Back returns to the email screen. DyorHQ is never translated",
+    "This account's first wallet, from before September 24, 2026, still holds funds. This version of Alliodesk can't move them, so it can't open this account." : {
+      "comment" : "Onboarding, email sign-in: the user's email account was made before the security upgrade of September 24, 2026, and its original wallet still holds funds, which this version can't move. Back returns to the email screen. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La primera billetera de esta cuenta, anterior al 24 de septiembre de 2026, aún tiene fondos. Esta versión de DyorHQ no puede moverlos, así que no puede abrir esta cuenta."
+            "value" : "La primera billetera de esta cuenta, anterior al 24 de septiembre de 2026, aún tiene fondos. Esta versión de Alliodesk no puede moverlos, así que no puede abrir esta cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le premier portefeuille de ce compte, antérieur au 24 septembre 2026, contient encore des fonds. Cette version de DyorHQ ne peut pas les déplacer, elle ne peut donc pas ouvrir ce compte."
+            "value" : "Le premier portefeuille de ce compte, antérieur au 24 septembre 2026, contient encore des fonds. Cette version d'Alliodesk ne peut pas les déplacer, elle ne peut donc pas ouvrir ce compte."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2026년 9월 24일 전에 만든 이 계정의 원래 지갑에 아직 자금이 있어요. 이 버전의 DyorHQ는 이 자금을 옮길 수 없어서 이 계정을 열 수 없어요."
+            "value" : "2026년 9월 24일 전에 만든 이 계정의 원래 지갑에 아직 자금이 있어요. 이 버전의 Alliodesk는 이 자금을 옮길 수 없어서 이 계정을 열 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此账户的首个钱包（2026 年 9 月 24 日之前创建）仍持有资金。此版本的 DyorHQ 无法转移这些资金，因此无法打开此账户。"
+            "value" : "此账户的首个钱包（2026 年 9 月 24 日之前创建）仍持有资金。此版本的 Alliodesk 无法转移这些资金，因此无法打开此账户。"
           }
         }
       }
     },
-    "This build of DyorHQ can't set up accounts." : {
-      "comment" : "A developer build without DyorHQ's account service. DyorHQ is never translated",
+    "This build of Alliodesk can't set up accounts." : {
+      "comment" : "A developer build without Alliodesk's account service. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta compilación de DyorHQ no puede configurar cuentas."
+            "value" : "Esta compilación de Alliodesk no puede configurar cuentas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de DyorHQ ne peut pas configurer de comptes."
+            "value" : "Cette version d'Alliodesk ne peut pas configurer de comptes."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 DyorHQ 빌드에서는 계정을 설정할 수 없어요."
+            "value" : "이 Alliodesk 빌드에서는 계정을 설정할 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 DyorHQ 无法设置账户。"
+            "value" : "此版本的 Alliodesk 无法设置账户。"
           }
         }
       }
     },
     "This email has an account with a password." : {
-      "comment" : "Onboarding, Continue with email: shown under the email field instead of sending a code, when the address belongs to an account made with an email and a password in an earlier version of DyorHQ. The button under it opens that sign-in. DyorHQ is never translated",
+      "comment" : "Onboarding, Continue with email: shown under the email field instead of sending a code, when the address belongs to an account made with an email and a password in an earlier version of Alliodesk. The button under it opens that sign-in. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4672,60 +4614,60 @@
         }
       }
     },
-    "This passkey provider can't make a DyorHQ account. Use Passwords on iOS 18 or later." : {
-      "comment" : "Onboarding's first screen, above the sign-in buttons: the app the user keeps passkeys in can't make a DyorHQ account (it lacks a passkey feature DyorHQ needs). Passwords is Apple's Passwords app, named as iOS names it in the language. DyorHQ is never translated",
+    "This passkey provider can't make an Alliodesk account. Use Passwords on iOS 18 or later." : {
+      "comment" : "Onboarding's first screen, above the sign-in buttons: the app the user keeps passkeys in can't make an Alliodesk account (it lacks a passkey feature Alliodesk needs). Passwords is Apple's Passwords app, named as iOS names it in the language. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este proveedor de llaves de acceso no puede crear una cuenta de DyorHQ. Usa la app Contraseñas en iOS 18 o posterior."
+            "value" : "Este proveedor de llaves de acceso no puede crear una cuenta de Alliodesk. Usa la app Contraseñas en iOS 18 o posterior."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce fournisseur de clés d’accès ne peut pas créer de compte DyorHQ. Utilisez l’app Mots de passe sur iOS 18 ou version ultérieure."
+            "value" : "Ce fournisseur de clés d’accès ne peut pas créer de compte Alliodesk. Utilisez l’app Mots de passe sur iOS 18 ou version ultérieure."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 패스키 제공자로는 DyorHQ 계정을 만들 수 없어요. iOS 18 이상에서 ‘암호’ 앱을 사용하세요."
+            "value" : "이 패스키 제공자로는 Alliodesk 계정을 만들 수 없어요. iOS 18 이상에서 ‘암호’ 앱을 사용하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此通行密钥提供方无法创建 DyorHQ 账户。请在 iOS 18 或更高版本上使用“密码”。"
+            "value" : "此通行密钥提供方无法创建 Alliodesk 账户。请在 iOS 18 或更高版本上使用“密码”。"
           }
         }
       }
     },
-    "This version of DyorHQ runs on Stellar's test network." : {
-      "comment" : "Onboarding's first screen, the note the network line opens: this version of the app runs on Stellar's test network. DyorHQ and Stellar are never translated",
+    "This version of Alliodesk runs on Stellar's test network." : {
+      "comment" : "Onboarding's first screen, the note the network line opens: this version of the app runs on Stellar's test network. Alliodesk and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de DyorHQ funciona en la red de prueba de Stellar."
+            "value" : "Esta versión de Alliodesk funciona en la red de prueba de Stellar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de DyorHQ fonctionne sur le réseau de test de Stellar."
+            "value" : "Cette version d'Alliodesk fonctionne sur le réseau de test de Stellar."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 버전의 DyorHQ는 Stellar 테스트 네트워크에서 작동해요."
+            "value" : "이 버전의 Alliodesk는 Stellar 테스트 네트워크에서 작동해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 DyorHQ 运行在 Stellar 测试网络上。"
+            "value" : "此版本的 Alliodesk 运行在 Stellar 测试网络上。"
           }
         }
       }
@@ -4934,7 +4876,7 @@
       }
     },
     "Use a passkey from another device" : {
-      "comment" : "Onboarding's first screen, the choice after the passkey sheet was closed: signs in with a DyorHQ passkey kept on another phone, tablet or computer (the system's sheet shows a QR code to scan with it)",
+      "comment" : "Onboarding's first screen, the choice after the passkey sheet was closed: signs in with an Alliodesk passkey kept on another phone, tablet or computer (the system's sheet shows a QR code to scan with it)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4991,31 +4933,31 @@
         }
       }
     },
-    "Uses your DyorHQ passkey on this iPhone, or makes a new one." : {
-      "comment" : "Onboarding's first screen, VoiceOver: the hint of Continue with a passkey, which signs in with a DyorHQ passkey already on this iPhone or, with none, makes a new passkey account. It names no passkey app, because the passkey may be kept in another one. DyorHQ is never translated",
+    "Uses your Alliodesk passkey on this iPhone, or makes a new one." : {
+      "comment" : "Onboarding's first screen, VoiceOver: the hint of Continue with a passkey, which signs in with an Alliodesk passkey already on this iPhone or, with none, makes a new passkey account. It names no passkey app, because the passkey may be kept in another one. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa tu llave de acceso de DyorHQ en este iPhone o crea una nueva."
+            "value" : "Usa tu llave de acceso de Alliodesk en este iPhone o crea una nueva."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Utilise votre clé d’accès DyorHQ sur cet iPhone, ou en crée une nouvelle."
+            "value" : "Utilise votre clé d’accès Alliodesk sur cet iPhone, ou en crée une nouvelle."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 iPhone의 DyorHQ 패스키를 사용하거나 새 패스키를 만들어요."
+            "value" : "이 iPhone의 Alliodesk 패스키를 사용하거나 새 패스키를 만들어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "使用此 iPhone 上的 DyorHQ 通行密钥，或创建新的通行密钥。"
+            "value" : "使用此 iPhone 上的 Alliodesk 通行密钥，或创建新的通行密钥。"
           }
         }
       }
@@ -5045,6 +4987,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仅查看"
+          }
+        }
+      }
+    },
+    "View only: nothing can be sent from it here." : {
+      "comment" : "Watch an address: always under the field: watching an account only shows it (View only, as the preview card's chip says), and nothing can be sent from it",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo lectura: desde aquí no se puede enviar nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture seule : rien ne peut en être envoyé ici."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보기 전용: 여기서는 이 계정에서 아무것도 보낼 수 없어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅查看：在这里无法从它发送任何资产。"
           }
         }
       }
@@ -5455,35 +5426,6 @@
         }
       }
     },
-    "You'll see its balances and activity. Nothing can be sent from it here." : {
-      "comment" : "Watch an address: always under the field, what watching an account shows, and that it can't send",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verás sus saldos y su actividad. Desde aquí no se puede enviar nada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous verrez ses soldes et son activité. Rien ne peut en être envoyé ici."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잔액과 활동을 볼 수 있어요. 여기서는 이 계정에서 아무것도 보낼 수 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你将看到它的余额和活动。在这里无法从它发送任何资产。"
-          }
-        }
-      }
-    },
     "You're all set" : {
       "comment" : "Onboarding's last step: the title once the account is ready",
       "localizations" : {
@@ -5687,60 +5629,60 @@
         }
       }
     },
-    "Your key stays on this iPhone, in the Keychain. DyorHQ never sees it." : {
-      "comment" : "Import a wallet: under the field, where the key is kept. Keychain is Apple's name for the iPhone's secure storage: use Apple's own word for it in your language. DyorHQ is never translated",
+    "Your key stays on this iPhone, in the Keychain. Alliodesk never sees it." : {
+      "comment" : "Import a wallet: under the field, where the key is kept. Keychain is Apple's name for the iPhone's secure storage: use Apple's own word for it in your language. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu clave se queda en este iPhone, en el llavero. DyorHQ nunca la ve."
+            "value" : "Tu clave se queda en este iPhone, en el llavero. Alliodesk nunca la ve."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre clé reste sur cet iPhone, dans le trousseau. DyorHQ ne la voit jamais."
+            "value" : "Votre clé reste sur cet iPhone, dans le trousseau. Alliodesk ne la voit jamais."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "키는 이 iPhone의 키체인에 보관돼요. DyorHQ는 키를 절대 보지 않아요."
+            "value" : "키는 이 iPhone의 키체인에 보관돼요. Alliodesk는 키를 절대 보지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的密钥保存在这台 iPhone 的钥匙串中。DyorHQ 永远看不到它。"
+            "value" : "你的密钥保存在这台 iPhone 的钥匙串中。Alliodesk 永远看不到它。"
           }
         }
       }
     },
-    "Your password unlocks this account. DyorHQ can't recover it." : {
-      "comment" : "Onboarding, Sign in with email: under the password. The password is the account's only key: DyorHQ can't reset it or send it by email. DyorHQ is never translated",
+    "Your password unlocks this account. Alliodesk can't recover it." : {
+      "comment" : "Onboarding, Sign in with email: under the password. The password is the account's only key: Alliodesk can't reset it or send it by email. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu contraseña desbloquea esta cuenta. DyorHQ no puede recuperarla."
+            "value" : "Tu contraseña desbloquea esta cuenta. Alliodesk no puede recuperarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre mot de passe déverrouille ce compte. DyorHQ ne peut pas le récupérer."
+            "value" : "Votre mot de passe déverrouille ce compte. Alliodesk ne peut pas le récupérer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "비밀번호로 이 계정의 잠금을 해제해요. DyorHQ는 비밀번호를 복구할 수 없어요."
+            "value" : "비밀번호로 이 계정의 잠금을 해제해요. Alliodesk는 비밀번호를 복구할 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的密码用于解锁此账户。DyorHQ 无法找回密码。"
+            "value" : "你的密码用于解锁此账户。Alliodesk 无法找回密码。"
           }
         }
       }

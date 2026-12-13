@@ -36,7 +36,7 @@ TABLES = IOS / "Internal" / "Resources"
 DEFAULT_TABLE = "Localizable"
 LITE_TABLE = re.compile(r"Lite|Stellar\w+")
 SOURCE = "en"
-NEVER_TRANSLATED = ["Stellar", "Monad", "DyorHQ", "XLM", "USDC", "EURC", "Soroswap", "Aquarius", "Blend", "Circle CCTP",
+NEVER_TRANSLATED = ["Stellar", "Monad", "Alliodesk", "DyorHQ", "XLM", "USDC", "EURC", "Soroswap", "Aquarius", "Blend", "Circle CCTP",
                     "Freighter", "StellarExpert"]
 
 findings = []

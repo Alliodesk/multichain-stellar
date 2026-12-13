@@ -1,7 +1,7 @@
-// You're all set (the approved "Trailhead" spec): the account's address with Copy, what is true now (testnet and no
-// value, how to get back in, a skipped first task), one optional question, "What do you want to try first?", and the
-// button that enters the app on Home or on the feature chosen. Nothing on it is about network fees. Internal builds only
-// (STELLAR_LITE).
+// You're all set (the approved "Trailhead" spec): the account's address with Copy, what is true now (how to get back
+// in, a skipped first task; testnet is said on Landing and Home, not here), one optional question, "What do you want to
+// try first?", and the button that enters the app on Home or on the feature chosen. Nothing on it is about network
+// fees. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
 import DyorLite
@@ -31,10 +31,6 @@ private enum ReadyMetrics {
 
 /// Ready's text shown in more than one way (on screen and to VoiceOver), each with its one literal.
 private enum ReadyText {
-    static var testAssets: LocalizedStringResource {
-        LocalizedStringResource("Test assets have no value.", table: "StellarOnboarding", comment: "Onboarding's last step, an info line beside the Testnet badge: what the account holds on Stellar's test network is worth nothing")
-    }
-
     static var skipped: LocalizedStringResource {
         LocalizedStringResource("You skipped test XLM. Home still offers it.", table: "StellarOnboarding", comment: "Onboarding's last step, an info line shown only after Later on the first task: the free test XLM wasn't claimed, and Home still offers it. XLM is never translated")
     }
@@ -114,25 +110,22 @@ enum StellarReadyRouting {
 
     /// One of Ready's lines of what is true now.
     enum InfoLine: Hashable {
-        /// The Testnet badge: test assets have no value.
-        case testnet
         /// How to get back in on a new iPhone.
         case backIn(BackIn)
         /// The first task was put off (Later); Home still offers it.
         case skipped
     }
 
-    /// The lines Ready shows, in order: the testnet line on testnet, the back-in line when the sign-in has one, and the
-    /// skipped line after Later. Network fees aren't mentioned: the user pays them.
-    static func infoLines(testnet: Bool, backIn: BackIn?, skipped: Bool) -> [InfoLine] {
+    /// The lines Ready shows, in order: the back-in line when the sign-in has one, and the skipped line after Later.
+    /// Network fees aren't mentioned (the user pays them), nor is testnet (Landing and Home say it).
+    static func infoLines(backIn: BackIn?, skipped: Bool) -> [InfoLine] {
         var lines: [InfoLine] = []
-        if testnet { lines.append(.testnet) }
         if let backIn { lines.append(.backIn(backIn)) }
         if skipped { lines.append(.skipped) }
         return lines
     }
 
-    /// Enter DyorHQ, or Start with the feature chosen: the tab (and Earn's side) is set first, so the app's first frame
+    /// Enter Alliodesk, or Start with the feature chosen: the tab (and Earn's side) is set first, so the app's first frame
     /// shows it, then onboarding lets the account go (`finish`), keeping Ready on screen while it fades.
     @MainActor
     static func enter(_ choice: OnboardingFeature?, xlmBalance: Int64, router: Router, model: StellarOnboardingModel) {
@@ -174,7 +167,7 @@ private extension OnboardingFeature {
     var readyDetail: LocalizedStringResource {
         switch self {
         case .swap:
-            LocalizedStringResource("Compares Stellar venues for your swap.", table: "StellarOnboarding", comment: "Onboarding's last step, under Swap in the list of what to try first: DyorHQ compares the places on Stellar that can make the swap. Stellar is a network's name, never translated")
+            LocalizedStringResource("Compares Stellar venues for your swap.", table: "StellarOnboarding", comment: "Onboarding's last step, under Swap in the list of what to try first: Alliodesk compares the places on Stellar that can make the swap. Stellar is a network's name, never translated")
         case .earn:
             LocalizedStringResource("Lend on Blend to earn interest. Rates change.", table: "StellarOnboarding", comment: "Onboarding's last step, under Earn in the list of what to try first: lending on Blend earns interest at rates that change (no promise of a return). Blend is a lending protocol's name, never translated")
         case .launch:
@@ -261,7 +254,7 @@ struct StellarReadyContent: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityHint(Text("Optional. Enter DyorHQ goes to Home.", tableName: "StellarOnboarding", comment: "VoiceOver hint on onboarding's question of what to try first: answering is optional, and the Enter DyorHQ button opens Home. DyorHQ is never translated"))
+                .accessibilityHint(Text("Optional. Enter Alliodesk goes to Home.", tableName: "StellarOnboarding", comment: "VoiceOver hint on onboarding's question of what to try first: answering is optional, and the Enter Alliodesk button opens Home. Alliodesk is never translated"))
                 .padding(.top, Space.wide)
                 .onboardingEntrance(appeared, dx: shift, delay: 3 * stagger)
             VStack(spacing: Space.tight) {
@@ -366,7 +359,6 @@ struct StellarReadyContent: View {
 
     private var infoLines: [InfoLine] {
         StellarReadyRouting.infoLines(
-            testnet: StellarChain.isTestnet,
             backIn: StellarReadyRouting.backIn(method: session.account?.method, importKind: model.importKind(for: session.address)),
             skipped: model.testXLMSkipped)
     }
@@ -374,18 +366,6 @@ struct StellarReadyContent: View {
     @ViewBuilder
     private func info(_ line: InfoLine) -> some View {
         switch line {
-        case .testnet:
-            // One element, read "Testnet, Test assets have no value.": the badge's own word (not its longer spoken
-            // form) as the label, then the line as its value. The pause between them is VoiceOver's own, never
-            // punctuation of ours, and neither depends on how the badge labels itself.
-            HStack(alignment: .firstTextBaseline, spacing: Space.tight) {
-                OnboardingTestnetBadge()
-                    .frame(minWidth: infoGlyph)
-                infoText(ReadyText.testAssets)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(TestnetBadge.name)
-            .accessibilityValue(Text(verbatim: liteTr(ReadyText.testAssets)))
         case .backIn(let backIn):
             infoRow("iphone", backIn.line)
         case .skipped:
@@ -530,7 +510,7 @@ private struct ChoiceRowStyle: ButtonStyle {
     }
 }
 
-/// Ready's dock: Enter DyorHQ, or Start with the feature chosen, once. The secondary slot stays empty, and collapses at
+/// Ready's dock: Enter Alliodesk, or Start with the feature chosen, once. The secondary slot stays empty, and collapses at
 /// the accessibility sizes.
 struct StellarReadyDock: View {
     let lite: LiteSession
@@ -556,7 +536,7 @@ struct StellarReadyDock: View {
 
     private var primaryTitle: Text {
         state.choice?.startTitle
-            ?? Text("Enter DyorHQ", tableName: "StellarOnboarding", comment: "Onboarding's last button when nothing is chosen: enters the app on Home. DyorHQ is never translated")
+            ?? Text("Enter Alliodesk", tableName: "StellarOnboarding", comment: "Onboarding's last button when nothing is chosen: enters the app on Home. Alliodesk is never translated")
     }
 
     /// Enters once: a second tap during the fade does nothing.

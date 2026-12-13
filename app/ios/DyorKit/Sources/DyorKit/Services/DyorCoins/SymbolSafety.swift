@@ -15,7 +15,7 @@ import Foundation
 /// mixes Latin letters with letters of another script drawn like Latin ones (`mixesLookAlikeAlphabets`); any language
 /// and emoji are fine, with the joiners Persian, Indic scripts and emoji spell with. A DyorHQ coin whose symbol or name
 /// isn't display-safe, or whose symbol is longer than the create forms allow (`maxSymbolLength`), carries a warning,
-/// never "DyorHQ Launch" (`TokenBadge`), and the create forms refuse all of it (`createRefusal`), so a coin made in the
+/// never "Alliodesk Launch" (`TokenBadge`), and the create forms refuse all of it (`createRefusal`), so a coin made in the
 /// app never carries a warning. A name's length is the forms' alone (`maxLaunchNameLength`, `maxMomentNameLength`): the
 /// launch form of build 16 and before set none and the Moment form no byte limit, so a long name is no reason to warn,
 /// and what the registry keeps of one is cut (`DyorCoin.maxStoredName`). One made directly on the contracts can still
@@ -128,10 +128,10 @@ public enum SymbolSafety {
             switch self {
             case .symbolImitates(let token) where Token.core(token.address) == nil:
                 return L10n.tr("This symbol looks like \(token.symbol), a widely traded token this coin isn't. Choose another symbol.")
-            case .symbolImitates(let token): return L10n.tr("This symbol looks like \(token.symbol), a token DyorHQ already lists. Choose another symbol.")
+            case .symbolImitates(let token): return L10n.tr("This symbol looks like \(token.symbol), a token Alliodesk already lists. Choose another symbol.")
             case .nameImitates(let token) where Token.core(token.address) == nil:
                 return L10n.tr("This name looks like \(token.symbol), a widely traded token this coin isn't. Choose another name.")
-            case .nameImitates(let token): return L10n.tr("This name looks like \(token.symbol), a token DyorHQ already lists. Choose another name.")
+            case .nameImitates(let token): return L10n.tr("This name looks like \(token.symbol), a token Alliodesk already lists. Choose another name.")
             case .symbolNotDisplaySafe:
                 return L10n.tr("A symbol can use A–Z, 0–9 and accented Latin letters, or Chinese, Japanese or Korean characters with 0–9, not mixed.")
             case .symbolTooLong: return L10n.tr("A symbol can be at most \(SymbolSafety.maxSymbolLength) characters.")

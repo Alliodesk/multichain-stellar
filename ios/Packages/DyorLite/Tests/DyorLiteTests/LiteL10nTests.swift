@@ -8,7 +8,7 @@ import XCTest
 final class LiteL10nTests: XCTestCase {
     private static let languages = ["es", "fr", "ko", "zh-Hans"]
     /// Names that are never translated.
-    private static let names = ["Monad", "Stellar", "DyorHQ", "Blend", "Soroswap", "Circle", "USDC", "XLM", "Freighter", "LOBSTR", "xBull"]
+    private static let names = ["Monad", "Stellar", "Alliodesk", "DyorHQ", "Blend", "Soroswap", "Circle", "USDC", "XLM", "Freighter", "LOBSTR", "xBull"]
 
     /// The package's sources, `Sources/DyorLite`.
     private static var sources: URL {
@@ -118,7 +118,7 @@ final class LiteL10nTests: XCTestCase {
         // The upload-budget refusal's words for each limit, by name.
         for key in ["You've uploaded a lot today. Try again tomorrow.",
                     "Your earlier uploads haven't finished yet. Try again later.",
-                    "DyorHQ's uploads are full for everyone today. Try again later or tomorrow."] {
+                    "Alliodesk's uploads are full for everyone today. Try again later or tomorrow."] {
             XCTAssertNotNil(keys[key], "the sources use: \(key)")
             XCTAssertNotNil(strings[key], "the catalog has: \(key)")
         }

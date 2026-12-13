@@ -45,7 +45,7 @@ enum OnboardingCopy {
     }
 
     static var signOut: LocalizedStringResource {
-        LocalizedStringResource("Sign out", table: "StellarOnboarding", comment: "A button: signs the account out of DyorHQ on this iPhone")
+        LocalizedStringResource("Sign out", table: "StellarOnboarding", comment: "A button: signs the account out of Alliodesk on this iPhone")
     }
 
     static var offline: LocalizedStringResource {
@@ -70,7 +70,7 @@ enum OnboardingCopy {
     }
 }
 
-/// What DyorHQ does, as onboarding names it: the hero's stops and Ready's choices. Their names are the tabs' own.
+/// What Alliodesk does, as onboarding names it: the hero's stops and Ready's choices. Their names are the tabs' own.
 enum OnboardingFeature: CaseIterable, Hashable {
     case swap, earn, launch, disperse
 

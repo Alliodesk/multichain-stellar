@@ -15,7 +15,7 @@ struct OnboardingButtonStyle: ButtonStyle {
         case apple
         /// Google's own: its fill, a 1 pt stroke and its label colour.
         case google
-        /// A sign-in of DyorHQ's own beside the brand ones (email): Surface with a ControlBorder hairline and TextPrimary.
+        /// A sign-in of Alliodesk's own beside the brand ones (email): Surface with a ControlBorder hairline and TextPrimary.
         case neutral
         /// Busy or not yet possible: DisabledFill with DisabledLabel.
         case disabled

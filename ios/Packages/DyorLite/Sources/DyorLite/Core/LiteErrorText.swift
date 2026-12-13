@@ -18,7 +18,7 @@ public enum LiteErrorText {
         case PrivyWalletCheck.Failure.listNotFresh, PrivyWalletCheck.Failure.noIdentityToken:
             return tr("Stellar isn't available for this sign-in right now. Try again later.")
         case is PrivyWalletCheck.Failure:
-            return tr("Privy didn't confirm this Stellar wallet as yours, so DyorHQ won't use it. Nothing was signed.")
+            return tr("Privy didn't confirm this Stellar wallet as yours, so Alliodesk won't use it. Nothing was signed.")
         default: return LiteSession.failure(for: error).errorDescription ?? error.localizedDescription
         }
     }
@@ -52,7 +52,7 @@ public enum LiteErrorText {
         case .notSignedIn: return tr("Sign in on Stellar to continue.")
         case .decoding(let what) where what.hasPrefix("the sign-in"):
             return tr("The sign-in didn't pass this iPhone's checks. Nothing was signed.")
-        case .decoding: return tr("DyorHQ on Stellar sent an answer this version can't read. Try again, or update DyorHQ.")
+        case .decoding: return tr("Alliodesk on Stellar sent an answer this version can't read. Try again, or update Alliodesk.")
         case let .server(_, code, message, detail): return describe(code: code, message: message, detail: detail ?? [:])
         }
     }
@@ -73,17 +73,17 @@ public enum LiteErrorText {
         case "tx_rejected":
             // Stellar's own result code: the fee and reserve ones have words of their own; any other is the server's.
             return detail["code"].flatMap(resultCode) ?? message
-        case "sponsor_limit": return tr("DyorHQ's free setup is busy today. Try again tomorrow.")
+        case "sponsor_limit": return tr("Alliodesk's free setup is busy today. Try again tomorrow.")
         case "already_set_up": return tr("Your account is already set up.")
         // The starter swap's own (docs/DESIGN-stellar-native.md §2.4): trying again builds it at the user's own fee.
         // An account that can't pay the swap's fee itself (`canPay` false) is told to add XLM, never to pay it.
         case "starter_used":
-            if detail["canPay"] == "false" { return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.") }
-            return tr("DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+            if detail["canPay"] == "false" { return tr("Alliodesk already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.") }
+            return tr("Alliodesk already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
         case "starter_unavailable":
-            if detail["canPay"] == "false" { return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.") }
-            return tr("DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
-        case "unsupported_asset": return tr("DyorHQ doesn't support that token on Stellar.")
+            if detail["canPay"] == "false" { return tr("Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.") }
+            return tr("Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        case "unsupported_asset": return tr("Alliodesk doesn't support that token on Stellar.")
         case "bad_symbol": return tr("Use 2 to 10 letters or digits for the symbol.")
         case "look_alike_symbol": return tr("That ticker looks like another token's. Choose another.")
         case "faucet_used": return tr("You already claimed your test XLM.")
@@ -108,7 +108,7 @@ public enum LiteErrorText {
         // (an older server sends none) keep the daily words.
         case "upload_budget":
             if detail["reason"] == "open" { return tr("Your earlier uploads haven't finished yet. Try again later.") }
-            if detail["reason"] == "bucket" { return tr("DyorHQ's uploads are full for everyone today. Try again later or tomorrow.") }
+            if detail["reason"] == "bucket" { return tr("Alliodesk's uploads are full for everyone today. Try again later or tomorrow.") }
             return tr("You've uploaded a lot today. Try again tomorrow.")
         // Public profiles: a handle refused (`bad_handle`, `detail.reason` format, reserved or blocked) or another
         // account's (`handle_taken`, taken or held), the one change a day (`handle_cooldown`, with when it may change
@@ -252,7 +252,7 @@ public enum LiteErrorText {
     private static func describe(_ privy: PrivyAPIError) -> String {
         switch privy {
         case .transport: return tr("No connection. Check your network and try again.")
-        case .refused(401, _): return tr("Sign in to DyorHQ again to use Stellar.")
+        case .refused(401, _): return tr("Sign in to Alliodesk again to use Stellar.")
         case .unavailable, .refused(403, _), .refused(404, _): return tr("Stellar isn't available for this sign-in right now. Try again later.")
         case .refused, .decoding: return privySigningFailed
         }

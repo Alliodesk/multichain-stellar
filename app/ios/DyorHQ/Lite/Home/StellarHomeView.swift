@@ -311,7 +311,7 @@ struct StellarHomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             InlineError(message: LiteErrorText.describe(failure))
             if failure.canRetry {
-                PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while DyorHQ on Stellar is paused or couldn't be reached: looks again")) {
+                PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while Alliodesk on Stellar is paused or couldn't be reached: looks again")) {
                     Task { await actions.retry() }
                 }
             }

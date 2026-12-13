@@ -6106,6 +6106,34 @@
         }
       }
     },
+    "Alliodesk %@ · Monad mainnet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Mainnet de Monad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Monad mainnet"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Monad 메인넷"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Monad 主网"
+          }
+        }
+      }
+    },
     "Allocation" : {
       "localizations" : {
         "es" : {
@@ -7133,34 +7161,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "均衡：推荐用于大多数兑换。"
-          }
-        }
-      }
-    },
-    "Balances and markets" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldos y mercados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soldes et marchés"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잔액 및 마켓"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "余额与行情"
           }
         }
       }
@@ -11866,34 +11866,6 @@
         }
       }
     },
-    "Collect moments, graduate coins" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colecciona Moments, gradúa monedas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collectez des Moments, faites graduer des jetons"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment 수집, 코인 졸업"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收藏 Moment，推动币毕业"
-          }
-        }
-      }
-    },
     "Collect price" : {
       "localizations" : {
         "es" : {
@@ -14691,34 +14663,6 @@
         }
       }
     },
-    "Crypto headlines" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Titulares cripto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualités crypto"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "암호화폐 헤드라인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加密资讯头条"
-          }
-        }
-      }
-    },
     "Cumulative Volume" : {
       "localizations" : {
         "es" : {
@@ -15706,34 +15650,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DyorHQ %1$@ · %2$@ · 自托管。"
-          }
-        }
-      }
-    },
-    "DyorHQ %@ · Monad mainnet" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Mainnet de Monad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Monad mainnet"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Monad 메인넷"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Monad 主网"
           }
         }
       }
@@ -18451,34 +18367,6 @@
         }
       }
     },
-    "From sign-in to your first trade" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde el inicio de sesión hasta tu primera operación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De la connexion à votre première transaction"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인부터 첫 거래까지"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从登录到你的第一笔交易"
-          }
-        }
-      }
-    },
     "Full range · locked forever" : {
       "localizations" : {
         "es" : {
@@ -19284,34 +19172,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "毕业交易场所"
-          }
-        }
-      }
-    },
-    "Guides to every part of DyorHQ" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guías de cada parte de DyorHQ"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guides pour chaque partie de DyorHQ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ의 모든 기능에 대한 가이드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 各部分的使用指南"
           }
         }
       }
@@ -21837,34 +21697,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发射代币后，它会连同市值和表现显示在这里。"
-          }
-        }
-      }
-    },
-    "Launch and trade new coins" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lanza y opera monedas nuevas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lancez et tradez de nouveaux jetons"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 코인 런칭 및 거래"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发射和交易新币"
           }
         }
       }
@@ -31277,34 +31109,6 @@
         }
       }
     },
-    "Perpetuals on Perpl" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perpetuos en Perpl"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contrats perpétuels sur Perpl"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perpl 무기한 선물"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perpl 上的永续合约"
-          }
-        }
-      }
-    },
     "Perpl Exchange" : {
       "shouldTranslate" : false
     },
@@ -34407,34 +34211,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "时间范围"
-          }
-        }
-      }
-    },
-    "Read these before you trade" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lee esto antes de operar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À lire avant de trader"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "거래 전에 읽어 보세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "交易前先阅读这些内容"
           }
         }
       }
@@ -40646,34 +40422,6 @@
         }
       }
     },
-    "Support and community" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soporte y comunidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistance et communauté"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "고객 지원 및 커뮤니티"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "客服与社区"
-          }
-        }
-      }
-    },
     "Swap" : {
       "comment" : "Button: make the swap the review shows (a verb)",
       "localizations" : {
@@ -40857,34 +40605,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兑换历史"
-          }
-        }
-      }
-    },
-    "Swap across every Monad venue" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intercambia en todas las plataformas de Monad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échangez sur toutes les plateformes Monad"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 Monad 거래소에서 스왑"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在所有 Monad 交易场所兑换"
           }
         }
       }
@@ -42010,34 +41730,6 @@
     },
     "Telegram" : {
       "shouldTranslate" : false
-    },
-    "Tell us what went wrong" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuéntanos qué salió mal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites-nous ce qui n'a pas fonctionné"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어떤 문제가 있었는지 알려 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "告诉我们出了什么问题"
-          }
-        }
-      }
     },
     "Terms of Use" : {
       "localizations" : {
@@ -48366,34 +48058,6 @@
         }
       }
     },
-    "Verify every contract DyorHQ uses" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica cada contrato que usa DyorHQ"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifiez chaque contrat utilisé par DyorHQ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 사용하는 모든 컨트랙트 확인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "验证 DyorHQ 使用的每个合约"
-          }
-        }
-      }
-    },
     "Verify your email" : {
       "localizations" : {
         "es" : {
@@ -48700,34 +48364,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "交易量周期"
-          }
-        }
-      }
-    },
-    "Volume, fees and P&L across DyorHQ" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volumen, comisiones y PnL en todo DyorHQ"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volume, frais et PnL sur DyorHQ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 전체의 거래량, 수수료, 손익"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 全平台的交易量、手续费和盈亏"
           }
         }
       }
@@ -51181,10 +50817,6 @@
         }
       }
     },
-    "Your All-in-One Crypto App" : {
-      "comment" : "DyorHQ's tagline, under the wordmark. Ask the owner before translating it.",
-      "shouldTranslate" : false
-    },
     "Your Balance" : {
       "localizations" : {
         "es" : {
@@ -51782,6 +51414,10 @@
           }
         }
       }
+    },
+    "Your all-in-one crypto app." : {
+      "comment" : "Alliodesk's tagline. Kept in English in every language: ask the owner before translating it.",
+      "shouldTranslate" : false
     },
     "Your allocation" : {
       "localizations" : {

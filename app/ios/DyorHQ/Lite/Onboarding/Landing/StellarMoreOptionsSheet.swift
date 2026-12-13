@@ -588,9 +588,9 @@ private extension StellarMoreOption {
         case .importWallet:
             Text("Recovery phrase or secret key", tableName: "StellarOnboarding", comment: "Onboarding, More options: a row of the sheet that opens Import a wallet, to bring a Stellar wallet the user already has from its recovery phrase (12 or 24 words) or its secret key (S…). Stellar and S… are never translated")
         case .existingPasskey:
-            Text("I already have a passkey", tableName: "StellarOnboarding", comment: "Onboarding, More options: a row of the sheet that signs in with a DyorHQ passkey the user made before. Use the system's word for passkey, naming no provider")
+            Text("I already have a passkey", tableName: "StellarOnboarding", comment: "Onboarding, More options: a row of the sheet that signs in with an Alliodesk passkey the user made before. Use the system's word for passkey, naming no provider")
         case .email:
-            Text("Email and password", tableName: "StellarOnboarding", comment: "Onboarding, More options: a row of the sheet that signs in to an account made with an email and a password in an earlier version of DyorHQ")
+            Text("Email and password", tableName: "StellarOnboarding", comment: "Onboarding, More options: a row of the sheet that signs in to an account made with an email and a password in an earlier version of Alliodesk")
         case .watch:
             OnboardingCopy.text(OnboardingCopy.watchAnAddress)
         }
@@ -604,7 +604,7 @@ private extension StellarMoreOption {
         case .existingPasskey:
             LocalizedStringResource("Sign in with the passkey you made before.", table: "StellarOnboarding", comment: "Onboarding, More options: under I already have a passkey, a row of the sheet. It names no provider, since the passkey may be saved anywhere")
         case .email:
-            LocalizedStringResource("Only for accounts made with an email before.", table: "StellarOnboarding", comment: "Onboarding, More options: under Email and password, a row of the sheet. It is only for accounts made with an email and a password in an earlier version of DyorHQ; new accounts by email use Continue with email, a door of the first screen, with a code")
+            LocalizedStringResource("Only for accounts made with an email before.", table: "StellarOnboarding", comment: "Onboarding, More options: under Email and password, a row of the sheet. It is only for accounts made with an email and a password in an earlier version of Alliodesk; new accounts by email use Continue with email, a door of the first screen, with a code")
         case .watch:
             OnboardingCopy.followAccount
         }

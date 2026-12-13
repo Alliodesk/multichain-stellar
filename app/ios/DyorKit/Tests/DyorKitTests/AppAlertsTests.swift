@@ -349,7 +349,7 @@ final class AppAlertsTests: XCTestCase {
             let watched = PerpAlertText.risk(PerpRiskNotice(position: p, level: level, usage: 0.9, distance: 0.05), asset: "BTC", canAct: false)
             XCTAssertFalse(watched.body.contains("Add margin"), "\(level)")
             XCTAssertFalse(watched.body.contains("reduce"), "\(level)")
-            XCTAssertTrue(watched.body.hasSuffix("You're watching this wallet: DyorHQ can't change its positions."), "\(level)")
+            XCTAssertTrue(watched.body.hasSuffix("You're watching this wallet: Alliodesk can't change its positions."), "\(level)")
         }
     }
 
