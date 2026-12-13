@@ -55,9 +55,17 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: lite.appending(path: "DyorHQ/Lite/Trade/StellarTradeView.swift").path))
     }
 
-    func testTheMenuIsStellarsSections() {
-        XCTAssertEqual(MenuItem.stellarItems, [.home, .spot, .earn, .launch, .disperse, .portfolio, .help],
-                       "no Moments, Perps or News: the app is Stellar's only")
+    func testTheMenuIsStellarsSections() throws {
+        XCTAssertEqual(MenuItem.stellarItems, [.home, .spot, .earn, .launch, .disperse, .portfolio, .news, .help],
+                       "no Moments or Perps: the app is Stellar's only; News sits next to Portfolio")
+        XCTAssertTrue(SideMenuView.presentsScreen(.news), "News opens after the menu's cover has closed")
+        // The shell presents the headlines for News and the help page for Get Help, each its own screen.
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let shell = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Shell/StellarAppRoot.swift"), encoding: .utf8)
+        XCTAssertTrue(shell.contains("case .news: NewsView()"))
+        XCTAssertTrue(shell.contains("case .help: GetHelpView()"))
+        XCTAssertFalse(shell.contains("case .news, .help:"), "News is never Get Help")
     }
 
     func testEachRowsStellarTab() {
@@ -74,6 +82,7 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertEqual(MenuItem.disperse.stellarSubtitle, "Pay many addresses at once")
         XCTAssertEqual(MenuItem.portfolio.stellarSubtitle, "Volume, fees and P&L on Stellar")
         XCTAssertEqual(MenuItem.help.stellarSubtitle, MenuItem.help.subtitle, "Get Help is the app's")
+        XCTAssertEqual(MenuItem.news.stellarSubtitle, MenuItem.news.subtitle, "News is the app's")
         XCTAssertEqual(MenuItem.disperse.title, StellarDisperseText.title)
     }
 
@@ -380,7 +389,7 @@ final class StellarRoutingTests: XCTestCase {
     // MARK: - The side menu on Stellar
 
     func testEveryMenuRow() {
-        for item in MenuItem.stellarItems + [.news] {
+        for item in MenuItem.stellarItems {
             let router = makeRouter()
             router.menuOpen = true
             router.open(item)

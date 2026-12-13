@@ -327,7 +327,8 @@ struct StellarShellView: View {
             .fullScreenCover(item: $router.presented) { screen in
                 switch screen {
                 case .portfolio: StellarPortfolioView()
-                case .news, .help: GetHelpView()
+                case .news: NewsView()
+                case .help: GetHelpView()
                 case .profile: ProfileView(presented: true)
                 case .notifications: NotificationCenterView()
                 case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? ""))

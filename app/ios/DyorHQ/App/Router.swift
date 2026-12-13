@@ -385,12 +385,12 @@ enum MenuItem: String, CaseIterable, Identifiable {
 #if STELLAR_LITE
 
 extension MenuItem {
-    /// The side menu's rows (docs/DESIGN-stellar-native.md §2.6): Stellar's sections, each tab's and Portfolio and Get
-    /// Help, which present a screen.
-    static let stellarItems: [MenuItem] = [.home, .spot, .earn, .launch, .disperse, .portfolio, .help]
+    /// The side menu's rows (docs/DESIGN-stellar-native.md §2.6): Stellar's sections, each tab's, and Portfolio, News
+    /// (next to Portfolio, the app's quick way to the headlines) and Get Help, which present a screen.
+    static let stellarItems: [MenuItem] = [.home, .spot, .earn, .launch, .disperse, .portfolio, .news, .help]
 
     /// The Stellar tab the row opens: Spot the Swap tab, Earn the Earn tab. Nil for a row that presents a screen
-    /// (Disperse, Portfolio, Get Help), or isn't listed (Perps, Moments, News).
+    /// (Disperse, Portfolio, News, Get Help), or isn't listed (Perps, Moments).
     var stellarTab: StellarTab? {
         switch self {
         case .home: return .home
@@ -406,7 +406,8 @@ extension MenuItem {
         liteTr(LocalizedStringResource("stellarTab.earn", defaultValue: "Earn", table: "Lite", comment: "[tight] The Stellar section for lending to earn interest: its side menu row and its tab"))
     }
 
-    /// What the section holds, under its name in the menu: Stellar's sections' own lines; Get Help's is the app's.
+    /// What the section holds, under its name in the menu: Stellar's sections' own lines; News's and Get Help's are the
+    /// app's.
     var stellarSubtitle: String {
         switch self {
         case .home: return liteTr(LocalizedStringResource("Balances and markets", table: "StellarShell", comment: "The side menu on Stellar: what its Home holds (the account's balances and Stellar's markets), under the row's name"))
