@@ -103,6 +103,10 @@ struct StellarSwapRoute: Equatable, Identifiable {
     var totalLossBps: Int? = nil
     /// The most this route sells at a price impact of 5% or less; nil when the amount is within it already.
     var maxAmountAtImpact: Int64? = nil
+    /// How the route splits the amount, as the quote says (`StellarQuoteRoute.plan`); nil from an older server.
+    var plan: [StellarQuoteRoute.Split]? = nil
+    /// The server's estimate of the route's network fee, in stroops (`StellarQuoteRoute.networkFee`); nil when unknown.
+    var networkFee: Int64? = nil
     var id: String { venue }
 
     /// A venue's name: proper names, never translated.
@@ -773,6 +777,8 @@ final class StellarSwapModel {
             shown.valueOutUsd = r.valueOutUsd
             shown.totalLossBps = r.totalLossBps
             shown.maxAmountAtImpact = r.maxAmountAtImpact.flatMap { Int64($0) }
+            shown.plan = r.plan
+            shown.networkFee = r.networkFee.flatMap { Int64($0) }.flatMap { $0 >= 0 ? $0 : nil }
             return shown
         }
     }

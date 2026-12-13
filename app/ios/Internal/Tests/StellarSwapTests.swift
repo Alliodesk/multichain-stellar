@@ -156,12 +156,13 @@ final class StellarSwapTests: XCTestCase {
     /// USDC direct otherwise).
     private func quote(_ routes: [(venue: String, out: Int64, minOut: Int64)], expiresIn: TimeInterval = 60, needsEnable: [String] = [],
                        paths: [String: [String]] = [:], impacts: [String: Int] = ["soroswap": 42], sell: String = "XLM", buy: String = "USDC",
-                       amountIn: Int64 = 100_000_000, slippageBps: Int = 100, starter: Bool = false) throws -> SwapQuote {
+                       amountIn: Int64 = 100_000_000, slippageBps: Int = 100, starter: Bool = false,
+                       extra: [String: String] = [:]) throws -> SwapQuote {
         let rows = routes.enumerated().map { index, route in
             let path = paths[route.venue] ?? (route.venue == "sdex" ? ["native", usdcClassic] : [xlmContract, usdcContract])
             return """
             {"venue": "\(route.venue)", "amountOut": "\(route.out)", "minOut": "\(route.minOut)", "priceImpactBps": \(impacts[route.venue].map(String.init) ?? "null"),
-             "path": [\(path.map { "\"\($0)\"" }.joined(separator: ", "))], "best": \(index == 0)}
+             "path": [\(path.map { "\"\($0)\"" }.joined(separator: ", "))], "best": \(index == 0)\(extra[route.venue].map { ", " + $0 } ?? "")}
             """
         }
         let best = try XCTUnwrap(routes.first)
@@ -1949,6 +1950,38 @@ extension StellarSwapTests {
         XCTAssertEqual(paths.first?.pools, 2, "two hops, two pools")
         XCTAssertEqual(route.stepKind, "swap_soroswap")
         XCTAssertEqual(StellarSwapRoute.name("phoenix"), "Phoenix")
+    }
+
+    /// A Soroswap API route's plan becomes Route's paths, whole percents adding up to 100, a split with no venues going
+    /// through the route's own; a plan that doesn't add up is one path; its network fee is what Details shows.
+    func testARoutesPlanAndFeeComeFromItsQuote() async throws {
+        let source = FakeSwapSource()
+        source.quotes = [try quote([("soroswap", 18_900_000, 18_711_000)], extra: ["soroswap": """
+            "provider": "soroswap_api", "networkFee": "123456",
+            "plan": [{"percent": 33.4, "venues": ["soroswap", "phoenix"], "pools": 2},
+                     {"percent": 33.3, "venues": [], "pools": 0}, {"percent": 33.3, "venues": ["aqua"], "pools": 1}]
+            """])]
+        let model = try model(source)
+        model.amountText = "10"
+        await quoteOnce(model)
+        let route = try XCTUnwrap(model.shownRoute)
+        XCTAssertEqual(route.networkFee, 123_456)
+        XCTAssertEqual(model.networkFee, 123_456, "the quote's own estimate before the fee table's")
+        let paths = StellarSwapPath.paths(route, assets: model.pathText(route))
+        XCTAssertEqual(paths.map(\.percent), [34, 33, 33])
+        XCTAssertEqual(paths.map(\.percent).reduce(0, +), 100)
+        XCTAssertEqual(paths[0].venues, ["soroswap", "phoenix"])
+        XCTAssertEqual(paths[0].assets, "Soroswap → Phoenix")
+        XCTAssertEqual(paths[1].venues, ["soroswap"], "no venues named: the route's own")
+        XCTAssertEqual(paths[1].pools, 1, "never fewer than one pool")
+        XCTAssertEqual(StellarSwapPath.wholePercents([50.5, 49.5]), [51, 49])
+        XCTAssertEqual(StellarSwapPath.wholePercents([100 / 3, 100 / 3, 100 / 3]).reduce(0, +), 100)
+
+        var odd = route
+        odd.plan = try decode([StellarQuoteRoute.Split].self, #"[{"percent": 60, "venues": ["soroswap"], "pools": 1}, {"percent": 60, "venues": ["sdex"], "pools": 1}]"#)
+        XCTAssertEqual(StellarSwapPath.paths(odd, assets: "XLM → USDC").map(\.percent), [100], "shares adding up to 120: one path")
+        odd.plan = try decode([StellarQuoteRoute.Split].self, #"[{"percent": 0, "venues": ["soroswap"], "pools": 1}]"#)
+        XCTAssertEqual(StellarSwapPath.paths(odd, assets: "XLM → USDC").first?.assets, "XLM → USDC", "no share: one path")
     }
 
     /// The receipt names what the transaction brought (the last step that reports it) and links the swap's own hash; a

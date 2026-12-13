@@ -74,10 +74,30 @@ struct StellarSwapPath: Equatable, Identifiable {
     /// The assets it goes through, by code: "XLM → USDC".
     let assets: String
 
-    /// A route's paths. Until quotes carry a split (a later server adds a plan of `{percent, venues, pools}` to each
-    /// route), a route is one path at 100% through its own venue, with one pool per hop of its path.
+    /// A route's paths: its quote's plan, the shares in whole percents adding up to 100 (largest remainder), a split
+    /// with no venues named going through the route's own venue. Without a plan, or with one whose shares don't add up
+    /// to about 100, the route is one path at 100% through its venue, with a pool per hop. The assets passed are the
+    /// route's, so a path of several names its venues in their place ("Soroswap → Phoenix").
     static func paths(_ route: StellarSwapRoute, assets: String) -> [StellarSwapPath] {
-        [StellarSwapPath(id: 0, percent: 100, venues: [route.venue], pools: max(1, route.path.count - 1), assets: assets)]
+        let single = [StellarSwapPath(id: 0, percent: 100, venues: [route.venue], pools: max(1, route.path.count - 1), assets: assets)]
+        let splits = (route.plan ?? []).filter { $0.percent.isFinite && $0.percent > 0 }
+        let total = splits.reduce(0) { $0 + $1.percent }
+        guard !splits.isEmpty, abs(total - 100) <= 1 else { return single }
+        let percents = wholePercents(splits.map { $0.percent * 100 / total })
+        return splits.enumerated().map { index, split in
+            let venues = split.venues.isEmpty ? [route.venue] : split.venues
+            return StellarSwapPath(id: index, percent: percents[index], venues: venues, pools: max(1, split.pools),
+                                   assets: splits.count == 1 ? assets : venues.map(StellarSwapRoute.name).joined(separator: " → "))
+        }
+    }
+
+    /// Shares that add up to 100 as whole percents adding up to 100: each rounded down, the rest given one by one to the
+    /// largest remainders.
+    static func wholePercents(_ shares: [Double]) -> [Int] {
+        var whole = shares.map { Int($0.rounded(.down)) }
+        let order = shares.indices.sorted { shares[$0] - Double(whole[$0]) > shares[$1] - Double(whole[$1]) }
+        for i in order.prefix(max(0, 100 - whole.reduce(0, +))) { whole[i] += 1 }
+        return whole
     }
 }
 
@@ -122,15 +142,17 @@ extension StellarSwapRoute {
 }
 
 extension StellarSwapModel {
-    /// The network fee of the swap on screen, in stroops: its route's step at the fees' current estimate (else the
-    /// shipped default), and an Enable step's when the bought asset must be enabled, as the review prices the steps it
-    /// hasn't built (`StellarFeeSummary.estimatedTotal`). Nil without a route, or for a step nothing prices.
+    /// The network fee of the swap on screen, in stroops: its route's step at the quote's own estimate for it (else the
+    /// fees' current estimate, else the shipped default), and an Enable step's when the bought asset must be enabled, as
+    /// the review prices the steps it hasn't built (`StellarFeeSummary.estimatedTotal`). Nil without a route, or for a
+    /// step nothing prices.
     var networkFee: Int64? {
         guard let route = shownRoute else { return nil }
         let kinds = [route.stepKind] + (needsEnable ? ["trust"] : [])
         var total: Int64 = 0
         for kind in kinds {
-            guard let each = source?.fees?.estimate(kind) ?? StellarFeeDefaults.estimate(kind) else { return nil }
+            let quoted = kind == route.stepKind ? route.networkFee : nil
+            guard let each = quoted ?? source?.fees?.estimate(kind) ?? StellarFeeDefaults.estimate(kind) else { return nil }
             total += max(0, each)
         }
         return total
