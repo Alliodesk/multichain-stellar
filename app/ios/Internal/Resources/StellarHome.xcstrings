@@ -65,35 +65,6 @@
         }
       }
     },
-    "Dollar values use mainnet market prices. Testnet assets have no value." : {
-      "comment" : "Stellar Home, under the balance card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los valores en dólares usan precios de mercado de mainnet. Los activos de testnet no tienen valor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les valeurs en dollars utilisent les prix du marché du mainnet. Les actifs du testnet n'ont aucune valeur."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "달러 가치는 메인넷 시장 가격을 사용해요. 테스트넷 자산은 가치가 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "美元价值采用主网市场价格。测试网资产没有价值。"
-          }
-        }
-      }
-    },
     "Earned" : {
       "comment" : "[tight] Stellar Home, My Holdings' Earn tab: under the interest a position has earned so far, in dollars",
       "localizations" : {
@@ -326,89 +297,89 @@
         }
       }
     },
-    "Send about %@ XLM or USDC on Stellar to your account. Funds usually arrive in seconds." : {
+    "Send about %@ XLM or USDC on Stellar to your account." : {
       "comment" : "Stellar Home, the add-funds card on Stellar's main network: how to fund a new account. %@ is an amount of XLM (2). XLM, USDC and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envía unos %@ XLM o USDC en Stellar a tu cuenta. Los fondos suelen llegar en segundos."
+            "value" : "Envía unos %@ XLM o USDC en Stellar a tu cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyez environ %@ XLM ou des USDC sur Stellar vers votre compte. Les fonds arrivent généralement en quelques secondes."
+            "value" : "Envoyez environ %@ XLM ou des USDC sur Stellar vers votre compte."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar에서 약 %@ XLM 또는 USDC를 계정으로 보내세요. 자금은 보통 몇 초 안에 도착해요."
+            "value" : "Stellar에서 약 %@ XLM 또는 USDC를 계정으로 보내세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Stellar 上向你的账户发送约 %@ XLM 或 USDC。资金通常几秒内到账。"
+            "value" : "在 Stellar 上向你的账户发送约 %@ XLM 或 USDC。"
           }
         }
       }
     },
-    "Send test XLM or USDC on the Stellar testnet to your account, or fund it once with Friendbot below." : {
+    "Send test XLM or USDC, or use Friendbot below once." : {
       "comment" : "Stellar Home, the add-funds card on Stellar's test network, while the account can still claim Friendbot's free test XLM (one claim per address). Friendbot is Stellar's faucet, never translated; XLM, USDC and Stellar neither",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envía XLM o USDC de prueba en la testnet de Stellar a tu cuenta, o fondéala una vez con Friendbot abajo."
+            "value" : "Envía XLM o USDC de prueba, o usa Friendbot abajo una vez."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyez des XLM ou des USDC de test sur le testnet de Stellar vers votre compte, ou financez-le une fois avec Friendbot ci-dessous."
+            "value" : "Envoyez des XLM ou des USDC de test, ou utilisez Friendbot ci-dessous une fois."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar 테스트넷에서 테스트용 XLM 또는 USDC를 계정으로 보내거나, 아래 Friendbot으로 한 번 충전하세요."
+            "value" : "테스트용 XLM 또는 USDC를 보내거나, 아래 Friendbot을 한 번 사용하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Stellar 测试网上向你的账户发送测试 XLM 或 USDC，或用下方的 Friendbot 充值一次。"
+            "value" : "发送测试 XLM 或 USDC，或使用下方的 Friendbot 一次。"
           }
         }
       }
     },
-    "Send test XLM or USDC on the Stellar testnet to your account." : {
+    "Send test XLM or USDC to your account." : {
       "comment" : "Stellar Home, the add-funds card on Stellar's test network, once the account had Friendbot's free test XLM. XLM, USDC and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envía XLM o USDC de prueba en la testnet de Stellar a tu cuenta."
+            "value" : "Envía XLM o USDC de prueba a tu cuenta."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyez des XLM ou des USDC de test sur le testnet de Stellar vers votre compte."
+            "value" : "Envoyez des XLM ou des USDC de test vers votre compte."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar 테스트넷에서 테스트용 XLM 또는 USDC를 계정으로 보내세요."
+            "value" : "테스트용 XLM 또는 USDC를 계정으로 보내세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Stellar 测试网上向你的账户发送测试 XLM 或 USDC。"
+            "value" : "向你的账户发送测试 XLM 或 USDC。"
           }
         }
       }
@@ -442,66 +413,66 @@
         }
       }
     },
-    "Swap %@ for %@ at the best price across Stellar's venues." : {
-      "comment" : "Stellar Home, the add-funds card once the account is funded: its first trade. The values are asset codes (XLM, then USDC), never translated; Stellar's venues are the exchanges a swap is routed through",
+    "Compare quotes from Stellar's venues." : {
+      "comment" : "Stellar Home, the add-funds card once the account is funded, under Make your first trade (its button names the swap): Swap compares quotes from the exchanges a swap can go through. Stellar is never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Swap %1$@ for %2$@ at the best price across Stellar's venues."
+            "value" : "Compare quotes from Stellar's venues."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Intercambia %1$@ por %2$@ al mejor precio entre las plataformas de Stellar."
+            "value" : "Compara cotizaciones de las plataformas de Stellar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échangez %1$@ contre %2$@ au meilleur prix parmi les plateformes de Stellar."
+            "value" : "Comparez les cotations des plateformes de Stellar."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar 거래소 전체에서 가장 좋은 가격으로 %1$@ → %2$@ 스왑하세요."
+            "value" : "Stellar 거래소들의 견적을 비교하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Stellar 各交易场所中以最优价格将 %1$@ 兑换为 %2$@。"
+            "value" : "比较 Stellar 各交易场所的报价。"
           }
         }
       }
     },
-    "Swap some %@ for XLM to pay your network fees from then on. DyorHQ pays this first swap’s fee." : {
-      "comment" : "Under the add-funds card's starter offer on Stellar Home: why and what. %@ is an asset code the account holds (USDC), never translated; XLM and DyorHQ are never translated",
+    "Get XLM for network fees. Alliodesk pays this swap’s fee." : {
+      "comment" : "Under the add-funds card's starter offer on Stellar Home: the swap brings XLM, which pays the network fees from then on, and Alliodesk pays the fee of this one swap. XLM and Alliodesk are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Intercambia algo de %@ por XLM para pagar tus comisiones de red a partir de ahora. DyorHQ paga la comisión de este primer intercambio."
+            "value" : "Consigue XLM para las comisiones de red. Alliodesk paga la de este intercambio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Échangez un peu de %@ contre des XLM pour payer vos frais de réseau désormais. DyorHQ paie les frais de ce premier échange."
+            "value" : "Obtenez des XLM pour les frais de réseau. Alliodesk paie ceux de cet échange."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앞으로 네트워크 수수료를 낼 수 있도록 %@ 일부를 XLM으로 스왑하세요. 이 첫 스왑의 수수료는 DyorHQ가 냅니다."
+            "value" : "네트워크 수수료용 XLM을 받으세요. 이 스왑 수수료는 Alliodesk가 내요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将部分 %@ 兑换为 XLM，以便此后支付网络费用。此次首次兑换的费用由 DyorHQ 支付。"
+            "value" : "获取 XLM 用于网络费用。此次兑换的费用由 Alliodesk 支付。"
           }
         }
       }
@@ -564,31 +535,31 @@
         }
       }
     },
-    "Your first swap into XLM is on DyorHQ" : {
-      "comment" : "Stellar Home, the add-funds card on mainnet for an account that holds another asset but no XLM: DyorHQ pays the network fee of its one first swap into XLM; after that the user pays network fees from their XLM. DyorHQ and XLM are never translated",
+    "Your first swap into XLM is on Alliodesk" : {
+      "comment" : "Stellar Home, the add-funds card on mainnet for an account that holds another asset but no XLM: Alliodesk pays the network fee of its one first swap into XLM; after that the user pays network fees from their XLM. Alliodesk and XLM are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu primer intercambio a XLM corre por cuenta de DyorHQ"
+            "value" : "Tu primer intercambio a XLM corre por cuenta de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre premier échange en XLM est offert par DyorHQ"
+            "value" : "Votre premier échange en XLM est offert par Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "XLM으로의 첫 스왑은 DyorHQ가 부담합니다"
+            "value" : "XLM으로의 첫 스왑은 Alliodesk가 부담해요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "首次兑换为 XLM 的费用由 DyorHQ 承担"
+            "value" : "首次兑换为 XLM 的费用由 Alliodesk 承担"
           }
         }
       }

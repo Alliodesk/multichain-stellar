@@ -165,15 +165,10 @@ struct StellarPortfolioView: View {
                 metric("Trades", "\(totals.trades)", tint: .primary)
             }
             // The network's fees, paid in XLM as MON is on Monad: never part of Fees paid.
-            Text("Network fees paid: \(StellarFormat.units(totals.networkFeesStroops)) XLM", tableName: "StellarPortfolio", comment: "Stellar Portfolio, under the figures: the Stellar network fees the account paid in the period, apart from DyorHQ's fees. %@ is an amount (0.0154); XLM is never translated")
+            Text("Network fees paid: \(StellarFormat.units(totals.networkFeesStroops)) XLM", tableName: "StellarPortfolio", comment: "Stellar Portfolio, under the figures: the Stellar network fees the account paid in the period, apart from Alliodesk's fees. %@ is an amount (0.0154); XLM is never translated")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .unreadFigure(unread)
             statusLine
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarPortfolio", comment: "Stellar Portfolio, in the hero card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
         }
         .padding(16)
         .cardBackground()
@@ -548,7 +543,7 @@ private struct StellarAssetsCard: View {
     }
 
     private var retiredText: Text {
-        Text("Retired", tableName: "StellarPortfolio", comment: "[tight] Stellar Portfolio, My Holdings: a coin of DyorHQ's first (v1) Stellar launchpad, which is retired: it can be viewed and sold or claimed, never bought")
+        Text("Retired", tableName: "StellarPortfolio", comment: "[tight] Stellar Portfolio, My Holdings: a coin of Alliodesk's first (v1) Stellar launchpad, which is retired: it can be viewed and sold or claimed, never bought")
     }
 
     /// A token's row.

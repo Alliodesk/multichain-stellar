@@ -110,7 +110,7 @@ struct StellarReceiveSheet: View {
         }
         VStack(spacing: 8) {
             StellarDepositAddress(address: address) { copy(address) }
-            Paragraph(LocalizedStringResource("Send XLM or any Stellar asset you've enabled to this address. No memo needed: this address is yours alone.", table: "StellarWallet", comment: "Deposit on Stellar, under the account's address: what can be sent to it, and that no memo is needed (an exchange may ask for one when it sends to a shared address; this one is the user's own). XLM and Stellar are never translated"))
+            Paragraph(LocalizedStringResource("Send XLM or any asset you've enabled. No memo needed.", table: "StellarWallet", comment: "Deposit on Stellar, under the account's address: what can be sent to it, and that no memo is needed (an exchange may ask for one when it sends to a shared address; this one is the user's own). XLM and Stellar are never translated"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

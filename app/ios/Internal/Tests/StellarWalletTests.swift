@@ -539,7 +539,7 @@ final class StellarWalletTests: XCTestCase {
 
         let transfer = try XCTUnwrap(try walletSources().first { $0.name == "StellarTransferSheet.swift" }).text
         XCTAssertTrue(transfer.contains("store.earnPlan(deposit: deposit, market: market, amount: review.amount, all: review.all, name: shown.code)"))
-        XCTAssertTrue(transfer.contains(#"Text("Your whole position, with what it earns until the withdrawal goes through.", tableName: "StellarEarn""#),
+        XCTAssertTrue(transfer.contains(#"Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn""#),
                       "the review says so, in Earn's words")
     }
 

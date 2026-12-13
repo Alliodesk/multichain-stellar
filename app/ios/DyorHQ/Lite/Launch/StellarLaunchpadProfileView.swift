@@ -210,10 +210,7 @@ struct StellarLaunchpadProfileView: View {
             Text("Fees")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Paragraph(LocalizedStringResource("Received: creator fees you claimed. Claimable: creator fees you can claim now, those owed to you from before a fee recipient change included. Holder rewards are claims of their own. Claim All sends one transaction per claim, one after another, each with its own network fee.", table: "StellarLaunchBoard", comment: "Under the fee tiles and claims of My Launchpad on Stellar: what Received and Claimable count (Claimable includes the fees owed from before a fee recipient change), that holder rewards are claimed apart, and how Claim All runs"))
-                if StellarChain.isTestnet {
-                    Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarLaunchBoard", comment: "Under My Launchpad's dollar figures on Stellar testnet: they come from real mainnet prices, while testnet assets themselves are worth nothing"))
-                }
+                Paragraph(LocalizedStringResource("Claim All sends one transaction per claim, each with its own network fee.", table: "StellarLaunchBoard", comment: "Under the fee tiles and claims of My Launchpad on Stellar: Claim All sends one transaction per claim, each with its own network fee"))
             }
         }
     }
@@ -365,7 +362,7 @@ struct StellarLaunchpadProfileView: View {
         } header: {
             Text(StellarLaunchBoardWords.retired)
         } footer: {
-            Paragraph(LocalizedStringResource("On DyorHQ's retired launchpad: a coin still on its curve can be sold, not bought, and its creator fees can still be claimed.", table: "StellarLaunchBoard", comment: "Under My Launchpad's Retired section on Stellar: coins from DyorHQ's previous launchpad take sales and creator fee claims only. DyorHQ is never translated"))
+            Paragraph(LocalizedStringResource("On Alliodesk's retired launchpad: sell and claim creator fees only.", table: "StellarLaunchBoard", comment: "Under My Launchpad's Retired section on Stellar: coins from Alliodesk's previous launchpad take sales and creator fee claims only. Alliodesk is never translated"))
         }
     }
 
@@ -426,7 +423,7 @@ struct StellarLaunchpadProfileView: View {
 
 /// My Launchpad's words (table StellarLaunchBoard).
 enum StellarLaunchBoardWords {
-    static let retired = LocalizedStringResource("Retired", table: "StellarLaunchBoard", comment: "[tight] A section of My Launchpad on Stellar: the coins held or launched on DyorHQ's previous, retired launchpad")
+    static let retired = LocalizedStringResource("Retired", table: "StellarLaunchBoard", comment: "[tight] A section of My Launchpad on Stellar: the coins held or launched on Alliodesk's previous, retired launchpad")
 }
 
 // MARK: - Claims
@@ -1379,8 +1376,8 @@ enum StellarClaimAllWording {
     }
 
     static func reviewFooter(holdsFees: Bool) -> LocalizedStringResource {
-        holdsFees ? LocalizedStringResource("Each claim is its own transaction, sent one after another. Your phone checks each one against this review before it signs, and refuses anything else.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows")
-            : LocalizedStringResource("Each claim is its own transaction, sent one after another. Your phone checks that each one pays you before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar testnet: every claim is a separate transaction; the phone checks that each pays the account before it signs, and doesn't check the network fee there")
+        holdsFees ? LocalizedStringResource("Each claim is its own transaction, checked against this review before your phone signs it.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows")
+            : LocalizedStringResource("Each claim is its own transaction. Your phone signs it only if it pays you; on testnet it doesn't check the network fee.", table: "StellarLaunchBoard", comment: "The Claim All review on My Launchpad on Stellar testnet: every claim is a separate transaction; the phone checks that each pays the account before it signs, and doesn't check the network fee there")
     }
 }
 

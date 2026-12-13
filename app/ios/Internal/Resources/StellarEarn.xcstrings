@@ -322,7 +322,7 @@
       }
     },
     "Blend's rate history couldn't be loaded. Retrying every 30 seconds." : {
-      "comment" : "Stellar Earn's chart view, in place of the chart: the market's rate history couldn't be read; DyorHQ tries again by itself. Blend is a protocol's name, never translated",
+      "comment" : "Stellar Earn's chart view, in place of the chart: the market's rate history couldn't be read; Alliodesk tries again by itself. Blend is a protocol's name, never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -466,31 +466,31 @@
         }
       }
     },
-    "DyorHQ records this market's rate every 10 minutes from when it's listed." : {
-      "comment" : "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from. DyorHQ is never translated",
+    "Alliodesk records this rate every 10 minutes." : {
+      "comment" : "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from (a reading every 10 minutes since the market was listed). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ registra la tasa de este mercado cada 10 minutos desde que se lista."
+            "value" : "Alliodesk registra esta tasa cada 10 minutos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ enregistre le taux de ce marché toutes les 10 minutes depuis son ajout."
+            "value" : "Alliodesk enregistre ce taux toutes les 10 minutes."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ는 이 마켓이 등록된 때부터 10분마다 이율을 기록해요."
+            "value" : "Alliodesk는 이 이율을 10분마다 기록해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 自该市场上线起每 10 分钟记录一次其利率。"
+            "value" : "Alliodesk 每 10 分钟记录一次该利率。"
           }
         }
       }
@@ -763,7 +763,7 @@
       }
     },
     "No Rate History Yet" : {
-      "comment" : "Stellar Earn's chart view, in place of the chart: DyorHQ hasn't recorded enough of this market's rates to draw one (title case)",
+      "comment" : "Stellar Earn's chart view, in place of the chart: Alliodesk hasn't recorded enough of this market's rates to draw one (title case)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -849,37 +849,37 @@
         }
       }
     },
-    "On testnet, Blend's pool uses its own test %@, not the %@ in your wallet." : {
-      "comment" : "Stellar Earn, under the market of Blend's own test USDC on the test network: it isn't the USDC the wallet holds. Both values are the asset's code (USDC). Blend is never translated",
+    "Blend's testnet pool uses its own test %@." : {
+      "comment" : "Stellar Earn, under the market of Blend's own test USDC on the test network: it isn't the USDC the wallet holds. The value is the asset's code (USDC). Blend is never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "On testnet, Blend's pool uses its own test %1$@, not the %2$@ in your wallet."
+            "value" : "Blend's testnet pool uses its own test %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En testnet, el pool de Blend usa su propio %1$@ de prueba, no el %2$@ de tu billetera."
+            "value" : "El pool de testnet de Blend usa su propio %@ de prueba."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur le testnet, le pool de Blend utilise son propre %1$@ de test, pas le %2$@ de votre portefeuille."
+            "value" : "Le pool du testnet de Blend utilise son propre %@ de test."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트넷에서 Blend 풀은 지갑의 %2$@가 아닌 자체 테스트 %1$@를 사용해요."
+            "value" : "Blend 테스트넷 풀은 자체 테스트 %@를 사용해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在测试网上，Blend 的池子使用它自己的测试 %1$@，而不是你钱包里的 %2$@。"
+            "value" : "Blend 的测试网资金池使用它自己的测试 %@。"
           }
         }
       }
@@ -1377,31 +1377,31 @@
         }
       }
     },
-    "Your whole position, with what it earns until the withdrawal goes through." : {
+    "Your whole position, plus interest until it settles." : {
       "comment" : "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toda tu posición, con lo que gane hasta que se complete el retiro."
+            "value" : "Toda tu posición, más el interés hasta que se complete."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toute votre position, avec ce qu'elle rapporte jusqu'à ce que le retrait soit effectué."
+            "value" : "Toute votre position, plus les intérêts jusqu'à son exécution."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "포지션 전체를, 출금이 완료될 때까지 쌓이는 이자와 함께 받아요."
+            "value" : "포지션 전체와, 처리될 때까지 쌓이는 이자예요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "您的全部仓位，连同提现完成前产生的收益。"
+            "value" : "你的全部仓位，加上完成前产生的利息。"
           }
         }
       }

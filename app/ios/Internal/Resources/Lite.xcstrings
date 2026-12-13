@@ -386,37 +386,37 @@
         }
       }
     },
-    "Testnet is Stellar's test network. Test XLM and other test assets have no value, and nothing you do there touches your Mainnet account's funds." : {
-      "comment" : "Under the question before the first switch to Stellar's test network. Stellar and XLM are names, never translated; Testnet and Mainnet as the switch names them",
+    "Test assets have no value. Your Mainnet funds aren't touched." : {
+      "comment" : "Under the question before the first switch to Stellar's test network: test assets are worth nothing, and nothing done there touches the account's Mainnet funds. Testnet and Mainnet as the switch names them",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Testnet is Stellar's test network. Test XLM and other test assets have no value, and nothing you do there touches your Mainnet account's funds."
+            "value" : "Test assets have no value. Your Mainnet funds aren't touched."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testnet es la red de prueba de Stellar. Los XLM de prueba y los demás activos de prueba no tienen valor, y nada de lo que hagas allí afecta a los fondos de tu cuenta en Mainnet."
+            "value" : "Los activos de prueba no tienen valor. Tus fondos de Mainnet no se tocan."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Testnet est le réseau de test de Stellar. Les XLM de test et les autres actifs de test n’ont aucune valeur, et rien de ce que vous y faites ne touche aux fonds de votre compte sur Mainnet."
+            "value" : "Les actifs de test n’ont aucune valeur. Vos fonds Mainnet ne sont pas touchés."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트넷은 Stellar의 테스트 네트워크입니다. 테스트 XLM과 다른 테스트 자산은 가치가 없으며, 테스트넷에서 하는 어떤 일도 메인넷 계정의 자금에 영향을 주지 않습니다."
+            "value" : "테스트 자산은 가치가 없습니다. 메인넷 자금에는 영향을 주지 않습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "测试网是 Stellar 的测试网络。测试 XLM 和其他测试资产没有价值，你在测试网上的任何操作都不会影响你主网账户的资金。"
+            "value" : "测试资产没有价值。你的主网资金不受影响。"
           }
         }
       }

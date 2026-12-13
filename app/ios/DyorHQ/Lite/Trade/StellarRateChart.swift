@@ -121,17 +121,17 @@ struct StellarRateChart: View {
             ContentUnavailableView {
                 Label("Chart Unavailable", systemImage: "wifi.exclamationmark")
             } description: {
-                Paragraph(LocalizedStringResource("Blend's rate history couldn't be loaded. Retrying every 30 seconds.", table: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: the market's rate history couldn't be read; DyorHQ tries again by itself. Blend is a protocol's name, never translated"))
+                Paragraph(LocalizedStringResource("Blend's rate history couldn't be loaded. Retrying every 30 seconds.", table: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: the market's rate history couldn't be read; Alliodesk tries again by itself. Blend is a protocol's name, never translated"))
             }
         } else {
             ContentUnavailableView {
                 Label {
-                    Text("No Rate History Yet", tableName: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: DyorHQ hasn't recorded enough of this market's rates to draw one (title case)")
+                    Text("No Rate History Yet", tableName: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: Alliodesk hasn't recorded enough of this market's rates to draw one (title case)")
                 } icon: {
                     Image(systemName: "chart.line.uptrend.xyaxis")
                 }
             } description: {
-                Paragraph(LocalizedStringResource("DyorHQ records this market's rate every 10 minutes from when it's listed.", table: "StellarEarn", comment: "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from. DyorHQ is never translated"))
+                Paragraph(LocalizedStringResource("Alliodesk records this rate every 10 minutes.", table: "StellarEarn", comment: "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from (a reading every 10 minutes since the market was listed). Alliodesk is never translated"))
             }
         }
     }

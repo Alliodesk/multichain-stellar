@@ -105,7 +105,7 @@ struct StellarCreateLaunchView: View {
 
     /// What the form says under a ticker that reads as `token`.
     static func reservedTickerMessage(_ token: String) -> LocalizedStringResource {
-        LocalizedStringResource("This ticker looks like \(token), a widely traded token this coin isn't. Choose another ticker.", table: "StellarLaunch", comment: "Under the ticker field of Stellar's Launch a Coin screen: the ticker reads as a widely traded token's (XLM, USDC, AQUA…), which DyorHQ refuses. The value is that token's ticker, never translated")
+        LocalizedStringResource("This ticker looks like \(token). Choose another.", table: "StellarLaunch", comment: "Under the ticker field of Stellar's Launch a Coin screen: the ticker reads as a widely traded token's (XLM, USDC, AQUA…), which Alliodesk refuses. The value is that token's ticker, never translated")
     }
 
     private var quotes: [StellarLaunchpadEconomicsV2.Quote] { economics?.quotes.filter(\.enabled) ?? [] }
@@ -160,7 +160,7 @@ struct StellarCreateLaunchView: View {
             return LocalizedStringResource("New launches are paused.", table: "StellarLaunch", comment: "On Stellar's launch board and Launch a Coin screen: the launchpad takes no new launches for now")
         }
         if !launches.isPinned {
-            return LocalizedStringResource("This version of DyorHQ can't launch on Stellar's new launchpad yet. Update DyorHQ.", table: "StellarLaunch", comment: "On Stellar's Launch a Coin screen: this build of the app can't sign for the new launchpad. DyorHQ and Stellar are never translated")
+            return LocalizedStringResource("Update Alliodesk to launch on Stellar's new launchpad.", table: "StellarLaunch", comment: "On Stellar's Launch a Coin screen: this build of the app can't sign for the new launchpad yet, so it needs an update. Alliodesk and Stellar are never translated")
         }
         return nil
     }
@@ -486,16 +486,16 @@ struct StellarCreateLaunchView: View {
 
     /// Advanced's one footer, true for launchpad v2: the creator tax is charged on curve trades only; the creator (or the
     /// fee recipient) receives it with its share of the curve fee and, after graduation, its share of what the locked
-    /// Soroswap liquidity earns (the launch's own `protocolShareBps` going to DyorHQ); with sharing on, holders receive all
+    /// Soroswap liquidity earns (the launch's own `protocolShareBps` going to Alliodesk); with sharing on, holders receive all
     /// of it.
     static func feeFooter(_ terms: StellarLaunchTermsV2) -> LocalizedStringResource {
         let protocolShare = min(10_000, max(0, terms.protocolShareBps))
-        return LocalizedStringResource("Creator tax is charged on curve trades only. You, or the fee recipient you set, receive it with a share of the curve fee and, after graduation, \(NumberStyle.basisPoints(10_000 - protocolShare)) of the fees its locked \(terms.venue.name) liquidity earns (\(NumberStyle.basisPoints(protocolShare)) go to DyorHQ). With fee sharing on, holders receive all of it instead.", table: "StellarLaunch", comment: "The footer of Advanced on Stellar's Launch a Coin screen. The values are shares (50%, 50%) and the graduation venue's name (Soroswap, never translated). DyorHQ is never translated")
+        return LocalizedStringResource("Creator tax applies to curve trades only. You or your fee recipient get it, part of the curve fee and \(NumberStyle.basisPoints(10_000 - protocolShare)) of \(terms.venue.name) pool fees (\(NumberStyle.basisPoints(protocolShare)) to Alliodesk), unless fee sharing gives it to holders.", table: "StellarLaunch", comment: "The footer of Advanced on Stellar's Launch a Coin screen: the creator tax applies to curve trades only; the creator (or the fee recipient set) gets it, part of the curve fee and, after graduation, a share of the fees the locked pool earns, unless fee sharing sends it all to holders. The values are shares (50%), the graduation venue's name (Soroswap, never translated) and Alliodesk's share (50%). Alliodesk is never translated")
     }
 
     /// With fee sharing on, the creator fee and the creator's share of the curve fee go to holders: said in the review, so
     /// a creator who sets a fee knows there will be none to claim.
-    static let sharingTakesCreatorFees = LocalizedStringResource("With fee sharing on, the creator fee and the creator's share of the curve fee go to holders as rewards, so there are no creator fees to claim. Turn sharing off to keep them.", table: "StellarLaunch", comment: "On Stellar's Launch a Coin screen and its review, while Share fees with holders is on: the creator's fees all go to the coin's holders")
+    static let sharingTakesCreatorFees = LocalizedStringResource("With fee sharing on, your creator fees go to holders, so there's nothing to claim.", table: "StellarLaunch", comment: "On Stellar's Launch a Coin screen and its review, while Share fees with holders is on: the creator's fees all go to the coin's holders, so the creator has none to claim")
 
     // MARK: Review (§8.10.5 L)
 
@@ -568,10 +568,10 @@ struct StellarCreateLaunchView: View {
                 durationRow(Text("Graduation grace", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long a full curve may take to graduate before anyone can mark it delayed"), terms.durations.grace)
                 durationRow(Text("Fallback after", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long after a delay its fallback venue opens"),
                             Self.fallbackDelay(terms))
-                durationRow(Text("Refunds by DyorHQ after", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long after a delay DyorHQ's admin can switch it to refunds, before anyone can. DyorHQ is never translated"), terms.durations.rescueAdmin)
+                durationRow(Text("Refunds by Alliodesk after", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long after a delay Alliodesk's admin can switch it to refunds, before anyone can. Alliodesk is never translated"), terms.durations.rescueAdmin)
                 durationRow(Text("Refunds by anyone after", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long after a delay anyone can switch it to refunds"), terms.durations.rescuePublic)
-                durationRow(Text("Recipient takeover notice", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long the fee recipient has to veto a change DyorHQ's admin proposes. DyorHQ is never translated"), terms.durations.takeoverDelay)
-                durationRow(Text("Recipient takeover window", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: once its notice is over, how long a fee recipient change DyorHQ's admin proposed can be applied before it lapses. DyorHQ is never translated"), terms.durations.takeoverWindow)
+                durationRow(Text("Recipient takeover notice", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how long the fee recipient has to veto a change Alliodesk's admin proposes. Alliodesk is never translated"), terms.durations.takeoverDelay)
+                durationRow(Text("Recipient takeover window", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: once its notice is over, how long a fee recipient change Alliodesk's admin proposed can be applied before it lapses. Alliodesk is never translated"), terms.durations.takeoverWindow)
                 durationRow(Text("Pool fees collected every", tableName: "StellarLaunch", comment: "In the review of a Stellar launch: how often its pool's fees are collected after graduation"), terms.durations.harvestInterval)
             }
         }

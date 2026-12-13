@@ -396,8 +396,8 @@ struct StellarTransferSheet: View {
                 if let problem {
                     Paragraph(verbatim: problem.text).foregroundStyle(Color.attention)
                 }
-                if let usdc {
-                    Paragraph(LocalizedStringResource("On testnet, Blend's pool uses its own test \(market.code), not the \(usdc.code) in your wallet.", table: "StellarWallet", comment: "Transfer on Stellar's test network, under Blend's test USDC market: Blend's testnet pool lends a test token of its own that shares the code of the USDC the wallet holds (Circle's). Both values are that code (USDC). Blend and USDC are never translated"))
+                if usdc != nil {
+                    Paragraph(LocalizedStringResource("Blend's testnet pool uses its own test \(market.code).", table: "StellarWallet", comment: "Transfer on Stellar's test network, under Blend's test USDC market: Blend's testnet pool lends a test token of its own that shares the code of the USDC the wallet holds (Circle's), not that USDC. The value is that code (USDC). Blend and USDC are never translated"))
                         .foregroundStyle(.secondary)
                 }
                 if shortfall > 0, problem != .frozen, usdc == nil || routes[market.id] == true {
@@ -444,7 +444,7 @@ struct StellarTransferSheet: View {
         ) {
             DetailRow("Amount", verbatim: StellarFormat.amount(review.amount, code: shown.code, decimals: shown.decimals))
             if review.all {
-                Text("Your whole position, with what it earns until the withdrawal goes through.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
+                Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
                     .font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -466,7 +466,7 @@ struct StellarTransferSheet: View {
         async let account: Void = store.refreshAccount()
         _ = await (earn, holdings, account)
         if store.earnMarkets.isEmpty || store.status(.spot) == .failed || store.status(.earn) == .failed {
-            loadError = liteTr(LocalizedStringResource("Couldn't read Earn's markets or your balances, so nothing can be planned yet. Check your connection and try again.", table: "StellarWallet", comment: "Transfer on Stellar: the markets, the wallet's balances or what the user supplied couldn't be read"))
+            loadError = liteTr(LocalizedStringResource("Couldn't read Earn's markets or your balances. Check your connection and try again.", table: "StellarWallet", comment: "Transfer on Stellar: the markets, the wallet's balances or what the user supplied couldn't be read"))
         }
         loaded = true
     }

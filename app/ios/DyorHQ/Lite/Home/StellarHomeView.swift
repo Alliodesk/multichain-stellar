@@ -275,12 +275,6 @@ struct StellarHomeView: View {
                 splitStat(.launch, model.launchValue, .allocationLaunchpad)
             }
         }
-
-        if StellarChain.isTestnet {
-            Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarHome", comment: "Stellar Home, under the balance card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
     }
 
     /// The total, and the day's move in it, which wait for every part of the account (`StellarHomeModel.total`).

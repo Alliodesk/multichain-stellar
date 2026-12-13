@@ -144,7 +144,7 @@ struct StellarLaunchpadView: View {
                         .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 case .paused:
                     Label {
-                        Text("New launches are paused.", tableName: "StellarLaunchBoard", comment: "On Stellar's Launch board: DyorHQ paused new launches on its launchpad for now; coins already launched keep trading")
+                        Text("New launches are paused.", tableName: "StellarLaunchBoard", comment: "On Stellar's Launch board: Alliodesk paused new launches on its launchpad for now; coins already launched keep trading")
                     } icon: {
                         Image(systemName: "pause.circle")
                     }
@@ -274,11 +274,11 @@ struct StellarLaunchpadView: View {
             Image(systemName: "flame").font(.largeTitle).foregroundStyle(Color.brand)
             if model.availability == .notDeployed {
                 Text("New Launches Open Soon").font(.headline)
-                Paragraph(LocalizedStringResource("Launches appear here once the DyorHQ launchpad is live on Stellar.", table: "StellarLaunchBoard", comment: "Stellar's empty Launch board while DyorHQ's launchpad isn't deployed on this Stellar network yet. DyorHQ and Stellar are never translated"))
+                Paragraph(LocalizedStringResource("Launches appear here once the launchpad is live.", table: "StellarLaunchBoard", comment: "Stellar's empty Launch board while Alliodesk's launchpad isn't deployed on this Stellar network yet"))
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
                 Text("No Launches Yet").font(.headline)
-                Text("Be the first to launch a coin on DyorHQ.")
+                Text("Be the first to launch a coin on Alliodesk.", tableName: "StellarLaunchBoard", comment: "Stellar's empty Launch board, above Launch a Coin: no coin has been launched yet. Alliodesk is never translated")
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button { Haptics.tap(); showCreate = true } label: { Text("Launch a Coin").fontWeight(.semibold) }
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canLaunch)

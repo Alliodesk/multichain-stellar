@@ -338,31 +338,31 @@
         }
       }
     },
-    "Couldn't read Earn's markets or your balances, so nothing can be planned yet. Check your connection and try again." : {
+    "Couldn't read Earn's markets or your balances. Check your connection and try again." : {
       "comment" : "Transfer on Stellar: the markets, the wallet's balances or what the user supplied couldn't be read",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudieron leer los mercados de Rendimientos ni tus saldos, así que aún no se puede planear nada. Revisa tu conexión e inténtalo de nuevo."
+            "value" : "No se pudieron leer los mercados de Rendimientos ni tus saldos. Revisa tu conexión e inténtalo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de lire les marchés du Rendement ou vos soldes : rien ne peut encore être préparé. Vérifiez votre connexion et réessayez."
+            "value" : "Impossible de lire les marchés du Rendement ou vos soldes. Vérifiez votre connexion et réessayez."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "예치 마켓이나 잔액을 읽지 못해 아직 아무것도 준비할 수 없어요. 연결을 확인하고 다시 시도하세요."
+            "value" : "예치 마켓이나 잔액을 읽지 못했어요. 연결을 확인하고 다시 시도하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取理财市场或你的余额，暂时无法规划。请检查网络连接后重试。"
+            "value" : "无法读取理财市场或你的余额。请检查网络连接后重试。"
           }
         }
       }
@@ -512,31 +512,31 @@
         }
       }
     },
-    "Exchanges often need a memo to credit you. Use the one they give you." : {
+    "Sending to an exchange? Add the memo it gives you." : {
       "comment" : "Send on Stellar, under the memo field: an exchange's deposit address is shared, and its memo says whose account to credit",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los exchanges suelen necesitar un memo para abonarte. Usa el que te den."
+            "value" : "¿Envías a un exchange? Añade el memo que te dé."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les plateformes d'échange demandent souvent un mémo pour vous créditer. Utilisez celui qu'elles vous donnent."
+            "value" : "Vous envoyez vers une plateforme d'échange ? Ajoutez le mémo qu'elle vous donne."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "거래소는 입금 처리를 위해 메모를 요구하는 경우가 많아요. 거래소가 알려 준 메모를 사용하세요."
+            "value" : "거래소로 보내나요? 거래소가 알려 준 메모를 넣으세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "交易所通常需要备注才能为你入账。请使用它们提供的备注。"
+            "value" : "发送到交易所？请填写它提供的备注。"
           }
         }
       }
@@ -750,66 +750,66 @@
         }
       }
     },
-    "On testnet, Blend's pool uses its own test %@, not the %@ in your wallet." : {
-      "comment" : "Transfer on Stellar's test network, under Blend's test USDC market: Blend's testnet pool lends a test token of its own that shares the code of the USDC the wallet holds (Circle's). Both values are that code (USDC). Blend and USDC are never translated",
+    "Blend's testnet pool uses its own test %@." : {
+      "comment" : "Transfer on Stellar's test network, under Blend's test USDC market: Blend's testnet pool lends a test token of its own that shares the code of the USDC the wallet holds (Circle's), not that USDC. The value is that code (USDC). Blend and USDC are never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "On testnet, Blend's pool uses its own test %1$@, not the %2$@ in your wallet."
+            "value" : "Blend's testnet pool uses its own test %@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En la testnet, el pool de Blend usa su propio %1$@ de prueba, no el %2$@ de tu billetera."
+            "value" : "El pool de testnet de Blend usa su propio %@ de prueba."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur le testnet, le pool de Blend utilise ses propres %1$@ de test, pas les %2$@ de votre portefeuille."
+            "value" : "Le pool du testnet de Blend utilise ses propres %@ de test."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트넷에서 Blend 풀은 지갑의 %2$@ 대신 자체 테스트 %1$@ 토큰을 사용해요."
+            "value" : "Blend 테스트넷 풀은 자체 테스트 %@를 사용해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在测试网上，Blend 的资金池使用它自己的测试 %1$@，而不是你钱包中的 %2$@。"
+            "value" : "Blend 的测试网资金池使用它自己的测试 %@。"
           }
         }
       }
     },
-    "Send XLM or any Stellar asset you've enabled to this address. No memo needed: this address is yours alone." : {
+    "Send XLM or any asset you've enabled. No memo needed." : {
       "comment" : "Deposit on Stellar, under the account's address: what can be sent to it, and that no memo is needed (an exchange may ask for one when it sends to a shared address; this one is the user's own). XLM and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envía XLM o cualquier activo de Stellar que hayas activado a esta dirección. No hace falta memo: esta dirección es solo tuya."
+            "value" : "Envía XLM o cualquier activo que hayas activado. No hace falta memo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyez des XLM ou tout actif Stellar que vous avez activé à cette adresse. Aucun mémo n'est nécessaire : cette adresse n'est qu'à vous."
+            "value" : "Envoyez des XLM ou tout actif que vous avez activé. Aucun mémo n'est nécessaire."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 주소로 XLM 또는 사용 설정한 Stellar 자산을 보낼 수 있어요. 메모는 필요 없어요. 이 주소는 회원님만의 주소예요."
+            "value" : "XLM 또는 사용 설정한 자산을 보내세요. 메모는 필요 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可向此地址发送 XLM 或你已启用的任何 Stellar 资产。无需备注：此地址只属于你。"
+            "value" : "可发送 XLM 或你已启用的任何资产。无需备注。"
           }
         }
       }
@@ -930,31 +930,31 @@
         }
       }
     },
-    "Some assets here carry the code of another asset but have another issuer. Check the issuer before you send." : {
+    "Some assets here copy another asset's code. Check the issuer before you send." : {
       "comment" : "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Algunos activos de aquí llevan el código de otro activo, pero tienen otro emisor. Comprueba el emisor antes de enviar."
+            "value" : "Algunos activos de aquí copian el código de otro activo. Comprueba el emisor antes de enviar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains actifs ici portent le code d'un autre actif mais ont un autre émetteur. Vérifiez l'émetteur avant d'envoyer."
+            "value" : "Certains actifs ici copient le code d'un autre actif. Vérifiez l'émetteur avant d'envoyer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "여기 일부 자산은 다른 자산의 코드를 쓰지만 발행자가 달라요. 보내기 전에 발행자를 확인하세요."
+            "value" : "여기 일부 자산은 다른 자산의 코드를 따라 써요. 보내기 전에 발행자를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这里有些资产使用了其他资产的代码，但发行方不同。发送前请核对发行方。"
+            "value" : "这里有些资产仿用了其他资产的代码。发送前请核对发行方。"
           }
         }
       }
@@ -1284,31 +1284,89 @@
         }
       }
     },
-    "Unverified assets aren't listed by DyorHQ. Anyone can issue an asset with any code, a real one's included. Check the issuer before you send." : {
-      "comment" : "Send on Stellar, under the list of assets to send: what an Unverified badge means. DyorHQ is never translated",
+    "This is a contract, not a wallet. If it doesn't accept %@, funds sent here are lost." : {
+      "comment" : "Send on Stellar, under the To field, for a contract (C…) address and a picked token: most contracts can't send tokens back, so funds sent to the wrong one are lost. The value is the token's code (USDC), never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no lista los activos no verificados. Cualquiera puede emitir un activo con cualquier código, incluso el de uno real. Comprueba el emisor antes de enviar."
+            "value" : "Esto es un contrato, no una billetera. Si no acepta %@, los fondos enviados aquí se pierden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ ne référence pas les actifs non vérifiés. N'importe qui peut émettre un actif avec n'importe quel code, y compris celui d'un vrai. Vérifiez l'émetteur avant d'envoyer."
+            "value" : "C'est un contrat, pas un portefeuille. S'il n'accepte pas %@, les fonds envoyés ici sont perdus."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "미검증 자산은 DyorHQ 목록에 없는 자산이에요. 누구나 아무 코드로나 자산을 발행할 수 있고, 진짜 자산의 코드도 쓸 수 있어요. 보내기 전에 발행자를 확인하세요."
+            "value" : "지갑이 아닌 컨트랙트예요. %@를 받지 않는 컨트랙트라면 여기로 보낸 자금은 잃게 돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未验证资产不在 DyorHQ 的列表中。任何人都能用任意代码发行资产，包括真实资产的代码。发送前请核对发行方。"
+            "value" : "这是合约，不是钱包。如果它不接受 %@，发送到这里的资金将会丢失。"
+          }
+        }
+      }
+    },
+    "This is a contract, not a wallet. If it doesn't accept this token, funds sent here are lost." : {
+      "comment" : "Send on Stellar, under the To field, for a contract (C…) address before a token is picked: most contracts can't send tokens back, so funds sent to the wrong one are lost",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto es un contrato, no una billetera. Si no acepta este token, los fondos enviados aquí se pierden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C'est un contrat, pas un portefeuille. S'il n'accepte pas ce jeton, les fonds envoyés ici sont perdus."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지갑이 아닌 컨트랙트예요. 이 토큰을 받지 않는 컨트랙트라면 여기로 보낸 자금은 잃게 돼요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是合约，不是钱包。如果它不接受该代币，发送到这里的资金将会丢失。"
+          }
+        }
+      }
+    },
+    "Alliodesk doesn't list Unverified assets. Check the issuer before you send." : {
+      "comment" : "Send on Stellar, under the list of assets to send: what an Unverified badge means (anyone can issue an asset with any code, a real one's included). Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk no lista los activos no verificados. Comprueba el emisor antes de enviar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk ne référence pas les actifs non vérifiés. Vérifiez l'émetteur avant d'envoyer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "미검증 자산은 Alliodesk 목록에 없어요. 보내기 전에 발행자를 확인하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 不收录未验证资产。发送前请核对发行方。"
           }
         }
       }

@@ -187,7 +187,7 @@ struct StellarTokenDetailView: View {
                 HStack(alignment: .center, spacing: 10) {
                     StellarTokenLogo.init(symbol: code, classic: classic, image: Self.image(row: row, found: found), size: 44)
                     if unlisted {
-                        Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: DyorHQ lists no market for this token, so it has no price")
+                        Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price")
                             .font(.system(.title2, design: .rounded).weight(.semibold)).foregroundStyle(.secondary)
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -200,7 +200,7 @@ struct StellarTokenDetailView: View {
                     Text(verbatim: source).font(.footnote).foregroundStyle(.secondary)
                 }
                 if unlisted {
-                    Paragraph(LocalizedStringResource("DyorHQ lists no market for this token, so it has no price or chart here.", table: "StellarToken", comment: "A Stellar token's page, under “No market”: an asset DyorHQ doesn't list (any Stellar asset or token can be added by its address) has no price and no chart. DyorHQ is never translated"))
+                    Paragraph(LocalizedStringResource("This token has no price or chart here.", table: "StellarToken", comment: "A Stellar token's page, under “No market”: an asset Alliodesk doesn't list (any Stellar asset or token can be added by its address) has no price and no chart"))
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text("Past 24 hours").font(.footnote).foregroundStyle(.secondary)
@@ -216,10 +216,6 @@ struct StellarTokenDetailView: View {
                 }
             }
             .padding(.vertical, 6)
-        } footer: {
-            if isTestnet, !unlisted {
-                Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarToken", comment: "Under a Stellar token's price on its page: its dollar figures come from real mainnet prices, while testnet assets themselves are worth nothing"))
-            }
         }
     }
 
@@ -232,16 +228,15 @@ struct StellarTokenDetailView: View {
     /// Where the asset's dollar price comes from (§8.3): a registry asset's reference market (on testnet, mainnet's,
     /// which a testnet asset doesn't have), or a launch's curve or pool, in its quote asset. Nil when the row doesn't say.
     static func sourceLine(_ row: StellarMarketRow, isTestnet: Bool) -> String? {
-        let code = row.code
         switch row.priceSource.kind {
         case "reference":
             guard let market = row.priceSource.market, !market.isEmpty else { return nil }
             return isTestnet
-                ? liteTr(LocalizedStringResource("Mainnet market price (\(market)). Testnet \(code) has no value.", table: "StellarToken", comment: "A Stellar token's page, under its price on testnet: the dollar price is a real mainnet market's, while the testnet asset is worth nothing. The values are the market (Kraken XLM/USD) and the asset's code (XLM), never translated"))
+                ? liteTr(LocalizedStringResource("Mainnet market price (\(market)).", table: "StellarToken", comment: "A Stellar token's page, under its price on testnet: the dollar price is a real mainnet market's (the testnet asset itself is worth nothing). The value is the market (Kraken XLM/USD), never translated"))
                 : liteTr(LocalizedStringResource("Market price (\(market)).", table: "StellarToken", comment: "A Stellar token's page, under its price on mainnet: where the dollar price comes from. The value is the market (Kraken XLM/USD), never translated"))
         case "curve":
             guard let quote = row.priceSource.quote, !quote.isEmpty else { return nil }
-            return liteTr(LocalizedStringResource("Price on its DyorHQ curve, in \(quote).", table: "StellarToken", comment: "A Stellar launch coin's page, under its price: the price is set by its bonding curve on the DyorHQ launchpad. The value is the asset it is priced in (XLM, USDC), never translated. DyorHQ is never translated"))
+            return liteTr(LocalizedStringResource("Price on its launch curve, in \(quote).", table: "StellarToken", comment: "A Stellar launch coin's page, under its price: the price is set by its bonding curve on the Alliodesk launchpad. The value is the asset it is priced in (XLM, USDC), never translated"))
         case "pool":
             guard let quote = row.priceSource.quote, !quote.isEmpty else { return nil }
             return liteTr(LocalizedStringResource("Price on Soroswap, in \(quote).", table: "StellarToken", comment: "A graduated Stellar launch coin's page, under its price: the price is its Soroswap pool's. The value is the asset it is priced in (XLM, USDC), never translated. Soroswap is never translated"))
@@ -264,15 +259,15 @@ struct StellarTokenDetailView: View {
                     Image(systemName: "exclamationmark.shield")
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Color.attention)
-                Paragraph(LocalizedStringResource("This token carries the name of another token. Check its contract before you trade it.", table: "StellarToken", comment: "A Stellar token's page, under “Not the real USDC”: a look-alike token named like a listed one"))
+                Paragraph(LocalizedStringResource("Named like another token. Check its contract before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Not the real USDC”: a look-alike token named like a listed one"))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         case .unverified(let classic):
             Section {
                 Label("Unverified token", systemImage: "exclamationmark.shield").font(.subheadline.weight(.semibold)).foregroundStyle(Color.attention)
                 Paragraph(classic
-                    ? LocalizedStringResource("DyorHQ didn't list this asset. Anyone can issue a Stellar asset with any code, including a real one's. Check the issuer below before you trade it.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a classic Stellar asset DyorHQ doesn't list. DyorHQ and Stellar are never translated")
-                    : LocalizedStringResource("DyorHQ didn't list this token. Anyone can make a Stellar token with any name, including a real one's. Check the contract below before you trade it.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a token contract DyorHQ doesn't list. DyorHQ and Stellar are never translated"))
+                    ? LocalizedStringResource("Anyone can copy a real asset's code. Check the issuer below before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a classic Stellar asset Alliodesk doesn't list: anyone can issue one with any code")
+                    : LocalizedStringResource("Anyone can copy a real token's name. Check the contract below before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a token contract Alliodesk doesn't list: anyone can make one with any name"))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         case .testAsset:
@@ -283,7 +278,7 @@ struct StellarTokenDetailView: View {
                     Image(systemName: "testtube.2")
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                Paragraph(LocalizedStringResource("Only Blend's testnet pool uses this test USDC. It isn't Circle's USDC.", table: "StellarToken", comment: "A Stellar token's page, under “Blend test”, for Blend's test USDC: a test token the Blend lending protocol's testnet pool lends, which is not Circle's USDC. Blend, USDC and Circle are never translated"))
+                Paragraph(LocalizedStringResource("Blend's testnet pool uses this test USDC, not Circle's.", table: "StellarToken", comment: "A Stellar token's page, under “Blend test”, for Blend's test USDC: a test token the Blend lending protocol's testnet pool lends, which is not Circle's USDC. Blend, USDC and Circle are never translated"))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -324,7 +319,7 @@ struct StellarTokenDetailView: View {
     private var launchSection: some View {
         Section {
             if let retired = launch.retired {
-                LabeledContent("Made on", value: retired ? tr("A retired DyorHQ launchpad") : liteTr(LocalizedStringResource("The DyorHQ launchpad on Stellar", table: "StellarToken", comment: "A Stellar launch coin's page, “Made on” in “Launched on DyorHQ”: the coin was launched on DyorHQ's live launchpad on the Stellar network. DyorHQ and Stellar are never translated")))
+                LabeledContent("Made on", value: retired ? liteTr(LocalizedStringResource("A retired Alliodesk launchpad", table: "StellarToken", comment: "A Stellar launch coin's page, “Made on” in “Launched on Alliodesk”: the coin was launched on Alliodesk's previous, retired launchpad. Alliodesk is never translated")) : liteTr(LocalizedStringResource("The Alliodesk launchpad on Stellar", table: "StellarToken", comment: "A Stellar launch coin's page, “Made on” in “Launched on Alliodesk”: the coin was launched on Alliodesk's live launchpad on the Stellar network. Alliodesk and Stellar are never translated")))
             }
             if let phase = launch.phase.flatMap(Self.phaseTitle) { LabeledContent("Phase", value: phase) }
             // The creator by its public @handle and photo, else its short address; on someone else's coin, Report, and
@@ -332,9 +327,9 @@ struct StellarTokenDetailView: View {
             if let creator = launch.creator.flatMap(StellarAccountID.init) { StellarProfileRow(title: "Creator", address: creator) }
             Button("Open the Launch Page", systemImage: "arrow.up.right.circle") { openLaunchPage() }
         } header: {
-            Text("Launched on DyorHQ")
+            Text("Launched on Alliodesk", tableName: "StellarToken", comment: "[tight] A Stellar launch coin's page, the header of the section saying where the coin was made: the Alliodesk launchpad. Alliodesk is never translated")
         } footer: {
-            Paragraph(LocalizedStringResource("Anyone can launch a coin on DyorHQ: this says where the coin was made, not that DyorHQ vouches for it.", table: "StellarToken", comment: "The Stellar token search, under the DyorHQ launches section: being launched on DyorHQ is no endorsement. DyorHQ is never translated"))
+            Paragraph(LocalizedStringResource("Anyone can launch a coin on Alliodesk: it isn't an endorsement.", table: "StellarToken", comment: "Under the Alliodesk launches section of the Stellar token search, and under Launched on Alliodesk on a coin's page: being launched on Alliodesk is no endorsement. Alliodesk is never translated"))
         }
     }
 
@@ -342,8 +337,8 @@ struct StellarTokenDetailView: View {
     /// graduate, or in refund mode, as Monad names those; nil for one the app doesn't know.
     static func phaseTitle(_ phase: String) -> String? {
         switch phase {
-        case "curve": return liteTr(LocalizedStringResource("On its curve", table: "StellarToken", comment: "[tight] A Stellar launch coin's page, its phase in “Launched on DyorHQ”: the coin still trades on its bonding curve"))
-        case "graduated": return liteTr(LocalizedStringResource("Graduated to Soroswap", table: "StellarToken", comment: "[tight] A Stellar launch coin's page, its phase in “Launched on DyorHQ”: the coin left its bonding curve and trades in its Soroswap pool. Soroswap is never translated"))
+        case "curve": return liteTr(LocalizedStringResource("On its curve", table: "StellarToken", comment: "[tight] A Stellar launch coin's page, its phase in “Launched on Alliodesk”: the coin still trades on its bonding curve"))
+        case "graduated": return liteTr(LocalizedStringResource("Graduated to Soroswap", table: "StellarToken", comment: "[tight] A Stellar launch coin's page, its phase in “Launched on Alliodesk”: the coin left its bonding curve and trades in its Soroswap pool. Soroswap is never translated"))
         case "completed": return LaunchPhase.migrating.title
         case "rescued": return LaunchPhase.refund.title
         default: return nil
@@ -365,7 +360,7 @@ struct StellarTokenDetailView: View {
             }
             LabeledContent("Value") {
                 if unlisted {
-                    Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: DyorHQ lists no market for this token, so it has no price").foregroundStyle(.secondary)
+                    Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price").foregroundStyle(.secondary)
                 } else {
                     USDText(value: row?.priceUsd.map { Amount.units(BigUInt(balance.units), decimals: balance.decimals) * $0 })
                 }
@@ -383,7 +378,7 @@ struct StellarTokenDetailView: View {
         } footer: {
             if isXLM, let xlm, let split = Self.xlmSplit(xlm), split.locked > 0 {
                 let locked = StellarFormat.units(split.locked)
-                Paragraph(LocalizedStringResource("Stellar keeps \(locked) XLM of your balance as your account's minimum balance and for open offers. It's returned when you remove an asset or close an offer.", table: "StellarToken", comment: "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated"))
+                Paragraph(LocalizedStringResource("Stellar holds \(locked) XLM for your minimum balance and open offers, returned when you remove them.", table: "StellarToken", comment: "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated"))
             }
         }
     }
@@ -485,7 +480,7 @@ struct StellarTokenDetailView: View {
         switch phase {
         case "rescued":
             return LaunchAction(title: liteTr(LocalizedStringResource("Refund \(code) on its Launch page", table: "StellarToken", comment: "A Stellar launch coin's page, for a coin whose launch is in refund mode: opens its launch page, where holders give their coins back at a fixed rate. The value is the coin's ticker, never translated")),
-                                notice: liteTr(LocalizedStringResource("This coin's launch is in refund mode: refund it on its Launch page, at one fixed rate per coin for every holder and with no fees.", table: "StellarToken", comment: "Under the button on a Stellar launch coin's page when its launch is in refund mode: its graduation failed, so every holder can give coins back on its launch page for the same fixed amount per coin, with no fees")))
+                                notice: liteTr(LocalizedStringResource("Refunds are open: one fixed rate per coin for every holder, no fees.", table: "StellarToken", comment: "Under the button on a Stellar launch coin's page when its launch is in refund mode: its graduation failed, so every holder can give coins back on its launch page for the same fixed amount per coin, with no fees")))
         case "curve" where retired == true:
             return LaunchAction(title: liteTr(LocalizedStringResource("Sell \(code) on its Launch page", table: "StellarToken", comment: "A Stellar launch coin's page, for a coin on the retired launchpad's bonding curve: opens its launch page, where it can be sold but not bought. The value is the coin's ticker, never translated")),
                                 notice: RetiredLaunchpad.sellOnLaunchPage)

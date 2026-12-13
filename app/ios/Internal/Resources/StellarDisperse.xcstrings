@@ -1057,31 +1057,31 @@
         }
       }
     },
-    "An address, then its amount: a comma, a tab or a space between them. An address alone works too: enter or split its amount afterwards." : {
+    "An address, then an optional amount, separated by a comma, tab or space." : {
       "comment" : "Paste list, in Disperse on Stellar: how each pasted line is written",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una dirección y luego su cantidad, separadas por una coma, una tabulación o un espacio. También vale una dirección sola: escribe o reparte su cantidad después."
+            "value" : "Una dirección y, si quieres, su cantidad, separadas por una coma, una tabulación o un espacio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une adresse, puis son montant, séparés par une virgule, une tabulation ou un espace. Une adresse seule convient aussi : saisissez ou répartissez son montant ensuite."
+            "value" : "Une adresse, puis un montant facultatif, séparés par une virgule, une tabulation ou un espace."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "주소 다음에 수량을 쓰고, 쉼표나 탭, 공백으로 구분하세요. 주소만 써도 돼요. 수량은 나중에 입력하거나 나눌 수 있어요."
+            "value" : "주소 다음에 수량(선택)을 쓰고, 쉼표나 탭, 공백으로 구분하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "先写地址，再写数量，中间用逗号、制表符或空格分隔。也可以只写地址，之后再填写或平分数量。"
+            "value" : "先写地址，再写可选的数量，中间用逗号、制表符或空格分隔。"
           }
         }
       }
@@ -2619,31 +2619,31 @@
         }
       }
     },
-    "Sent as %lld transactions, one after another. If one fails, the ones after it aren't sent, and you'll see who was paid." : {
+    "Sent as %lld transactions in order. If one fails, the rest aren't sent." : {
       "comment" : "The review of a dispersal on Stellar that is too long for one transaction. The value is the number of transactions (2 or more)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se envía en %lld transacciones, una tras otra. Si una falla, las siguientes no se envían y verás a quién se pagó."
+            "value" : "Se envía en %lld transacciones, en orden. Si una falla, las demás no se envían."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoyé en %lld transactions, l'une après l'autre. Si l'une échoue, les suivantes ne sont pas envoyées et vous verrez qui a été payé."
+            "value" : "Envoyé en %lld transactions, dans l'ordre. Si l'une échoue, les suivantes ne sont pas envoyées."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "트랜잭션 %lld개로 차례대로 보내요. 하나가 실패하면 그 뒤는 보내지 않고, 누가 받았는지 보여드려요."
+            "value" : "트랜잭션 %lld개로 차례대로 보내요. 하나가 실패하면 나머지는 보내지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将分 %lld 笔交易依次发送。若其中一笔失败，其后的交易不会发送，你会看到哪些人已收到。"
+            "value" : "将分 %lld 笔交易依次发送。若其中一笔失败，其余的不会发送。"
           }
         }
       }
@@ -2793,31 +2793,31 @@
         }
       }
     },
-    "Some recipients may be paid already. Open their transaction with View and check it before you pay them again: they aren't in your list." : {
+    "Some recipients may be paid already and aren't in your list. Check with View before paying them again." : {
       "comment" : "The result of a dispersal on Stellar that stopped partway: a transaction was sent, or signed with no answer back, and its outcome isn't known yet. View is the button beside it, translated as in the app",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puede que a algunos destinatarios ya se les haya pagado. Abre su transacción con Ver y compruébala antes de volver a pagarles: no están en tu lista."
+            "value" : "Puede que a algunos destinatarios ya se les haya pagado y no están en tu lista. Compruébalo con Ver antes de volver a pagarles."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains destinataires sont peut-être déjà payés. Ouvrez leur transaction avec Voir et vérifiez-la avant de les payer à nouveau : ils ne sont pas dans votre liste."
+            "value" : "Certains destinataires sont peut-être déjà payés et ne sont pas dans votre liste. Vérifiez avec Voir avant de les payer à nouveau."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일부 받는 사람은 이미 받았을 수 있어요. 다시 보내기 전에 보기로 해당 트랜잭션을 열어 확인하세요. 이들은 목록에 없어요."
+            "value" : "일부 받는 사람은 이미 받았을 수 있고 목록에 없어요. 다시 보내기 전에 보기로 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "部分接收方可能已收到款项。再次付款前，请点“查看”打开其交易核对：他们不在你的列表中。"
+            "value" : "部分接收方可能已收到款项，且不在你的列表中。再次付款前请点“查看”核对。"
           }
         }
       }
@@ -3634,31 +3634,31 @@
         }
       }
     },
-    "Your list now holds only the recipients who weren't paid, so sending again pays no one twice." : {
+    "Your list now holds only the recipients who weren't paid." : {
       "comment" : "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu lista ahora solo tiene a los destinatarios que no cobraron, así que volver a enviar no paga a nadie dos veces."
+            "value" : "Tu lista ahora solo tiene a los destinatarios que no cobraron."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre liste ne contient plus que les destinataires non payés : renvoyer ne paie personne deux fois."
+            "value" : "Votre liste ne contient plus que les destinataires non payés."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이제 목록에는 받지 못한 사람만 남아 있어서, 다시 보내도 중복 지급되지 않아요."
+            "value" : "이제 목록에는 받지 못한 사람만 남아 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "列表现在只保留未收到款项的接收方，再次发送不会重复付款。"
+            "value" : "列表现在只保留未收到款项的接收方。"
           }
         }
       }

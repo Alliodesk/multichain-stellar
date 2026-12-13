@@ -94,124 +94,124 @@
         }
       }
     },
-    "Dollar values use mainnet market prices. Testnet assets have no value." : {
-      "comment" : "Under My Launchpad's dollar figures on Stellar testnet: they come from real mainnet prices, while testnet assets themselves are worth nothing",
+    "Be the first to launch a coin on Alliodesk." : {
+      "comment" : "Stellar's empty Launch board, above Launch a Coin: no coin has been launched yet. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los valores en dólares usan precios de mercado de mainnet. Los activos de testnet no tienen valor."
+            "value" : "Sé el primero en lanzar una moneda en Alliodesk."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les valeurs en dollars utilisent les prix du marché du mainnet. Les actifs du testnet n'ont aucune valeur."
+            "value" : "Soyez le premier à lancer un jeton sur Alliodesk."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "달러 가치는 메인넷 시장 가격을 사용해요. 테스트넷 자산은 가치가 없어요."
+            "value" : "Alliodesk에서 처음으로 코인을 런칭해 보세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "美元价值采用主网市场价格。测试网资产没有价值。"
+            "value" : "成为第一个在 Alliodesk 上发射代币的人。"
           }
         }
       }
     },
-    "Each claim is its own transaction, sent one after another. Your phone checks each one against this review before it signs, and refuses anything else." : {
+    "Each claim is its own transaction, checked against this review before your phone signs it." : {
       "comment" : "The Claim All review on My Launchpad on Stellar: every claim is a separate transaction, and the phone signs only what the review shows",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada reclamo es su propia transacción y se envían uno tras otro. Tu teléfono comprueba cada una con esta revisión antes de firmarla y rechaza cualquier otra cosa."
+            "value" : "Cada reclamo es su propia transacción, comprobada con esta revisión antes de que tu teléfono la firme."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque réclamation est une transaction à part, envoyées l'une après l'autre. Votre téléphone vérifie chacune par rapport à ce récapitulatif avant de la signer, et refuse tout le reste."
+            "value" : "Chaque réclamation est une transaction à part, vérifiée par rapport à ce récapitulatif avant que votre téléphone la signe."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "수령마다 별도의 거래이며 차례로 보내져요. 휴대폰은 서명하기 전에 각 거래를 이 검토 내용과 대조하고, 그 밖의 것은 모두 거부해요."
+            "value" : "수령마다 별도의 거래이며, 휴대폰이 서명하기 전에 이 검토 내용과 대조해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每笔领取都是单独的一笔交易，依次发送。你的手机会在签名前将每笔交易与此确认页核对，并拒绝任何不符的内容。"
+            "value" : "每笔领取都是单独的一笔交易，手机签名前会与此确认页核对。"
           }
         }
       }
     },
-    "Each claim is its own transaction, sent one after another. Your phone checks that each one pays you before it signs, and refuses anything else. On testnet it doesn't check the network fee." : {
+    "Each claim is its own transaction. Your phone signs it only if it pays you; on testnet it doesn't check the network fee." : {
       "comment" : "The Claim All review on My Launchpad on Stellar testnet: every claim is a separate transaction; the phone checks that each pays the account before it signs, and doesn't check the network fee there",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada reclamo es su propia transacción y se envían uno tras otro. Tu teléfono comprueba que cada uno te paga antes de firmarlo y rechaza cualquier otra cosa. En testnet no comprueba la comisión de red."
+            "value" : "Cada reclamo es su propia transacción. Tu teléfono solo la firma si te paga; en testnet no comprueba la comisión de red."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque réclamation est une transaction à part, envoyées l'une après l'autre. Votre téléphone vérifie que chacune vous paie avant de la signer, et refuse tout le reste. Sur testnet, il ne vérifie pas les frais de réseau."
+            "value" : "Chaque réclamation est une transaction à part. Votre téléphone ne la signe que si elle vous paie ; sur testnet, il ne vérifie pas les frais de réseau."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "수령마다 별도의 거래이며 차례로 보내져요. 휴대폰은 서명하기 전에 각 거래가 나에게 지급되는지 확인하고, 그 밖의 것은 모두 거부해요. 테스트넷에서는 네트워크 수수료를 확인하지 않아요."
+            "value" : "수령마다 별도의 거래예요. 휴대폰은 나에게 지급될 때만 서명하며, 테스트넷에서는 네트워크 수수료를 확인하지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每笔领取都是单独的一笔交易，依次发送。你的手机会在签名前确认每笔交易都付给你，并拒绝任何不符的内容。在测试网上，它不检查网络费。"
+            "value" : "每笔领取都是单独的一笔交易。只有付给你时手机才会签名；在测试网上，它不检查网络费。"
           }
         }
       }
     },
-    "Launches appear here once the DyorHQ launchpad is live on Stellar." : {
-      "comment" : "Stellar's empty Launch board while DyorHQ's launchpad isn't deployed on this Stellar network yet. DyorHQ and Stellar are never translated",
+    "Launches appear here once the launchpad is live." : {
+      "comment" : "Stellar's empty Launch board while Alliodesk's launchpad isn't deployed on this Stellar network yet",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los lanzamientos aparecerán aquí cuando el launchpad de DyorHQ esté activo en Stellar."
+            "value" : "Los lanzamientos aparecerán aquí cuando el launchpad esté activo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les lancements apparaîtront ici dès que le launchpad DyorHQ sera actif sur Stellar."
+            "value" : "Les lancements apparaîtront ici dès que le launchpad sera actif."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 런치패드가 Stellar에서 시작되면 여기에 런칭이 표시돼요."
+            "value" : "런치패드가 시작되면 여기에 런칭이 표시돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ Launchpad 在 Stellar 上线后，发射的币会显示在这里。"
+            "value" : "Launchpad 上线后，发射的币会显示在这里。"
           }
         }
       }
     },
     "New launches are paused." : {
-      "comment" : "On Stellar's Launch board: DyorHQ paused new launches on its launchpad for now; coins already launched keep trading",
+      "comment" : "On Stellar's Launch board: Alliodesk paused new launches on its launchpad for now; coins already launched keep trading",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -268,31 +268,31 @@
         }
       }
     },
-    "On DyorHQ's retired launchpad: a coin still on its curve can be sold, not bought, and its creator fees can still be claimed." : {
-      "comment" : "Under My Launchpad's Retired section on Stellar: coins from DyorHQ's previous launchpad take sales and creator fee claims only. DyorHQ is never translated",
+    "On Alliodesk's retired launchpad: sell and claim creator fees only." : {
+      "comment" : "Under My Launchpad's Retired section on Stellar: coins from Alliodesk's previous launchpad take sales and creator fee claims only. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En el launchpad retirado de DyorHQ: una moneda que sigue en su curva se puede vender, pero no comprar, y sus comisiones del creador aún se pueden reclamar."
+            "value" : "En el launchpad retirado de Alliodesk: solo vender y reclamar comisiones del creador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur le launchpad retiré de DyorHQ : un coin encore sur sa courbe peut être vendu, mais pas acheté, et ses frais du créateur peuvent toujours être réclamés."
+            "value" : "Sur le launchpad retiré d'Alliodesk : vente et réclamation des frais du créateur uniquement."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ의 운영 종료된 런치패드: 아직 커브에 있는 코인은 팔 수만 있고 살 수는 없으며, 크리에이터 수수료는 계속 수령할 수 있어요."
+            "value" : "Alliodesk의 운영 종료된 런치패드: 판매와 크리에이터 수수료 수령만 가능해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 DyorHQ 已退役的 Launchpad 上：仍在曲线上的币只能卖出，不能买入，其创作者费用仍可领取。"
+            "value" : "在 Alliodesk 已退役的 Launchpad 上：仅可卖出和领取创作者费用。"
           }
         }
       }
@@ -326,37 +326,37 @@
         }
       }
     },
-    "Received: creator fees you claimed. Claimable: creator fees you can claim now, those owed to you from before a fee recipient change included. Holder rewards are claims of their own. Claim All sends one transaction per claim, one after another, each with its own network fee." : {
-      "comment" : "Under the fee tiles and claims of My Launchpad on Stellar: what Received and Claimable count (Claimable includes the fees owed from before a fee recipient change), that holder rewards are claimed apart, and how Claim All runs",
+    "Claim All sends one transaction per claim, each with its own network fee." : {
+      "comment" : "Under the fee tiles and claims of My Launchpad on Stellar: Claim All sends one transaction per claim, each with its own network fee",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recibido: comisiones del creador que reclamaste. Reclamable: comisiones del creador que puedes reclamar ahora, incluidas las que se te deben de antes de un cambio de destinatario. Las recompensas para holders son reclamos aparte. Reclamar todo envía una transacción por reclamo, una tras otra, cada una con su propia comisión de red."
+            "value" : "Reclamar todo envía una transacción por reclamo, cada una con su propia comisión de red."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reçu : frais du créateur que vous avez réclamés. À réclamer : frais du créateur que vous pouvez réclamer maintenant, y compris ceux qui vous sont dus d'avant un changement de bénéficiaire. Les récompenses des détenteurs sont des réclamations à part. Tout réclamer envoie une transaction par réclamation, l'une après l'autre, chacune avec ses propres frais de réseau."
+            "value" : "Tout réclamer envoie une transaction par réclamation, chacune avec ses propres frais de réseau."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "받은 금액: 내가 수령한 크리에이터 수수료예요. 수령 가능: 지금 수령할 수 있는 크리에이터 수수료로, 수수료 수령인 변경 전부터 받을 수수료도 포함돼요. 홀더 보상은 따로 수령해요. 모두 수령은 수령마다 거래를 하나씩 차례로 보내며, 거래마다 네트워크 수수료가 따로 있어요."
+            "value" : "모두 수령은 수령마다 거래를 하나씩 보내며, 거래마다 네트워크 수수료가 따로 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已收到：你已领取的创作者费用。可领取：你现在可以领取的创作者费用，包括费用接收人变更前欠你的费用。持有者奖励会单独领取。全部领取会为每笔领取依次发送一笔交易，每笔都有自己的网络费用。"
+            "value" : "全部领取会为每笔领取发送一笔交易，每笔都有自己的网络费用。"
           }
         }
       }
     },
     "Retired" : {
-      "comment" : "[tight] A section of My Launchpad on Stellar: the coins held or launched on DyorHQ's previous, retired launchpad",
+      "comment" : "[tight] A section of My Launchpad on Stellar: the coins held or launched on Alliodesk's previous, retired launchpad",
       "localizations" : {
         "es" : {
           "stringUnit" : {
