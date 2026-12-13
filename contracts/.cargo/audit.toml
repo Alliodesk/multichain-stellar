@@ -14,4 +14,12 @@ ignore = [
   # WASM (cargo tree --target wasm32v1-none lists it for none of the workspace packages). Remove this line once
   # soroban-sdk moves to ed25519-dalek 3.x or curve25519-dalek 5.1.0 or later.
   "RUSTSEC-2026-0620",
+  # serde_json 1.0.154: deep nesting can overflow the stack (0650), RawValue from a Map skips validation (0649), and a
+  # bool map key can give a non-UTF-8 error message (0659). serde_json runs only on the build machine, on input the
+  # build controls (build scripts, the SDK's macros, the test host); no contract parses JSON at run time. Moving it in
+  # this lockfile changes the built WASMs (13 of 14 differ at 1.0.157), so it moves with the soroban-sdk upgrade that
+  # rebuilds and re-reviews them. Remove these lines with that upgrade.
+  "RUSTSEC-2026-0649",
+  "RUSTSEC-2026-0650",
+  "RUSTSEC-2026-0659",
 ]

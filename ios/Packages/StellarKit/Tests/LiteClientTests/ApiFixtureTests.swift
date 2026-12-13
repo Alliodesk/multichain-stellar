@@ -74,6 +74,7 @@ final class ApiFixtureTests: XCTestCase {
         "tx-status.legacy": (roundTrip(TxStatus.self), []),
         "swap-quote": (roundTrip(SwapQuote.self), []),
         "swap-quote.legacy": (roundTrip(SwapQuote.self), []),
+        "swap-quote.soroswap-api": (roundTrip(SwapQuote.self), []),
         "markets": (roundTrip(StellarMarkets.self), []),
         "market": (roundTrip(StellarMarketDetail.self), []),
         "market-history": (roundTrip(StellarPriceHistory.self), []),
@@ -192,6 +193,31 @@ final class ApiFixtureTests: XCTestCase {
         XCTAssertEqual(quote.routes?.filter(\.best).map(\.venue), ["soroswap"])
         XCTAssertEqual(quote.starterSwap, SwapQuote.StarterSwap(eligible: false, reason: "activation"))
         XCTAssertNil(try ApiFixtures.decode("swap-quote.legacy", as: SwapQuote.self).routes)
+        // Each route's split and its network fee estimate; the Soroswap API's mark only on a route the API quoted.
+        let soroswap = try XCTUnwrap(quote.routes?.first)
+        XCTAssertNil(soroswap.provider)
+        XCTAssertEqual(soroswap.plan, [StellarQuoteRoute.Split(percent: 100, venues: ["soroswap"], pools: 1)])
+        XCTAssertEqual(soroswap.networkFee, "500000")
+        let viaApi = try XCTUnwrap(ApiFixtures.decode("swap-quote.soroswap-api", as: SwapQuote.self).routes)
+        XCTAssertEqual(viaApi.map(\.provider), ["soroswap_api", nil])
+        XCTAssertEqual(viaApi.first?.plan, soroswap.plan)
+        let sdex = try XCTUnwrap(quote.routes?.last)
+        XCTAssertNil(sdex.provider)
+        XCTAssertEqual(sdex.plan?.first?.venues, ["sdex"])
+        XCTAssertEqual(sdex.networkFee, "10000")
+        // A route from a server before them: nil, never a failure.
+        let older = """
+            {"venue": "sdex", "amountOut": "18911200", "minOut": "18816644", "priceImpactBps": null,
+             "path": ["native", "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"], "best": false}
+            """
+        let old = try JSONDecoder().decode(StellarQuoteRoute.self, from: Data(older.utf8))
+        XCTAssertNil(old.provider)
+        XCTAssertNil(old.plan)
+        XCTAssertNil(old.networkFee)
+        // A split across ways, as an aggregator route answers it, with a share that isn't whole.
+        let split = try JSONDecoder().decode([StellarQuoteRoute.Split].self, from: Data(#"[{"percent": 62.5, "venues": ["soroswap", "aquarius"], "pools": 2}, {"percent": 37.5, "venues": [], "pools": 1}]"#.utf8))
+        XCTAssertEqual(split.map(\.percent), [62.5, 37.5])
+        XCTAssertEqual(split.map(\.pools), [2, 1])
 
         let board = try ApiFixtures.decode("launches", as: StellarLaunchBoard.self)
         XCTAssertEqual(board.counts?.explore, 12)

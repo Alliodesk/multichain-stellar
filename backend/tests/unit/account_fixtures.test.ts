@@ -3,7 +3,8 @@
 // them. GET /v1/account's owner view (account.json), its public view for ?address= with no token
 // (account.public.json, cached 15 s), the same with a token (byte for byte the owner view) and with neither (400
 // address_required); a missing account (account.missing.json); activation with nothing to do (account-activate.json);
-// GET /v1/recipient (recipient.json); GET /v1/fees (fees.json); POST /v1/swap/quote (swap-quote.json); and the plans of
+// GET /v1/recipient (recipient.json); GET /v1/fees (fees.json); POST /v1/swap/quote (swap-quote.json, and with the
+// Soroswap API's key swap-quote.soroswap-api.json); and the plans of
 // a send (plan-send.json) and a swap that enables USDC first (plan.json), whose transactions are built afresh, so their
 // envelopes are compared by what they say rather than byte for byte.
 import { Address, Keypair, nativeToScVal, SorobanDataBuilder, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
@@ -223,6 +224,29 @@ Deno.test("POST /v1/swap/quote is swap-quote.json: every venue's route, what nee
   account(ME, [usdcLine("5.2300000")]);
   const a = await ask("POST", "/swap/quote", { token, body: { sell: "XLM", buy: "USDC", amount: "100000000", slippageBps: 50 } });
   assertEquals([a.status, a.body], [200, await fixture("swap-quote")]);
+});
+
+Deno.test("POST /v1/swap/quote with the Soroswap API's key is swap-quote.soroswap-api.json: the API's router route in Soroswap's place", async () => {
+  account(ME, [usdcLine("5.2300000")]);
+  // Testnet's API quotes Soroswap's own pools through the router: the same pair, the same amount out.
+  const { replaceSoroswapFetch } = await import("../../supabase/functions/_shared/soroswap.ts");
+  replaceSoroswapFetch((() =>
+    Promise.resolve(Response.json({
+      amountIn: "100000000",
+      amountOut: "18938032",
+      otherAmountThreshold: "18843341",
+      priceImpactPct: "0.04",
+      platform: "router",
+      routePlan: [{ swapInfo: { protocol: "soroswap", path: [XLM.contract, USDC.contract] }, percent: "100" }],
+    }))) as typeof fetch);
+  Deno.env.set("SOROSWAP_API_KEY", "fixture-test-soroswap-key");
+  try {
+    const a = await ask("POST", "/swap/quote", { token, body: { sell: "XLM", buy: "USDC", amount: "100000000", slippageBps: 50 } });
+    assertEquals([a.status, a.body], [200, await fixture("swap-quote.soroswap-api")]);
+  } finally {
+    Deno.env.delete("SOROSWAP_API_KEY");
+    replaceSoroswapFetch(null);
+  }
 });
 
 /** What a built step's envelope says, for comparison with a fixture's. */
