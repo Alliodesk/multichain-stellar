@@ -99,8 +99,23 @@ struct StellarTransactionProgress: View {
     let steps: [StellarStepProgress]
     /// When set, a sent or confirmed row's "View" calls this with the transaction's hash instead of opening StellarExpert.
     var onView: ((String) -> Void)? = nil
-    /// The rows' type: the review list's subheadline, or the brand's on the swap's screens.
-    var font: Font = .subheadline
+    /// How the rows look: the review list's system type and colours, or the brand's on the swap's screens.
+    var look: Look = .list
+
+    /// The rows' type and colours. `.list`: the subheadline, the system's secondary grey for a step preparing or sent, and
+    /// View in the footnote type and the app's tint. `.brand`: the brand's callout, its secondary ink, and View in the
+    /// brand's footnote type and action colour.
+    enum Look {
+        case list
+        case brand
+
+        var font: Font { self == .brand ? .brandCallout : .subheadline }
+        /// A step preparing or sent.
+        var secondary: AnyShapeStyle { self == .brand ? AnyShapeStyle(Color.brandInkSecondary) : AnyShapeStyle(HierarchicalShapeStyle.secondary) }
+        var linkFont: Font { self == .brand ? .brandFootnote : .footnote }
+        /// View's colour; nil keeps the app's tint.
+        var linkTint: Color? { self == .brand ? .brandAction : nil }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -112,7 +127,7 @@ struct StellarTransactionProgress: View {
                     } icon: {
                         Image(systemName: "circle.dotted")
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(look.secondary)
                 case .confirming(let title):
                     Label {
                         Text("\(title): confirm with \(BiometricGate.promptName)", tableName: "StellarReview", comment: "The review's progress row on a passkey account: this step waits for the passkey prompt. The first value is the step (Swap XLM for USDC), the second the prompt's name (Face ID, Touch ID, Passcode)")
@@ -133,7 +148,7 @@ struct StellarTransactionProgress: View {
                     }
                 case .sent(let title, let hash):
                     HStack {
-                        Label("\(title) sent", systemImage: "paperplane").foregroundStyle(.secondary)
+                        Label("\(title) sent", systemImage: "paperplane").foregroundStyle(look.secondary)
                         Spacer()
                         // Until it confirms, the explorer is the only way to see whether a sent step landed — which the
                         // user must check before trying again after an error.
@@ -148,15 +163,15 @@ struct StellarTransactionProgress: View {
                 }
             }
         }
-        .font(font)
+        .font(look.font)
         .symbolRenderingMode(.hierarchical)
     }
 
     @ViewBuilder private func viewLink(_ hash: String) -> some View {
         if let onView {
-            Button("View") { onView(hash) }.font(.footnote)
+            Button("View") { onView(hash) }.font(look.linkFont).tint(look.linkTint)
         } else if let page = StellarExplorer.transaction(hash, network: LiteGate.pinned.network) {
-            Link("View", destination: page).font(.footnote)
+            Link("View", destination: page).font(look.linkFont).tint(look.linkTint)
         }
     }
 }

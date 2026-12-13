@@ -62,7 +62,7 @@ struct StellarSwapHistoryRow: View {
     var body: some View {
         Group {
             if let page {
-                Link(destination: page) { content }.foregroundStyle(.primary)
+                Link(destination: page) { content }.foregroundStyle(Color.brandInk)
             } else {
                 content
             }
@@ -81,7 +81,7 @@ struct StellarSwapHistoryRow: View {
                 Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.brandFootnote).foregroundStyle(Color.brandInkSecondary)
             }
             Spacer(minLength: 8)
-            if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary) }
+            if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.brandInkSecondary) }
         }
         .contentShape(Rectangle())
     }
@@ -126,10 +126,16 @@ struct StellarSwapHistorySheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.brandCanvas.ignoresSafeArea())
-            .navigationTitle(Text("Swap History"))
+            .navigationTitle(tr("Swap History"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                // The serif title, as Swap's own and its sheets' headers.
+                ToolbarItem(placement: .principal) {
+                    Text("Swap History").font(.brandTitle).foregroundStyle(Color.brandInk).accessibilityAddTraits(.isHeader)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { dismiss() } label: { Text("Done").font(.brandBodyBold).foregroundStyle(Color.brandAction) }
+                }
             }
             // Again after each swap settles, and once a passkey account's sign-in brings its session back.
             .task(id: "\(window.rawValue)-\(model.account ?? "")-\(settledSwaps)-\(session?.access == .session)") {

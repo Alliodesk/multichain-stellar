@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%@ available" : {
-      "comment" : "Swap on Stellar, at the top right of 'You sell': how much of the asset can be swapped (for XLM, the balance less what Stellar keeps in the account). The value is an amount with its code (1,432.43 XLM)",
+      "comment" : "Swap on Stellar, at the top right of 'You sell': how much of the asset can be swapped, rounded down (for XLM, the balance less what Stellar keeps in the account and the swap's network fees). The value is an amount with its code (1,432.43 XLM)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -639,31 +639,31 @@
         }
       }
     },
-    "No DyorHQ fee. Each open order keeps %@ XLM until it fills or you cancel it." : {
-      "comment" : "Under the limit order form: DyorHQ charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and DyorHQ are never translated",
+    "No Alliodesk fee. Each open order keeps %@ XLM until it fills or you cancel it." : {
+      "comment" : "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin comisión de DyorHQ. Cada orden abierta retiene %@ XLM hasta que se ejecute o la canceles."
+            "value" : "Sin comisión de Alliodesk. Cada orden abierta retiene %@ XLM hasta que se ejecute o la canceles."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucuns frais DyorHQ. Chaque ordre ouvert bloque %@ XLM jusqu'à son exécution ou son annulation."
+            "value" : "Aucuns frais Alliodesk. Chaque ordre ouvert bloque %@ XLM jusqu'à son exécution ou son annulation."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 수수료는 없습니다. 미체결 주문마다 체결되거나 취소할 때까지 %@ XLM이 묶입니다."
+            "value" : "Alliodesk 수수료는 없습니다. 미체결 주문마다 체결되거나 취소할 때까지 %@ XLM이 묶입니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 不收取费用。每个未成交订单会占用 %@ XLM，直到成交或你取消为止。"
+            "value" : "Alliodesk 不收取费用。每个未成交订单会占用 %@ XLM，直到成交或你取消为止。"
           }
         }
       }

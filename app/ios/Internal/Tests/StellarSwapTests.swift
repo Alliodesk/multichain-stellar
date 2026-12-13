@@ -9,6 +9,8 @@
 import DyorKit
 import DyorLite
 import StellarKit
+import SwiftUI
+import UIKit
 import XCTest
 
 /// The account's store as Swap sees it, with every answer set by the test and every request counted.
@@ -424,7 +426,7 @@ final class StellarSwapTests: XCTestCase {
         let view = try XCTUnwrap(sources.first { $0.name == "StellarSwapView.swift" }?.text)
         let details = try XCTUnwrap(sources.first { $0.name == "StellarSwapDetailsSheet.swift" }?.text)
         let layout = try XCTUnwrap(sources.first { $0.name == "StellarSwapReviewViews.swift" }?.text)
-        XCTAssertTrue(view.contains("detailsLine(warns: true) { Text(verbatim: StellarSwapWords.impact(bps)) }"), "the line, unknown included")
+        XCTAssertTrue(view.contains("detailsLine(warns: true) { Paragraph(verbatim: StellarSwapWords.impact(bps)) }"), "the line, unknown included")
         XCTAssertTrue(details.contains("SwapRow(Text(verbatim: StellarSwapWords.impactLabel), verbatim: StellarSwapWords.impactFigure(model.impactBps),"),
                       "Details' row, the figure the tier reads")
         XCTAssertTrue(layout.contains("SwapRow(Text(verbatim: StellarSwapWords.impactLabel), verbatim: StellarSwapWords.impactFigure(swap.impactBps), warns: swap.impactWarns)"),
@@ -443,7 +445,7 @@ final class StellarSwapTests: XCTestCase {
         var lite = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { lite.deleteLastPathComponent() }
         let sheet = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
-        XCTAssertTrue(sheet.contains("} else if let holdToConfirm {\n                    HoldToConfirmButton("), "the list review")
+        XCTAssertTrue(sheet.contains("} else if let holdToConfirm {\n                        HoldToConfirmButton("), "the list review")
         XCTAssertTrue(layout.contains("if let hold = confirm.hold {\n                        HoldToConfirmButton("), "the swap's review")
         XCTAssertTrue(sheet.contains("hold: holdToConfirm, prompts: confirmPrompts"))
         XCTAssertTrue(sheet.contains(".onLongPressGesture(minimumDuration: Self.duration"))
@@ -483,7 +485,7 @@ final class StellarSwapTests: XCTestCase {
         let sources = try swapSources()
         let details = try XCTUnwrap(sources.first { $0.name == "StellarSwapDetailsSheet.swift" }?.text)
         let layout = try XCTUnwrap(sources.first { $0.name == "StellarSwapReviewViews.swift" }?.text)
-        XCTAssertTrue(details.contains("case .unknown:\n                SwapAlertLine(StellarSwapWords.unknownWarning)"), "Details' note")
+        XCTAssertTrue(details.contains("case .unknown:\n                SwapAlertLine(StellarSwapWords.unknownWarning, kind: .warning)"), "Details' note")
         XCTAssertTrue(layout.contains("if swap.impactBps == nil {"), "the review warns too")
         XCTAssertTrue(details.contains("warns: model.impact.warns || model.impact == .blocked)"), "unknown in the warning's colour")
         XCTAssertEqual(model.notice, .impact(nil), "the line under the cards says it")
@@ -659,8 +661,37 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(sheet.contains(".accessibilityAction { flow.voiceOverActivate(enabled: !isDisabled && !isBusy) }"))
         XCTAssertTrue(sheet.contains("isPresented: $flow.asking"))
         XCTAssertTrue(sheet.contains("Button(title) { if flow.answer(confirm: true, enabled: !isDisabled && !isBusy) { action() } }"))
-        // Enabled: the brand's full fill; disabled: PrimaryButton's neutral one.
-        XCTAssertTrue(sheet.contains("Capsule().fill(unavailable ? Color(.systemGray5) : Color.brand)"))
+        // Enabled: the brand's full fill; disabled: PrimaryButton's neutral one, unless the caller passes its own.
+        XCTAssertTrue(sheet.contains("Capsule().fill(unavailable ? unavailableFill : fill)"))
+        XCTAssertTrue(sheet.contains("var fill: Color = .brand\n"), "the enabled look stays the brand's by default")
+        XCTAssertTrue(sheet.contains("var ink: Color = .white\n"))
+        XCTAssertTrue(sheet.contains("var unavailableFill: Color = Color(.systemGray5)\n"), "PrimaryButton's neutral fill by default")
+        XCTAssertTrue(sheet.contains("var unavailableInk: Color = Color(.secondaryLabel)\n"))
+        XCTAssertTrue(sheet.contains(".foregroundStyle(unavailable ? unavailableInk : ink)"))
+        XCTAssertTrue(sheet.contains(".font(font)"), "the title in the caller's type")
+        XCTAssertEqual(HoldToConfirmButton(title: "Swap", question: "Sure?") {}.font, .headline, "the list review keeps the system headline")
+    }
+
+    /// The swap's review draws its held Confirm in the brand, as its tapped Confirm: the brand's button type, Sky with
+    /// Midnight text while it can be held, and the brand's unavailable fill and secondary ink while it can't.
+    func testTheSwapReviewsHeldConfirmIsInTheBrand() throws {
+        let layout = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapReviewViews.swift" }?.text)
+        XCTAssertTrue(layout.contains("""
+            HoldToConfirmButton(title: confirm.title, question: hold, isBusy: confirm.busy, isDisabled: confirm.off,
+                                                        fill: .brandAction, ink: .brandOnAction, font: .brandButton,
+                                                        unavailableFill: .brandUnavailable, unavailableInk: .brandInkSecondary, action: onConfirm)
+            """))
+        let button = HoldToConfirmButton(title: "Swap", question: "Sure?", fill: .brandAction, ink: .brandOnAction, font: .brandButton,
+                                         unavailableFill: .brandUnavailable, unavailableInk: .brandInkSecondary) {}
+        XCTAssertEqual(button.font, .brandButton)
+        XCTAssertEqual(drawn(button.unavailableFill), drawn(.brandUnavailable))
+        XCTAssertEqual(drawn(button.unavailableInk), drawn(.brandInkSecondary))
+        XCTAssertEqual(drawn(button.fill), drawn(.brandAction))
+        // The tapped Confirm beside it takes the same three.
+        let parts = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapParts.swift" }?.text)
+        XCTAssertTrue(parts.contains(".font(.brandButton)"))
+        XCTAssertTrue(parts.contains("Capsule().fill(unavailable ? Color.brandUnavailable : Color.brandAction)"))
+        XCTAssertTrue(parts.contains(".foregroundStyle(unavailable ? Color.brandInkSecondary :"))
     }
 
     /// The screen shows the best route only, "via" its venue, with its minimum: no list of venues, no venue to pick.
@@ -1770,6 +1801,16 @@ final class StellarSwapTests: XCTestCase {
                        "CAAQ…C526", "an asset neither side is: its short id")
     }
 
+    /// `color` as drawn, light then dark, as 0xRRGGBB: two brand colours made apart compare by what they draw.
+    private func drawn(_ color: Color) -> [UInt32] {
+        [UIUserInterfaceStyle.light, .dark].map { style in
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+            UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+            func byte(_ value: CGFloat) -> UInt32 { UInt32(max(0, min(255, (value * 255).rounded()))) }
+            return byte(red) << 16 | byte(green) << 8 | byte(blue)
+        }
+    }
+
     // MARK: - Source rules
 
     /// Swap's sources (ios/DyorHQ/Lite/Trade), read from this checkout.
@@ -1855,7 +1896,9 @@ extension StellarSwapTests {
         XCTAssertEqual(model.notice, .fee("0.05 XLM ($0.0125)"))
         XCTAssertTrue(model.notice.opensDetails)
         XCTAssertEqual(model.providers, ["soroswap", "sdex"], "Route's providers, best first")
-        XCTAssertEqual(model.available, 100_000_000_000 - 15_000_000, "XLM's spendable part")
+        XCTAssertEqual(model.available, model.maxIn, "XLM: what can be swapped, the limit Insufficient and Max use")
+        XCTAssertLessThan(try XCTUnwrap(model.available), 100_000_000_000 - 15_000_000, "less than the spendable part: the swap's fee stays back")
+        XCTAssertEqual(model.availableText, model.available.map { StellarFormat.amountDown($0, code: "XLM") })
 
         // USDC not enabled yet: the line says what enabling holds, and the fee counts the Enable step.
         let enabling = FakeSwapSource()
@@ -1914,8 +1957,9 @@ extension StellarSwapTests {
         XCTAssertEqual(StellarSwapModel.feeText(stroops: 500_000, xlmPrice: 0.25), "0.05 XLM ($0.0125)")
     }
 
-    /// A quote and a receipt show an amount at its token's usual precision, rounded down: USDC and XLM to the cent's
-    /// worth (148.99, never 148.9912), a token with no price in full, dust never as 0.
+    /// A quote and a receipt show an amount at its token's usual precision, rounded down in whole base units: USDC and
+    /// XLM to the cent's worth (148.99, never 148.9912; 1.15, never 1.14 from Double maths), a token with no price at the
+    /// app's usual digits but cut, dust never as 0 and never rounded up.
     func testAmountsShowAtTheTokensUsualPrecision() {
         func token(_ code: String, price: Double?) -> StellarSwapToken {
             StellarSwapToken(id: code, code: code, name: nil, decimals: 7, classic: nil, contract: coin, image: nil, badges: [], verified: true,
@@ -1929,10 +1973,112 @@ extension StellarSwapTests {
         XCTAssertEqual(token("USDC", price: 1.0003).shownDigits, 2, "a stablecoin a hair over $1 still shows cents")
         XCTAssertEqual(token("USDC", price: 0.9997).shownDigits, 2)
         XCTAssertEqual(token("BTC", price: 60_000).shownDigits, 6, "a dear token keeps its digits")
-        XCTAssertEqual(token("ECAT", price: nil).shown(1_489_912_000), StellarFormat.units(1_489_912_000), "no price: in full")
+        XCTAssertEqual(token("ECAT", price: nil).shown(1_489_912_000), "148.9912", "no price: the usual four decimals")
         XCTAssertEqual(usdc.shown(42), StellarFormat.units(42), "dust never reads 0")
+        XCTAssertEqual(usdc.shown(42), "0.0₅42")
+        // Exact amounts whose Double product lands just under a whole step (114.99999999999999) keep their last cent.
+        XCTAssertEqual(usdc.shown(11_500_000), "1.15")
+        XCTAssertEqual(usdc.shown(5_700_000), "0.57")
+        XCTAssertEqual(usdc.shown(20_100_000), "2.01")
+        XCTAssertEqual(usdc.shown(2_900_000), "0.29")
+        XCTAssertEqual(usdc.shown(14_324_399_999), "1,432.43", "cut, never rounded up")
+        // No price: never more than arrives (148.9999999 is not 149).
+        XCTAssertEqual(token("ECAT", price: nil).shown(1_489_999_999), "148.9999")
+        XCTAssertEqual(token("ECAT", price: nil).shown(14_324_999_999), "1,432.49", "two decimals from 1,000, cut")
+        XCTAssertEqual(token("ECAT", price: nil).shown(0), "0")
+        // USDC dust that reads 0 at cents: cut at six decimals (0.0049999 is not 0.005).
+        XCTAssertEqual(usdc.shown(49_999), "0.004999")
+        // The largest amounts are worked in whole base units: nothing rounds past what arrives.
+        XCTAssertEqual(usdc.shown(Int64.max), "922,337,203,685.47")
+        XCTAssertEqual(token("ECAT", price: nil).shown(Int64.max), "922,337,203,685.47")
+        let wide = StellarSwapToken(id: "WIDE", code: "WIDE", name: nil, decimals: 30, classic: nil, contract: coin, image: nil, badges: [],
+                                    verified: true, imitates: nil, phase: nil, priceUsd: 1)
+        XCTAssertEqual(wide.shown(Int64.max), "0.0₁₁9223", "30 decimals: no power of ten overflows, dust cut")
         let view = try? XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
         XCTAssertTrue(view?.contains("route.map { model.tokenOut.shown($0.amountOut) }") == true, "the form's You receive")
+    }
+
+    /// The figures that read as bounds never read more than they are: a minimum is cut, never rounded to nearest, in
+    /// Details and in the review's rows alike, and an amount rounded down keeps its usual digits.
+    func testMinimumsAndBoundsAreRoundedDown() throws {
+        XCTAssertEqual(StellarFormat.unitsDown(1_489_999_700), "148.9999", "148.99997 never reads 149")
+        XCTAssertEqual(StellarFormat.units(1_489_999_700), "149", "the to-nearest style it replaces")
+        XCTAssertEqual(StellarFormat.unitsDown(12_345_670_000), "1,234.56", "1,234.567 never reads 1,234.57")
+        XCTAssertEqual(StellarFormat.unitsDown(891_000_000), StellarFormat.units(891_000_000), "an exact figure reads as before")
+        XCTAssertEqual(StellarFormat.unitsDown(5_000_000), "0.5")
+        XCTAssertEqual(StellarFormat.unitsDown(0), "0")
+        XCTAssertEqual(StellarFormat.unitsDown(-5), "0")
+        XCTAssertEqual(StellarFormat.unitsDown(12_345_678_901_234, decimals: 7), "1,234,567.89")
+        XCTAssertEqual(StellarFormat.unitsDown(1_999, decimals: 0), "1,999")
+        XCTAssertEqual(StellarFormat.amountDown(1_489_999_700, code: "USDC"), "148.9999 USDC")
+        XCTAssertEqual(StellarFormat.truncated(11_500_000, digits: 2), "1.15")
+        XCTAssertEqual(StellarFormat.truncated(14_324_399_999, digits: 2), "1,432.43")
+
+        let bindings = PlanBindings(minimums: [eurcContract: 12_345_670_000])
+        let eurc: [String: StellarBoundRows.Name] = [eurcContract: StellarBoundRows.Name(code: "EURC")]
+        XCTAssertEqual(StellarBoundRows.minimumRows(bindings, store: nil, named: eurc, intents: [], spent: [:]).map(\.text), ["1,234.56 EURC"],
+                       "the review's Minimum received is cut")
+        let spentAt = ["EURC": LiteSpendName(code: "EURC", decimals: 7)]
+        XCTAssertEqual(StellarBoundRows.minimumRows(PlanBindings(minimums: ["EURC": 1_489_999_700]), store: nil, named: [:], intents: [], spent: spentAt)
+                       .map(\.text), ["148.9999 EURC"], "named as the screen named it, still cut")
+        let any = PlanBindings(minimums: [PlanBindings.anyAsset: 1_489_999_700])
+        XCTAssertEqual(StellarBoundRows.minimumRows(any, store: nil, named: [:], intents: [], spent: [:]).map(\.text), ["148.9999"])
+        XCTAssertEqual(StellarBoundRows.amount(1_489_999_700, of: eurcContract, store: nil, named: eurc, intents: [], spent: [:]),
+                       StellarFormat.amount(1_489_999_700, code: "EURC"), "what the plan may spend reads as before")
+
+        let details = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapDetailsSheet.swift" }?.text)
+        XCTAssertTrue(details.contains("StellarFormat.amountDown(route.minimum,"), "Details' Minimum received is cut")
+        XCTAssertFalse(details.contains("StellarFormat.amount(route.minimum,"))
+    }
+
+    /// The network fee never traps on a server's absurd figure: a sum past any Int64 is no estimate, and a route's
+    /// quoted fee above the ceiling is dropped as no estimate, so the fee table prices the step.
+    func testAnAbsurdNetworkFeeIsNoEstimateNeverACrash() async throws {
+        XCTAssertNil(StellarSwapModel.feeTotal([Int64.max, 10_000]), "past any Int64: no estimate")
+        XCTAssertNil(StellarSwapModel.feeTotal([Int64.max - 5, 6]))
+        XCTAssertEqual(StellarSwapModel.feeTotal([Int64.max - 5, 5]), Int64.max)
+        XCTAssertEqual(StellarSwapModel.feeTotal([500_000, -3, 10_000]), 510_000, "a negative figure counts as 0")
+        XCTAssertEqual(StellarSwapModel.feeTotal([]), 0)
+
+        XCTAssertEqual(StellarSwapModel.quotedFeeCeiling(PinnedContracts.testnet.feePolicy), 1_000_000_000, "testnet: 100 XLM")
+        let capped = FeePolicy(maxFee: 6_000_000, maxInclusionFeePerOp: 10_000, planMaxFee: 20_000_000)
+        XCTAssertEqual(StellarSwapModel.quotedFeeCeiling(capped), 6_000_000, "with ceilings: the most a transaction may declare")
+
+        let huge = try quote([("soroswap", 18_900_000, 18_711_000)], needsEnable: ["USDC"],
+                             extra: ["soroswap": #""networkFee": "\#(Int64.max)""#])
+        XCTAssertEqual(StellarSwapModel.routes(huge, listed: PinnedContracts.testnet.allContracts).first?.networkFee, Int64.max,
+                       "no ceiling asked: the figure as quoted")
+        XCTAssertNil(StellarSwapModel.routes(huge, listed: PinnedContracts.testnet.allContracts, feeCeiling: 1_000_000_000).first?.networkFee,
+                     "above the ceiling: dropped")
+        let source = FakeSwapSource()
+        source.account = try account(usdcEnabled: false)
+        source.quotes = [huge]
+        let model = try model(source)
+        model.amountText = "10"
+        await quoteOnce(model)
+        XCTAssertTrue(model.needsEnable)
+        XCTAssertNil(model.shownRoute?.networkFee)
+        XCTAssertEqual(model.networkFee, 500_000 + 10_000, "the fee table's swap step and the Enable step, no trap")
+    }
+
+    /// Every path that carries part of the amount reads at least 1%, the point taken from the largest share.
+    func testEveryPathThatCarriesPartReadsAtLeastOnePercent() async throws {
+        XCTAssertEqual(StellarSwapPath.wholePercents([99.7, 0.3]), [99, 1])
+        XCTAssertEqual(StellarSwapPath.wholePercents([0.2, 99.6, 0.2]), [1, 98, 1])
+        XCTAssertEqual(StellarSwapPath.wholePercents([50.5, 49.5]), [51, 49], "no share under 1%: as before")
+        XCTAssertEqual(StellarSwapPath.wholePercents([100]), [100])
+
+        let source = FakeSwapSource()
+        source.quotes = [try quote([("soroswap", 18_900_000, 18_711_000)], extra: ["soroswap": """
+            "plan": [{"percent": 99.7, "venues": ["soroswap"], "pools": 1}, {"percent": 0.3, "venues": ["phoenix"], "pools": 1}]
+            """])]
+        let model = try model(source)
+        model.amountText = "10"
+        await quoteOnce(model)
+        let route = try XCTUnwrap(model.shownRoute)
+        let paths = StellarSwapPath.paths(route, assets: model.pathText(route))
+        XCTAssertEqual(paths.map(\.percent), [99, 1], "never 0% beside 100%")
+        XCTAssertEqual(paths.map(\.percent).reduce(0, +), 100)
     }
 
     /// Until quotes carry a split, a route is one path at 100% through its venue, with a pool per hop.
@@ -2012,6 +2158,72 @@ extension StellarSwapTests {
                        "a dismissed prompt stays on the review")
     }
 
+    /// While the swap runs nothing closes its sheet, as the list review's Cancel never did: the in-progress screen's Close
+    /// is off, the swipe is held, and `finish()` does nothing. A sheet closed mid-run would report nothing of a run that
+    /// then fails. Once it settles or stops, Close (or Done) closes it.
+    func testTheRunScreensCloseIsOffWhileTheSwapRuns() throws {
+        typealias Screen = StellarSwapRunScreen<EmptyView>
+        XCTAssertEqual(StellarSwapStage.of(.running, reachedNetwork: true, acknowledged: false), .progress, "running is in progress, sent or not")
+        XCTAssertFalse(Screen.Kind.progress.closes, "in progress: Close is off")
+        XCTAssertTrue(Screen.Kind.complete.closes)
+        XCTAssertTrue(Screen.Kind.failed(sent: true).closes)
+        XCTAssertTrue(Screen.Kind.failed(sent: false).closes)
+
+        let layout = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapReviewViews.swift" }?.text)
+        XCTAssertTrue(layout.contains("""
+                    case .progress:
+                        SwapCapsuleButton(title: Text("Close"),
+                                          kind: .outlined, isDisabled: !kind.closes, action: onClose)
+            """), "the in-progress screen's Close")
+        XCTAssertFalse(layout.contains("You can close this screen"), "nothing invites a close it won't take")
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let sheet = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        XCTAssertTrue(sheet.contains("private func finish() {\n        guard !run.isRunning else { return }\n        dismiss()"),
+                      "every way out goes through finish, which does nothing while the plan runs")
+        XCTAssertTrue(sheet.contains(".interactiveDismissDisabled(run.isRunning)"), "no swipe either")
+        XCTAssertTrue(sheet.contains("busy: run.isRunning, off: confirmOff"), "the review's Cancel is off while busy")
+    }
+
+    /// A failed swap is an error, never a caution: its screen's icon is red, beside "Swap failed". Amber stays for a step
+    /// sent with no answer ("sent, outcome unknown") and for the price impact's caution.
+    func testTheFailedScreenIsRedAndAmberStaysForCaution() throws {
+        let layout = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapReviewViews.swift" }?.text)
+        XCTAssertTrue(layout.contains("case .failed: Image(systemName: \"exclamationmark.circle\").font(.system(size: 44, weight: .regular)).foregroundStyle(Color.negative)"))
+        XCTAssertFalse(layout.contains("foregroundStyle(Color.attention)\n        }\n    }\n\n    private var title"), "never amber")
+        XCTAssertTrue(layout.contains("case .failed: Text(\"Swap failed\""), "with its word")
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let progress = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Design/StellarTransactionProgress.swift"), encoding: .utf8)
+        XCTAssertTrue(progress.contains("Image(systemName: \"questionmark.circle\")\n                        }\n                        .foregroundStyle(Color.attention)"),
+                      "sent, outcome unknown: amber")
+    }
+
+    /// The run's step line takes the brand's type and colours on the swap's screens: its secondary ink for a step
+    /// preparing or sent, and View in the brand's type and action colour. The list review's rows look as before.
+    func testTheSwapsStepLineIsInTheBrand() throws {
+        typealias Look = StellarTransactionProgress.Look
+        XCTAssertEqual(Look.brand.font, .brandCallout)
+        XCTAssertEqual(Look.brand.linkFont, .brandFootnote)
+        XCTAssertEqual(drawn(try XCTUnwrap(Look.brand.linkTint)), drawn(.brandAction))
+        XCTAssertEqual(Look.list.font, .subheadline, "the list review: as before")
+        XCTAssertEqual(Look.list.linkFont, .footnote)
+        XCTAssertNil(Look.list.linkTint, "the app's tint, as before")
+        XCTAssertEqual(StellarTransactionProgress(steps: []).look, .list, "every other caller keeps the list's look")
+
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let progress = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Design/StellarTransactionProgress.swift"), encoding: .utf8)
+        XCTAssertTrue(progress.contains("self == .brand ? AnyShapeStyle(Color.brandInkSecondary) : AnyShapeStyle(HierarchicalShapeStyle.secondary)"))
+        XCTAssertEqual(progress.components(separatedBy: ".foregroundStyle(look.secondary)").count - 1, 2, "preparing and sent")
+        XCTAssertFalse(progress.contains(".foregroundStyle(.secondary)"))
+        XCTAssertEqual(progress.components(separatedBy: ".font(look.linkFont).tint(look.linkTint)").count - 1, 2, "View, as a button and as a link")
+        let sheet = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        XCTAssertEqual(sheet.components(separatedBy: "StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand)").count - 1, 2,
+                       "in progress, and after a failure that sent something")
+        XCTAssertTrue(sheet.contains("Section(\"Progress\") { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }"), "the list review")
+    }
+
     /// The card's sold amount is the plan's bound spend of the side sold, found by its id or contract.
     func testTheReviewCardSellsThePlansBoundSpend() {
         let xlm = StellarSwapToken(id: "XLM", code: "XLM", name: nil, decimals: 7, classic: "native", contract: xlmContract, image: nil, badges: [],
@@ -2035,5 +2247,129 @@ extension StellarSwapTests {
         }
         XCTAssertFalse(view.contains("List {"), "no list: the history has its own sheet")
         XCTAssertFalse(view.contains(".font(.system"), "brand type only")
+    }
+
+    // MARK: - Accessibility and brand
+
+    /// An error or caution line wraps between words in Korean (`Paragraph`, in a label as `InlineError`), and VoiceOver
+    /// says what it is first: "Error: …" for an error, "Warning: …" for a caution. The cautions (a thin pool, an
+    /// unknown impact) say Warning; everything else stays an error. The form's line and the run screen's sentence are
+    /// Paragraphs too.
+    func testAlertLinesWrapByWordAndSayWhatTheyAre() throws {
+        XCTAssertEqual(String(localized: SwapAlertLine.spokenLabel(.error, "Not enough XLM.")), "Error: Not enough XLM.")
+        XCTAssertEqual(String(localized: SwapAlertLine.spokenLabel(.warning, "This pool is thin.")), "Warning: This pool is thin.")
+        XCTAssertEqual(SwapAlertLine("boom").kind, .error, "an error unless it says otherwise")
+        XCTAssertEqual(SwapAlertLine("boom").spoken, "boom")
+        let caution = SwapAlertLine(StellarSwapWords.unknownWarning, kind: .warning)
+        XCTAssertEqual(caution.kind, .warning)
+        XCTAssertEqual(caution.spoken, "We couldn't read this swap's price impact. Check what you receive before you swap.")
+        XCTAssertEqual(String(localized: StellarSwapReviewWords.receipt("1,000 XLM", received: "149.99 USDC", quoted: "150 USDC")),
+                       "1,000 XLM was swapped for 149.99 USDC")
+        XCTAssertEqual(String(localized: StellarSwapReviewWords.receipt("1,000 XLM", received: nil, quoted: "150 USDC")),
+                       "1,000 XLM was swapped. You were quoted 150 USDC.")
+        XCTAssertEqual(String(localized: StellarSwapReviewWords.inProgress("1,000 XLM", to: "USDC")), "1,000 XLM to USDC")
+
+        let sources = try swapSources()
+        let layout = try XCTUnwrap(sources.first { $0.name == "StellarSwapReviewViews.swift" }?.text)
+        let line = try XCTUnwrap(layout.components(separatedBy: "struct SwapAlertLine: View {").last?.components(separatedBy: "struct SwapReviewSide").first)
+        XCTAssertTrue(line.contains("case .localized(let resource): Paragraph(resource)"))
+        XCTAssertTrue(line.contains("case .verbatim(let text): Paragraph(verbatim: text)"))
+        XCTAssertTrue(line.contains(".modifier(ParagraphLabel())"))
+        XCTAssertTrue(line.contains(".accessibilityLabel(Text(Self.spokenLabel(kind, spoken)))"))
+        XCTAssertFalse(line.contains("Text(verbatim: spoken)"), "never the bare message")
+        XCTAssertTrue(layout.contains("Paragraph(sentence)"), "the run screen's sentence")
+        XCTAssertTrue(layout.contains("SwapAlertLine(StellarSwapWords.unknownWarning, kind: .warning)"), "the review's caution")
+        let details = try XCTUnwrap(sources.first { $0.name == "StellarSwapDetailsSheet.swift" }?.text)
+        XCTAssertEqual(details.components(separatedBy: ", kind: .warning)").count - 1, 3, "Details' three cautions; the blocked buy is an error")
+        let view = try XCTUnwrap(sources.first { $0.name == "StellarSwapView.swift" }?.text)
+        let notice = try XCTUnwrap(view.components(separatedBy: "@ViewBuilder private var noticeLine: some View {").last?.components(separatedBy: "private func detailsLine").first)
+        XCTAssertFalse(notice.contains("Text(\""), "the line's sentences are Paragraphs")
+        XCTAssertFalse(notice.contains("Text(verbatim:"))
+        XCTAssertEqual(notice.components(separatedBy: "Paragraph(").count - 1, 7)
+
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let data = try Data(contentsOf: folder.appendingPathComponent("Internal/Resources/StellarReview.xcstrings"))
+        let strings = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
+        let warning = try XCTUnwrap(strings["Warning: %@"] as? [String: Any])
+        XCTAssertNotNil(warning["comment"])
+        let localizations = try XCTUnwrap(warning["localizations"] as? [String: Any])
+        XCTAssertEqual(Set(localizations.keys), ["es", "fr", "ko", "zh-Hans"])
+    }
+
+    /// Nothing the swap shows is cut off at large text sizes: a capsule's title takes two lines and the capsule grows,
+    /// the review stacks Cancel over Confirm at accessibility sizes, its amounts wrap, and the available amount goes
+    /// under "You sell". A venue's letters keep to their disc.
+    func testTheSwapsTextIsNeverCutOffAtLargeSizes() throws {
+        let sources = try swapSources()
+        let parts = try XCTUnwrap(sources.first { $0.name == "StellarSwapParts.swift" }?.text)
+        XCTAssertTrue(parts.contains("title.lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)"))
+        XCTAssertFalse(parts.contains("title.lineLimit(1)"))
+        XCTAssertTrue(parts.contains(".frame(maxWidth: .infinity, minHeight: 54)"), "a minimum, never a fixed height")
+        XCTAssertTrue(parts.contains(".font(.custom(BrandFont.bold, fixedSize: size * 0.42))"), "the monogram doesn't grow past its disc")
+        let layout = try XCTUnwrap(sources.first { $0.name == "StellarSwapReviewViews.swift" }?.text)
+        XCTAssertTrue(layout.contains("let stacked = typeSize.isAccessibilitySize"))
+        XCTAssertTrue(layout.contains("stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))"))
+        XCTAssertTrue(layout.contains(".frame(maxWidth: stacked ? .infinity : 140)"))
+        let side = try XCTUnwrap(layout.components(separatedBy: "struct SwapReviewSide: View {").last?.components(separatedBy: "struct SwapPairLogos").first)
+        XCTAssertFalse(side.contains("lineLimit"), "the bound spend is never cut off")
+        XCTAssertTrue(side.contains(".fixedSize(horizontal: false, vertical: true)"))
+        let view = try XCTUnwrap(sources.first { $0.name == "StellarSwapView.swift" }?.text)
+        XCTAssertTrue(view.contains("stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))"))
+        XCTAssertTrue(view.contains(".lineLimit(stacked ? nil : 1)"))
+    }
+
+    /// The token pill and the line that opens Details are at least 44 pt tall, all of them tappable; a Route path says
+    /// whether it is open, as the review's Transaction details do, and doesn't repeat the venues its marks already name.
+    func testTheSwapsSmallControlsAreTappableAndSayTheirState() throws {
+        let sources = try swapSources()
+        let parts = try XCTUnwrap(sources.first { $0.name == "StellarSwapParts.swift" }?.text)
+        let pill = try XCTUnwrap(parts.components(separatedBy: "struct SwapTokenPill: View {").last?.components(separatedBy: "struct SwapChip").first)
+        XCTAssertTrue(pill.contains(".frame(minHeight: 44)\n            .contentShape(Capsule())"))
+        let view = try XCTUnwrap(sources.first { $0.name == "StellarSwapView.swift" }?.text)
+        let line = try XCTUnwrap(view.components(separatedBy: "private func detailsLine").last?.components(separatedBy: "// MARK: The bottom slot").first)
+        XCTAssertTrue(line.contains(".frame(minHeight: 44)\n            .contentShape(Rectangle())"))
+        let details = try XCTUnwrap(sources.first { $0.name == "StellarSwapDetailsSheet.swift" }?.text)
+        XCTAssertTrue(details.contains(".accessibilityValue(StellarSwapReviewWords.shown(isOpen))"))
+        XCTAssertFalse(details.contains("joined(separator: \", \")"), "no venue list repeated as the value")
+        let layout = try XCTUnwrap(sources.first { $0.name == "StellarSwapReviewViews.swift" }?.text)
+        XCTAssertTrue(layout.contains(".accessibilityValue(StellarSwapReviewWords.shown(showsDetails))"))
+    }
+
+    /// Swap History's sheet is in the brand: the serif title in ink, Done in the brand's type and action colour, the rows
+    /// in ink with a secondary chevron, never the system's primary or tertiary.
+    func testSwapHistorysSheetIsInTheBrand() throws {
+        let history = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapHistory.swift" }?.text)
+        XCTAssertTrue(history.contains("ToolbarItem(placement: .principal) {\n                    Text(\"Swap History\").font(.brandTitle).foregroundStyle(Color.brandInk)"))
+        XCTAssertTrue(history.contains("Text(\"Done\").font(.brandBodyBold).foregroundStyle(Color.brandAction)"))
+        XCTAssertFalse(history.contains("Button(\"Done\")"))
+        XCTAssertTrue(history.contains("Link(destination: page) { content }.foregroundStyle(Color.brandInk)"))
+        XCTAssertTrue(history.contains("Image(systemName: \"chevron.right\").font(.caption2).foregroundStyle(Color.brandInkSecondary)"))
+        for system in [".primary)", ".tertiary)", ".secondary)"] {
+            XCTAssertFalse(history.contains(".foregroundStyle(\(system)"), system)
+        }
+    }
+
+    /// The Limit Order sheet, opened from Swap, says no Alliodesk fee, in English and every language the app ships.
+    func testTheLimitOrderLineNamesAlliodesk() throws {
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let key = "No Alliodesk fee. Each open order keeps %@ XLM until it fills or you cancel it."
+        let screen = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Trade/StellarLimitOrderView.swift"), encoding: .utf8)
+        XCTAssertTrue(screen.contains("LocalizedStringResource(\"No Alliodesk fee. Each open order keeps \\(StellarFormat.units(reserve, decimals: 7)) XLM"))
+        XCTAssertFalse(screen.contains("\"No DyorHQ fee"))
+        let data = try Data(contentsOf: folder.appendingPathComponent("Internal/Resources/StellarSwap.xcstrings"))
+        let strings = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
+        XCTAssertNil(strings["No DyorHQ fee. Each open order keeps %@ XLM until it fills or you cancel it."])
+        let entry = try XCTUnwrap(strings[key] as? [String: Any])
+        XCTAssertTrue((entry["comment"] as? String)?.contains("Alliodesk are never translated") == true)
+        let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
+        XCTAssertEqual(Set(localizations.keys), ["es", "fr", "ko", "zh-Hans"])
+        for (language, value) in localizations {
+            let text = try XCTUnwrap(((value as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String, language)
+            XCTAssertTrue(text.contains("Alliodesk"), language)
+            XCTAssertFalse(text.contains("DyorHQ"), language)
+            XCTAssertTrue(text.contains("%@"), language)
+        }
     }
 }

@@ -92,11 +92,17 @@ struct StellarSwapPath: Equatable, Identifiable {
     }
 
     /// Shares that add up to 100 as whole percents adding up to 100: each rounded down, the rest given one by one to the
-    /// largest remainders.
+    /// largest remainders; then every positive share that came to 0 gets 1, taken from the largest, so no path that
+    /// carries part of the amount reads 0% (99.7 and 0.3 are 99% and 1%).
     static func wholePercents(_ shares: [Double]) -> [Int] {
         var whole = shares.map { Int($0.rounded(.down)) }
         let order = shares.indices.sorted { shares[$0] - Double(whole[$0]) > shares[$1] - Double(whole[$1]) }
         for i in order.prefix(max(0, 100 - whole.reduce(0, +))) { whole[i] += 1 }
+        for i in shares.indices where shares[i] > 0 && whole[i] == 0 {
+            guard let largest = whole.indices.max(by: { whole[$0] < whole[$1] }), whole[largest] > 1 else { break }
+            whole[largest] -= 1
+            whole[i] = 1
+        }
         return whole
     }
 }
@@ -122,14 +128,19 @@ extension StellarSwapToken {
         return min(max(2, Int(Foundation.log10(price).rounded(.down)) + 2), decimals)
     }
 
-    /// An amount of it as Swap shows a quote and a receipt: at `shownDigits`, rounded down so it never reads more than
-    /// arrives; in full (`StellarFormat.units`) while its price is unknown, or for dust that would read 0.
+    /// An amount of it as Swap shows a quote and a receipt: cut at `shownDigits` in whole base units (never Double maths,
+    /// whose rounding can lose a step or gain one), so it never reads more than arrives; while its price is unknown, or
+    /// for dust that would read 0, at the app's usual digits but rounded down too (`StellarFormat.unitsDown`).
     func shown(_ units: Int64) -> String {
-        guard let digits = shownDigits, units > 0 else { return StellarFormat.units(units, decimals: decimals) }
-        let scale = pow(10, Double(digits))
-        let value = (Double(units) / pow(10, Double(decimals)) * scale).rounded(.down) / scale
-        guard value > 0 else { return StellarFormat.units(units, decimals: decimals) }
-        return NumberStyle.number(value, maximumFractionDigits: digits)
+        guard let digits = shownDigits, units > 0 else { return StellarFormat.unitsDown(units, decimals: decimals) }
+        let kept = decimals - digits <= 18 ? units / Self.power(decimals - digits) : 0 // 10^19 is past any Int64
+        guard kept > 0 else { return StellarFormat.unitsDown(units, decimals: decimals) }
+        return StellarFormat.truncated(units, decimals: decimals, digits: digits)
+    }
+
+    /// 10 to the `n` (0 through 18), which fits an Int64.
+    private static func power(_ n: Int) -> Int64 {
+        (0..<max(0, n)).reduce(Int64(1)) { value, _ in value * 10 }
     }
 
     /// The same, with its code: "148.99 USDC".
@@ -145,15 +156,27 @@ extension StellarSwapModel {
     /// The network fee of the swap on screen, in stroops: its route's step at the quote's own estimate for it (else the
     /// fees' current estimate, else the shipped default), and an Enable step's when the bought asset must be enabled, as
     /// the review prices the steps it hasn't built (`StellarFeeSummary.estimatedTotal`). Nil without a route, or for a
-    /// step nothing prices.
+    /// step nothing prices, or for figures whose sum is past any Int64 (a server's absurd estimate), as
+    /// `StellarFeeSummary.estimatedTotal` guards it.
     var networkFee: Int64? {
         guard let route = shownRoute else { return nil }
         let kinds = [route.stepKind] + (needsEnable ? ["trust"] : [])
-        var total: Int64 = 0
+        var figures: [Int64] = []
         for kind in kinds {
             let quoted = kind == route.stepKind ? route.networkFee : nil
             guard let each = quoted ?? source?.fees?.estimate(kind) ?? StellarFeeDefaults.estimate(kind) else { return nil }
-            total += max(0, each)
+            figures.append(each)
+        }
+        return Self.feeTotal(figures)
+    }
+
+    /// Steps' fees added up, a negative one as 0; nil when the sum is past any Int64.
+    static func feeTotal(_ figures: [Int64]) -> Int64? {
+        var total: Int64 = 0
+        for each in figures {
+            let (sum, overflow) = total.addingReportingOverflow(max(0, each))
+            guard !overflow else { return nil }
+            total = sum
         }
         return total
     }
@@ -183,10 +206,16 @@ extension StellarSwapModel {
         return routes.map(\.venue).filter { seen.insert($0.lowercased()).inserted }
     }
 
-    /// What the sold side has that can be swapped: XLM's spendable part (its balance less what Stellar keeps in the
-    /// account), any other asset's balance; nil until read.
+    /// What the sold side has that can be swapped, the limit `insufficient` checks and Max fills: for XLM `maxIn` (its
+    /// spendable part less the swap's fee at its ceiling, and an Enable step's fee and reserve when the bought asset
+    /// needs one), any other asset's balance; nil until read.
     var available: Int64? {
-        isXLM(sell) ? xlmReserve?.spendable : balance(sell)
+        isXLM(sell) ? maxIn : balance(sell)
+    }
+
+    /// `available` as You sell writes it, rounded down so it never reads more than can be swapped: "1,432.43 XLM".
+    var availableText: String? {
+        available.map { StellarFormat.amountDown($0, code: tokenIn.code, decimals: tokenIn.decimals) }
     }
 
     /// The line under the cards (`StellarSwapNotice`).

@@ -80,7 +80,7 @@ struct SwapTokenPill: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                StellarTokenLogo(symbol: token.code, classic: token.classic, image: token.image, size: 24)
+                StellarTokenLogo.init(symbol: token.code, classic: token.classic, image: token.image, size: 24)
                 Text(verbatim: token.code).font(.brandBodyBold).lineLimit(1)
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
             }
@@ -88,6 +88,9 @@ struct SwapTokenPill: View {
             .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 6)
             .background(Color.brandCanvas, in: Capsule())
             .overlay(Capsule().strokeBorder(Color.brandHairline))
+            // The tap reaches 44 pt tall, above and below the drawn pill.
+            .frame(minHeight: 44)
+            .contentShape(Capsule())
         }
         .buttonStyle(SwapPressStyle())
         .fixedSize()
@@ -132,10 +135,13 @@ struct SwapCapsuleButton: View {
             HStack(spacing: 8) {
                 if isBusy { ProgressView().tint(kind == .filled ? Color.brandOnAction : Color.brandInk) }
                 else if let symbol { Image(systemName: symbol) }
-                title.lineLimit(1).minimumScaleFactor(0.8)
+                // Up to two lines at large text sizes (a translated title, or the form's title saying why it can't go
+                // yet), the capsule growing with them.
+                title.lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .font(.brandButton)
             .foregroundStyle(unavailable ? Color.brandInkSecondary : kind == .filled ? Color.brandOnAction : Color.brandInk)
+            .padding(.horizontal, 12).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background {
                 switch kind {
@@ -180,7 +186,8 @@ struct SwapVenueMark: View {
             .overlay { if look.ring { Circle().strokeBorder(BrandPalette.color(BrandPalette.signalBlue).opacity(0.35)) } }
             // The Stellar DEX's Midnight disc keeps a Sky rim, so it stands out on the dark cards too.
             .overlay { if venue.lowercased() == "sdex" { Circle().strokeBorder(BrandPalette.color(BrandPalette.sky).opacity(0.5), lineWidth: 1) } }
-            .overlay(Text(verbatim: look.letters).font(BrandFont.font(size * 0.42, bold: true)).foregroundStyle(BrandPalette.color(look.ink)))
+            // A fixed size, as the token logo's letters: the disc doesn't grow with the text size, so its letters don't either.
+            .overlay(Text(verbatim: look.letters).font(.custom(BrandFont.bold, fixedSize: size * 0.42)).foregroundStyle(BrandPalette.color(look.ink)))
             .frame(width: size, height: size)
             .accessibilityLabel(Text(verbatim: StellarSwapRoute.name(venue)))
     }
@@ -202,10 +209,11 @@ struct SwapPercentPill: View {
 
 /// A small label: bold, uppercase and letter-spaced, as the guide's ("STELLAR TESTNET", "YOU PAY").
 struct SwapSmallLabel: View {
-    let text: String
+    /// The label's words, written by the caller (`Text(verbatim:)` for text already in the app's language).
+    let text: Text
 
     var body: some View {
-        Text(verbatim: text.uppercased())
+        text.textCase(.uppercase)
             .font(BrandFont.font(12, bold: true, relativeTo: .caption))
             .tracking(1.4)
             .foregroundStyle(Color.brandInkSecondary)

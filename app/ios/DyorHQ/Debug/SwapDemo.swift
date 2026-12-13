@@ -160,8 +160,10 @@ struct SwapDemoView: View {
     /// A fresh store of settings, so the demo's slippage is the default.
     private static func defaults() -> UserDefaults {
         let suite = "swap-demo" // not localized: a settings suite
-        UserDefaults().removePersistentDomain(forName: suite)
-        return UserDefaults(suiteName: suite) ?? .standard
+        guard let defaults = UserDefaults(suiteName: suite) else { return .standard }
+        // Key by key: only the app's erase (`AppLockStore`) removes a whole domain.
+        for key in defaults.persistentDomain(forName: suite)?.keys.map({ $0 }) ?? [] { defaults.removeObject(forKey: key) }
+        return defaults
     }
 
     var body: some View {
@@ -220,7 +222,7 @@ private struct SwapDemoReview: View {
             case .progress:
                 StellarSwapRunScreen(kind: .progress, sell: swap.sell, buy: swap.buy,
                                      sentence: StellarSwapReviewWords.inProgress(sold.text, to: "USDC"), onClose: { dismiss() }) {
-                    StellarTransactionProgress(steps: [.preparing("Swap 1,000 XLM for USDC")], font: .brandCallout) // not localized: a fixture step
+                    StellarTransactionProgress(steps: [.preparing("Swap 1,000 XLM for USDC")], look: .brand) // not localized: a fixture step
                 }
             case .complete:
                 StellarSwapRunScreen(kind: .complete, sell: swap.sell, buy: swap.buy,

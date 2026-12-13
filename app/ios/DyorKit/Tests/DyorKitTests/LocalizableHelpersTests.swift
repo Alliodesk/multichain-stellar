@@ -47,7 +47,7 @@ final class LocalizableHelpersTests: XCTestCase {
             "init(title: LocalizedStringKey, text: Binding<String>, token: Token?, onMax: (() -> Void)? = nil)", // AmountField
             "init(title: LocalizedStringKey, address: Address)", // AddressRow
             "init(message: LocalizedStringResource)", // InlineError: a key resolved in the app's language, wrapped by word in Korean
-            "init(title: LocalizedStringKey, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false, foreground: Color = .white, action: @escaping () -> Void)", // PrimaryButton
+            "init(title: LocalizedStringKey, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false, foreground: Color = .onBrand, action: @escaping () -> Void)", // PrimaryButton (ink on the brand fill)
             "init(title: Text, systemImage: String? = nil,", // PrimaryButton, for a caller's own Text
             "init(_ label: LocalizedStringKey, _ value: LocalizedStringKey, tint: Color = .primary, spellsOut: Bool = false)", // DetailRow
             "init<S: StringProtocol>(_ label: LocalizedStringKey, _ value: S, tint: Color = .primary, spellsOut: Bool = false)",

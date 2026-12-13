@@ -152,6 +152,7 @@ struct StellarSwapForm: View {
     /// Opens a coin's Launch page: where a coin still on its launchpad trades.
     let onLaunch: (StellarSwapToken) -> Void
     @FocusState private var amountFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -182,14 +183,18 @@ struct StellarSwapForm: View {
     private var sellCard: some View {
         SwapCard {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
+                // At accessibility text sizes the available amount goes under "You sell", and wraps: never cut off.
+                let stacked = typeSize.isAccessibilitySize
+                let header = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                header {
                     Text("You sell", tableName: "StellarSwap", comment: "[tight] Swap on Stellar: the label of the card with the amount and asset the swap sells")
-                    Spacer(minLength: 8)
-                    if let available = model.available {
-                        Text("\(StellarFormat.amount(available, code: model.tokenIn.code, decimals: model.tokenIn.decimals)) available", tableName: "StellarSwap", comment: "Swap on Stellar, at the top right of 'You sell': how much of the asset can be swapped (for XLM, the balance less what Stellar keeps in the account). The value is an amount with its code (1,432.43 XLM)")
+                    if !stacked { Spacer(minLength: 8) }
+                    if let available = model.availableText {
+                        Text("\(available) available", tableName: "StellarSwap", comment: "Swap on Stellar, at the top right of 'You sell': how much of the asset can be swapped, rounded down (for XLM, the balance less what Stellar keeps in the account and the swap's network fees). The value is an amount with its code (1,432.43 XLM)")
                             .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .lineLimit(stacked ? nil : 1)
+                            .minimumScaleFactor(stacked ? 1 : 0.8)
+                            .fixedSize(horizontal: false, vertical: stacked)
                     }
                 }
                 .font(.brandCallout)
@@ -280,7 +285,7 @@ struct StellarSwapForm: View {
             case .fetching:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small).tint(Color.brandInkSecondary)
-                    Text("Fetching quote…", tableName: "StellarSwap", comment: "Swap on Stellar, under the cards: every venue is being asked for a quote for the amount typed")
+                    Paragraph(LocalizedStringResource("Fetching quote…", table: "StellarSwap", comment: "Swap on Stellar, under the cards: every venue is being asked for a quote for the amount typed"))
                 }
             case .curve:
                 Paragraph(LocalizedStringResource("This coin trades on its Launch page until it graduates.", table: "StellarSwap", comment: "Swap on Stellar, when one side is a DyorHQ coin still on its launchpad's curve: no venue can swap it yet, it trades on its Launch page"))
@@ -289,21 +294,21 @@ struct StellarSwapForm: View {
             case .blocked(let max):
                 detailsLine(warns: true) {
                     if let max {
-                        Text("Price impact too high. Try up to \(max).", tableName: "StellarSwap", comment: "Swap on Stellar, under the cards, when a buy is blocked for its price impact: the most that moves the price less than 5%. The value is an amount with its code (427 USDC)")
+                        Paragraph(LocalizedStringResource("Price impact too high. Try up to \(max).", table: "StellarSwap", comment: "Swap on Stellar, under the cards, when a buy is blocked for its price impact: the most that moves the price less than 5%. The value is an amount with its code (427 USDC)"))
                     } else {
-                        Text("Price impact too high. Try a smaller amount.", tableName: "StellarSwap", comment: "Swap on Stellar, under the cards, when a buy is blocked for its price impact")
+                        Paragraph(LocalizedStringResource("Price impact too high. Try a smaller amount.", table: "StellarSwap", comment: "Swap on Stellar, under the cards, when a buy is blocked for its price impact"))
                     }
                 }
             case .impact(let bps):
-                detailsLine(warns: true) { Text(verbatim: StellarSwapWords.impact(bps)) }
+                detailsLine(warns: true) { Paragraph(verbatim: StellarSwapWords.impact(bps)) }
             case .enable(let code, let reserve):
                 detailsLine(warns: false) {
-                    Text("Enabling \(code) holds \(reserve) XLM", tableName: "StellarSwap", comment: "Swap on Stellar, under the cards, when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated")
+                    Paragraph(LocalizedStringResource("Enabling \(code) holds \(reserve) XLM", table: "StellarSwap", comment: "Swap on Stellar, under the cards, when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated"))
                 }
             case .fee(let fee):
                 detailsLine(warns: false) {
                     if let fee {
-                        Text("\(fee) network fee", tableName: "StellarSwap", comment: "Swap on Stellar, under the cards once quoted: about what the swap's network fee costs. The value is an amount of XLM with its dollar value (0.05 XLM ($0.0125))")
+                        Paragraph(LocalizedStringResource("\(fee) network fee", table: "StellarSwap", comment: "Swap on Stellar, under the cards once quoted: about what the swap's network fee costs. The value is an amount of XLM with its dollar value (0.05 XLM ($0.0125))"))
                     }
                 }
             }
@@ -330,6 +335,9 @@ struct StellarSwapForm: View {
                 .foregroundStyle(Color.brandAction)
                 .fixedSize()
             }
+            // A 44 pt tap target however short the line, all of it tappable.
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SwapPressStyle())
     }

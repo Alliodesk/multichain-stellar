@@ -22,7 +22,7 @@ import SwiftUI
 /// instead (`swap`: the Midnight review, then in progress and complete screens), from the same plan and state. Then each asset the plan enables and its reserve, any archived data it restores, its network
 /// fees, and whether the account's XLM covers it all. The fees follow this build's pins (`StellarReviewFees`): with fee
 /// ceilings (mainnet) the most they can come to, each checked again before it is signed; without them (testnet) about
-/// what they will cost, with no most to state; either way "Paid by DyorHQ" where the phone checked that DyorHQ pays.
+/// what they will cost, with no most to state; either way "Paid by Alliodesk" where the phone checked that Alliodesk pays.
 ///
 /// Signing follows Monad's Confirm (decision 6): Confirm runs the plan (`LiteStore.run`), whose key provider asks for Face
 /// ID or the passcode once, only while App Lock applies, for a seed account, and for the passkey once per signed step for
@@ -162,14 +162,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                     // Every review names its network, Mainnet or Testnet: the app runs on both.
                     StellarNetworkLine()
                 } footer: {
-                    if action != nil, !run.isDone {
-                        if ceilings {
-                            Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
-                        } else {
-                            // No fee ceilings (testnet): say what the phone checks, and that the fee isn't among it.
-                            Paragraph(LocalizedStringResource("Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarReview", comment: "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there"))
-                        }
-                    }
+                    if action != nil, !run.isDone { checksNote }
                 }
                 if let action, !run.isDone {
                     enableSection(action)
@@ -270,7 +263,7 @@ struct StellarConfirmationSheet<Details: View>: View {
     // MARK: Sections
 
     /// Each asset the plan enables (a trustline), before the action, with what it holds of the account's XLM, or, for the
-    /// account's setup as the phone checked it (§4.3), that DyorHQ pays it: one row and one reserve per trustline, read
+    /// account's setup as the phone checked it (§4.3), that Alliodesk pays it: one row and one reserve per trustline, read
     /// from the transactions themselves (`enableRows`).
     @ViewBuilder private func enableSection(_ action: PreparedAction) -> some View {
         let rows = Self.enableRows(action.plan.steps, names: action.names) { step in
@@ -289,14 +282,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(rows) { row in
-                        // The setup's reserve is the sponsor's, never the account's balance.
-                        if row.sponsored {
-                            Paragraph(LocalizedStringResource("DyorHQ pays this reserve.", table: "StellarReview", comment: "The Stellar review on mainnet, under the asset the account's setup enables: DyorHQ pays the XLM Stellar holds for it. DyorHQ is never translated"))
-                        } else if let reserve {
-                            Paragraph(LocalizedStringResource("Stellar holds \(reserve) XLM of your balance while \(row.code) is enabled. It's returned if you remove it.", table: "StellarReview", comment: "The Stellar review, under an asset this transaction enables: the minimum balance Stellar keeps for it. The first value is an amount of XLM (0.5), the second the asset's code (USDC)"))
-                        }
-                    }
+                    ForEach(rows) { row in enableNote(row, reserve: reserve) }
                 }
             }
         }
@@ -315,34 +301,71 @@ struct StellarConfirmationSheet<Details: View>: View {
         }
     }
 
-    /// The most the plan's network fees can come to, or that DyorHQ pays, as the phone checked it (§4.3, §4.6). Where the
+    /// The most the plan's network fees can come to, or that Alliodesk pays, as the phone checked it (§4.3, §4.6). Where the
     /// build's network has no fee ceilings (testnet's pins), about what they will cost instead, with no "most" to state.
+    /// Its label, figure and footnotes are the swap review's too (`feeLabel`, `feeFigure`, `feeNotes`).
     @ViewBuilder private func feeSection(_ action: PreparedAction) -> some View {
-        let summary = StellarFeeSummary(action.fees)
         Section {
-            if ceilings {
-                DetailRow(Text("Max network fee"), Text(verbatim: StellarFormat.feeSummary(summary)))
-            } else {
-                DetailRow(Text("Network fee", tableName: "StellarReview", comment: "The Stellar review, on testnet: the row with about what the network fees will cost"),
-                          Text(verbatim: StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))))
-            }
+            DetailRow(feeLabel, Text(verbatim: feeFigure(action)))
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                if !ceilings, summary.value != .paidByDyorHQ {
-                    Paragraph(LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there"))
-                }
-                if ceilings, summary.value != .paidByDyorHQ {
-                    Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
-                }
-                switch summary.sponsorReason {
-                case .setup?:
-                    Paragraph(LocalizedStringResource("DyorHQ pays this one: your account's setup.", table: "StellarReview", comment: "The Stellar review, under the network fee DyorHQ pays: it pays the fee of the account's setup only. DyorHQ is never translated"))
-                case .starterSwap?, nil:
-                    // A starter swap's "Paid by DyorHQ" says it all; every other step's fee is the user's own
-                    // (docs/DESIGN-stellar-native.md §2.4).
-                    EmptyView()
-                }
-            }
+            VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }
+        }
+    }
+
+    // MARK: Fee and footnote wording, one copy for both layouts
+
+    /// The fee row's label: the most it can come to with fee ceilings, else about what it will cost.
+    private var feeLabel: Text {
+        ceilings ? Text("Max network fee")
+            : Text("Network fee", tableName: "StellarReview", comment: "The Stellar review, on testnet: the row with about what the network fees will cost")
+    }
+
+    /// The network fee: the most it can come to with fee ceilings, else about what it will cost; or that Alliodesk pays,
+    /// where the phone checked it.
+    private func feeFigure(_ action: PreparedAction) -> String {
+        let summary = StellarFeeSummary(action.fees)
+        if ceilings { return StellarFormat.feeSummary(summary) }
+        return StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))
+    }
+
+    /// The fee's footnotes: that it is an estimate (no ceilings) or the most it can come to (ceilings), unless Alliodesk
+    /// pays it all; and, for the account's setup, that Alliodesk pays that one.
+    @ViewBuilder private func feeNotes(_ summary: StellarFeeSummary) -> some View {
+        if !ceilings, summary.value != .paidByDyorHQ {
+            Paragraph(LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there"))
+        }
+        if ceilings, summary.value != .paidByDyorHQ {
+            Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
+        }
+        switch summary.sponsorReason {
+        case .setup?:
+            Paragraph(LocalizedStringResource("Alliodesk pays this one: your account's setup.", table: "StellarReview", comment: "The Stellar review, under the network fee Alliodesk pays: it pays the fee of the account's setup only. Alliodesk is never translated"))
+        case .starterSwap?, nil:
+            // A starter swap's "Paid by Alliodesk" says it all; every other step's fee is the user's own
+            // (docs/DESIGN-stellar-native.md §2.4).
+            EmptyView()
+        }
+    }
+
+    /// The footnote under an asset the plan enables: that Alliodesk pays the setup's reserve, else what Stellar holds of
+    /// the account's XLM while it is enabled (`reserve`: the ledger's base reserve, as XLM).
+    @ViewBuilder private func enableNote(_ row: EnableRow, reserve: String?) -> some View {
+        // The setup's reserve is the sponsor's, never the account's balance.
+        if row.sponsored {
+            Paragraph(LocalizedStringResource("Alliodesk pays this reserve.", table: "StellarReview", comment: "The Stellar review on mainnet, under the asset the account's setup enables: Alliodesk pays the XLM Stellar holds for it. Alliodesk is never translated"))
+        } else if let reserve {
+            Paragraph(LocalizedStringResource("Stellar holds \(reserve) XLM of your balance while \(row.code) is enabled. It's returned if you remove it.", table: "StellarReview", comment: "The Stellar review, under an asset this transaction enables: the minimum balance Stellar keeps for it. The first value is an amount of XLM (0.5), the second the asset's code (USDC)"))
+        }
+    }
+
+    /// What the phone checks before it signs: everything this review shows with fee ceilings; without them (testnet),
+    /// what it spends, receives and pays, and that the fee isn't among it.
+    @ViewBuilder private var checksNote: some View {
+        if ceilings {
+            Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
+        } else {
+            // No fee ceilings (testnet): say what the phone checks, and that the fee isn't among it.
+            Paragraph(LocalizedStringResource("Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarReview", comment: "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there"))
         }
     }
 
@@ -411,7 +434,10 @@ struct StellarConfirmationSheet<Details: View>: View {
 
     /// Dismiss and, when the plan settled, run the caller's cleanup. `onCompleted` already ran at settlement, before this on
     /// purpose: callers clear their input in `onDone`, and `onCompleted` may read that live input to record the action.
+    /// Never while the plan runs: every way out is off then (Cancel, the swap's Close, the swipe), since a sheet closed
+    /// mid-run would report nothing of a run that then fails.
     private func finish() {
+        guard !run.isRunning else { return }
         dismiss()
         cleanUp()
     }
@@ -460,7 +486,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         /// The trustline (CODE:ISSUER); for an Enable step with nothing to read yet, that step's id.
         let id: String
         let code: String
-        /// The account's setup enables it, and DyorHQ pays its reserve.
+        /// The account's setup enables it, and Alliodesk pays its reserve.
         let sponsored: Bool
     }
 
@@ -550,7 +576,7 @@ extension StellarConfirmationSheet {
         case .progress:
             StellarSwapRunScreen(kind: .progress, sell: swap.sell, buy: swap.buy,
                                  sentence: StellarSwapReviewWords.inProgress(soldText(swap), to: swap.buy.code), onClose: { finish() }) {
-                if !run.progress.isEmpty { StellarTransactionProgress(steps: run.progress.steps, onView: onView, font: .brandCallout) }
+                if !run.progress.isEmpty { StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand) }
             }
         case .complete:
             let received = StellarSwapReceipt.received(settled)
@@ -563,7 +589,7 @@ extension StellarConfirmationSheet {
             StellarSwapRunScreen(kind: .failed(sent: sent), sell: swap.sell, buy: swap.buy,
                                  sentence: StellarSwapReviewWords.inProgress(soldText(swap), to: swap.buy.code), reason: message,
                                  onClose: { finish() }, onTryAgain: { acknowledgedFailures = run.failures }) {
-                if sent { StellarTransactionProgress(steps: run.progress.steps, onView: onView, font: .brandCallout) }
+                if sent { StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand) }
             }
         }
     }
@@ -623,20 +649,6 @@ extension StellarConfirmationSheet {
         }
     }
 
-    /// The fee row's label, as every review names it (`feeSection`): the most it can come to with fee ceilings, else
-    /// about what it will cost.
-    private var feeLabel: Text {
-        ceilings ? Text("Max network fee")
-            : Text("Network fee", tableName: "StellarReview", comment: "The Stellar review, on testnet: the row with about what the network fees will cost")
-    }
-
-    /// The network fee as every review states it (`feeSection`), or that DyorHQ pays where the phone checked it.
-    private func feeFigure(_ action: PreparedAction) -> String {
-        let summary = StellarFeeSummary(action.fees)
-        if ceilings { return StellarFormat.feeSummary(summary) }
-        return StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))
-    }
-
     private func enableRowsOf(_ action: PreparedAction) -> [EnableRow] {
         Self.enableRows(action.plan.steps, names: action.names) { step in
             if case .dyorHQ(.setup)? = action.fees.step(step.id)?.payer { return true }
@@ -644,35 +656,14 @@ extension StellarConfirmationSheet {
         }
     }
 
-    /// The footnotes the list review puts under its sections: each enabled asset's reserve, the fee's, what the phone
-    /// checks, and on testnet that its prices are illustrative.
+    /// The footnotes the list review puts under its sections, in the same words (`enableNote`, `feeNotes`, `checksNote`):
+    /// each enabled asset's reserve, the fee's, what the phone checks, and on testnet that its prices are illustrative.
     @ViewBuilder private var swapNotes: some View {
         if let action {
             let reserve = baseReserve.map { StellarFormat.units($0) }
-            ForEach(enableRowsOf(action)) { row in
-                // The setup's reserve is the sponsor's, never the account's balance.
-                if row.sponsored {
-                    Paragraph(LocalizedStringResource("DyorHQ pays this reserve.", table: "StellarReview", comment: "The Stellar review on mainnet, under the asset the account's setup enables: DyorHQ pays the XLM Stellar holds for it. DyorHQ is never translated"))
-                } else if let reserve {
-                    Paragraph(LocalizedStringResource("Stellar holds \(reserve) XLM of your balance while \(row.code) is enabled. It's returned if you remove it.", table: "StellarReview", comment: "The Stellar review, under an asset this transaction enables: the minimum balance Stellar keeps for it. The first value is an amount of XLM (0.5), the second the asset's code (USDC)"))
-                }
-            }
-            let summary = StellarFeeSummary(action.fees)
-            if !ceilings, summary.value != .paidByDyorHQ {
-                Paragraph(LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there"))
-            }
-            if ceilings, summary.value != .paidByDyorHQ {
-                Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
-            }
-            if summary.sponsorReason == .setup {
-                Paragraph(LocalizedStringResource("DyorHQ pays this one: your account's setup.", table: "StellarReview", comment: "The Stellar review, under the network fee DyorHQ pays: it pays the fee of the account's setup only. DyorHQ is never translated"))
-            }
-            if ceilings {
-                Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
-            } else {
-                // No fee ceilings (testnet): say what the phone checks, and that the fee isn't among it.
-                Paragraph(LocalizedStringResource("Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarReview", comment: "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there"))
-            }
+            ForEach(enableRowsOf(action)) { row in enableNote(row, reserve: reserve) }
+            feeNotes(StellarFeeSummary(action.fees))
+            checksNote
         }
         if StellarChain.isTestnet {
             Paragraph(StellarSwapWords.testnetNote)
@@ -758,10 +749,10 @@ enum StellarReviewFees {
 }
 
 extension StellarFormat {
-    /// The Max network fee row's value when the phone checked that DyorHQ pays every step of the plan (§4.3): written
+    /// The Max network fee row's value when the phone checked that Alliodesk pays every step of the plan (§4.3): written
     /// only here, with the review's sponsored rows.
     static var sponsoredFee: String {
-        liteTr(LocalizedStringResource("Paid by DyorHQ", table: "StellarReview", comment: "The review's Max network fee row, when DyorHQ pays this transaction's network fee (a new account's setup, or a first swap into XLM). DyorHQ is never translated"))
+        liteTr(LocalizedStringResource("Paid by Alliodesk", table: "StellarReview", comment: "The review's Max network fee row, when Alliodesk pays this transaction's network fee (a new account's setup, or a first swap into XLM). Alliodesk is never translated"))
     }
 }
 
@@ -1010,33 +1001,35 @@ struct StellarBoundRows: View {
 
     /// The review's minimum rows, in a steady order: each the least the phone enforces (`minimums`, from the user's form
     /// alone), named as the plan's spends are (`amount(_:of:…)`), so a minimum bound for whatever a step brings is named
-    /// from the review's screen alone. `spent`: `PreparedAction.spendNames`.
+    /// from the review's screen alone. `spent`: `PreparedAction.spendNames`. Each figure is rounded down
+    /// (`StellarFormat.unitsDown`), so a minimum never reads more than the phone enforces.
     static func minimumRows(_ bindings: PlanBindings, store: LiteStore?, named: [String: Name], intents: [Intent],
                             spent: [String: LiteSpendName]) -> [MinimumRow] {
         minimums(bindings).sorted { $0.key < $1.key }.map { asset, units in
-            MinimumRow(asset: asset, text: amount(units, of: asset, store: store, named: named, intents: intents, spent: spent))
+            MinimumRow(asset: asset, text: amount(units, of: asset, store: store, named: named, intents: intents, spent: spent, roundedDown: true))
         }
     }
 
     /// An amount of `asset` as a row writes it. A minimum bound for whatever a step brings is named from the review's
     /// screen alone (`anyAssetAmount`), never from a step's intent. What the plan may spend is named, and read at the
     /// decimals it was signed at, from what the screen showed (`spent`, `PreparedAction.spendNames`): never from the
-    /// server's config. Any other asset as `name` names it.
+    /// server's config. Any other asset as `name` names it. `roundedDown`: cut, never rounded to nearest (a minimum).
     static func amount(_ units: Int64, of asset: String, store: LiteStore?, named: [String: Name], intents: [Intent],
-                       spent: [String: LiteSpendName]) -> String {
-        if asset == PlanBindings.anyAsset { return anyAssetAmount(units, named: named) }
-        if let shown = spent[asset] { return StellarFormat.amount(units, code: shown.code, decimals: shown.decimals) }
-        let name = Self.name(asset, store: store, named: named, intents: intents)
-        return StellarFormat.amount(units, code: name.code, decimals: name.decimals)
+                       spent: [String: LiteSpendName], roundedDown: Bool = false) -> String {
+        if asset == PlanBindings.anyAsset { return anyAssetAmount(units, named: named, roundedDown: roundedDown) }
+        let name = spent[asset].map { Name(code: $0.code, decimals: $0.decimals) } ?? Self.name(asset, store: store, named: named, intents: intents)
+        return roundedDown ? StellarFormat.amountDown(units, code: name.code, decimals: name.decimals)
+                           : StellarFormat.amount(units, code: name.code, decimals: name.decimals)
     }
 
     /// A minimum bound for whatever a step brings (`PlanBindings.anyAsset`), as its row writes it: under the coin the
     /// review's screen named (`named[PlanBindings.anyAsset]`: Create's new coin, by the ticker the form launches it with),
     /// read at that screen's decimals; with no coin named, the figure alone. Never under an asset a step's intent names:
     /// the verifiers hold the call's minimum to the figure, whatever asset the intent keys it by.
-    static func anyAssetAmount(_ units: Int64, named: [String: Name]) -> String {
-        guard let coin = named[PlanBindings.anyAsset] else { return StellarFormat.units(units) }
-        return StellarFormat.amount(units, code: coin.code, decimals: coin.decimals)
+    static func anyAssetAmount(_ units: Int64, named: [String: Name], roundedDown: Bool = false) -> String {
+        guard let coin = named[PlanBindings.anyAsset] else { return roundedDown ? StellarFormat.unitsDown(units) : StellarFormat.units(units) }
+        return roundedDown ? StellarFormat.amountDown(units, code: coin.code, decimals: coin.decimals)
+                           : StellarFormat.amount(units, code: coin.code, decimals: coin.decimals)
     }
 
     /// An asset's name: the registry's code (for an asset it holds unlisted, the screen's name first), else what the
@@ -1062,7 +1055,8 @@ struct StellarBoundRows: View {
 }
 /// A Confirm that is held, not tapped: the brand's full fill while it can be held, a darker fill sweeping across while
 /// it is pressed, and it confirms once held for `duration`. VoiceOver's double tap asks `question` first, then confirms
-/// (`HoldToConfirmFlow`). Disabled, it takes the neutral fill PrimaryButton uses.
+/// (`HoldToConfirmFlow`). Disabled, it takes the neutral fill PrimaryButton uses, unless the caller passes its own (the
+/// swap's review: the brand's).
 struct HoldToConfirmButton: View {
     static let duration: Double = 1.5
     let title: String
@@ -1072,6 +1066,11 @@ struct HoldToConfirmButton: View {
     /// Its fill and text: the brand's action colour (Sky on the swap's Midnight review).
     var fill: Color = .brand
     var ink: Color = .white
+    /// The title's type: the system headline, or the brand's button type on the swap's review.
+    var font: Font = .headline
+    /// Its fill and text while it can't be held: PrimaryButton's neutral ones, or the brand's on the swap's review.
+    var unavailableFill: Color = Color(.systemGray5)
+    var unavailableInk: Color = Color(.secondaryLabel)
     let action: () -> Void
     @State private var holding = false
     @State private var flow = HoldToConfirmFlow()
@@ -1079,8 +1078,8 @@ struct HoldToConfirmButton: View {
     var body: some View {
         let unavailable = isDisabled && !isBusy
         ZStack(alignment: .leading) {
-            // Enabled: the brand's full fill, as Confirm's own. Unavailable: the neutral fill PrimaryButton uses.
-            Capsule().fill(unavailable ? Color(.systemGray5) : fill)
+            // Enabled: the brand's full fill, as Confirm's own. Unavailable: the neutral fill PrimaryButton uses, by default.
+            Capsule().fill(unavailable ? unavailableFill : fill)
             // While held, a darker fill sweeps across in `duration`: where it reaches the end, the swap is sent.
             GeometryReader { geo in
                 Capsule().fill(Color.black.opacity(0.28))
@@ -1092,11 +1091,11 @@ struct HoldToConfirmButton: View {
                 if isBusy { ProgressView().tint(ink) } else {
                     Image(systemName: "hand.tap.fill")
                     Text(verbatim: liteTr(LocalizedStringResource("Hold to \(title)", table: "StellarSwap", comment: "[tight] The Stellar review's button for a swap with a large price impact: it confirms only when held. The value is the button's action (Swap)")))
-                        .font(.headline)
+                        .font(font)
                 }
                 Spacer()
             }
-            .foregroundStyle(unavailable ? Color(.secondaryLabel) : ink)
+            .foregroundStyle(unavailable ? unavailableInk : ink)
         }
         .frame(height: 54)
         .clipShape(Capsule())

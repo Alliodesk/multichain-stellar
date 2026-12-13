@@ -64,10 +64,11 @@ struct StellarSwapDetailsSheet: View {
                         .buttonStyle(SwapPressStyle())
                         .accessibilityHint(StellarSwapWords.rateHint)
                     }
-                    // The least the review binds (`StellarSwapRoute.minimum`), at the slippage the quote was asked for.
+                    // The least the review binds (`StellarSwapRoute.minimum`), at the slippage the quote was asked for, rounded
+                    // down so it never reads more than the review binds.
                     SwapRow(label: Text("Minimum received")) {
                         VStack(alignment: .trailing, spacing: 2) {
-                            Text(verbatim: StellarFormat.amount(route.minimum, code: model.tokenOut.code, decimals: model.tokenOut.decimals))
+                            Text(verbatim: StellarFormat.amountDown(route.minimum, code: model.tokenOut.code, decimals: model.tokenOut.decimals))
                             Text("at \(NumberStyle.basisPoints(model.currentResult?.slippageBps ?? model.slippageBps)) slippage", tableName: "StellarSwap", comment: "Swap's Details, under Minimum received: the slippage it is worked out at. The value is a percentage (1%)")
                                 .font(.brandFootnote)
                                 .foregroundStyle(Color.brandInkSecondary)
@@ -135,12 +136,12 @@ struct StellarSwapDetailsSheet: View {
             case .warning, .confirm:
                 if model.impactBps != route.priceImpactBps {
                     // The warning is a starter's fallback's, not the route shown.
-                    SwapAlertLine(LocalizedStringResource("If it goes out through the Stellar DEX instead, you get about \(NumberStyle.basisPoints(model.impactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, for a free first swap that may go out through the Stellar DEX instead of the venue shown, when that route's price impact is 5% or more. The value is a percentage"))
+                    SwapAlertLine(LocalizedStringResource("If it goes out through the Stellar DEX instead, you get about \(NumberStyle.basisPoints(model.impactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, for a free first swap that may go out through the Stellar DEX instead of the venue shown, when that route's price impact is 5% or more. The value is a percentage"), kind: .warning)
                 } else {
-                    SwapAlertLine(LocalizedStringResource("This pool is thin: you get about \(NumberStyle.basisPoints(model.impactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, when its price impact is 5% or more. The value is a percentage"))
+                    SwapAlertLine(LocalizedStringResource("This pool is thin: you get about \(NumberStyle.basisPoints(model.impactBps ?? 0)) less than its price for a small amount.", table: "StellarSwap", comment: "Swap on Stellar, under what the swap brings, when its price impact is 5% or more. The value is a percentage"), kind: .warning)
                 }
             case .unknown:
-                SwapAlertLine(StellarSwapWords.unknownWarning)
+                SwapAlertLine(StellarSwapWords.unknownWarning, kind: .warning)
             case .low, .notable:
                 EmptyView()
             }
@@ -202,7 +203,7 @@ struct StellarSwapDetailsSheet: View {
 
     private func side(_ token: StellarSwapToken) -> some View {
         HStack(spacing: 6) {
-            StellarTokenLogo(symbol: token.code, classic: token.classic, image: token.image, size: 30)
+            StellarTokenLogo.init(symbol: token.code, classic: token.classic, image: token.image, size: 30)
             Text(verbatim: token.code).font(BrandFont.font(22, bold: true, relativeTo: .title3)).foregroundStyle(Color.brandInk)
         }
     }
@@ -240,7 +241,8 @@ struct StellarSwapDetailsSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(SwapPressStyle())
-            .accessibilityValue(Text(verbatim: path.venues.map(StellarSwapRoute.name).joined(separator: ", ")))
+            // Open or folded, as the review's Transaction details: the venues are already in the label (each mark names its own).
+            .accessibilityValue(StellarSwapReviewWords.shown(isOpen))
             if isOpen {
                 Text(verbatim: path.assets).font(.brandCallout).monospacedDigit().foregroundStyle(Color.brandInk)
             }

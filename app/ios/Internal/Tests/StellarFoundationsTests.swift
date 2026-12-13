@@ -84,7 +84,7 @@ final class StellarFoundationsTests: XCTestCase {
     /// The review chooses between its two fee wordings from the pins this build signs with, never from the session's
     /// store: a review drawn again with no store (a sign-out under an open sheet) keeps testnet's wording on a testnet
     /// build, where falling back to mainnet's would promise a fee check that doesn't happen there. The fee row and the
-    /// main footer both read it.
+    /// main footer both read it, through one copy of the wording that the list review and the swap's review share.
     func testTheReviewsFeeWordingFollowsTheBuildsPinsEvenWithNoStore() throws {
         XCTAssertFalse(StellarReviewFees.ceilings(.testnet), "testnet's pins carry no user fee ceilings")
         let ceilinged = PinnedContracts(network: .mainnet, sponsor: "", launchTokenWasmHash: "", roles: [:], setupAsset: "",
@@ -99,7 +99,32 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertTrue(sheet.contains("private var ceilings: Bool { StellarReviewFees.ceilings() }"), "the sheet reads the build's pins")
         XCTAssertFalse(sheet.contains("feeCeilings"), "never the store's figure, which a review can outlive")
         XCTAssertFalse(sheet.contains("let ceilings ="), "no figure of the fee section's own")
-        XCTAssertEqual(sheet.components(separatedBy: "if ceilings {").count - 1, 2, "the main footer and the fee row")
+        XCTAssertEqual(sheet.components(separatedBy: "if ceilings {").count - 1, 2, "what the phone checks and the fee row's figure")
+        XCTAssertTrue(sheet.contains("if ceilings { return StellarFormat.feeSummary(summary) }"), "the fee row's figure (`feeFigure`)")
+        XCTAssertEqual(sheet.components(separatedBy: "if ceilings,").count - 1, 1, "the fee's footnote (`feeNotes`)")
+        XCTAssertEqual(sheet.components(separatedBy: "if !ceilings,").count - 1, 1, "the estimate's footnote (`feeNotes`)")
+        XCTAssertEqual(sheet.components(separatedBy: "ceilings ?").count - 1, 1, "the fee row's label (`feeLabel`)")
+        // Both layouts take the one copy: the list's footer and fee section, and the swap's review and its notes.
+        XCTAssertTrue(sheet.contains("if action != nil, !run.isDone { checksNote }"), "the list's footer")
+        XCTAssertTrue(sheet.contains("DetailRow(feeLabel, Text(verbatim: feeFigure(action)))"), "the list's fee row")
+        XCTAssertTrue(sheet.contains("VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }"), "the list's fee footnotes")
+        XCTAssertTrue(sheet.contains("feeLabel: feeLabel, fee: action.map { feeFigure($0) },"), "the swap's fee row")
+        XCTAssertTrue(sheet.contains("""
+                        ForEach(enableRowsOf(action)) { row in enableNote(row, reserve: reserve) }
+                        feeNotes(StellarFeeSummary(action.fees))
+                        checksNote
+            """), "the swap's notes")
+        XCTAssertEqual(sheet.components(separatedBy: "private var feeLabel: Text").count - 1, 1, "one label")
+        XCTAssertEqual(sheet.components(separatedBy: "private func feeFigure(").count - 1, 1, "one figure")
+        XCTAssertEqual(sheet.components(separatedBy: "\"Your phone checks every transaction against this review").count - 1, 1, "one copy of each footnote")
+        XCTAssertEqual(sheet.components(separatedBy: "\"An estimate. The network sets each fee").count - 1, 1)
+        // Every read of the fee rule is the sheet's private property, never a figure of its own.
+        let reads = sheet.components(separatedBy: .newlines).filter { $0.contains("ceilings") && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("///") }
+        for line in reads {
+            XCTAssertTrue(line.contains("private var ceilings: Bool { StellarReviewFees.ceilings() }") || line.contains("if ceilings")
+                          || line.contains("if !ceilings") || line.contains("ceilings ?") || line.contains("// No fee ceilings")
+                          || line.contains("static func ceilings("), line)
+        }
     }
 
     func testDyorHQPaysOnlyWhatThePhoneChecked() throws {
@@ -107,12 +132,52 @@ final class StellarFoundationsTests: XCTestCase {
         let summary = StellarFeeSummary(try fees([step("s1", kind: "activate", built: true, intentKind: "activate")], pinned: sponsorPins()))
         XCTAssertEqual(summary.value, .paidByDyorHQ)
         XCTAssertEqual(StellarFormat.feeSummary(summary), StellarFormat.sponsoredFee)
-        XCTAssertTrue(StellarFormat.sponsoredFee.hasSuffix("by DyorHQ"), StellarFormat.sponsoredFee)
+        XCTAssertTrue(StellarFormat.sponsoredFee.hasSuffix("by Alliodesk"), StellarFormat.sponsoredFee)
         XCTAssertEqual(summary.sponsorReason, .setup)
         // The same transaction from anyone but the pinned sponsor is the user's to pay, whatever the server says.
         let mine = StellarFeeSummary(try fees([step("s1", kind: "activate", built: true, intentKind: "activate")]))
         XCTAssertEqual(StellarFormat.feeSummary(mine), "Up to 0.001 XLM")
         XCTAssertNil(mine.sponsorReason)
+    }
+
+    /// What the review says the sponsor pays names Alliodesk, never DyorHQ, in English and in every language the app
+    /// ships: the fee row's "Paid by Alliodesk", and the reserve's and the setup fee's footnotes, in both layouts.
+    func testTheReviewNamesAlliodeskAsTheSponsorInEveryLanguage() throws {
+        XCTAssertEqual(StellarFormat.sponsoredFee, "Paid by Alliodesk")
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let sheet = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
+        for key in ["Alliodesk pays this reserve.", "Alliodesk pays this one: your account's setup.", "Paid by Alliodesk"] {
+            XCTAssertEqual(sheet.components(separatedBy: "LocalizedStringResource(\"\(key)\", table: \"StellarReview\"").count - 1, 1, key)
+        }
+        XCTAssertFalse(sheet.contains("LocalizedStringResource(\"DyorHQ"), "no review text names DyorHQ")
+        XCTAssertFalse(sheet.contains("\"Paid by DyorHQ\""))
+
+        let data = try Data(contentsOf: folder.appendingPathComponent("Internal/Resources/StellarReview.xcstrings"))
+        let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
+        let expected: [String: [String: String]] = [
+            "Alliodesk pays this reserve.": ["es": "Alliodesk paga esta reserva.", "fr": "Alliodesk paie cette réserve.",
+                                             "ko": "이 예치금은 Alliodesk가 부담합니다.", "zh-Hans": "此储备由 Alliodesk 支付。"],
+            "Alliodesk pays this one: your account's setup.": ["es": "Esta la paga Alliodesk: la configuración de tu cuenta.",
+                                                               "fr": "Alliodesk paie celui-ci : la configuration de votre compte.",
+                                                               "ko": "이번 수수료는 Alliodesk가 부담합니다: 계정 설정.", "zh-Hans": "这笔由 Alliodesk 支付：你的账户设置。"],
+            "Paid by Alliodesk": ["es": "Lo paga Alliodesk", "fr": "Payés par Alliodesk", "ko": "Alliodesk 부담", "zh-Hans": "由 Alliodesk 支付"],
+        ]
+        for (key, values) in expected {
+            let entry = try XCTUnwrap(strings[key] as? [String: Any], key)
+            XCTAssertTrue((entry["comment"] as? String)?.contains("Alliodesk is never translated") == true, key)
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], key)
+            XCTAssertEqual(Set(localizations.keys), Set(values.keys), key)
+            for (language, value) in values {
+                let unit = try XCTUnwrap((localizations[language] as? [String: Any])?["stringUnit"] as? [String: Any], "\(key) \(language)")
+                XCTAssertEqual(unit["value"] as? String, value, "\(key) \(language)")
+                XCTAssertEqual(unit["state"] as? String, "translated", "\(key) \(language)")
+            }
+        }
+        for gone in ["DyorHQ pays this reserve.", "DyorHQ pays this one: your account's setup.", "Paid by DyorHQ"] {
+            XCTAssertNil(strings[gone], gone)
+        }
     }
 
     func testTheEnableSectionListsTrustStepsAndTheSetupsUSDC() throws {
@@ -126,7 +191,7 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertEqual(rows.map(\.code), ["USDC"])
         XCTAssertEqual(rows.map(\.sponsored), [true], "the setup's")
         XCTAssertEqual(Review.enableRows(Array(steps.dropFirst()), names: [:]) { _ in false }.map(\.code), ["USDC"], "the trust step's own")
-        // Only the setup the phone checked is DyorHQ's: "DyorHQ pays this reserve." under it, the user's reserve otherwise.
+        // Only the setup the phone checked is the sponsor's: "Alliodesk pays this reserve." under it, the user's reserve otherwise.
         let sponsored = try fees([step("s1", kind: "activate", built: true, intentKind: "activate"), step("s2", kind: "trust", built: true)],
                                  pinned: sponsorPins())
         XCTAssertEqual(sponsored.step("s1")?.payer, .dyorHQ(.setup))
