@@ -45,6 +45,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         Notifications.configure()
+        // The brand's colours for the UIKit controls SwiftUI draws through, before the first screen makes one.
+        BrandAppearance.apply()
         // The image cache's index is read off the main thread now, before the first screen asks it for a picture.
         RemoteImageLoader.shared.prepare()
         return true

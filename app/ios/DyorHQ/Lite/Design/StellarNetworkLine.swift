@@ -1,6 +1,7 @@
 // "◉ Stellar [Testnet]": the network a review or a page is about (docs/DESIGN-stellar-parity.md §8.1). Internal builds
 // only (STELLAR_LITE).
 #if STELLAR_LITE
+import DyorLite
 import SwiftUI
 
 /// Stellar's mark and name, with the network's badge: the review sheet's first section header, so every Stellar
@@ -27,9 +28,9 @@ struct MainnetBadge: View {
             .font(.caption2.weight(.semibold))
             .lineLimit(1)
             .fixedSize()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
             .padding(.horizontal, 6).padding(.vertical, 1)
-            .background(Color.secondary.opacity(0.14), in: Capsule())
+            .background(Color.brandInkSecondary.opacity(0.14), in: Capsule())
     }
 }
 #endif

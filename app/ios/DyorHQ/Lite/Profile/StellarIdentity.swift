@@ -98,24 +98,24 @@ struct StellarAvatar: View {
                 placeholder
             } else {
                 RemoteImage(sources: sources, pointSize: size) { loading in
-                    if loading, size >= 24 { ZStack { Color(.tertiarySystemFill); ImageLoadingSpinner() } } else { placeholder }
+                    if loading, size >= 24 { ZStack { Color.brandControl; ImageLoadingSpinner() } } else { placeholder }
                 }
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityIgnoresInvertColors() // the photo; its ring inverts with the card, like Avatar's
-        .overlay(Circle().strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
+        .overlay(Circle().strokeBorder(Color.brandHairline, lineWidth: 0.5))
         .accessibilityHidden(true)
     }
 
     private var placeholder: some View {
         ZStack {
-            Color(.tertiarySystemFill)
+            Color.brandControl
             if initials.isEmpty {
-                Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(.secondary)
+                Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(Color.brandInkSecondary)
             } else {
-                Text(verbatim: initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+                Text(verbatim: initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(Color.brandInkSecondary)
             }
         }
     }

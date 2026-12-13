@@ -57,8 +57,7 @@ enum OnboardingToken: String, CaseIterable, Sendable {
 }
 
 /// The colours onboarding draws with: one per token, plus the translucent ones (the scrim, the pressed overlays and the
-/// sheet's shadow). Onboarding never uses the system's secondary colours, materials or another accent
-/// (#836EF9).
+/// sheet's shadow). Onboarding never uses the system's secondary colours, materials or another accent.
 enum OnboardingColor {
     static let canvas = OnboardingToken.canvas.color
     static let surface = OnboardingToken.surface.color

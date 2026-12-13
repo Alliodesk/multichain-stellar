@@ -1,4 +1,5 @@
 import DyorKit
+import DyorLite
 import SwiftUI
 import UIKit
 
@@ -53,7 +54,7 @@ struct RecoveryPhraseView: View {
     private static let warning: TimeInterval = 20
 
     var body: some View {
-        List {
+        BrandList {
             switch stage {
             case .start: startSections
             case .shown(let words, _, let hidesAt): shownSections(words, hidesAt: hidesAt)
@@ -106,16 +107,19 @@ struct RecoveryPhraseView: View {
             }
             .disabled(working || !session.isPasskeyAccount)
         } header: {
-            Text("Recovery Phrase")
+            Text("Recovery Phrase").brandSectionNote()
         } footer: {
-            #if STELLAR_LITE
-            // What the words open on Stellar: this account's Stellar wallet, with or without a Stellar wallet given.
-            if let error { InlineError(message: error) }
-            else { Paragraph(StellarRecoveryPhraseWarning.about(promptName: BiometricGate.promptName)) }
-            #else
-            if let error { InlineError(message: error) }
-            else { monadAbout }
-            #endif
+            Group {
+                #if STELLAR_LITE
+                // What the words open on Stellar: this account's Stellar wallet, with or without a Stellar wallet given.
+                if let error { InlineError(message: error) }
+                else { Paragraph(StellarRecoveryPhraseWarning.about(promptName: BiometricGate.promptName)) }
+                #else
+                if let error { InlineError(message: error) }
+                else { monadAbout }
+                #endif
+            }
+            .brandSectionNote()
         }
     }
 
@@ -131,25 +135,31 @@ struct RecoveryPhraseView: View {
         Section {
             if captured ?? true {
                 Label("Hidden while the screen is being recorded, mirrored or shared.", systemImage: "eye.slash")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
                     .padding(.vertical, 4)
             } else {
                 PhraseGrid(words: words)
             }
         } header: {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                HStack {
-                    Text("Your 24 words")
-                    Spacer()
-                    Text("Hides in \(Self.seconds(max(0, Int(hidesAt.timeIntervalSince(context.date).rounded(.up)))))").monospacedDigit()
+            Group {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    HStack {
+                        Text("Your 24 words")
+                        Spacer()
+                        Text("Hides in \(Self.seconds(max(0, Int(hidesAt.timeIntervalSince(context.date).rounded(.up)))))").monospacedDigit()
+                    }
                 }
             }
+            .brandSectionNote()
         } footer: {
-            if screenshotTaken {
-                InlineError(message: "You took a screenshot of your recovery phrase. Delete it from Photos, and from Recently Deleted: anyone who sees it can take your funds.")
-            } else {
-                Paragraph("Write them on paper, in order. Don't screenshot, copy or save them anywhere online.")
+            Group {
+                if screenshotTaken {
+                    InlineError(message: "You took a screenshot of your recovery phrase. Delete it from Photos, and from Recently Deleted: anyone who sees it can take your funds.")
+                } else {
+                    Paragraph("Write them on paper, in order. Don't screenshot, copy or save them anywhere online.")
+                }
             }
+            .brandSectionNote()
         }
 
         Section {
@@ -177,10 +187,13 @@ struct RecoveryPhraseView: View {
                 .padding(.vertical, 4)
             }
         } header: {
-            Text("Confirm your backup")
+            Text("Confirm your backup").brandSectionNote()
         } footer: {
-            if let notice { Text(verbatim: notice) }
-            else { Paragraph("Pick each word from the copy you wrote down.") }
+            Group {
+                if let notice { Text(verbatim: notice) }
+                else { Paragraph("Pick each word from the copy you wrote down.") }
+            }
+            .brandSectionNote()
         }
 
         Section {
@@ -195,8 +208,11 @@ struct RecoveryPhraseView: View {
             }
             .disabled(working)
         } footer: {
-            if let error { InlineError(message: error) }
-            else { Text("Showing it again asks for \(BiometricGate.promptName).") }
+            Group {
+                if let error { InlineError(message: error) }
+                else { Text("Showing it again asks for \(BiometricGate.promptName).") }
+            }
+            .brandSectionNote()
         }
     }
 
@@ -206,8 +222,8 @@ struct RecoveryPhraseView: View {
                 .font(.body.monospaced())
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-                .foregroundStyle(selected ? Color.onBrand : Color.primary)
-                .background(selected ? Color.brand : Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
+                .background(selected ? Color.brand : Color.brandControl, in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
         }
         // Each choice its own tap target, not the whole row.
@@ -224,13 +240,16 @@ struct RecoveryPhraseView: View {
             Label("Anyone with these words has full control of your funds, on Monad and on every other chain. Never share them — DyorHQ support will never ask for them.", systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(Color.attention)
             Label("Only enter them into a wallet you trust (MetaMask, Rabby, OKX…). A hardware wallet is safest.", systemImage: "hand.raised.fill")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Color.brandInkSecondary)
         } footer: {
-            if let short = session.address?.short {
-                Paragraph("This is the phrase for \(short). DyorHQ never stores it.")
-            } else {
-                Paragraph("This is the phrase for your wallet. DyorHQ never stores it.")
+            Group {
+                if let short = session.address?.short {
+                    Paragraph("This is the phrase for \(short). DyorHQ never stores it.")
+                } else {
+                    Paragraph("This is the phrase for your wallet. DyorHQ never stores it.")
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -308,14 +327,14 @@ private struct PhraseGrid: View {
                 HStack(spacing: 8) {
                     Text(verbatim: "\(index + 1)")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                         .frame(width: 20, alignment: .trailing)
                     Text(word).font(.body.monospaced())
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 8)
-                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.brandControl, in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Word \(index + 1), \(word)")
             }

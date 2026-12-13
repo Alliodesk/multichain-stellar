@@ -1,6 +1,7 @@
 // Stellar copy of ios/DyorHQ/Design/Components.swift AmountField (42cd8c7 sha256:21de7422956c)
 // Amount entry on the Stellar tickets (docs/DESIGN-stellar-parity.md §3.5, §4.5). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
+import DyorLite
 import SwiftUI
 
 /// Decimal entry for a Stellar amount, with its asset's code and Max. Keeps the raw string so typing feels native; the
@@ -61,7 +62,7 @@ struct StellarAmountField: View {
             if let code {
                 Text(verbatim: code)
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
             if let onMax {
                 Button("Max", action: onMax)

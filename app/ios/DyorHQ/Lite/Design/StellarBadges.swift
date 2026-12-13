@@ -1,6 +1,7 @@
 // Stellar's mark, name and Testnet badge, and a picker sheet's header. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// Stellar's mark: `logo-XLM`, its official white mark on a black disc, in the look of every logo's disc, which the ring
@@ -16,13 +17,13 @@ struct StellarMark: View {
                 // Not bundled: the network's initial, as a coin with no logo shows letters.
                 Text(verbatim: String(StellarChain.name.prefix(1)))
                     .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
         }
         // `LogoDisc`'s look (Components.swift): a neutral plate, clipped round, under the faint ring that suits the
         // appearance; Smart Invert leaves the mark as it is.
         .frame(width: size, height: size)
-        .background(Color(.tertiarySystemFill))
+        .background(Color.brandControl)
         .clipShape(Circle())
         .accessibilityIgnoresInvertColors()
         .overlay(Circle().strokeBorder(Color.logoRing, lineWidth: 0.5))
@@ -112,8 +113,8 @@ struct SheetHeader: View {
 
     private func circleButton(_ symbol: String, label: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                .frame(width: 32, height: 32).background(Color(.tertiarySystemFill), in: Circle())
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+                .frame(width: 32, height: 32).background(Color.brandControl, in: Circle())
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

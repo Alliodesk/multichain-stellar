@@ -1,4 +1,5 @@
 import DyorKit
+import DyorLite
 import SwiftUI
 import UIKit
 
@@ -57,8 +58,10 @@ struct RootView: View {
             if let notice = router.linkNotice {
                 Paragraph(notice)
                     .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.brandInk)
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(.regularMaterial, in: Capsule())
+                    .background(Color.brandCard, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.brandHairline, lineWidth: 0.5))
                     .padding(.bottom, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task { try? await Task.sleep(for: .seconds(2.5)); router.linkNotice = nil }
@@ -290,13 +293,17 @@ enum PrivacyShield {
     }
 }
 
-/// An opaque cover shown whenever the app is not foreground-active, so the OS snapshot can't capture on-screen secrets.
+/// An opaque cover shown whenever the app is not foreground-active, so the OS snapshot can't capture on-screen secrets:
+/// the brand's ground with its mark, Signal Blue on Paper or Sky on Midnight.
 private struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Color(.systemBackground).ignoresSafeArea()
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 48, weight: .semibold))
+            Color.brandCanvas.ignoresSafeArea()
+            Image(.mark)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64)
                 .foregroundStyle(Color.brand)
         }
         .accessibilityHidden(true)

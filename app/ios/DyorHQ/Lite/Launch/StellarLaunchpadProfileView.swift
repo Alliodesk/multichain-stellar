@@ -85,7 +85,7 @@ struct StellarLaunchpadProfileView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            BrandList {
                 headerSection
                 if model.needsSignIn {
                     // DyorHQ's own history needs a session: a passkey account without one is offered its passkey, once tapped.
@@ -136,7 +136,7 @@ struct StellarLaunchpadProfileView: View {
                 StellarAvatar(uri: identity.avatar, initials: identity.initials, size: 56)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: displayName).font(.title3.weight(.semibold)).lineLimit(1)
-                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(verbatim: subtitle).font(.subheadline).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                 }
                 Spacer()
             }
@@ -184,7 +184,7 @@ struct StellarLaunchpadProfileView: View {
                 feeTile(Text("Total fees"), fees?.total, loading: model.reading)
                 HStack(alignment: .top, spacing: 10) {
                     feeTile(Text("Received"), fees?.received, loading: model.reading)
-                    feeTile(Text("Claimable"), fees?.claimable, loading: model.reading, tint: StellarLaunchFeeLines.hasClaimable(claims) ? .brand : .primary)
+                    feeTile(Text("Claimable"), fees?.claimable, loading: model.reading, tint: StellarLaunchFeeLines.hasClaimable(claims) ? .brand : Color.brandInk)
                 }
                 // Side by side, the two tiles share the taller one's height.
                 .fixedSize(horizontal: false, vertical: true)
@@ -201,17 +201,20 @@ struct StellarLaunchpadProfileView: View {
             }
             if canSign, current.count > 1 {
                 Button { Haptics.tap(); claimTarget = .all(current) } label: {
-                    Text("Claim All").frame(maxWidth: .infinity).fontWeight(.semibold)
+                    Text("Claim All").frame(maxWidth: .infinity).fontWeight(.semibold).foregroundStyle(Color.onBrand)
                 }
                 .buttonStyle(.borderedProminent).tint(.brand)
                 .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
             }
         } header: {
-            Text("Fees")
+            Text("Fees").brandSectionNote()
         } footer: {
-            VStack(alignment: .leading, spacing: 6) {
-                Paragraph(LocalizedStringResource("Claim All sends one transaction per claim, each with its own network fee.", table: "StellarLaunchBoard", comment: "Under the fee tiles and claims of My Launchpad on Stellar: Claim All sends one transaction per claim, each with its own network fee"))
+            Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    Paragraph(LocalizedStringResource("Claim All sends one transaction per claim, each with its own network fee.", table: "StellarLaunchBoard", comment: "Under the fee tiles and claims of My Launchpad on Stellar: Claim All sends one transaction per claim, each with its own network fee"))
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -232,16 +235,16 @@ struct StellarLaunchpadProfileView: View {
     private func loadingRow(_ title: LocalizedStringKey) -> some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Text(title).font(.subheadline).foregroundStyle(Color.brandInkSecondary)
         }
         .padding(.vertical, 4)
     }
 
     /// One fee tile: its title, the amount in each quote asset (XLM first), and their dollar value. `lines` nil: a spinner
     /// while the first read runs (`loading`), "—" when it couldn't be read; empty: none ("0 XLM").
-    private func feeTile(_ title: Text, _ lines: [StellarLaunchFeeLines.Line]?, loading: Bool, tint: Color = .primary) -> some View {
+    private func feeTile(_ title: Text, _ lines: [StellarLaunchFeeLines.Line]?, loading: Bool, tint: Color = Color.brandInk) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            title.font(.caption).foregroundStyle(.secondary)
+            title.font(.caption).foregroundStyle(Color.brandInkSecondary)
             if loading {
                 ProgressView().controlSize(.small).padding(.vertical, 2)
             } else if let lines {
@@ -253,15 +256,15 @@ struct StellarLaunchpadProfileView: View {
                     }
                 }
                 if let usd = StellarLaunchFeeLines.usd(lines), !lines.isEmpty {
-                    Text(verbatim: PriceFormat.usdValue(usd)).font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                    Text(verbatim: PriceFormat.usdValue(usd)).font(.caption2).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 }
             } else {
-                Text(verbatim: "—").font(.headline).foregroundStyle(.secondary)
+                Text(verbatim: "—").font(.headline).foregroundStyle(Color.brandInkSecondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.brandControl, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -271,10 +274,10 @@ struct StellarLaunchpadProfileView: View {
                 .background(Color.brand.opacity(0.14), in: Circle()).foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 1) {
                 claim.title.font(.subheadline.weight(.medium))
-                Text(verbatim: claim.amount + (claim.usd.map { " · \(PriceFormat.usdValue($0))" } ?? "")).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                Text(verbatim: claim.amount + (claim.usd.map { " · \(PriceFormat.usdValue($0))" } ?? "")).font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 // Monad's caption: the retired launchpad's, and a figure kept from an earlier read.
                 let caption = [claim.retired ? tr("Retired launchpad") : nil, claim.current ? nil : tr("As last read")].compactMap { $0 }
-                if !caption.isEmpty { Text(verbatim: caption.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary) }
+                if !caption.isEmpty { Text(verbatim: caption.joined(separator: " · ")).font(.caption2).foregroundStyle(Color.brandInkSecondary) }
             }
             Spacer(minLength: 8)
             Button("Claim", action: action).buttonStyle(.bordered).controlSize(.small).tint(.brand).disabled(!canSign)
@@ -287,7 +290,7 @@ struct StellarLaunchpadProfileView: View {
         VStack(spacing: 3) {
             Text(verbatim: value).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 .unreadFigure(reading)
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.caption2).foregroundStyle(Color.brandInkSecondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -312,7 +315,7 @@ struct StellarLaunchpadProfileView: View {
             } else {
                 loadingRow("Reading your balances…")
             }
-        } header: { Text("Holdings") }
+        } header: { Text("Holdings").brandSectionNote() }
         if let held, !held.retired.isEmpty {
             retiredSection {
                 ForEach(held.retired) { position in
@@ -345,7 +348,7 @@ struct StellarLaunchpadProfileView: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
             }
-        } header: { Text("Coins You Launched") }
+        } header: { Text("Coins You Launched").brandSectionNote() }
         if let created, !created.retired.isEmpty {
             retiredSection {
                 ForEach(created.retired) { item in
@@ -360,9 +363,9 @@ struct StellarLaunchpadProfileView: View {
         Section {
             rows()
         } header: {
-            Text(StellarLaunchBoardWords.retired)
+            Text(StellarLaunchBoardWords.retired).brandSectionNote()
         } footer: {
-            Paragraph(LocalizedStringResource("On Alliodesk's retired launchpad: sell and claim creator fees only.", table: "StellarLaunchBoard", comment: "Under My Launchpad's Retired section on Stellar: coins from Alliodesk's previous launchpad take sales and creator fee claims only. Alliodesk is never translated"))
+            Paragraph(LocalizedStringResource("On Alliodesk's retired launchpad: sell and claim creator fees only.", table: "StellarLaunchBoard", comment: "Under My Launchpad's Retired section on Stellar: coins from Alliodesk's previous launchpad take sales and creator fee claims only. Alliodesk is never translated")).brandSectionNote()
         }
     }
 
@@ -386,13 +389,13 @@ struct StellarLaunchpadProfileView: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
             }
-        } header: { Text("Your Launchpad Activity") }
+        } header: { Text("Your Launchpad Activity").brandSectionNote() }
     }
 
     private func emptyRow(_ title: LocalizedStringKey, _ detail: LocalizedStringResource) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.subheadline.weight(.medium))
-            Paragraph(detail).font(.caption).foregroundStyle(.secondary)
+            Paragraph(detail).font(.caption).foregroundStyle(Color.brandInkSecondary)
         }
         .padding(.vertical, 4)
     }
@@ -1003,13 +1006,13 @@ private struct StellarPositionRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: position.launch.symbol).font(.subheadline.weight(.semibold))
                 Text("\(StellarFormat.units(position.balance, compact: true)) · MC \(mcapText)")
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    .font(.caption2).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 ForEach(rewards, id: \.code) { reward in
                     Text("Rewards: \(reward.amount) \(reward.code)")
                         .font(.caption2).foregroundStyle(Color.brand)
                 }
                 if StellarLaunchBoardModel.isRetired(position.launch), !position.launch.graduated {
-                    Text("Retired launchpad").font(.caption2).foregroundStyle(.secondary)
+                    Text("Retired launchpad").font(.caption2).foregroundStyle(Color.brandInkSecondary)
                 }
             }
             Spacer(minLength: 8)
@@ -1043,17 +1046,17 @@ private struct StellarCreatedRow: View {
                     if let sharing {
                         Text(sharing ? "Shares fees" : "Creator fees").font(.caption2)
                             .padding(.horizontal, 6).padding(.vertical, 1)
-                            .background(Color(.tertiarySystemFill), in: Capsule()).foregroundStyle(.secondary)
+                            .background(Color.brandControl, in: Capsule()).foregroundStyle(Color.brandInkSecondary)
                     }
                 }
                 status
-                    .font(.caption2).foregroundStyle(item.launch.graduated ? Color.positive : .secondary).monospacedDigit()
+                    .font(.caption2).foregroundStyle(item.launch.graduated ? Color.positive : Color.brandInkSecondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(verbatim: item.launch.marketCapUsd.map { PriceFormat.usdValue($0) } ?? StellarLaunchCard.marketCap(item.launch))
                     .font(.subheadline.weight(.medium)).monospacedDigit()
-                Text("Market cap").font(.caption2).foregroundStyle(.secondary)
+                Text("Market cap").font(.caption2).foregroundStyle(Color.brandInkSecondary)
             }
         }
         .padding(.vertical, 4)
@@ -1124,7 +1127,7 @@ private struct StellarClaimFigure: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            label.foregroundStyle(.secondary)
+            label.foregroundStyle(Color.brandInkSecondary)
             Spacer(minLength: 16)
             Text(verbatim: value).monospacedDigit().multilineTextAlignment(.trailing).unreadFigure(reading)
         }
@@ -1437,7 +1440,7 @@ struct StellarClaimAllSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            BrandList {
                 Section {
                     ForEach(model.claims) { claim in
                         if model.problems[claim.id] == nil { DetailRow(claim.allLabel, Text(verbatim: model.amount(claim))) }
@@ -1447,11 +1450,17 @@ struct StellarClaimAllSheet: View {
                         DetailRow("To", verbatim: StellarLaunchClaim.short(account))
                     }
                 } header: {
-                    if StellarChain.isTestnet { StellarNetworkLine() }
-                } footer: {
-                    if ready, !model.isDone {
-                        Paragraph(StellarClaimAllWording.reviewFooter(holdsFees: model.holdsFees))
+                    Group {
+                        if StellarChain.isTestnet { StellarNetworkLine() }
                     }
+                    .brandSectionNote()
+                } footer: {
+                    Group {
+                        if ready, !model.isDone {
+                            Paragraph(StellarClaimAllWording.reviewFooter(holdsFees: model.holdsFees))
+                        }
+                    }
+                    .brandSectionNote()
                 }
                 if !model.isDone, !model.pending.isEmpty {
                     Section {
@@ -1459,9 +1468,9 @@ struct StellarClaimAllSheet: View {
                             if let fee = model.feeText(claim.id) { DetailRow(claim.allLabel, Text(verbatim: fee)) }
                         }
                     } header: {
-                        Text(StellarClaimAllWording.feeHeader(holdsFees: model.holdsFees))
+                        Text(StellarClaimAllWording.feeHeader(holdsFees: model.holdsFees)).brandSectionNote()
                     } footer: {
-                        Paragraph(StellarClaimAllWording.feeFooter(holdsFees: model.holdsFees))
+                        Paragraph(StellarClaimAllWording.feeFooter(holdsFees: model.holdsFees)).brandSectionNote()
                     }
                 }
                 if let shortage, !model.running, !model.isDone {
@@ -1472,7 +1481,7 @@ struct StellarClaimAllSheet: View {
                 }
                 if model.preparing {
                     Section {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing transaction").foregroundStyle(.secondary) }
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing transaction").foregroundStyle(Color.brandInkSecondary) }
                     }
                 }
                 ForEach(model.claims) { claim in
@@ -1494,7 +1503,7 @@ struct StellarClaimAllSheet: View {
                 }
                 ForEach(model.claims) { claim in
                     if let run = runs[claim.id], !run.progress.isEmpty {
-                        Section { StellarTransactionProgress(steps: run.progress.steps) } header: { claim.allLabel }
+                        Section { StellarTransactionProgress(steps: run.progress.steps) } header: { claim.allLabel.brandSectionNote() }
                     }
                 }
                 if let failure = model.failure {
@@ -1518,19 +1527,19 @@ struct StellarClaimAllSheet: View {
                         // The failed claim already reached the network: Claim All never sends it again from here.
                         Text(TransactionRun.alreadySent)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                         PrimaryButton(title: "Close", systemImage: "xmark") { finish() }
                     } else if stellar?.canSign == false {
                         Paragraph(SessionError.readOnly.localizedDescription)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                     } else {
                         if !model.running {
                             promptLine
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.brandInkSecondary)
                                 .multilineTextAlignment(.center)
                         }
                         PrimaryButton(title: Text("Claim All"), isBusy: model.running,
@@ -1541,14 +1550,14 @@ struct StellarClaimAllSheet: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
-                .background(.bar)
+                .background(Color.brandCanvas)
             }
             .interactiveDismissDisabled(model.running)
         }
         .onDisappear { cleanUp() }
         .holdsTappedBanners()
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationBackground(Color.brandCanvas)
         .sensoryFeedback(.success, trigger: model.isDone) { _, done in done }
         .task { await model.prepare() }
         .task { await readAccount() }
@@ -1576,7 +1585,7 @@ struct StellarClaimAllSheet: View {
                 InlineError(message: LocalizedStringResource("Not enough XLM for these claims' network fees.", table: "StellarLaunchBoard", comment: "The Claim All review on Stellar: the account's XLM can't pay the network fees of all the claims. XLM is never translated"))
                 Paragraph(LocalizedStringResource("You need about \(StellarFormat.units(shortage.need)) XLM and can spend \(StellarFormat.units(shortage.spendable)) XLM. Your account keeps \(StellarFormat.units(shortage.minBalance)) XLM to stay open.", table: "StellarLaunchBoard", comment: "The Claim All review on Stellar, when the account's XLM is short. The values are amounts of XLM: what the claims need, what the account can spend, and the minimum balance Stellar keeps in it"))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
                 Button {
                     Haptics.tap()
                     stellarActions.addFunds()
@@ -1594,7 +1603,7 @@ struct StellarClaimAllSheet: View {
         switch accountCheck {
         case .reading:
             Section {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading your balances…").foregroundStyle(.secondary) }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading your balances…").foregroundStyle(Color.brandInkSecondary) }
             }
         case .failed:
             Section {

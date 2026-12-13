@@ -1,4 +1,5 @@
 import DyorKit
+import DyorLite
 import SwiftUI
 import UIKit
 
@@ -44,7 +45,7 @@ struct GetHelpView: View {
     var body: some View {
         NavigationStack {
             ScrollView { GetHelpContent().padding(16) }
-            .background(Color(.systemGroupedBackground))
+            .background(Color.brandCanvas)
             .navigationTitle(tr("Support"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -91,14 +92,14 @@ struct GetHelpContent: View {
             }
             Paragraph("Self-custodial: support can never reach your keys or funds. Never share a recovery phrase with anyone.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.brandInkSecondary)
                 .padding(.horizontal, 4)
         }
     }
 
     private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 4)
+            Text(title).font(.subheadline).foregroundStyle(Color.brandInkSecondary).padding(.horizontal, 4)
             rows()
         }
     }
@@ -148,15 +149,15 @@ private struct HelpRow: View {
                     .frame(width: 40, height: 40)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    title.font(.body.weight(.semibold)).foregroundStyle(.primary)
-                    if let detail { detail.font(.caption).foregroundStyle(.secondary) }
+                    title.font(.body.weight(.semibold)).foregroundStyle(Color.brandInk)
+                    if let detail { detail.font(.caption).foregroundStyle(Color.brandInkSecondary) }
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)

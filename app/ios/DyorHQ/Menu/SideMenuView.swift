@@ -4,9 +4,9 @@ import DyorLite
 #endif
 import SwiftUI
 
-/// The app's section menu, opened from the three-line button on Home. A full-screen page in the style of the
-/// reference trading apps: a close control and the wordmark on top, the signed-in profile (tap to open it), then
-/// one row per section of Alliodesk — Home, Spot, Perps, Launch, Moments, News, Portfolio, Get Help.
+/// The app's section menu, opened from the three-line button on Home. A full-screen Midnight panel in both appearances
+/// (the brand's dark lockup: Sky mark, white name): a close control and the lockup on top, the signed-in profile (tap to
+/// open it), then one row per section of Alliodesk — Home, Spot, Perps, Launch, Moments, News, Portfolio, Get Help.
 struct SideMenuView: View {
     @Environment(Router.self) private var router
     @Environment(Session.self) private var session
@@ -19,10 +19,8 @@ struct SideMenuView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Color(.systemGroupedBackground).ignoresSafeArea()
-            LinearGradient(colors: [Color.brand.opacity(0.55), Color.brand.opacity(0.18), .clear], startPoint: .top, endPoint: .bottom)
-                .frame(height: 320)
-                .ignoresSafeArea(edges: .top)
+            // Midnight: the panel is drawn in the dark scheme whatever the app's appearance (below).
+            Color.brandCanvas.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -48,24 +46,29 @@ struct SideMenuView: View {
                 .padding(.bottom, 24)
             }
         }
+        // The brand's dark panel in light and dark alike: every brand colour, and the lockup's dark variant, resolve dark
+        // here, and the status bar follows the panel (the cover's own presentation only).
+        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
     }
 
     private var header: some View {
         ZStack {
-            Text(verbatim: SupportLinks.name)
-                #if STELLAR_LITE
-                .font(.brandHeadline)
-                #else
-                .font(.system(.title2, design: .serif).weight(.semibold))
-                #endif
-                .foregroundStyle(.white)
+            // The dark lockup, from the asset catalog's dark variant (Sky mark, white name), never redrawn.
+            Image(.wordmark)
+                .renderingMode(.original)
+                .resizable()
+                .scaledToFit()
+                .frame(height: 28)
+                .accessibilityLabel(Text(verbatim: SupportLinks.name))
+                .accessibilityAddTraits(.isHeader)
             HStack {
                 Button { Haptics.tap(); dismiss() } label: {
                     Image(systemName: "xmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.brandInk)
                         .frame(width: 40, height: 40)
-                        .background(.regularMaterial, in: Circle())
+                        .background(Color.brandCard, in: Circle())
                 }
                 .accessibilityLabel("Close menu")
                 Spacer()
@@ -83,8 +86,8 @@ struct SideMenuView: View {
             HStack(spacing: 14) {
                 if let account = session.account, account.method == .watchOnly {
                     ZStack {
-                        Circle().fill(.regularMaterial).frame(width: 56, height: 56)
-                        Image(systemName: "eye").font(.title2).foregroundStyle(.secondary)
+                        Circle().fill(Color.brandCard).frame(width: 56, height: 56)
+                        Image(systemName: "eye").font(.title2).foregroundStyle(Color.brandInkSecondary)
                     }
                 } else {
                     #if STELLAR_LITE
@@ -94,11 +97,11 @@ struct SideMenuView: View {
                     #endif
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                    Text(secondaryLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(displayName).font(.title3.weight(.semibold)).foregroundStyle(Color.brandInk).lineLimit(1)
+                    Text(secondaryLine).font(.subheadline).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
             }
             .padding(.vertical, 6)
             .contentShape(Rectangle())
@@ -115,7 +118,7 @@ struct SideMenuView: View {
     private var footer: some View {
         Paragraph("Alliodesk \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Monad mainnet")
             .font(.caption)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(Color.brandInkSecondary)
             .padding(.top, 8)
     }
     #if STELLAR_LITE
@@ -131,7 +134,7 @@ struct SideMenuView: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.tertiary)
+        .foregroundStyle(Color.brandInkSecondary)
         .padding(.top, 8)
     }
     #endif
@@ -231,7 +234,8 @@ struct SideMenuView: View {
     }
 }
 
-/// One menu row: a tinted symbol tile, the section name, a chevron. The current section is marked.
+/// One menu row on the Midnight panel: a Sky symbol on a Sky-tinted tile, the section name in Paper, a chevron. The
+/// current section is marked.
 private struct MenuRow: View {
     let item: MenuItem
     let isCurrent: Bool
@@ -245,18 +249,18 @@ private struct MenuRow: View {
                     .foregroundStyle(Color.brand)
                     .frame(width: 36, height: 36)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Text(item.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                Text(item.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandInk)
                 Spacer()
                 if isCurrent {
                     Text("Now", comment: "What is current: the side menu's badge on the section on screen now, and in the TP/SL sheet the label of the trigger set now [tight]")
                         .font(.caption2.weight(.bold)).foregroundStyle(Color.brand)
                         .padding(.horizontal, 7).padding(.vertical, 3).background(Color.brand.opacity(0.12), in: Capsule())
                 }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)

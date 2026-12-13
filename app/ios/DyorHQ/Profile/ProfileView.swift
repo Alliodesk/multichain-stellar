@@ -1,6 +1,7 @@
 import BigInt
 import CoreImage.CIFilterBuiltins
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// The account hub: who is signed in, the wallet actions, and every setting — wallets, security (passkeys and
@@ -57,7 +58,7 @@ struct ProfileView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            BrandList {
                 if let account = session.account { header(account) }
 
                 #if STELLAR_LITE
@@ -69,13 +70,16 @@ struct ProfileView: View {
                         .disabled(!session.canSign)
                     NavigationLink { RecentActivityView() } label: { SettingsRow("Recent Activity", symbol: "clock.arrow.circlepath", tint: .accent) }
                 } header: {
-                    Text("Wallet")
+                    Text("Wallet").brandSectionNote()
                 } footer: {
-                    if !session.canSign { Text("Sign in to send from this address.") }
+                    Group {
+                        if !session.canSign { Text("Sign in to send from this address.") }
+                    }
+                    .brandSectionNote()
                 }
                 #endif
 
-                Section("Settings") {
+                Section {
                     #if STELLAR_LITE
                     blockedAccountsRow
                     #else
@@ -83,7 +87,7 @@ struct ProfileView: View {
                         HStack {
                             SettingsRow("DyorHQ Social", symbol: "person.2.circle", tint: .accent)
                             Spacer()
-                            if social.isSignedIn { Text(social.profile?.handle.map { "@\($0)" } ?? tr("Connected")).font(.footnote).foregroundStyle(.secondary) }
+                            if social.isSignedIn { Text(social.profile?.handle.map { "@\($0)" } ?? tr("Connected")).font(.footnote).foregroundStyle(Color.brandInkSecondary) }
                         }
                     }
                     #endif
@@ -98,7 +102,7 @@ struct ProfileView: View {
                         HStack {
                             SettingsRow("Appearance", symbol: "paintbrush", tint: .accent)
                             Spacer()
-                            Text(settings.appearance.label).foregroundStyle(.secondary)
+                            Text(settings.appearance.label).foregroundStyle(Color.brandInkSecondary)
                         }
                     }
                     #if STELLAR_LITE
@@ -109,32 +113,32 @@ struct ProfileView: View {
                         HStack {
                             SettingsRow("Perpl Trading", symbol: "bolt.horizontal", tint: .accent)
                             Spacer()
-                            if perplTrading.isReady { Text("Connected").font(.footnote).foregroundStyle(.secondary) }
+                            if perplTrading.isReady { Text("Connected").font(.footnote).foregroundStyle(Color.brandInkSecondary) }
                         }
                     }
                     #endif
                     NavigationLink { LanguageView() } label: {
-                        HStack { SettingsRow("Language", symbol: "globe", tint: .accent); Spacer(); Text(language.resolved.endonym).foregroundStyle(.secondary) }
+                        HStack { SettingsRow("Language", symbol: "globe", tint: .accent); Spacer(); Text(language.resolved.endonym).foregroundStyle(Color.brandInkSecondary) }
                     }
                     NavigationLink {
                         ScrollView { GetHelpContent().padding(16) }
-                            .background(Color(.systemGroupedBackground))
+                            .background(Color.brandCanvas)
                             .navigationTitle(tr("Support"))
                             .navigationBarTitleDisplayMode(.inline)
                     } label: { SettingsRow("Support", symbol: "questionmark.circle", tint: .accent) }
                     Link(destination: SupportLinks.helpCenter) { SettingsRow("Help Center", symbol: "book", tint: .accent) }
                     Link(destination: SupportLinks.terms) { SettingsRow("Terms of Use", symbol: "doc.text", tint: .accent) }
                     Link(destination: SupportLinks.privacy) { SettingsRow("Privacy Policy", symbol: "hand.raised", tint: .accent) }
-                }
+                } header: { Text("Settings").brandSectionNote() }
 
                 #if STELLAR_LITE
                 networkSection
                 monadWalletSection
                 #else
-                Section("Network") {
+                Section {
                     LabeledContent("Chain", value: tr("Monad mainnet"))
                     LabeledContent("RPC", value: env.config.rpcURL.host() ?? env.config.rpcURL.absoluteString)
-                }
+                } header: { Text("Network").brandSectionNote() }
                 #endif
 
                 // A passkey account keeps nothing on the device that the passkey can't bring back, so signing out of one
@@ -147,7 +151,7 @@ struct ProfileView: View {
                         }
                         .disabled(signingOut)
                     } footer: {
-                        Paragraph("Your passkey keeps this account. Sign in again anytime.")
+                        Paragraph("Your passkey keeps this account. Sign in again anytime.").brandSectionNote()
                     }
                 }
 
@@ -163,13 +167,13 @@ struct ProfileView: View {
                     }
                     .disabled(signingOut)
                 } footer: {
-                    Paragraph("Alliodesk \(Self.version) · \(Self.tagline) · Self-custodial.")
+                    Paragraph("Alliodesk \(Self.version) · \(Self.tagline) · Self-custodial.").brandSectionNote()
                 }
             }
             .listStyle(.insetGrouped)
             .navigationTitle(tr("Profile"))
             .navigationBarTitleDisplayMode(presented ? .inline : .large)
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.brandInk)
             #if STELLAR_LITE
             .navigationDestination(for: ProfileScreen.self) { destination in
                 switch destination {
@@ -259,8 +263,8 @@ struct ProfileView: View {
         HStack(spacing: 14) {
             if account.method == .watchOnly {
                 ZStack {
-                    Circle().fill(Color(.tertiarySystemFill)).frame(width: 56, height: 56)
-                    Image(systemName: "eye").font(.title2).foregroundStyle(.secondary)
+                    Circle().fill(Color.brandControl).frame(width: 56, height: 56)
+                    Image(systemName: "eye").font(.title2).foregroundStyle(Color.brandInkSecondary)
                 }
             } else {
                 #if STELLAR_LITE
@@ -276,13 +280,13 @@ struct ProfileView: View {
                 Text(social.profile?.display_name ?? account.label ?? account.address.short).font(.title3.weight(.semibold))
                 #endif
                 Text(account.method == .watchOnly ? "Watching this address" : "Signed in with \(account.method.title)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
             }
             Spacer()
             #if STELLAR_LITE
             if Self.opensEditor(account) {
                 Text("Edit", tableName: "StellarProfile", comment: "[tight] Profile on Stellar: beside the account's photo and name at the top of Profile; opens the screen that changes the account's public @handle and photo")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
             }
             #endif
         }
@@ -381,11 +385,14 @@ extension ProfileView {
                 .disabled(!session.canSign)
             NavigationLink { StellarRecentActivityView() } label: { SettingsRow("Recent Activity", symbol: "clock.arrow.circlepath", tint: .accent) }
         } header: {
-            Text("Wallet")
+            Text("Wallet").brandSectionNote()
         } footer: {
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("On the Stellar testnet.", table: "Lite", comment: "Profile › Wallet's footer when Stellar is the network: its rows are for Stellar's test network"))
+            Group {
+                if StellarChain.isTestnet {
+                    Paragraph(LocalizedStringResource("On the Stellar testnet.", table: "Lite", comment: "Profile › Wallet's footer when Stellar is the network: its rows are for Stellar's test network"))
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -397,11 +404,14 @@ extension ProfileView {
             LabeledContent("RPC", value: StellarAccountRow.rpcHost)
             if let address = session.address { StellarAccountRow(owner: address) }
         } header: {
-            Text("Network")
+            Text("Network").brandSectionNote()
         } footer: {
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Alliodesk pays only your account setup; network fees come from your test XLM.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: Alliodesk pays only the account's setup, and the user pays each transaction's network fee from their test XLM. Alliodesk and XLM are never translated"))
+            Group {
+                if StellarChain.isTestnet {
+                    Paragraph(LocalizedStringResource("Alliodesk pays only your account setup; network fees come from your test XLM.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: Alliodesk pays only the account's setup, and the user pays each transaction's network fee from their test XLM. Alliodesk and XLM are never translated"))
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -413,10 +423,10 @@ extension ProfileView {
             Section {
                 NavigationLink { MonadWalletView(address: account.address) } label: {
                     SettingsRow(resource: LocalizedStringResource("Monad wallet", table: "StellarProfile", comment: "Profile: the row of the wallet an account from an earlier version had on the Monad network, where its address shows and its key exports. Monad is a network's name, never translated"),
-                                symbol: "archivebox", tint: .secondary)
+                                symbol: "archivebox", tint: Color.brandInkSecondary)
                 }
             } footer: {
-                Paragraph(LocalizedStringResource("Your Monad wallet from Alliodesk, formerly DyorHQ, is still yours: export its key to use it in another wallet app.", table: "StellarProfile", comment: "Profile, under the Monad wallet row: the wallet the account had on the Monad network in the app's earlier version, when the app was called DyorHQ, still belongs to the user, who can export its key into another wallet app. Alliodesk, DyorHQ and Monad are never translated"))
+                Paragraph(LocalizedStringResource("Your Monad wallet from Alliodesk, formerly DyorHQ, is still yours: export its key to use it in another wallet app.", table: "StellarProfile", comment: "Profile, under the Monad wallet row: the wallet the account had on the Monad network in the app's earlier version, when the app was called DyorHQ, still belongs to the user, who can export its key into another wallet app. Alliodesk, DyorHQ and Monad are never translated")).brandSectionNote()
             }
         }
     }
@@ -434,18 +444,18 @@ struct MonadWalletView: View {
     let address: Address
 
     var body: some View {
-        List {
+        BrandList {
             Section {
                 AddressRow(title: "Address", address: address)
             } footer: {
-                Paragraph(LocalizedStringResource("Alliodesk no longer shows this Monad wallet's balances or signs for it.", table: "StellarProfile", comment: "The Monad wallet screen, under its address: the app no longer shows this Monad wallet's balances and no longer signs for it. Alliodesk and Monad are never translated"))
+                Paragraph(LocalizedStringResource("Alliodesk no longer shows this Monad wallet's balances or signs for it.", table: "StellarProfile", comment: "The Monad wallet screen, under its address: the app no longer shows this Monad wallet's balances and no longer signs for it. Alliodesk and Monad are never translated")).brandSectionNote()
             }
             Section {
                 NavigationLink { WalletExportView() } label: {
                     Label(LocalizedStringResource("Export Key", table: "StellarProfile", comment: "The Monad wallet screen: opens the export of the wallet's recovery phrase or private key, after Face ID"), systemImage: "key.horizontal")
                 }
             } footer: {
-                Paragraph(LocalizedStringResource("Import it into a wallet app that supports Monad to move what it holds.", table: "StellarProfile", comment: "The Monad wallet screen, under Export Key: what the exported phrase or key is for. Monad is a network's name, never translated"))
+                Paragraph(LocalizedStringResource("Import it into a wallet app that supports Monad to move what it holds.", table: "StellarProfile", comment: "The Monad wallet screen, under Export Key: what the exported phrase or key is for. Monad is a network's name, never translated")).brandSectionNote()
             }
         }
         .listStyle(.insetGrouped)
@@ -484,7 +494,7 @@ struct SettingsRow: View {
 
     var body: some View {
         Label {
-            title.foregroundStyle(.primary)
+            title.foregroundStyle(Color.brandInk)
         } icon: {
             Image(systemName: symbol).foregroundStyle(tint)
         }
@@ -517,7 +527,7 @@ struct ReceiveSheet: View {
                         .textSelection(.enabled)
                     Paragraph("Send MON or any Monad token to this address.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                 }
                 .padding(.horizontal)
                 HStack(spacing: 12) {
@@ -538,6 +548,7 @@ struct ReceiveSheet: View {
             .sensoryFeedback(.success, trigger: copied)
         }
         .presentationDetents([.large])
+        .presentationBackground(Color.brandCanvas)
     }
 }
 
@@ -620,7 +631,7 @@ struct SendSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            BrandForm {
                 Section {
                     TextField("Address", text: $recipient)
                         .font(.body.monospaced())
@@ -637,29 +648,35 @@ struct SendSheet: View {
                             .tint(Color.attention)
                     }
                 } header: {
-                    Text("To", comment: "The address the tokens are sent to, a section header [tight]")
+                    Text("To", comment: "The address the tokens are sent to, a section header [tight]").brandSectionNote()
                 } footer: {
-                    if let cleanedPaste, cleanedPaste == recipient { Paragraph("Hidden characters were removed from the pasted address. Check it matches the source.") }
-                    if let to = recipientAddress, to == session.address { Text("That's your own address.") }
-                    if recipientIsContract == true {
-                        if let token {
-                            Paragraph("This address is a contract, not a wallet. Most contracts can't send tokens back, so funds sent to the wrong one are lost. Send only if you know this contract accepts \(token.symbol).")
-                        } else {
-                            Paragraph("This address is a contract, not a wallet. Most contracts can't send tokens back, so funds sent to the wrong one are lost. Send only if you know this contract accepts this token.")
+                    Group {
+                        if let cleanedPaste, cleanedPaste == recipient { Paragraph("Hidden characters were removed from the pasted address. Check it matches the source.") }
+                        if let to = recipientAddress, to == session.address { Text("That's your own address.") }
+                        if recipientIsContract == true {
+                            if let token {
+                                Paragraph("This address is a contract, not a wallet. Most contracts can't send tokens back, so funds sent to the wrong one are lost. Send only if you know this contract accepts \(token.symbol).")
+                            } else {
+                                Paragraph("This address is a contract, not a wallet. Most contracts can't send tokens back, so funds sent to the wrong one are lost. Send only if you know this contract accepts this token.")
+                            }
+                        } else if recipientCheckFailed {
+                            Paragraph("Couldn't check whether this address is a contract. Check it before sending.")
                         }
-                    } else if recipientCheckFailed {
-                        Paragraph("Couldn't check whether this address is a contract. Check it before sending.")
                     }
+                    .brandSectionNote()
                 }
                 Section {
                     assetRow
                     AmountField(title: "Amount", text: $amount, token: token) { useMax() }
                         .disabled(token == nil)
                 } header: {
-                    Text("Amount")
+                    Text("Amount").brandSectionNote()
                 } footer: {
-                    if let problem { Paragraph(problem).foregroundStyle(Color.attention) }
-                    else if let balance, let token { Text("Available: \(NumberStyle.units(balance, decimals: token.decimals)) \(token.symbol)") }
+                    Group {
+                        if let problem { Paragraph(problem).foregroundStyle(Color.attention) }
+                        else if let balance, let token { Text("Available: \(NumberStyle.units(balance, decimals: token.decimals)) \(token.symbol)") }
+                    }
+                    .brandSectionNote()
                 }
             }
             .navigationTitle(tr("Send"))
@@ -732,7 +749,7 @@ struct SendSheet: View {
         case .loading:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading your wallet…").foregroundStyle(.secondary)
+                Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
             }
         case .failed:
             VStack(alignment: .leading, spacing: 8) {
@@ -744,10 +761,10 @@ struct SendSheet: View {
                 // Nothing among MON, the curated tokens and the stored ones: the history may hold more.
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your wallet…").foregroundStyle(.secondary)
+                    Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
                 }
             } else if complete {
-                Paragraph("This wallet holds no tokens on Monad, so there's nothing to send.").foregroundStyle(.secondary)
+                Paragraph("This wallet holds no tokens on Monad, so there's nothing to send.").foregroundStyle(Color.brandInkSecondary)
             } else {
                 readNotice("No tokens found, but part of your wallet couldn't be read, so some may be missing.")
             }
@@ -763,14 +780,14 @@ struct SendSheet: View {
             if readingHistory {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Paragraph("Reading your wallet's history. Tokens found there will be added.").font(.footnote).foregroundStyle(.secondary)
+                    Paragraph("Reading your wallet's history. Tokens found there will be added.").font(.footnote).foregroundStyle(Color.brandInkSecondary)
                 }
             } else if !complete, env.history.snapshot.filling(since: nil, scans: WalletHistoryScans.holdings) {
                 // The wallet's transfer history, the only scan the list is read from, is still filling in behind the app
                 // (`HistoryModel`): the list is read again once it is complete.
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your history… \(NumberStyle.percent(env.history.snapshot.progress(since: nil, scans: WalletHistoryScans.holdings) * 100, fractionDigits: 0, signed: false))").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                    Text("Reading your history… \(NumberStyle.percent(env.history.snapshot.progress(since: nil, scans: WalletHistoryScans.holdings) * 100, fractionDigits: 0, signed: false))").font(.footnote).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 }
             } else if let gap = Self.readGap(complete: complete, pricesFailed: pricesFailed) { readNotice(gap) }
         }
@@ -800,7 +817,7 @@ struct SendSheet: View {
 
     private func readNotice(_ text: Text) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            text.font(.footnote).foregroundStyle(.secondary)
+            text.font(.footnote).foregroundStyle(Color.brandInkSecondary)
             Button("Retry", systemImage: "arrow.clockwise") { attempt += 1 }
         }
     }
@@ -989,7 +1006,7 @@ private struct SendAssetPicker: View {
     var body: some View {
         let shown = WalletHoldings.matching(assets, query: query)
         let badges = shown.map { env.dyorCoins.badge($0.token, receivedUnasked: $0.unverified) }
-        List {
+        BrandList {
             Section {
                 ForEach(shown) { asset in
                     Button {
@@ -999,24 +1016,27 @@ private struct SendAssetPicker: View {
                     } label: {
                         HStack(spacing: 8) {
                             SendAssetRow(asset: asset)
-                            if asset.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).accessibilityLabel("Selected") }
+                            if asset.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.brand).accessibilityLabel("Selected") }
                         }
                     }
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.brandInk)
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if readingHistory { Paragraph("Still reading your wallet's history, so more tokens may be added.") }
-                    if shown.isEmpty {
-                        Text("No token in this wallet matches.")
-                    } else if zip(shown, badges).contains(where: { $0.unverified && !$1.isDyorHQ }) {
-                        Paragraph("Unverified tokens arrived in your wallet without you choosing them here. Anyone can send any token, with any name — including a real token's. Check the contract before you send.")
-                    } else if shown.contains(where: \.unverified) {
-                        Paragraph("Some DyorHQ coins here were sent to your wallet without you choosing them here. Anyone can launch a coin on DyorHQ: check the contract before you send.")
-                    } else if badges.contains(where: \.isImitation) {
-                        Paragraph("Some tokens here carry the name of another token but are other contracts. Check the contract before you send.")
+                Group {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if readingHistory { Paragraph("Still reading your wallet's history, so more tokens may be added.") }
+                        if shown.isEmpty {
+                            Text("No token in this wallet matches.")
+                        } else if zip(shown, badges).contains(where: { $0.unverified && !$1.isDyorHQ }) {
+                            Paragraph("Unverified tokens arrived in your wallet without you choosing them here. Anyone can send any token, with any name — including a real token's. Check the contract before you send.")
+                        } else if shown.contains(where: \.unverified) {
+                            Paragraph("Some DyorHQ coins here were sent to your wallet without you choosing them here. Anyone can launch a coin on DyorHQ: check the contract before you send.")
+                        } else if badges.contains(where: \.isImitation) {
+                            Paragraph("Some tokens here carry the name of another token but are other contracts. Check the contract before you send.")
+                        }
                     }
                 }
+                .brandSectionNote()
             }
         }
         .listStyle(.insetGrouped)
@@ -1047,12 +1067,12 @@ private struct SendAssetRow: View {
                     TokenBadgeView(badge)
                 }
                 // So a look-alike's name is never all there is to go on.
-                Text(subtitle).font(.footnote).foregroundStyle(badge.isImitation ? AnyShapeStyle(Color.attention) : AnyShapeStyle(.secondary)).lineLimit(1)
+                Text(subtitle).font(.footnote).foregroundStyle(badge.isImitation ? AnyShapeStyle(Color.attention) : AnyShapeStyle(Color.brandInkSecondary)).lineLimit(1)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(NumberStyle.units(asset.balance, decimals: asset.token.decimals, compact: true)).monospacedDigit()
-                Text(valueText).font(.footnote).foregroundStyle(asset.value == nil ? HierarchicalShapeStyle.tertiary : .secondary).monospacedDigit()
+                Text(valueText).font(.footnote).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
             }
         }
         .contentShape(Rectangle())

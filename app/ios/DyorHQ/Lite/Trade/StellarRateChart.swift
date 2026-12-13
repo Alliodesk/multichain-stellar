@@ -104,7 +104,7 @@ struct StellarRateChart: View {
                 Chart(samples) { sample in
                     LineMark(x: .value("Time", sample.time), y: .value(StellarEarnWords.utilization, sample.utilization))
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                         .lineStyle(StrokeStyle(lineWidth: 1))
                 }
                 .chartYScale(domain: 0...100)
@@ -146,10 +146,10 @@ struct StellarRateChart: View {
                 } label: {
                     Self.chip(option)
                         .font(.caption.weight(active ? .bold : .regular))
-                        .foregroundStyle(active ? Color.primary : Color.secondary)
+                        .foregroundStyle(active ? Color.brandInk : Color.brandInkSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                        .background(active ? Color(.tertiarySystemFill) : .clear, in: Capsule())
+                        .background(active ? Color.brandControl : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

@@ -1,5 +1,5 @@
 // Landing's trail hero (the approved "Trailhead" spec, "One line, four stops", and its tour): an
-// ink line through the four things Alliodesk does (Swap, Earn, Launch, Disperse) and the purple "you" traveller. Once
+// ink line through the four things Alliodesk does (Swap, Earn, Launch, Disperse) and the blue "you" traveller. Once
 // Landing is in place the traveller tours the line on its own: from the start dot it travels to each stop in turn, the
 // stop's ring lights up and the caption under the line says what that feature does, then it goes on; after Disperse it
 // starts again from the dot, for as long as Landing shows it. Where the caption has no room under the line

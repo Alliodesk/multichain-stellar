@@ -38,7 +38,7 @@ struct StellarRecentActivityView: View {
     }
 
     var body: some View {
-        List {
+        BrandList {
             if listing != .signIn, store != nil {
                 Section {
                     chips.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -50,7 +50,7 @@ struct StellarRecentActivityView: View {
             case .loading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Loading activity…").foregroundStyle(.secondary)
+                    Text("Loading activity…").foregroundStyle(Color.brandInkSecondary)
                 }
             case .failed(let failure):
                 // Nothing to show because the activity couldn't be read: the error, with Retry, never "No Activity Yet".
@@ -70,7 +70,7 @@ struct StellarRecentActivityView: View {
                     }
                 } else {
                     // A filter with none of its kind: the chips stay to pick another.
-                    Text("Nothing here yet").foregroundStyle(.secondary)
+                    Text("Nothing here yet").foregroundStyle(Color.brandInkSecondary)
                 }
             case .list(let warning):
                 // The rows last read stay when a new read fails, under what went wrong.
@@ -94,7 +94,7 @@ struct StellarRecentActivityView: View {
                         // closing ends.
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Loading…").foregroundStyle(.secondary)
+                            Text("Loading…").foregroundStyle(Color.brandInkSecondary)
                         }
                         .id(model.moreKey)
                         .onAppear { model.readMore(store) }
@@ -147,9 +147,9 @@ struct StellarRecentActivityView: View {
         Button { Haptics.selection(); action() } label: {
             Text(verbatim: filter.title)
                 .font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.onBrand : Color.primary)
+                .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
+                .background(selected ? Color.brand : Color.brandCard, in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

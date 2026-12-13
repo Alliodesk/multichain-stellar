@@ -287,7 +287,7 @@ struct StellarAddFundsCard: View {
                 Image(systemName: "dot.radiowaves.left.and.right").symbolEffect(.variableColor.iterative, options: .repeating)
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
             if let amount = offer.friendbot {
                 Divider()
                 friendbotRow(amount)
@@ -320,13 +320,13 @@ struct StellarAddFundsCard: View {
                     Text("Fund with Friendbot", tableName: "StellarHome", comment: "Stellar Home on the test network: claims Stellar's Friendbot faucet's free test XLM for the account, once per address. Friendbot is never translated")
                         .font(.subheadline.weight(.medium))
                     Text("Get \(StellarFunding.grant(amount)) free test XLM, once", tableName: "StellarHome", comment: "Under Fund with Friendbot on Stellar Home: what the one claim gives. %@ is an amount of XLM (10,000). XLM is never translated")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(Color.brandInkSecondary)
                 }
                 Spacer(minLength: 8)
                 if claiming {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
                 }
             }
             .contentShape(Rectangle())
@@ -378,7 +378,7 @@ struct StellarAddFundsCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: revealed ? "chevron.up" : "chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
             .contentShape(Rectangle())
         }
@@ -425,9 +425,9 @@ struct StellarAddFundsCard: View {
                 Button { Haptics.tap(); onClose() } label: {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                         .frame(width: 28, height: 28)
-                        .background(Color(.tertiarySystemFill), in: Circle())
+                        .background(Color.brandControl, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Hide")
@@ -450,9 +450,9 @@ struct StellarAddFundsCard: View {
                 Button { Haptics.tap(); onClose() } label: {
                     Image(systemName: "xmark")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                         .frame(width: 28, height: 28)
-                        .background(Color(.tertiarySystemFill), in: Circle())
+                        .background(Color.brandControl, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Hide")
@@ -472,7 +472,7 @@ struct StellarAddFundsCard: View {
                 .background(tint.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline)
-                Paragraph(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Paragraph(detail).font(.subheadline).foregroundStyle(Color.brandInkSecondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

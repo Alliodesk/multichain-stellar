@@ -262,7 +262,7 @@ struct StellarTransferSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            BrandForm {
                 Section {
                     Picker("Direction", selection: $direction) {
                         ForEach([StellarTransferDirection.toEarn, .toSpot], id: \.self) { Text(verbatim: $0.label).tag($0) }
@@ -292,11 +292,14 @@ struct StellarTransferSheet: View {
                     }
                     .disabled(market == nil)
                 } header: {
-                    if direction == .toEarn {
-                        Text("Supply to Earn", tableName: "StellarWallet", comment: "Transfer on Stellar, Spot → Earn: the header over the amount supplied to a Blend lending market; also the title of its review")
-                    } else {
-                        Text("Withdraw to Spot")
+                    Group {
+                        if direction == .toEarn {
+                            Text("Supply to Earn", tableName: "StellarWallet", comment: "Transfer on Stellar, Spot → Earn: the header over the amount supplied to a Blend lending market; also the title of its review")
+                        } else {
+                            Text("Withdraw to Spot")
+                        }
                     }
+                    .brandSectionNote()
                 } footer: {
                     footer
                 }
@@ -324,6 +327,7 @@ struct StellarTransferSheet: View {
             .sheet(item: $review) { review in reviewSheet(review) }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color.brandCanvas)
     }
 
     // MARK: Rows
@@ -351,10 +355,10 @@ struct StellarTransferSheet: View {
                     VStack(alignment: .leading, spacing: 1) {
                         // Concrete colours: a menu's label draws its hierarchical styles in the tint.
                         HStack(spacing: 6) {
-                            Text(verbatim: market.code).font(.headline).foregroundStyle(Color.primary)
+                            Text(verbatim: market.code).font(.headline).foregroundStyle(Color.brandInk)
                             if twin(of: market) != nil { StellarTokenBadge(.testAsset) }
                         }
-                        Text(verbatim: StellarEarnModel.poolLabel(market.poolName)).font(.footnote).foregroundStyle(Color.secondary).lineLimit(1)
+                        Text(verbatim: StellarEarnModel.poolLabel(market.poolName)).font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Text("\(NumberStyle.percent(market.supplyApyPercent, signed: false)) APY", tableName: "StellarWallet", comment: "[tight] Transfer on Stellar, beside a Blend lending market: the yearly rate supplying it earns. %@ is a percentage (3.10%). APY: annual percentage yield")
@@ -363,7 +367,7 @@ struct StellarTransferSheet: View {
                         .monospacedDigit()
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color(.tertiaryLabel))
+                        .foregroundStyle(Color.brandInkSecondary)
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -372,7 +376,7 @@ struct StellarTransferSheet: View {
         } else if loadError == nil {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading your balances…").foregroundStyle(.secondary)
+                Text("Reading your balances…").foregroundStyle(Color.brandInkSecondary)
             }
         }
     }
@@ -398,7 +402,7 @@ struct StellarTransferSheet: View {
                 }
                 if usdc != nil {
                     Paragraph(LocalizedStringResource("Blend's testnet pool uses its own test \(market.code).", table: "StellarWallet", comment: "Transfer on Stellar's test network, under Blend's test USDC market: Blend's testnet pool lends a test token of its own that shares the code of the USDC the wallet holds (Circle's), not that USDC. The value is that code (USDC). Blend and USDC are never translated"))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                 }
                 if shortfall > 0, problem != .frozen, usdc == nil || routes[market.id] == true {
                     Button {
@@ -445,7 +449,7 @@ struct StellarTransferSheet: View {
             DetailRow("Amount", verbatim: StellarFormat.amount(review.amount, code: shown.code, decimals: shown.decimals))
             if review.all {
                 Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             DetailRow(deposit ? "To" : "From", verbatim: StellarEarnModel.poolLabel(market.poolName)) // not localized: Blend is a protocol's name, the pool's is its own

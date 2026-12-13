@@ -401,8 +401,8 @@ struct StellarReadyContent: View {
         return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).capHeight / 2
     }
 
-    /// One choice: a button that selects it, or clears it when it is already chosen (none is allowed). No purple: the
-    /// chosen row is drawn in ink.
+    /// One choice: a button that selects it, or clears it when it is already chosen (none is allowed). No action blue:
+    /// the chosen row is drawn in ink.
     private func choiceRow(_ feature: OnboardingFeature) -> some View {
         let chosen = state.choice == feature
         let shape = RoundedRectangle(cornerRadius: OnboardingLayout.cardRadius, style: .continuous)

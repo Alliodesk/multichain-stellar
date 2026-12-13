@@ -1,4 +1,5 @@
 import DyorKit
+import DyorLite
 import Foundation
 import Observation
 import SwiftUI
@@ -67,11 +68,11 @@ struct PriceAlertsView: View {
     @State private var showCreate = false
 
     var body: some View {
-        List {
+        BrandList {
             if !settings.notificationsEnabled || !settings.notifyPriceAlerts {
                 Section {
                     Label("Turn on Notifications and Price Alerts above to receive these.", systemImage: "bell.slash")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
                 }
             }
             Section {
@@ -89,7 +90,7 @@ struct PriceAlertsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(alert.symbol).font(.subheadline.weight(.semibold))
                                 Text(alert.above ? "Above \(PriceFormat.usdPrice(alert.target))" : "Below \(PriceFormat.usdPrice(alert.target))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Color.brandInkSecondary)
                                     .accessibilityLabel(alert.above ? "Above \(PriceFormat.spoken(alert.target))" : "Below \(PriceFormat.spoken(alert.target))")
                             }
                             Spacer()
@@ -109,7 +110,7 @@ struct PriceAlertsView: View {
                     Button { Haptics.tap(); showCreate = true } label: { Label("Add", systemImage: "plus") }.textCase(nil)
                 }
             } footer: {
-                Paragraph("Alerts arrive only while Alliodesk is open, and each fires once.")
+                Paragraph("Alerts arrive only while Alliodesk is open, and each fires once.").brandSectionNote()
             }
         }
         .navigationTitle(tr("Price Alerts"))
@@ -138,15 +139,15 @@ private struct CreateAlertView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Token") {
+            BrandForm {
+                Section {
                     Picker("Token", selection: Binding(get: { token.address }, set: { addr in if let t = universe.first(where: { $0.address == addr }) { token = t } })) {
                         ForEach(universe) { Text($0.symbol).tag($0.address) }
                     }
                     if let currentPrice {
                         LabeledContent("Current price") { Text(PriceFormat.usdPrice(currentPrice)).accessibilityLabel(PriceFormat.spoken(currentPrice)) }
                     }
-                }
+                } header: { Text("Token").brandSectionNote() }
                 Section {
                     Picker("Notify when", selection: $above) {
                         Text("Rises above").tag(true)
@@ -161,12 +162,15 @@ private struct CreateAlertView: View {
                         Spacer()
                         TextField("0.00" as String, text: $targetText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
                             .frame(maxWidth: 220).layoutPriority(1)
-                        Text("USD").foregroundStyle(.secondary).fixedSize()
+                        Text("USD").foregroundStyle(Color.brandInkSecondary).fixedSize()
                     }
                 } footer: {
-                    Paragraph(above
-                         ? "Alliodesk notifies you once when \(token.symbol) rises above this price."
-                         : "Alliodesk notifies you once when \(token.symbol) falls below this price.")
+                    Group {
+                        Paragraph(above
+                             ? "Alliodesk notifies you once when \(token.symbol) rises above this price."
+                             : "Alliodesk notifies you once when \(token.symbol) falls below this price.")
+                    }
+                    .brandSectionNote()
                 }
             }
             .navigationTitle(tr("New Alert"))

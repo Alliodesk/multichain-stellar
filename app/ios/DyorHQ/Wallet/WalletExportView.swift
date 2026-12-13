@@ -1,4 +1,5 @@
 import DyorKit
+import DyorLite
 import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
@@ -39,7 +40,7 @@ struct WalletExportView: View {
     }
 
     private var keyExport: some View {
-        List {
+        BrandList {
             // An email + password wallet's key is derived on this device and kept in the same Keychain item as an
             // imported key (`Session.commitPasswordWallet`), so it is revealed the same way — not through Privy, which
             // never held it.
@@ -95,11 +96,14 @@ struct WalletExportView: View {
                 .disabled(working)
             }
         } header: {
-            Text("Private Key")
+            Text("Private Key").brandSectionNote()
         } footer: {
-            if let error { InlineError(message: error) }
-            else if copied { Paragraph("Copied to the clipboard — it clears automatically in 90 seconds.") }
-            else if revealedKey == nil { Paragraph("Shown once behind \(BiometricGate.typeName). Reveal it only somewhere private.") }
+            Group {
+                if let error { InlineError(message: error) }
+                else if copied { Paragraph("Copied to the clipboard — it clears automatically in 90 seconds.") }
+                else if revealedKey == nil { Paragraph("Shown once behind \(BiometricGate.typeName). Reveal it only somewhere private.") }
+            }
+            .brandSectionNote()
         }
 
         warningSection
@@ -115,18 +119,21 @@ struct WalletExportView: View {
                 HStack {
                     Label("Export in Secure View", systemImage: "lock.rectangle.on.rectangle")
                     Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
                 }
             }
             .disabled(env.config.walletExportURL == nil || !session.canSign)
         } header: {
-            Text("Private Key")
+            Text("Private Key").brandSectionNote()
         } footer: {
-            if env.config.walletExportURL == nil {
-                Paragraph("Key export for this wallet type isn't set up in this build yet.")
-            } else {
-                Paragraph("Privy holds your \(method?.title ?? "") wallet's key, not Alliodesk. Export opens Privy's secure page; Alliodesk never sees the key.")
+            Group {
+                if env.config.walletExportURL == nil {
+                    Paragraph("Key export for this wallet type isn't set up in this build yet.")
+                } else {
+                    Paragraph("Privy holds your \(method?.title ?? "") wallet's key, not Alliodesk. Export opens Privy's secure page; Alliodesk never sees the key.")
+                }
             }
+            .brandSectionNote()
         }
 
         warningSection
@@ -137,9 +144,9 @@ struct WalletExportView: View {
     private var watchOnlySection: some View {
         Section {
             Label("You're watching this address — there's no key to export.", systemImage: "eye")
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
         } footer: {
-            Paragraph("Import a wallet with its private key or recovery phrase to sign, trade, and export it later.")
+            Paragraph("Import a wallet with its private key or recovery phrase to sign, trade, and export it later.").brandSectionNote()
         }
     }
 
@@ -150,7 +157,7 @@ struct WalletExportView: View {
             Label("Anyone with this key has full control of your funds. Never share it — Alliodesk support will never ask for it.", systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(Color.attention)
             Label("Only enter it into a wallet you trust (MetaMask, Rabby, OKX…). A hardware wallet is safest.", systemImage: "hand.raised.fill")
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.footnote).foregroundStyle(Color.brandInkSecondary)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let short = session.address?.short {
@@ -224,7 +231,7 @@ private struct PrivyExportSheet: View {
             .safeAreaInset(edge: .bottom) {
                 if let status {
                     Paragraph(status).font(.footnote).foregroundStyle(Color.attention)
-                        .frame(maxWidth: .infinity).padding().background(.bar)
+                        .frame(maxWidth: .infinity).padding().background(Color.brandCanvas)
                 }
             }
         }

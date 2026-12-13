@@ -82,7 +82,7 @@ struct StellarReceiveSheet: View {
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color.brandCanvas)
             .navigationTitle(tr("Receive"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -92,6 +92,7 @@ struct StellarReceiveSheet: View {
             .sheet(item: $enabling) { asset in enableReview(asset) }
         }
         .presentationDetents([.large])
+        .presentationBackground(Color.brandCanvas)
     }
 
     // MARK: The address
@@ -112,7 +113,7 @@ struct StellarReceiveSheet: View {
             StellarDepositAddress(address: address) { copy(address) }
             Paragraph(LocalizedStringResource("Send XLM or any asset you've enabled. No memo needed.", table: "StellarWallet", comment: "Deposit on Stellar, under the account's address: what can be sent to it, and that no memo is needed (an exchange may ask for one when it sends to a shared address; this one is the user's own). XLM and Stellar are never translated"))
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.brandInkSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal)
@@ -182,7 +183,7 @@ struct StellarReceiveSheet: View {
                 .buttonStyle(.plain)
             }
         }
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .padding(.horizontal)
     }
 
@@ -259,7 +260,7 @@ struct StellarIssuerRow: View {
 
     var body: some View {
         LabeledContent {
-            StellarAddressText(issuer, whole: true).foregroundStyle(.secondary)
+            StellarAddressText(issuer, whole: true).foregroundStyle(Color.brandInkSecondary)
         } label: {
             Text("Issuer", tableName: "StellarWallet", comment: "A Stellar review's row: the account that issues the asset (a classic Stellar asset is named by its code and its issuer). The value is the issuer's whole address")
         }
@@ -284,8 +285,8 @@ private struct StellarDepositRow: View {
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                title.font(.body).foregroundStyle(.primary)
-                if let detail { detail.font(.footnote).foregroundStyle(.secondary) }
+                title.font(.body).foregroundStyle(Color.brandInk)
+                if let detail { detail.font(.footnote).foregroundStyle(Color.brandInkSecondary) }
             }
             Spacer(minLength: 8)
             if busy {
@@ -293,7 +294,7 @@ private struct StellarDepositRow: View {
             } else if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.brandInkSecondary)
                     .accessibilityHidden(true)
             }
         }

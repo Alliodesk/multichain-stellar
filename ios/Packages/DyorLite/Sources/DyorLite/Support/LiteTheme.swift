@@ -72,8 +72,8 @@ struct LitePrimaryButton: View {
     var systemImage: String?
     var busy = false
     var enabled = true
-    /// The label's colour on the prominent fill: white, which reads on the brand purple in both appearances.
-    var foreground: Color = .white
+    /// The label's colour on the prominent fill: white on Signal Blue, Midnight on Sky (the app's `onBrand`).
+    var foreground: Color = Color(lightHex: 0xFFFFFF, darkHex: 0x0C1C35)
     let action: () -> Void
 
     var body: some View {

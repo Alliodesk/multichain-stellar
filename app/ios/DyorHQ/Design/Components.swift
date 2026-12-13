@@ -1,5 +1,6 @@
 import BigInt
 import DyorKit
+import DyorLite
 import SwiftUI
 
 // Small, reusable pieces that keep every screen on the same system: SF Symbols, text styles, semantic colors.
@@ -69,7 +70,7 @@ private struct LogoDisc<Content: View>: View {
     var body: some View {
         content
             .frame(width: size, height: size)
-            .background(Color(.tertiarySystemFill))
+            .background(Color.brandControl)
             .clipShape(Circle())
             .accessibilityIgnoresInvertColors()
             .overlay(Circle().strokeBorder(Color.logoRing, lineWidth: 0.5))
@@ -174,7 +175,7 @@ struct Avatar: View {
         Group {
             if let url {
                 RemoteImage(url: url, pointSize: size) { loading in
-                    if loading { ZStack { Color(.tertiarySystemFill); ImageLoadingSpinner() } } else { placeholder }
+                    if loading { ZStack { Color.brandControl; ImageLoadingSpinner() } } else { placeholder }
                 }
             } else {
                 placeholder
@@ -183,17 +184,17 @@ struct Avatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityIgnoresInvertColors() // the photo; its ring inverts with the card, like TokenLogo's
-        .overlay(Circle().strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
+        .overlay(Circle().strokeBorder(Color.brandHairline, lineWidth: 0.5))
         .accessibilityHidden(true)
     }
 
     private var placeholder: some View {
         ZStack {
-            Color(.tertiarySystemFill)
+            Color.brandControl
             if initials.isEmpty {
-                Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(.secondary)
+                Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(Color.brandInkSecondary)
             } else {
-                Text(initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+                Text(initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(Color.brandInkSecondary)
             }
         }
     }
@@ -241,9 +242,9 @@ struct ChangeText: View {
             Text(NumberStyle.percent(value))
                 .font(style.weight(.medium))
                 .monospacedDigit()
-                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary)
+                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary)
         } else {
-            Text(verbatim: "—").font(style).foregroundStyle(.tertiary)
+            Text(verbatim: "—").font(style).foregroundStyle(Color.brandInkSecondary)
         }
     }
 }
@@ -260,8 +261,8 @@ struct ChangeBadge: View {
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background((value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary).opacity(0.14), in: Capsule())
-                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary)
+                .background((value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary).opacity(0.14), in: Capsule())
+                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary)
         }
     }
 }
@@ -287,7 +288,7 @@ struct USDText: View {
                 .minimumScaleFactor(0.75)
                 .accessibilityLabel(isPrice ? PriceFormat.spoken(dollars) : PriceFormat.usdValue(dollars))
         } else {
-            Text(verbatim: "—").font(font).foregroundStyle(.tertiary)
+            Text(verbatim: "—").font(font).foregroundStyle(Color.brandInkSecondary)
         }
     }
 }
@@ -355,7 +356,7 @@ struct AmountField: View {
             if let token {
                 Text(token.symbol)
                     .font(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
             if let onMax {
                 Button("Max", action: onMax)
@@ -388,7 +389,7 @@ struct AddressRow: View {
             Text(address.short)
                 .speechSpellsOutCharacters()
                 .font(.body.monospaced())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.brandInkSecondary)
         } label: {
             title
         }
@@ -409,7 +410,7 @@ struct SavedLine: View {
     var body: some View {
         HStack(spacing: 6) {
             if reading { ProgressView().controlSize(.mini) }
-            Text("Updated \(date, style: .relative) ago").font(.caption2).foregroundStyle(.secondary)
+            Text("Updated \(date, style: .relative) ago").font(.caption2).foregroundStyle(Color.brandInkSecondary)
         }
     }
 }
@@ -525,7 +526,7 @@ struct PrimaryButton: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
-            .foregroundStyle(unavailable ? Color(.secondaryLabel) : foreground)
+            .foregroundStyle(unavailable ? Color.brandInkSecondary : foreground)
         }
         if unavailable {
             // iOS draws a disabled prominent button as a near-clear fill with faded text, which all but vanishes on a
@@ -542,12 +543,12 @@ struct PrimaryButton: View {
 }
 
 /// `PrimaryButton` while it can't be used: the height and shape of a `.large` `.borderedProminent` button (a capsule
-/// from iOS 26, a rounded rectangle before), on a solid gray that reads in light and dark.
+/// from iOS 26, a rounded rectangle before), on the brand's solid unavailable fill, which reads in light and dark.
 private struct UnavailablePrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.vertical, 15) // measured against the enabled button: both 62 pt at the default text size
-            .background(Color(.systemGray5), in: shape)
+            .background(Color.brandUnavailable, in: shape)
     }
 
     private var shape: AnyShape {
@@ -572,25 +573,25 @@ struct DetailRows<Content: View>: View {
 struct DetailRow: View {
     private let label: Text
     private let value: Text
-    var tint: Color = .primary
+    var tint: Color = Color.brandInk
     /// VoiceOver reads the value character by character: an address, a hash (AI-13).
     var spellsOut = false
 
-    init(_ label: LocalizedStringKey, _ value: LocalizedStringKey, tint: Color = .primary, spellsOut: Bool = false) {
+    init(_ label: LocalizedStringKey, _ value: LocalizedStringKey, tint: Color = Color.brandInk, spellsOut: Bool = false) {
         self.init(Text(label), Text(value), tint: tint, spellsOut: spellsOut)
     }
 
     @_disfavoredOverload
-    init<S: StringProtocol>(_ label: LocalizedStringKey, _ value: S, tint: Color = .primary, spellsOut: Bool = false) {
+    init<S: StringProtocol>(_ label: LocalizedStringKey, _ value: S, tint: Color = Color.brandInk, spellsOut: Bool = false) {
         self.init(Text(label), Text(verbatim: String(value)), tint: tint, spellsOut: spellsOut)
     }
 
-    init(_ label: LocalizedStringKey, verbatim value: String, tint: Color = .primary, spellsOut: Bool = false) {
+    init(_ label: LocalizedStringKey, verbatim value: String, tint: Color = Color.brandInk, spellsOut: Bool = false) {
         self.init(Text(label), Text(verbatim: value), tint: tint, spellsOut: spellsOut)
     }
 
     /// Either side already made: a label built at run time is `Text(verbatim:)`.
-    init(_ label: Text, _ value: Text, tint: Color = .primary, spellsOut: Bool = false) {
+    init(_ label: Text, _ value: Text, tint: Color = Color.brandInk, spellsOut: Bool = false) {
         self.label = label
         self.value = value
         self.tint = tint
@@ -599,7 +600,7 @@ struct DetailRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            label.foregroundStyle(.secondary)
+            label.foregroundStyle(Color.brandInkSecondary)
             Spacer(minLength: 16)
             value.speechSpellsOutCharacters(spellsOut).monospacedDigit().foregroundStyle(tint).multilineTextAlignment(.trailing)
         }
@@ -621,10 +622,10 @@ struct TransactionProgress: View {
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                 switch event {
                 case .preparing(let label):
-                    Label(label, systemImage: "circle.dotted").foregroundStyle(.secondary)
+                    Label(label, systemImage: "circle.dotted").foregroundStyle(Color.brandInkSecondary)
                 case .sent(let label, let hash):
                     HStack {
-                        Label("\(label) sent", systemImage: "paperplane").foregroundStyle(.secondary)
+                        Label("\(label) sent", systemImage: "paperplane").foregroundStyle(Color.brandInkSecondary)
                         Spacer()
                         // Until it confirms, the explorer is the only way to see whether a sent step landed — which the
                         // user must check before trying again after an error.
@@ -640,7 +641,7 @@ struct TransactionProgress: View {
                             } icon: {
                                 Image(systemName: "checkmark.circle")
                             }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandInkSecondary)
                         } else {
                             Label("\(label) confirmed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.positive)
                         }

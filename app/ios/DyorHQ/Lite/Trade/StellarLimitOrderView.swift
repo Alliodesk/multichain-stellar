@@ -63,7 +63,7 @@ struct StellarLimitOrderView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            BrandList {
                 if classicPair {
                     orderSection
                 } else {
@@ -117,9 +117,12 @@ struct StellarLimitOrderView: View {
             PrimaryButton(title: Text(LocalizedStringResource("Review Order", table: "StellarSwap", comment: "[tight] The button that opens the review of a new limit order")),
                           isDisabled: amount == nil || price == nil || store == nil) { review() }
         } footer: {
-            if let reserve = store?.orders.flatMap({ Int64($0.reserveStroops) }) {
-                Paragraph(LocalizedStringResource("No Alliodesk fee. Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated"))
+            Group {
+                if let reserve = store?.orders.flatMap({ Int64($0.reserveStroops) }) {
+                    Paragraph(LocalizedStringResource("No Alliodesk fee. Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated"))
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -127,14 +130,14 @@ struct StellarLimitOrderView: View {
         Section {
             let orders = store?.orders?.orders ?? []
             if orders.isEmpty {
-                Paragraph(LocalizedStringResource("No open orders.", table: "StellarSwap", comment: "In place of the list of the account's open limit orders when it has none")).foregroundStyle(.secondary)
+                Paragraph(LocalizedStringResource("No open orders.", table: "StellarSwap", comment: "In place of the list of the account's open limit orders when it has none")).foregroundStyle(Color.brandInkSecondary)
             }
             ForEach(orders) { order in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "\(StellarFormat.amount(Int64(order.amount) ?? 0, code: LiteSpendAsset.code(ofClassic: order.selling), decimals: 7))")
                         Text(LocalizedStringResource("at \(order.priceShown) \(LiteSpendAsset.code(ofClassic: order.buying)) each", table: "StellarSwap", comment: "Under an open limit order's amount: the price it sells at, per unit, and the asset it is paid in (its code, never translated)"))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.brandInkSecondary)
                     }
                     Spacer()
                     Button(role: .destructive) { cancel(order) } label: {
@@ -144,7 +147,7 @@ struct StellarLimitOrderView: View {
                 }
             }
         } header: {
-            Text(LocalizedStringResource("Open Orders", table: "StellarSwap", comment: "[tight] The header of the list of the account's limit orders still on the Stellar DEX"))
+            Text(LocalizedStringResource("Open Orders", table: "StellarSwap", comment: "[tight] The header of the list of the account's limit orders still on the Stellar DEX")).brandSectionNote()
         }
     }
 

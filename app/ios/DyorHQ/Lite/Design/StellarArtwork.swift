@@ -2,6 +2,7 @@
 // A Stellar launch's artwork (docs/DESIGN-stellar-parity.md §3.5, §3.8). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// A Stellar coin's artwork: its uploaded image, or its monogram when it has none it can show, in the colour its logo
@@ -32,7 +33,7 @@ struct StellarArtwork: View {
             let sources = StellarImages.sources(image, pointSize: pointSize)
             if !sources.isEmpty {
                 RemoteImage(sources: sources, pointSize: pointSize) { loading in
-                    if loading { ZStack { Color(.tertiarySystemFill); ImageLoadingSpinner() } } else { placeholder }
+                    if loading { ZStack { Color.brandControl; ImageLoadingSpinner() } } else { placeholder }
                 }
             } else {
                 placeholder
@@ -45,7 +46,7 @@ struct StellarArtwork: View {
     /// its coin yet, rather than the colour an empty ticker would seed.
     @ViewBuilder private var placeholder: some View {
         if symbol.isEmpty {
-            Color(.tertiarySystemFill)
+            Color.brandControl
         } else {
             monogram
         }

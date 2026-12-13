@@ -154,15 +154,21 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// Every review but Swap's: the list.
     private var listBody: some View {
         NavigationStack {
-            List {
+            BrandList {
                 Section {
                     details
                     if let action { StellarBoundRows(action: action, store: store, named: named) }
                 } header: {
-                    // Every review names its network, Mainnet or Testnet: the app runs on both.
-                    StellarNetworkLine()
+                    Group {
+                        // Every review names its network, Mainnet or Testnet: the app runs on both.
+                        StellarNetworkLine()
+                    }
+                    .brandSectionNote()
                 } footer: {
-                    if action != nil, !run.isDone { checksNote }
+                    Group {
+                        if action != nil, !run.isDone { checksNote }
+                    }
+                    .brandSectionNote()
                 }
                 if let action, !run.isDone {
                     enableSection(action)
@@ -180,14 +186,14 @@ struct StellarConfirmationSheet<Details: View>: View {
                 }
                 if preparing {
                     Section {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing transaction").foregroundStyle(.secondary) }
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing transaction").foregroundStyle(Color.brandInkSecondary) }
                     }
                 }
                 if let buildError {
                     Section { InlineError(message: buildError) }.listRowBackground(Color.clear)
                 }
                 if !run.progress.isEmpty {
-                    Section("Progress") { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }
+                    Section { StellarTransactionProgress(steps: run.progress.steps, onView: onView) } header: { Text("Progress").brandSectionNote() }
                 }
                 if case .failed(let message) = run.phase {
                     Section { InlineError(message: message) }.listRowBackground(Color.clear)
@@ -211,13 +217,13 @@ struct StellarConfirmationSheet<Details: View>: View {
                         // over). Check the sent step with View, then start again from the form.
                         Text(TransactionRun.alreadySent)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                         PrimaryButton(title: "Close", systemImage: "xmark") { finish() }
                     } else if stellar?.canSign == false {
                         Paragraph(SessionError.readOnly.localizedDescription)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                     } else if let holdToConfirm {
                         HoldToConfirmButton(title: tr(confirmTitle), question: holdToConfirm, isBusy: run.isRunning, isDisabled: confirmOff) { startConfirm() }
@@ -227,7 +233,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
-                .background(.bar)
+                .background(Color.brandCanvas)
             }
         }
     }
@@ -281,9 +287,12 @@ struct StellarConfirmationSheet<Details: View>: View {
                             ?? Text(verbatim: row.code))
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(rows) { row in enableNote(row, reserve: reserve) }
+                Group {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(rows) { row in enableNote(row, reserve: reserve) }
+                    }
                 }
+                .brandSectionNote()
             }
         }
     }
@@ -308,7 +317,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         Section {
             DetailRow(feeLabel, Text(verbatim: feeFigure(action)))
         } footer: {
-            VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }
+            VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }.brandSectionNote()
         }
     }
 
@@ -381,7 +390,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                 }
                 Paragraph(LocalizedStringResource("You need about \(StellarFormat.units(shortage.need)) XLM and can spend \(StellarFormat.units(shortage.spendable)) XLM. Your account keeps \(StellarFormat.units(shortage.minBalance)) XLM to stay open.", table: "StellarReview", comment: "The Stellar review, when the account's XLM is short. The values are amounts of XLM: what the transaction needs, what the account can spend, and the minimum balance Stellar keeps in it"))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
                 Button {
                     Haptics.tap()
                     actions.addFunds()
@@ -399,7 +408,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         switch accountCheck {
         case .reading:
             Section {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading your balances…").foregroundStyle(.secondary) }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading your balances…").foregroundStyle(Color.brandInkSecondary) }
             }
         case .failed:
             Section {
@@ -733,7 +742,7 @@ private struct SheetLook: ViewModifier {
             // screen's dark primary button through that fade.
             content
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Color(.systemGroupedBackground))
+                .presentationBackground(Color.brandCanvas)
         }
     }
 }
@@ -924,7 +933,7 @@ struct StellarBoundRows: View {
             // The whole address the transaction pays, never a short form: a look-alike address can share its first and
             // last characters, so the user checks every one (§5.2). Monospaced, selectable, read out character by character.
             LabeledContent {
-                StellarAddressText(to, whole: true).foregroundStyle(.secondary)
+                StellarAddressText(to, whole: true).foregroundStyle(Color.brandInkSecondary)
             } label: {
                 Text("To")
             }
@@ -1065,12 +1074,12 @@ struct HoldToConfirmButton: View {
     var isDisabled = false
     /// Its fill and text: the brand's action colour (Sky on the swap's Midnight review).
     var fill: Color = .brand
-    var ink: Color = .white
+    var ink: Color = .onBrand
     /// The title's type: the system headline, or the brand's button type on the swap's review.
     var font: Font = .headline
     /// Its fill and text while it can't be held: PrimaryButton's neutral ones, or the brand's on the swap's review.
-    var unavailableFill: Color = Color(.systemGray5)
-    var unavailableInk: Color = Color(.secondaryLabel)
+    var unavailableFill: Color = .brandUnavailable
+    var unavailableInk: Color = .brandInkSecondary
     let action: () -> Void
     @State private var holding = false
     @State private var flow = HoldToConfirmFlow()

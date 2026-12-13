@@ -259,7 +259,7 @@ struct StellarEarnMarketView: View {
         }
         // An account a History row names (`StellarActivityRow`): Report, and Block or Unblock, on someone else's.
         .stellarModeration()
-        .background(Color(.systemBackground))
+        .background(Color.brandCanvas)
         .toolbar(.hidden, for: .navigationBar)
         .keyboardDoneButton()
         .onChange(of: amountText) { _, _ in ticketError = nil }
@@ -327,7 +327,7 @@ struct StellarEarnMarketView: View {
                         StellarTokenLogo.init(symbol: market.code, classic: assetInfo?.classic, size: 34)
                         HStack(spacing: 5) {
                             Text(verbatim: market.code).font(.title3.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
-                            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
                         }
                     }
                     .contentShape(Rectangle())
@@ -376,7 +376,7 @@ struct StellarEarnMarketView: View {
     @ViewBuilder private func rateLine(wraps: Bool) -> some View {
         let rate = Text("Supply APY \(apy)", tableName: "StellarEarn", comment: "[tight] Stellar Earn's market header, under the asset: the market's yearly rate for lenders. The value is a percentage (4.21%)")
             .font(.footnote.weight(.medium)).monospacedDigit()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
         if wraps {
             VStack(alignment: .leading, spacing: 4) {
                 rate.fixedSize(horizontal: false, vertical: true)
@@ -402,8 +402,8 @@ struct StellarEarnMarketView: View {
                     Image(systemName: mode == .chart ? "chart.xyaxis.line" : "list.bullet.rectangle")
                         .font(.subheadline.weight(.semibold))
                         .frame(width: 46, height: 38)
-                        .foregroundStyle(active ? Color.brand : Color.secondary)
-                        .background(active ? Color(.systemBackground) : .clear, in: Capsule())
+                        .foregroundStyle(active ? Color.brand : Color.brandInkSecondary)
+                        .background(active ? Color.brandCanvas : .clear, in: Capsule())
                         .shadow(color: active ? .black.opacity(0.08) : .clear, radius: 3, y: 1)
                         .contentShape(Rectangle())
                 }
@@ -413,7 +413,7 @@ struct StellarEarnMarketView: View {
             }
         }
         .padding(3)
-        .background(Color(.tertiarySystemFill), in: Capsule())
+        .background(Color.brandControl, in: Capsule())
         // The glyphs sit in fixed frames: past the largest standard size they would spill out of them.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
@@ -435,9 +435,9 @@ struct StellarEarnMarketView: View {
                 Image(systemName: "building.columns")
             }
         } label: {
-            Image(systemName: "ellipsis").font(.headline).foregroundStyle(.secondary)
+            Image(systemName: "ellipsis").font(.headline).foregroundStyle(Color.brandInkSecondary)
                 .frame(width: 30, height: 30)
-                .background(Color(.tertiarySystemFill), in: Circle())
+                .background(Color.brandControl, in: Circle())
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the glyph's circle is fixed, as the view-mode pill's frames
@@ -511,7 +511,7 @@ struct StellarEarnMarketView: View {
 
     private func rate(_ label: Text, _ value: Text, stacked: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            label.font(.caption2).foregroundStyle(.secondary)
+            label.font(.caption2).foregroundStyle(Color.brandInkSecondary)
             value.font(.caption.weight(.semibold)).monospacedDigit()
         }
         .lineLimit(stacked ? nil : 1)
@@ -529,9 +529,9 @@ struct StellarEarnMarketView: View {
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
                     .multilineTextAlignment(.center)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
             .frame(maxWidth: .infinity).padding(.vertical, 10)
-            .overlay(Capsule().stroke(Color(.separator), lineWidth: 1))
+            .overlay(Capsule().stroke(Color.brandHairline, lineWidth: 1))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Lends through Blend, pool \(StellarEarnModel.poolShortName(market.poolName))", tableName: "StellarEarn", comment: "VoiceOver: the chip on Stellar Earn's ticket naming the Blend pool the market lends through. The value is the pool's own name (TestnetV2). Blend is never translated"))
 
@@ -552,7 +552,7 @@ struct StellarEarnMarketView: View {
             }
             .focused($amountFocused)
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.brandControl, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             percentRow
 
@@ -576,7 +576,7 @@ struct StellarEarnMarketView: View {
                 summaryRow(StellarEarnWords.supplied, positionsRead ? Text(verbatim: StellarFormat.amount(supplied, code: market.code, decimals: market.decimals)) : nil)
                 summaryRow(Text("Est. yearly interest", tableName: "StellarEarn", comment: "[tight] Stellar Earn's ticket: what the amount typed would earn in a year at today's supply rate, a label"), yearlyInterest)
                 Text("At today's rate, which moves with demand.", tableName: "StellarEarn", comment: "Stellar Earn's ticket, under the estimated yearly interest: the estimate uses the current supply rate, which changes as borrowing changes")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.caption2).foregroundStyle(Color.brandInkSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -607,10 +607,10 @@ struct StellarEarnMarketView: View {
                     Text(verbatim: "\(pct)%").lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.brandInk)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 7)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(Color.brandControl, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
         }
         .buttonStyle(.plain)
@@ -625,7 +625,7 @@ struct StellarEarnMarketView: View {
             if dynamicTypeSize >= .accessibility2 {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
-                        label.font(.subheadline).foregroundStyle(.secondary)
+                        label.font(.subheadline).foregroundStyle(Color.brandInkSecondary)
                         figure
                     }
                     Spacer(minLength: 6)
@@ -633,7 +633,7 @@ struct StellarEarnMarketView: View {
                 }
             } else {
                 HStack {
-                    label.font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    label.font(.subheadline).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                     Spacer(minLength: 6)
                     figure.lineLimit(1).minimumScaleFactor(0.7)
                     accessory()
@@ -646,15 +646,15 @@ struct StellarEarnMarketView: View {
         Group {
             if dynamicTypeSize >= .accessibility2 {
                 VStack(alignment: .leading, spacing: 2) {
-                    label.font(.subheadline).foregroundStyle(.secondary)
-                    (value ?? Text(verbatim: "—")).font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(tint ?? .primary)
+                    label.font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                    (value ?? Text(verbatim: "—")).font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(tint ?? Color.brandInk)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 HStack {
-                    label.font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    label.font(.subheadline).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                     Spacer(minLength: 8)
-                    (value ?? Text(verbatim: "—")).font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(tint ?? .primary)
+                    (value ?? Text(verbatim: "—")).font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(tint ?? Color.brandInk)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
@@ -666,11 +666,12 @@ struct StellarEarnMarketView: View {
 
     private var actionButtons: some View {
         VStack(spacing: 10) {
-            sideButton(.deposit, Text("Deposit"), fill: Color.positive, text: Color.onStatus, enabled: StellarEarnModel.canDeposit(market, canSign: canSign))
-            sideButton(.withdraw, Text("Withdraw"), fill: Color(.tertiarySystemFill), text: Color.primary,
+            // Blue is the brand's action colour; green stays for gains.
+            sideButton(.deposit, Text("Deposit"), fill: Color.brand, text: Color.onBrand, enabled: StellarEarnModel.canDeposit(market, canSign: canSign))
+            sideButton(.withdraw, Text("Withdraw"), fill: Color.brandControl, text: Color.brandInk,
                        enabled: StellarEarnModel.canWithdraw(position, canSign: canSign))
             if !canSign {
-                Text("Sign in to trade.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                Text("Sign in to trade.").font(.footnote).foregroundStyle(Color.brandInkSecondary).frame(maxWidth: .infinity)
             }
         }
     }
@@ -682,8 +683,8 @@ struct StellarEarnMarketView: View {
             label
                 .font(.headline.weight(.semibold))
                 .frame(maxWidth: .infinity).padding(.vertical, 15)
-                .foregroundStyle(enabled ? text : Color(.secondaryLabel))
-                .background(fill.opacity(enabled ? 1 : 0.5), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .foregroundStyle(enabled ? text : Color.brandInkSecondary)
+                .background(enabled ? fill : Color.brandUnavailable, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -733,7 +734,7 @@ struct StellarEarnMarketView: View {
             DetailRow("Amount", verbatim: StellarFormat.amount(review.amount, code: name.code, decimals: name.decimals))
             if review.all {
                 Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             DetailRow(deposit ? "To" : "From", verbatim: StellarEarnModel.poolLabel(market.poolName))
@@ -754,7 +755,7 @@ struct StellarEarnMarketView: View {
                 Paragraph(LocalizedStringResource("Testnet rates come from test activity, not real markets.", table: "StellarEarn", comment: "Stellar Earn on the test network, a footnote: the rates shown are set by testers' lending and borrowing, not by a real market"))
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -821,7 +822,7 @@ struct StellarEarnMarketView: View {
             ZStack {
                 tab.title.font(.subheadline.weight(.semibold)).hidden()   // the selected width, always reserved
                 tab.title.font(.subheadline.weight(active ? .semibold : .regular))
-                    .foregroundStyle(active ? Color.primary : Color.secondary)
+                    .foregroundStyle(active ? Color.brandInk : Color.brandInkSecondary)
             }
             .lineLimit(1)
             .fixedSize()
@@ -836,7 +837,7 @@ struct StellarEarnMarketView: View {
     }
 
     private func emptyRow(_ text: Text) -> some View {
-        text.font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        text.font(.subheadline).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
             .frame(maxWidth: .infinity).padding(.vertical, 30)
     }
 
@@ -848,7 +849,7 @@ struct StellarEarnMarketView: View {
         return DetailRows {
             assetRow(StellarEarnWords.totalSupplied, assetFigure(positionsRead ? PriceFormat.usdValue(totals.supplied) : nil))
             // What every position has earned so far, in dollars ("*": a position's earnings aren't known).
-            assetRow(StellarEarnWords.earned, assetFigure(positionsRead ? StellarEarnModel.earnedText(totals) : nil), tint: totals.earned == nil ? .primary : earnedTint)
+            assetRow(StellarEarnWords.earned, assetFigure(positionsRead ? StellarEarnModel.earnedText(totals) : nil), tint: totals.earned == nil ? Color.brandInk : earnedTint)
             assetRow(Text("Average APY", tableName: "StellarEarn", comment: "[tight] Stellar Earn's Assets tab: the supply rate across the account's positions, weighted by their values, a label"),
                      assetFigure(positionsRead ? totals.averageApy.map { NumberStyle.percent($0, signed: false) } ?? "—" : nil))
             assetRow(Text("Available in wallet", tableName: "StellarEarn", comment: "[tight] Stellar Earn's Assets tab: what the wallet (Spot) holds of the assets Earn lends, in dollars, a label"),
@@ -864,10 +865,10 @@ struct StellarEarnMarketView: View {
 
     /// One Assets line: a `DetailRow`; at accessibility sizes the figure goes under its label, whole, where beside it the
     /// two would share one line and the figure would wrap mid-number.
-    @ViewBuilder private func assetRow(_ label: Text, _ value: Text, tint: Color = .primary) -> some View {
+    @ViewBuilder private func assetRow(_ label: Text, _ value: Text, tint: Color = Color.brandInk) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 2) {
-                label.foregroundStyle(.secondary)
+                label.foregroundStyle(Color.brandInkSecondary)
                 value.monospacedDigit().foregroundStyle(tint)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -988,7 +989,7 @@ struct StellarEarnPositionCard: View {
                 StellarTokenLogo.init(symbol: market.code, classic: classic, size: 28)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: market.code).font(.subheadline.weight(.semibold))
-                    Text(verbatim: market.poolName).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: market.poolName).font(.caption).foregroundStyle(Color.brandInkSecondary)
                 }
                 Spacer()
             }
@@ -1001,9 +1002,9 @@ struct StellarEarnPositionCard: View {
                     // What it has earned so far, in the asset and in dollars (at the market's price).
                     stat(StellarEarnWords.earned, Text(verbatim: Self.signed(earned, code: market.code, decimals: market.decimals)),
                          detail: earnedUsd.map { Text(verbatim: PriceFormat.usdValue($0, signed: true)) },
-                         tint: earned < 0 ? .negative : earned > 0 ? .positive : .primary)
+                         tint: earned < 0 ? .negative : earned > 0 ? .positive : Color.brandInk)
                 } else {
-                    stat(StellarEarnWords.earned, Text(verbatim: "—"), tint: .secondary)
+                    stat(StellarEarnWords.earned, Text(verbatim: "—"), tint: Color.brandInkSecondary)
                 }
                 stat(StellarEarnWords.supplyAPY, Text(verbatim: apy.map { NumberStyle.percent($0, signed: false) } ?? "—"))
             }
@@ -1040,9 +1041,9 @@ struct StellarEarnPositionCard: View {
     }
 
     /// A labelled figure, with a second reading of it under it when there is one (what was earned, in dollars).
-    private func stat(_ label: Text, _ value: Text, detail: Text? = nil, tint: Color = .primary) -> some View {
+    private func stat(_ label: Text, _ value: Text, detail: Text? = nil, tint: Color = Color.brandInk) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            label.font(.caption2).foregroundStyle(.secondary)
+            label.font(.caption2).foregroundStyle(Color.brandInkSecondary)
             value.font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(tint)
             if let detail {
                 detail.font(.caption2).monospacedDigit().foregroundStyle(tint)

@@ -4,7 +4,7 @@ import Combine
 import DyorKit
 import SwiftUI
 
-/// Welcome → Get Started. A brand hero (serif wordmark over a soft purple glow) and an auto-advancing tour of what
+/// Welcome → Get Started. A brand hero (the lockup over a soft brand-blue glow) and an auto-advancing tour of what
 /// DyorHQ does, then a focused hub that LEADS with the working path — Email & Password — and keeps Import / Watch as
 /// quiet alternatives. Apple / Google appear only when the build actually enables them, so no one taps a dead method.
 struct OnboardingView: View {
@@ -63,7 +63,7 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Hero: the wordmark on a soft brand-purple glow.
+            // Hero: the wordmark on a soft brand-blue glow.
             ZStack {
                 BrandGlow().offset(y: -8)
                 VStack(spacing: 10) {
@@ -320,7 +320,7 @@ struct SignInView: View {
     }
 }
 
-/// The primary sign-in affordance: a filled brand-purple card that draws the eye first.
+/// The primary sign-in affordance: a filled brand-blue card that draws the eye first.
 private struct HeroAuthCard: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
@@ -399,7 +399,7 @@ private struct SocialButton: View {
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
         }
-        // Plain style so the label stays neutral Ink (not the brand tint) — the purple hero stays the only focal point.
+        // Plain style so the label stays neutral Ink (not the brand tint) — the blue hero stays the only focal point.
         .buttonStyle(.plain)
     }
 }

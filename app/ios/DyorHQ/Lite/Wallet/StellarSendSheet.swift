@@ -406,7 +406,7 @@ struct StellarSendSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            BrandForm {
                 Section {
                     TextField("Address", text: $recipient)
                         .font(.body.monospaced())
@@ -423,9 +423,9 @@ struct StellarSendSheet: View {
                             .tint(Color.attention)
                     }
                 } header: {
-                    Text("To")
+                    Text("To").brandSectionNote()
                 } footer: {
-                    toFooter
+                    toFooter.brandSectionNote()
                 }
                 Section {
                     TextField(text: $memo, prompt: Text("Memo (optional)", tableName: "StellarWallet", comment: "Send on Stellar: the placeholder of the memo field, which an exchange may ask for")) {
@@ -434,16 +434,16 @@ struct StellarSendSheet: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 } footer: {
-                    memoFooter
+                    memoFooter.brandSectionNote()
                 }
                 Section {
                     assetRow
                     StellarAmountField(title: "Amount", text: $amount, code: choice?.code) { useMax() }
                         .disabled(choice == nil)
                 } header: {
-                    Text("Amount")
+                    Text("Amount").brandSectionNote()
                 } footer: {
-                    amountFooter
+                    amountFooter.brandSectionNote()
                 }
             }
             .navigationTitle(tr("Send"))
@@ -537,18 +537,18 @@ struct StellarSendSheet: View {
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your wallet…").foregroundStyle(.secondary)
+                    Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
                 }
             }
         } else if ranked.isEmpty {
             if reading {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your wallet…").foregroundStyle(.secondary)
+                    Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
                 }
             } else {
                 Paragraph(LocalizedStringResource("This account holds nothing on Stellar yet, so there's nothing to send.", table: "StellarWallet", comment: "Send on Stellar, where the asset to send is chosen: the account holds no asset. Stellar is never translated"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
         } else {
             NavigationLink {
@@ -567,7 +567,7 @@ struct StellarSendSheet: View {
             }
             if status == .failed, !reading {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Part of your wallet couldn't be read, so a token may be missing from the list.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Part of your wallet couldn't be read, so a token may be missing from the list.").font(.footnote).foregroundStyle(Color.brandInkSecondary)
                     Button("Retry", systemImage: "arrow.clockwise") { Task { await read() } }
                 }
             }
@@ -693,7 +693,7 @@ struct StellarSendAssetPicker: View {
 
     var body: some View {
         let shown = StellarSendAssets.matching(assets, query: query)
-        List {
+        BrandList {
             Section {
                 ForEach(shown) { asset in
                     Button {
@@ -703,21 +703,24 @@ struct StellarSendAssetPicker: View {
                     } label: {
                         HStack(spacing: 8) {
                             StellarSendAssetRow(asset: asset)
-                            if asset.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).accessibilityLabel("Selected") }
+                            if asset.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.brand).accessibilityLabel("Selected") }
                         }
                     }
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.brandInk)
                 }
             } footer: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if shown.isEmpty {
-                        Text("No token in this wallet matches.")
-                    } else if shown.contains(where: \.unverified) {
-                        Paragraph(LocalizedStringResource("Alliodesk doesn't list Unverified assets. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: what an Unverified badge means (anyone can issue an asset with any code, a real one's included). Alliodesk is never translated"))
-                    } else if shown.contains(where: \.looksAlike) {
-                        Paragraph(LocalizedStringResource("Some assets here copy another asset's code. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it"))
+                Group {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if shown.isEmpty {
+                            Text("No token in this wallet matches.")
+                        } else if shown.contains(where: \.unverified) {
+                            Paragraph(LocalizedStringResource("Alliodesk doesn't list Unverified assets. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: what an Unverified badge means (anyone can issue an asset with any code, a real one's included). Alliodesk is never translated"))
+                        } else if shown.contains(where: \.looksAlike) {
+                            Paragraph(LocalizedStringResource("Some assets here copy another asset's code. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it"))
+                        }
                     }
                 }
+                .brandSectionNote()
             }
         }
         .listStyle(.insetGrouped)
@@ -747,7 +750,7 @@ struct StellarSendAssetRow: View {
                 // So a look-alike's name is never all there is to go on.
                 Text(verbatim: subtitle)
                     .font(.footnote)
-                    .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(Color.brandInkSecondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -755,7 +758,7 @@ struct StellarSendAssetRow: View {
                 Text(verbatim: StellarFormat.units(asset.units, decimals: asset.decimals, compact: true)).monospacedDigit()
                 Text(verbatim: valueText)
                     .font(.footnote)
-                    .foregroundStyle(asset.valueUsd == nil ? HierarchicalShapeStyle.tertiary : .secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
                     .monospacedDigit()
             }
         }

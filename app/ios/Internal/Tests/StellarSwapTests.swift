@@ -661,12 +661,12 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(sheet.contains(".accessibilityAction { flow.voiceOverActivate(enabled: !isDisabled && !isBusy) }"))
         XCTAssertTrue(sheet.contains("isPresented: $flow.asking"))
         XCTAssertTrue(sheet.contains("Button(title) { if flow.answer(confirm: true, enabled: !isDisabled && !isBusy) { action() } }"))
-        // Enabled: the brand's full fill; disabled: PrimaryButton's neutral one, unless the caller passes its own.
+        // Enabled: the brand's full fill; disabled: the brand's unavailable one (PrimaryButton's), unless the caller passes its own.
         XCTAssertTrue(sheet.contains("Capsule().fill(unavailable ? unavailableFill : fill)"))
         XCTAssertTrue(sheet.contains("var fill: Color = .brand\n"), "the enabled look stays the brand's by default")
-        XCTAssertTrue(sheet.contains("var ink: Color = .white\n"))
-        XCTAssertTrue(sheet.contains("var unavailableFill: Color = Color(.systemGray5)\n"), "PrimaryButton's neutral fill by default")
-        XCTAssertTrue(sheet.contains("var unavailableInk: Color = Color(.secondaryLabel)\n"))
+        XCTAssertTrue(sheet.contains("var ink: Color = .onBrand\n"), "white on Signal Blue, Midnight on Sky")
+        XCTAssertTrue(sheet.contains("var unavailableFill: Color = .brandUnavailable\n"), "PrimaryButton's unavailable fill by default")
+        XCTAssertTrue(sheet.contains("var unavailableInk: Color = .brandInkSecondary\n"))
         XCTAssertTrue(sheet.contains(".foregroundStyle(unavailable ? unavailableInk : ink)"))
         XCTAssertTrue(sheet.contains(".font(font)"), "the title in the caller's type")
         XCTAssertEqual(HoldToConfirmButton(title: "Swap", question: "Sure?") {}.font, .headline, "the list review keeps the system headline")
@@ -2214,14 +2214,14 @@ extension StellarSwapTests {
         var lite = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { lite.deleteLastPathComponent() }
         let progress = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Design/StellarTransactionProgress.swift"), encoding: .utf8)
-        XCTAssertTrue(progress.contains("self == .brand ? AnyShapeStyle(Color.brandInkSecondary) : AnyShapeStyle(HierarchicalShapeStyle.secondary)"))
+        XCTAssertTrue(progress.contains("var secondary: AnyShapeStyle { AnyShapeStyle(Color.brandInkSecondary) }"), "the brand's secondary ink in both looks")
         XCTAssertEqual(progress.components(separatedBy: ".foregroundStyle(look.secondary)").count - 1, 2, "preparing and sent")
         XCTAssertFalse(progress.contains(".foregroundStyle(.secondary)"))
         XCTAssertEqual(progress.components(separatedBy: ".font(look.linkFont).tint(look.linkTint)").count - 1, 2, "View, as a button and as a link")
         let sheet = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
         XCTAssertEqual(sheet.components(separatedBy: "StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand)").count - 1, 2,
                        "in progress, and after a failure that sent something")
-        XCTAssertTrue(sheet.contains("Section(\"Progress\") { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }"), "the list review")
+        XCTAssertTrue(sheet.contains("Section { StellarTransactionProgress(steps: run.progress.steps, onView: onView) } header: { Text(\"Progress\").brandSectionNote() }"), "the list review")
     }
 
     /// The card's sold amount is the plan's bound spend of the side sold, found by its id or contract.

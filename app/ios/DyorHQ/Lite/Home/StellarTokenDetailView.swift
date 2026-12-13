@@ -144,7 +144,7 @@ struct StellarTokenDetailView: View {
                 ProgressView()
                     .controlSize(.large)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(.systemGroupedBackground))
+                    .background(Color.brandCanvas)
                     .navigationTitle(Text(verbatim: code))
                     .navigationBarTitleDisplayMode(.inline)
             } else {
@@ -161,7 +161,7 @@ struct StellarTokenDetailView: View {
     }
 
     private var page: some View {
-        List {
+        BrandList {
             priceSection
             if let warning {
                 warningSection(warning)
@@ -188,7 +188,7 @@ struct StellarTokenDetailView: View {
                     StellarTokenLogo.init(symbol: code, classic: classic, image: Self.image(row: row, found: found), size: 44)
                     if unlisted {
                         Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price")
-                            .font(.system(.title2, design: .rounded).weight(.semibold)).foregroundStyle(.secondary)
+                            .font(.system(.title2, design: .rounded).weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             USDText(price: row?.priceUsd, font: .system(.largeTitle, design: .rounded).weight(.semibold))
@@ -197,13 +197,13 @@ struct StellarTokenDetailView: View {
                     }
                 }
                 if let row, let source = Self.sourceLine(row, isTestnet: isTestnet) {
-                    Text(verbatim: source).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: source).font(.footnote).foregroundStyle(Color.brandInkSecondary)
                 }
                 if unlisted {
                     Paragraph(LocalizedStringResource("This token has no price or chart here.", table: "StellarToken", comment: "A Stellar token's page, under “No market”: an asset Alliodesk doesn't list (any Stellar asset or token can be added by its address) has no price and no chart"))
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Color.brandInkSecondary)
                 } else {
-                    Text("Past 24 hours").font(.footnote).foregroundStyle(.secondary)
+                    Text("Past 24 hours").font(.footnote).foregroundStyle(Color.brandInkSecondary)
                     PriceChart(points: history, isLoading: loadingHistory, tint: (row?.change24h ?? 0) < 0 ? Color.negative : Color.positive)
                         .frame(height: 180)
                 }
@@ -260,7 +260,7 @@ struct StellarTokenDetailView: View {
                 }
                 .font(.subheadline.weight(.semibold)).foregroundStyle(Color.attention)
                 Paragraph(LocalizedStringResource("Named like another token. Check its contract before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Not the real USDC”: a look-alike token named like a listed one"))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
             }
         case .unverified(let classic):
             Section {
@@ -268,7 +268,7 @@ struct StellarTokenDetailView: View {
                 Paragraph(classic
                     ? LocalizedStringResource("Anyone can copy a real asset's code. Check the issuer below before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a classic Stellar asset Alliodesk doesn't list: anyone can issue one with any code")
                     : LocalizedStringResource("Anyone can copy a real token's name. Check the contract below before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a token contract Alliodesk doesn't list: anyone can make one with any name"))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
             }
         case .testAsset:
             Section {
@@ -277,9 +277,9 @@ struct StellarTokenDetailView: View {
                 } icon: {
                     Image(systemName: "testtube.2")
                 }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
                 Paragraph(LocalizedStringResource("Blend's testnet pool uses this test USDC, not Circle's.", table: "StellarToken", comment: "A Stellar token's page, under “Blend test”, for Blend's test USDC: a test token the Blend lending protocol's testnet pool lends, which is not Circle's USDC. Blend, USDC and Circle are never translated"))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
             }
         }
     }
@@ -327,9 +327,9 @@ struct StellarTokenDetailView: View {
             if let creator = launch.creator.flatMap(StellarAccountID.init) { StellarProfileRow(title: "Creator", address: creator) }
             Button("Open the Launch Page", systemImage: "arrow.up.right.circle") { openLaunchPage() }
         } header: {
-            Text("Launched on Alliodesk", tableName: "StellarToken", comment: "[tight] A Stellar launch coin's page, the header of the section saying where the coin was made: the Alliodesk launchpad. Alliodesk is never translated")
+            Text("Launched on Alliodesk", tableName: "StellarToken", comment: "[tight] A Stellar launch coin's page, the header of the section saying where the coin was made: the Alliodesk launchpad. Alliodesk is never translated").brandSectionNote()
         } footer: {
-            Paragraph(LocalizedStringResource("Anyone can launch a coin on Alliodesk: it isn't an endorsement.", table: "StellarToken", comment: "Under the Alliodesk launches section of the Stellar token search, and under Launched on Alliodesk on a coin's page: being launched on Alliodesk is no endorsement. Alliodesk is never translated"))
+            Paragraph(LocalizedStringResource("Anyone can launch a coin on Alliodesk: it isn't an endorsement.", table: "StellarToken", comment: "Under the Alliodesk launches section of the Stellar token search, and under Launched on Alliodesk on a coin's page: being launched on Alliodesk is no endorsement. Alliodesk is never translated")).brandSectionNote()
         }
     }
 
@@ -360,7 +360,7 @@ struct StellarTokenDetailView: View {
             }
             LabeledContent("Value") {
                 if unlisted {
-                    Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price").foregroundStyle(.secondary)
+                    Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price").foregroundStyle(Color.brandInkSecondary)
                 } else {
                     USDText(value: row?.priceUsd.map { Amount.units(BigUInt(balance.units), decimals: balance.decimals) * $0 })
                 }
@@ -374,12 +374,15 @@ struct StellarTokenDetailView: View {
                 LabeledContent("Available") { Text(verbatim: StellarFormat.amount(split.available, code: "XLM")).monospacedDigit() }
             }
         } header: {
-            Text("Your Balance")
+            Text("Your Balance").brandSectionNote()
         } footer: {
-            if isXLM, let xlm, let split = Self.xlmSplit(xlm), split.locked > 0 {
-                let locked = StellarFormat.units(split.locked)
-                Paragraph(LocalizedStringResource("Stellar holds \(locked) XLM for your minimum balance and open offers, returned when you remove them.", table: "StellarToken", comment: "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated"))
+            Group {
+                if isXLM, let xlm, let split = Self.xlmSplit(xlm), split.locked > 0 {
+                    let locked = StellarFormat.units(split.locked)
+                    Paragraph(LocalizedStringResource("Stellar holds \(locked) XLM for your minimum balance and open offers, returned when you remove them.", table: "StellarToken", comment: "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated"))
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -415,7 +418,7 @@ struct StellarTokenDetailView: View {
     }
 
     private var aboutSection: some View {
-        Section("About") {
+        Section {
             if let name { LabeledContent("Name", value: name) }
             LabeledContent {
                 Text(verbatim: code).textSelection(.enabled)
@@ -429,7 +432,7 @@ struct StellarTokenDetailView: View {
                 StellarAddressRow(title: "Contract", address: contract)
             }
             if let decimals { LabeledContent("Decimals", value: String(decimals)) }
-        }
+        } header: { Text("About").brandSectionNote() }
     }
 
     // MARK: Actions
@@ -458,7 +461,10 @@ struct StellarTokenDetailView: View {
                 }
             }
         } footer: {
-            if onCurve, let notice = launchAction.notice { Paragraph(verbatim: notice) }
+            Group {
+                if onCurve, let notice = launchAction.notice { Paragraph(verbatim: notice) }
+            }
+            .brandSectionNote()
         }
     }
 

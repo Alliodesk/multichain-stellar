@@ -102,16 +102,16 @@ struct StellarTransactionProgress: View {
     /// How the rows look: the review list's system type and colours, or the brand's on the swap's screens.
     var look: Look = .list
 
-    /// The rows' type and colours. `.list`: the subheadline, the system's secondary grey for a step preparing or sent, and
-    /// View in the footnote type and the app's tint. `.brand`: the brand's callout, its secondary ink, and View in the
-    /// brand's footnote type and action colour.
+    /// The rows' type and colours. `.list`: the subheadline, the brand's secondary ink for a step preparing or sent, and
+    /// View in the footnote type and the app's tint. `.brand`: the brand's callout, the same secondary ink, and View in
+    /// the brand's footnote type and action colour.
     enum Look {
         case list
         case brand
 
         var font: Font { self == .brand ? .brandCallout : .subheadline }
         /// A step preparing or sent.
-        var secondary: AnyShapeStyle { self == .brand ? AnyShapeStyle(Color.brandInkSecondary) : AnyShapeStyle(HierarchicalShapeStyle.secondary) }
+        var secondary: AnyShapeStyle { AnyShapeStyle(Color.brandInkSecondary) }
         var linkFont: Font { self == .brand ? .brandFootnote : .footnote }
         /// View's colour; nil keeps the app's tint.
         var linkTint: Color? { self == .brand ? .brandAction : nil }

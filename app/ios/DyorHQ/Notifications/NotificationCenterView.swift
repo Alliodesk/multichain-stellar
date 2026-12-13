@@ -1,4 +1,5 @@
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// The in-app notification center: everything the app has told the user, newest first, grouped by day, with unread
@@ -45,7 +46,7 @@ struct NotificationCenterView: View {
                 if hub.items.isEmpty {
                     ContentUnavailableView("No Notifications", systemImage: "bell", description: Text(settings.notificationsEnabled ? "Trades, claims, fees, fills and price alerts show up here." : "Notifications are off. Turn them on in Profile → Notifications to be alerted; events are still recorded here."))
                 } else {
-                    List {
+                    BrandList {
                         if presentKinds.count > 1 {
                             Section {
                                 chips.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -63,7 +64,7 @@ struct NotificationCenterView: View {
                     .listStyle(.insetGrouped)
                 }
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color.brandCanvas)
             .navigationTitle(tr("Notifications"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -112,9 +113,9 @@ struct NotificationCenterView: View {
         Button { Haptics.selection(); action() } label: {
             title
                 .font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.onBrand : Color.primary)
+                .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
+                .background(selected ? Color.brand : Color.brandCard, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -145,9 +146,9 @@ private struct NotificationRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(item.title).font(.subheadline.weight(item.read ? .medium : .semibold)).lineLimit(2)
                     Spacer(minLength: 8)
-                    Text(item.time, style: .time).font(.caption2).foregroundStyle(.tertiary)
+                    Text(item.time, style: .time).font(.caption2).foregroundStyle(Color.brandInkSecondary)
                 }
-                Text(item.body).font(.footnote).foregroundStyle(item.read ? .tertiary : .secondary).lineLimit(3)
+                Text(item.body).font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(3)
             }
             if !item.read {
                 Circle().fill(Color.brand).frame(width: 8, height: 8).padding(.top, 6)
@@ -163,7 +164,7 @@ private struct NotificationRow: View {
         case .perp: return .allocationPerps
         case .moments: return .allocationMoments
         case .priceAlert: return .attention
-        case .system: return .secondary
+        case .system: return .brandInkSecondary
         }
     }
 }

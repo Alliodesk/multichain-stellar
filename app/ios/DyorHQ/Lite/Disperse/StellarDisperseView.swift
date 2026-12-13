@@ -116,7 +116,7 @@ struct StellarDisperseView: View {
     private var editor: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.group) {
-                if StellarChain.isTestnet { StellarNetworkLine().font(.footnote).foregroundStyle(.secondary) }
+                if StellarChain.isTestnet { StellarNetworkLine().font(.footnote).foregroundStyle(Color.brandInkSecondary) }
                 tokenCard
                 recipientsCard
                 actions
@@ -127,7 +127,7 @@ struct StellarDisperseView: View {
             .padding(.bottom, Space.wide)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color(.systemGroupedBackground))
+        .background(Color.brandCanvas)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -204,7 +204,7 @@ struct StellarDisperseView: View {
             if let choice, let available {
                 Text("Available: \(StellarFormat.units(available, decimals: choice.decimals)) \(choice.code)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
                     .monospacedDigit()
             }
         }
@@ -231,7 +231,7 @@ struct StellarDisperseView: View {
                 readingRow
             } else {
                 Paragraph(LocalizedStringResource("This account holds nothing on Stellar yet, so there's nothing to send.", table: "StellarWallet", comment: "Send on Stellar, where the asset to send is chosen: the account holds no asset. Stellar is never translated"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
         } else {
             NavigationLink {
@@ -239,11 +239,11 @@ struct StellarDisperseView: View {
             } label: {
                 HStack(spacing: Space.tight) {
                     if let choice { StellarSendAssetRow(asset: choice) } else { Text("Choose a token").frame(maxWidth: .infinity, alignment: .leading) }
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary).accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.brandInk)
             if let dropped = model.droppedChoice, choice == nil {
                 Paragraph(LocalizedStringResource("Your account no longer holds the \(dropped) you picked. Choose another.", table: "StellarWallet", comment: "Send on Stellar: the asset the user had picked is no longer in the account (it was sent, or swapped). %@ is its code (USDC), never translated"))
                     .font(.footnote)
@@ -255,7 +255,7 @@ struct StellarDisperseView: View {
     private var readingRow: some View {
         HStack(spacing: Space.tight) {
             ProgressView().controlSize(.small)
-            Text("Reading your wallet…").foregroundStyle(.secondary)
+            Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
         }
         .frame(minHeight: 44)
     }
@@ -274,7 +274,7 @@ struct StellarDisperseView: View {
                 Text(verbatim: "\(model.list.count)/\(model.list.limit)")
                     .font(.footnote)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
                     .accessibilityLabel(Text("\(model.list.count) of \(model.list.limit) recipients", tableName: "StellarDisperse", comment: "VoiceOver, the Disperse screen on Stellar: how many recipients the list holds, of the most a dispersal takes (12 of 500)"))
             }
             .padding(.horizontal, Space.base)
@@ -283,7 +283,7 @@ struct StellarDisperseView: View {
             if model.list.isEmpty {
                 Text("No one yet. Add an address below, or paste a list.", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar: the list of recipients is empty")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
                     .padding(.horizontal, Space.base)
                     .padding(.bottom, Space.close)
             }
@@ -297,7 +297,7 @@ struct StellarDisperseView: View {
                                        rewrites: model.rewrites,
                                        onAmount: { model.setAmount(recipient.id, text: $0) },
                                        onRemove: { remove(recipient.id) })
-                        .background(Color(.secondarySystemGroupedBackground))
+                        .background(Color.brandCard)
                         .swipeToRemove(named: Text("Remove", tableName: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar: what swiping a recipient's row away does, also VoiceOver's name for it")) {
                             remove(recipient.id)
                         } revealed: {
@@ -323,7 +323,7 @@ struct StellarDisperseView: View {
                 Image(systemName: "trash.fill")
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.onStatus)
             .padding(.trailing, Space.base)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -370,7 +370,7 @@ struct StellarDisperseView: View {
                     .monospacedDigit()
                     .onChange(of: draftAmount) { _, _ in draftProblem = nil }
                     .frame(minHeight: 44)
-                if let code = choice?.code { Text(verbatim: code).font(.subheadline).foregroundStyle(.secondary) }
+                if let code = choice?.code { Text(verbatim: code).font(.subheadline).foregroundStyle(Color.brandInkSecondary) }
                 Button {
                     addDraft()
                 } label: {
@@ -471,7 +471,7 @@ struct StellarDisperseView: View {
                 if blocking.count > Self.issuesShown {
                     Text("And \(blocking.count - Self.issuesShown) more.", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar, at the end of the issues listed: how many more there are than the card shows")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                 }
             }
             .padding(Space.base)
@@ -500,7 +500,7 @@ struct StellarDisperseView: View {
                 }
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
             .padding(.horizontal, Space.hair)
         }
     }
@@ -520,7 +520,7 @@ struct StellarDisperseView: View {
                 HStack {
                     Text(verbatim: totalText).fontWeight(.semibold)
                     Spacer()
-                    Text(verbatim: StellarDisperseText.recipients(model.list.count)).foregroundStyle(.secondary)
+                    Text(verbatim: StellarDisperseText.recipients(model.list.count)).foregroundStyle(Color.brandInkSecondary)
                 }
                 .font(.footnote)
                 .monospacedDigit()
@@ -529,7 +529,7 @@ struct StellarDisperseView: View {
                 if !canSign {
                     Paragraph(SessionError.readOnly.localizedDescription)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                         .multilineTextAlignment(.center)
                 } else {
                     PrimaryButton(title: "Review", isDisabled: !canReview) {
@@ -546,7 +546,7 @@ struct StellarDisperseView: View {
                             }
                         }
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.brandInkSecondary)
                         .multilineTextAlignment(.center)
                     }
                 }
@@ -555,7 +555,7 @@ struct StellarDisperseView: View {
         .padding(.horizontal, Space.gutter)
         .padding(.vertical, Space.close)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background(Color.brandCanvas)
         .animation(Motion.spring(reduceMotion: reduceMotion), value: model.removed?.recipient.id)
     }
 
@@ -580,20 +580,20 @@ struct StellarDisperseView: View {
             VStack(spacing: Space.hair) {
                 DetailRow(total, Text(verbatim: totalText))
                 DetailRow(recipients, Text(verbatim: "\(model.list.count)"))
-                DetailRow(balance, Text(verbatim: after.text), tint: after.short ? .attention : .primary)
+                DetailRow(balance, Text(verbatim: after.text), tint: after.short ? .attention : Color.brandInk)
             }
         } else {
             HStack(alignment: .top, spacing: Space.close) {
                 stat(total, totalText, alignment: .leading)
                 stat(recipients, "\(model.list.count)", alignment: .center)
-                stat(balance, after.text, alignment: .trailing, tint: after.short ? Color.attention : .primary)
+                stat(balance, after.text, alignment: .trailing, tint: after.short ? Color.attention : Color.brandInk)
             }
         }
     }
 
-    private func stat(_ label: Text, _ value: String, alignment: HorizontalAlignment, tint: Color = .primary) -> some View {
+    private func stat(_ label: Text, _ value: String, alignment: HorizontalAlignment, tint: Color = Color.brandInk) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            label.font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            label.font(.caption).foregroundStyle(Color.brandInkSecondary).lineLimit(1).minimumScaleFactor(0.8)
             Text(verbatim: value)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
@@ -625,7 +625,7 @@ struct StellarDisperseView: View {
         }
         .padding(.horizontal, Space.base)
         .frame(minHeight: 44)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.brandControl, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .swipeDownToDismiss(named: Text("Dismiss", tableName: "StellarDisperse", comment: "[tight] VoiceOver, the Disperse screen on Stellar: the action that puts away the banner shown after a recipient was removed")) {
             model.forgetRemoved()
         }
@@ -759,7 +759,7 @@ struct StellarDisperseView: View {
             if batches.count > 1 {
                 Text("Sent as \(batches.count) transactions in order. If one fails, the rest aren't sent.", tableName: "StellarDisperse", comment: "The review of a dispersal on Stellar that is too long for one transaction. The value is the number of transactions (2 or more)")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.brandInkSecondary)
             }
         }
     }
@@ -820,7 +820,7 @@ struct StellarDisperseRow: View {
             tags
             Text(verbatim: recipient.address.stellarGrouped)
                 .font(.caption.monospaced())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.brandInkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
         }
@@ -845,7 +845,7 @@ struct StellarDisperseRow: View {
             Text(verbatim: "\(number)")
                 .font(.footnote)
                 .monospacedDigit()
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.brandInkSecondary)
             // Its place is kept in every row, so the amount fields line up down the list.
             Image(systemName: "exclamationmark.circle.fill").font(.footnote).foregroundStyle(Color.attention).opacity(flagged ? 1 : 0)
             Text(verbatim: recipient.address.stellarShort)
@@ -875,8 +875,8 @@ struct StellarDisperseRow: View {
         text.font(.caption2.weight(.semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Color(.tertiarySystemFill), in: Capsule())
-            .foregroundStyle(.secondary)
+            .background(Color.brandControl, in: Capsule())
+            .foregroundStyle(Color.brandInkSecondary)
             .lineLimit(1)
     }
 
@@ -889,16 +889,16 @@ struct StellarDisperseRow: View {
             .multilineTextAlignment(.trailing)
             .font(.body.weight(.medium))
             .monospacedDigit()
-            .foregroundStyle(unreadable ? Color.attention : .primary)
+            .foregroundStyle(unreadable ? Color.attention : Color.brandInk)
             .focused($focused)
             .frame(minWidth: 48, maxWidth: typeSize.isAccessibilitySize ? .infinity : 110)
             if let code {
-                Text(verbatim: code).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: code).font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
             }
         }
         .padding(.horizontal, Space.close)
         .frame(minHeight: 44)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.brandControl, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             if focused { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.brand, lineWidth: 1.5) }
         }
@@ -911,7 +911,7 @@ struct StellarDisperseRow: View {
             Image(systemName: "xmark.circle.fill")
                 .font(.title3)
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.brandInkSecondary)
                 .frame(width: 36, height: 44)
         }
         .buttonStyle(.plain)
@@ -932,8 +932,8 @@ struct StellarDisperseChip: View {
         }
         .padding(.horizontal, Space.close)
         .frame(minHeight: 44)
-        .background(Color(.secondarySystemGroupedBackground), in: Capsule())
-        .foregroundStyle(.primary)
+        .background(Color.brandCard, in: Capsule())
+        .foregroundStyle(Color.brandInk)
         .opacity(isEnabled ? 1 : 0.4)
         .contentShape(Capsule())
     }
@@ -997,7 +997,7 @@ struct StellarDisperseRecipientsPage: View {
     let batches: [[DisperseList.Recipient]]
 
     var body: some View {
-        List {
+        BrandList {
             ForEach(Array(batches.enumerated()), id: \.offset) { index, batch in
                 Section {
                     ForEach(batch) { recipient in
@@ -1016,9 +1016,12 @@ struct StellarDisperseRecipientsPage: View {
                         .padding(.vertical, 2)
                     }
                 } header: {
-                    if batches.count > 1 {
-                        Text("Transaction \(index + 1) of \(batches.count)", tableName: "StellarDisperse", comment: "Disperse on Stellar: the heading of the recipients one transaction of a long dispersal pays. The values are its number and how many there are")
+                    Group {
+                        if batches.count > 1 {
+                            Text("Transaction \(index + 1) of \(batches.count)", tableName: "StellarDisperse", comment: "Disperse on Stellar: the heading of the recipients one transaction of a long dispersal pays. The values are its number and how many there are")
+                        }
                     }
+                    .brandSectionNote()
                 }
             }
         }

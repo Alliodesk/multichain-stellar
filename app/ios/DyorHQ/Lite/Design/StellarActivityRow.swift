@@ -31,7 +31,7 @@ struct StellarActivityRow: View {
         Group {
             if let page {
                 Link(destination: page) { content }
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.brandInk)
                     .contextMenu {
                         Button { openURL(page) } label: {
                             Label {
@@ -74,20 +74,20 @@ struct StellarActivityRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Self.title(presentation.title).font(.subheadline.weight(.medium))
                 if let status = Self.statusText(item.status) {
-                    status.font(.caption).foregroundStyle(.secondary)
+                    status.font(.caption).foregroundStyle(Color.brandInkSecondary)
                 } else if let subtitle = presentation.subtitle {
                     subtitleLine(subtitle)
                 }
                 if let fee = Self.fee(presentation) {
-                    fee.font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
+                    fee.font(.caption2).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 if let at = StellarFormat.date(item.at) {
-                    Text("\(RelativeTime.short(Int(at.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(.tertiary)
+                    Text("\(RelativeTime.short(Int(at.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(Color.brandInkSecondary)
                 }
-                if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary) }
+                if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.brandInkSecondary) }
             }
         }
         .contentShape(Rectangle())
@@ -102,7 +102,7 @@ struct StellarActivityRow: View {
                 StellarAvatar(uri: identity.avatar, size: 12)
             }
             Self.subtitle(subtitle, name: { identity?.name ?? StellarIdentity.short($0) })
-                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
         }
     }
 

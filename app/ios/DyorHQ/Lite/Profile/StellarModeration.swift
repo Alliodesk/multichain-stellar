@@ -105,8 +105,10 @@ private struct StellarModerationHost: ViewModifier {
                     Paragraph(verbatim: notice)
                         .font(.footnote.weight(.medium))
                         .multilineTextAlignment(.center)
+                        .foregroundStyle(Color.brandInk)
                         .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(.regularMaterial, in: Capsule())
+                        .background(Color.brandCard, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.brandHairline, lineWidth: 0.5))
                         .padding(.horizontal, Space.group)
                         .padding(.bottom, Space.group)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -209,7 +211,7 @@ struct StellarProfileRow: View {
                     .accessibilityLabel(Text("Report or block this account", tableName: "StellarProfile", comment: "VoiceOver: the ••• button beside another account's name (a coin's creator), which offers Report and Block"))
                 }
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.brandInkSecondary)
         } label: {
             title
         }
@@ -265,7 +267,7 @@ struct StellarReportSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            BrandList {
                 Section {
                     HStack(spacing: 10) {
                         let identity = StellarIdentity(address: address, profiles: session?.profiles)
@@ -277,7 +279,7 @@ struct StellarReportSheet: View {
                     ForEach(StellarReportReason.allCases, id: \.self) { option in
                         Button { Haptics.selection(); reason = option } label: {
                             HStack {
-                                Text(Self.title(option)).foregroundStyle(.primary)
+                                Text(Self.title(option)).foregroundStyle(Color.brandInk)
                                 Spacer()
                                 if reason == option { Image(systemName: "checkmark").foregroundStyle(Color.brand).fontWeight(.semibold) }
                             }
@@ -285,7 +287,7 @@ struct StellarReportSheet: View {
                         .accessibilityAddTraits(reason == option ? .isSelected : [])
                     }
                 } header: {
-                    Text("Why are you reporting this profile?", tableName: "StellarProfile", comment: "Report Profile: the header over the four reasons to choose from")
+                    Text("Why are you reporting this profile?", tableName: "StellarProfile", comment: "Report Profile: the header over the four reasons to choose from").brandSectionNote()
                 }
                 Section {
                     TextField(text: $note, prompt: Text("Add a note (optional)", tableName: "StellarProfile", comment: "Report Profile: the placeholder of the field where the user may say more about the report, up to 200 characters"), axis: .vertical) {
@@ -293,12 +295,15 @@ struct StellarReportSheet: View {
                     }
                     .lineLimit(2...5)
                 } footer: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: "\(length)/\(ProfileStore.reportNoteMax)")
-                            .monospacedDigit()
-                            .foregroundStyle(length > ProfileStore.reportNoteMax ? Color.attention : Color.secondary)
-                        if let error { InlineError(message: error) }
+                    Group {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: "\(length)/\(ProfileStore.reportNoteMax)")
+                                .monospacedDigit()
+                                .foregroundStyle(length > ProfileStore.reportNoteMax ? Color.attention : Color.brandInkSecondary)
+                            if let error { InlineError(message: error) }
+                        }
                     }
+                    .brandSectionNote()
                 }
             }
             .listStyle(.insetGrouped)
@@ -321,6 +326,7 @@ struct StellarReportSheet: View {
             .interactiveDismissDisabled(sending)
         }
         .presentationDetents([.large])
+        .presentationBackground(Color.brandCanvas)
     }
 
     private func send() async {

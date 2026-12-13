@@ -376,9 +376,9 @@ struct StellarSearchSheet: View {
         let launches = StellarSearchList.launches(current, query: query, shown: listed, phases: phases)
         let noMatch = main.isEmpty && custom.isEmpty && unverified.isEmpty && launches.isEmpty
         NavigationStack {
-            List {
+            BrandList {
                 if !custom.isEmpty {
-                    Section("By address") { ForEach(custom) { row($0) } }
+                    Section { ForEach(custom) { row($0) } } header: { Text("By address").brandSectionNote() }
                 }
                 Section {
                     ForEach(main) { row($0) }
@@ -405,18 +405,18 @@ struct StellarSearchSheet: View {
                     Section {
                         ForEach(launches) { row($0) }
                     } header: {
-                        Text("Alliodesk launches", tableName: "StellarToken", comment: "The Stellar token search, a section header: coins launched on the Alliodesk launchpad that match the search. Alliodesk is never translated")
+                        Text("Alliodesk launches", tableName: "StellarToken", comment: "The Stellar token search, a section header: coins launched on the Alliodesk launchpad that match the search. Alliodesk is never translated").brandSectionNote()
                     } footer: {
-                        madeOnDyorHQ
+                        madeOnDyorHQ.brandSectionNote()
                     }
                 }
                 if !unverified.isEmpty {
                     Section {
                         ForEach(unverified) { row($0) }
                     } header: {
-                        Text("Unverified: in your wallet", tableName: "StellarToken", comment: "The Stellar token search, a section header: assets the account holds that Alliodesk doesn't list, shown only when the search matches them")
+                        Text("Unverified: in your wallet", tableName: "StellarToken", comment: "The Stellar token search, a section header: assets the account holds that Alliodesk doesn't list, shown only when the search matches them").brandSectionNote()
                     } footer: {
-                        Paragraph(Self.unverifiedFooter(StellarSearchList.check(unverified)))
+                        Paragraph(Self.unverifiedFooter(StellarSearchList.check(unverified))).brandSectionNote()
                     }
                 }
             }
@@ -498,11 +498,11 @@ struct StellarSearchSheet: View {
             } label: {
                 label(entry)
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.brandInk)
         } else {
             // Named so a coin on its curve is no dead end, never picked for Swap.
             label(entry)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.brandInkSecondary)
                 .accessibilityElement(children: .combine)
         }
     }
@@ -520,13 +520,13 @@ struct StellarSearchSheet: View {
                 (offers(entry)
                     ? Text(verbatim: entry.detail)
                     : Text("Trades on its Launch page", tableName: "StellarToken", comment: "The Stellar token search in Swap, under a coin still on its bonding curve: it can't be swapped, it is bought and sold on its Launch page"))
-                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
             }
             Spacer()
             if entry.units > 0 {
-                Text(verbatim: StellarFormat.units(entry.units, decimals: entry.decimals, compact: true)).monospacedDigit().foregroundStyle(.secondary)
+                Text(verbatim: StellarFormat.units(entry.units, decimals: entry.decimals, compact: true)).monospacedDigit().foregroundStyle(Color.brandInkSecondary)
             }
-            if entry.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+            if entry.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
         }
         .contentShape(Rectangle())
     }

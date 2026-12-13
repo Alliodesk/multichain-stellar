@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The launchpad: a discovery board of coins — graduated pools, coins still climbing their bonding curve, and coins in
 /// refund mode or migrating — as an image-forward two-column grid, plus the flow to launch a new one. Modeled on the
-/// Ponsfamily launchpad, rebuilt in DyorHQ's serif / monochrome system with the Monad-purple accent. The board lists the
+/// Ponsfamily launchpad, rebuilt in DyorHQ's serif / monochrome system with the brand's action blue. The board lists the
 /// live launchpad's coins and a retired one's only once graduated (`Launch.listsOnBoard`); a retired launchpad's
 /// sell-only coins show only to their holders, under "Your Sell-Only Coins".
 struct LaunchpadView: View {

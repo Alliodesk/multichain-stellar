@@ -26,13 +26,13 @@ struct StellarBlockedAccountsView: View {
 
     var body: some View {
         let blocked = Self.rows(profiles?.blocked ?? [])
-        List {
+        BrandList {
             if !available {
                 Section {
                     Label {
                         Paragraph(Self.unavailableNote)
                     } icon: {
-                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                        Image(systemName: "info.circle").foregroundStyle(Color.brandInkSecondary)
                     }
                     .font(.subheadline)
                 }
@@ -52,10 +52,13 @@ struct StellarBlockedAccountsView: View {
                 Section {
                     ForEach(blocked, id: \.self) { address in row(address) }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        outcome
-                        Paragraph(Self.footer)
+                    Group {
+                        VStack(alignment: .leading, spacing: 6) {
+                            outcome
+                            Paragraph(Self.footer)
+                        }
                     }
+                    .brandSectionNote()
                 }
             }
         }

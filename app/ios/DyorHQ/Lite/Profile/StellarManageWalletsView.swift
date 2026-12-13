@@ -17,7 +17,7 @@ struct StellarManageWalletsView: View {
     @Environment(\.stellarSession) private var stellar
 
     var body: some View {
-        List {
+        BrandList {
             if let account = session.account {
                 let wallet = StellarAccountID.wallet(of: account.address, session: stellar)
                 Section {
@@ -31,9 +31,12 @@ struct StellarManageWalletsView: View {
                     }
                     if let label = account.label { LabeledContent("Account", value: label) }
                 } header: {
-                    Text("This Wallet")
+                    Text("This Wallet").brandSectionNote()
                 } footer: {
-                    if let note = Self.walletNote(account.method) { Paragraph(verbatim: note) }
+                    Group {
+                        if let note = Self.walletNote(account.method) { Paragraph(verbatim: note) }
+                    }
+                    .brandSectionNote()
                 }
 
                 if let wallet {
@@ -57,11 +60,14 @@ struct StellarManageWalletsView: View {
                             Label(account.method == .meraPasskey ? "Export Recovery Phrase" : "Export Wallet", systemImage: "key.horizontal")
                         }
                     } footer: {
-                        if let note = Self.exportNote(account.method) { Paragraph(verbatim: note) }
+                        Group {
+                            if let note = Self.exportNote(account.method) { Paragraph(verbatim: note) }
+                        }
+                        .brandSectionNote()
                     }
                 }
             }
-            Section("Network") {
+            Section {
                 let network = Network.pinned
                 LabeledContent("Chain", value: StellarChain.chainLabel)
                 LabeledContent {
@@ -75,7 +81,7 @@ struct StellarManageWalletsView: View {
                 } label: {
                     Text(verbatim: "Horizon")
                 }
-            }
+            } header: { Text("Network").brandSectionNote() }
         }
         .navigationTitle(tr("Manage Wallets"))
         .navigationBarTitleDisplayMode(.inline)
@@ -169,17 +175,17 @@ struct StellarWalletExportView: View {
         if session.account?.method == .meraPasskey {
             RecoveryPhraseView(stellarWallet: wallet)
         } else {
-            List {
+            BrandList {
                 if let stellar, stellar.canExportSecret {
                     StellarSecretKeySection(session: stellar)
                 } else {
                     Section {
                         Label("Export in Secure View", systemImage: "lock.rectangle.on.rectangle")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.brandInkSecondary)
                     } header: {
-                        Text("Private Key")
+                        Text("Private Key").brandSectionNote()
                     } footer: {
-                        Paragraph("Key export for this wallet type isn't set up in this build yet.")
+                        Paragraph("Key export for this wallet type isn't set up in this build yet.").brandSectionNote()
                     }
                     StellarKeyWarningSection(wallet: wallet)
                 }
@@ -238,13 +244,16 @@ struct StellarSecretKeySection: View {
                     .disabled(revealing)
                 }
             } header: {
-                Text("Private Key")
+                Text("Private Key").brandSectionNote()
             } footer: {
-                if let failure {
-                    InlineError(message: failure)
-                } else {
-                    Paragraph(LocalizedStringResource("Import it into any Stellar wallet (Freighter, LOBSTR, xBull) to reach the same account.", table: "StellarProfile", comment: "Under Show Stellar secret key, on the Stellar account page and in Manage Wallets › Export Wallet on Stellar: the key opens the same account in another Stellar wallet app. Stellar, Freighter, LOBSTR and xBull are never translated"))
+                Group {
+                    if let failure {
+                        InlineError(message: failure)
+                    } else {
+                        Paragraph(LocalizedStringResource("Import it into any Stellar wallet (Freighter, LOBSTR, xBull) to reach the same account.", table: "StellarProfile", comment: "Under Show Stellar secret key, on the Stellar account page and in Manage Wallets › Export Wallet on Stellar: the key opens the same account in another Stellar wallet app. Stellar, Freighter, LOBSTR and xBull are never translated"))
+                    }
                 }
+                .brandSectionNote()
             }
             StellarKeyWarningSection(wallet: session.address.flatMap(StellarAccountID.init))
         }
@@ -319,13 +328,16 @@ struct StellarKeyWarningSection: View {
             } icon: {
                 Image(systemName: "hand.raised.fill")
             }
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(Color.brandInkSecondary)
         } footer: {
-            if let short = wallet?.short {
-                Paragraph("This is the key for \(short). Treat it like the keys to a safe.")
-            } else {
-                Paragraph("This is the key for your wallet. Treat it like the keys to a safe.")
+            Group {
+                if let short = wallet?.short {
+                    Paragraph("This is the key for \(short). Treat it like the keys to a safe.")
+                } else {
+                    Paragraph("This is the key for your wallet. Treat it like the keys to a safe.")
+                }
             }
+            .brandSectionNote()
         }
     }
 
@@ -365,13 +377,16 @@ struct StellarRecoveryPhraseWarning: View {
             } icon: {
                 Image(systemName: "hand.raised.fill")
             }
-            .font(.footnote).foregroundStyle(.secondary)
+            .font(.footnote).foregroundStyle(Color.brandInkSecondary)
         } footer: {
-            if let wallet {
-                Paragraph(LocalizedStringResource("This is the phrase for \(wallet.short). Alliodesk never stores it.", table: "StellarProfile", comment: "The recovery phrase screen on Stellar, under its warning, when it is opened for the account's Stellar wallet. %@ is that wallet's short address (GABC…WXYZ). Alliodesk is never translated"))
-            } else {
-                Paragraph(LocalizedStringResource("This is the phrase for your wallet. Alliodesk never stores it.", table: "StellarProfile", comment: "The recovery phrase screen on Stellar, under its warning, when no Stellar address is known for the account yet. Alliodesk is never translated"))
+            Group {
+                if let wallet {
+                    Paragraph(LocalizedStringResource("This is the phrase for \(wallet.short). Alliodesk never stores it.", table: "StellarProfile", comment: "The recovery phrase screen on Stellar, under its warning, when it is opened for the account's Stellar wallet. %@ is that wallet's short address (GABC…WXYZ). Alliodesk is never translated"))
+                } else {
+                    Paragraph(LocalizedStringResource("This is the phrase for your wallet. Alliodesk never stores it.", table: "StellarProfile", comment: "The recovery phrase screen on Stellar, under its warning, when no Stellar address is known for the account yet. Alliodesk is never translated"))
+                }
             }
+            .brandSectionNote()
         }
     }
 

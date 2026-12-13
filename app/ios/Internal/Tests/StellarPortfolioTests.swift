@@ -378,7 +378,7 @@ final class StellarPortfolioTests: XCTestCase {
         }
         let view = try source("StellarPortfolioView.swift")
         XCTAssertTrue(view.contains("// Stellar copy of ios/DyorHQ/Portfolio/PortfolioView.swift PortfolioView ("))
-        XCTAssertTrue(view.contains(".background(Color(.systemGroupedBackground))"), "Monad's palette, light and dark")
+        XCTAssertTrue(view.contains(".background(Color.brandCanvas)"), "the brand's ground, light and dark")
         XCTAssertTrue(view.contains(".cardBackground()"))
         XCTAssertTrue(view.contains("try? await Task.sleep(for: .milliseconds(300))\n            router.open(section.menuItem)"),
                       "a header closes Portfolio, then opens its section")

@@ -245,18 +245,38 @@ extension Color {
     }
 
     /// The hairline around every coin logo: it edges a white logo (WBTC, cbBTC, WETH) on a light card and a near-black
-    /// one (HYPE, USDe, LBTC) on a dark card, and is stronger under Increase Contrast. It resolves through the traits,
-    /// so it follows the in-app appearance too.
+    /// one (HYPE, USDe, LBTC) on a dark card, and is stronger under Increase Contrast. Drawn in the brand's inks (Midnight
+    /// on light, Sky on dark) so it sits in the palette. It resolves through the traits, so it follows the in-app
+    /// appearance too.
     static let logoRing = Color(uiColor: UIColor { traits in
         let strong = traits.accessibilityContrast == .high
-        return traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: strong ? 0.28 : 0.12)
-                                                  : UIColor(white: 0, alpha: strong ? 0.22 : 0.08)
+        return traits.userInterfaceStyle == .dark ? UIColor(rgb: 0xBFDFFF, alpha: strong ? 0.34 : 0.16)
+                                                  : UIColor(rgb: 0x0C1C35, alpha: strong ? 0.24 : 0.10)
     })
 
-    // Allocation ring hues — three restrained, distinguishable tones that hold up on paper and ink grounds.
-    // They are identity, not status: never reused for up/down, which stay Positive/Negative.
-    static let allocationSpot = Color(light: Color(red: 0.12, green: 0.51, blue: 0.60), dark: Color(red: 0.42, green: 0.79, blue: 0.86))
-    static let allocationPerps = Color(light: Color(red: 0.36, green: 0.33, blue: 0.66), dark: Color(red: 0.62, green: 0.58, blue: 0.95))
-    static let allocationLaunchpad = Color(light: Color(red: 0.72, green: 0.48, blue: 0.14), dark: Color(red: 0.93, green: 0.71, blue: 0.36))
-    static let allocationMoments = Color(light: Color(red: 0.70, green: 0.30, blue: 0.42), dark: Color(red: 0.94, green: 0.56, blue: 0.68))
+    // Allocation hues: one ramp of the brand's blues (Signal Blue, Midnight and a lifted blue on light; Sky, a mid blue
+    // and Surface on dark), each distinct from its neighbour and from the card. They are identity, not status: never
+    // reused for up/down, which stay Positive/Negative, and every segment is named beside its figure.
+    static let allocationSpot = Color(light: Color(rgb: 0x214DD8), dark: Color(rgb: 0xBFDFFF))
+    static let allocationPerps = Color(light: Color(rgb: 0x0C1C35), dark: Color(rgb: 0x6F95EC))
+    static let allocationLaunchpad = Color(light: Color(rgb: 0x5A82EA), dark: Color(rgb: 0xE7F2FF))
+    static let allocationMoments = Color(light: Color(rgb: 0x3A63D9), dark: Color(rgb: 0x93B8F4))
+    /// Glyphs on a filled allocation hue: white on the deep light steps, Midnight on the pale ones (4.5:1 or better).
+    static let onAllocationSpot = Color(light: .white, dark: Color(rgb: 0x0C1C35))
+    static let onAllocationPerps = Color(light: .white, dark: Color(rgb: 0x0C1C35))
+    static let onAllocationLaunchpad = Color(rgb: 0x0C1C35)
+
+    /// A fixed sRGB colour from 0xRRGGBB.
+    init(rgb: UInt32) {
+        self.init(.sRGB, red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255,
+                  blue: Double(rgb & 0xFF) / 255)
+    }
+}
+
+private extension UIColor {
+    /// A fixed sRGB colour from 0xRRGGBB.
+    convenience init(rgb: UInt32, alpha: CGFloat) {
+        self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                  blue: CGFloat(rgb & 0xFF) / 255, alpha: alpha)
+    }
 }
