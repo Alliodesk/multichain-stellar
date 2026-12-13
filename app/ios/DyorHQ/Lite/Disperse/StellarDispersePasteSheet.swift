@@ -44,10 +44,10 @@ struct StellarDispersePasteSheet: View {
                 VStack(alignment: .leading, spacing: Space.group) {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         Text("One line per recipient", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: the heading over the box where a list of recipients is pasted")
-                            .font(.headline)
+                            .font(.brand(.headline))
                             .accessibilityAddTraits(.isHeader)
                         Text("An address, then an optional amount, separated by a comma, tab or space.", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: how each pasted line is written")
-                            .font(.subheadline)
+                            .font(.brand(.subheadline))
                             .foregroundStyle(Color.brandInkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -172,7 +172,7 @@ struct StellarDisperseImportReview: View {
                 let shown = reviewed.lines(filter)
                 if shown.isEmpty {
                     Text("No lines of this kind.", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: the filter chosen (Valid, Duplicates, Invalid) matches no line")
-                        .font(.subheadline)
+                        .font(.brand(.subheadline))
                         .foregroundStyle(Color.brandInkSecondary)
                         .padding(.vertical, Space.group)
                         .frame(maxWidth: .infinity)
@@ -215,9 +215,9 @@ struct StellarDisperseImportReview: View {
             filter = kind
         } label: {
             HStack(spacing: 6) {
-                name(kind).font(.subheadline.weight(.medium))
+                name(kind).font(.brand(.subheadline, weight: .medium))
                 Text(verbatim: "\(reviewed.count(kind))")
-                    .font(.footnote.weight(.semibold))
+                    .font(.brand(.footnote, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(selected ? AnyShapeStyle(Color.onBrand.opacity(0.85)) : AnyShapeStyle(Color.brandInkSecondary))
             }
@@ -238,12 +238,12 @@ struct StellarDisperseImportReview: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.tight) {
                 dot(line)
                 Text("Line \(line.number)", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar: a line, by its number in the pasted text")
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(Color.brandInkSecondary)
                     .monospacedDigit()
                 Spacer(minLength: Space.tight)
                 if let amount = amount(line) {
-                    Text(verbatim: amount).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text(verbatim: amount).font(.brand(.subheadline, weight: .semibold)).monospacedDigit()
                 }
             }
             switch line.status {
@@ -252,7 +252,7 @@ struct StellarDisperseImportReview: View {
                 if amount == nil { quiet(Text("No amount yet", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: a line holds an address alone, and its amount is entered afterwards")) }
             case .duplicate(let address, _, let first):
                 addressText(address)
-                duplicateNote(first).font(.footnote).foregroundStyle(Color.attention)
+                duplicateNote(first).font(.brand(.footnote)).foregroundStyle(Color.attention)
                 choices(line)
             case .invalid(let problem):
                 Text(verbatim: line.text)
@@ -260,7 +260,7 @@ struct StellarDisperseImportReview: View {
                     .foregroundStyle(Color.brandInkSecondary)
                     .lineLimit(3)
                     .textSelection(.enabled)
-                Text(verbatim: StellarDisperseText.describe(problem)).font(.footnote).foregroundStyle(Color.negative)
+                Text(verbatim: StellarDisperseText.describe(problem)).font(.brand(.footnote)).foregroundStyle(Color.negative)
             }
         }
         .padding(.horizontal, Space.base)
@@ -296,7 +296,7 @@ struct StellarDisperseImportReview: View {
     }
 
     private func quiet(_ text: Text) -> some View {
-        text.font(.footnote).foregroundStyle(Color.brandInkSecondary)
+        text.font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
     }
 
     private func duplicateNote(_ first: DisperseLine.First) -> Text {
@@ -331,7 +331,7 @@ struct StellarDisperseImportReview: View {
             Haptics.selection()
             action()
         } label: {
-            title.font(.subheadline.weight(.medium))
+            title.font(.brand(.subheadline, weight: .medium))
                 .padding(.horizontal, Space.base)
                 .frame(minHeight: 36)
                 .background(on ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.brandControl), in: Capsule())
@@ -349,12 +349,12 @@ struct StellarDisperseImportReview: View {
         let invalid = reviewed.invalidText
         return VStack(spacing: Space.close) {
             Text("\(reviewed.recipientsToImport) recipients to import", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: how many rows Add to list adds")
-                .font(.subheadline.weight(.semibold))
+                .font(.brand(.subheadline, weight: .semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
             if over > 0 {
                 Text("That's \(over) more than the list has room for.", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: the import holds more recipients than a dispersal takes. The value is how many too many")
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(Color.attention)
                     .multilineTextAlignment(.center)
             }
@@ -368,7 +368,7 @@ struct StellarDisperseImportReview: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                 }
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
@@ -377,7 +377,7 @@ struct StellarDisperseImportReview: View {
                 Button {
                     onCancel()
                 } label: {
-                    Text("Cancel").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
+                    Text("Cancel").font(.brandBodyBold).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.plain)
                 .background(Color.brandCard, in: Capsule())

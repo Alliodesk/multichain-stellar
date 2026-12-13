@@ -47,7 +47,7 @@ struct StellarEditProfileView: View {
                     } icon: {
                         Image(systemName: "info.circle").foregroundStyle(Color.brandInkSecondary)
                     }
-                    .font(.subheadline)
+                    .font(.brand(.subheadline))
                 }
             }
             if StellarEditProfileModel.showsHiddenNote(own) {
@@ -57,7 +57,7 @@ struct StellarEditProfileView: View {
                     } icon: {
                         Image(systemName: "eye.slash").foregroundStyle(Color.attention)
                     }
-                    .font(.subheadline)
+                    .font(.brand(.subheadline))
                 }
             }
             photoSection(identity)
@@ -123,20 +123,20 @@ struct StellarEditProfileView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label(identity.avatar == nil ? "Add Photo" : "Change Photo", systemImage: "camera")
-                            .font(.subheadline.weight(.medium))
+                            .font(.brand(.subheadline, weight: .medium))
                     }
                     .disabled(!available || model.photoBusy)
                     if identity.avatar != nil {
                         Button(role: .destructive) { Task { await model.removePhoto(profiles) } } label: {
                             Label { Text(StellarEditProfileModel.removePhoto) } icon: { Image(systemName: "trash") }
-                                .font(.subheadline.weight(.medium))
+                                .font(.brand(.subheadline, weight: .medium))
                         }
                         .disabled(!available || model.photoBusy)
                     }
                     if model.photoBusy {
-                        HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Uploading…").font(.caption).foregroundStyle(Color.brandInkSecondary) }
+                        HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Uploading…").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary) }
                     } else {
-                        Text("A square image works best.").font(.caption).foregroundStyle(Color.brandInkSecondary)
+                        Text("A square image works best.").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
                     }
                 }
                 Spacer(minLength: 0)

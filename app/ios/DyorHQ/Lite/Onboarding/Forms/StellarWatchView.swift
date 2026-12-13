@@ -4,6 +4,7 @@
 // Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// Watch an address, pushed on Landing's navigation stack from More options.
@@ -57,11 +58,11 @@ struct StellarWatchView: View {
     @ViewBuilder
     private var content: some View {
         OnboardingCopy.text(OnboardingCopy.watchAnAddress)
-            .font(.largeTitle.weight(.bold))
+            .font(.brand(.largeTitle, weight: .bold))
             .foregroundStyle(OnboardingColor.textPrimary)
             .accessibilityAddTraits(.isHeader)
         Paragraph(OnboardingCopy.followAccount)
-            .font(.body)
+            .font(.brand(.body))
             .foregroundStyle(OnboardingColor.textSecondary)
             .padding(.top, Space.tight)
         field
@@ -79,13 +80,13 @@ struct StellarWatchView: View {
                 .transition(.onboardingRise(StellarFormLayout.cardRise, reduceMotion: reduceMotion))
         }
         Paragraph(LocalizedStringResource("View only: nothing can be sent from it here.", table: "StellarOnboarding", comment: "Watch an address: always under the field: watching an account only shows it (View only, as the preview card's chip says), and nothing can be sent from it"))
-            .font(.body)
+            .font(.brand(.body))
             .foregroundStyle(OnboardingColor.textSecondary)
             .padding(.top, Space.base)
         if !showsNextLine {
             // At AX3 and larger the dock drops its 'Next:' line: it is read here, and as Watch's hint.
             Paragraph(Self.next)
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.group)
         }
@@ -164,7 +165,7 @@ struct StellarWatchView: View {
             OnboardingNode(systemImage: "eye", diameter: OnboardingLayout.choiceNode, glyph: StellarFormLayout.eyeGlyph)
             VStack(alignment: .leading, spacing: Space.hair / 2) {
                 Text("Stellar account", tableName: "StellarOnboarding", comment: "Watch an address: the title of the preview card of the account the address names. Stellar is a network's name, never translated")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.brand(.subheadline, weight: .semibold))
                     .foregroundStyle(OnboardingColor.textPrimary)
                 Text(verbatim: id.short)
                     .font(.body.monospaced())
@@ -175,7 +176,7 @@ struct StellarWatchView: View {
 
     private var viewOnlyChip: some View {
         Text("View only", tableName: "StellarOnboarding", comment: "Watch an address: the chip on the preview card marking the account read-only: it can be followed, never sent from [tight]")
-            .font(.caption.weight(.semibold))
+            .font(.brand(.caption, weight: .semibold))
             .foregroundStyle(OnboardingColor.textPrimary)
             .padding(.horizontal, Space.tight)
             .padding(.vertical, Space.hair / 2)

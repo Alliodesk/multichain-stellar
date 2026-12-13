@@ -59,7 +59,7 @@ struct StellarArtwork: View {
             // skip the isolate around right-to-left text (`ChainText.leading`).
             GeometryReader { frame in
                 Text(verbatim: ChainText.leading(symbol, 2).uppercased())
-                    .font(.system(size: min(40, frame.size.width * 0.4), weight: .bold, design: .rounded))
+                    .font(BrandFont.fixed(min(40, frame.size.width * 0.4), weight: .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .foregroundStyle(.white)

@@ -99,20 +99,20 @@ struct StellarTransactionProgress: View {
     let steps: [StellarStepProgress]
     /// When set, a sent or confirmed row's "View" calls this with the transaction's hash instead of opening StellarExpert.
     var onView: ((String) -> Void)? = nil
-    /// How the rows look: the review list's system type and colours, or the brand's on the swap's screens.
+    /// How the rows look: the review list's type and colours, or the brand's on the swap's screens.
     var look: Look = .list
 
-    /// The rows' type and colours. `.list`: the subheadline, the brand's secondary ink for a step preparing or sent, and
-    /// View in the footnote type and the app's tint. `.brand`: the brand's callout, the same secondary ink, and View in
+    /// The rows' type and colours. `.list`: the subheadline in the serif, the brand's secondary ink for a step preparing or
+    /// sent, and View in the serif's footnote and the app's tint. `.brand`: the brand's callout, the same secondary ink, and View in
     /// the brand's footnote type and action colour.
     enum Look {
         case list
         case brand
 
-        var font: Font { self == .brand ? .brandCallout : .subheadline }
+        var font: Font { self == .brand ? .brandCallout : .brand(.subheadline) }
         /// A step preparing or sent.
         var secondary: AnyShapeStyle { AnyShapeStyle(Color.brandInkSecondary) }
-        var linkFont: Font { self == .brand ? .brandFootnote : .footnote }
+        var linkFont: Font { self == .brand ? .brandFootnote : .brand(.footnote) }
         /// View's colour; nil keeps the app's tint.
         var linkTint: Color? { self == .brand ? .brandAction : nil }
     }

@@ -103,7 +103,7 @@ private struct StellarModerationHost: ViewModifier {
             .overlay(alignment: .bottom) {
                 if let notice {
                     Paragraph(verbatim: notice)
-                        .font(.footnote.weight(.medium))
+                        .font(.brand(.footnote, weight: .medium))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Color.brandInk)
                         .padding(.horizontal, 14).padding(.vertical, 9)
@@ -272,7 +272,7 @@ struct StellarReportSheet: View {
                     HStack(spacing: 10) {
                         let identity = StellarIdentity(address: address, profiles: session?.profiles)
                         StellarAvatar(uri: identity.avatar, initials: identity.initials, size: 32)
-                        Text(verbatim: identity.name).font(.body.weight(.semibold)).monospacedDigit()
+                        Text(verbatim: identity.name).font(.brand(.body, weight: .semibold)).monospacedDigit()
                     }
                 }
                 Section {

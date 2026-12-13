@@ -4,6 +4,7 @@
 // builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// What a Stellar asset's row says about it, from the server's `badges` and `verified` (§6.5): "Alliodesk Launch"
@@ -47,14 +48,14 @@ struct StellarTokenBadge: View {
         switch kind {
         case .new:
             Text("New")
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color.brand.opacity(0.14), in: Capsule())
                 .foregroundStyle(Color.brand)
         default:
             label
-                .font(.caption2.weight(.semibold))
+                .font(.brand(.caption2, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8) // shrinks a little before it truncates: the label's point is its whole name
                 .foregroundStyle(tint)

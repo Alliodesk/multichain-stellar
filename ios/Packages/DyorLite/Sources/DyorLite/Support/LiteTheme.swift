@@ -167,7 +167,7 @@ struct TestnetBadge: View {
 
     var body: some View {
         Text(tr("Testnet"))
-            .font(.caption2.weight(.semibold))
+            .font(.brand(.caption2, weight: .semibold))
             .foregroundStyle(style.attention)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(style.attention.opacity(0.14), in: Capsule())

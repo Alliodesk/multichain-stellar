@@ -188,22 +188,22 @@ struct StellarTokenDetailView: View {
                     StellarTokenLogo.init(symbol: code, classic: classic, image: Self.image(row: row, found: found), size: 44)
                     if unlisted {
                         Text("No market", tableName: "StellarToken", comment: "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price")
-                            .font(.system(.title2, design: .rounded).weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+                            .font(.brand(.title2, weight: .semibold)).foregroundStyle(Color.brandInkSecondary)
                     } else {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            USDText(price: row?.priceUsd, font: .system(.largeTitle, design: .rounded).weight(.semibold))
+                            USDText(price: row?.priceUsd, font: .brand(.largeTitle, weight: .semibold))
                             if row?.isNew == true { StellarTokenBadge(.new) } else { ChangeBadge(value: row?.change24hPercent) }
                         }
                     }
                 }
                 if let row, let source = Self.sourceLine(row, isTestnet: isTestnet) {
-                    Text(verbatim: source).font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    Text(verbatim: source).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                 }
                 if unlisted {
                     Paragraph(LocalizedStringResource("This token has no price or chart here.", table: "StellarToken", comment: "A Stellar token's page, under “No market”: an asset Alliodesk doesn't list (any Stellar asset or token can be added by its address) has no price and no chart"))
-                        .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                        .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                 } else {
-                    Text("Past 24 hours").font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    Text("Past 24 hours").font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                     PriceChart(points: history, isLoading: loadingHistory, tint: (row?.change24h ?? 0) < 0 ? Color.negative : Color.positive)
                         .frame(height: 180)
                 }
@@ -211,7 +211,7 @@ struct StellarTokenDetailView: View {
                     HStack(alignment: .firstTextBaseline) {
                         InlineError(message: message)
                         Spacer(minLength: 8)
-                        Button("Retry") { reloads += 1 }.font(.footnote.weight(.semibold))
+                        Button("Retry") { reloads += 1 }.font(.brand(.footnote, weight: .semibold))
                     }
                 }
             }
@@ -258,17 +258,17 @@ struct StellarTokenDetailView: View {
                 } icon: {
                     Image(systemName: "exclamationmark.shield")
                 }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.attention)
+                .font(.brand(.subheadline, weight: .semibold)).foregroundStyle(Color.attention)
                 Paragraph(LocalizedStringResource("Named like another token. Check its contract before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Not the real USDC”: a look-alike token named like a listed one"))
-                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
             }
         case .unverified(let classic):
             Section {
-                Label("Unverified token", systemImage: "exclamationmark.shield").font(.subheadline.weight(.semibold)).foregroundStyle(Color.attention)
+                Label("Unverified token", systemImage: "exclamationmark.shield").font(.brand(.subheadline, weight: .semibold)).foregroundStyle(Color.attention)
                 Paragraph(classic
                     ? LocalizedStringResource("Anyone can copy a real asset's code. Check the issuer below before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a classic Stellar asset Alliodesk doesn't list: anyone can issue one with any code")
                     : LocalizedStringResource("Anyone can copy a real token's name. Check the contract below before you trade.", table: "StellarToken", comment: "A Stellar token's page, under “Unverified token”, for a token contract Alliodesk doesn't list: anyone can make one with any name"))
-                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
             }
         case .testAsset:
             Section {
@@ -277,9 +277,9 @@ struct StellarTokenDetailView: View {
                 } icon: {
                     Image(systemName: "testtube.2")
                 }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+                .font(.brand(.subheadline, weight: .semibold)).foregroundStyle(Color.brandInkSecondary)
                 Paragraph(LocalizedStringResource("Blend's testnet pool uses this test USDC, not Circle's.", table: "StellarToken", comment: "A Stellar token's page, under “Blend test”, for Blend's test USDC: a test token the Blend lending protocol's testnet pool lends, which is not Circle's USDC. Blend, USDC and Circle are never translated"))
-                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
             }
         }
     }

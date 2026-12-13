@@ -103,6 +103,86 @@ public enum BrandFont {
     public static func font(_ size: CGFloat, bold isBold: Bool = false, relativeTo style: Font.TextStyle = .body) -> Font {
         .custom(isBold ? bold : regular, size: size, relativeTo: style)
     }
+
+    /// The face a weight is drawn in: the serif has two, so semibold and heavier are Bold, and medium and lighter Regular.
+    public static func isBold(_ weight: Font.Weight) -> Bool {
+        weight == .semibold || weight == .bold || weight == .heavy || weight == .black
+    }
+
+    /// The size a text style is drawn at in the serif at the default Dynamic Type size. A step above the system's in the
+    /// small styles: the serif's letters are smaller than SF's at the same size.
+    public static func size(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 22
+        case .title3: 20
+        case .headline: 17
+        case .body: 17
+        case .callout: 16
+        case .subheadline: 15
+        case .footnote: 14
+        case .caption: 13
+        case .caption2: 12
+        @unknown default: 17
+        }
+    }
+
+    /// Whether a text style is Bold when no weight is given: the headline and the two largest titles.
+    public static func isBoldByDefault(_ style: Font.TextStyle) -> Bool {
+        style == .headline || style == .title || style == .largeTitle
+    }
+
+    /// A text style in the serif, scaling with Dynamic Type as the style does, in the style's own face.
+    public static func font(_ style: Font.TextStyle) -> Font {
+        font(size(style), bold: isBoldByDefault(style), relativeTo: style)
+    }
+
+    /// A text style in the serif at a weight (Bold for semibold and heavier, else Regular).
+    public static func font(_ style: Font.TextStyle, weight: Font.Weight) -> Font {
+        font(size(style), bold: isBold(weight), relativeTo: style)
+    }
+
+    /// The serif at a fixed size that never scales, as `Font.system(size:weight:)` draws: for letters inside a fixed
+    /// frame (a monogram's disc, a hero figure that shrinks to fit).
+    public static func fixed(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .custom(isBold(weight) ? bold : regular, fixedSize: size)
+    }
+
+    #if canImport(UIKit)
+    /// A text style in the serif for UIKit, scaled for the trait collection's Dynamic Type size (the current one when nil).
+    public static func uiFont(style: UIFont.TextStyle, bold isBold: Bool? = nil,
+                              compatibleWith traits: UITraitCollection? = nil) -> UIFont {
+        let textStyle = Self.textStyle(style)
+        let bold = isBold ?? isBoldByDefault(textStyle)
+        let base = UIFont(name: bold ? Self.bold : regular, size: size(textStyle)) ?? .systemFont(ofSize: size(textStyle))
+        let metrics = UIFontMetrics(forTextStyle: style)
+        // Without traits, the font follows the text size as it changes (`adjustsFontForContentSizeCategory`).
+        guard let traits else { return metrics.scaledFont(for: base) }
+        return metrics.scaledFont(for: base, compatibleWith: traits)
+    }
+
+    /// The serif at a fixed size, for UIKit text that doesn't scale (bar titles, segmented controls).
+    public static func uiFont(size: CGFloat, bold isBold: Bool = false) -> UIFont {
+        UIFont(name: isBold ? bold : regular, size: size) ?? .systemFont(ofSize: size, weight: isBold ? .bold : .regular)
+    }
+
+    private static func textStyle(_ style: UIFont.TextStyle) -> Font.TextStyle {
+        switch style {
+        case .largeTitle: .largeTitle
+        case .title1: .title
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .subheadline: .subheadline
+        case .callout: .callout
+        case .footnote: .footnote
+        case .caption1: .caption
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+    #endif
 }
 
 extension Font {
@@ -120,4 +200,12 @@ extension Font {
     public static var brandFootnote: Font { BrandFont.font(14, relativeTo: .footnote) }
     /// Buttons.
     public static var brandButton: Font { BrandFont.font(18, bold: true, relativeTo: .body) }
+
+    /// A system text style in the serif (`BrandFont.size(_:)`), scaling with Dynamic Type: `.brand(.footnote)` stands in
+    /// for `.footnote`. The headline and the two largest titles are Bold, the rest Regular.
+    public static func brand(_ style: Font.TextStyle) -> Font { BrandFont.font(style) }
+
+    /// A system text style in the serif at a weight: `.brand(.subheadline, weight: .semibold)` stands in for
+    /// `.subheadline.weight(.semibold)`. Semibold and heavier are Bold, medium and lighter Regular.
+    public static func brand(_ style: Font.TextStyle, weight: Font.Weight) -> Font { BrandFont.font(style, weight: weight) }
 }

@@ -97,8 +97,8 @@ struct SideMenuView: View {
                     #endif
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(displayName).font(.title3.weight(.semibold)).foregroundStyle(Color.brandInk).lineLimit(1)
-                    Text(secondaryLine).font(.subheadline).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                    Text(displayName).font(.brand(.title3, weight: .semibold)).foregroundStyle(Color.brandInk).lineLimit(1)
+                    Text(secondaryLine).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
@@ -117,7 +117,7 @@ struct SideMenuView: View {
 
     private var footer: some View {
         Paragraph("Alliodesk \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · Monad mainnet")
-            .font(.caption)
+            .font(.brand(.caption))
             .foregroundStyle(Color.brandInkSecondary)
             .padding(.top, 8)
     }
@@ -133,7 +133,7 @@ struct SideMenuView: View {
                 Paragraph(verbatim: "Alliodesk \(version) · \(StellarChain.name)")
             }
         }
-        .font(.caption)
+        .font(.brand(.caption))
         .foregroundStyle(Color.brandInkSecondary)
         .padding(.top, 8)
     }
@@ -249,11 +249,11 @@ private struct MenuRow: View {
                     .foregroundStyle(Color.brand)
                     .frame(width: 36, height: 36)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Text(item.title).font(.body.weight(.semibold)).foregroundStyle(Color.brandInk)
+                Text(item.title).font(.brand(.body, weight: .semibold)).foregroundStyle(Color.brandInk)
                 Spacer()
                 if isCurrent {
                     Text("Now", comment: "What is current: the side menu's badge on the section on screen now, and in the TP/SL sheet the label of the trigger set now [tight]")
-                        .font(.caption2.weight(.bold)).foregroundStyle(Color.brand)
+                        .font(.brand(.caption2, weight: .bold)).foregroundStyle(Color.brand)
                         .padding(.horizontal, 7).padding(.vertical, 3).background(Color.brand.opacity(0.12), in: Capsule())
                 }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)

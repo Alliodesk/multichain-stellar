@@ -3,6 +3,7 @@
 // follows the finger. It opens with no bounce; a row closes it completely first and only then acts, so a push or the
 // system's passkey sheet never moves at the same time as it. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
+import DyorLite
 import SwiftUI
 
 extension View {
@@ -234,7 +235,7 @@ private struct StellarMoreOptionsSheet: ViewModifier {
     private var header: some View {
         HStack(alignment: .center, spacing: Space.tight) {
             title
-                .font(.title2.weight(.bold))
+                .font(.brand(.title2, weight: .bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -292,7 +293,7 @@ private struct StellarMoreOptionsSheet: ViewModifier {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(StellarMoreOptionsSection.entries(for: options), id: \.section) { entry in
                 entry.section.label
-                    .font(.footnote.weight(.semibold))
+                    .font(.brand(.footnote, weight: .semibold))
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -488,10 +489,10 @@ private struct StellarMoreOptionRow: View {
                         .frame(width: SheetMetrics.rowGlyphColumn)
                     VStack(alignment: .leading, spacing: Space.hair) {
                         option.rowTitle
-                            .font(.body.weight(.semibold))
+                            .font(.brand(.body, weight: .semibold))
                             .foregroundStyle(OnboardingColor.textPrimary)
                         Paragraph(option.rowDetail)
-                            .font(.subheadline)
+                            .font(.brand(.subheadline))
                             .foregroundStyle(OnboardingColor.textSecondary)
                     }
                     .multilineTextAlignment(.leading)

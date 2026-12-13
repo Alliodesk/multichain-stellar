@@ -879,7 +879,7 @@ final class StellarTokenTests: XCTestCase {
         XCTAssertTrue(search.contains(".searchable(text: $query, prompt: Text(\"Symbol, name or address\"))"))
         XCTAssertTrue(search.contains(".navigationTitle(tr(\"Choose a Token\"))"))
         XCTAssertTrue(search.contains("try? await Task.sleep(for: .milliseconds(250))"), "the server's search waits for typing to stop")
-        XCTAssertTrue(search.contains("Text(verbatim: entry.code).font(.headline).lineLimit(1)")
+        XCTAssertTrue(search.contains("Text(verbatim: entry.code).font(.brand(.headline)).lineLimit(1)")
                       && search.contains("StellarTokenBadge(badge).fixedSize()"), "a row's Unverified is read whole: a long code gives way")
         let page = try Self.source("StellarTokenDetailView.swift")
         XCTAssertTrue(page.contains("router.openStellarSwap(sell: pair.sell, buy: pair.buy)"))

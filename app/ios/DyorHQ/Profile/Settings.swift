@@ -120,9 +120,9 @@ struct SecurityView: View {
                 } else if session.hasMera {
                     // Privy passkeys are off whenever Mera is on (they'd share the rpId): a passkey is an account of its own.
                     Label("Passkey accounts are created from the sign-in screen, not added here.", systemImage: "person.badge.key")
-                        .foregroundStyle(Color.brandInkSecondary).font(.subheadline)
+                        .foregroundStyle(Color.brandInkSecondary).font(.brand(.subheadline))
                 } else {
-                    Label("Passkeys are not enabled in this build.", systemImage: "key.slash").foregroundStyle(Color.brandInkSecondary).font(.subheadline)
+                    Label("Passkeys are not enabled in this build.", systemImage: "key.slash").foregroundStyle(Color.brandInkSecondary).font(.brand(.subheadline))
                 }
             } header: {
                 Text("Passkeys").brandSectionNote()
@@ -147,7 +147,7 @@ struct SecurityView: View {
                             Task { if await BiometricGate.authenticate(reason: "Turn off App Lock") { settings.requireBiometrics = false } }
                         }))
                 } else {
-                    Label("No biometrics enrolled on this device.", systemImage: "faceid").foregroundStyle(Color.brandInkSecondary).font(.subheadline)
+                    Label("No biometrics enrolled on this device.", systemImage: "faceid").foregroundStyle(Color.brandInkSecondary).font(.brand(.subheadline))
                 }
             } header: {
                 Text("App Lock").brandSectionNote()
@@ -416,7 +416,7 @@ struct LanguageView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("System", comment: "Follows the device's own setting: on Appearance its light or dark look, on the Language screen and menu its language [tight]")
                         Text("Uses your device language (\(language.deviceLanguageName))")
-                            .font(.footnote)
+                            .font(.brand(.footnote))
                             .foregroundStyle(Color.brandInkSecondary)
                     }
                 }
@@ -488,7 +488,7 @@ struct AppearanceSheet: View {
                         Button { settings.appearance = mode } label: {
                             VStack(spacing: 10) {
                                 Image(systemName: mode.symbol).font(.title2)
-                                Text(mode.label).font(.subheadline.weight(.medium))
+                                Text(mode.label).font(.brand(.subheadline, weight: .medium))
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 20)
@@ -536,7 +536,7 @@ struct AppearanceSheet: View {
     private func swatch(_ color: Color, _ label: Text) -> some View {
         HStack(spacing: 8) {
             Circle().fill(color).frame(width: 12, height: 12)
-            label.font(.subheadline)
+            label.font(.brand(.subheadline))
             Spacer()
         }
         .padding(12)

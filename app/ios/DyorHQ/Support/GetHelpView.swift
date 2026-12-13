@@ -91,7 +91,7 @@ struct GetHelpContent: View {
                 HelpRow(symbol: "hand.raised", title: Text("Privacy Policy"), detail: Text(verbatim: "alliodesk.com/privacy")) { openURL(SupportLinks.privacy) }
             }
             Paragraph("Self-custodial: support can never reach your keys or funds. Never share a recovery phrase with anyone.")
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(Color.brandInkSecondary)
                 .padding(.horizontal, 4)
         }
@@ -99,7 +99,7 @@ struct GetHelpContent: View {
 
     private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.subheadline).foregroundStyle(Color.brandInkSecondary).padding(.horizontal, 4)
+            Text(title).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).padding(.horizontal, 4)
             rows()
         }
     }
@@ -149,8 +149,8 @@ private struct HelpRow: View {
                     .frame(width: 40, height: 40)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    title.font(.body.weight(.semibold)).foregroundStyle(Color.brandInk)
-                    if let detail { detail.font(.caption).foregroundStyle(Color.brandInkSecondary) }
+                    title.font(.brand(.body, weight: .semibold)).foregroundStyle(Color.brandInk)
+                    if let detail { detail.font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary) }
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)

@@ -215,7 +215,7 @@ struct StellarCreateLaunchView: View {
                 if let blocker {
                     Section {
                         Label { Paragraph(blocker) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .font(.subheadline).foregroundStyle(Color.attention)
+                            .font(.brand(.subheadline)).foregroundStyle(Color.attention)
                     }
                 }
                 imageSection
@@ -280,12 +280,12 @@ struct StellarCreateLaunchView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label(imageData == nil ? "Choose Image" : "Change Image", systemImage: "photo")
-                            .font(.subheadline.weight(.medium))
+                            .font(.brand(.subheadline, weight: .medium))
                     }
                     if let imageError {
-                        Paragraph(verbatim: imageError).font(.caption).foregroundStyle(Color.attention)
+                        Paragraph(verbatim: imageError).font(.brand(.caption)).foregroundStyle(Color.attention)
                     } else {
-                        Text("Square images look best.").font(.caption).foregroundStyle(Color.brandInkSecondary)
+                        Text("Square images look best.").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
                     }
                 }
                 Spacer()
@@ -416,13 +416,13 @@ struct StellarCreateLaunchView: View {
                     HStack(alignment: .firstTextBaseline) {
                         InlineError(message: previewError)
                         Spacer(minLength: 8)
-                        Button("Retry") { previewReads += 1 }.font(.footnote.weight(.semibold))
+                        Button("Retry") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold))
                     }
                 } else if let shortfall {
                     HStack(alignment: .firstTextBaseline) {
                         Paragraph(verbatim: shortfall).foregroundStyle(Color.attention)
                         Spacer(minLength: 8)
-                        Button("Check Again") { previewReads += 1 }.font(.footnote.weight(.semibold))
+                        Button("Check Again") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold))
                     }
                 } else if previewPending {
                     HStack(spacing: 6) {
@@ -554,7 +554,7 @@ struct StellarCreateLaunchView: View {
                 DetailRow(Text("Creator tax"), Text(verbatim: NumberStyle.basisPoints(creatorFeeBps)))
                 DetailRow(Text("Fee sharing"), Text(holderSharing ? "On" : "Off"))
                 if holderSharing {
-                    Paragraph(Self.sharingTakesCreatorFees).font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    Paragraph(Self.sharingTakesCreatorFees).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                 }
                 if let recipient { DetailRow("Fee recipient", verbatim: recipient.short) }
                 if !exempt.isEmpty {
@@ -765,16 +765,16 @@ private struct StellarLaunchPreviewCard: View {
             .clipped()
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    (name.isEmpty ? Text("Your coin") : Text(verbatim: name)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    (name.isEmpty ? Text("Your coin") : Text(verbatim: name)).font(.brand(.subheadline, weight: .semibold)).lineLimit(1)
                     // not localized: a ticker stands in for the one still to be typed, as tickers are never translated.
-                    Text(verbatim: "$\(symbol.isEmpty ? "TICKER" : symbol)").font(.caption.weight(.medium)).foregroundStyle(Color.brandInkSecondary)
+                    Text(verbatim: "$\(symbol.isEmpty ? "TICKER" : symbol)").font(.brand(.caption, weight: .medium)).foregroundStyle(Color.brandInkSecondary)
                     Spacer()
                 }
                 HStack {
-                    Text("New").font(.caption2.weight(.semibold)).foregroundStyle(Color.brand)
+                    Text("New").font(.brand(.caption2, weight: .semibold)).foregroundStyle(Color.brand)
                         .padding(.horizontal, 7).padding(.vertical, 2).background(Color.brand.opacity(0.14), in: Capsule())
                     Spacer()
-                    Text("Pairs with \(pairSymbol)").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                    Text("Pairs with \(pairSymbol)").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
                 }
             }
             .padding(10)

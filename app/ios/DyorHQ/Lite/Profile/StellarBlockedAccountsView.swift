@@ -34,7 +34,7 @@ struct StellarBlockedAccountsView: View {
                     } icon: {
                         Image(systemName: "info.circle").foregroundStyle(Color.brandInkSecondary)
                     }
-                    .font(.subheadline)
+                    .font(.brand(.subheadline))
                 }
             }
             if blocked.isEmpty {

@@ -135,7 +135,7 @@ struct RecoveryPhraseView: View {
         Section {
             if captured ?? true {
                 Label("Hidden while the screen is being recorded, mirrored or shared.", systemImage: "eye.slash")
-                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
                     .padding(.vertical, 4)
             } else {
                 PhraseGrid(words: words)
@@ -174,7 +174,7 @@ struct RecoveryPhraseView: View {
         Section {
             ForEach(quiz.questions) { question in
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Word #\(question.number)").font(.subheadline.weight(.semibold))
+                    Text("Word #\(question.number)").font(.brand(.subheadline, weight: .semibold))
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
                         ForEach(question.choices, id: \.self) { word in
                             choice(word, selected: picks[question.number] == word) {
@@ -238,9 +238,9 @@ struct RecoveryPhraseView: View {
     private var warningSection: some View {
         Section {
             Label("Anyone with these words has full control of your funds, on Monad and on every other chain. Never share them — DyorHQ support will never ask for them.", systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote).foregroundStyle(Color.attention)
+                .font(.brand(.footnote)).foregroundStyle(Color.attention)
             Label("Only enter them into a wallet you trust (MetaMask, Rabby, OKX…). A hardware wallet is safest.", systemImage: "hand.raised.fill")
-                .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
         } footer: {
             Group {
                 if let short = session.address?.short {
@@ -326,7 +326,7 @@ private struct PhraseGrid: View {
             ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                 HStack(spacing: 8) {
                     Text(verbatim: "\(index + 1)")
-                        .font(.caption.monospacedDigit())
+                        .font(.brand(.caption).monospacedDigit())
                         .foregroundStyle(Color.brandInkSecondary)
                         .frame(width: 20, alignment: .trailing)
                     Text(word).font(.body.monospaced())

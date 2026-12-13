@@ -6,6 +6,7 @@
 // 774-818. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// The progress track, 112 × 20: a line through two or three waypoints, ink up to the current one, the current one
@@ -183,7 +184,7 @@ struct OnboardingDock<Primary: View, Secondary: View>: View {
         VStack(spacing: 0) {
             if let next, Self.showsNextLine(size) {
                 Paragraph(next)
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)

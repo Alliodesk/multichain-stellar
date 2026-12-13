@@ -137,18 +137,18 @@ struct StellarLaunchpadView: View {
         let sections = self.sections
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
-                StellarNetworkLine().font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                StellarNetworkLine().font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                 switch model.availability {
                 case .notDeployed:
                     Label("New launches open soon.", systemImage: "clock")
-                        .font(.footnote).foregroundStyle(Color.brandInkSecondary).fixedSize(horizontal: false, vertical: true)
+                        .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).fixedSize(horizontal: false, vertical: true)
                 case .paused:
                     Label {
                         Text("New launches are paused.", tableName: "StellarLaunchBoard", comment: "On Stellar's Launch board: Alliodesk paused new launches on its launchpad for now; coins already launched keep trading")
                     } icon: {
                         Image(systemName: "pause.circle")
                     }
-                    .font(.footnote).foregroundStyle(Color.attention).fixedSize(horizontal: false, vertical: true)
+                    .font(.brand(.footnote)).foregroundStyle(Color.attention).fixedSize(horizontal: false, vertical: true)
                 case .unknown, .live:
                     EmptyView()
                 }
@@ -157,7 +157,7 @@ struct StellarLaunchpadView: View {
                     HStack(alignment: .firstTextBaseline) {
                         InlineError(message: error)
                         Spacer(minLength: 8)
-                        Button("Retry") { reload() }.font(.footnote.weight(.semibold))
+                        Button("Retry") { reload() }.font(.brand(.footnote, weight: .semibold))
                     }
                 }
                 // The board saved when it was last read, shown while it is read again: said to be, never taken for this read.
@@ -220,7 +220,7 @@ struct StellarLaunchpadView: View {
                     let selected = sort == option
                     Button { if sort != option { Haptics.selection(); sort = option } } label: {
                         Text(verbatim: option.title)
-                            .font(.footnote.weight(selected ? .semibold : .regular))
+                            .font(.brand(.footnote, weight: selected ? .semibold : .regular))
                             .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(selected ? Color.brand : Color.brandCard, in: Capsule())
@@ -238,9 +238,9 @@ struct StellarLaunchpadView: View {
             VStack(spacing: 12) {
                 Image(systemName: "flame").font(.title2).foregroundStyle(Color.brand)
                 Paragraph("No coins on the curve yet: launch the first one.")
-                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+                    .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
                 Button { Haptics.tap(); showCreate = true } label: {
-                    Text("Launch a Coin").fontWeight(.semibold).foregroundStyle(canLaunch ? Color.onBrand : Color.brandInkSecondary)
+                    Text("Launch a Coin").font(.brandBodyBold).foregroundStyle(canLaunch ? Color.onBrand : Color.brandInkSecondary)
                 }
                 .buttonStyle(.borderedProminent).disabled(!canLaunch)
             }
@@ -260,14 +260,14 @@ struct StellarLaunchpadView: View {
     private func sectionHeader(_ title: Text, count: Int?, subtitle: Text) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                title.font(.title3.weight(.semibold))
+                title.font(.brand(.title3, weight: .semibold))
                 if let count {
-                    Text(verbatim: "\(count)").font(.caption.weight(.semibold)).monospacedDigit()
+                    Text(verbatim: "\(count)").font(.brand(.caption, weight: .semibold)).monospacedDigit()
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(Color.brand.opacity(0.14), in: Capsule()).foregroundStyle(Color.brand)
                 }
             }
-            subtitle.font(.footnote).foregroundStyle(Color.brandInkSecondary)
+            subtitle.font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
         }
     }
 
@@ -275,15 +275,15 @@ struct StellarLaunchpadView: View {
         VStack(spacing: 12) {
             Image(systemName: "flame").font(.largeTitle).foregroundStyle(Color.brand)
             if model.availability == .notDeployed {
-                Text("New Launches Open Soon").font(.headline)
+                Text("New Launches Open Soon").font(.brand(.headline))
                 Paragraph(LocalizedStringResource("Launches appear here once the launchpad is live.", table: "StellarLaunchBoard", comment: "Stellar's empty Launch board while Alliodesk's launchpad isn't deployed on this Stellar network yet"))
-                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+                    .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
             } else {
-                Text("No Launches Yet").font(.headline)
+                Text("No Launches Yet").font(.brand(.headline))
                 Text("Be the first to launch a coin on Alliodesk.", tableName: "StellarLaunchBoard", comment: "Stellar's empty Launch board, above Launch a Coin: no coin has been launched yet. Alliodesk is never translated")
-                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+                    .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
                 Button { Haptics.tap(); showCreate = true } label: {
-                    Text("Launch a Coin").fontWeight(.semibold).foregroundStyle(canLaunch ? Color.onBrand : Color.brandInkSecondary)
+                    Text("Launch a Coin").font(.brandBodyBold).foregroundStyle(canLaunch ? Color.onBrand : Color.brandInkSecondary)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canLaunch)
             }
@@ -402,20 +402,20 @@ struct StellarLaunchCard: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(verbatim: coin.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(verbatim: "$\(coin.symbol)").font(.caption.weight(.medium)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                    Text(verbatim: coin.name).font(.brand(.subheadline, weight: .semibold)).lineLimit(1)
+                    Text(verbatim: "$\(coin.symbol)").font(.brand(.caption, weight: .medium)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Market cap").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                        Text("Market cap").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
                         Text(verbatim: Self.marketCap(coin))
-                            .font(.footnote.weight(.semibold)).monospacedDigit()
+                            .font(.brand(.footnote, weight: .semibold)).monospacedDigit()
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 1) {
                         if let created = StellarFormat.date(coin.createdAt) {
-                            Text(verbatim: RelativeTime.short(Int(created.timeIntervalSince1970))).font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                            Text(verbatim: RelativeTime.short(Int(created.timeIntervalSince1970))).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
                         }
                     }
                 }
@@ -442,19 +442,19 @@ struct StellarLaunchCard: View {
     @ViewBuilder private var badge: some View {
         if coin.graduated {
             Label(LaunchPhase.graduated.title, systemImage: "checkmark.seal.fill")
-                .font(.caption2.weight(.bold))
+                .font(.brand(.caption2, weight: .bold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
                 .foregroundStyle(Color.positive)
         } else if inRefunds {
             Text(verbatim: LaunchPhase.refund.title)
-                .font(.caption2.weight(.bold))
+                .font(.brand(.caption2, weight: .bold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
                 .foregroundStyle(Color.brandInkSecondary)
         } else if percent >= 80 {
             Text(verbatim: "\(percent)%")
-                .font(.caption2.weight(.bold))
+                .font(.brand(.caption2, weight: .bold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
                 .foregroundStyle(Color.brand)
@@ -470,7 +470,7 @@ struct StellarLaunchCard: View {
                 }
             }
             .frame(height: 5)
-            Text("\(percent)% to graduation").font(.caption2).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+            Text("\(percent)% to graduation").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
         }
     }
 }

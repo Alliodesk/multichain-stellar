@@ -112,7 +112,7 @@ struct NotificationCenterView: View {
     private func chip(_ title: Text, selected: Bool, action: @escaping () -> Void) -> some View {
         Button { Haptics.selection(); action() } label: {
             title
-                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .font(.brand(.subheadline, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(selected ? Color.brand : Color.brandCard, in: Capsule())
@@ -144,11 +144,11 @@ private struct NotificationRow: View {
                 .foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(item.title).font(.subheadline.weight(item.read ? .medium : .semibold)).lineLimit(2)
+                    Text(item.title).font(.brand(.subheadline, weight: item.read ? .medium : .semibold)).lineLimit(2)
                     Spacer(minLength: 8)
-                    Text(item.time, style: .time).font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                    Text(item.time, style: .time).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
                 }
-                Text(item.body).font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(3)
+                Text(item.body).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).lineLimit(3)
             }
             if !item.read {
                 Circle().fill(Color.brand).frame(width: 8, height: 8).padding(.top, 6)

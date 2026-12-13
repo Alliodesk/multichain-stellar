@@ -562,12 +562,12 @@ struct StellarSendSheet: View {
             }
             if let droppedChoice, choice == nil {
                 Paragraph(LocalizedStringResource("Your account no longer holds the \(droppedChoice) you picked. Choose another.", table: "StellarWallet", comment: "Send on Stellar: the asset the user had picked is no longer in the account (it was sent, or swapped). %@ is its code (USDC), never translated"))
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(Color.attention)
             }
             if status == .failed, !reading {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Part of your wallet couldn't be read, so a token may be missing from the list.").font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    Text("Part of your wallet couldn't be read, so a token may be missing from the list.").font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                     Button("Retry", systemImage: "arrow.clockwise") { Task { await read() } }
                 }
             }
@@ -744,12 +744,12 @@ struct StellarSendAssetRow: View {
             StellarTokenLogo.init(symbol: asset.code, classic: asset.classic, image: asset.image, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(verbatim: asset.code).font(.headline).lineLimit(1)
+                    Text(verbatim: asset.code).font(.brand(.headline)).lineLimit(1)
                     if let badge = asset.badge { StellarTokenBadge(badge) }
                 }
                 // So a look-alike's name is never all there is to go on.
                 Text(verbatim: subtitle)
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(Color.brandInkSecondary))
                     .lineLimit(1)
             }
@@ -757,7 +757,7 @@ struct StellarSendAssetRow: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text(verbatim: StellarFormat.units(asset.units, decimals: asset.decimals, compact: true)).monospacedDigit()
                 Text(verbatim: valueText)
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(Color.brandInkSecondary)
                     .monospacedDigit()
             }

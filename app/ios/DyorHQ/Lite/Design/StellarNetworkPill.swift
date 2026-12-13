@@ -51,7 +51,7 @@ struct StellarNetworkPill: View {
             tapped(network)
         } label: {
             Self.name(network)
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .lineLimit(1)
                 .fixedSize()
                 .foregroundStyle(on ? Self.tint(network) : Color.brandInkSecondary)
@@ -131,7 +131,7 @@ struct StellarTestnetBand: View {
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
-        .font(.footnote.weight(.semibold))
+        .font(.brand(.footnote, weight: .semibold))
         .foregroundStyle(Color.attention)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

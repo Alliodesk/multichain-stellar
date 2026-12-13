@@ -63,7 +63,7 @@ final class StellarTopTokensTests: XCTestCase {
         func line(_ badge: StellarTokenBadge.Kind?) -> some View {
             StellarCodeLine(code: "WP45ICON", badge: badge).environment(\.dynamicTypeSize, .large)
         }
-        let code = width(Text(verbatim: "WP45ICON").font(.subheadline.weight(.semibold)).environment(\.dynamicTypeSize, .large))
+        let code = width(Text(verbatim: "WP45ICON").font(.brand(.subheadline, weight: .semibold)).environment(\.dynamicTypeSize, .large))
         let full = width(StellarTokenBadge(.launch).environment(\.dynamicTypeSize, .large))
         let narrowest = 6 + StellarCodeLine.minimumBadgeWidth
         let oneLine = height(line(nil))
@@ -108,8 +108,8 @@ final class StellarTopTokensTests: XCTestCase {
                     let label = "\(code)\(isNew ? " (New)" : "") at \(size)"
                     // The room the row gives its code line: its whole text column at the accessibility sizes, else the
                     // card less what the rest of the row takes.
-                    let codeText = width(Text(verbatim: code).font(.subheadline.weight(.semibold)).environment(\.dynamicTypeSize, size))
-                    let name = width(Text(verbatim: plain.name).font(.caption).environment(\.dynamicTypeSize, size))
+                    let codeText = width(Text(verbatim: code).font(.brand(.subheadline, weight: .semibold)).environment(\.dynamicTypeSize, size))
+                    let name = width(Text(verbatim: plain.name).font(.brand(.caption)).environment(\.dynamicTypeSize, size))
                     let room = StellarTokenListRow.stacks(size) ? card - StellarTokenListRow.textInset(rankWidth: rank)
                         : card - (width(row(plain)) - max(codeText, name))
                     let alone = fitted(StellarCodeLine(code: code, badge: nil).environment(\.dynamicTypeSize, size), room)
@@ -152,7 +152,7 @@ final class StellarTopTokensTests: XCTestCase {
             // Beside the legend where the ring and the legend's whole lines fit the card (their ideal width), else over it.
             let beside = width(donut) <= card
             if size.isAccessibilitySize { XCTAssertFalse(beside, "\(size): no room beside the ring") }
-            let line = height(Text(verbatim: "Launchpad").font(.subheadline).environment(\.dynamicTypeSize, size))
+            let line = height(Text(verbatim: "Launchpad").font(.brand(.subheadline)).environment(\.dynamicTypeSize, size))
             if beside {
                 XCTAssertLessThan(laid.height, grown + 16, "\(size): the ring beside its legend")
             } else {
@@ -160,11 +160,11 @@ final class StellarTopTokensTests: XCTestCase {
                                             "\(size): the grown ring over its legend")
             }
             // Each label and share whole on one line: the dot and its gap, the label, and the share beside it or under it.
-            let share = width(Text(verbatim: NumberStyle.percent(100, fractionDigits: 1, signed: false)).font(.subheadline.weight(.medium))
+            let share = width(Text(verbatim: NumberStyle.percent(100, fractionDigits: 1, signed: false)).font(.brand(.subheadline, weight: .medium))
                 .monospacedDigit().environment(\.dynamicTypeSize, size))
             let legend = beside ? card - StellarAllocationDonut.ring - 20 : card
             for segment in segments {
-                let label = width(Text(segment.label).font(.subheadline).environment(\.dynamicTypeSize, size))
+                let label = width(Text(segment.label).font(.brand(.subheadline)).environment(\.dynamicTypeSize, size))
                 XCTAssertLessThanOrEqual(17 + label + (beside ? 8 + share : 0), legend + 0.5, "\(size): \(segment.label) whole")
             }
             XCTAssertLessThanOrEqual(17 + share, legend + 0.5, "\(size): the share whole")
@@ -174,12 +174,12 @@ final class StellarTopTokensTests: XCTestCase {
             let ring = beside ? StellarAllocationDonut.ring : grown
             let margin = UIFontMetrics(forTextStyle: .caption2).scaledValue(for: StellarAllocationDonut.totalMargin, compatibleWith: traits)
             let room = StellarAllocationDonut.totalWidth(ring: ring, margin: margin)
-            let amountText = Text(PriceFormat.usdValue(total)).font(.subheadline.weight(.semibold)).monospacedDigit()
+            let amountText = Text(PriceFormat.usdValue(total)).font(.brand(.subheadline, weight: .semibold)).monospacedDigit()
                 .environment(\.dynamicTypeSize, size)
             let amount = width(amountText)
             XCTAssertLessThanOrEqual(amount * StellarAllocationDonut.totalMinimumScale, room, "\(size): the total fits the hole")
             let scale = min(1, room / amount)
-            let block = height(Text("Total").font(.caption2).environment(\.dynamicTypeSize, size)) + 1 + height(amountText) * scale
+            let block = height(Text("Total").font(.brand(.caption2)).environment(\.dynamicTypeSize, size)) + 1 + height(amountText) * scale
             let radius = ring * StellarAllocationDonut.hole / 2
             let chord = 2 * (radius * radius - block * block / 4).squareRoot()
             XCTAssertLessThanOrEqual(room, chord + 0.5, "\(size): the total's line inside the round hole")
@@ -198,15 +198,15 @@ final class StellarTopTokensTests: XCTestCase {
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
             let rank = UIFontMetrics(forTextStyle: .footnote).scaledValue(for: 16, compatibleWith: traits)
             let column = card - StellarTokenListRow.textInset(rankWidth: rank)
-            let code = width(Text(verbatim: row.code).font(.subheadline.weight(.semibold)).environment(\.dynamicTypeSize, size))
-            let price = width(USDText(price: row.priceUsd, font: .subheadline.weight(.medium)).environment(\.dynamicTypeSize, size))
+            let code = width(Text(verbatim: row.code).font(.brand(.subheadline, weight: .semibold)).environment(\.dynamicTypeSize, size))
+            let price = width(USDText(price: row.priceUsd, font: .brand(.subheadline, weight: .medium)).environment(\.dynamicTypeSize, size))
             XCTAssertLessThanOrEqual(code * StellarCodeLine.codeMinimumScale, column, "\(size): the code fits its column")
             // `USDText` shrinks to three quarters of its size before it cuts the price.
             XCTAssertLessThanOrEqual(price * 0.75, column, "\(size): so does the price")
             // Laid out in the card, the row is as tall as the code, the name and the price one under the other.
-            let lines = [Text(verbatim: row.code).font(.subheadline.weight(.semibold)), Text(verbatim: row.name).font(.caption)]
+            let lines = [Text(verbatim: row.code).font(.brand(.subheadline, weight: .semibold)), Text(verbatim: row.name).font(.brand(.caption))]
                 .map { height($0.environment(\.dynamicTypeSize, size)) }.reduce(0, +)
-            let priceHeight = height(USDText(price: row.priceUsd, font: .subheadline.weight(.medium)).environment(\.dynamicTypeSize, size))
+            let priceHeight = height(USDText(price: row.priceUsd, font: .brand(.subheadline, weight: .medium)).environment(\.dynamicTypeSize, size))
             let laidOut = height(StellarTokenListRow(rank: 6, row: row, rankWidth: rank).environment(\.dynamicTypeSize, size), card)
             XCTAssertGreaterThanOrEqual(laidOut, lines + priceHeight, "\(size): the price is under the code and name")
         }
@@ -222,10 +222,10 @@ final class StellarTopTokensTests: XCTestCase {
             XCTAssertTrue(StellarHomeView.splitsInTwoRows(size), "\(size)")
             let cell = (card - 10) / 2 - 12 // the dot and its gap before the label
             for category in StellarHoldingCategory.allCases {
-                let label = width(Text(verbatim: category.label).font(.caption).environment(\.dynamicTypeSize, size))
+                let label = width(Text(verbatim: category.label).font(.brand(.caption)).environment(\.dynamicTypeSize, size))
                 XCTAssertLessThanOrEqual(label * 0.7, cell, "\(size): \(category.label) fits its cell")
             }
-            let figure = width(Text(verbatim: PriceFormat.usdValue(12_345.67)).font(.subheadline.weight(.medium)).monospacedDigit()
+            let figure = width(Text(verbatim: PriceFormat.usdValue(12_345.67)).font(.brand(.subheadline, weight: .medium)).monospacedDigit()
                 .environment(\.dynamicTypeSize, size))
             XCTAssertLessThanOrEqual(figure * StellarHomeView.figureMinimumScale, cell + 12, "\(size): a five-figure part fits its cell")
         }
@@ -251,8 +251,8 @@ final class StellarTopTokensTests: XCTestCase {
     func testATenCharacterTickerReadsWholeBesideADustPrice() throws {
         let code = "QALIVE3370"
         let row = try market("CLONG", code: code, price: 0.000000531832, change: -0.0243, badges: [])
-        let line = Text(verbatim: code).font(.subheadline.weight(.semibold)).environment(\.dynamicTypeSize, .large)
-        let name = Text(verbatim: row.name).font(.caption).environment(\.dynamicTypeSize, .large)
+        let line = Text(verbatim: code).font(.brand(.subheadline, weight: .semibold)).environment(\.dynamicTypeSize, .large)
+        let name = Text(verbatim: row.name).font(.brand(.caption)).environment(\.dynamicTypeSize, .large)
         let column = max(width(line), width(name))
         // What the row gives its code and name: the card, less what the rest of the row takes at its ideal width.
         let rest = width(StellarTokenListRow(rank: 6, row: row, rankWidth: 16).environment(\.dynamicTypeSize, .large)) - column

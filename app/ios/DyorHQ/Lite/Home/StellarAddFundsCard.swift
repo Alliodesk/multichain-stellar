@@ -286,7 +286,7 @@ struct StellarAddFundsCard: View {
             } icon: {
                 Image(systemName: "dot.radiowaves.left.and.right").symbolEffect(.variableColor.iterative, options: .repeating)
             }
-            .font(.footnote)
+            .font(.brand(.footnote))
             .foregroundStyle(Color.brandInkSecondary)
             if let amount = offer.friendbot {
                 Divider()
@@ -318,9 +318,9 @@ struct StellarAddFundsCard: View {
                 Image(systemName: "drop").font(.subheadline.weight(.medium)).foregroundStyle(Color.brand).frame(width: 24)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Fund with Friendbot", tableName: "StellarHome", comment: "Stellar Home on the test network: claims Stellar's Friendbot faucet's free test XLM for the account, once per address. Friendbot is never translated")
-                        .font(.subheadline.weight(.medium))
+                        .font(.brand(.subheadline, weight: .medium))
                     Text("Get \(StellarFunding.grant(amount)) free test XLM, once", tableName: "StellarHome", comment: "Under Fund with Friendbot on Stellar Home: what the one claim gives. %@ is an amount of XLM (10,000). XLM is never translated")
-                        .font(.caption).foregroundStyle(Color.brandInkSecondary)
+                        .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
                 }
                 Spacer(minLength: 8)
                 if claiming {
@@ -471,8 +471,8 @@ struct StellarAddFundsCard: View {
                 .frame(width: 36, height: 36)
                 .background(tint.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
-                Paragraph(detail).font(.subheadline).foregroundStyle(Color.brandInkSecondary).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.brand(.headline))
+                Paragraph(detail).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

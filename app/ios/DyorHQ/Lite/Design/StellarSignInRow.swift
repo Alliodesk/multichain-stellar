@@ -20,7 +20,7 @@ struct StellarSignInRow: View {
     var body: some View {
         if watching {
             Paragraph(LocalizedStringResource("History isn't shown for a watched address.", table: "StellarCommon", comment: "In place of the account's Alliodesk history (Total Volume, portfolio, activity) when the app only watches an address, which never signs in, so there is no button. Watched as in the profile's “Watching this address”"))
-                .font(.subheadline)
+                .font(.brand(.subheadline))
                 .foregroundStyle(Color.brandInkSecondary)
                 .padding(.vertical, 4)
         } else {
@@ -31,7 +31,7 @@ struct StellarSignInRow: View {
     private var signInPrompt: some View {
         VStack(alignment: .leading, spacing: 10) {
             Paragraph(LocalizedStringResource("Sign in again to see your Stellar history.", table: "StellarCommon", comment: "In place of the account's Stellar history (volume, portfolio, activity) when its session has ended: the history needs a sign-in. Stellar is never translated"))
-                .font(.subheadline)
+                .font(.brand(.subheadline))
                 .foregroundStyle(Color.brandInkSecondary)
             Button {
                 Haptics.tap()

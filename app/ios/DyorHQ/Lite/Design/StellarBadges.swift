@@ -16,7 +16,7 @@ struct StellarMark: View {
             } else {
                 // Not bundled: the network's initial, as a coin with no logo shows letters.
                 Text(verbatim: String(StellarChain.name.prefix(1)))
-                    .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
+                    .font(BrandFont.fixed(size * 0.42, weight: .bold))
                     .foregroundStyle(Color.brandInkSecondary)
             }
         }
@@ -36,7 +36,7 @@ struct StellarMark: View {
 struct TestnetBadge: View {
     var body: some View {
         Self.name
-            .font(.caption2.weight(.semibold))
+            .font(.brand(.caption2, weight: .semibold))
             // One line at its own width, never wrapped or hyphenated ("Test-/net"): where it doesn't fit, the chip moves
             // it below the name instead.
             .lineLimit(1)
@@ -76,7 +76,7 @@ struct StellarNameLine: View {
     }
 
     private var name: some View {
-        Text(verbatim: StellarChain.name).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        Text(verbatim: StellarChain.name).font(.brand(.body, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
@@ -101,7 +101,7 @@ struct SheetHeader: View {
                 circleButton("chevron.left", label: Text("Back"), action: onBack)
             }
             if let title {
-                title.font(.title2.weight(.bold))
+                title.font(.brand(.title2, weight: .bold))
             }
             Spacer()
             if let onClose {

@@ -87,7 +87,7 @@ struct ProfileView: View {
                         HStack {
                             SettingsRow("DyorHQ Social", symbol: "person.2.circle", tint: .accent)
                             Spacer()
-                            if social.isSignedIn { Text(social.profile?.handle.map { "@\($0)" } ?? tr("Connected")).font(.footnote).foregroundStyle(Color.brandInkSecondary) }
+                            if social.isSignedIn { Text(social.profile?.handle.map { "@\($0)" } ?? tr("Connected")).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary) }
                         }
                     }
                     #endif
@@ -113,7 +113,7 @@ struct ProfileView: View {
                         HStack {
                             SettingsRow("Perpl Trading", symbol: "bolt.horizontal", tint: .accent)
                             Spacer()
-                            if perplTrading.isReady { Text("Connected").font(.footnote).foregroundStyle(Color.brandInkSecondary) }
+                            if perplTrading.isReady { Text("Connected").font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary) }
                         }
                     }
                     #endif
@@ -275,18 +275,18 @@ struct ProfileView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 #if STELLAR_LITE
-                Text(headerName(account)).font(.title3.weight(.semibold))
+                Text(headerName(account)).font(.brand(.title3, weight: .semibold))
                 #else
-                Text(social.profile?.display_name ?? account.label ?? account.address.short).font(.title3.weight(.semibold))
+                Text(social.profile?.display_name ?? account.label ?? account.address.short).font(.brand(.title3, weight: .semibold))
                 #endif
                 Text(account.method == .watchOnly ? "Watching this address" : "Signed in with \(account.method.title)")
-                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
             }
             Spacer()
             #if STELLAR_LITE
             if Self.opensEditor(account) {
                 Text("Edit", tableName: "StellarProfile", comment: "[tight] Profile on Stellar: beside the account's photo and name at the top of Profile; opens the screen that changes the account's public @handle and photo")
-                    .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
             }
             #endif
         }

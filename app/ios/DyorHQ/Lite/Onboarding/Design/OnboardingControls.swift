@@ -3,6 +3,7 @@
 // canvas surfaces. Colours from `OnboardingColor`, sizes from `OnboardingLayout`. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// Every door and primary button: a full-width rounded rectangle at least 52 pt tall whose label wraps (never cut,
@@ -41,7 +42,7 @@ private struct OnboardingButtonBody: View {
         let shape = RoundedRectangle(cornerRadius: OnboardingLayout.buttonRadius, style: .continuous)
         let pressed = configuration.isPressed
         configuration.label
-            .font(.body.weight(.semibold))
+            .font(.brand(.body, weight: .semibold))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(labelColor)
@@ -153,7 +154,7 @@ struct OnboardingLinkButton: View {
     var body: some View {
         Button(action: action) {
             title
-                .font(.body.weight(.semibold))
+                .font(.brand(.body, weight: .semibold))
                 .foregroundStyle(OnboardingColor.brandAct)
                 .frame(maxWidth: .infinity, minHeight: OnboardingLayout.touchTarget, alignment: alignment)
                 .contentShape(Rectangle())
@@ -242,7 +243,7 @@ struct OnboardingTestnetBadge: View {
 
     var body: some View {
         TestnetBadge.name
-            .font(.caption.weight(.semibold))
+            .font(.brand(.caption, weight: .semibold))
             .foregroundStyle(OnboardingColor.testnetBadgeText)
             .lineLimit(1)
             .fixedSize()
@@ -265,7 +266,7 @@ struct OnboardingNote: View {
 
     var body: some View {
         Paragraph(message)
-            .font(.subheadline)
+            .font(.brand(.subheadline))
             .foregroundStyle(OnboardingColor.textSecondary)
     }
 }

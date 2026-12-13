@@ -36,7 +36,7 @@ struct StellarSelectMarketSheet: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInkSecondary)
                 TextField("Search…", text: $query).autocorrectionDisabled().textInputAutocapitalization(.characters)
             }
-            .font(.body)
+            .font(.brand(.body))
             .padding(.vertical, 12).padding(.horizontal, 14)
             .background(Color.brandControl, in: Capsule())
             .padding(.horizontal, 20).padding(.top, 4)
@@ -70,15 +70,15 @@ struct StellarSelectMarketSheet: View {
         return HStack(spacing: 12) {
             StellarTokenLogo.init(symbol: market.code, classic: asset(market)?.classic, size: 38)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: market.code).font(.body.weight(.bold))
-                Text(verbatim: market.poolName).font(.caption).foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: market.code).font(.brand(.body, weight: .bold))
+                Text(verbatim: market.poolName).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(verbatim: apy)
-                    .font(.body.weight(.semibold)).monospacedDigit()
+                    .font(.brand(.body, weight: .semibold)).monospacedDigit()
                 StellarEarnWords.utilizationValue(utilization)
-                    .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
             }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)

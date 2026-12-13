@@ -52,7 +52,7 @@ struct StellarPortfolioView: View {
                     if status != .needsSignIn {
                         activityCard
                         if let note = live?.coverage.note {
-                            Paragraph(verbatim: note).font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                            Paragraph(verbatim: note).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 4)
                         }
@@ -76,7 +76,7 @@ struct StellarPortfolioView: View {
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(router.period.label).font(.subheadline.weight(.semibold))
+                            Text(router.period.label).font(.brand(.subheadline, weight: .semibold))
                             Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                         }
                     }
@@ -140,19 +140,19 @@ struct StellarPortfolioView: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Cumulative Volume").font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                    Text("Cumulative Volume").font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
                     Spacer()
-                    Text(router.period.label).font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
+                    Text(router.period.label).font(.brand(.caption, weight: .semibold)).foregroundStyle(Color.brand)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(Color.brand.opacity(0.12), in: Capsule())
                 }
                 Text(PriceFormat.usdValue(totals.volume))
-                    .font(.system(size: 38, weight: .semibold, design: .serif))
+                    .font(BrandFont.fixed(38, weight: .semibold))
                     .monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .contentTransition(.numericText(value: totals.volume))
                     .unreadFigure(unread)
                 Paragraph(LocalizedStringResource("Across Spot, Earn and Launch", table: "StellarPortfolio", comment: "Stellar Portfolio, under the cumulative volume: the three sections it adds up, as the cards below name them"))
-                    .font(.caption).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
             }
             // DyorHQ's history with no session (a passkey account whose session is gone): the figures wait for a sign-in
             // the user asks for. Nothing prompts until the button is tapped.
@@ -166,7 +166,7 @@ struct StellarPortfolioView: View {
             }
             // The network's fees, paid in XLM as MON is on Monad: never part of Fees paid.
             Text("Network fees paid: \(StellarFormat.units(totals.networkFeesStroops)) XLM", tableName: "StellarPortfolio", comment: "Stellar Portfolio, under the figures: the Stellar network fees the account paid in the period, apart from Alliodesk's fees. %@ is an amount (0.0154); XLM is never translated")
-                .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 .unreadFigure(unread)
             statusLine
         }
@@ -181,24 +181,24 @@ struct StellarPortfolioView: View {
             SavedLine(date: saved, reading: model.loading)
             if status == .failed, !model.loading { historyError }
         } else if model.loading, live != nil {
-            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Refreshing…").font(.caption2).foregroundStyle(Color.brandInkSecondary) }
+            HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Refreshing…").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary) }
         } else if status == .failed {
             historyError
         } else if let live, status != .needsSignIn, let updated = StellarFormat.date(live.asOf) {
-            Text("Updated \(updated, style: .relative) ago").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+            Text("Updated \(updated, style: .relative) ago").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
         }
     }
 
     private var historyError: some View {
         Label("Part of your history couldn't be read just now, so some figures may be missing. Pull to refresh.", systemImage: "exclamationmark.triangle")
-            .font(.caption2).foregroundStyle(Color.attention)
+            .font(.brand(.caption2)).foregroundStyle(Color.attention)
     }
 
     /// A hero figure: a placeholder while the period has none to show (`unread`).
     private func metric(_ title: LocalizedStringKey, _ value: String, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(Color.brandInkSecondary)
-            Text(value).font(.headline).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
+            Text(title).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
+            Text(value).font(.brand(.headline)).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
                 .unreadFigure(unread)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -219,7 +219,7 @@ struct StellarPortfolioView: View {
     private var breakdownCard: some View {
         let total = max(totals.volume, 0)
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Volume by Section").font(.headline)
+            Text("Volume by Section").font(.brand(.headline))
             if total > 0 {
                 Chart(slices.filter { $0.volume > 0 }) { slice in
                     BarMark(x: .value("Volume", slice.volume))
@@ -238,12 +238,12 @@ struct StellarPortfolioView: View {
                 ForEach(slices) { slice in
                     HStack(spacing: 8) {
                         Circle().fill(color(slice.section)).frame(width: 9, height: 9)
-                        Text(verbatim: slice.section.title).font(.subheadline)
+                        Text(verbatim: slice.section.title).font(.brand(.subheadline))
                         Spacer(minLength: 8)
-                        Text(PriceFormat.usdValue(slice.volume)).font(.subheadline.weight(.medium)).monospacedDigit()
+                        Text(PriceFormat.usdValue(slice.volume)).font(.brand(.subheadline, weight: .medium)).monospacedDigit()
                             .unreadFigure(unread)
                         Text(NumberStyle.percent(total > 0 ? slice.volume / total * 100 : 0, fractionDigits: 0, signed: false))
-                            .font(.caption).monospacedDigit().foregroundStyle(Color.brandInkSecondary).frame(width: 42, alignment: .trailing)
+                            .font(.brand(.caption)).monospacedDigit().foregroundStyle(Color.brandInkSecondary).frame(width: 42, alignment: .trailing)
                             .unreadFigure(unread)
                     }
                 }
@@ -287,9 +287,9 @@ struct StellarPortfolioView: View {
                         .foregroundStyle(onColor(section))
                         .frame(width: 30, height: 30)
                         .background(color(section), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    Text(verbatim: section.title).font(.headline).foregroundStyle(Color.brandInk)
+                    Text(verbatim: section.title).font(.brand(.headline)).foregroundStyle(Color.brandInk)
                     Spacer()
-                    Text(PriceFormat.usdValue(stats.volume)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(Color.brandInk)
+                    Text(PriceFormat.usdValue(stats.volume)).font(.brand(.subheadline, weight: .semibold)).monospacedDigit().foregroundStyle(Color.brandInk)
                         .unreadFigure(unread)
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
                 }
@@ -304,7 +304,7 @@ struct StellarPortfolioView: View {
                 small(section == .earn ? "Trades" : "Received", section == .earn ? "\(stats.trades)" : usd(stats.claimedFees), tint: section != .earn && stats.claimedFees > 0 ? .positive : Color.brandInk, unread: unread)
             }
             if section != .earn {
-                Text("\(stats.trades) trades in the period").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                Text("\(stats.trades) trades in the period").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
                     .unreadFigure(unread)
             } else {
                 earnedSoFar
@@ -323,15 +323,15 @@ struct StellarPortfolioView: View {
         let lifetime = model.shown(.all, live: store?.portfolio[.all], status: status)?.figures.stats(.earn)
         let earned = lifetime?.pnl
         return Text("Earned so far: \(lifetime.map(StellarEarnModel.earnedSoFarText) ?? "—")", tableName: "StellarEarn", comment: "Stellar Portfolio's Earn card, under its figures: what the account's Blend lending has earned so far, whatever the period, in dollars (+$0.42; a trailing * when a market's earnings aren't known)")
-            .font(.caption2).monospacedDigit()
+            .font(.brand(.caption2)).monospacedDigit()
             .foregroundStyle(earned.map { $0 < 0 ? Color.negative : $0 > 0 ? Color.positive : Color.brandInkSecondary } ?? Color.brandInkSecondary)
             .unreadFigure(lifetime == nil && status != .needsSignIn)
     }
 
     private func small(_ title: LocalizedStringKey, _ value: String, tint: Color = Color.brandInk, unread: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption2).foregroundStyle(Color.brandInkSecondary)
-            Text(value).font(.footnote.weight(.semibold)).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+            Text(value).font(.brand(.footnote, weight: .semibold)).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
                 .unreadFigure(unread)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -348,9 +348,9 @@ struct StellarPortfolioView: View {
         let details = Dictionary((store?.activity ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Activity").font(.headline)
+                Text("Activity").font(.brand(.headline))
                 Spacer()
-                Text(verbatim: "\(rows.count)").font(.caption).foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: "\(rows.count)").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
             }
             if rows.isEmpty {
                 Group {
@@ -362,7 +362,7 @@ struct StellarPortfolioView: View {
                         Text("Loading…")
                     }
                 }
-                .font(.subheadline).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+                .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
             } else {
                 VStack(spacing: 0) {
@@ -372,7 +372,7 @@ struct StellarPortfolioView: View {
                     }
                 }
                 if rows.count > shown.count {
-                    Button("Show all \(rows.count)") { showAll = true }.font(.subheadline.weight(.medium)).frame(maxWidth: .infinity)
+                    Button("Show all \(rows.count)") { showAll = true }.font(.brand(.subheadline, weight: .medium)).frame(maxWidth: .infinity)
                 }
             }
         }
@@ -426,13 +426,13 @@ private struct StellarPortfolioActivityRow: View {
                 .foregroundStyle(color)
             VStack(alignment: .leading, spacing: 2) {
                 (presentation.map { StellarActivityRow.title($0.title) } ?? Text(verbatim: row.item.title))
-                    .font(.subheadline.weight(.medium)).lineLimit(1)
-                subtitle(presentation).font(.caption).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                    .font(.brand(.subheadline, weight: .medium)).lineLimit(1)
+                subtitle(presentation).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                if let usd = row.item.usd { Text(PriceFormat.usdValue(usd)).font(.subheadline.weight(.medium)).monospacedDigit() }
-                if let time = row.time { Text(time, style: .relative).font(.caption2).foregroundStyle(Color.brandInkSecondary) }
+                if let usd = row.item.usd { Text(PriceFormat.usdValue(usd)).font(.brand(.subheadline, weight: .medium)).monospacedDigit() }
+                if let time = row.time { Text(time, style: .relative).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary) }
             }
         }
         .padding(.vertical, 8)
@@ -471,11 +471,11 @@ private struct StellarAssetsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("My Holdings").font(.headline)
+                Text("My Holdings").font(.brand(.headline))
                 Spacer()
                 if loading { ProgressView().controlSize(.mini) }
                 else if let value = StellarPortfolioModel.tokensValue(holdings), value > 0 {
-                    Text(PriceFormat.usdValue(value)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                    Text(PriceFormat.usdValue(value)).font(.brand(.subheadline, weight: .semibold)).monospacedDigit()
                 }
             }
 
@@ -492,18 +492,18 @@ private struct StellarAssetsCard: View {
         if !loading, let gap = tokenGap(empty: assets.isEmpty) {
             // A read that failed in part is said, with Retry, never passed off as all the account holds.
             VStack(alignment: .leading, spacing: 8) {
-                Paragraph(gap).font(.footnote).foregroundStyle(Color.brandInkSecondary)
-                Button("Retry", systemImage: "arrow.clockwise", action: retry).font(.footnote.weight(.medium))
+                Paragraph(gap).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                Button("Retry", systemImage: "arrow.clockwise", action: retry).font(.brand(.footnote, weight: .medium))
             }
         }
         let unpriced = StellarPortfolioModel.unpricedCodes(assets)
         if !loading, StellarPortfolioModel.tokensValue(holdings) != nil, !unpriced.isEmpty {
             // A token nothing prices is no failure: the total is of the rest, and says what it leaves out.
             Paragraph("Doesn't include \(StellarPortfolioModel.codeList(unpriced)): no price found.")
-                .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
         }
         if assets.isEmpty, loading || tokenGap(empty: true) == nil {
-            Text(loading ? "Reading the wallet…" : "No tokens in this wallet yet.").font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+            Text(loading ? "Reading the wallet…" : "No tokens in this wallet yet.").font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
                 .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
         }
         if !assets.isEmpty {
@@ -536,7 +536,7 @@ private struct StellarAssetsCard: View {
                 }
             }
             if assets.count > shown.count {
-                Button("Show all \(assets.count)") { showAllTokens = true }.font(.subheadline.weight(.medium)).frame(maxWidth: .infinity)
+                Button("Show all \(assets.count)") { showAllTokens = true }.font(.brand(.subheadline, weight: .medium)).frame(maxWidth: .infinity)
             }
         }
     }
@@ -562,15 +562,15 @@ private struct StellarAssetsCard: View {
             StellarTokenLogo.init(symbol: code, classic: classic, image: image, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(verbatim: code).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInk)
+                    Text(verbatim: code).font(.brand(.subheadline, weight: .semibold)).foregroundStyle(Color.brandInk)
                     if let badge { StellarTokenBadge(badge) }
                 }
-                note.font(.caption).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                note.font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(verbatim: StellarFormat.units(balance, decimals: decimals, compact: true)).font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(Color.brandInk)
-                if let value { Text(PriceFormat.usdValue(value)).font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit() }
+                Text(verbatim: StellarFormat.units(balance, decimals: decimals, compact: true)).font(.brand(.subheadline, weight: .medium)).monospacedDigit().foregroundStyle(Color.brandInk)
+                if let value { Text(PriceFormat.usdValue(value)).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit() }
             }
         }
         .padding(.vertical, 8)

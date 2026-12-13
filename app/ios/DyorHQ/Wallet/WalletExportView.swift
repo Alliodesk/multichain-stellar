@@ -144,7 +144,7 @@ struct WalletExportView: View {
     private var watchOnlySection: some View {
         Section {
             Label("You're watching this address — there's no key to export.", systemImage: "eye")
-                .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
         } footer: {
             Paragraph("Import a wallet with its private key or recovery phrase to sign, trade, and export it later.").brandSectionNote()
         }
@@ -155,9 +155,9 @@ struct WalletExportView: View {
     private var warningSection: some View {
         Section {
             Label("Anyone with this key has full control of your funds. Never share it — Alliodesk support will never ask for it.", systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote).foregroundStyle(Color.attention)
+                .font(.brand(.footnote)).foregroundStyle(Color.attention)
             Label("Only enter it into a wallet you trust (MetaMask, Rabby, OKX…). A hardware wallet is safest.", systemImage: "hand.raised.fill")
-                .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let short = session.address?.short {
@@ -230,7 +230,7 @@ private struct PrivyExportSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
                 if let status {
-                    Paragraph(status).font(.footnote).foregroundStyle(Color.attention)
+                    Paragraph(status).font(.brand(.footnote)).foregroundStyle(Color.attention)
                         .frame(maxWidth: .infinity).padding().background(Color.brandCanvas)
                 }
             }

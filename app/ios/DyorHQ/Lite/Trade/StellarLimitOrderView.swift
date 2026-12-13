@@ -137,7 +137,7 @@ struct StellarLimitOrderView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "\(StellarFormat.amount(Int64(order.amount) ?? 0, code: LiteSpendAsset.code(ofClassic: order.selling), decimals: 7))")
                         Text(LocalizedStringResource("at \(order.priceShown) \(LiteSpendAsset.code(ofClassic: order.buying)) each", table: "StellarSwap", comment: "Under an open limit order's amount: the price it sells at, per unit, and the asset it is paid in (its code, never translated)"))
-                            .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                            .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                     }
                     Spacer()
                     Button(role: .destructive) { cancel(order) } label: {

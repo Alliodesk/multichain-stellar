@@ -322,13 +322,13 @@ struct StellarKeyWarningSection: View {
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
-            .font(.footnote).foregroundStyle(Color.attention)
+            .font(.brand(.footnote)).foregroundStyle(Color.attention)
             Label {
                 Text(Self.trustedWallets)
             } icon: {
                 Image(systemName: "hand.raised.fill")
             }
-            .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+            .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
         } footer: {
             Group {
                 if let short = wallet?.short {
@@ -371,13 +371,13 @@ struct StellarRecoveryPhraseWarning: View {
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
             }
-            .font(.footnote).foregroundStyle(Color.attention)
+            .font(.brand(.footnote)).foregroundStyle(Color.attention)
             Label {
                 Text(Self.trustedWallets)
             } icon: {
                 Image(systemName: "hand.raised.fill")
             }
-            .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+            .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
         } footer: {
             Group {
                 if let wallet {

@@ -72,20 +72,20 @@ struct StellarActivityRow: View {
                 .background(Color.brand.opacity(0.14), in: Circle())
                 .foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Self.title(presentation.title).font(.subheadline.weight(.medium))
+                Self.title(presentation.title).font(.brand(.subheadline, weight: .medium))
                 if let status = Self.statusText(item.status) {
-                    status.font(.caption).foregroundStyle(Color.brandInkSecondary)
+                    status.font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
                 } else if let subtitle = presentation.subtitle {
                     subtitleLine(subtitle)
                 }
                 if let fee = Self.fee(presentation) {
-                    fee.font(.caption2).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    fee.font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
                 }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 if let at = StellarFormat.date(item.at) {
-                    Text("\(RelativeTime.short(Int(at.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                    Text("\(RelativeTime.short(Int(at.timeIntervalSince1970))) ago").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
                 }
                 if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.brandInkSecondary) }
             }
@@ -102,7 +102,7 @@ struct StellarActivityRow: View {
                 StellarAvatar(uri: identity.avatar, size: 12)
             }
             Self.subtitle(subtitle, name: { identity?.name ?? StellarIdentity.short($0) })
-                .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
         }
     }
 

@@ -56,12 +56,12 @@ struct StellarAmountField: View {
         HStack(spacing: 12) {
             field
                 .keyboardType(.decimalPad)
-                .font(.title2.weight(.medium))
+                .font(.brand(.title2, weight: .medium))
                 .monospacedDigit()
                 .textFieldStyle(.plain)
             if let code {
                 Text(verbatim: code)
-                    .font(.headline)
+                    .font(.brand(.headline))
                     .foregroundStyle(Color.brandInkSecondary)
             }
             if let onMax {

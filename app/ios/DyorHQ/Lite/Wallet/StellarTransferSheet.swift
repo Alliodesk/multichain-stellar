@@ -355,14 +355,14 @@ struct StellarTransferSheet: View {
                     VStack(alignment: .leading, spacing: 1) {
                         // Concrete colours: a menu's label draws its hierarchical styles in the tint.
                         HStack(spacing: 6) {
-                            Text(verbatim: market.code).font(.headline).foregroundStyle(Color.brandInk)
+                            Text(verbatim: market.code).font(.brand(.headline)).foregroundStyle(Color.brandInk)
                             if twin(of: market) != nil { StellarTokenBadge(.testAsset) }
                         }
-                        Text(verbatim: StellarEarnModel.poolLabel(market.poolName)).font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                        Text(verbatim: StellarEarnModel.poolLabel(market.poolName)).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Text("\(NumberStyle.percent(market.supplyApyPercent, signed: false)) APY", tableName: "StellarWallet", comment: "[tight] Transfer on Stellar, beside a Blend lending market: the yearly rate supplying it earns. %@ is a percentage (3.10%). APY: annual percentage yield")
-                        .font(.subheadline.weight(.medium))
+                        .font(.brand(.subheadline, weight: .medium))
                         .foregroundStyle(Color.brand)
                         .monospacedDigit()
                     Image(systemName: "chevron.up.chevron.down")
@@ -449,7 +449,7 @@ struct StellarTransferSheet: View {
             DetailRow("Amount", verbatim: StellarFormat.amount(review.amount, code: shown.code, decimals: shown.decimals))
             if review.all {
                 Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
-                    .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             DetailRow(deposit ? "To" : "From", verbatim: StellarEarnModel.poolLabel(market.poolName)) // not localized: Blend is a protocol's name, the pool's is its own

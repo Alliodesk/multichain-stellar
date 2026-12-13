@@ -112,7 +112,7 @@ struct StellarReceiveSheet: View {
         VStack(spacing: 8) {
             StellarDepositAddress(address: address) { copy(address) }
             Paragraph(LocalizedStringResource("Send XLM or any asset you've enabled. No memo needed.", table: "StellarWallet", comment: "Deposit on Stellar, under the account's address: what can be sent to it, and that no memo is needed (an exchange may ask for one when it sends to a shared address; this one is the user's own). XLM and Stellar are never translated"))
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(Color.brandInkSecondary)
                 .multilineTextAlignment(.center)
         }
@@ -264,7 +264,7 @@ struct StellarIssuerRow: View {
         } label: {
             Text("Issuer", tableName: "StellarWallet", comment: "A Stellar review's row: the account that issues the asset (a classic Stellar asset is named by its code and its issuer). The value is the issuer's whole address")
         }
-        .font(.subheadline)
+        .font(.brand(.subheadline))
     }
 }
 
@@ -285,8 +285,8 @@ private struct StellarDepositRow: View {
                 .frame(width: 28)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                title.font(.body).foregroundStyle(Color.brandInk)
-                if let detail { detail.font(.footnote).foregroundStyle(Color.brandInkSecondary) }
+                title.font(.brand(.body)).foregroundStyle(Color.brandInk)
+                if let detail { detail.font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary) }
             }
             Spacer(minLength: 8)
             if busy {

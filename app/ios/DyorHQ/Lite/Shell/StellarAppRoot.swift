@@ -82,6 +82,8 @@ struct StellarAppRoot: View {
         }
         .animation(Motion.settle(reduceMotion: reduceMotion), value: resolved.screen)
         .overlay(alignment: .bottom) { linkNotice }
+        // The brand serif for every text that sets no font of its own, in every screen and sheet below.
+        .font(.brandBody)
         .animation(.default, value: router.linkNotice)
         // A tapped banner's screen opens once the app may navigate: the account it names signed in, its Stellar screens
         // on (not onboarding), and no review, approved action or prompt on screen (RootView's `NotificationRouteGate`).
@@ -271,7 +273,7 @@ struct StellarAppRoot: View {
     @ViewBuilder private var linkNotice: some View {
         if let notice = router.linkNotice {
             Paragraph(notice)
-                .font(.footnote.weight(.medium))
+                .font(.brand(.footnote, weight: .medium))
                 .foregroundStyle(Color.brandInk)
                 .padding(.horizontal, 14).padding(.vertical, 9)
                 .background(Color.brandCard, in: Capsule())

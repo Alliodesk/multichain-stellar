@@ -61,7 +61,7 @@ struct StellarRateChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             title
-                .font(.subheadline.weight(.semibold))
+                .font(.brand(.subheadline, weight: .semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
             chart
                 .frame(height: 240)
@@ -145,7 +145,7 @@ struct StellarRateChart: View {
                     if range != option { Haptics.selection(); range = option }
                 } label: {
                     Self.chip(option)
-                        .font(.caption.weight(active ? .bold : .regular))
+                        .font(.brand(.caption, weight: active ? .bold : .regular))
                         .foregroundStyle(active ? Color.brandInk : Color.brandInkSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)

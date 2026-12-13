@@ -3,6 +3,7 @@
 // dismissed with VoiceOver's action), and the steps' host times it. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 
 /// "Signed in with …" and who holds the key, for the way the account signed in: a seal, the title, and the custody
@@ -107,11 +108,11 @@ struct StellarSignedInCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Self.titleToDetail) {
                 OnboardingCopy.text(kind.title)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.brand(.subheadline, weight: .semibold))
                     .foregroundStyle(OnboardingColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Paragraph(kind.detail)
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

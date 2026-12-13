@@ -128,7 +128,7 @@ struct StellarLogoMonogram: View {
             // One line, shrunk rather than wrapped, inset from the sides so wide letters fit the circle. "?" for an asset
             // with no symbol that draws.
             Text(verbatim: letters.isEmpty ? "?" : letters.uppercased())
-                .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+                .font(BrandFont.fixed(size * 0.4, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, size * 0.12)

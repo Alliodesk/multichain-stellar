@@ -72,15 +72,15 @@ struct PriceAlertsView: View {
             if !settings.notificationsEnabled || !settings.notifyPriceAlerts {
                 Section {
                     Label("Turn on Notifications and Price Alerts above to receive these.", systemImage: "bell.slash")
-                        .font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                        .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
                 }
             }
             Section {
                 if alerts.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("No price alerts yet.").font(.subheadline.weight(.medium))
+                        Text("No price alerts yet.").font(.brand(.subheadline, weight: .medium))
                         Button("Add an Alert", systemImage: "plus") { Haptics.tap(); showCreate = true }
-                            .font(.subheadline).buttonStyle(.borderless)
+                            .font(.brand(.subheadline)).buttonStyle(.borderless)
                     }
                     .padding(.vertical, 2)
                 } else {
@@ -88,9 +88,9 @@ struct PriceAlertsView: View {
                         HStack(spacing: 12) {
                             TokenLogo(token: Token(address: alert.token, symbol: alert.symbol, name: alert.symbol, decimals: alert.decimals), size: 32)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(alert.symbol).font(.subheadline.weight(.semibold))
+                                Text(alert.symbol).font(.brand(.subheadline, weight: .semibold))
                                 Text(alert.above ? "Above \(PriceFormat.usdPrice(alert.target))" : "Below \(PriceFormat.usdPrice(alert.target))")
-                                    .font(.caption).foregroundStyle(Color.brandInkSecondary)
+                                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
                                     .accessibilityLabel(alert.above ? "Above \(PriceFormat.spoken(alert.target))" : "Below \(PriceFormat.spoken(alert.target))")
                             }
                             Spacer()

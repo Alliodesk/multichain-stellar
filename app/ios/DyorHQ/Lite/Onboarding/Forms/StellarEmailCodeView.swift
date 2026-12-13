@@ -7,6 +7,7 @@
 // (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import PrivySDK
 import SwiftUI
 
@@ -156,18 +157,18 @@ struct StellarEmailCodeView: View {
         let plays = phaseMoved
         return VStack(alignment: .leading, spacing: 0) {
             Paragraph(OnboardingCopy.continueWithEmail)
-                .font(.largeTitle.weight(.bold))
+                .font(.brand(.largeTitle, weight: .bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($a11yFocus, equals: .emailTitle)
                 .stepItem(visible, plays: plays, fromLeading: true, 0)
             Paragraph(Self.subtitle)
-                .font(.body)
+                .font(.brand(.body))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: plays, fromLeading: true, 1)
             Text("Email")
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .accessibilityHidden(true)
                 .padding(.top, Space.group)
@@ -176,7 +177,7 @@ struct StellarEmailCodeView: View {
                 .padding(.top, Space.hair)
                 .stepItem(visible, plays: plays, fromLeading: true, 3)
             Paragraph(Self.olderAccountNote)
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: plays, fromLeading: true, 4)
@@ -185,7 +186,7 @@ struct StellarEmailCodeView: View {
             // At AX3 and larger the dock drops its 'Next:' line, and the screen shows it here.
             if !OnboardingDock<EmptyView, EmptyView>.showsNextLine(typeSize) {
                 Paragraph(StellarEmailCopy.next)
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .padding(.top, Space.group)
             }
@@ -204,7 +205,7 @@ struct StellarEmailCodeView: View {
         if let found = olderAccount, found == trimmedEmail {
             VStack(alignment: .leading, spacing: Space.tight) {
                 Paragraph(Self.olderAccountFound)
-                    .font(.body.weight(.semibold))
+                    .font(.brand(.body, weight: .semibold))
                     .foregroundStyle(OnboardingColor.textPrimary)
                     .accessibilityFocused($a11yFocus, equals: .olderAccount)
                 OnboardingLinkButton(Text(Self.useEmailAndPassword), alignment: .leading) {
@@ -228,7 +229,7 @@ struct StellarEmailCodeView: View {
         .submitLabel(.send)
         .onSubmit { Task { await sendCode(firstTime: true) } }
         .focused($emailFocused)
-        .font(.body)
+        .font(.brand(.body))
         .accessibilityLabel(Text("Email"))
         .frame(minHeight: StellarEmailLayout.fieldText)
         .onboardingField(focused: emailFocused)
@@ -241,13 +242,13 @@ struct StellarEmailCodeView: View {
         let visible = shown(.code)
         return VStack(alignment: .leading, spacing: 0) {
             Paragraph(StellarEmailCopy.codeTitle)
-                .font(.largeTitle.weight(.bold))
+                .font(.brand(.largeTitle, weight: .bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($a11yFocus, equals: .codeTitle)
                 .stepItem(visible, plays: true, fromLeading: false, 0)
             Paragraph(StellarEmailCopy.codeSentTo(sentTo ?? email))
-                .font(.body)
+                .font(.brand(.body))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: true, fromLeading: false, 1)
@@ -263,7 +264,7 @@ struct StellarEmailCodeView: View {
                 } icon: {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(OnboardingColor.positive)
                 }
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.top, Space.base)
@@ -328,7 +329,7 @@ struct StellarEmailCodeView: View {
     private var resendControl: some View {
         if resendRemaining > 0 {
             StellarEmailCopy.sendNewCodeIn(resendRemaining)
-                .font(.body.weight(.semibold))
+                .font(.brand(.body, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))

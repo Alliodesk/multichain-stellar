@@ -397,7 +397,7 @@ struct StellarSearchSheet: View {
                         HStack(alignment: .firstTextBaseline) {
                             InlineError(message: message)
                             Spacer(minLength: 8)
-                            Button("Retry") { retries += 1 }.font(.footnote.weight(.semibold))
+                            Button("Retry") { retries += 1 }.font(.brand(.footnote, weight: .semibold))
                         }
                     }
                 }
@@ -512,7 +512,7 @@ struct StellarSearchSheet: View {
             StellarTokenLogo.init(symbol: entry.code, classic: entry.classic, image: entry.image, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(verbatim: entry.code).font(.headline).lineLimit(1)
+                    Text(verbatim: entry.code).font(.brand(.headline)).lineLimit(1)
                     // The label is read whole, Unverified above all: a long code gives way to it ("USDC-XTAR-SOROSWAP-LP"
                     // left "No…" of Spanish's "No verificado").
                     if let badge = entry.badge { StellarTokenBadge(badge).fixedSize() }
@@ -520,7 +520,7 @@ struct StellarSearchSheet: View {
                 (offers(entry)
                     ? Text(verbatim: entry.detail)
                     : Text("Trades on its Launch page", tableName: "StellarToken", comment: "The Stellar token search in Swap, under a coin still on its bonding curve: it can't be swapped, it is bought and sold on its Launch page"))
-                    .font(.footnote).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
             }
             Spacer()
             if entry.units > 0 {

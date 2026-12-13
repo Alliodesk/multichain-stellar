@@ -96,7 +96,7 @@ private struct LogoMonogram: View {
             // letters skip the isolate around right-to-left text (`ChainText.leading`); "?" for a token with no symbol
             // that draws, as the launch views show.
             Text(letters.isEmpty ? "?" : letters.uppercased())
-                .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
+                .font(BrandFont.fixed(size * 0.4, weight: .bold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, size * 0.12)
@@ -141,7 +141,7 @@ struct TokenBadgeView: View {
         if let title = badge.title {
             let tint = badge.isWarning ? Color.attention : Color.brand
             Text(title)
-                .font(.caption2.weight(.semibold))
+                .font(.brand(.caption2, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8) // shrinks a little before it truncates: the label's point is its whole name
                 .foregroundStyle(tint)
@@ -157,7 +157,7 @@ struct TokenBadgeView: View {
 struct UnverifiedBadge: View {
     var body: some View {
         Text("Unverified")
-            .font(.caption2.weight(.semibold))
+            .font(.brand(.caption2, weight: .semibold))
             .foregroundStyle(Color.attention)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(Color.attention.opacity(0.14), in: Capsule())
@@ -194,7 +194,7 @@ struct Avatar: View {
             if initials.isEmpty {
                 Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(Color.brandInkSecondary)
             } else {
-                Text(initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(Color.brandInkSecondary)
+                Text(initials).font(BrandFont.fixed(size * 0.4, weight: .semibold)).foregroundStyle(Color.brandInkSecondary)
             }
         }
     }
@@ -234,17 +234,18 @@ extension UIImage {
 /// Signed percentage in the semantic color, with a text sign so color is never the only cue.
 struct ChangeText: View {
     let value: Double?
-    var style: Font = .subheadline
+    /// The text style it's drawn in, in the brand serif.
+    var style: Font.TextStyle = .subheadline
 
     var body: some View {
         if let raw = value {
             let value = abs(raw) < 0.005 ? 0 : raw
             Text(NumberStyle.percent(value))
-                .font(style.weight(.medium))
+                .font(.brand(style, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary)
         } else {
-            Text(verbatim: "—").font(style).foregroundStyle(Color.brandInkSecondary)
+            Text(verbatim: "—").font(.brand(style)).foregroundStyle(Color.brandInkSecondary)
         }
     }
 }
@@ -257,7 +258,7 @@ struct ChangeBadge: View {
         if let raw = value {
             let value = abs(raw) < 0.005 ? 0 : raw
             Text(NumberStyle.percent(value))
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -275,8 +276,8 @@ struct USDText: View {
     private let isPrice: Bool
     private let font: Font
 
-    init(price: Double?, font: Font = .body) { dollars = price; isPrice = true; self.font = font }
-    init(value: Double?, font: Font = .body) { dollars = value; isPrice = false; self.font = font }
+    init(price: Double?, font: Font = .brandBody) { dollars = price; isPrice = true; self.font = font }
+    init(value: Double?, font: Font = .brandBody) { dollars = value; isPrice = false; self.font = font }
 
     var body: some View {
         if let dollars, dollars.isFinite {
@@ -298,7 +299,7 @@ struct AmountText: View {
     let amount: BigUInt
     let token: Token
     var compact = false
-    var font: Font = .body
+    var font: Font = .brandBody
 
     var body: some View {
         // An amount with its symbol, nothing to translate: shown as it is, never the key "%@ %@".
@@ -350,12 +351,12 @@ struct AmountField: View {
         HStack(spacing: 12) {
             field
                 .keyboardType(.decimalPad)
-                .font(.title2.weight(.medium))
+                .font(.brand(.title2, weight: .medium))
                 .monospacedDigit()
                 .textFieldStyle(.plain)
             if let token {
                 Text(token.symbol)
-                    .font(.headline)
+                    .font(.brand(.headline))
                     .foregroundStyle(Color.brandInkSecondary)
             }
             if let onMax {
@@ -410,7 +411,7 @@ struct SavedLine: View {
     var body: some View {
         HStack(spacing: 6) {
             if reading { ProgressView().controlSize(.mini) }
-            Text("Updated \(date, style: .relative) ago").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+            Text("Updated \(date, style: .relative) ago").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
         }
     }
 }
@@ -451,7 +452,7 @@ struct InlineError: View {
             }
         } icon: { Image(systemName: "exclamationmark.triangle.fill") }
             .modifier(ParagraphLabel())
-            .font(.footnote)
+            .font(.brand(.footnote))
             .foregroundStyle(Color.attention)
             .symbolRenderingMode(.hierarchical)
             .accessibilityLabel(Text("Error: \(spoken)"))
@@ -522,7 +523,7 @@ struct PrimaryButton: View {
                 if isBusy { ProgressView().controlSize(.small).tint(foreground) }
                 else if let systemImage { Image(systemName: systemImage) }
                 else if let image { Image(image) }
-                title.fontWeight(.semibold)
+                title.font(.brandBodyBold)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
@@ -562,7 +563,7 @@ struct DetailRows<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 10) { content }
-            .font(.subheadline)
+            .font(.brand(.subheadline))
     }
 }
 
@@ -630,7 +631,7 @@ struct TransactionProgress: View {
                         // Until it confirms, the explorer is the only way to see whether a sent step landed — which the
                         // user must check before trying again after an error.
                         if !events.contains(.confirmed(label, hash)) {
-                            Link("View", destination: Monad.explorerTransaction(hash)).font(.footnote)
+                            Link("View", destination: Monad.explorerTransaction(hash)).font(.brand(.footnote))
                         }
                     }
                 case .confirmed(let label, let hash):
@@ -647,15 +648,15 @@ struct TransactionProgress: View {
                         }
                         Spacer()
                         if let onView {
-                            Button("View") { onView(hash) }.font(.footnote)
+                            Button("View") { onView(hash) }.font(.brand(.footnote))
                         } else {
-                            Link("View", destination: Monad.explorerTransaction(hash)).font(.footnote)
+                            Link("View", destination: Monad.explorerTransaction(hash)).font(.brand(.footnote))
                         }
                     }
                 }
             }
         }
-        .font(.subheadline)
+        .font(.brand(.subheadline))
         .symbolRenderingMode(.hierarchical)
     }
 }

@@ -1550,10 +1550,10 @@ struct HomeHeader: View {
                     if let error {
                         Image(systemName: "wifi.exclamationmark").foregroundStyle(Color.attention).accessibilityLabel(error)
                     } else if let updatedAt {
-                        Text(updatedAt, style: .relative).font(.caption2).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                        Text(updatedAt, style: .relative).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
                     }
                 }
-                .font(.body)
+                .font(.brand(.body))
                 .padding(.horizontal, 14)
                 .frame(height: 44)
                 .background(Color.brandCard, in: Capsule())
@@ -1572,7 +1572,7 @@ struct HomeHeader: View {
                         let unread = NotificationHub.shared.unreadCount
                         if unread > 0 {
                             Text(verbatim: unread > 99 ? "99+" : "\(unread)")
-                                .font(.caption2.weight(.bold)).foregroundStyle(Color.onStatus)
+                                .font(.brand(.caption2, weight: .bold)).foregroundStyle(Color.onStatus)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Color.negative, in: Capsule())
                                 .offset(x: 4, y: -2)

@@ -949,7 +949,7 @@ struct DeleteAccountView: View {
                     .padding(.vertical, 2)
             } else {
                 Paragraph(AccountDeletion.passkeyNoStellarAddress)
-                    .font(.subheadline)
+                    .font(.brand(.subheadline))
             }
             #else
             Text(address.checksummed)
@@ -959,7 +959,7 @@ struct DeleteAccountView: View {
                 .padding(.vertical, 2)
             #endif
             Paragraph("Deleting removes your passkey, which is this wallet's only key. Assume this is permanent unless you export the recovery phrase first.")
-                .font(.subheadline)
+                .font(.brand(.subheadline))
         } header: {
             Text("Your wallet").brandSectionNote()
         }
@@ -974,13 +974,13 @@ struct DeleteAccountView: View {
                 #endif
             } label: {
                 Label(exported ? "Recovery Phrase Exported" : "Export Recovery Phrase", systemImage: exported ? "checkmark.seal.fill" : "key.horizontal")
-                    .fontWeight(.semibold)
+                    .font(.brandBodyBold)
                     .foregroundStyle(exported ? Color.positive : Color.brand)
             }
             if wallet.moveFundsOut != .unavailable {
                 Button { moveFundsOut(wallet.moveFundsOut) } label: {
                     Label("Move Funds Out", systemImage: "arrow.up.right")
-                        .fontWeight(.semibold)
+                        .font(.brandBodyBold)
                         .foregroundStyle(Color.brand)
                 }
             }
@@ -1091,10 +1091,10 @@ struct DeletionNoticeView: View {
                             .foregroundStyle(Color.attention)
                             .accessibilityHidden(true)
                         Text("Account deleted, one step left")
-                            .font(.title2.weight(.bold))
+                            .font(.brand(.title2, weight: .bold))
                             .multilineTextAlignment(.center)
                         Paragraph(message)
-                            .font(.subheadline)
+                            .font(.brand(.subheadline))
                             .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                     }
@@ -1135,10 +1135,10 @@ struct AccountDeletedView: View {
                             .font(.system(size: 48, weight: .semibold))
                             .foregroundStyle(Color.positive)
                         Text(done.title)
-                            .font(.title2.weight(.bold))
+                            .font(.brand(.title2, weight: .bold))
                         if let note = done.recentlyDeleted {
                             Paragraph(note)
-                                .font(.subheadline)
+                                .font(.brand(.subheadline))
                                 .foregroundStyle(Color.brandInkSecondary)
                                 .multilineTextAlignment(.center)
                         }
@@ -1154,7 +1154,7 @@ struct AccountDeletedView: View {
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
                         }
-                        .font(.subheadline)
+                        .font(.brand(.subheadline))
                         .modifier(ParagraphLabel())
                     }
                 }
@@ -1162,7 +1162,7 @@ struct AccountDeletedView: View {
                 Section {
                     if done.passkeyRemains {
                         Label(done.stepsHeading, systemImage: "exclamationmark.triangle.fill")
-                            .font(.headline)
+                            .font(.brand(.headline))
                             .foregroundStyle(Color.attention)
                     }
                     ForEach(Array(done.steps.enumerated()), id: \.offset) { index, step in

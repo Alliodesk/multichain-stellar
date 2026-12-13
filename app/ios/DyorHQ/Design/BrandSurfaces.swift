@@ -41,16 +41,66 @@ extension View {
     }
 }
 
-/// The brand's colours for the UIKit controls SwiftUI draws through (`Picker` in the segmented style): the track on
-/// `brandControl`, the chosen segment on `brandCanvas`, and the words in ink. Set once, at launch, before any is made.
+/// The brand's colours and serif for the UIKit controls SwiftUI draws through: `Picker` in the segmented style (the track
+/// on `brandControl`, the chosen segment on `brandCanvas`, the words in ink), navigation bar titles (Bold, in ink), bar
+/// buttons and tab bar labels. Set once, at launch, before any is made. The bars keep the system's backgrounds: a
+/// material once content scrolls under them, none at the scroll edge.
 @MainActor
 enum BrandAppearance {
     static func apply() {
         let segmented = UISegmentedControl.appearance()
         segmented.backgroundColor = .brandToken(.control)
         segmented.selectedSegmentTintColor = .brandToken(.canvas)
-        segmented.setTitleTextAttributes([.foregroundColor: UIColor.brandToken(.inkSecondary)], for: .normal)
-        segmented.setTitleTextAttributes([.foregroundColor: UIColor.brandToken(.ink)], for: .selected)
+        segmented.setTitleTextAttributes([.foregroundColor: UIColor.brandToken(.inkSecondary),
+                                          .font: BrandFont.uiFont(size: segmentSize)], for: .normal)
+        segmented.setTitleTextAttributes([.foregroundColor: UIColor.brandToken(.ink),
+                                          .font: BrandFont.uiFont(size: segmentSize, bold: true)], for: .selected)
+
+        let bar = UINavigationBar.appearance()
+        bar.standardAppearance = navigationBar(transparent: false)
+        bar.scrollEdgeAppearance = navigationBar(transparent: true)
+        bar.compactAppearance = navigationBar(transparent: false)
+        bar.compactScrollEdgeAppearance = navigationBar(transparent: true)
+
+        let item = UIBarButtonItem.appearance()
+        for state in [UIControl.State.normal, .highlighted, .disabled] {
+            item.setTitleTextAttributes([.font: barButtonFont], for: state)
+        }
+
+        let tab = UITabBarItem.appearance()
+        for state in [UIControl.State.normal, .selected] {
+            tab.setTitleTextAttributes([.font: BrandFont.uiFont(size: tabSize)], for: state)
+        }
+    }
+
+    /// The segmented control's and tab bar's type sizes: the system's, which don't follow Dynamic Type.
+    private static let segmentSize: CGFloat = 13
+    private static let tabSize: CGFloat = 11
+
+    /// A bar button's title: the serif at the body size.
+    private static var barButtonFont: UIFont { BrandFont.uiFont(size: BrandFont.size(.body)) }
+
+    /// A navigation bar's appearance: the system's background (or none, at the scroll edge), titles in the Bold serif and
+    /// in ink, and its buttons in the serif.
+    private static func navigationBar(transparent: Bool) -> UINavigationBarAppearance {
+        let appearance = UINavigationBarAppearance()
+        if transparent { appearance.configureWithTransparentBackground() } else { appearance.configureWithDefaultBackground() }
+        let ink = UIColor.brandToken(.ink)
+        appearance.titleTextAttributes = [.font: BrandFont.uiFont(size: BrandFont.size(.headline), bold: true), .foregroundColor: ink]
+        // The large title follows Dynamic Type, as the system's does; the inline title keeps its size, as the system's does.
+        appearance.largeTitleTextAttributes = [.font: BrandFont.uiFont(style: .largeTitle, bold: true), .foregroundColor: ink]
+        let buttons = UIBarButtonItemAppearance(style: .plain)
+        let done = UIBarButtonItemAppearance(style: .done)
+        for state in [buttons.normal, buttons.highlighted, buttons.disabled, buttons.focused] {
+            state.titleTextAttributes = [.font: barButtonFont]
+        }
+        for state in [done.normal, done.highlighted, done.disabled, done.focused] {
+            state.titleTextAttributes = [.font: BrandFont.uiFont(size: BrandFont.size(.body), bold: true)]
+        }
+        appearance.buttonAppearance = buttons
+        appearance.backButtonAppearance = buttons
+        appearance.doneButtonAppearance = done
+        return appearance
     }
 }
 

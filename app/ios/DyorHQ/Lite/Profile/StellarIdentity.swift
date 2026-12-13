@@ -115,7 +115,7 @@ struct StellarAvatar: View {
             if initials.isEmpty {
                 Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(Color.brandInkSecondary)
             } else {
-                Text(verbatim: initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: initials).font(BrandFont.fixed(size * 0.4, weight: .semibold)).foregroundStyle(Color.brandInkSecondary)
             }
         }
     }

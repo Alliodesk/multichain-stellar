@@ -234,7 +234,7 @@ struct StellarReadyContent: View {
         let lines = infoLines
         VStack(alignment: .leading, spacing: 0) {
             Text("You're all set", tableName: "StellarOnboarding", comment: "Onboarding's last step: the title once the account is ready")
-                .font(.largeTitle.weight(.bold))
+                .font(.brand(.largeTitle, weight: .bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .onboardingEntrance(appeared, dx: shift)
@@ -251,7 +251,7 @@ struct StellarReadyContent: View {
                 .onboardingEntrance(appeared, dx: shift, delay: 2 * stagger)
             }
             Text("What do you want to try first?", tableName: "StellarOnboarding", comment: "Onboarding's last step: the one optional question above the list of features to start with")
-                .font(.title3.weight(.semibold))
+                .font(.brand(.title3, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityHint(Text("Optional. Enter Alliodesk goes to Home.", tableName: "StellarOnboarding", comment: "VoiceOver hint on onboarding's question of what to try first: answering is optional, and the Enter Alliodesk button opens Home. Alliodesk is never translated"))
@@ -333,7 +333,7 @@ struct StellarReadyContent: View {
                 (state.copied ? Self.copiedWord : Self.copyWord)
                     .contentTransition(.opacity)
             }
-            .font(.footnote.weight(.semibold))
+            .font(.brand(.footnote, weight: .semibold))
             .foregroundStyle(OnboardingColor.brandAct)
             .lineLimit(1)
             .fixedSize()
@@ -387,7 +387,7 @@ struct StellarReadyContent: View {
 
     private func infoText(_ line: LocalizedStringResource) -> some View {
         Paragraph(line)
-            .font(.footnote)
+            .font(.brand(.footnote))
             .foregroundStyle(OnboardingColor.textSecondary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -398,7 +398,7 @@ struct StellarReadyContent: View {
     /// mark's centres sit on the name's first line.
     private var nameCapHalf: CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
-        return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).capHeight / 2
+        return BrandFont.uiFont(style: .body, bold: true, compatibleWith: traits).capHeight / 2
     }
 
     /// One choice: a button that selects it, or clears it when it is already chosen (none is allowed). No action blue:
@@ -418,10 +418,10 @@ struct StellarReadyContent: View {
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHalf }
                 VStack(alignment: .leading, spacing: Space.hair) {
                     feature.name
-                        .font(.body.weight(.semibold))
+                        .font(.brand(.body, weight: .semibold))
                         .foregroundStyle(OnboardingColor.textPrimary)
                     Paragraph(feature.readyDetail)
-                        .font(.footnote)
+                        .font(.brand(.footnote))
                         .foregroundStyle(OnboardingColor.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

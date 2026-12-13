@@ -216,13 +216,13 @@ struct StellarConfirmationSheet<Details: View>: View {
                         // Something already reached the network: no Confirm again from this sheet (it would start the plan
                         // over). Check the sent step with View, then start again from the form.
                         Text(TransactionRun.alreadySent)
-                            .font(.footnote)
+                            .font(.brand(.footnote))
                             .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                         PrimaryButton(title: "Close", systemImage: "xmark") { finish() }
                     } else if stellar?.canSign == false {
                         Paragraph(SessionError.readOnly.localizedDescription)
-                            .font(.footnote)
+                            .font(.brand(.footnote))
                             .foregroundStyle(Color.brandInkSecondary)
                             .multilineTextAlignment(.center)
                     } else if let holdToConfirm {
@@ -389,7 +389,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                     InlineError(message: LocalizedStringResource("Not enough XLM for Stellar's minimum balance.", table: "StellarReview", comment: "The Stellar review: the account's XLM pays the fee, but not the minimum balance Stellar keeps for what this transaction adds. Stellar and XLM are never translated"))
                 }
                 Paragraph(LocalizedStringResource("You need about \(StellarFormat.units(shortage.need)) XLM and can spend \(StellarFormat.units(shortage.spendable)) XLM. Your account keeps \(StellarFormat.units(shortage.minBalance)) XLM to stay open.", table: "StellarReview", comment: "The Stellar review, when the account's XLM is short. The values are amounts of XLM: what the transaction needs, what the account can spend, and the minimum balance Stellar keeps in it"))
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(Color.brandInkSecondary)
                 Button {
                     Haptics.tap()
@@ -937,7 +937,7 @@ struct StellarBoundRows: View {
             } label: {
                 Text("To")
             }
-            .font(.subheadline)
+            .font(.brand(.subheadline))
         }
         if let memo = intents.lazy.compactMap(\.memo).first {
             DetailRow(Text("Memo", tableName: "StellarReview", comment: "The Stellar review: the memo this transaction carries, as the recipient (an exchange, a cash provider) asked for it"),
@@ -1075,8 +1075,8 @@ struct HoldToConfirmButton: View {
     /// Its fill and text: the brand's action colour (Sky on the swap's Midnight review).
     var fill: Color = .brand
     var ink: Color = .onBrand
-    /// The title's type: the system headline, or the brand's button type on the swap's review.
-    var font: Font = .headline
+    /// The title's type: the headline in the brand serif, or the brand's button type on the swap's review.
+    var font: Font = .brand(.headline)
     /// Its fill and text while it can't be held: PrimaryButton's neutral ones, or the brand's on the swap's review.
     var unavailableFill: Color = .brandUnavailable
     var unavailableInk: Color = .brandInkSecondary

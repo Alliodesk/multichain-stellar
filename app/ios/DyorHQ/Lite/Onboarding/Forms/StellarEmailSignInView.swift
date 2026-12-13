@@ -6,6 +6,7 @@
 // (`StellarEmailLegacyView`). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
+import DyorLite
 import SwiftUI
 import UIKit
 
@@ -174,18 +175,18 @@ struct StellarEmailSignInView: View {
         let plays = phaseMoved
         return VStack(alignment: .leading, spacing: 0) {
             Paragraph(Self.title)
-                .font(.largeTitle.weight(.bold))
+                .font(.brand(.largeTitle, weight: .bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($a11yFocus, equals: .formTitle)
                 .stepItem(visible, plays: plays, fromLeading: true, 0)
             Paragraph(Self.subtitle)
-                .font(.body)
+                .font(.brand(.body))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: plays, fromLeading: true, 1)
             Text("Email")
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .accessibilityHidden(true)
                 .padding(.top, Space.group)
@@ -194,7 +195,7 @@ struct StellarEmailSignInView: View {
                 .padding(.top, Space.hair)
                 .stepItem(visible, plays: plays, fromLeading: true, 3)
             Text("Password")
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .accessibilityHidden(true)
                 .padding(.top, Space.close)
@@ -203,7 +204,7 @@ struct StellarEmailSignInView: View {
                 .padding(.top, Space.hair)
                 .stepItem(visible, plays: plays, fromLeading: true, 5)
             Paragraph(Self.note)
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: plays, fromLeading: true, 6)
@@ -228,7 +229,7 @@ struct StellarEmailSignInView: View {
             // At AX3 and larger the dock drops its 'Next:' line, and the screen shows it here.
             if !OnboardingDock<EmptyView, EmptyView>.showsNextLine(typeSize) {
                 Paragraph(Self.next)
-                    .font(.footnote)
+                    .font(.brand(.footnote))
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .padding(.top, Space.group)
             }
@@ -247,7 +248,7 @@ struct StellarEmailSignInView: View {
         .submitLabel(.next)
         .onSubmit { passwordFocused = true }
         .focused($emailFocused)
-        .font(.body)
+        .font(.brand(.body))
         .accessibilityLabel(Text("Email"))
         .frame(minHeight: StellarEmailLayout.fieldText)
         .onboardingField(focused: emailFocused)
@@ -283,13 +284,13 @@ struct StellarEmailSignInView: View {
         let visible = shown(.code)
         return VStack(alignment: .leading, spacing: 0) {
             Paragraph(Self.codeTitle)
-                .font(.largeTitle.weight(.bold))
+                .font(.brand(.largeTitle, weight: .bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($a11yFocus, equals: .codeTitle)
                 .stepItem(visible, plays: true, fromLeading: false, 0)
             Paragraph(StellarEmailCopy.codeSentTo(email))
-                .font(.body)
+                .font(.brand(.body))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .stepItem(visible, plays: true, fromLeading: false, 1)
@@ -305,7 +306,7 @@ struct StellarEmailSignInView: View {
                 } icon: {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(OnboardingColor.positive)
                 }
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.top, Space.base)
@@ -415,7 +416,7 @@ struct StellarEmailSignInView: View {
     private func resendControl(leading: Bool) -> some View {
         if resendRemaining > 0 {
             StellarEmailCopy.sendNewCodeIn(resendRemaining)
-                .font(.body.weight(.semibold))
+                .font(.brand(.body, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .multilineTextAlignment(leading ? .leading : .center)
                 .contentTransition(reduceMotion ? .opacity : .numericText(countsDown: true))
@@ -846,7 +847,7 @@ struct StellarCodeCells: View {
         return ZStack {
             if index < typed.count {
                 Text(verbatim: String(typed[index]))
-                    .font(.title2.monospacedDigit())
+                    .font(.brand(.title2).monospacedDigit())
                     .foregroundStyle(OnboardingColor.textPrimary)
                     .dynamicTypeSize(...StellarEmailLayout.cellTypeLimit)
             } else if isActive {
@@ -887,7 +888,7 @@ private struct StellarPasswordInput: UIViewRepresentable {
         field.smartDashesType = .no
         field.smartInsertDeleteType = .no
         field.inlinePredictionType = .no
-        field.font = .preferredFont(forTextStyle: .body)
+        field.font = BrandFont.uiFont(style: .body)
         field.adjustsFontForContentSizeCategory = true
         field.textColor = UIColor(OnboardingColor.textPrimary)
         field.tintColor = UIColor(OnboardingColor.textPrimary)

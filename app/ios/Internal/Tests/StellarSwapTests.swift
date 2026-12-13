@@ -669,7 +669,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(sheet.contains("var unavailableInk: Color = .brandInkSecondary\n"))
         XCTAssertTrue(sheet.contains(".foregroundStyle(unavailable ? unavailableInk : ink)"))
         XCTAssertTrue(sheet.contains(".font(font)"), "the title in the caller's type")
-        XCTAssertEqual(HoldToConfirmButton(title: "Swap", question: "Sure?") {}.font, .headline, "the list review keeps the system headline")
+        XCTAssertEqual(HoldToConfirmButton(title: "Swap", question: "Sure?") {}.font, .brand(.headline), "the list review: the headline in the serif")
     }
 
     /// The swap's review draws its held Confirm in the brand, as its tapped Confirm: the brand's button type, Sky with
@@ -2200,14 +2200,15 @@ extension StellarSwapTests {
     }
 
     /// The run's step line takes the brand's type and colours on the swap's screens: its secondary ink for a step
-    /// preparing or sent, and View in the brand's type and action colour. The list review's rows look as before.
+    /// preparing or sent, and View in the brand's type and action colour. The list review's rows keep their sizes, in the
+    /// serif.
     func testTheSwapsStepLineIsInTheBrand() throws {
         typealias Look = StellarTransactionProgress.Look
         XCTAssertEqual(Look.brand.font, .brandCallout)
         XCTAssertEqual(Look.brand.linkFont, .brandFootnote)
         XCTAssertEqual(drawn(try XCTUnwrap(Look.brand.linkTint)), drawn(.brandAction))
-        XCTAssertEqual(Look.list.font, .subheadline, "the list review: as before")
-        XCTAssertEqual(Look.list.linkFont, .footnote)
+        XCTAssertEqual(Look.list.font, .brand(.subheadline), "the list review: the subheadline in the serif")
+        XCTAssertEqual(Look.list.linkFont, .brand(.footnote))
         XCTAssertNil(Look.list.linkTint, "the app's tint, as before")
         XCTAssertEqual(StellarTransactionProgress(steps: []).look, .list, "every other caller keeps the list's look")
 

@@ -57,7 +57,7 @@ struct StellarRecentActivityView: View {
                 HStack(alignment: .firstTextBaseline) {
                     InlineError(message: failure)
                     Spacer(minLength: 8)
-                    Button("Retry") { Task { await retry() } }.font(.footnote.weight(.semibold))
+                    Button("Retry") { Task { await retry() } }.font(.brand(.footnote, weight: .semibold))
                 }
             case .empty:
                 if model.filter == .all {
@@ -84,7 +84,7 @@ struct StellarRecentActivityView: View {
                         HStack(alignment: .firstTextBaseline) {
                             InlineError(message: failure)
                             Spacer(minLength: 8)
-                            Button("Retry") { model.readMore(store) }.font(.footnote.weight(.semibold))
+                            Button("Retry") { model.readMore(store) }.font(.brand(.footnote, weight: .semibold))
                         }
                     } else if model.hasMore {
                         // The end of the list reads the next page when it comes on screen, and again for each page that
@@ -108,7 +108,7 @@ struct StellarRecentActivityView: View {
                                 Image(systemName: "safari")
                             }
                         }
-                        .font(.footnote)
+                        .font(.brand(.footnote))
                     }
                 }
             }
@@ -146,7 +146,7 @@ struct StellarRecentActivityView: View {
     private func chip(_ filter: StellarActivityFilter, selected: Bool, action: @escaping () -> Void) -> some View {
         Button { Haptics.selection(); action() } label: {
             Text(verbatim: filter.title)
-                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .font(.brand(.subheadline, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
                 .padding(.horizontal, 14).padding(.vertical, 7)
                 .background(selected ? Color.brand : Color.brandCard, in: Capsule())

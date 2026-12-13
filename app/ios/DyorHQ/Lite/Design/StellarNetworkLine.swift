@@ -25,7 +25,7 @@ struct StellarNetworkLine: View {
 struct MainnetBadge: View {
     var body: some View {
         Text(verbatim: liteTr(StellarNetworkPill.mainnetResource))
-            .font(.caption2.weight(.semibold))
+            .font(.brand(.caption2, weight: .semibold))
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(Color.brandInkSecondary)

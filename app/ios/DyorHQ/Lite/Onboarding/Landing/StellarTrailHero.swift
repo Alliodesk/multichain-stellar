@@ -14,6 +14,7 @@
 // When a sign-in from Landing goes through, the traveller is what flies onto the progress track (`OnboardingFlight`).
 // Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
+import DyorLite
 import SwiftUI
 
 /// The hero's line in its 353 × 180 artboard, and the rules its traveller follows. Pure geometry: the line is x-monotonic,
@@ -308,10 +309,10 @@ struct StellarTrailStopText: View {
     var body: some View {
         VStack(spacing: Space.hair) {
             feature.name
-                .font(.subheadline.weight(.semibold))
+                .font(.brand(.subheadline, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
             Paragraph(feature.tourLine)
-                .font(.footnote)
+                .font(.brand(.footnote))
                 .foregroundStyle(OnboardingColor.textSecondary)
         }
         .multilineTextAlignment(.center)
@@ -572,7 +573,7 @@ struct StellarTrailHero: View {
     private func chip(_ node: (feature: OnboardingFeature, point: CGPoint)) -> some View {
         HeroChipPlacement(anchor: node.point, above: node.point.y > Metrics.chipBelowAbove) {
             node.feature.name
-                .font(.footnote.weight(.semibold))
+                .font(.brand(.footnote, weight: .semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .fixedSize()
                 .padding(.horizontal, Space.close)

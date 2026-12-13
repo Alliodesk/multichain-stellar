@@ -60,7 +60,7 @@ struct StellarDisperseSplitSheet: View {
                                     .foregroundStyle(Color.attention)
                             } else if let share {
                                 Text("\(StellarFormat.plain(units: share.each, decimals: asset.decimals)) \(asset.code) each", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: what each recipient gets. The first value is an amount, the second the token's code (USDC)")
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(.brand(.subheadline, weight: .semibold))
                                     .foregroundStyle(Color.brandInk)
                                     .monospacedDigit()
                                 if share.extra > 0 {
@@ -138,7 +138,7 @@ struct StellarDisperseResultView: View {
                         } icon: {
                             Image(systemName: "square.and.arrow.up")
                         }
-                        .fontWeight(.semibold)
+                        .font(.brandBodyBold)
                         .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
@@ -164,14 +164,14 @@ struct StellarDisperseResultView: View {
                 .accessibilityHidden(true)
             if result.isComplete {
                 Text("Sent to everyone", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar: every recipient on the list was paid")
-                    .font(.title2.weight(.bold))
+                    .font(.brand(.title2, weight: .bold))
             } else {
                 Text("It stopped partway", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar: one of its transactions failed, so only some recipients were paid")
-                    .font(.title2.weight(.bold))
+                    .font(.brand(.title2, weight: .bold))
             }
             if !paid.isEmpty {
                 Text("\(amount(.paid)) to \(StellarDisperseText.recipients(paid.count))", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar: what was paid and to whom. The first value is an amount with its code (120 XLM), the second a count of recipients already in the app's language (12 recipients)")
-                    .font(.subheadline)
+                    .font(.brand(.subheadline))
                     .foregroundStyle(Color.brandInkSecondary)
                     .monospacedDigit()
             }
@@ -216,21 +216,21 @@ struct StellarDisperseResultView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         if result.batches.count > 1 {
                             Text("Transaction \(batch.id) of \(result.batches.count)", tableName: "StellarDisperse", comment: "Disperse on Stellar: the heading of the recipients one transaction of a long dispersal pays. The values are its number and how many there are")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.brand(.subheadline, weight: .semibold))
                         } else {
-                            state(batch.state).font(.subheadline.weight(.semibold))
+                            state(batch.state).font(.brand(.subheadline, weight: .semibold))
                         }
                         Text(verbatim: "\(StellarDisperseText.recipients(batch.recipients.count)) · \(StellarFormat.amount(batch.total, code: result.code, decimals: result.decimals))")
-                            .font(.footnote)
+                            .font(.brand(.footnote))
                             .foregroundStyle(Color.brandInkSecondary)
                             .monospacedDigit()
                         if result.batches.count > 1 {
-                            state(batch.state).font(.footnote).foregroundStyle(tint(batch.state))
+                            state(batch.state).font(.brand(.footnote)).foregroundStyle(tint(batch.state))
                         }
                     }
                     Spacer(minLength: Space.tight)
                     if let hash = batch.hash, let page = StellarExplorer.transaction(hash, network: LiteGate.pinned.network) {
-                        Link("View", destination: page).font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                        Link("View", destination: page).font(.brand(.subheadline, weight: .semibold)).frame(minHeight: 44)
                     }
                 }
                 .padding(.horizontal, Space.base)
@@ -281,7 +281,7 @@ struct StellarDisperseResultView: View {
                 Text("Your list now holds only the recipients who weren't paid.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to")
             }
         }
-        .font(.footnote)
+        .font(.brand(.footnote))
         .foregroundStyle(Color.brandInkSecondary)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
