@@ -9,10 +9,15 @@
 //
 // --from is any existing account (its sequence number goes in the built transaction; nothing is spent). The output
 // holds no secret and can be shared as it is.
+//
+// On testnet (LITE_NETWORK=testnet, the network Swap asks the API on) it also prints the quote's platform and each
+// routePlan entry, whether Swap would use the quote (a router path from the asset sold to the asset bought), and
+// whether it would hand the built transaction out as the API built it (exactly the pinned router's
+// swap_exact_tokens_for_tokens call the quote showed) or build the router call itself, and why.
 import { Address, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { env } from "../supabase/functions/_shared/env.ts";
 import { contractAllowlist } from "../supabase/functions/_shared/networks.ts";
-import { soroswapBuild, soroswapQuote, SoroswapError } from "../supabase/functions/_shared/soroswap.ts";
+import { routerRouteOf, routerSwapRefusal, soroswapBuild, soroswapQuote, SoroswapError } from "../supabase/functions/_shared/soroswap.ts";
 
 export const USAGE =
   "usage: SOROSWAP_API_KEY=… LITE_NETWORK=mainnet|testnet soroswap-check.ts --from G… [--sell XLM] [--buy USDC] [--amount 1]\n" +
@@ -107,6 +112,19 @@ export function describe(tx: Transaction, roles: Record<string, string[]>): stri
   return out;
 }
 
+/** The quote's platform and routePlan, one line each: every entry's share, protocol and path. */
+export function routeLines(raw: Record<string, unknown>): string[] {
+  const out = [`quote platform: ${typeof raw.platform === "string" ? raw.platform : JSON.stringify(raw.platform ?? null)}`];
+  const plan = Array.isArray(raw.routePlan) ? raw.routePlan : [];
+  if (plan.length === 0) out.push("quote routePlan: none");
+  plan.forEach((item, i) => {
+    const info = (item as Record<string, unknown>)?.swapInfo as Record<string, unknown> | undefined;
+    const path = Array.isArray(info?.path) ? (info!.path as unknown[]).map(String) : [];
+    out.push(`quote routePlan[${i}]: ${String((item as Record<string, unknown>)?.percent)}% ${String(info?.protocol ?? "?")}, path ${path.join(" → ") || "?"} (${Math.max(0, path.length - 1)} hop(s))`);
+  });
+  return out;
+}
+
 /** "1.5" whole units as base units (7 decimals); null for anything else. */
 export function baseUnits(text: string): bigint | null {
   const m = /^([0-9]{1,12})(?:\.([0-9]{1,7}))?$/.exec(text);
@@ -145,8 +163,16 @@ export async function main(args: string[], out: (line: string) => void = console
     out(`quote: ${quote.amountOut} base units of ${buy.id}, at least ${quote.minOut ?? "?"} after slippage, price impact ${quote.priceImpactBps ?? "?"} bps`);
     const keys = Object.keys(quote.raw).sort();
     out(`quote fields: ${keys.join(", ")}`);
-    for (const k of ["platform", "feeBps", "routePlan", "trade"]) {
+    for (const l of routeLines(quote.raw)) out(l);
+    for (const k of ["feeBps", "platformFee", "rawTrade", "trade"]) {
       if (k in quote.raw) out(`quote ${k}: ${JSON.stringify(quote.raw[k]).slice(0, 600)}`);
+    }
+    const testnet = net.name === "testnet";
+    const route = testnet ? routerRouteOf(quote.raw, sell.contract, buy.contract) : null;
+    if (testnet) {
+      out(typeof route === "string" ? `swap would not use this quote (${route}); its own routes stand` : `swap would use this quote: router path ${route!.path.join(" → ")}`);
+    } else {
+      out(`swap doesn't ask the API on ${net.name} yet (testnet only)`);
     }
     const built = await soroswapBuild(quote, from);
     const tx = TransactionBuilder.fromXDR(built, net.passphrase);
@@ -155,6 +181,22 @@ export async function main(args: string[], out: (line: string) => void = console
       return 1;
     }
     for (const l of describe(tx, contractAllowlist(net))) out(l);
+    out(`expires ${tx.timeBounds?.maxTime ?? "never"} (unix), sequence ${tx.sequence}`);
+    if (testnet && route && typeof route !== "string") {
+      // Judged as Swap judges it (swap.ts), with the quote's minimum at this script's 1% slippage. The account's
+      // sequence number isn't read here, and the fee is held to the most a transaction may declare.
+      const judged = routerSwapRefusal(built, {
+        user: from,
+        passphrase: net.passphrase,
+        router: net.contracts.soroswapRouter,
+        amountIn: amount,
+        minOut: (quote.amountOut * 9_900n) / 10_000n,
+        path: route.path,
+        maxFee: net.feePolicy.userCaps?.swap.maxFee ?? net.feePolicy.maxFee,
+        now: Math.floor(Date.now() / 1000),
+      });
+      out(typeof judged === "string" ? `swap would refuse this transaction (${judged}) and build the router call itself` : "swap would hand this transaction out as the API built it (both verifiers still judge it)");
+    }
     out("Nothing was signed or sent. This output holds no secret.");
     return 0;
   } catch (e) {

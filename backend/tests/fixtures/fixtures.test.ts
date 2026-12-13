@@ -67,6 +67,7 @@ const fixtures: Record<string, string> = {
   "recipient": "C.Recipient",
   "swap-quote": "C.SwapQuote",
   "swap-quote.legacy": "C.SwapQuote",
+  "swap-quote.soroswap-api": "C.SwapQuote",
   "tx-status": "C.TxStatus",
   "tx-status.legacy": "C.TxStatus",
   "tx-submit": "C.Submitted",

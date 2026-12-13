@@ -38,7 +38,17 @@
       "valueInUsd": null,
       "valueOutUsd": null,
       "totalLossBps": null,
-      "maxAmountAtImpact": null
+      "maxAmountAtImpact": null,
+      "plan": [
+        {
+          "percent": 100,
+          "venues": [
+            "soroswap"
+          ],
+          "pools": 1
+        }
+      ],
+      "networkFee": "500000"
     },
     {
       "venue": "sdex",
@@ -53,7 +63,17 @@
       "valueInUsd": null,
       "valueOutUsd": null,
       "totalLossBps": null,
-      "maxAmountAtImpact": null
+      "maxAmountAtImpact": null,
+      "plan": [
+        {
+          "percent": 100,
+          "venues": [
+            "sdex"
+          ],
+          "pools": 1
+        }
+      ],
+      "networkFee": "10000"
     }
   ],
   "needsEnable": [],

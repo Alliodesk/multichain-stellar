@@ -641,6 +641,18 @@ const syn: Synthetic[] = [
   ["soroswap min below receive", tx([invoke(swapCall(100n, 9n), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n, ROUTER, 10n)],
   ["soroswap min at receive ok", tx([invoke(swapCall(100n, 10n), [pull(XLM, ROUTER, 100n)])]), swapIntent(100n, ROUTER, 10n)],
   ["soroswap without a quoted minimum", tx([invoke(swapCall(100n, 10n), [pull(XLM, ROUTER, 100n)])]), { ...swapIntent(100n), receive: undefined }],
+  // The router call testnet's Soroswap API builds (swap.ts, routerSwapRefusal): the user's XLM pulled into the pair,
+  // a deadline and an expiry 180 s out, its own resources. Both verifiers take it as the app's own router call.
+  [
+    "soroswap as the aggregator API builds it ok",
+    tx([
+      invoke(
+        call(ROUTER, "swap_exact_tokens_for_tokens", [i128(100n), i128(10n), xdr.ScVal.scvVec([addr(XLM), addr(USDC)]), addr(user), u64(BigInt(NOW + 180))]),
+        [pull(XLM, PAIR, 100n)],
+      ),
+    ], { maxTime: NOW + 180, fee: "100", soroban: resources(250_000) }),
+    swapIntent(100n, ROUTER, 10n),
+  ],
   ...(() => {
     const chain = (out: string) => xdr.ScVal.scvVec([xdr.ScVal.scvVec([xdr.ScVal.scvVec([addr(XLM), addr(USDC)]), xdr.ScVal.scvBytes(Buffer.alloc(32, 3)), addr(out)])]);
     const aqua = (who: string, outMin: bigint) => call(AQUARIUS, "swap_chained", [addr(who), chain(USDC), addr(XLM), u128(100n), u128(outMin)]);
