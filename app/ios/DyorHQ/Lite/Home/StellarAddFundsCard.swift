@@ -445,7 +445,7 @@ struct StellarAddFundsCard: View {
             HStack(alignment: .top, spacing: 8) {
                 header("gift", tint: .positive,
                        title: LocalizedStringResource("Your first swap into XLM is on Alliodesk", table: "StellarHome", comment: "Stellar Home, the add-funds card on mainnet for an account that holds another asset but no XLM: Alliodesk pays the network fee of its one first swap into XLM; after that the user pays network fees from their XLM. Alliodesk and XLM are never translated"),
-                       detail: LocalizedStringResource("Get XLM for network fees. Alliodesk pays this swap\u{2019}s fee.", table: "StellarHome", comment: "Under the add-funds card's starter offer on Stellar Home: the swap brings XLM, which pays the network fees from then on, and Alliodesk pays the fee of this one swap. XLM and Alliodesk are never translated"))
+                       detail: LocalizedStringResource("Get XLM for network fees. Alliodesk pays this swap\u{2019}s fee.", table: "StellarHome", comment: "Under the add-funds card's starter offer on Stellar Home: the swap brings XLM, which covers network fees from then on, and Alliodesk pays the fee of this one swap. XLM and Alliodesk are never translated"))
                 Spacer(minLength: 0)
                 Button { Haptics.tap(); onClose() } label: {
                     Image(systemName: "xmark")

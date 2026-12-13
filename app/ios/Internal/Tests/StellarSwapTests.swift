@@ -1478,7 +1478,7 @@ final class StellarSwapTests: XCTestCase {
     /// The starter swap (docs/DESIGN-stellar-native.md §2.4), against a Lite server that rehearses mainnet's
     /// (TEST_RUNNER_LITE_API_SPONSORED, a local stack started with LITE_STARTER_SWAP=1). DyorHQ sets a fresh account up
     /// with no XLM of its own; a funder of the test's own (Friendbot made it) buys USDC on Swap and sends it 3. Swap sells
-    /// the whole USDC balance for XLM: its review reads "Paid by DyorHQ" only because the phone proved it, and the sponsor
+    /// the whole USDC balance for XLM: its review reads "Paid by Alliodesk" only because the phone proved it, and the sponsor
     /// pays that one swap on chain. The next swap is the account's own, from the XLM it now holds.
     func testAnAccountWithNoXLMSwapsOnceOnDyorHQThenPaysItsOwnFees() async throws {
         let variables = ProcessInfo.processInfo.environment
@@ -1511,7 +1511,7 @@ final class StellarSwapTests: XCTestCase {
         let review = try XCTUnwrap(model.review, "no review: \(model.currentError ?? "no quote")")
         let starter = try await model.plan(for: review)
         XCTAssertTrue(starter.sponsorVerified, "the phone proved DyorHQ pays it")
-        XCTAssertEqual(StellarFormat.feeSummary(StellarFeeSummary(starter.fees)), StellarFormat.sponsoredFee, "Max network fee: Paid by DyorHQ")
+        XCTAssertEqual(StellarFormat.feeSummary(StellarFeeSummary(starter.fees)), StellarFormat.sponsoredFee, "Max network fee: Paid by Alliodesk")
         XCTAssertEqual(StellarFeeSummary(starter.fees).sponsorReason, .starterSwap)
         let firstRun = try await store.run(starter, reason: "Confirm Swap")
         let first = try XCTUnwrap(firstRun.last)

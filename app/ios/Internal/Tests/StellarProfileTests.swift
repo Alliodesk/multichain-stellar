@@ -290,7 +290,7 @@ final class StellarProfileTests: XCTestCase {
     func testTheProfilePiecesAreMonadsWithNoSeamNoLegacyScreenAndNoFaucet() throws {
         for (name, text) in try profileSources() {
             for gone in ["SEAM(", "LiteLegacyScreens", "LiteAccountView", "LiteDepositSheet", "LiteWithdrawSheet", "liteStyle", "LiteStyle",
-                         "LiteChrome", "Reserves paid by DyorHQ", "faucet", "Friendbot", "Fund with", "Add cash", "Cash out",
+                         "LiteChrome", "Reserves paid by DyorHQ", "Reserves paid by Alliodesk", "faucet", "Friendbot", "Fund with", "Add cash", "Cash out",
                          "unlock", "Unlock", "env.history", "confirmationDialog",
                          // No Learn more: the docs have no Stellar pages (docs/DESIGN-stellar-parity.md §1, §12 rule 6).
                          "LearnMoreLink", "DocsLinks", "dyorhq.gitbook.io"] {

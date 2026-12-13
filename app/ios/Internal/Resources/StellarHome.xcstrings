@@ -449,7 +449,7 @@
       }
     },
     "Get XLM for network fees. Alliodesk pays this swap’s fee." : {
-      "comment" : "Under the add-funds card's starter offer on Stellar Home: the swap brings XLM, which pays the network fees from then on, and Alliodesk pays the fee of this one swap. XLM and Alliodesk are never translated",
+      "comment" : "Under the add-funds card's starter offer on Stellar Home: the swap brings XLM, which covers network fees from then on, and Alliodesk pays the fee of this one swap. XLM and Alliodesk are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {

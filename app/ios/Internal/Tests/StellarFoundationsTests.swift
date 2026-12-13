@@ -67,8 +67,8 @@ final class StellarFoundationsTests: XCTestCase {
     }
 
     /// Testnet has no fee ceilings: the review's "Network fee" row says about what the user's steps will cost together,
-    /// a built step at its own fee and one not built yet at its estimate, and still "Paid by DyorHQ" for what the phone
-    /// checked DyorHQ pays.
+    /// a built step at its own fee and one not built yet at its estimate, and still "Paid by Alliodesk" for what the phone
+    /// checked Alliodesk pays.
     func testWithoutCeilingsTheFeeRowSaysAboutWhatTheStepsCost() throws {
         let plan = try fees([step("s1", kind: "trust", built: true), step("s2", kind: "swap_soroswap", built: false)])
         let quoted = try estimates(["swap_soroswap": "700000"])
