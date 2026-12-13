@@ -292,7 +292,7 @@ final class MeraSession {
     // MARK: Ceremonies
 
     /// New account: one passkey ceremony over both salts, address on screen before the sheet closes. The passkey is
-    /// named "DyorHQ · <date>". Nothing is stored but the credential id and the address.
+    /// named "Alliodesk · <date>". Nothing is stored but the credential id and the address.
     ///
     /// Orphan cleanup: when the new passkey yields no usable account output — the provider can't evaluate PRF, or the
     /// fallback assertion failed or was cancelled — no address was ever derived from it, so it is reported to the

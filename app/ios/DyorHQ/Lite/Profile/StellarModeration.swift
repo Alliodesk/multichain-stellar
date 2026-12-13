@@ -53,7 +53,7 @@ enum StellarModeration: Hashable {
     var done: LocalizedStringResource {
         switch self {
         case .report:
-            LocalizedStringResource("Thanks. DyorHQ will review this profile.", table: "StellarProfile", comment: "A short confirmation after the user reported another account's public profile. DyorHQ is never translated")
+            LocalizedStringResource("Thanks. Alliodesk will review this profile.", table: "StellarProfile", comment: "A short confirmation after the user reported another account's public profile. Alliodesk is never translated")
         case .block:
             LocalizedStringResource("Blocked. You won't see this account's handle or photo.", table: "StellarProfile", comment: "A short confirmation after the user blocked another account: its public handle and photo are hidden from the user everywhere in the app")
         case .unblock:

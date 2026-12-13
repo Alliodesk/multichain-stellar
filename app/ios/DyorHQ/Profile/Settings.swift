@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 // The settings screens reached from Profile: wallets, security (passkeys + app lock), notifications, trading
-// defaults, language, and the appearance sheet. Plain grouped lists in DyorHQ's system, each doing one real thing.
+// defaults, language, and the appearance sheet. Plain grouped lists in Alliodesk's system, each doing one real thing.
 
 /// Perpl web links. New users open a Perpl account on the web app first (the on-chain Exchange needs an account
 /// before it will report positions or accept the authenticated trading enrollment); this carries the DyorHQ referral.
@@ -98,7 +98,7 @@ struct SecurityView: View {
                         busy = true; message = nil
                         Task {
                             // not localized: the passkey's name, the app's
-                            do { try await session.createPasskey(displayName: "DyorHQ"); message = tr("Passkey added."); isError = false }
+                            do { try await session.createPasskey(displayName: "Alliodesk"); message = tr("Passkey added."); isError = false }
                             catch { message = describe(error); isError = true }
                             busy = false
                         }
@@ -121,7 +121,7 @@ struct SecurityView: View {
                 Text("Passkeys")
             } footer: {
                 if let message { Paragraph(message).foregroundStyle(isError ? Color.attention : Color.positive) }
-                else if session.hasMera { Paragraph("A passkey account unlocks with Face ID or Touch ID, and iCloud Keychain keeps its passkey on your other Apple devices.") }
+                else if session.hasMera { Paragraph("iCloud Keychain keeps your passkey on your other Apple devices.") }
                 else { Paragraph("Sign in with Face ID or Touch ID. Add one per device.") }
             }
 
@@ -144,11 +144,11 @@ struct SecurityView: View {
             } footer: {
                 if session.account?.method == .meraPasskey {
                     // `AppSettings.appLockApplies`: a passkey account's lock is its passkey, never a second prompt.
-                    Paragraph("Your passkey is this account's lock: signing asks for it whenever the session is locked, so App Lock doesn't add a second \(BiometricGate.promptName) prompt.")
+                    Paragraph("Your passkey is this account's lock, so App Lock adds no second prompt.")
                 } else if settings.requireBiometrics, !BiometricGate.canAuthenticateOwner {
                     Paragraph("Set a device passcode in iOS Settings — App Lock can't confirm transactions without one.").foregroundStyle(Color.attention)
                 } else {
-                    Paragraph("Asks for \(BiometricGate.typeName) (or your passcode) before every transaction is signed, and before App Lock can be turned off.")
+                    Paragraph("Asks for \(BiometricGate.typeName) or your passcode before each signature, and before App Lock can be turned off.")
                 }
             }
         }
@@ -158,8 +158,8 @@ struct SecurityView: View {
 }
 
 /// Notification preferences. Turning them on requests the system permission. Every notification is made on the
-/// device while DyorHQ runs — there is no push server — and the copy says so (security audit 2026-09-26, GL-4): alerts
-/// arrive while DyorHQ is open, on any screen (`AlertCenter`), and never while it is closed.
+/// device while the app runs — there is no push server — and the copy says so: alerts arrive only while the app is
+/// open, on any screen (`AlertCenter`), and never while it is closed. The Stellar build has no Perps: no margin warnings.
 struct NotificationsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(Session.self) private var session
@@ -172,14 +172,18 @@ struct NotificationsView: View {
                 Toggle("Enable Notifications", isOn: $settings.notificationsEnabled)
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if denied { Paragraph("Notifications are turned off for DyorHQ in iOS Settings. Enable them there to receive alerts.").foregroundStyle(Color.attention) }
-                    else { Paragraph("Alerts arrive while DyorHQ is open. iOS pauses the app in the background, so nothing reaches your lock screen while DyorHQ is closed.") }
+                    if denied { Paragraph("Notifications are off for Alliodesk in iOS Settings. Turn them on there to get alerts.").foregroundStyle(Color.attention) }
+                    else { Paragraph("Alerts arrive only while Alliodesk is open.") }
                     LearnMoreLink(.notificationsAndPriceAlerts)
                 }
             }
+            // The Stellar build has no Perps: no margin warnings, and no footer about positions and stop-losses.
             Section {
                 Toggle("Swaps & Fills", isOn: $settings.notifyFills)
+                #if STELLAR_LITE
+                #else
                 Toggle("Perps Margin Warnings", isOn: $settings.notifyMargin)
+                #endif
                 Toggle("Price Alerts", isOn: $settings.notifyPriceAlerts)
                 NavigationLink { PriceAlertsView() } label: {
                     HStack {
@@ -191,7 +195,11 @@ struct NotificationsView: View {
             } header: {
                 Text("Alerts")
             } footer: {
+                #if STELLAR_LITE
+                EmptyView()
+                #else
                 Paragraph("Alerts arrive while DyorHQ is open, on any screen: order fills, a Perps position at 80% and 90% of its margin in use, and price alerts. Nothing arrives while DyorHQ is closed, so don't rely on them to protect a position: set a stop-loss on it. Everything is also kept in the in-app center.")
+                #endif
             }
             .disabled(!settings.notificationsEnabled)
         }
@@ -378,7 +386,7 @@ struct PerplTradingView: View {
 
 /// The Language screen: System (the device's language, among those this build ships), then each language this build
 /// ships, in its own name. A choice applies at once and is saved as iOS's per-app language (`LanguageStore`), which
-/// Settings › Apps › DyorHQ › Language shows too. While English is the only language, the footer says more are coming.
+/// Settings › Apps › Alliodesk › Language shows too. While English is the only language, the footer says more are coming.
 struct LanguageView: View {
     @Environment(LanguageStore.self) private var language
 
@@ -398,7 +406,7 @@ struct LanguageView: View {
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Paragraph("Screens iOS draws itself, such as Face ID and permission prompts, change the next time you open DyorHQ.")
+                    Paragraph("Face ID and permission prompts change the next time you open Alliodesk.")
                     if language.available.count < 2 { Text("More languages are coming in the next update.") }
                 }
             }
@@ -473,8 +481,14 @@ struct AppearanceSheet: View {
                 }
 
                 HStack(spacing: 12) {
+                    #if STELLAR_LITE
+                    // Gains and losses: the Stellar build has no long or short positions.
+                    swatch(.positive, Text("Gains", tableName: "StellarProfile", comment: "[tight] Profile › Appearance: the label beside the green swatch, the colour of gains and of prices going up"))
+                    swatch(.negative, Text("Losses", tableName: "StellarProfile", comment: "[tight] Profile › Appearance: the label beside the red swatch, the colour of losses and of prices going down"))
+                    #else
                     swatch(.positive, "Long / Up")
                     swatch(.negative, "Short / Down")
+                    #endif
                 }
                 .padding(.top, 4)
 
@@ -494,9 +508,13 @@ struct AppearanceSheet: View {
     }
 
     private func swatch(_ color: Color, _ label: LocalizedStringKey) -> some View {
+        swatch(color, Text(label))
+    }
+
+    private func swatch(_ color: Color, _ label: Text) -> some View {
         HStack(spacing: 8) {
             Circle().fill(color).frame(width: 12, height: 12)
-            Text(label).font(.subheadline)
+            label.font(.subheadline)
             Spacer()
         }
         .padding(12)

@@ -25,9 +25,9 @@ enum AccountDeletion {
             case .backendSignInNeeded(let why):
                 return tr("The server verifies it is your wallet before deleting anything, and that sign-in didn't complete: \(why)")
             case .privyNotConfigured:
-                return tr("Your DyorHQ data was deleted and this iPhone is signed out, but the sign-in account (Privy) could not be: deletion isn't enabled on the server yet. Contact support to finish.")
+                return tr("Your Alliodesk data was deleted and this iPhone is signed out, but your Privy sign-in account couldn't be. Contact support to finish.")
             case .emailSignInNotDeleted(let why):
-                return tr("Nothing was deleted: removing the email sign-in DyorHQ created at Privy didn't work (\(why)). Try again in a few minutes, or contact \(SupportLinks.supportEmail).")
+                return tr("Nothing was deleted: your email sign-in at Privy couldn't be removed (\(why)). Try again in a few minutes, or contact \(SupportLinks.supportEmail).")
             }
         }
     }
@@ -91,7 +91,7 @@ enum AccountDeletion {
                         notice = Failure.privyNotConfigured.localizedDescription
                     } catch {
                         let method = account.method.title
-                        notice = tr("Your DyorHQ data was deleted and this iPhone is signed out, but your \(method) sign-in account at Privy wasn't deleted (\(describe(error))). To finish, sign in with \(method) again and delete the account once more, or contact \(SupportLinks.supportEmail).")
+                        notice = tr("Your Alliodesk data was deleted and this iPhone is signed out, but your \(method) sign-in account at Privy wasn't deleted (\(describe(error))). To finish, sign in with \(method) again and delete the account once more, or contact \(SupportLinks.supportEmail).")
                     }
                 }
                 social.signOut()
@@ -479,9 +479,9 @@ extension AccountDeletion {
         var errorDescription: String? {
             switch reason {
             case .connection:
-                return liteTr(LocalizedStringResource("Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach DyorHQ's Stellar service (offline, or the request timed out) to delete the account's public Stellar profile (its handle and photo) first. Stellar is never translated"))
+                return liteTr(LocalizedStringResource("Nothing was deleted: there's no connection. Check your network, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because this iPhone couldn't reach the app's Stellar service (offline, or the request timed out) to delete the account's public Stellar profile first. Check the network and try again"))
             case .busy:
-                return liteTr(LocalizedStringResource("Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because DyorHQ's Stellar service couldn't delete the account's public Stellar profile (its handle and photo) just now: it is busy or briefly down. DyorHQ and Stellar are never translated"))
+                return liteTr(LocalizedStringResource("Nothing was deleted: Alliodesk couldn't delete your Stellar profile just now. Wait a few minutes, then try again.", table: "StellarProfile", comment: "Delete Account on Stellar: the deletion stopped before anything was deleted, because the app's Stellar service couldn't delete the account's public Stellar profile (its handle and photo) just now: it is busy or briefly down. Alliodesk and Stellar are never translated"))
             }
         }
     }
@@ -550,7 +550,7 @@ extension AccountDeletion {
 
     /// The words for a public Stellar profile the deletion couldn't delete (`stellarProfileNotice`).
     static var stellarProfileNotRemoved: LocalizedStringResource {
-        LocalizedStringResource("DyorHQ couldn't remove your public Stellar profile. Contact support at \(SupportLinks.supportEmail) to have it removed.", table: "StellarProfile", comment: "Shown once the account is deleted, on the screen the deletion ends on, when DyorHQ's Stellar service refused to delete the account's public profile (its @handle and photo): the rest of the account was deleted, but the profile stays until DyorHQ's support team removes it. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated")
+        LocalizedStringResource("Alliodesk couldn't remove your public Stellar profile. Contact \(SupportLinks.supportEmail) to have it removed.", table: "StellarProfile", comment: "Shown once the account is deleted, on the screen the deletion ends on, when the app's Stellar service refused to delete the account's public profile (its @handle and photo): the rest was deleted, but the profile stays until support removes it. %@ is the support email address, shown as it is. Alliodesk and Stellar are never translated")
     }
 
     /// Which line Delete Account shows for the public Stellar profile of `account`, on the conditions
@@ -571,21 +571,21 @@ extension AccountDeletion {
     /// Delete Account's words, under What is deleted, for a public Stellar profile this iPhone can't reach
     /// (`StellarProfileLine.unreachable`): it isn't deleted from here, and DyorHQ support can remove it.
     static var stellarProfileUnreachable: LocalizedStringResource {
-        LocalizedStringResource("This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).", table: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted, when this iPhone can't reach the account's public profile on DyorHQ's Stellar service (Stellar isn't set up or signed in for the account on this iPhone): the profile (its @handle and photo) stays after the deletion, and DyorHQ's support team can remove it on request. %@ is the support email address, shown as it is. DyorHQ and Stellar are never translated")
+        LocalizedStringResource("This iPhone can't reach your public Stellar profile, so it stays. Contact \(SupportLinks.supportEmail) to have it removed.", table: "StellarProfile", comment: "Delete Account on Stellar, under What is deleted, when this iPhone can't reach the account's public profile (Stellar isn't set up or signed in for the account here): the profile (its @handle and photo) stays after the deletion, and support can remove it on request. %@ is the support email address, shown as it is. Stellar is never translated")
     }
 
     /// Delete Account's words under What is deleted for every account on Stellar, whatever it signs in with
     /// (`DeleteAccountLines.Note.stellarStays`): what it did on Stellar stays there, and the images published for the
     /// coins it launched (public, write-once uploads the deletion doesn't remove) stay online.
     static var stellarNetworkStays: LocalizedStringResource {
-        LocalizedStringResource("Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.", table: "StellarProfile", comment: "Delete Account, under What is deleted, for every account (whatever it signs in with, and a watched address): the transactions it made and the coins it launched are on the Stellar network, which nothing can change, so they stay after the account is deleted; and the image chosen for each coin it launched stays online, because the coin links to it. Stellar is never translated")
+        LocalizedStringResource("Transactions, coins you launched and their images can't be removed: they stay on the Stellar network and online.", table: "StellarProfile", comment: "Delete Account, under What is deleted, for every account: the transactions it made and the coins it launched are on the Stellar network, which nothing can change, and the image of each coin it launched stays online because the coin links to it. Stellar is never translated")
     }
 
     /// Delete Account's words under What is deleted for an account made from a Stellar key
     /// (`DeleteAccountLines.Note.monadVersionUnaffected`): what the Monad version of DyorHQ holds (a recovery phrase once
     /// used there too, and the posts made with it) isn't part of this account, and its deletion doesn't touch it.
     static var monadVersionUnaffected: LocalizedStringResource {
-        LocalizedStringResource("Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.", table: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key (a Stellar secret key or recovery phrase): what the user has in the earlier, Monad version of DyorHQ (its profile and posts, even when the same recovery phrase was used there) is separate from this account, and deleting this account leaves it as it is. DyorHQ and Monad are never translated")
+        LocalizedStringResource("Anything in the Monad version of DyorHQ, as Alliodesk was called before, isn't affected.", table: "StellarProfile", comment: "Delete Account, under What is deleted, for an account made from a Stellar key: what the user has in the app's earlier Monad version, when the app was called DyorHQ (its profile and posts, even with the same recovery phrase), is separate and stays as it is. Alliodesk, DyorHQ and Monad are never translated")
     }
 
     /// Delete Account's words under the button for an account made from a Stellar key whose public Stellar profile this
@@ -622,7 +622,7 @@ extension AccountDeletion {
     /// The words under What could be lost on Stellar (`passkeyStellarWallet`): the funds stay where they are, but nothing
     /// can move them without the passkey or its recovery phrase.
     static var passkeyFundsStay: LocalizedStringResource {
-        LocalizedStringResource("All of it stays where it is, but without the passkey or the recovery phrase nothing can move it.", table: "StellarProfile", comment: "Delete Account on Stellar, for an account that signs in with a DyorHQ passkey, under the What could be lost list: the funds listed stay on their blockchains after the deletion, but nothing can move them without the passkey or its recovery phrase")
+        LocalizedStringResource("Without the passkey or the recovery phrase, nothing can move these funds.", table: "StellarProfile", comment: "Delete Account on Stellar, for a passkey account, under the What could be lost list: the funds stay on their networks after the deletion, but nothing can move them without the passkey or its recovery phrase")
     }
 
     /// A DyorHQ passkey account's Delete Account on Stellar, in place of its address before this iPhone has the account's
@@ -636,13 +636,13 @@ extension AccountDeletion {
     /// phrase opens the account's Stellar wallet again in DyorHQ through Import a wallet (`Session.importStellar`, a new
     /// imported account with that wallet, not the passkey account itself), or what that wallet holds can be sent out first.
     static var passkeyKeepFunds: LocalizedStringResource {
-        LocalizedStringResource("The recovery phrase opens this account's Stellar wallet again in DyorHQ through Import a wallet. Or send what it holds to a wallet you keep.", table: "StellarProfile", comment: "Delete Account on Stellar, for an account that signs in with a DyorHQ passkey, under its two buttons (export the recovery phrase, send funds out): the 24-word recovery phrase opens this account's Stellar wallet again in the DyorHQ app, on its Import a wallet screen (named as that screen's title is translated); it brings back the Stellar wallet, not the passkey account itself. Or the user can send what that Stellar wallet holds to another wallet they control. DyorHQ and Stellar are never translated")
+        LocalizedStringResource("The recovery phrase brings this Stellar wallet back through Import a wallet. Or send its funds to a wallet you keep.", table: "StellarProfile", comment: "Delete Account on Stellar, for a passkey account, under its two buttons (export the recovery phrase, send funds out): the 24-word phrase opens this account's Stellar wallet again on the app's Import a wallet screen (named as that screen's title is translated), not the passkey account itself; or the user can send the wallet's funds to another wallet they control. Stellar is never translated")
     }
 
     /// The words under Export Recovery Phrase when Move Funds Out isn't offered (`passkeyNoStellarAddress`): the recovery
     /// phrase opens the account's Stellar wallet again in DyorHQ through Import a wallet (`passkeyKeepFunds`).
     static var passkeyPhraseRestores: LocalizedStringResource {
-        LocalizedStringResource("The recovery phrase opens this account's Stellar wallet again in DyorHQ through Import a wallet.", table: "StellarProfile", comment: "Delete Account on Stellar, for an account that signs in with a DyorHQ passkey whose Stellar address this iPhone doesn't know yet, under the button that exports the recovery phrase: the 24-word recovery phrase opens this account's Stellar wallet again in the DyorHQ app, on its Import a wallet screen (named as that screen's title is translated); it brings back the Stellar wallet, not the passkey account itself. DyorHQ and Stellar are never translated")
+        LocalizedStringResource("The recovery phrase brings this Stellar wallet back through Import a wallet.", table: "StellarProfile", comment: "Delete Account on Stellar, for a passkey account whose Stellar address this iPhone doesn't know yet, under the button that exports the recovery phrase: the 24-word phrase opens this account's Stellar wallet again on the app's Import a wallet screen (named as that screen's title is translated), not the passkey account itself. Stellar is never translated")
     }
 
     /// What stops the deletion when deleting the Stellar profile failed with `error`: the cancellation itself for a
@@ -796,12 +796,12 @@ struct DeleteAccountView: View {
                 Section {
                     ForEach(lines.items, id: \.self) { item in
                         switch item {
-                        case .socialProfile: Label("Your DyorHQ profile, posts, comments, follows and reactions", systemImage: "person.2")
+                        case .socialProfile: Label("Your Alliodesk profile, posts, comments, follows and reactions", systemImage: "person.2")
                         case .alerts: Label("Alerts, watchlists and referral codes", systemImage: "bell.badge")
                         case .notifications: Label("Notification history and this device's push registration", systemImage: "iphone")
                         case .privyAccount: Label("Your \(method.title) sign-in account at Privy, including its embedded wallet", systemImage: "key")
-                        case .privyEmailAccount: Label("The Privy account that verified your email, unless it's also another way into DyorHQ", systemImage: "key")
-                        case .passkeyRemoved: Label("Your passkey: DyorHQ asks your passkey app to remove it", systemImage: "person.badge.key")
+                        case .privyEmailAccount: Label("The Privy account that verified your email, unless it's also another way into Alliodesk", systemImage: "key")
+                        case .passkeyRemoved: Label("Your passkey: Alliodesk asks your passkey app to remove it", systemImage: "person.badge.key")
                         case .thisDevice: Label("Every key, session and cache stored on this device", systemImage: "trash")
                         #if STELLAR_LITE
                         // Listed only where the deletion deletes it: this iPhone reaches it (`AccountDeletion.stellarProfileLine`).
@@ -859,7 +859,7 @@ struct DeleteAccountView: View {
                     Section {
                         // Apple's fallback when the app can't revoke the Sign in with Apple token itself (TN3194); the
                         // steps are Apple's own (support.apple.com/102571).
-                        Paragraph("Also stop using Sign in with Apple for DyorHQ: open Settings, tap your name, tap Sign in with Apple, select DyorHQ, then tap Delete.")
+                        Paragraph("Also stop using Sign in with Apple for Alliodesk: open Settings, tap your name, tap Sign in with Apple, select Alliodesk (or DyorHQ), then tap Delete.")
                     } header: {
                         Text("Sign in with Apple")
                     }
@@ -869,12 +869,12 @@ struct DeleteAccountView: View {
                     Section {
                         switch method {
                         case .apple, .google, .email, .passkey:
-                            Paragraph("Your embedded wallet is deleted together with the Privy account. Send your funds elsewhere or export the wallet's key first; afterwards nobody can recover it.")
+                            Paragraph("Your embedded wallet is deleted with the Privy account. Move your funds or export its key first: nobody can recover it after.")
                             NavigationLink { WalletExportView() } label: { Label("Export Wallet First", systemImage: "key.horizontal") }
                         case .imported:
-                            Paragraph("This wallet's private key is removed from this device. Keep its recovery phrase or key somewhere safe; it is the only way back to the funds.")
+                            Paragraph("This wallet's key is removed from this iPhone. Its recovery phrase or key is your only way back to the funds.")
                         case .emailPassword:
-                            Paragraph("This wallet is recreated from your email and password. Removing it deletes the device copy; keep your email and password, the only way back to the funds. A password reset can't bring them back: it creates a new, empty wallet.")
+                            Paragraph("Your email and password are the only way back to the funds. A password reset can't bring them back: it creates a new, empty wallet.")
                         case .meraPasskey, .watchOnly:
                             EmptyView()
                         }
@@ -902,7 +902,7 @@ struct DeleteAccountView: View {
                     if let error { Paragraph(error).foregroundStyle(Color.attention) }
                     else {
                         switch lines.footer {
-                        case .passkeyPrompt: Paragraph("\(BiometricGate.promptName) confirms it's your passkey, even if your session is open. Your data on the server is deleted first; only then is the passkey removed and this phone cleared. This cannot be undone.")
+                        case .passkeyPrompt: Paragraph("\(BiometricGate.promptName) confirms it's your passkey. Your server data is deleted first, then the passkey and this iPhone's data. This cannot be undone.")
                         case .walletSignature: Paragraph("The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone.")
                         case .watchedAddress: Paragraph("Removes everything about this watched address from this device.")
                         #if STELLAR_LITE
@@ -1043,7 +1043,7 @@ struct DeleteAccountView: View {
         // Deleting destroys a Privy embedded wallet or the only copy of an imported key, so with App Lock on it asks
         // for the device owner first, like key export (audit F5). A passkey account's own ceremony already asks.
         if !isPasskey, session.canSign, settings.appLockApplies(to: session.account),
-           !(await BiometricGate.authenticate(reason: "Delete your DyorHQ account")) { return }
+           !(await BiometricGate.authenticate(reason: "Delete your Alliodesk account")) { return }
         deleting = true
         error = nil
         // A Moment link waits until the deletion ends: delivering one closes Profile, and this screen with it.

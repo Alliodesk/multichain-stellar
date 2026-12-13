@@ -281,13 +281,13 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertFalse(canSave(available: false, typed: "", own: "joy", check: .idle))
     }
 
-    func testTheEditorSaysWhenDyorHQHidTheProfileAndWhenTheHandleMayChangeAgain() throws {
+    func testTheEditorSaysWhenAlliodeskHidTheProfileAndWhenTheHandleMayChangeAgain() throws {
         let now = Date()
         let address = try newAddress()
         XCTAssertTrue(EditForm.showsHiddenNote(StellarProfile(address: address, hidden: true)))
         XCTAssertFalse(EditForm.showsHiddenNote(StellarProfile(address: address)))
         XCTAssertFalse(EditForm.showsHiddenNote(nil))
-        XCTAssertEqual(liteTr(EditForm.hiddenNote), "DyorHQ has hidden your profile from other people. You still see it here.")
+        XCTAssertEqual(liteTr(EditForm.hiddenNote), "Alliodesk has hidden your profile from others. Only you see it.")
 
         let later = ISO8601DateFormatter().string(from: now.addingTimeInterval(3 * 3600))
         let earlier = ISO8601DateFormatter().string(from: now.addingTimeInterval(-60))
@@ -298,7 +298,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertNil(EditForm.changeableAt(nil, now: now))
         XCTAssertTrue(EditForm.cooldownNote(until).hasPrefix("You can change your handle again after "))
         XCTAssertEqual(liteTr(EditForm.unavailableNote),
-                       "Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place.",
+                       "Profiles aren't available yet. Your short Stellar address shows instead.",
                        "the note says why Save and the photo are off")
     }
 
@@ -438,7 +438,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertFalse(form.canSave(profiles, now: Date()))
         XCTAssertFalse(EditForm.canSave(available: profiles.isAvailable, busy: false, typed: "joy", own: nil, check: .done("joy", .available), coolingDown: false))
 
-        XCTAssertEqual(EditForm.unavailable(profiles), .notYet, "the note says profiles aren't on DyorHQ yet")
+        XCTAssertEqual(EditForm.unavailable(profiles), .notYet, "the note says profiles aren't available yet")
 
         let editor = try Self.source("DyorHQ/Lite/Profile/StellarEditProfileView.swift")
         XCTAssertTrue(editor.contains("if let unavailable = StellarEditProfileModel.unavailable(profiles) {"), "the note")
@@ -462,7 +462,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertNil(session.profiles, "signed out of Stellar here: no store")
         XCTAssertEqual(EditForm.unavailable(session.profiles), .notOnThisIPhone)
         XCTAssertEqual(liteTr(EditForm.Unavailable.notOnThisIPhone.note),
-                       "Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first.")
+                       "Set up Stellar on this iPhone, or sign in to it again, to change your handle and photo.")
         XCTAssertEqual(liteTr(EditForm.Unavailable.notYet.note), liteTr(EditForm.unavailableNote))
         let form = EditForm()
         form.typed = "joy"
@@ -816,9 +816,9 @@ final class StellarPublicProfileTests: XCTestCase {
 
     // MARK: - Account deletion
 
-    /// What the screen a deletion ends on says of a public Stellar profile DyorHQ's Stellar service refused to delete.
+    /// What the screen a deletion ends on says of a public Stellar profile the app's Stellar service refused to delete.
     private static var profileNotRemoved: String {
-        "DyorHQ couldn't remove your public Stellar profile. Contact support at \(SupportLinks.supportEmail) to have it removed."
+        "Alliodesk couldn't remove your public Stellar profile. Contact \(SupportLinks.supportEmail) to have it removed."
     }
 
     func testAccountDeletionDeletesTheStellarProfile() async throws {
@@ -951,7 +951,7 @@ final class StellarPublicProfileTests: XCTestCase {
         } catch let error as AccountDeletion.StellarProfileNotDeleted {
             XCTAssertEqual(error, .connection)
             XCTAssertEqual(error.localizedDescription,
-                           "Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again.")
+                           "Nothing was deleted: there's no connection. Check your network, then try again.")
         }
         XCTAssertTrue(server.requests.contains("DELETE /v1/profile"))
     }
@@ -1074,7 +1074,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertNil(AccountDeletion.stellarProfileLine(account: try account(nil), lite: session, setUpHere: true))
         XCTAssertNil(AccountDeletion.stellarProfileLine(account: nil, lite: session, setUpHere: true))
         XCTAssertEqual(liteTr(AccountDeletion.stellarProfileUnreachable),
-                       "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).")
+                       "This iPhone can't reach your public Stellar profile, so it stays. Contact \(SupportLinks.supportEmail) to have it removed.")
 
         // The list's line only where it is deleted, the paragraph under the list only where it can't be reached
         // (`AccountDeletion.deleteAccountLines`), for an account with a social identity and one made from a Stellar key alike.
@@ -1127,7 +1127,7 @@ final class StellarPublicProfileTests: XCTestCase {
         for outcome in [AccountDeletion.StellarProfileDeletion.removed, .notThere, .skipped] {
             XCTAssertNil(AccountDeletion.stellarProfileNotice(outcome), "\(outcome)")
         }
-        let privy = "Your DyorHQ data was deleted and this iPhone is signed out."
+        let privy = "Your Alliodesk data was deleted and this iPhone is signed out."
         XCTAssertEqual(AccountDeletion.deletionNotice(privy, Self.profileNotRemoved), "\(privy)\n\n\(Self.profileNotRemoved)")
         XCTAssertEqual(AccountDeletion.deletionNotice(nil, Self.profileNotRemoved), Self.profileNotRemoved)
         XCTAssertEqual(AccountDeletion.deletionNotice(privy, nil), privy)
@@ -1200,7 +1200,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertEqual(social.requests, [], "the social step: no sign-in, and nothing deleted there")
         XCTAssertNil(env.social.error)
         assertErased(env, account: account,
-                     notice: "DyorHQ couldn't remove your public Stellar profile. Contact support at \(SupportLinks.supportEmail) to have it removed.")
+                     notice: "Alliodesk couldn't remove your public Stellar profile. Contact \(SupportLinks.supportEmail) to have it removed.")
     }
 
     /// A wallet imported on Monad from its recovery phrase (`ImportWalletView`: the phrase's Monad key, and its Stellar
@@ -1427,7 +1427,7 @@ final class StellarPublicProfileTests: XCTestCase {
                              footer: .stellarProfileThenThisIPhone))
         XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionThisIPhone), "Everything on this iPhone is deleted, and you're signed out. This cannot be undone.")
         XCTAssertEqual(liteTr(AccountDeletion.stellarProfileUnreachable),
-                       "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact \(SupportLinks.supportEmail).")
+                       "This iPhone can't reach your public Stellar profile, so it stays. Contact \(SupportLinks.supportEmail) to have it removed.")
         try assertDeleteAccountShowsItsLines()
     }
 
@@ -1440,7 +1440,7 @@ final class StellarPublicProfileTests: XCTestCase {
     /// Stellar address), an account made from a Stellar secret key and one from a Stellar recovery phrase (profile reached
     /// or out of reach), and a watched address.
     func testEveryAccountsDeleteAccountNamesStellarNeverMonadOrMoments() throws {
-        let unaffected = "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected."
+        let unaffected = "Anything in the Monad version of DyorHQ, as Alliodesk was called before, isn't affected."
         for (kind, lines) in try everyAccountsLines() {
             let shown = try shownLines(lines, kind)
             XCTAssertEqual(shown.count, lines.items.count + lines.notes.count + 1, "\(kind): every line, paragraph and footer is read")
@@ -1463,7 +1463,7 @@ final class StellarPublicProfileTests: XCTestCase {
     /// The same lines in every language the app ships: no translation of any key Delete Account's lines use names Monad
     /// (but for the line that the Monad version of DyorHQ isn't affected) or Moments, and each is translated.
     func testDeleteAccountsLinesNameNoMonadOrMomentsInAnyLanguage() throws {
-        let unaffected = "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected."
+        let unaffected = "Anything in the Monad version of DyorHQ, as Alliodesk was called before, isn't affected."
         var keys: Set<ShownLine> = []
         for (kind, lines) in try everyAccountsLines() {
             keys.formUnion(try shownLines(lines, kind))
@@ -1582,8 +1582,8 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.key == "This iPhone doesn't have this account's Stellar address yet, so nothing can be sent from here." }, "\(lines.map(\.key))")
         // The phrase opens the account's Stellar wallet again through Import a wallet (a new imported account with that
         // wallet), never the passkey account itself: no line says it restores the DyorHQ account.
-        XCTAssertEqual(liteTr(AccountDeletion.passkeyKeepFunds), "The recovery phrase opens this account's Stellar wallet again in DyorHQ through Import a wallet. Or send what it holds to a wallet you keep.")
-        XCTAssertEqual(liteTr(AccountDeletion.passkeyPhraseRestores), "The recovery phrase opens this account's Stellar wallet again in DyorHQ through Import a wallet.")
+        XCTAssertEqual(liteTr(AccountDeletion.passkeyKeepFunds), "The recovery phrase brings this Stellar wallet back through Import a wallet. Or send its funds to a wallet you keep.")
+        XCTAssertEqual(liteTr(AccountDeletion.passkeyPhraseRestores), "The recovery phrase brings this Stellar wallet back through Import a wallet.")
         for line in lines {
             XCTAssertFalse(line.key.contains("DyorHQ account") || line.key.contains("restores this"), line.key)
         }
@@ -1781,9 +1781,9 @@ final class StellarPublicProfileTests: XCTestCase {
             XCTAssertFalse([.walletSignature, .passkeyPrompt, .watchedAddress].contains(said.footer), "\(stellarProfile): no signature", file: file, line: line)
         }
         XCTAssertEqual(liteTr(AccountDeletion.stellarNetworkStays),
-                       "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.",
+                       "Transactions, coins you launched and their images can't be removed: they stay on the Stellar network and online.",
                        file: file, line: line)
-        XCTAssertEqual(liteTr(AccountDeletion.monadVersionUnaffected), "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.",
+        XCTAssertEqual(liteTr(AccountDeletion.monadVersionUnaffected), "Anything in the Monad version of DyorHQ, as Alliodesk was called before, isn't affected.",
                        file: file, line: line)
         XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionProfileFirst),
                        "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.",
@@ -1803,12 +1803,12 @@ final class StellarPublicProfileTests: XCTestCase {
                       "ForEach(lines.notes, id: \\.self) { note in\n                            switch note {", "switch lines.footer {"] {
             XCTAssertTrue(view.contains(shown), shown, file: file, line: line)
         }
-        let cases = ["case .socialProfile: Label(\"Your DyorHQ profile, posts, comments, follows and reactions\", systemImage: \"person.2\")",
+        let cases = ["case .socialProfile: Label(\"Your Alliodesk profile, posts, comments, follows and reactions\", systemImage: \"person.2\")",
                      "case .alerts: Label(\"Alerts, watchlists and referral codes\", systemImage: \"bell.badge\")",
                      "case .notifications: Label(\"Notification history and this device's push registration\", systemImage: \"iphone\")",
                      "case .privyAccount: Label(\"Your \\(method.title) sign-in account at Privy, including its embedded wallet\", systemImage: \"key\")",
-                     "case .privyEmailAccount: Label(\"The Privy account that verified your email, unless it's also another way into DyorHQ\", systemImage: \"key\")",
-                     "case .passkeyRemoved: Label(\"Your passkey: DyorHQ asks your passkey app to remove it\", systemImage: \"person.badge.key\")",
+                     "case .privyEmailAccount: Label(\"The Privy account that verified your email, unless it's also another way into Alliodesk\", systemImage: \"key\")",
+                     "case .passkeyRemoved: Label(\"Your passkey: Alliodesk asks your passkey app to remove it\", systemImage: \"person.badge.key\")",
                      "case .thisDevice: Label(\"Every key, session and cache stored on this device\", systemImage: \"trash\")",
                      "case .monadStays: Paragraph(\"Transactions, tokens and Moments you created stay on the Monad blockchain",
                      "case .walletSignature: Paragraph(\"The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone.\")",
@@ -1822,7 +1822,7 @@ final class StellarPublicProfileTests: XCTestCase {
         for shown in cases {
             XCTAssertTrue(view.contains(shown), shown, file: file, line: line)
         }
-        for written in ["Your DyorHQ profile, posts, comments, follows and reactions", "Alerts, watchlists and referral codes",
+        for written in ["Your Alliodesk profile, posts, comments, follows and reactions", "Alerts, watchlists and referral codes",
                         "Notification history and this device's push registration", "Every key, session and cache stored on this device",
                         "stay on the Monad blockchain", "The server asks your wallet for one signature", "Removes everything about this watched address",
                         "Your public Stellar profile: its handle and photo"] {
@@ -2027,39 +2027,39 @@ final class StellarPublicProfileTests: XCTestCase {
     /// placeholders.
     func testTheProfileTextIsInAllFiveLanguages() throws {
         let keys = ["Edit", "Edit Profile", "Handle", "Remove Photo", "Photo removed.", "Profile saved.", "Checking availability…",
-                    "This handle is available.", "Your handle and photo are public: people see them beside your launches and trades on DyorHQ.",
-                    "Profiles aren't available on DyorHQ yet, so your handle and photo can't be saved for now. Your short Stellar address shows in their place.",
-                    "DyorHQ has hidden your profile from other people. You still see it here.", "You can change your handle again after %@.",
+                    "This handle is available.", "Your handle and photo are public.",
+                    "Profiles aren't available yet. Your short Stellar address shows instead.",
+                    "Alliodesk has hidden your profile from others. Only you see it.", "You can change your handle again after %@.",
                     "Report", "Block", "Unblock", "Report or block this account", "Report Profile", "Why are you reporting this profile?",
                     "Spam or scam", "Pretending to be someone else", "Offensive or abusive", "Something else", "Add a note (optional)",
-                    "Send Report", "Thanks. DyorHQ will review this profile.", "Blocked. You won't see this account's handle or photo.",
+                    "Send Report", "Thanks. Alliodesk will review this profile.", "Blocked. You won't see this account's handle or photo.",
                     "Unblocked.", "Your public Stellar profile: its handle and photo, and the reports and blocks you made",
-                    "Nothing was deleted: your Stellar profile couldn't be deleted because there's no connection. Check your network, then try again.",
-                    "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.",
+                    "Nothing was deleted: there's no connection. Check your network, then try again.",
+                    "Nothing was deleted: Alliodesk couldn't delete your Stellar profile just now. Wait a few minutes, then try again.",
                     "You can change your handle once a day.", "Clear your handle?", "Clear Handle",
                     "Your short Stellar address will show in its place, and you can't set a handle again for a day.",
                     "Blocked Accounts", "No Blocked Accounts",
-                    "When you block an account from its menu, its handle and photo stay hidden from you, and it shows here so you can unblock it.",
-                    "You don't see these accounts' handles or photos anywhere in DyorHQ. Unblock an account to see them again.",
-                    "Profiles aren't available on DyorHQ right now, so these blocks can't change. Try again later.", "Profile, %@",
-                    "This iPhone can't reach your public Stellar profile (its handle and photo), so it isn't deleted with your account. DyorHQ support can remove it: contact %@.",
-                    "DyorHQ couldn't remove your public Stellar profile. Contact support at %@ to have it removed.",
-                    "Your handle and photo can be changed once Stellar is set up for your account on this iPhone. If you signed out of Stellar here, sign in again first.",
+                    "Accounts you block from their menu show here.",
+                    "You won't see these accounts' handles or photos.",
+                    "Profiles aren't available right now, so blocks can't change. Try again later.", "Profile, %@",
+                    "This iPhone can't reach your public Stellar profile, so it stays. Contact %@ to have it removed.",
+                    "Alliodesk couldn't remove your public Stellar profile. Contact %@ to have it removed.",
+                    "Set up Stellar on this iPhone, or sign in to it again, to change your handle and photo.",
                     // Delete Account, for an account made from a Stellar key.
                     "Every key stored on this iPhone, your Stellar key included",
                     "Your saved session, and the balances, settings and caches kept on this iPhone",
                     "Your sign-in on this iPhone: you're signed out",
-                    "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.",
-                    "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.",
+                    "Transactions, coins you launched and their images can't be removed: they stay on the Stellar network and online.",
+                    "Anything in the Monad version of DyorHQ, as Alliodesk was called before, isn't affected.",
                     "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.",
                     "Everything on this iPhone is deleted, and you're signed out. This cannot be undone.",
                     // Delete Account, What could be lost, for a DyorHQ passkey account.
                     "XLM and tokens in your Stellar wallet", "Your Earn positions", "Funds the same passkey holds on other networks",
-                    "All of it stays where it is, but without the passkey or the recovery phrase nothing can move it.",
+                    "Without the passkey or the recovery phrase, nothing can move these funds.",
                     // Delete Account, its address and the words under its two buttons, for a DyorHQ passkey account.
                     "This iPhone doesn't have this account's Stellar address yet, so nothing can be sent from here.",
-                    "The recovery phrase opens this account's Stellar wallet again in DyorHQ through Import a wallet. Or send what it holds to a wallet you keep.",
-                    "The recovery phrase opens this account's Stellar wallet again in DyorHQ through Import a wallet."]
+                    "The recovery phrase brings this Stellar wallet back through Import a wallet. Or send its funds to a wallet you keep.",
+                    "The recovery phrase brings this Stellar wallet back through Import a wallet."]
         let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: Self.ios.appendingPathComponent("Internal/Resources/StellarProfile.xcstrings"))) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
         for key in keys {
@@ -2072,7 +2072,7 @@ final class StellarPublicProfileTests: XCTestCase {
                 XCTAssertEqual(unit?["state"] as? String, "translated", "\(key) [\(language)]")
                 XCTAssertFalse(value.isEmpty, "\(key) [\(language)]")
                 XCTAssertEqual(value.components(separatedBy: "%@").count, key.components(separatedBy: "%@").count, "\(key) [\(language)]: placeholders")
-                for name in ["DyorHQ", "Stellar"] where key.contains(name) {
+                for name in ["Alliodesk", "DyorHQ", "Stellar"] where key.contains(name) {
                     XCTAssertTrue(value.contains(name), "\(key) [\(language)]: \(name) is never translated")
                 }
             }
@@ -2080,15 +2080,15 @@ final class StellarPublicProfileTests: XCTestCase {
         // The English as the screens show it.
         XCTAssertEqual(liteTr(StellarModeration.block.done), "Blocked. You won't see this account's handle or photo.")
         XCTAssertEqual(AccountDeletion.StellarProfileNotDeleted.busy.localizedDescription,
-                       "Nothing was deleted: DyorHQ couldn't delete your Stellar profile just now. Wait a few minutes, then try again.")
+                       "Nothing was deleted: Alliodesk couldn't delete your Stellar profile just now. Wait a few minutes, then try again.")
         XCTAssertEqual(liteTr(StellarBlockedAccountsView.title), "Blocked Accounts")
         XCTAssertEqual(liteTr(AccountDeletion.stellarProfileNotRemoved), Self.profileNotRemoved)
         XCTAssertEqual(liteTr(AccountDeletion.stellarNetworkStays),
-                       "Transactions you made and coins you launched stay on the Stellar network — nothing can remove them — and images you published for those coins stay online because the coins point to them.")
+                       "Transactions, coins you launched and their images can't be removed: they stay on the Stellar network and online.")
         XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionProfileFirst),
                        "Your public Stellar profile is deleted first, then everything on this iPhone, and you're signed out. This cannot be undone.")
         XCTAssertEqual(liteTr(AccountDeletion.stellarKeyDeletionThisIPhone), "Everything on this iPhone is deleted, and you're signed out. This cannot be undone.")
-        XCTAssertEqual(liteTr(AccountDeletion.monadVersionUnaffected), "Anything from the Monad version of DyorHQ isn't part of this account and isn't affected.")
+        XCTAssertEqual(liteTr(AccountDeletion.monadVersionUnaffected), "Anything in the Monad version of DyorHQ, as Alliodesk was called before, isn't affected.")
     }
 
     // MARK: - Sources

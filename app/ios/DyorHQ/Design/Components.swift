@@ -469,7 +469,7 @@ struct LearnMoreLink: View {
         Link("Learn more", destination: page.url)
             .foregroundStyle(.tint)
             .accessibilityLabel("Learn more about \(page.topic)")
-            .accessibilityHint("Opens the DyorHQ docs in Safari.")
+            .accessibilityHint("Opens the Alliodesk docs in Safari.")
     }
 }
 

@@ -109,7 +109,7 @@ struct PriceAlertsView: View {
                     Button { Haptics.tap(); showCreate = true } label: { Label("Add", systemImage: "plus") }.textCase(nil)
                 }
             } footer: {
-                Paragraph("Alerts arrive while DyorHQ is open: it checks prices every 30 seconds on any screen, and again as soon as you come back to it. iOS pauses the app in the background, so an alert can't reach your lock screen while DyorHQ is closed, and a price that crosses and comes back in the meantime isn't reported. An alert fires once, then it's removed. To protect a perp position, set a stop-loss on it.")
+                Paragraph("Alerts arrive only while Alliodesk is open, and each fires once.")
             }
         }
         .navigationTitle(tr("Price Alerts"))
@@ -165,8 +165,8 @@ private struct CreateAlertView: View {
                     }
                 } footer: {
                     Paragraph(above
-                         ? "DyorHQ notifies you once when it finds \(token.symbol) above this price. Alerts arrive while DyorHQ is open: it checks every 30 seconds."
-                         : "DyorHQ notifies you once when it finds \(token.symbol) below this price. Alerts arrive while DyorHQ is open: it checks every 30 seconds.")
+                         ? "Alliodesk notifies you once when \(token.symbol) rises above this price."
+                         : "Alliodesk notifies you once when \(token.symbol) falls below this price.")
                 }
             }
             .navigationTitle(tr("New Alert"))

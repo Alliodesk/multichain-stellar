@@ -40,14 +40,14 @@ final class MeraCeremonyTests: XCTestCase {
     func testPasskeyNamesCarryTheDateAndNothingPersonal() throws {
         let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-25T12:00:00Z"))
         let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
-        XCTAssertEqual(Mera.Ceremony.passkeyName(createdAt: date, locale: Locale(identifier: "en_US"), timeZone: utc), "DyorHQ · Sep 25, 2026")
+        XCTAssertEqual(Mera.Ceremony.passkeyName(createdAt: date, locale: Locale(identifier: "en_US"), timeZone: utc), "Alliodesk · Sep 25, 2026")
         // The date is the creation day where the person is, not in UTC.
         let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         let late = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-09-25T20:00:00Z"))
-        XCTAssertEqual(Mera.Ceremony.passkeyName(createdAt: late, locale: Locale(identifier: "en_US"), timeZone: tokyo), "DyorHQ · Sep 26, 2026")
-        // Localised, and always under the DyorHQ prefix.
+        XCTAssertEqual(Mera.Ceremony.passkeyName(createdAt: late, locale: Locale(identifier: "en_US"), timeZone: tokyo), "Alliodesk · Sep 26, 2026")
+        // Localised, and always under the Alliodesk prefix.
         let german = Mera.Ceremony.passkeyName(createdAt: date, locale: Locale(identifier: "de_DE"), timeZone: utc)
-        XCTAssertTrue(german.hasPrefix("DyorHQ · "))
+        XCTAssertTrue(german.hasPrefix("Alliodesk · "))
         XCTAssertTrue(german.contains("2026"))
         XCTAssertFalse(german.contains("@"))
     }

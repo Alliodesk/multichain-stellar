@@ -133,22 +133,24 @@ final class AppAlertsWiringTests: XCTestCase {
         XCTAssertEqual(trading.components(separatedBy: "explainedEndings[").count - 1, 3, "set by those two, read by endingExplained")
     }
 
-    /// The screens say plainly that alerts arrive while DyorHQ is open, on any screen, and never while it's closed.
+    /// The screens say plainly that alerts arrive only while the app is open, and the Monad build that it's on any screen.
     func testTheCopySaysAlertsArriveWhileOpen() throws {
         let settings = try app("Profile/Settings.swift")
-        XCTAssertTrue(settings.contains("Paragraph(\"Alerts arrive while DyorHQ is open. iOS pauses the app in the background, so nothing reaches your lock screen while DyorHQ is closed.\")"))
+        XCTAssertTrue(settings.contains("Paragraph(\"Alerts arrive only while Alliodesk is open.\")"))
         XCTAssertTrue(settings.contains("Paragraph(\"Alerts arrive while DyorHQ is open, on any screen:"))
         XCTAssertFalse(settings.contains("while the Perps screen is open"))
         let alerts = try app("Wallet/PriceAlerts.swift")
-        XCTAssertTrue(alerts.contains("Paragraph(\"Alerts arrive while DyorHQ is open: it checks prices every 30 seconds"))
-        XCTAssertTrue(alerts.contains("Alerts arrive while DyorHQ is open: it checks every 30 seconds.\")"))
+        XCTAssertTrue(alerts.contains("Paragraph(\"Alerts arrive only while Alliodesk is open, and each fires once.\")"))
+        XCTAssertTrue(alerts.contains("? \"Alliodesk notifies you once when \\(token.symbol) rises above this price.\""))
+        XCTAssertTrue(alerts.contains(": \"Alliodesk notifies you once when \\(token.symbol) falls below this price.\")"))
         XCTAssertFalse(alerts.contains("once a minute"))
     }
 
-    /// The switch: "Perps Margin Warnings", on by default, next to the others, mirrored to the backend with them.
+    /// The switch: "Perps Margin Warnings", on by default, next to the others in the Monad build (the Stellar build has no
+    /// Perps), mirrored to the backend with them.
     func testTheMarginSwitch() throws {
         let settings = try app("Profile/Settings.swift")
-        XCTAssertTrue(settings.contains("Toggle(\"Swaps & Fills\", isOn: $settings.notifyFills) Toggle(\"Perps Margin Warnings\", isOn: $settings.notifyMargin) Toggle(\"Price Alerts\", isOn: $settings.notifyPriceAlerts)"))
+        XCTAssertTrue(settings.contains("Toggle(\"Swaps & Fills\", isOn: $settings.notifyFills) #if STELLAR_LITE #else Toggle(\"Perps Margin Warnings\", isOn: $settings.notifyMargin) #endif Toggle(\"Price Alerts\", isOn: $settings.notifyPriceAlerts)"))
         let theme = try app("Design/Theme.swift")
         XCTAssertTrue(theme.contains("var notifyMargin: Bool { didSet { store(notifyMargin, \"settings.notifyMargin\") } }"))
         XCTAssertTrue(theme.contains("notifyMargin = defaults.object(forKey: \"settings.notifyMargin\") as? Bool ?? true"))
