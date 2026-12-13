@@ -18,7 +18,7 @@ final class AppStringsTests: XCTestCase {
     /// The Swift files of the folders, by their path under ios/DyorHQ.
     private static func sources() throws -> [(path: String, text: String)] {
         let all = try FormattedTextIsolationTests.appSources().filter { source in folders.contains { source.path.hasPrefix($0 + "/") } }
-        XCTAssertEqual(all.count, 30, "the folders' files")
+        XCTAssertEqual(all.count, 31, "the folders' files") // Design/BrandSurfaces.swift is the 31st
         return all
     }
 
@@ -259,7 +259,8 @@ final class AppStringsTests: XCTestCase {
             XCTAssertFalse(body.contains("capitalized"), "\(file): \(declaration)")
             XCTAssertEqual(body.components(separatedBy: "tr(").count - 1, cases, "\(file): \(declaration): one tr() per label")
             for line in body.components(separatedBy: "\n") where !line.contains("tr(") {
-                let bare = PerpsWalletStringsTests.literals(in: line).filter { PerpsWalletStringsTests.isWords($0.text) }
+                // The app's name is the one word left as it is (checked below).
+                let bare = PerpsWalletStringsTests.literals(in: line).filter { PerpsWalletStringsTests.isWords($0.text) && $0.text != "Alliodesk" }
                 XCTAssertEqual(bare.map(\.text), [], "\(file): \(declaration): words outside tr()")
             }
         }
