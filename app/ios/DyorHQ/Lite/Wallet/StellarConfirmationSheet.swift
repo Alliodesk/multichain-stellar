@@ -556,8 +556,8 @@ extension StellarConfirmationSheet {
             let received = StellarSwapReceipt.received(settled)
             let hash = StellarSwapReceipt.hash(settled)
             StellarSwapRunScreen(kind: .complete, sell: swap.sell, buy: swap.buy,
-                                 sentence: StellarSwapReviewWords.receipt(soldText(swap), received: received.map { amount($0, of: swap.buy) },
-                                                                          quoted: swap.received.map { amount($0, of: swap.buy) } ?? "—"),
+                                 sentence: StellarSwapReviewWords.receipt(soldText(swap), received: received.map { swap.buy.shownAmount($0) },
+                                                                          quoted: swap.received.map { swap.buy.shownAmount($0) } ?? "—"),
                                  onViewTransaction: hash.map { hash in { view(hash) } }, onClose: { finish() }, onDone: { finish() }) { EmptyView() }
         case .failed(let message, let sent):
             StellarSwapRunScreen(kind: .failed(sent: sent), sell: swap.sell, buy: swap.buy,

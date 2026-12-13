@@ -1913,6 +1913,27 @@ extension StellarSwapTests {
         XCTAssertEqual(StellarSwapModel.feeText(stroops: 500_000, xlmPrice: 0.25), "0.05 XLM ($0.0125)")
     }
 
+    /// A quote and a receipt show an amount at its token's usual precision, rounded down: USDC and XLM to the cent's
+    /// worth (148.99, never 148.9912), a token with no price in full, dust never as 0.
+    func testAmountsShowAtTheTokensUsualPrecision() {
+        func token(_ code: String, price: Double?) -> StellarSwapToken {
+            StellarSwapToken(id: code, code: code, name: nil, decimals: 7, classic: nil, contract: coin, image: nil, badges: [], verified: true,
+                             imitates: nil, phase: nil, priceUsd: price)
+        }
+        let usdc = token("USDC", price: 1)
+        XCTAssertEqual(usdc.shownDigits, 2)
+        XCTAssertEqual(usdc.shownAmount(1_489_912_000), "148.99 USDC", "never four decimals for USDC")
+        XCTAssertEqual(usdc.shown(1_489_700_000), "148.97")
+        XCTAssertEqual(token("XLM", price: 0.149).shown(14_324_300_000), "1,432.43")
+        XCTAssertEqual(token("USDC", price: 1.0003).shownDigits, 2, "a stablecoin a hair over $1 still shows cents")
+        XCTAssertEqual(token("USDC", price: 0.9997).shownDigits, 2)
+        XCTAssertEqual(token("BTC", price: 60_000).shownDigits, 6, "a dear token keeps its digits")
+        XCTAssertEqual(token("ECAT", price: nil).shown(1_489_912_000), StellarFormat.units(1_489_912_000), "no price: in full")
+        XCTAssertEqual(usdc.shown(42), StellarFormat.units(42), "dust never reads 0")
+        let view = try? XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
+        XCTAssertTrue(view?.contains("route.map { model.tokenOut.shown($0.amountOut) }") == true, "the form's You receive")
+    }
+
     /// Until quotes carry a split, a route is one path at 100% through its venue, with a pool per hop.
     func testARouteIsOnePathWithAPoolPerHop() async throws {
         let source = FakeSwapSource()

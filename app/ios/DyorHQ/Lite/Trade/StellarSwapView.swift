@@ -222,7 +222,7 @@ struct StellarSwapForm: View {
                     .foregroundStyle(Color.brandInkSecondary)
                 HStack(spacing: 12) {
                     let route = model.shownRoute
-                    Text(verbatim: route.map { StellarFormat.units($0.amountOut, decimals: model.tokenOut.decimals) } ?? "0")
+                    Text(verbatim: route.map { model.tokenOut.shown($0.amountOut) } ?? "0")
                         .font(.brandAmount)
                         .monospacedDigit()
                         .foregroundStyle(route == nil ? Color.brandInkSecondary : Color.brandInk)
@@ -324,6 +324,7 @@ struct StellarSwapForm: View {
                 Text(verbatim: "·").accessibilityHidden(true)
                 HStack(spacing: 4) {
                     Text("See details", tableName: "StellarSwap", comment: "[tight] Swap on Stellar, at the end of the line under the cards: opens Details (fee, rate, minimum received, price impact, route)")
+                        .font(BrandFont.font(16, bold: true, relativeTo: .callout))
                     Image(systemName: "info.circle").font(.footnote)
                 }
                 .foregroundStyle(Color.brandAction)

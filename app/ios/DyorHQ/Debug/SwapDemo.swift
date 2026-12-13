@@ -224,8 +224,8 @@ private struct SwapDemoReview: View {
                 }
             case .complete:
                 StellarSwapRunScreen(kind: .complete, sell: swap.sell, buy: swap.buy,
-                                     sentence: StellarSwapReviewWords.receipt(sold.text, received: StellarFormat.amount(1_489_912_000, code: "USDC"),
-                                                                              quoted: StellarFormat.amount(SwapDemo.amountOut, code: "USDC")),
+                                     sentence: StellarSwapReviewWords.receipt(sold.text, received: swap.buy.shownAmount(1_489_912_000),
+                                                                              quoted: swap.buy.shownAmount(SwapDemo.amountOut)),
                                      onViewTransaction: {}, onClose: { dismiss() }, onDone: { dismiss() }) { EmptyView() }
             case .failed:
                 StellarSwapRunScreen(kind: .failed(sent: false), sell: swap.sell, buy: swap.buy,

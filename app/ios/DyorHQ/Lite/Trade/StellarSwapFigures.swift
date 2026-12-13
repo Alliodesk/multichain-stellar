@@ -93,6 +93,29 @@ enum StellarSwapReceipt {
     static func hash(_ statuses: [TxStatus]) -> String? { statuses.last?.hash }
 }
 
+extension StellarSwapToken {
+    /// The decimals an amount of it shows: two more than its price's whole digits, so a step is worth about a cent
+    /// (between $0.01 and $0.10), at least two (USDC "148.99" at $1 or $1.0003, XLM "1,432.43"); nil while its price
+    /// is unknown.
+    var shownDigits: Int? {
+        guard let price = priceUsd, price.isFinite, price > 0 else { return nil }
+        return min(max(2, Int(Foundation.log10(price).rounded(.down)) + 2), decimals)
+    }
+
+    /// An amount of it as Swap shows a quote and a receipt: at `shownDigits`, rounded down so it never reads more than
+    /// arrives; in full (`StellarFormat.units`) while its price is unknown, or for dust that would read 0.
+    func shown(_ units: Int64) -> String {
+        guard let digits = shownDigits, units > 0 else { return StellarFormat.units(units, decimals: decimals) }
+        let scale = pow(10, Double(digits))
+        let value = (Double(units) / pow(10, Double(decimals)) * scale).rounded(.down) / scale
+        guard value > 0 else { return StellarFormat.units(units, decimals: decimals) }
+        return NumberStyle.number(value, maximumFractionDigits: digits)
+    }
+
+    /// The same, with its code: "148.99 USDC".
+    func shownAmount(_ units: Int64) -> String { "\(shown(units)) \(code)" } // not localized: an amount with its code
+}
+
 extension StellarSwapRoute {
     /// The step kind a swap through this route is priced at (`/v1/fees`): "swap_soroswap", "swap_sdex", "swap_aquarius".
     var stepKind: String { "swap_\(venue.lowercased())" }

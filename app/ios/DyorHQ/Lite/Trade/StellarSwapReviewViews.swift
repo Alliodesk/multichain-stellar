@@ -167,7 +167,7 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
                     .padding(.leading, 13)
                     .accessibilityHidden(true)
                 // What arrives: the quote reviewed (the least it may be is Minimum received, below).
-                SwapReviewSide(token: swap.buy, amount: swap.received.map { amount($0, of: swap.buy) } ?? "—",
+                SwapReviewSide(token: swap.buy, amount: swap.received.map { swap.buy.shownAmount($0) } ?? "—",
                                usd: StellarSwapPresentation.usd(swap.received, of: swap.buy))
             }
         }
