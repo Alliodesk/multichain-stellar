@@ -43,13 +43,13 @@ screen-by-screen spec. §9 to §12 cover placeholders, strings, accessibility an
    the v1 contracts are not redeployed, decision O5 there), so nothing may depend on today's admin or treasury. The
    design stays mainnet-ready; mainnet values come later.
 3. **Fees are hybrid.**
-   - **DyorHQ pays only:**
+   - **Alliodesk pays only:**
      - (a) the one-time account setup: a sponsored account plus its USDC trustline on mainnet, Friendbot activation on
        testnet;
      - (b) on mainnet, the first swap into XLM for a user who holds no XLM.
    - **Users pay every other network fee in XLM**, exactly as they pay MON on Monad. They get a fee preview, "Not
      enough XLM for the network fee", a Max that keeps the fee and the minimum balance back, and an add-funds card.
-   - **DyorHQ keeps paying protocol upkeep:** the TTL/rent keeper, the graduation keeper and the CCTP relay.
+   - **Alliodesk keeps paying protocol upkeep:** the TTL/rent keeper, the graduation keeper and the CCTP relay.
    - This supersedes DECISIONS #6 and #13.
 4. **Stellar tabs: Home · Launch · Earn · Moments.** Earn sits exactly in Monad's Trade slot.
 5. The tagline change is handled separately. Here it matters only because it is already committed (c2ee50e), and the
@@ -69,7 +69,7 @@ screen-by-screen spec. §9 to §12 cover placeholders, strings, accessibility an
      renew silently before they end and on a 401 (§6.18). Passkey accounts therefore never prompt just to view after
      their setup.
    - **On-chain reads need no session at all** (balances, positions, editions, boards, markets: "viewer" routes,
-     §6.0). DyorHQ's own history (Portfolio, Recent Activity, My Launchpad, My Moments) stays behind a session.
+     §6.0). Alliodesk's own history (Portfolio, Recent Activity, My Launchpad, My Moments) stays behind a session.
    - **Secrets hygiene stays:** no seed or signer is kept in memory longer than one signing operation that never
      waits on the user (§7.2).
 
@@ -136,7 +136,7 @@ The Stellar section is Monad's section on another network:
   That is the next program's job (§15, RK14).
 - **Share links and Learn more on Stellar.** No Stellar Moment link route and no Stellar docs pages exist. Monad's
   would be false, so Stellar screens show neither until those routes exist.
-- **Discovery of arbitrary Soroban tokens.** Holdings list every classic trustline and every DyorHQ launch token.
+- **Discovery of arbitrary Soroban tokens.** Holdings list every classic trustline and every Alliodesk launch token.
   Other SEP-41 tokens appear only when searched for by contract id (§6.5).
 
 ---
@@ -175,7 +175,7 @@ The Stellar section is Monad's section on another network:
 | R26 | Add-funds thresholds | Card floor 0.1 XLM spendable, mirroring Monad's 0.1 MON floor. Starter eligibility below 0.05 XLM. The amount to send comes from the server's `suggestXlm` (§4.5). |
 | R27 | Resource-fee margin and inclusion bid | Margin ×1.15 + 50,000 stroops. Inclusion bid at the getFeeStats p90, clamped to [100, maxInclusionPerOp ÷ 2] (§4.2). |
 | R28 | Sponsorship ledger (`sponsorships` vs `sponsored_actions`) | The backend's `lite.sponsorships` with `reserve_sponsorship()` and its abuse caps (§6.15). |
-| R29 | App test target | Add a hosted `DyorHQInternalTests` target for the app-side glue. Pure logic stays in DyorLite/StellarKit tests (§12.2). |
+| R29 | App test target | Add a hosted `AlliodeskInternalTests` target (first named DyorHQInternalTests) for the app-side glue. Pure logic stays in DyorLite/StellarKit tests (§12.2). |
 | R30 | LiteHarness deleted vs kept | **Kept as a session/data harness**, because it is the private CI's only iOS compile check (§13, WP-50). |
 | R31 | The 12-hour Lite JWT, the setup run's unlock, the signer's 120 s idle and background drop, the locked Home/resting cards and `GatedSeedKeyProvider`'s prompt per signature vs owner decision 6 | **Decision 6 wins.** Silent SEP-53 sign-in for seed accounts (§5.8), rotating refresh tokens for every account (§6.18), viewer routes that need no session (§6.0), App Lock once per confirmed action through `LiteKeyProvider.beginSigning` (§7.2), no locked state anywhere (§8). Access tokens drop to 1 hour, because they now renew silently and a leaked one is useful for less time. Follow-up packages WP-02b and WP-03b adjust what M0 committed. |
 
@@ -312,7 +312,7 @@ S:app/ios/Internal/
   generate.py (existing), Info.plist (existing, regenerated), README.md
   check-build23.py, check-lite-strings.py, check-copies.py, unflagged-changes.txt
   Resources/ Lite.xcstrings (existing), logo-XLM.png (existing), Stellar<Area>.xcstrings (one per area, §10)
-  Tests/     <Area>Tests.swift (hosted DyorHQInternalTests target)
+  Tests/     <Area>Tests.swift (hosted AlliodeskInternalTests target)
 ```
 
 ### 3.4 Type renames and name rules
@@ -583,9 +583,9 @@ Every A package runs the full DyorKit suite (§12.3), because these rules are on
 | Every ordinary user transaction | **User, in XLM** | The user is the source. Its `fee` field is the most it can cost. No fee-bump. |
 | Testnet account activation | Friendbot | `/v1/account/activate` calls Friendbot (10,000 test XLM). |
 | Testnet "Enable USDC" after Friendbot | **User** | A plain `changeTrust`. Its 0.5 XLM reserve and the fee come from the user's own test XLM. |
-| Mainnet account activation: `createAccount(user, 0)` + sponsored USDC trustline (3 base reserves, 1.5 XLM) and that transaction's fee | DyorHQ sponsor | The existing `activate` builder (account.ts:45-64). The sponsor is the source; sponsor and user both sign. |
-| Mainnet starter swap: one swap of a registry asset into XLM while spendable XLM < 0.05 | DyorHQ sponsor | Fee-bump of the user-signed swap, once per address (§4.3). |
-| Graduation keeper, TTL/rent keeper, CCTP `mint_and_forward` relay | DyorHQ keeper key (`KEEPER_SECRET`) | The keeper's own transactions. |
+| Mainnet account activation: `createAccount(user, 0)` + sponsored USDC trustline (3 base reserves, 1.5 XLM) and that transaction's fee | Alliodesk sponsor | The existing `activate` builder (account.ts:45-64). The sponsor is the source; sponsor and user both sign. |
+| Mainnet starter swap: one swap of a registry asset into XLM while spendable XLM < 0.05 | Alliodesk sponsor | Fee-bump of the user-signed swap, once per address (§4.3). |
+| Graduation keeper, TTL/rent keeper, CCTP `mint_and_forward` relay | Alliodesk keeper key (`KEEPER_SECRET`) | The keeper's own transactions. |
 | Testnet "Fund with Friendbot" (one claim of 10,000 test XLM per address, ever; decision 7) | Friendbot | The activation of a new account is the claim; an account that already existed claims once through `/v1/account/faucet`. Testnet only. |
 
 Ordinary user transactions cover: send, trustline, swap, Earn deposit and withdraw, launch create/buy/sell/claim/
@@ -652,7 +652,7 @@ Every session belongs to an unrevoked tester: on mainnet an invited one; on test
 address that signed in. Sponsorship caps are per address. Viewer routes in their public view (§6.0) need no session; they show only on-chain facts and never sponsor
 anything.
 
-**What the phone believes.** The phone never trusts the server's word that DyorHQ pays. "Paid by DyorHQ" is shown
+**What the phone believes.** The phone never trusts the server's word that Alliodesk pays. "Paid by DyorHQ" is shown
 for a step only when the phone can verify it:
 - (a) the decoded transaction's source is the pinned sponsor and the intent kind is `activate`; or
 - (b) the step is flagged `starter_swap` and its decoded inner fee is ≤ the pinned `starterInnerFeeMax`.
@@ -684,7 +684,7 @@ operation-count checks:
 it requires, with user fee ceilings (mainnet), `decoded fee ≤ fees.maxFee(step)`; otherwise `Failure.feeAboveConfirmed`,
 with the message "Not signed: the network fee for %@ went up since you confirmed. Nothing was sent." An unbuilt step is
 built later, and its real fee must fit the number the user confirmed. That is what stops the server choosing fees
-silently. Who pays is held on every network, and checked first: a step confirmed as DyorHQ's and built as the user's own
+silently. Who pays is held on every network, and checked first: a step confirmed as Alliodesk's and built as the user's own
 is `Failure.payerNotConfirmed`, "Not signed: who pays the network fee for %@ isn't who you confirmed. Nothing was sent."
 Without ceilings (testnet) the run holds no step's fee to the review's, so a payer change there is never told as a fee
 that went up.
@@ -1001,11 +1001,11 @@ transaction still needs the seed under the App Lock rule, or the passkey.
     `/v1/profiles` (§6.19: with a token, the accounts the caller blocked are left out). With a valid Bearer token:
     the **owner view** of the token's address, as specified in each section. With no `Authorization` header: the
     **public view** for `?address=G…` (required where the answer is about an account; 400 `address_required`
-    otherwise): only on-chain facts, every DyorHQ-history field `null`, `"view": "public"`, `Cache-Control: public,
+    otherwise): only on-chain facts, every Alliodesk-history field `null`, `"view": "public"`, `Cache-Control: public,
     max-age=15` (a v2 launch's state: the seconds left of the 15 s its launch-wide reads are kept, §6.18). A token
     that is present but invalid or expired gets 401, so the phone renews instead of silently
     getting less. The public view never checks the tester list and answers every valid G… alike.
-  - **session** (JWT required): everything else: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
+  - **session** (JWT required): everything else: Alliodesk's history (`portfolio`, `activity`, `launchpad/me`,
     `moments/mine`, `tx/:hash`) and every write or plan (`account/activate|trust|faucet`, `recipient`, `send`,
     `plans/*`, `tx/submit`, `swap/*`, `earn/build`, `launches/*` writes and quotes, `moments/*` writes, `media/*`,
     `bridge/*`, `cash/*`, the own `profile`, `reports`, `blocks`: §6.19).
@@ -1245,7 +1245,7 @@ Feeds Home's balance card, My Holdings, the allocation ring and Portfolio's asse
 **Launch balances** come from `lite.token_balances`, confirmed by a live `balance()` view (at most 50 in parallel).
 On an RPC failure, the indexed value is shown with `stale: true`.
 
-**Moment stakes** (WP-52): only Moments with DyorHQ's metadata are listed (one without has no page, §8.11.2). For the
+**Moment stakes** (WP-52): only Moments with Alliodesk's metadata are listed (one without has no page, §8.11.2). For the
 owner, a graduated Moment's coin in the account (`balance()`) and the coins owed (`position`, and `ledger`'s
 `creator_claimed` for its creator) are read live together, at one ledger, as Monad reads them in one multicall: a claim
 moves coins from owed to the account, so reading one live beside the other indexed would count a claim the index trails
@@ -1256,7 +1256,7 @@ read are less the coins minted to the account (`lite.v2_events`, a claim being t
 claims its position holds, and a claim the coin's index holds first counts once.
 
 **Public view** (viewer route, §6.0): the same shape with `"view": "public"`. Balances, Earn `supplied`, editions,
-prices, totals and `change24h` are on-chain facts and stay. These are DyorHQ history and are `null`: `earn[].deposited`,
+prices, totals and `change24h` are on-chain facts and stay. These are Alliodesk history and are `null`: `earn[].deposited`,
 `withdrawn`, `earned` (with `earnedComplete: false`), `launch[].costBasisUsd` and `pnlUsd`. Launch balances are the
 indexed ones with no live `balance()` call (no RPC fan-out for an unauthenticated caller), and each answer is cached
 15 s per address.
@@ -1359,7 +1359,7 @@ Formulas (`_shared/stats.ts`, pure). All use **today's prices**, as Monad's Port
 
 - **Network fees** (`networkFeesXlm`) are Σ `fee_charged` over the user-paid `tx_log` rows in the section. They are
   never in `fees`.
-- **No double counting.** A launch buy made through DyorHQ is in both `tx_log` and `launch_trades`; only
+- **No double counting.** A launch buy made through Alliodesk is in both `tx_log` and `launch_trades`; only
   `launch_trades` counts toward volume, and `tx_log` contributes only network fees.
 
 ### 6.8 Plans, steps and transactions (WP-10)
@@ -1535,7 +1535,7 @@ fees claimed on the launches created and the owed fees launchpad-v2 paid the use
 | `GET /v1/moments?filter=all\|collecting\|closed&limit=` | `listed` Moments only. `closed` covers sold out and window closed. |
 | `GET /v1/moments/:id` | Adds `collectorsSummary {count, largest {address, editions}}`, `you {editions: [ids still owned], spent}`, `creatorEarned`. |
 | `GET /v1/moments/owned` | Reads `lite.moment_editions where owner = user`, replacing the `owner_of` loop (moments.ts:47-59). |
-| `GET /v1/moments/mine` | `{ "created": [MomentRow & {"proceeds", "proceedsUsd"}], "collected": [{"tokenId", "momentId", "contract", "moment": MomentRow}], "totals": {"editions", "moments", "spentByQuote", "earnedByQuote"} }` (session: DyorHQ history) |
+| `GET /v1/moments/mine` | `{ "created": [MomentRow & {"proceeds", "proceedsUsd"}], "collected": [{"tokenId", "momentId", "contract", "moment": MomentRow}], "totals": {"editions", "moments", "spentByQuote", "earnedByQuote"} }` (session: Alliodesk history) |
 
 The feed, `/:id` and `/owned` are viewer routes (§6.0). In the public view, `/:id`'s `you` is
 `{editions, spent: null}` for `?address=` (or `null` without it), and `/owned` needs `?address=`.
@@ -1666,7 +1666,7 @@ returns `{uri, posterUrl}`.
 **Activity** (WP-18). `GET /v1/activity?section=&kind=&period=&market=&limit=` items add `section`, `hash`,
 `feeCharged`, `feePayer`, `result` (with `amountOut`), `ref` (`{token}` or `{momentId}` or `{market}`), resolved
 `symbol`/`name`, `title`, `subtitle` and `usd`. WP-43 adds pages (`next`, `?cursor=`), several kinds in one `?kind=`, and
-`?onchain=1`: the account's payments on the ledger that DyorHQ didn't make (Horizon), as `chain` items (`deposit`,
+`?onchain=1`: the account's payments on the ledger that Alliodesk didn't make (Horizon), as `chain` items (`deposit`,
 `payment`, `swap`), each transaction once (API-lite.md §14). A v2 Moment's claim, proceeds, graduation and expiry are
 worded as the phone titles them when they settle, about the Moment its NFT names.
 
@@ -1766,9 +1766,9 @@ account Horizon doesn't know (a testnet reset removes it) holds 0 XLM and is war
 | 409 `not_enough_xlm_for_reserve` | a new trustline's 0.5 XLM doesn't fit; `op_low_reserve`, `CHANGE_TRUST_LOW_RESERVE` | Not enough XLM for Stellar's minimum balance. |
 | 409 `not_enough_xlm` | amount + fee + reserve > spendable; `op_underfunded` (native) | Not enough XLM. %@ XLM stays in your account. |
 | 422 `fee_too_high` | built `tx.fee > maxFee` | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
-| 429 `sponsor_limit` | daily, IP or attempt cap | DyorHQ's free setup is busy today. Try again tomorrow. |
+| 429 `sponsor_limit` | daily, IP or attempt cap | Alliodesk's free setup is busy today. Try again tomorrow. |
 | 409 `already_set_up` | activate or starter already used | Your account is already set up. |
-| 400 `unsupported_asset` | id not in the registry, `lite.launches`, a valid `CODE:ISSUER` or a C… token | DyorHQ doesn't support that token on Stellar. |
+| 400 `unsupported_asset` | id not in the registry, `lite.launches`, a valid `CODE:ISSUER` or a C… token | Alliodesk doesn't support that token on Stellar. |
 | 400 `look_alike_symbol` | create with a reserved-looking ticker | That ticker looks like another token's. Choose another. |
 | 400 `muxed_unsupported` | M… recipient | Muxed (M…) addresses aren't supported. Use the G… address and the memo you were given. |
 | 409 `recipient_missing` / `recipient_no_trust` | send checks | This account doesn't exist yet, so it can't receive %@. / This account hasn't enabled %@, so it can't receive it. |
@@ -2184,7 +2184,7 @@ Rate classes, a minute each (`RATE_CLASSES`; counted in Postgres per UTC minute,
 
 Handlers of viewer routes call `viewer(req)` and build the public view from on-chain and indexed data only
 (§6.4, §6.5, §6.9, §6.10). The public view answers every valid G… alike, member or not, so it reveals nothing about
-who uses DyorHQ.
+who uses Alliodesk.
 
 **What the phone does** (StellarKit WP-03b, DyorLite WP-12):
 
@@ -2209,8 +2209,8 @@ handle and a photo, public, kept on the Stellar API alone; no display name or bi
   `^[a-z0-9_]{3,20}$` with a letter or digit (400 `bad_handle`, `format`). Unique by their fold, `foldSymbol` of the
   upper-cased handle without underscores (0→O, 1→I, L→I, 5→S, 8→B), which the migration checks against the handle and
   indexes uniquely. Reserved (400 `bad_handle`, `reserved`): a fold equal to a reserved name's fold or containing a
-  reserved part's (dyorhq, dyor, admin, official, support, moderator, and moderador for moderator in Spanish and
-  Portuguese). The names include compounds that read as the platform's or the network's own accounts or notices
+  reserved part's (alliodesk, dyorhq, dyor, admin, official, support, moderator, and moderador for moderator in Spanish
+  and Portuguese). The names include compounds that read as the platform's or the network's own accounts or notices
   (stellarhq, stellarfoundation, sdf, securityteam, helpdesk, modteam, systemnotice, noreply and the like, `handles.ts`
   `RESERVED_NAMES`), and offical, oficial and suport (official and support misspelt or in Spanish and Portuguese), all
   matched whole: "stellar" is no part, so `stellarfan` passes, and offical, oficial and suport as parts would refuse a
@@ -2563,7 +2563,7 @@ The only intended differences are network facts:
 **No access gate on any screen (decision 6).**
 - No Stellar screen has a locked variant, a locked card, an unlock button or "Unlock again to continue".
 - Figures come from viewer and public routes, so they fill with or without a session (§6.0).
-- The one place a session matters on screen is a DyorHQ-history part (Total Volume, Portfolio, Recent Activity, My
+- The one place a session matters on screen is an Alliodesk-history part (Total Volume, Portfolio, Recent Activity, My
   Launchpad, My Moments, Swap History). It shows only for a passkey account whose refresh token is gone (§6.18).
   The part then shows `StellarSignInRow`: the Paragraph "Sign in again to see your Stellar history." and a bordered
   button "Sign in with your passkey", which calls `StellarActions.signIn()`. Nothing prompts until it is tapped. Seed
@@ -2680,10 +2680,10 @@ its round edge by a margin grown with the text (`@ScaledMetric` caption2, 8 pt a
 
 | Tab | Row | Content | Tap | Empty / reading |
 |---|---|---|---|---|
-| Spot | `StellarHoldingRow` | every token in the account, as Monad's Spot (WP-52): the assets, then, badged, the DyorHQ coins (launch coins "DyorHQ Launch", the Moments' coins in the account "DyorHQ Moment"), the most valuable first, as Portfolio's Assets (`StellarPortfolioModel.assets`); logo 34, code + badge (BUSDC: "Blend test"; classic unknown: Unverified), compact amount, value, price, `ChangeText` (a Moment's coin its coin's change; "—" in its first day). A DyorHQ coin counts under Launch or Moments only: Spot's figure stays `totals.spot` | an asset or a launch coin: its token page, pushed, as Monad's Spot rows push it (a launch coin's warns of a look-alike someone sent the account, whose row carries the server's warning badge, and leads to its Launch page); a Moment coin, by its contract, `.momentCoin(coin:)` (its coin page) | "No spot balances" / "Buy or swap a token and it appears here." (keys); "Reading your balances…" (key) until Spot is read |
+| Spot | `StellarHoldingRow` | every token in the account, as Monad's Spot (WP-52): the assets, then, badged, the Alliodesk coins (launch coins "DyorHQ Launch", the Moments' coins in the account "DyorHQ Moment"), the most valuable first, as Portfolio's Assets (`StellarPortfolioModel.assets`); logo 34, code + badge (BUSDC: "Blend test"; classic unknown: Unverified), compact amount, value, price, `ChangeText` (a Moment's coin its coin's change; "—" in its first day). An Alliodesk coin counts under Launch or Moments only: Spot's figure stays `totals.spot` | an asset or a launch coin: its token page, pushed, as Monad's Spot rows push it (a launch coin's warns of a look-alike someone sent the account, whose row carries the server's warning badge, and leads to its Launch page); a Moment coin, by its contract, `.momentCoin(coin:)` (its coin page) | "No spot balances" / "Buy or swap a token and it appears here." (keys); "Reading your balances…" (key) until Spot is read |
 | Earn | `StellarEarnPositionRow` (no logo, as Monad) | code + "%@ APY" chip (brand at 15% fill); "%@ %@ supplied"; right: earned `PriceFormat.usdValue(earnedUsd, signed: true)` over "Earned" | `router.openStellar(.earn(market:))` | "No Earn positions" / "Supply XLM or USDC on the Earn tab to start earning."; "Reading your positions…" (key) |
 | Launch | `StellarLaunchHoldingRow` | `StellarArtwork` 34 (radius 9), symbol, units; right: value, then "%lld%% to graduation" (key) or "Graduated" (key) | launch page | "No launch holdings" / "Buy or launch a coin on the Launch tab." (keys) |
-| Moments | `StellarMomentHoldingRow` | one row per Moment (WP-52), as Monad's: art 34; title or "Moment #%lld"; a v2 Moment: "%lld editions · <coins held and owed> <TICKER>"; right: the coins' value, or "Not trading yet", over "Graduated", "Expired" or "%lld%% to graduation". A retired v1 Moment: "%lld editions"; right: "No market" over "Open" or "Closed" | its Moment page in DyorHQ: a v2 Moment `.momentV2(nft:)`, a retired one `.moment(id:)` | "No Moments yet" (key) / "Collect a Moment on the Moments tab and your editions and coins appear here." (Monad's key) |
+| Moments | `StellarMomentHoldingRow` | one row per Moment (WP-52), as Monad's: art 34; title or "Moment #%lld"; a v2 Moment: "%lld editions · <coins held and owed> <TICKER>"; right: the coins' value, or "Not trading yet", over "Graduated", "Expired" or "%lld%% to graduation". A retired v1 Moment: "%lld editions"; right: "No market" over "Open" or "Closed" | its Moment page in Alliodesk: a v2 Moment `.momentV2(nft:)`, a retired one `.moment(id:)` | "No Moments yet" (key) / "Collect a Moment on the Moments tab and your editions and coins appear here." (Monad's key) |
 
 A part whose read failed shows its own InlineError ("Your Stellar balances couldn't be read just now." etc.) + Retry,
 or a spinner while it reloads (Monad :482-525).
@@ -2720,10 +2720,10 @@ or a spinner while it reloads (Monad :482-525).
    | Case | Content |
    |---|---|
    | Look-alike (`lookAlike` or `badges` contains it) | `StellarTokenBadge(.imitation)` "Not the real %@", naming the code it reads as (the server's `imitates`: "U5DC" reads as USDC; its own code from a server that doesn't say) + Paragraph "This token carries the name of another token. Check its contract before you trade it." A launch coin the account holds is a look-alike when its holding (`lookAlike`), the search or the board says so: it lists with the unverified assets, never in the search's main list. |
-   | DyorHQ launch | "Launched on DyorHQ" (key). Rows: "Made on" = "The DyorHQ launchpad on Stellar"; "Phase" = "On its curve" / "Graduated to Soroswap"; `StellarAddressRow` "Creator"; button "Open the Launch Page" (key) → launch page. Footer: the key "Anyone can launch a coin or publish a Moment on DyorHQ…". |
+   | Alliodesk launch | "Launched on DyorHQ" (key). Rows: "Made on" = "The DyorHQ launchpad on Stellar"; "Phase" = "On its curve" / "Graduated to Soroswap"; `StellarAddressRow` "Creator"; button "Open the Launch Page" (key) → launch page. Footer: the key "Anyone can launch a coin or publish a Moment on DyorHQ…". |
    | Unverified classic or contract | "Unverified token" (key) + Paragraph "DyorHQ didn't list this asset. Anyone can issue a Stellar asset with any code, including a real one's. Check the issuer below before you trade it." |
 3. **Your Balance** (key), when the balance is above 0, as Monad's shows it for any balance: "Amount", "Value" (keys).
-   A DyorHQ coin's balance is its holding's (the launch's, or the Moment coin's in the account), as My Holdings and the
+   An Alliodesk coin's balance is its holding's (the launch's, or the Moment coin's in the account), as My Holdings and the
    search show it, else the account's row; any other asset's is the account's row, else its holdings'. For XLM also:
    - "Locked" = `minBalance + sellingLiabilities`, with the footer "Stellar keeps %@ XLM of your balance as your
      account's minimum balance and for open offers. It's returned when you remove an asset or close an offer.";
@@ -2758,10 +2758,10 @@ or a spinner while it reloads (Monad :482-525).
      order within each group.
   3. While searching: "DyorHQ launches" and "DyorHQ Moments" (server results; a coin the account holds shows what it
      holds).
-  4. "Unverified: in your wallet" (Stellar key), only when a search matches them: held assets DyorHQ doesn't list
+  4. "Unverified: in your wallet" (Stellar key), only when a search matches them: held assets Alliodesk doesn't list
      (classic assets and tokens with `verified: false`) and held look-alikes (a launch or Moment coin someone sent the
      account included). Its footer says what to check before a trade: a classic asset's issuer, a token's contract (as
-     Monad's "Check the contract before you trade."; a DyorHQ coin has no issuer), or both while it lists both.
+     Monad's "Check the contract before you trade."; an Alliodesk coin has no issuer), or both while it lists both.
 - **Rows.** `StellarTokenLogo` 32, code (headline) + badge, name (footnote), compact balance, and a checkmark on the
   selected row. For `pay`/`receive`, a launch still on its curve is shown disabled, with "Trades on its Launch page".
 - **No match:** "No token matches. Paste a contract address to add any Stellar token."
@@ -3197,7 +3197,7 @@ terms are read; there is no blocker; no upload is running.
 #### 8.10.4 My Launchpad: `StellarLaunchpadProfileView` (WP-37; copy of LaunchpadProfileView.swift:10-453)
 
 **Frame.** A sheet, `List(.insetGrouped)`, "My Launchpad" (key), Done.
-- **Header:** `Avatar` with the name from `SocialSession` (the same DyorHQ account); `StellarAddressRow` "Address";
+- **Header:** `Avatar` with the name from `SocialSession` (the same Alliodesk account); `StellarAddressRow` "Address";
   `SavedLine`; three stats ("Portfolio", "Launched", "Holdings", keys).
 - **Fees** (key): `feeTile`s (copy :248-271), one line per quote asset with a USD caption:
   - "Total fees" spans the width;
@@ -3395,11 +3395,11 @@ Volume, the side menu, Earn's ⋯ menu, and a `stellar:portfolio` notification.
 | Hero | "Cumulative Volume" (key); the period chip; serif 38 volume with `unreadFigure`; "Across Spot, Earn, Launch, Moments and Bridge"; a 2×2 grid of "Fees paid", "P&L" (with "*" when incomplete), "Fees received", "Trades" (keys); `SavedLine` / "Refreshing…" / an error / "Updated %@ ago" (keys); "Network fees paid: %@ XLM"; the testnet caption. |
 | Volume by Section (key) | A stacked bar and legend: Spot, Earn (`allocationPerps`), Launch, Moments, Bridge (brand). |
 | Section cards | Copy of `sectionCard` (:246-290) for the five sections. Earn's fourth column is "Trades", as Perps'; the others show "Received". A header tap dismisses and, after 300 ms, calls `router.open(menuItem)`, landing on the Stellar tab or mode. |
-| Assets | `StellarAssetsCard` (copy of AssetsCard): tokens with values, then "Editions", a 3-column grid with title and "#%lld". No Past Cohorts card (Monad only). Every tap opens in DyorHQ, never Freighter: an asset Swap; a launch coin its Launch page; a Moment's coin its coin page (`.momentCoin(coin:)`) and an edition its Moment, Portfolio closing first, as Monad's NFT tiles do (WP-52). |
+| Assets | `StellarAssetsCard` (copy of AssetsCard): tokens with values, then "Editions", a 3-column grid with title and "#%lld". No Past Cohorts card (Monad only). Every tap opens in Alliodesk, never Freighter: an asset Swap; a launch coin its Launch page; a Moment's coin its coin page (`.momentCoin(coin:)`) and an edition its Moment, Portfolio closing first, as Monad's NFT tiles do (WP-52). |
 | Activity (key) | `StellarActivityRow`s from `portfolio.activity`; "Nothing in this period." / "Loading…" / "Show all %lld" (keys). |
 | Coverage footer | The server's `coverage.note`, verbatim (M4 widens coverage). |
 
-Portfolio is DyorHQ history (a session route). In the passkey public-view case (§8), the hero's figures stay unread
+Portfolio is Alliodesk history (a session route). In the passkey public-view case (§8), the hero's figures stay unread
 and `StellarSignInRow` sits under the hero; the Assets card still fills from holdings.
 
 #### 8.12.2 Profile hooks (WP-41; the ProfileView STELLAR_LITE extension and `Lite/StellarProfile.swift`)
@@ -3620,7 +3620,7 @@ specs wrongly assumed).
 - Translations of DyorKit-only keys reused as Stellar keys ("Graduation pending", "Not the real %@") are copied from
   DyorKit's catalog.
 
-**Never translated:** Stellar, Monad, DyorHQ, XLM, USDC, EURC, Soroswap, Aquarius, Blend, Circle CCTP, Freighter,
+**Never translated:** Stellar, Monad, Alliodesk, XLM, USDC, EURC, Soroswap, Aquarius, Blend, Circle CCTP, Freighter,
 StellarExpert, tickers, addresses and amounts. Write them with `Text(verbatim:)` or pass them as `%@` arguments.
 
 **Numbers and dates:** `NumberStyle`, `PriceFormat`, `RelativeTime` and `MomentsFormat`, with `L10n.locale`. Language
@@ -3755,7 +3755,7 @@ Saved figures never animate in. With Reduce Motion, no transitions are added.
 |---|---|---|
 | StellarKit (`swift test`, also Linux CI) | renames; fixtures decode (public views and old auth answers included); XLMReserve; PlanFees; PlanRunner with fakes (fee above confirmed, sponsor outside activation, sponsored inner fee cap, limits); verifier vectors; LiteSessionAPITests (WP-03b: challenge shape refusals never call `sign`; a non-SEP-53 signature is refused before verify; one shared renewal for concurrent 401s, then one retry; a viewer request falls back to `?address=`; a session request throws `notSignedIn`; refresh stores the rotated token) | `cd $S/ios/Packages/StellarKit && swift test` |
 | DyorLite (xcodebuild on the agent simulator) | LiteSessionTests, journey, titles, l10n, with a fake provider that counts prompts (decision 6: zero prompts on resume, renewal, 401 and reads; no `locked` state reachable; App Lock prompt once per run only when its closure says so; passkey setup is one ceremony; no signer held after a run or the background); LiteDerived (totals gating, maxAmount); LiteMediaPolicy; LiteSettled (once per plan, fires with no view, carries section and reference); LiteErrorText codes; StellarMarketRanking; StellarMomentState; StellarLaunchMath; StellarActivityPresenter (never "TOKEN"); StellarPercent (0.0123 → 1.23) | `xcodebuild -scheme DyorLite -destination "platform=iOS Simulator,id=$SIM" test` |
-| DyorHQInternalTests (new hosted target, WP-20) | StellarRouting (menu order, tab mapping, `StellarDestination` round trip, refuses Monad references, `openOnStellar`); tab order; StellarFormat (fee summary strings: one step, more steps, unpriced, sponsored); StellarAccountID (checksum); StellarImages; StellarSaved (separate directory, erase on forget, epoch guard); StellarActivityRecorder (kind, route `.home`, reference, owner, dedupe); StellarKeys (WP-20: `GatedSeedKeyProvider` signs the sign-in with no gate call; `beginSigning` calls the gate only when App Lock applies and fails closed with no passcode; `revealSecret` always calls it; the passkey provider never calls it); per-area model tests | `xcodebuild -project DyorHQInternal.xcodeproj -scheme DyorHQ … test -only-testing:DyorHQInternalTests` |
+| AlliodeskInternalTests (new hosted target, WP-20) | StellarRouting (menu order, tab mapping, `StellarDestination` round trip, refuses Monad references, `openOnStellar`); tab order; StellarFormat (fee summary strings: one step, more steps, unpriced, sponsored); StellarAccountID (checksum); StellarImages; StellarSaved (separate directory, erase on forget, epoch guard); StellarActivityRecorder (kind, route `.home`, reference, owner, dedupe); StellarKeys (WP-20: `GatedSeedKeyProvider` signs the sign-in with no gate call; `beginSigning` calls the gate only when App Lock applies and fails closed with no passcode; `revealSecret` always calls it; the passkey provider never calls it); per-area model tests | `xcodebuild -project DyorHQInternal.xcodeproj -scheme DyorHQ … test -only-testing:DyorHQInternalTests` |
 | DyorKit (`swift test`) | the source lints over Lite/ (§3.10) | `cd $A/ios/DyorKit && swift test`, then restore `Package.resolved` |
 | Deno unit (`backend/tests/unit/`) | §12.5 | `deno test -A --config backend/supabase/functions/deno.json backend/tests/unit/` |
 | SQL (`backend/tests/sql/*.sql`, each inside `begin … rollback`) | reserve_sponsorship (once, released retry, attempts, daily count, daily fee, IP); token_candles merge; token_price_at; ref_usd_at preference; launch_holders exclusion; `lite.auth_refresh` (unique hash, single use, family revoke, a leftover token of an ended family refused, revoked rows kept while the family could still renew; `anon` can't read it); `lite_api` executes new functions and `anon` can't; the RLS loop | `backend/scripts/schema-test.sh <port>` |

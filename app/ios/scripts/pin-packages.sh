@@ -10,9 +10,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 xcodegen generate --quiet
-RESOLVED=DyorHQ.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+RESOLVED=Alliodesk.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 mkdir -p ${RESOLVED:h}
 cp Package.resolved $RESOLVED
-xcodebuild -resolvePackageDependencies -project DyorHQ.xcodeproj -scheme DyorHQ | grep -E "^  .+@ |error:" || true
+xcodebuild -resolvePackageDependencies -project Alliodesk.xcodeproj -scheme Alliodesk | grep -E "^  .+@ |error:" || true
 cp $RESOLVED Package.resolved
 git diff --stat -- Package.resolved

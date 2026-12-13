@@ -1,6 +1,6 @@
 // Stellar's name, where the app names the network (Profile's Network row, a review's network line), stays whole at every text size (docs/DESIGN-stellar-parity.md §8.14, §11):
 // Stellar's Testnet badge goes below the name where it doesn't fit beside it.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import SwiftUI

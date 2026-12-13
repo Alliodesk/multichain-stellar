@@ -4,7 +4,7 @@
 // capsule is compact, My Holdings' rows, the add-funds card's phases (Friendbot once, no cash), and the source rules Home
 // keeps.
 import BigInt
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

@@ -7,7 +7,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-/* The release gate of DyorHQ on Stellar (ios/scripts/stellar-release-gate.py), run as the archive's build phases run it:
+/* The release gate of Alliodesk on Stellar (ios/scripts/stellar-release-gate.py), run as the archive's build phases run it:
    `python3 -I <gate> settings` with the build's settings in its environment, and `python3 -I <gate> plist <Info.plist>`.
    Its project.yml and pins-file checks run through the module itself (importlib, as its hyphenated name can't be
    imported by name), on made-up trees and on the tracked project.yml. Every input is made up here, in a throwaway
@@ -256,7 +256,7 @@ function iosTree(project) {
 
 const hostedRelease = `"https:/$()/${REF}.supabase.co/functions/v1/lite"`;
 const projectYml = ({ base = '"$(inherited) STELLAR_LITE $(DYOR_EXTRA_CONDITIONS)"', api = hostedRelease, mainnet = '""', pinned = '""', projectRelease = "" } = {}) => `
-name: DyorHQ
+name: Alliodesk
 settings:
   base:
     SWIFT_VERSION: "5.10"
@@ -265,7 +265,7 @@ settings:
       SWIFT_COMPILATION_MODE: wholemodule
 ${projectRelease}
 targets:
-  DyorHQ:
+  Alliodesk:
     type: application
     settings:
       base:

@@ -8,7 +8,7 @@
 // built again before it is sent, and with fee ceilings held to the fee its review showed), its set-aside claims, retries
 // and stop, the XLM its fees keep back, the state reads a few at a time, the fee tiles (Claimable is what the claims
 // pay), and the source rules the board keeps.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

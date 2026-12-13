@@ -26,7 +26,7 @@ if [[ -z $ARCHIVE || ! -d $ARCHIVE ]]; then
   echo "error: CI_ARCHIVE_PATH does not name an archive, so it cannot be checked; refusing to ship it." >&2
   exit 1
 fi
-APP="$ARCHIVE/Products/Applications/DyorHQ.app"
+APP="$ARCHIVE/Products/Applications/Alliodesk.app"
 [[ -d $APP ]] || { echo "error: the archive has no app bundle at $APP; refusing to ship it." >&2; exit 1; }
 
 FLOOR=$(sed -n 's/.*CFBundleVersion: "\(.*\)"/\1/p' project.yml)

@@ -2,7 +2,7 @@
 // wrong or expired code, the service down, and a good code whose account couldn't be set up), which sign-in a user
 // merged by email is labelled with, the session's email sign-in taking Apple's and Google's path, the door's own
 // screen, and the screen's words in every language.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import PrivySDK
 import XCTest

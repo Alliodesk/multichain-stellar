@@ -1,6 +1,6 @@
 // The Stellar section's shell (docs/DESIGN-stellar-parity.md §3.5, §3.6, §3.7, §8.13, §8.15): its tabs, the side menu's
 // rows on Stellar, where each row and each Stellar reference leads, and the notifications its settled actions post.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

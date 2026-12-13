@@ -5,7 +5,7 @@
 // The tour: from the start dot through Swap, Earn, Launch and Disperse and round again, twice, on from where it rests,
 // each leg as long as its stretch of line, a caption for every stop in every language, where the caption fits, and
 // every condition that rests it (VoiceOver and Reduce Motion included).
-@testable import DyorHQ
+@testable import Alliodesk
 import CoreGraphics
 import XCTest
 

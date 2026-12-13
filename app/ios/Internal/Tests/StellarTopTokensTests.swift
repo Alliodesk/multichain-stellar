@@ -1,7 +1,7 @@
 // Stellar Home's Top Tokens (docs/DESIGN-stellar-parity.md §8.2.5, §11): a row never grows past its card at any text
 // size, its code stays whole with its badge beside it or under it, a tab with no row says why, and every row opens its
 // token page. Also Home's balance card and allocation ring at the accessibility sizes (§8.2.2, §8.2.4).
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

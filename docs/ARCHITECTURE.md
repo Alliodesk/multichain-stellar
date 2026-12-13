@@ -1,9 +1,11 @@
-# DyorHQ Multichain: Stellar Lite + Monad Pro
+# Alliodesk Multichain: Stellar Lite + Monad Pro
+
+Alliodesk was formerly called DyorHQ.
 
 Status: design v1, 2026-10-11. Scope: Stellar **testnet**, internal testers only, until the Metropolis hackathon
 ends and access is granted on purpose. Owner: Jay. Repo: `DyorHQ/multichain-stellar` (public).
 
-## 1. Kill Critics: can DyorHQ go multichain on Stellar?
+## 1. Kill Critics: can Alliodesk go multichain on Stellar?
 
 **Verdict: yes.** Wallet, swap, yield, launchpad, collectibles, cash in/out and a Monad bridge all have working
 primitives on Stellar today. Three features change shape, and four facts set hard limits. Everything below was
@@ -29,9 +31,9 @@ checked against live endpoints or primary docs on 2026-10-11.
 2. *"Stellar users don't want memecoins."* Then the launchpad is the cheapest experiment we will ever run: the same
    curve math as Monad, ~1,000 lines of Rust, no new liquidity venue. If it doesn't move, Lite still stands on
    earn + swap + cash.
-3. *"Self-custody on Stellar means XLM reserves and trustlines: Web2 users will bounce."* DyorHQ sponsors the
+3. *"Self-custody on Stellar means XLM reserves and trustlines: Web2 users will bounce."* Alliodesk sponsors the
    account's reserves and its USDC trustline (CAP-33) and pays that setup's fee (fee-bump, CAP-15); after that the user
-   pays the normal network fee from their XLM, under pinned ceilings, and on mainnet DyorHQ pays one first swap into
+   pays the normal network fee from their XLM, under pinned ceilings, and on mainnet Alliodesk pays one first swap into
    XLM (docs/DESIGN-stellar-native.md §2.4). A new user starts with 0 XLM and never
    sees the word "trustline".
 4. *"Testnet USDC is fragmented."* True: three "USDC" contracts on testnet (Circle's, Blend's, Soroswap's). Lite
@@ -45,7 +47,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 ## 2. Product shape
 
 ```
-┌──────────────── DyorHQ (one app, one account) ────────────────┐
+┌────────────── Alliodesk (one app, one account) ───────────────┐
 │  Home's balance card:  [ ◉ Monad ⌄ ]  ⇄  [ ◉ Stellar ⌄ ]        │
 │                                                                 │
 │  Monad (unchanged)            Stellar (new, testnet)            │
@@ -68,11 +70,11 @@ package (INTEGRATION-ios.md §0).
 ```mermaid
 flowchart LR
   subgraph iPhone
-    A[DyorHQ app] --> L[DyorLite UI module]
+    A[Alliodesk app] --> L[DyorLite UI module]
     L --> K[StellarKit: keys, verify, sign, SEP-10/24]
     A --> P[Pro: DyorKit EVM, unchanged]
   end
-  subgraph Supabase["Supabase project: DyorHQ (schema lite, role lite_api)"]
+  subgraph Supabase["Supabase project fmnjqrguvopusfufmirs (schema lite, role lite_api)"]
     F[Edge Function: lite API] --> DB[(Postgres schema lite, RLS deny-all)]
     I[Edge Function: lite-indexer, cron 1 min] --> DB
     F --> S[(Storage: lite-media)]
@@ -86,8 +88,8 @@ flowchart LR
   F -- quotes, mainnet --> NI[NEAR Intents 1Click]
   I -- getEvents --> RPC
   K -- SEP-10 / SEP-24 --> AN[Anchors]
-  RPC --> C1[DyorHQ Launchpad]
-  RPC --> C2[DyorHQ Disperse]
+  RPC --> C1[Alliodesk Launchpad]
+  RPC --> C2[Alliodesk Disperse]
   RPC --> V[Soroswap · Aquarius · Blend · CCTP]
 ```
 
@@ -102,7 +104,7 @@ flowchart LR
    sponsor's daily ceiling. Every other step goes out as the user signed it, at a fee within its class's ceiling.
 3. *Contracts hold the rules, the backend holds no user funds.* The sponsor holds testnet XLM for fees and reserves;
    nothing else is custodial.
-4. *Contained blast radius.* Lite shares the DyorHQ Supabase project (`fmnjqrguvopusfufmirs`, DECISIONS #17) but
+4. *Contained blast radius.* Lite shares the Alliodesk Supabase project (`fmnjqrguvopusfufmirs`, DECISIONS #17) but
    keeps its own schema, functions, cron job, Vault entries and bucket, and its functions connect as `lite_api`, a
    role that can reach only `lite.*`. The repo is separate. Lite's cron step also tries to keep pg_net (schema `net`,
    project-wide, so the Pro app's roles too) to the roles that queue requests: it revokes what `PUBLIC`, `anon`,
@@ -131,7 +133,7 @@ sequenceDiagram
 ```
 
 A plan can have several steps (for example *enable USDC*, then *swap*: a Soroban transaction allows one operation,
-so a missing trustline is its own step, at the user's fee; only an account's setup trustline is DyorHQ's). Steps run in order; a failed step stops the plan and reports what
+so a missing trustline is its own step, at the user's fee; only an account's setup trustline is Alliodesk's). Steps run in order; a failed step stops the plan and reports what
 was and wasn't sent, the same contract the Pro app's `TransactionRun` keeps.
 
 ### 3.2 Keys: one secret, two chains
@@ -140,7 +142,7 @@ was and wasn't sent, the same contract the Pro app's `TransactionRun` keeps.
 |---|---|---|
 | Passkey (Mera, PRF → 24 words) | SEP-5 `m/44'/148'/0'` from the same 24 words, derived inside the passkey session | Yes: the 24 words in any SEP-5 wallet (Freighter, LOBSTR, xBull) |
 | Imported recovery phrase | SEP-5 from that phrase | Yes |
-| Email & password (v2) | HKDF-SHA256(seed ‖ pepper, salt `dyorhq/email-wallet/v2`, info `stellar-ed25519`) | Through DyorHQ; Settings → Export Stellar key |
+| Email & password (v2) | HKDF-SHA256(seed ‖ pepper, salt `dyorhq/email-wallet/v2`, info `stellar-ed25519`) | Through Alliodesk; Settings → Export Stellar key |
 | Imported private key | HKDF-SHA256(key, salt `dyorhq/stellar/v1`, info `ed25519-from-secp256k1`) | Settings → Export Stellar key |
 | Apple / Google (Privy) | Phase 2: Privy server wallet, `raw_sign` through the API | n/a |
 | Watch-only | A G-address, read-only | n/a |
@@ -239,7 +241,7 @@ Soroban archives any entry whose TTL runs out.
   10 days remain.
 - **User data:** users pay only for their own small entries (balances, a launch's curve), at 30 days.
 
-What a call costs on testnet, paid by the user (DyorHQ pays only an account's setup and, on mainnet, one starter
+What a call costs on testnet, paid by the user (Alliodesk pays only an account's setup and, on mainnet, one starter
 swap):
 
 | Call | Fee |
@@ -250,7 +252,7 @@ swap):
 
 ## 5. Backend
 
-Supabase project DyorHQ (`fmnjqrguvopusfufmirs`), shared with the Pro app (DECISIONS #17). There are two Edge
+The app's Supabase project (`fmnjqrguvopusfufmirs`), shared with the Pro app (DECISIONS #17). There are two Edge
 Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.4.1 (the 16.x LTS line) and `npm:@blend-capital/blend-sdk`
 3.3.1. Blend's SDK pins its own Stellar SDK (16.3.0); the overrides in `backend/supabase/functions/package.json` resolve
 it onto the same 16.4.1, so `deno.lock`, which every local and CI run uses, holds one Stellar SDK and one axios
@@ -307,7 +309,7 @@ they are stored in `lite.job_runs` or answered to the cron call, whose answers p
 | `auth_nonces` | Sign-in challenges | `nonce`, `address`, `expires_at`, `used_at` |
 | `plans` | What the server built | `id`, `address`, `kind`, `steps` (jsonb: step id, built hash, xdr, intent), `expires_at` |
 | `tx_log` | Every submission, with who paid it (`fee_payer`: the user, the sponsor, or Friendbot) | `hash`, `inner_hash`, `address`, `plan_id`, `step_id`, `kind`, `status`, `fee_charged`, `ledger`, `error` |
-| `sponsorships` | What DyorHQ's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
+| `sponsorships` | What Alliodesk's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
 | `swap_quotes` | Quotes the build step redeems | `id`, `address`, `request`, `best`, `alternatives`, `expires_at` |
 | `launches` | Indexed launches + curve state | `token`, `creator`, `name`, `symbol`, `uri`, `quote`, reserves, `completed`, `graduated`, `pair`, `last_price`, `volume`, `trades` |
 | `launch_trades` | Curve and pool trades | `event_id`, `token`, `trader`, `side`, `quote_amount`, `token_amount`, `fee`, `price`, `ledger`, `ts` |
@@ -316,9 +318,9 @@ they are stored in `lite.job_runs` or answered to the cron call, whose answers p
 | `anchor_transfers` | SEP-24 deposits and withdrawals | `id`, `address`, `anchor`, `kind`, `asset`, `amount`, `anchor_tx_id`, `status` |
 | `indexer_cursors` | Indexer progress | `name`, `ledger`, `cursor`, `network_id` |
 | `app_config` | Remote flags | `key`, `value` (`lite.enabled`, `min_build`) |
-| `profiles` | Public profiles: a unique @handle (unique by how it reads) and a checked photo; `hidden` set by DyorHQ | `address`, `handle`, `handle_fold`, `avatar_path`, `hidden`, `handle_changed_at` |
+| `profiles` | Public profiles: a unique @handle (unique by how it reads) and a checked photo; `hidden` set by Alliodesk | `address`, `handle`, `handle_fold`, `avatar_path`, `hidden`, `handle_changed_at` |
 | `handle_holds` | Handles given up, held 14 days for the account that gave them up (the last one only: one hold per account) | `fold`, `address`, `until` |
-| `profile_reports` | Reports of a profile, which DyorHQ reads with SQL | `reporter`, `reported`, `reason`, `note`, `created_at` |
+| `profile_reports` | Reports of a profile, which Alliodesk reads with SQL | `reporter`, `reported`, `reason`, `note`, `created_at` |
 | `blocks` | The accounts each account blocked | `blocker`, `blocked`, `created_at` |
 
 SQL function `lite.candles(token, interval)` buckets `launch_trades` with `date_bin` for charts.
@@ -335,7 +337,7 @@ active tester. Rate limits per address and per IP.
 | POST | `/auth/verify` | `{address, nonce, signature, inviteCode?}` → ed25519 check, invite binding, JWT (12 h) |
 | GET | `/config` | Network, passphrase, RPC/Horizon URLs, asset registry, contract IDs, feature flags |
 | GET | `/account` | Exists?, balances (classic + Soroban tokens), sponsored reserves |
-| POST | `/account/activate` | A plan for DyorHQ's setup on every network: a sponsored account (0 XLM) with USDC, one signature; for an account that already exists, a sponsored USDC trustline. Testnet's test XLM is the first task (`/account/faucet`) |
+| POST | `/account/activate` | A plan for Alliodesk's setup on every network: a sponsored account (0 XLM) with USDC, one signature; for an account that already exists, a sponsored USDC trustline. Testnet's test XLM is the first task (`/account/faucet`) |
 | POST | `/account/trust` | `{asset}` → plan: a trustline at the user's fee, its reserve on the user's balance |
 | POST | `/account/faucet` | Testnet only: 10,000 test XLM, once a day |
 | POST | `/send` | `{asset, to, amount, memo?, memoType?}` → plan (classic payment, account creation, or Soroban token transfer) |
@@ -361,7 +363,7 @@ active tester. Rate limits per address and per IP.
 | GET | `/bridge/{id}` | Status. Monad → Stellar: the API relays `mint_and_forward`. Stellar → Monad: a `receiveMessage` claim step |
 | GET | `/cash/anchors` | SEP-24 anchors for the network and country |
 | POST | `/cash/track` | `{anchor, kind, anchorTxId}` → recorded for Activity |
-| GET | `/activity` | Merged: the account's transactions (user-paid and DyorHQ's), curve trades, collects, bridges, anchor transfers |
+| GET | `/activity` | Merged: the account's transactions (user-paid and Alliodesk's), curve trades, collects, bridges, anchor transfers |
 | GET | `/prices` | Reference USD prices (mainnet XLM/USDC book), curve prices for launches |
 | GET, POST, DELETE | `/profile` | The account's own profile: `{handle?, avatarUrl?}` (left out stays, null clears; the photo an upload of its own, checked), and its deletion with its reports and blocks |
 | GET | `/profiles` | `?addresses=G…,G…` (up to 50; no session needed) → public handles and photos, hidden profiles and, with a session, blocked accounts left out |
@@ -371,7 +373,7 @@ active tester. Rate limits per address and per IP.
 
 ## 6. iOS
 
-Three Swift packages and one harness app inside this repo. The DyorHQ app links the two packages only in a generated
+Three Swift packages and one harness app inside this repo. The Alliodesk app links the two packages only in a generated
 internal project, where Stellar is a network next to Monad, picked from a chip on Home (`docs/INTEGRATION-ios.md`,
 `docs/DESIGN-network-switch.md`). The App Store project stays build 23.
 
@@ -398,7 +400,7 @@ internal project, where Stellar is a network next to Monad, picked from a chip o
 - watch-only.
 
 The host app draws part of the Stellar screens through `LiteChrome`: its Home header, the network chip and the locked
-card's unlock. `LiteStyle` passes its colours, so DyorHQ's Brand purple is the only accent.
+card's unlock. `LiteStyle` passes its colours, so Alliodesk's brand colour is the only accent.
 
 **`LiteHarness`** (XcodeGen app) runs Lite alone for internal testing with its own test phrase.
 
@@ -431,7 +433,7 @@ NetworkRoot (app): the account's network, remembered per account; a new account 
     │   ├── Split equally · Merge duplicates · the issues to fix before Review
     │   └── Review (one confirmation for every batch) → the result, batch by batch, with who was and wasn't paid
     └── Sheets: SwapSheet · SendSheet (Withdraw) · ReceiveSheet (Deposit, QR) · CashSheet (SEP-24) · BridgeSheet ·
-        ConfirmSheet (steps in words built on the phone, the network fee the user pays, or "Paid by DyorHQ" only for
+        ConfirmSheet (steps in words built on the phone, the network fee the user pays, or "Paid by Alliodesk" only for
         the setup and the starter swap, one confirmation)
 
 Network sheet (app): Select → Confirm (first switch to Stellar only) → Setup checklist (unlock, invite, sign in,
@@ -448,7 +450,7 @@ Profile (app): Network section (the chip, the chain, Stellar account → LiteAcc
 | Bridge | CCTP v2 testnet (Monad testnet 10143 ↔ Stellar testnet) | NEAR Intents 1Click; CCTP v2 |
 | Anchors | testanchor.stellar.org | MoneyGram Ramps (allowlist), Link, ClickPesa |
 | Sponsor | Friendbot-funded account | Funded hot account (setups and starter swaps only) + daily ceiling + alerts |
-| Supabase | DyorHQ project, schema `lite` | Revisit (DECISIONS #17): the sponsor then holds real XLM |
+| Supabase | The app's project, schema `lite` | Revisit (DECISIONS #17): the sponsor then holds real XLM |
 
 Testnet needs no RPC account or key: SDF's public RPC, Horizon and Friendbot are free. The backend uses RPC and Horizon;
 the phone only reads RPC (`getLedgerEntries`) to check a launch token's code before it signs, and only from the URL

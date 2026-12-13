@@ -3,7 +3,7 @@
 // with the faucet's call counted, a claim that stops when its step leaves, the steps' state starting over for another
 // account, what each choice opens on the app's first frame, how each account gets back in, and when Ready shows its fee
 // and skipped lines. Pure: a stand-in session for every answer, and the views' sources where a view makes the call.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

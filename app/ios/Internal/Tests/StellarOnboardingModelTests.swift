@@ -1,7 +1,7 @@
 // Onboarding's model (the approved "Trailhead" spec): which step shows for which account, what the progress track
 // fills, how the account signed in for the Signed in card, the import buffers that nothing keeps, and why a setup
 // stopped with the one button that answers it. Pure: a stand-in session for every state.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

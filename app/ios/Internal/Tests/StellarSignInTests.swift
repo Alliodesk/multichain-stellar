@@ -2,7 +2,7 @@
 // 7, §5.8, §5.9, §6.18, §8.12.2, §8.14): what the app's own glue does with a seed account (an imported wallet), from the
 // import to the setup, a relaunch, Sign out of Stellar and the next sign-in, a reinstall, the app's sign-out and an import
 // again.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import Security

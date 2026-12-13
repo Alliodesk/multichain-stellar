@@ -13,6 +13,7 @@
 //   its other letters written as pairs; a name or word of five letters or more also has its own rn and vv read as m
 //   and w; a reserved name of five letters or more, and a reserved part of six or more, also takes a run of each of
 //   its letters, while a blocked word, admin, dyor and a shorter name count their letters exactly;
+// - alliodesk, and dyorhq and dyor (the app's name before), are reserved names and parts;
 // - moderador (Spanish and Portuguese) is a reserved part; offical, oficial and suport (misspelt, or Spanish and
 //   Portuguese) are reserved names, matched whole;
 // - compounds that read as the platform's or the network's own accounts are reserved as whole names, never as parts,
@@ -93,7 +94,7 @@ Deno.test("a handle whose fold is a reserved name, or a look-alike of one, is re
       assertEquals(refusalOf(raw), "reserved", raw);
     }
   }
-  for (const alike of ["dy0rhq", "d_y_o_r_h_q", "DyorHQ", "adm1n", "supp0rt", "he1p", "r00t", "nu11", "ap1", "m0d", "5taff", "0fficia1"]) {
+  for (const alike of ["dy0rhq", "d_y_o_r_h_q", "DyorHQ", "a11iodesk", "A_L_L_I_O_D_E_S_K", "Alliodesk", "adm1n", "supp0rt", "he1p", "r00t", "nu11", "ap1", "m0d", "5taff", "0fficia1"]) {
     assertEquals(refusalOf(alike), "reserved", alike);
   }
   // Names close to a reserved one but reading otherwise pass.
@@ -101,7 +102,7 @@ Deno.test("a handle whose fold is a reserved name, or a look-alike of one, is re
 });
 
 Deno.test("a handle containing a reserved part anywhere, a look-alike of it included, is reserved", () => {
-  for (const raw of ["dyorhq_support", "real_dyor", "the_admin", "official_bob", "support_desk", "chat_moderator", "x_dy0r_x"]) {
+  for (const raw of ["alliodesk_support", "real_alliodesk", "x_a11iodesk_x", "dyorhq_support", "real_dyor", "the_admin", "official_bob", "support_desk", "chat_moderator", "x_dy0r_x"]) {
     assertEquals(refusalOf(raw), "reserved", raw);
   }
   // A part made of the fold's look-alikes: "adm1n" inside, "0ffic1al" inside.
@@ -284,6 +285,7 @@ Deno.test("ordinary handles with the letters these readings look at still pass",
 Deno.test("compounds that read as the platform's or the network's own accounts are reserved whole, look-alikes included; stellar inside another handle is not a part", () => {
   const compounds = [
     "stellarhq", "stellarorg", "stellarfoundation", "sdf", "securityteam", "helpdesk", "helpcenter", "modteam", "staffteam", "teamdyor",
+    "teamalliodesk", "alliodeskhq", "alliodeskteam",
     "systemnotice", "stellarteam", "stellardev", "stellarmod", "stellarnetwork", "stellarstaff", "stellarhelp", "stellarsecurity", "sdfteam",
     "helpteam", "staffhelp", "noreply", "donotreply", "systemalert", "securityalert", "securitynotice",
   ];

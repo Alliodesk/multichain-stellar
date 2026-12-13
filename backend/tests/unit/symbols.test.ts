@@ -54,7 +54,7 @@ Deno.test("reserved: the network's list and every registry code, in upper case",
 });
 
 Deno.test("a ticker looks reserved when it folds to a reserved one's fold", () => {
-  for (const s of ["XLM", "xlm", "XIM", "X1M", "USDC", "U5DC", "USDĆ", "USD\u0421", "EURC", "BTC", "8TC", "MON", "M0N", "DYOR", "DY0R", "AQUA"]) {
+  for (const s of ["XLM", "xlm", "XIM", "X1M", "USDC", "U5DC", "USDĆ", "USD\u0421", "EURC", "BTC", "8TC", "MON", "M0N", "DYOR", "DY0R", "DYORHQ", "ALLIODESK", "A11IODESK", "AQUA"]) {
     assert(symbolLooksReserved(s, TESTNET), s);
   }
   for (const s of ["ECAT", "CHECK", "XLMM", "USD", "MOON", "DYORX", "GRAD", "FULL", ""]) assert(!symbolLooksReserved(s, TESTNET), s);

@@ -10,7 +10,7 @@
 #   scripts/dev/strings-sync.sh --check                  # exit 1 when a catalog was out of date (CI, once L2 lands)
 #   scripts/dev/strings-sync.sh -- <xcodebuild settings> # extra settings for the build, e.g. INFOPLIST_FILE=…
 #
-# The build needs ios/DyorHQ.xcodeproj (run `xcodegen generate` in ios/ first). Afterwards run
+# The build needs ios/Alliodesk.xcodeproj (run `xcodegen generate` in ios/ first). Afterwards run
 # scripts/dev/check-strings.py.
 set -euo pipefail
 set +x
@@ -34,12 +34,12 @@ for catalog in "$APP_CATALOG" "$KIT_CATALOG"; do
 done
 
 if [ -z "$DERIVED" ]; then
-  PROJECT="$ROOT/ios/DyorHQ.xcodeproj"
+  PROJECT="$ROOT/ios/Alliodesk.xcodeproj"
   [ -d "$PROJECT" ] || { echo "strings-sync: no $PROJECT; run 'xcodegen generate' in ios/ first" >&2; exit 2; }
   DERIVED=$(mktemp -d "${TMPDIR:-/tmp}/strings-sync.XXXXXX")
   trap 'rm -rf "$DERIVED"' EXIT
-  echo "strings-sync: building DyorHQ (Debug, simulator) into a scratch folder…"
-  xcodebuild -project "$PROJECT" -scheme DyorHQ -configuration Debug -sdk iphonesimulator \
+  echo "strings-sync: building Alliodesk (Debug, simulator) into a scratch folder…"
+  xcodebuild -project "$PROJECT" -scheme Alliodesk -configuration Debug -sdk iphonesimulator \
     -destination 'generic/platform=iOS Simulator' -derivedDataPath "$DERIVED" \
     CODE_SIGNING_ALLOWED=NO SWIFT_EMIT_LOC_STRINGS=YES ${EXTRA[@]+"${EXTRA[@]}"} build -quiet
 fi
@@ -47,7 +47,7 @@ fi
 INTERMEDIATES="$DERIVED/Build/Intermediates.noindex"
 [ -d "$INTERMEDIATES" ] || { echo "strings-sync: no build in $DERIVED" >&2; exit 2; }
 
-# One target's .stringsdata files: the app's under DyorHQ.build, DyorKit's under DyorKit.build (each architecture
+# One target's .stringsdata files: the app's under Alliodesk.build, DyorKit's under DyorKit.build (each architecture
 # extracts the same strings; the sync takes them all).
 stringsdata() {
   find "$INTERMEDIATES" -type f -name '*.stringsdata' -path "*/$1.build/Objects-normal/*" | sort
@@ -73,7 +73,7 @@ sync_catalog() {
   echo "strings-sync: ${catalog#"$ROOT/"}: $(keys "$catalog") keys from ${#files[@]} files, $state"
 }
 
-sync_catalog "$APP_CATALOG" DyorHQ
+sync_catalog "$APP_CATALOG" Alliodesk
 sync_catalog "$KIT_CATALOG" DyorKit
 
 if [ -n "$CHECK" ] && [ "$CHANGED" = 1 ]; then

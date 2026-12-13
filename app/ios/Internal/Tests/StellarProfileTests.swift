@@ -8,7 +8,7 @@
 // and Stellar's wallet apps, and shows only when the words restore it; every key, Privy's too, has Monad's warning), and
 // an imported account's texts never send the user to Monad's exported key alone, which brings back a phrase import's
 // Monad wallet but not its Stellar wallet; then the source rules the Profile pieces keep.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

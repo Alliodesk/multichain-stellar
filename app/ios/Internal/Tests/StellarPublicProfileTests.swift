@@ -14,7 +14,7 @@
 // neither Monad (but for that one line) nor Moments, in any language, and speaks Korean in the app's friendly tone; a
 // DyorHQ passkey account's Delete Account shows its Stellar address and moves funds out with Stellar's Send; a sign-in
 // prompt closed during an unblock changes nothing; and the new text is in all five languages.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import PrivySDK

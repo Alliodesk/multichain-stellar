@@ -4,7 +4,7 @@
 // the Mera session itself with a scripted authenticator: a passkey present signs in without registering, none registers
 // nothing, and a returning person on a new iPhone (the passkey synced, nothing kept on the phone) gets the same account.
 #if DEBUG
-@testable import DyorHQ
+@testable import Alliodesk
 import AuthenticationServices
 import DyorKit
 import XCTest

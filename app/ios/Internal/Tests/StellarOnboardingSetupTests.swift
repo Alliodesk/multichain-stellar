@@ -3,7 +3,7 @@
 // says each new error once, the stall line waits out one whole run and never shows early, the dock's button and
 // Sign out follow the issue, and Continue reads the account before it runs the setup again. Pure: no view is drawn,
 // and waits and sessions are stand-ins. Where a view's body makes the call, its source is read and the call pinned.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

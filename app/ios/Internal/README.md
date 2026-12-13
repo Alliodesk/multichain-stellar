@@ -1,16 +1,16 @@
 # The Stellar app's own files and checks
 
-DyorHQ is Stellar's only (docs/DESIGN-stellar-native.md §2.6): one project, `project.yml` → `DyorHQ.xcodeproj`, with
+Alliodesk is Stellar's only (docs/DESIGN-stellar-native.md §2.6): one project, `project.yml` → `Alliodesk.xcodeproj`, with
 the Stellar packages (StellarKit and DyorLite, from the repository's `ios/Packages`) and the `STELLAR_LITE` condition
 for every build. Its conditionals, and the Monad code they keep out, are deleted in the next build.
 
-This app is a copy of the public DyorHQ app, kept in the private DyorHQ/multichain-stellar repository as `app/`: a git
+This app is a copy of the public Alliodesk app, kept in the private DyorHQ/multichain-stellar repository as `app/`: a git
 subtree of the public app (`scripts/app-subtree-pull.sh`), which no longer tracks the public app's Monad screens.
 
 `ios/Internal` holds:
 
 - `Resources/`: the app's Stellar resources, the `Lite` and `Stellar*` string tables and the XLM logo.
-- `Tests/`: the app's hosted tests (target `DyorHQInternalTests`), run by the DyorHQ scheme's Test action.
+- `Tests/`: the app's hosted tests (target `AlliodeskInternalTests`), run by the Alliodesk scheme's Test action.
 - `check-lite-strings.py`: the Stellar string tables, below.
 - `testflight-internal.sh`: archives the app and uploads it for the internal TestFlight group only.
 
@@ -21,7 +21,7 @@ From `app/ios/` (`--spec project.local.yml` in a checkout without the secrets co
 ```bash
 cd app/ios
 xcodegen generate --spec project.local.yml
-xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -configuration Debug \
+xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk -configuration Debug \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData-app \
   -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build
 ```
@@ -53,8 +53,8 @@ every source under `ios/DyorHQ/Lite/`, and the `#if STELLAR_LITE` blocks of the 
 
 - a key in the `Lite` table or a `Stellar*` table (for example `StellarHome`) is missing from
   `Internal/Resources/<table>.xcstrings`, or isn't translated into es, fr, zh-Hans and ko;
-- a translation changes a name that is never translated (Stellar, Monad, DyorHQ, XLM, USDC, EURC, Soroswap, Aquarius,
-  Blend, Circle CCTP, Freighter, StellarExpert);
+- a translation changes a name that is never translated (Stellar, Monad, Alliodesk, DyorHQ, XLM, USDC, EURC, Soroswap,
+  Aquarius, Blend, Circle CCTP, Freighter, StellarExpert);
 - a key in the default table (`Text("…")` or `LocalizedStringResource("…")` without a table) isn't one of the
   upstream snapshot's `Localizable.xcstrings` keys (the latest `Squashed 'app/' …` commit; `--base <rev>` picks
   another): new copy names its table;
@@ -63,7 +63,7 @@ every source under `ios/DyorHQ/Lite/`, and the `#if STELLAR_LITE` blocks of the 
   listed).
 
 New keys reach a table with `xcrun xcstringstool sync Internal/Resources/<table>.xcstrings --stringsdata <file>…`,
-given every `.stringsdata` under the build's `DyorHQ.build/Objects-normal`. Never `scripts/dev/strings-sync.sh`: it
+given every `.stringsdata` under the build's `Alliodesk.build/Objects-normal`. Never `scripts/dev/strings-sync.sh`: it
 syncs the shared catalogs.
 
 The script runs with Python 3's standard library, in isolated mode, from `app/ios/` (or anywhere: it finds the

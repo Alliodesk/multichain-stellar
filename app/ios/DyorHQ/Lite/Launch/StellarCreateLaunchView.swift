@@ -89,7 +89,7 @@ struct StellarCreateLaunchView: View {
     /// The tickers no Stellar launch may imitate besides the registry's own codes: the API's list (networks.ts
     /// `RESERVED_SYMBOLS`; a backend test holds the two equal). The coin's metadata, written before its plan is built,
     /// refuses a ticker that reads as one of them (symbols.ts `symbolLooksReserved`), so the form says so first.
-    static let reservedTickers = ["XLM", "USDC", "EURC", "USDT", "PYUSD", "AQUA", "BLND", "YXLM", "BTC", "WBTC", "ETH", "WETH", "SOL", "MON", "DYOR", "DYORHQ"]
+    static let reservedTickers = ["XLM", "USDC", "EURC", "USDT", "PYUSD", "AQUA", "BLND", "YXLM", "BTC", "WBTC", "ETH", "WETH", "SOL", "MON", "DYOR", "DYORHQ", "ALLIODESK"]
 
     /// How the API reads a ticker of A–Z and 0–9 against those: a digit or letter drawn like another as that one.
     static let tickerFold: [Character: Character] = ["0": "O", "1": "I", "L": "I", "5": "S", "8": "B"]

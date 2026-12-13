@@ -1,7 +1,7 @@
 // Onboarding's design system (the approved "Trailhead" spec): every colour token's value, the contrast the spec cites
 // in both appearances, the canvas matching the launch screen, the dock's slots, the traveller's flight and the
 // cancellation-safe pause.
-@testable import DyorHQ
+@testable import Alliodesk
 import SwiftUI
 import UIKit
 import XCTest

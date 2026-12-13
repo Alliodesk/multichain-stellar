@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Archive DyorHQ for the App Store and upload the build to TestFlight from the command line.
+# Archive Alliodesk for the App Store and upload the build to TestFlight from the command line.
 #
 # Needs: a paid Apple Developer Program membership, DEVELOPMENT_TEAM in DyorHQ/Config/Secrets.xcconfig, an app
 # record for fun.dyorhq.app in App Store Connect, and either an App Store Connect API key (recommended, see below)
@@ -16,7 +16,7 @@
 #
 # RELEASE GATE (no network; scripts/stellar-release-gate.py): before the archive, its tree part (project.yml's Release
 # settings, no testnet-qa pins file, the String Catalogs, StellarKit's and DyorLite's tests with the shared verifier
-# vectors); during it, the DyorHQ target's two install-only "Stellar Release Gate" phases (the build's own settings, the
+# vectors); during it, the Alliodesk target's two install-only "Stellar Release Gate" phases (the build's own settings, the
 # Info.plist that ships); after it, its built part (the Stellar text of this build, the archived Info.plist) and the
 # secret scan below. A refusal stops the release before anything is uploaded. The Monad gates of earlier builds
 # (check-launchpad-addresses.py --release, DyorKit's release tests) no longer run: nothing Monad ships reachable.
@@ -37,7 +37,7 @@ else
   NEW_BUILD="$CURRENT_BUILD"
 fi
 if [[ "${1:-}" == --print-build ]]; then
-  echo "DyorHQ $VERSION ($NEW_BUILD): the build number this run would archive (project.yml: $CURRENT_BUILD)"
+  echo "Alliodesk $VERSION ($NEW_BUILD): the build number this run would archive (project.yml: $CURRENT_BUILD)"
   exit 0
 fi
 [[ $# -eq 0 ]] || { echo "usage: [BUILD=<n>] scripts/testflight.sh [--print-build]" >&2; exit 2; }
@@ -51,16 +51,16 @@ if [[ "$NEW_BUILD" != "$CURRENT_BUILD" ]]; then
   echo "Build number: $CURRENT_BUILD → $NEW_BUILD (project.yml updated — commit it with the release)."
 fi
 BUILD="$NEW_BUILD"
-echo "DyorHQ $VERSION ($BUILD) · team $TEAM"
+echo "Alliodesk $VERSION ($BUILD) · team $TEAM"
 
 xcodegen generate >/dev/null
-ARCHIVE=build/DyorHQ-$VERSION-$BUILD.xcarchive
+ARCHIVE=build/Alliodesk-$VERSION-$BUILD.xcarchive
 rm -rf "$ARCHIVE"
-xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -configuration Release \
+xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath DerivedDataDevice \
   -allowProvisioningUpdates -skipMacroValidation -skipPackagePluginValidation archive | grep -E "error:|REFUSED|ARCHIVE (SUCCEEDED|FAILED)"
 
-APP="$ARCHIVE/Products/Applications/DyorHQ.app"
+APP="$ARCHIVE/Products/Applications/Alliodesk.app"
 [[ -d "$APP" ]] || { echo "Archive has no app bundle at $APP" >&2; exit 1; }
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" == "$BUILD" ]] || { echo "The archive's build number isn't $BUILD; nothing was uploaded." >&2; exit 1; }
 python3 -I scripts/stellar-release-gate.py built DerivedDataDevice "$APP" || { echo "The Stellar release gate refused the archive (above); nothing was uploaded." >&2; exit 1; }

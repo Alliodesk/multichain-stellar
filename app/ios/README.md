@@ -1,7 +1,7 @@
-# DyorHQ for iOS
+# Alliodesk for iOS
 
-The native SwiftUI app. It talks to Monad mainnet directly (JSON-RPC and Multicall3), quotes swaps across Kuru
-Flow, Uniswap v3/v4 and Monday Trade, trades perpetuals on Perpl's on-chain exchange, and runs the DyorHQ Launchpad
+The native SwiftUI app (formerly DyorHQ). It talks to Monad mainnet directly (JSON-RPC and Multicall3), quotes swaps across Kuru
+Flow, Uniswap v3/v4 and Monday Trade, trades perpetuals on Perpl's on-chain exchange, and runs the Alliodesk Launchpad
 and Moments on their live contracts (`contracts/`). Sign-in is Privy (email code, Apple, Google) with its embedded
 wallet, a passkey account (the Mera port), an on-device email-and-password wallet, an imported wallet, or a watch-only
 address. Transactions are signed on the device and broadcast by the app itself, so Monad never needs to be on Privy's
@@ -17,7 +17,7 @@ ios/
 ├─ scripts/               pin-packages.sh (refresh Package.resolved), testflight.sh (archive + upload, gated),
 │                         stellar-release-gate.py (the release gate)
 ├─ ExportOptions.plist    App Store export options used by testflight.sh
-├─ DyorHQ/                the app target (SwiftUI, iOS 18+)
+├─ DyorHQ/                the Alliodesk app target's sources (SwiftUI, iOS 18+)
 │  ├─ App/                entry point, environment, root view, cross-tab router, language store, update gate
 │  ├─ Config/             Secrets.example.xcconfig → Secrets.xcconfig (git-ignored), AppConfig
 │  ├─ Design/             shared components (logos, amounts, change badges, confirmation rows, paragraphs)
@@ -45,12 +45,12 @@ ios/
    mobile client id created for bundle id `fun.dyorhq.app` with URL scheme `dyorhq` (the owner's values are in the
    private repository DyorHQ/internal, `ios-app/docs/env-setup.md`).
    Without them the app still runs: sign-in shows what is missing and **Watch an Address** works.
-3. `xcodegen generate`, open `DyorHQ.xcodeproj`, pick a simulator or device, run.
+3. `xcodegen generate`, open `Alliodesk.xcodeproj`, pick a simulator or device, run.
 
 Command line:
 
 ```bash
-xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
+xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
 ```
 
 Package tests (fast, no simulator): `cd DyorKit && swift test`. The fixtures under `Tests/DyorKitTests/Fixtures`
@@ -83,12 +83,12 @@ cd scripts/mera-parity && npm ci --ignore-scripts --no-audit --no-fund && npm ru
 
 ## Xcode Cloud
 
-The DyorHQ workflow archives `ios/DyorHQ.xcodeproj` on every push to `main`. That project is git-ignored, so
+The app's Xcode Cloud workflow archives `ios/Alliodesk.xcodeproj` on every push to `main`. That project is git-ignored, so
 `ci_scripts/ci_post_clone.sh` creates it in the cloud checkout: it installs the pinned XcodeGen, writes
 `Secrets.xcconfig` from the workflow's environment variables, runs `xcodegen generate`, and copies the pinned
 `Package.resolved` into the project (Xcode Cloud never resolves packages on its own).
 
-- Environment variables: App Store Connect → Xcode Cloud → Manage Workflows → DyorHQ → Environment. Add
+- Environment variables: App Store Connect → Xcode Cloud → Manage Workflows → the app's workflow → Environment. Add
   `PRIVY_APP_ID` and `PRIVY_CLIENT_ID` with Secret ticked, plus any optional key the script lists. The Aurora API key
   is not a build variable: it lives only in the `aurora-proxy` Edge Function's secrets, so it never ships in the app.
   Enter plain values (no quotes, URLs as-is). An archive fails without the two Privy ids, because sign-up needs them;
@@ -137,7 +137,7 @@ getters name the table's modules and the records' owner, governance and guardian
 platform and treasury, its link base c4's), and each factory was created at its record's `deployBlock`. The two live
 factories are pinned in the script as well, as the keepers pin them (`LIVE_FACTORIES`), so every run refuses Swift and
 records that agree on another factory; a new stack moves both pins with its records. It also reads
-the public docs' Contracts & Addresses page at the URL Get Help opens ("Verify every contract DyorHQ uses"): it refuses
+the public docs' Contracts & Addresses page at the URL Get Help opens (Contracts & Addresses): it refuses
 until the page lists every address in the two tables with their factories as the current ones, and when the page cannot
 be read, so publish the docs update for a new stack before its archive (`DYOR_LIVE_DOCS=1` runs the same check in
 `DocsLinksTests`).
@@ -152,7 +152,7 @@ Every archive of the Stellar app passes `scripts/stellar-release-gate.py`, which
 | Part | Where it runs | What refuses the archive |
 |---|---|---|
 | `tree` | `scripts/testflight.sh` and `Internal/testflight-internal.sh` before archiving; Xcode Cloud's `ci_scripts/ci_post_xcodebuild.sh` | project.yml's Release `LITE_API_URL` not the hosted function, `LitePinned` not empty or `testnet`, `STELLAR_QA_PINS` in a Release setting; a testnet-qa pins file in the tree; `scripts/dev/check-strings.py --enforce`; StellarKit's or DyorLite's `swift test` (the shared verifier vectors included) |
-| `settings` | the DyorHQ target's install-only "Stellar Release Gate (settings)" phase, so Product › Archive in Xcode is gated too | a configuration other than Release, `STELLAR_QA_PINS` in the build's conditions (a command-line `DYOR_EXTRA_CONDITIONS`), a local `LITE_API_URL`, a testnet-qa `LitePinned` |
+| `settings` | the Alliodesk target's install-only "Stellar Release Gate (settings)" phase, so Product › Archive in Xcode is gated too | a configuration other than Release, `STELLAR_QA_PINS` in the build's conditions (a command-line `DYOR_EXTRA_CONDITIONS`), a local `LITE_API_URL`, a testnet-qa `LitePinned` |
 | `plist` | the install-only "Stellar Release Gate (Info.plist)" phase, after the plist step | an App Transport Security exception in the Info.plist that ships (`NSAllowsLocalNetworking`, arbitrary loads, exception domains), a local `LITE_API_URL`, an http `LITE_MEDIA_BASE`, a `LITE_RENDER_BASE` set but not https, a testnet-qa `LitePinned`; a sign-in door that would be missing: no `PrivyAppID` or `PrivyClientID` (Apple, Google, email), `SocialLoginsEnabled` or `PasskeysEnabled` not YES (`PRIVY_APP_ID`, `PRIVY_CLIENT_ID`, `SOCIAL_LOGINS_ENABLED=YES` and `PASSKEYS_ENABLED=YES` in `Secrets.xcconfig`) |
 | `built` | the scripts after archiving, before upload; Xcode Cloud with `CI_DERIVED_DATA_PATH` | `Internal/check-lite-strings.py --enforce` on this build's text, the archived Info.plist as `plist` checks it, and the signed app's entitlements: a signature `codesign --verify` refuses, no Sign in with Apple, no `webcredentials:accounts.dyorhq.fun` |
 

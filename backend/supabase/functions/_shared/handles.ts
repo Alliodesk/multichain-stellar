@@ -13,8 +13,8 @@
 //   with one fold read alike, and only one account may hold a fold (lite.profiles.handle_fold, unique; the migration
 //   checks the fold against the handle). handleFold is the one place it is worked out.
 // - Refused as "reserved": a fold equal to one of RESERVED_NAMES' folds (the names staff and the platform answer to),
-//   or containing one of RESERVED_PARTS' (so "dyorhq_support" and "the_admin" can't pass for DyorHQ's own accounts,
-//   nor "stellar_moderador", in Spanish and Portuguese).
+//   or containing one of RESERVED_PARTS' (so "alliodesk_support", "dyorhq_support" and "the_admin" can't pass for the
+//   app's own accounts, nor "stellar_moderador", in Spanish and Portuguese).
 //   RESERVED_NAMES also names compounds that pass for the platform's or the network's own accounts ("stellarhq",
 //   "securityteam", "noreply"), and misspellings that sit inside ordinary handles ("offical", "oficial", "suport"),
 //   each matched whole, never as a part, so "stellarfan", "koffi_caleb" and "kofi_claire" stay ordinary handles.
@@ -55,13 +55,14 @@ const RAW_MAX = 100;
 export type HandleRefusal = "format" | "reserved" | "blocked";
 export type HandleConflict = "taken" | "held";
 
-/** Names no handle may read as: DyorHQ, its staff and the platform's roles, and words a client could take for no name;
- *  then compounds of them, and of the network's own names (Stellar, the SDF), that read as an account of the platform,
- *  the network or their staff, or as a notice from them. Each is matched whole, by its fold, never as a part of a
+/** Names no handle may read as: Alliodesk (and DyorHQ, as it was called before), its staff and the platform's roles,
+ *  and words a client could take for no name; then compounds of them, and of the network's own names (Stellar, the
+ *  SDF), that read as an account of the platform, the network or their staff, or as a notice from them. Each is matched whole, by its fold, never as a part of a
  *  longer handle: "stellar" inside a handle ("stellarfan", "stellar_jo") is how people name themselves after the
  *  network, so only the compounds named here are refused. A compound some part already refuses ("teamdyor", by
  *  "dyor") is named all the same, so it stays refused whatever becomes of the parts. */
 export const RESERVED_NAMES = [
+  "alliodesk",
   "dyorhq",
   "dyor",
   "admin",
@@ -95,6 +96,9 @@ export const RESERVED_NAMES = [
   "sdf",
   "sdfteam",
   "teamdyor",
+  "teamalliodesk",
+  "alliodeskhq",
+  "alliodeskteam",
   "securityteam",
   "securityalert",
   "securitynotice",
@@ -115,10 +119,11 @@ export const RESERVED_NAMES = [
   "suport",
 ] as const;
 
-/** Names no handle may contain, folded: each passes for DyorHQ's own accounts wherever it stands in a handle. The last
+/** Names no handle may contain, folded: each passes for Alliodesk's own accounts wherever it stands in a handle. The last
  *  is moderator as it is written in Spanish and Portuguese ("moderador"), which sits inside no English word or name
  *  run into one. */
 export const RESERVED_PARTS = [
+  "alliodesk",
   "dyorhq",
   "dyor",
   "admin",
@@ -228,7 +233,7 @@ const PART_RUNS_FROM = 6;
  *  letter also as a run of itself ("stelllarhq", "suppport", "moderattor", and "ste1llarhq", the fold having made i, l
  *  and 1 one letter); the whole reading when `whole`, else anywhere in it.
  *  Runs are for reserved names of NAME_RUNS_FROM letters or more, matched whole, and reserved parts of PART_RUNS_FROM
- *  or more (dyorhq, official, support, moderator, moderador), never for blocked words, the shorter parts (admin, dyor)
+ *  or more (alliodesk, dyorhq, official, support, moderator, moderador), never for blocked words, the shorter parts (admin, dyor)
  *  or shorter names: a run of a letter is how ordinary names and words run together are spelt, and a short part or
  *  word found through one sits inside them ("brad_milner" would hold admin read so, and "techlink", "phil_tiller" and
  *  "class_holler" a blocked word).

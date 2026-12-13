@@ -5,7 +5,7 @@
 // balance back, a coin on its curve is never quoted, Swap History shows what each swap really brought in a read of its
 // own, the review's rows in Monad's order with no "To" for the account itself, the source rules Swap keeps, and, against
 // a Lite server on testnet, swaps that settle.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

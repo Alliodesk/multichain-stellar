@@ -1,7 +1,7 @@
 // The network the app is on, Mainnet or Testnet (docs/DESIGN-stellar-native.md §2.6): the pick and what this build can
 // run on, one account set up once for both networks, each network's saved figures, and this build's view of Mainnet
 // before its pins exist.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

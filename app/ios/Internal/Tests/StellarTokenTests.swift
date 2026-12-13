@@ -6,7 +6,7 @@
 // CODE:G…, in any case; a look-alike warned of), a failed search said as
 // one with Retry and one not answered yet as searching, never as no match, a page the search opened knowing its asset at
 // once, and the source rules both files keep.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

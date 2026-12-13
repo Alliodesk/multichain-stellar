@@ -1,6 +1,6 @@
 # Network switch: Monad ⇄ Stellar
 
-Design spec for the DyorHQ iPhone app · 2026-10-13 · for SwiftUI implementation
+Design spec for the Alliodesk iPhone app · 2026-10-13 · for SwiftUI implementation
 
 - **Base:** build 23, branch `release/23`, commit `d387a64`. App code is cited as `file:line` at d387a64.
 - **Stellar side:** `DyorHQ/multichain-stellar`: the `DyorLite` package, reworked for this design at 28b273d. The app
@@ -55,7 +55,7 @@ Design spec for the DyorHQ iPhone app · 2026-10-13 · for SwiftUI implementatio
 
 ### 1.1 Taken from Miracle
 
-| Miracle (recording) | DyorHQ |
+| Miracle (recording) | Alliodesk |
 |---|---|
 | Venue chip next to the balance: logo, "HyperLiquid", chevron, under Total Volume (sheet_03) | Network chip with mark, name and chevron in Home's balance card. It is a filled capsule, so it reads as a control (§3.1) |
 | Same header (☰ · search · avatar) and side menu in every venue and mode | Same `HomeHeader` (☰ · search · bell · avatar) and `SideMenuView` on both networks |
@@ -66,19 +66,19 @@ Design spec for the DyorHQ iPhone app · 2026-10-13 · for SwiftUI implementatio
 | Lands on the new venue's Home, which reloads with fewer modules (venue_land) | Lands on the other network's Home, with its own layout and tab bar |
 | New Home slides in from the trailing edge over the old one (mode_switch rows 2–3) | Push transition, direction set by network order (§5) |
 
-### 1.2 Changed for DyorHQ, and why
+### 1.2 Changed for Alliodesk, and why
 
 1. **A network, not a mode.** The owner removed Pro/Lite/mode copy and the side-menu mode card. The words on screen
    are what the user is actually choosing: Monad or Stellar.
 2. **One primary control.** The chip sits on the screen the user is already looking at. A second switcher in the menu
    would add a choice but no new reach (§3.4).
-3. **Setup does real work, so it shows real steps.** Miracle's spinner hides about 3 s of nothing. DyorHQ may need a
+3. **Setup does real work, so it shows real steps.** Miracle's spinner hides about 3 s of nothing. Alliodesk may need a
    passkey or Face ID, an invite code and an account setup, so each step is visible, can be retried, and says why it
    stopped.
 4. **Confirm only when it tells the user something new.** The first switch to Stellar explains separate balances, the
    shared secret and testnet. After that the user knows. Going back to Monad needs no explanation, so it has no Confirm
    step.
-5. **DyorHQ branding, not Miracle's.**
+5. **Alliodesk branding, not Miracle's.**
    - Monochrome surfaces (`Color(.systemGroupedBackground)` / `secondarySystemGroupedBackground`).
    - Brand purple (`Color.brand`, Colors.swift:15) only for selection and primary actions.
    - Status hues only next to a word.
@@ -209,7 +209,7 @@ showConfirm = (to == .stellar) && plan != .instant && !stellarIntroSeen(account)
 
 ## 3. Screen-by-screen specs
 
-Sizes are points at the default text size, on a 393 pt wide phone unless a width is named. Tokens are DyorHQ's
+Sizes are points at the default text size, on a 393 pt wide phone unless a width is named. Tokens are Alliodesk's
 (§7).
 
 ### 3.1 Shared pieces (new file `ios/DyorHQ/Lite/NetworkChip.swift`)
@@ -780,7 +780,7 @@ comments; `[tight]` marks narrow places, as in the existing catalog.
 | `Changes the network.` | VoiceOver hint | |
 | `Select network` | Sheet title | |
 | `Spot, perps, launches and Moments` | Monad row | "Moments" is a feature name. At most 2 lines. |
-| `Earn, swap, launch and collect` | Stellar row | What you can do on Stellar in DyorHQ. At most 2 lines. |
+| `Earn, swap, launch and collect` | Stellar row | What you can do on Stellar in Alliodesk. At most 2 lines. |
 | `Current network` | VoiceOver value | |
 | `Switch network` | Button before a choice | |
 | `Next` | Button | |
@@ -798,7 +798,7 @@ comments; `[tight]` marks narrow places, as in the existing catalog.
 | `Switching to %@` · `You're on %@` | Setup titles | |
 | `Unlock your Stellar key` | Step, and the Face ID / passkey prompt's reason | |
 | `Confirm with %@` (exists) · `Unlocked` | Step details | `Unlocked` is [tight]. |
-| `networkSetup.signIn` = "Sign in" | Step | [tight] DyorHQ checks this account owns its Stellar key. |
+| `networkSetup.signIn` = "Sign in" | Step | [tight] Alliodesk checks this account owns its Stellar key. |
 | `Checking your access…` · `Signed in` | Step details | |
 | `Enter your invite code` | Step | |
 | `DyorHQ on Stellar is invite-only while we test it.` | Step detail | |
@@ -806,7 +806,7 @@ comments; `[tight]` marks narrow places, as in the existing catalog.
 | `That code isn't valid, has expired or was already used.` | Field error | |
 | `networkSetup.join` = "Join" | Button | [tight] Verb: join the test with the code. |
 | `Set up your Stellar account` | Step | |
-| `Creates your account and adds USDC. DyorHQ pays the network fees and the reserve, so you spend nothing.` | Step detail | "Reserve": the XLM every Stellar account must hold. DyorHQ pays it. |
+| `Creates your account and adds USDC. DyorHQ pays the network fees and the reserve, so you spend nothing.` | Step detail | "Reserve": the XLM every Stellar account must hold. Alliodesk pays it. |
 | `On testnet you also get %@ test XLM.` | Step detail | %@ is a number formatted for the locale (10,000). |
 | `networkSetup.setUp` = "Set up" · `Setting up… This can take a few seconds.` · `Ready` | Button and details | |
 | `Unlock was cancelled.` | Error | |
@@ -986,11 +986,11 @@ White on Brand is under 4.5:1. It is the app-wide pairing, not something this fe
 
 ---
 
-## 7. Stellar re-skin tokens (DyorLite → DyorHQ)
+## 7. Stellar re-skin tokens (DyorLite → Alliodesk)
 
 The host injects these tokens as `LiteStyle`. DyorLite's defaults mirror the same hex values for LiteHarness.
 
-| Role | DyorLite today | Use | DyorHQ source (d387a64) |
+| Role | DyorLite today | Use | Alliodesk source (d387a64) |
 |---|---|---|---|
 | Accent and tint | teal `rgb(0.05, 0.62, 0.56)` (`LiteTheme.swift:7`); `.tint` at `LiteRootView.swift:39` | `Color.brand`: #836EF9 light / #8B78FA dark. Inherit the app tint; no override. | Colors.swift:15; `Brand.colorset` |
 | Canvas | `systemGroupedBackground` | same | HomeView.swift:61 |
@@ -1024,7 +1024,7 @@ The host injects these tokens as `LiteStyle`. DyorLite's defaults mirror the sam
 
 ## 8. Implementation map
 
-### 8.1 DyorHQ app (`ios/DyorHQ/…` at d387a64)
+### 8.1 Alliodesk app (`ios/DyorHQ/…` at d387a64)
 
 Hooks in existing files go inside `#if STELLAR_LITE`. The App Store project builds exactly as build 23. The new UI
 lives in `ios/DyorHQ/Lite/`, which only the internal project compiles.

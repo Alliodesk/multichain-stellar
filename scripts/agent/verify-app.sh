@@ -1,7 +1,7 @@
 #!/bin/bash
 # V-APP, V-STR and V-DYORKIT of docs/DESIGN-stellar-parity.md §12.3, in that order, for one work package that changes
 # the app copy. It stops at the first failure. Since docs/DESIGN-stellar-native.md §2.6 the app is one project,
-# DyorHQ.xcodeproj generated from project.yml (through the worktree's project.local.yml), with the Stellar packages and
+# Alliodesk.xcodeproj generated from project.yml (through the worktree's project.local.yml), with the Stellar packages and
 # STELLAR_LITE for every build.
 #
 #   scripts/agent/verify-app.sh <S> <WP-xx> [--clean]
@@ -132,17 +132,17 @@ say "A = $A"
 say "logs in $LOGS"
 
 XCB_SIM=(-destination 'generic/platform=iOS Simulator' -derivedDataPath "$DD")
-APP="$DD/Build/Products/Release-iphonesimulator/DyorHQ.app"
+APP="$DD/Build/Products/Release-iphonesimulator/Alliodesk.app"
 
 take_xcode
 
 # V-APP
-step V-APP "xcodegen (DyorHQ.xcodeproj)" "$IOS" xcodegen generate --spec project.local.yml
+step V-APP "xcodegen (Alliodesk.xcodeproj)" "$IOS" xcodegen generate --spec project.local.yml
 # QUICK=1: the Debug build only. Without it, Release is built too and DyorKit's tests run.
 CONFIGS=(Debug Release)
 [ -n "${QUICK:-}" ] && CONFIGS=(Debug)
 for c in "${CONFIGS[@]}"; do
-  step V-APP "$c build" "$IOS" xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -configuration "$c" \
+  step V-APP "$c build" "$IOS" xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk -configuration "$c" \
     "${XCB_SIM[@]}" -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO build
 done
 # The Release app never allows plain HTTP to local addresses: only the Debug build's script adds it.

@@ -1,7 +1,7 @@
 // The Stellar section's app-side foundations (docs/DESIGN-stellar-parity.md §3.8, §3.9, §3.10, §4.6, §8.7, §12.2): the
 // review's fee words, enabled assets, XLM preflight and progress, checked addresses, the media pipeline's sources, the
 // saved figures and the build's pins and media base.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

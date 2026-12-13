@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct DyorHQApp: App {
+struct AlliodeskApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var environment = AppEnvironment(config: .current)
     @State private var router = Router.shared

@@ -2,7 +2,7 @@
 // with the network fees apart, saved figures show until a read and go at sign-out, nothing shows while the history needs a
 // sign-in, a section header lands on its Stellar tab or side, Activity keeps the server's list, My Holdings lists every
 // held token with the retired v1 coins said to be, and the source rules Portfolio keeps.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
