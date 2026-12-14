@@ -3,10 +3,13 @@
 import SwiftUI
 
 /// The lockup as the app opens, in the guide's three beats: 01 Enter (the four routes draw in from the left), 02 Converge
-/// (they meet and leave as one line), 03 Hold (the name comes in and the mark stays). It is drawn in the very frame
-/// Landing keeps its wordmark in and ends as `OnboardingWordmark` itself, so the hand-off to Landing never moves a pixel.
-/// About 0.8 s in all. Under Reduce Motion the caller shows the still lockup instead.
+/// (they meet and leave as one line), 03 Hold (the name comes in and the mark stays). It is drawn at `size`, the very
+/// frame Landing keeps its lockup in over the video (`OnboardingHeroGeometry`), its rails scaled with it, and ends as
+/// `OnboardingWordmark` itself at that size, so the hand-off to Landing never moves the logo. About 0.8 s in all. Under
+/// Reduce Motion the caller shows the still lockup instead.
 struct BrandLaunchLockup: View {
+    /// The frame it is drawn in; the lockup fits it.
+    var size: CGSize = OnboardingLayout.wordmark
     /// Called once the lockup holds still.
     var onSettled: () -> Void = {}
 
@@ -18,9 +21,9 @@ struct BrandLaunchLockup: View {
     var body: some View {
         Group {
             if settled {
-                OnboardingWordmark()
+                OnboardingWordmark(size: size)
             } else {
-                drawing
+                BrandLockupDrawing(size: size, routes: routes, exit: exit, name: name)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: SupportLinks.name))
                     .accessibilityAddTraits(.isHeader)
@@ -29,9 +32,51 @@ struct BrandLaunchLockup: View {
         .onAppear(perform: play)
     }
 
-    /// The lockup's image with its name masked in, and the rails drawn over its own, in its fitted frame.
-    private var drawing: some View {
-        let frame = OnboardingLayout.wordmark
+    /// The three beats, in seconds from the start: when each starts and how long it takes. The routes draw in (Enter),
+    /// the line leaves (Converge), the name comes in (Hold). `beats(at:)` plays the same beats stretched over any
+    /// length, for the hero's redraw over Background 2.
+    enum Beat {
+        static let routes = (start: 0.0, length: 0.42)
+        static let exit = (start: 0.34, length: 0.2)
+        static let name = (start: 0.48, length: 0.3)
+        /// The whole motion: the name's beat ends last.
+        static let total = name.start + name.length
+    }
+
+    /// The drawing `progress` (0 to 1) of the way through the motion, its beats stretched to fill it with the same
+    /// curves as `play()`: how much of the routes and the leaving line is drawn, and the name's opacity.
+    static func beats(at progress: Double) -> (routes: CGFloat, exit: CGFloat, name: Double) {
+        let time = min(1, max(0, progress)) * Beat.total
+        func share(_ beat: (start: Double, length: Double), _ curve: UnitCurve) -> Double {
+            curve.value(at: min(1, max(0, (time - beat.start) / beat.length)))
+        }
+        return (CGFloat(share(Beat.routes, .easeOut)), CGFloat(share(Beat.exit, .easeInOut)), share(Beat.name, .easeOut))
+    }
+
+    private func play() {
+        guard !settled, routes == 0 else { return }
+        withAnimation(.easeOut(duration: Beat.routes.length).delay(Beat.routes.start)) { routes = 1 }
+        withAnimation(.easeInOut(duration: Beat.exit.length).delay(Beat.exit.start)) { exit = 1 }
+        withAnimation(.easeOut(duration: Beat.name.length).delay(Beat.name.start), completionCriteria: .logicallyComplete) {
+            name = 1
+        } completion: {
+            settled = true
+            onSettled()
+        }
+    }
+}
+
+/// The lockup at one moment of its motion, in its fitted frame within `size`: the routes and the leaving line drawn as
+/// far as `routes` and `exit` (0 to 1), the name at `name`'s opacity. Fully drawn, it looks exactly like
+/// `OnboardingWordmark` at that size. Its own accessibility is left to its caller.
+struct BrandLockupDrawing: View {
+    let size: CGSize
+    let routes: CGFloat
+    let exit: CGFloat
+    let name: Double
+
+    var body: some View {
+        let frame = size
         let scale = min(frame.width / BrandRail.viewBox.width, frame.height / BrandRail.viewBox.height)
         let fitted = CGSize(width: BrandRail.viewBox.width * scale, height: BrandRail.viewBox.height * scale)
         let stroke = StrokeStyle(lineWidth: BrandRail.lineWidth * scale, lineCap: .round, lineJoin: .round)
@@ -52,18 +97,6 @@ struct BrandLaunchLockup: View {
         }
         .frame(width: fitted.width, height: fitted.height)
         .frame(width: frame.width, height: frame.height)
-    }
-
-    private func play() {
-        guard !settled, routes == 0 else { return }
-        withAnimation(.easeOut(duration: 0.42)) { routes = 1 }
-        withAnimation(.easeInOut(duration: 0.2).delay(0.34)) { exit = 1 }
-        withAnimation(.easeOut(duration: 0.3).delay(0.48), completionCriteria: .logicallyComplete) {
-            name = 1
-        } completion: {
-            settled = true
-            onSettled()
-        }
     }
 }
 

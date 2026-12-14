@@ -88,6 +88,15 @@ struct GetHelpContent: View {
                 HelpRow(symbol: "globe", title: Text(verbatim: "alliodesk.com")) { openURL(SupportLinks.site) }
                 HelpRow(symbol: "doc.text", title: Text("Terms of Use"), detail: Text(verbatim: "alliodesk.com/terms")) { openURL(SupportLinks.terms) }
                 HelpRow(symbol: "hand.raised", title: Text("Privacy Policy"), detail: Text(verbatim: "alliodesk.com/privacy")) { openURL(SupportLinks.privacy) }
+                #if STELLAR_LITE
+                // The credit the first screen's film asks for (NASA's rocket footage in Background 2), when it asks one.
+                if let credit = OnboardingBackground.current.footageCredit {
+                    Paragraph(credit)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                }
+                #endif
             }
             Paragraph("Self-custodial: support can never reach your keys or funds. Never share a recovery phrase with anyone.")
                 .font(.footnote)

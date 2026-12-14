@@ -1,6 +1,6 @@
 // Landing's doors, More options' ways in and the sign-in errors (the approved "Trailhead" spec): which doors and ways in
 // a build offers, in their order; which failures say nothing (a closed system sheet) and what the others say; and where
-// Landing's pinned column puts each part, so the doors stay at the bottom whatever shows above them.
+// VoiceOver goes when More options closes. Where the column over the video puts each part: StellarOnboardingHeroGeometryTests.
 @testable import Alliodesk
 import AuthenticationServices
 import XCTest
@@ -189,74 +189,7 @@ final class StellarOnboardingSignInTests: XCTestCase {
                       "once settled, focus goes to More options when the answer is yes")
     }
 
-    // MARK: - Where the column puts each part
-
-    /// A 393 × 852 iPhone at the default text size: the safe area runs from 59 to 818, a 759 pt viewport. The network
-    /// line's target is 44 pt, the two-line tagline 82, the two-line descriptor 40.
-    private let safeTop: CGFloat = 59
-    private let viewport: CGFloat = 759
-
-    private func column(bottom: CGFloat) -> StellarLandingColumn {
-        StellarLandingColumn(viewport: viewport, network: 44, headline: 82, descriptor: 40, bottom: bottom)
-    }
-
-    /// Three doors (180 pt with their gaps), 4 pt, More options (44): the spec's measurements, to the point.
-    func testThreeDoorsMatchTheSpec() {
-        let three = column(bottom: 228)
-        XCTAssertEqual(three.wordmarkY + safeTop, 75)
-        XCTAssertEqual(three.heroY + safeTop, 139)
-        XCTAssertEqual(three.heroHeight, 241)
-        XCTAssertEqual(three.networkY + safeTop, 392, "the visible line at 404-424")
-        XCTAssertEqual(three.headlineY + safeTop, 436)
-        XCTAssertEqual(three.descriptorY + safeTop, 526)
-        XCTAssertEqual(three.bottomY + safeTop, 590, "Apple at 590, the last door ending at 770, More options at 774-818")
-        XCTAssertEqual(three.height, viewport, "nothing scrolls")
-    }
-
-    /// Fewer doors: the group shrinks from the top, its bottom stays at 818, the hero grows (305 pt with two doors).
-    func testFewerDoorsGrowTheHero() {
-        let two = column(bottom: 164)
-        XCTAssertEqual(two.heroHeight, 305)
-        XCTAssertEqual(two.bottomY + safeTop, 654)
-        XCTAssertEqual(two.bottomY + 164, viewport)
-        let one = column(bottom: 100)
-        XCTAssertEqual(one.bottomY + safeTop, 718, "one door, or Choose how to continue, at 718-770")
-        XCTAssertEqual(one.height, viewport)
-    }
-
-    /// An error card above the doors takes its height from the hero, never from the doors: they stay where they are.
-    func testAnErrorShrinksTheHeroAndTheDoorsStay() {
-        let card: CGFloat = 80 + 12
-        let idle = column(bottom: 228)
-        let failed = column(bottom: 228 + card)
-        XCTAssertEqual(failed.heroHeight, idle.heroHeight - card)
-        XCTAssertEqual(failed.bottomY + card, idle.bottomY, "the doors don't move")
-        XCTAssertEqual(failed.height, viewport)
-    }
-
-    /// Under 96 pt the hero goes, with its 24 pt gap: the wordmark is 12 pt above the network line's target. The doors
-    /// still end at the viewport's bottom.
-    func testAHeroUnder96PointsGoes() {
-        let tight = column(bottom: 228 + 150)
-        XCTAssertEqual(tight.heroHeight, 0)
-        XCTAssertEqual(tight.networkY, 16 + 40 + 12)
-        XCTAssertEqual(tight.bottomY + 228 + 150, viewport)
-        XCTAssertEqual(tight.height, viewport)
-        let edge = column(bottom: 228 + 241 - 96)
-        XCTAssertEqual(edge.heroHeight, 96, "96 pt still shows")
-    }
-
-    /// Taller than the screen (a long translation, a small iPhone): the column grows and scrolls, the parts in order
-    /// with the spec's gaps, the doors last.
-    func testATallColumnScrollsWithTheDoorsLast() {
-        let tall = StellarLandingColumn(viewport: 600, network: 44, headline: 164, descriptor: 120, bottom: 300)
-        XCTAssertEqual(tall.heroHeight, 0)
-        XCTAssertEqual(tall.headlineY, tall.networkY + 44)
-        XCTAssertEqual(tall.descriptorY, tall.headlineY + 164 + 8)
-        XCTAssertEqual(tall.bottomY, tall.descriptorY + 120 + 24)
-        XCTAssertEqual(tall.height, tall.bottomY + 300)
-        XCTAssertGreaterThan(tall.height, 600)
-    }
+    // Where Landing's column puts each part over the video: StellarOnboardingHeroGeometryTests.
 
     // MARK: - Helpers
 

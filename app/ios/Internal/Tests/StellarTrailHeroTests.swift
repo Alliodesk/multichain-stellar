@@ -302,8 +302,8 @@ final class StellarTrailHeroTests: XCTestCase {
                            expected, "conditions \(String(mask, radix: 2))")
         }
         let landing = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarLandingView.swift"))
-        XCTAssertTrue(landing.contains("tours: path.isEmpty && !sheetOpen && !popover && !passkeyChoice && busy == nil, squeezed: issue != nil || (slow && busy != nil))"),
-                      "Landing's hero call: a pushed form, More options, the testnet note, the passkey choice, a sign-in")
+        // Landing draws its looping video now (StellarLandingBackdrop), not the hero, whose tour stays tested above.
+        XCTAssertFalse(landing.contains("StellarTrailHero("), "Landing no longer draws the hero")
         let hero = try Self.squeezed(Self.source("DyorHQ/Lite/Onboarding/Landing/StellarTrailHero.swift"))
         for wiring in ["drawn: fit(size).line > 0, appActive: scenePhase == .active,",
                        "touched: touching || fingerDown || axis != nil, voiceOver: voiceOver, autoPlays: autoPlays, stopped: stopped)",
