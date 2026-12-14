@@ -15,7 +15,7 @@ enum OnboardingBackground: CaseIterable, Equatable {
     case two
 
     /// The film Landing plays. Change `.two` to `.one` to switch back to Background 1: nothing else needs to change.
-    static let current: OnboardingBackground = .two
+    static let current: OnboardingBackground = .one
 
     /// A file in the app's bundle (Internal/Resources/Onboarding).
     struct File: Equatable {

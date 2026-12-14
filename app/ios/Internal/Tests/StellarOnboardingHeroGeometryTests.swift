@@ -206,7 +206,7 @@ final class StellarOnboardingHeroGeometryTests: XCTestCase {
 
     /// Background 2 plays, and Background 1 stays in the app to switch back to: every file of both films is bundled.
     func testBothFilmsResolveInTheBundle() throws {
-        XCTAssertEqual(OnboardingBackground.current, .two, "the owner chose Background 2")
+        XCTAssertEqual(OnboardingBackground.current, .one, "the owner chose Background 1 (build 38)")
         XCTAssertEqual(OnboardingBackground.allCases, [.one, .two])
         for background in OnboardingBackground.allCases {
             let name = "\(background)"
