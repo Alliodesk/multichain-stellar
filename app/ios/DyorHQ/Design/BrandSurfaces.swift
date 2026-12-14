@@ -45,8 +45,8 @@ struct BrandLabeledContentStyle: LabeledContentStyle {
 
 extension View {
     /// The ground behind a List or Form: the system's grouped background hidden, `brandCanvas` behind it (under the safe
-    /// areas too). The navigation bar is on the same ground once rows scroll under it, from `BrandAppearance`: never
-    /// `toolbarBackground`, which makes SwiftUI give the bar appearances of its own with the title in the system font.
+    /// areas too). The navigation bar keeps the system's background (`BrandAppearance`): never `toolbarBackground`, which
+    /// makes SwiftUI give the bar appearances of its own with the title in the system font.
     func brandListGround() -> some View {
         scrollContentBackground(.hidden)
             .background(Color.brandCanvas.ignoresSafeArea())
@@ -106,12 +106,12 @@ struct BrandSearchUnavailable: View {
 
 /// The brand's colours and serif for the UIKit controls SwiftUI draws through: `Picker` in the segmented style (the track
 /// on `brandControl`, the chosen segment on `brandCanvas`, the words in ink), navigation bar titles (Bold, in ink), bar
-/// buttons and tab bar labels. Set once, at launch, before any is made. A navigation bar is on `brandCanvas` once content
-/// scrolls under it and has no background at the scroll edge; the tab bar keeps the system's.
+/// buttons and tab bar labels. Set once, at launch, before any is made. The bars keep the system's backgrounds: glass or
+/// a material once content scrolls under them, none at the scroll edge.
 ///
 /// A screen's `toolbarBackground` (or `toolbarColorScheme`) makes SwiftUI give its navigation item appearances of its
-/// own, built from the system's defaults, and the inline and large titles then draw in the system font: the brand's bar
-/// background is set here instead, for every bar.
+/// own, built from the system's defaults, and the inline and large titles then draw in the system font: screens with a
+/// navigation title never set it.
 @MainActor
 enum BrandAppearance {
     static func apply() {
@@ -135,9 +135,9 @@ enum BrandAppearance {
         }
 
         // The tab bar's labels: TabView's bar reads its titles from UITabBarAppearance, not from UITabBarItem's proxy.
-        let tabs = UITabBar.appearance()
-        tabs.standardAppearance = tabBar()
-        tabs.scrollEdgeAppearance = tabBar()
+        // Only the standard appearance: with no scroll-edge one, UIKit uses it with a transparent background at the
+        // scroll edge (the system's look on iOS 18), labels still in the serif.
+        UITabBar.appearance().standardAppearance = tabBar()
     }
 
     /// The segmented control's and tab bar's type sizes: the system's, which don't follow Dynamic Type.
@@ -159,19 +159,12 @@ enum BrandAppearance {
         return appearance
     }
 
-    /// A navigation bar's appearance: `brandCanvas` with no hairline once content scrolls under it (what
-    /// `toolbarBackground(Color.brandCanvas)` gave), none at the scroll edge, titles in the Bold serif and in ink, and its
-    /// buttons in the serif.
+    /// A navigation bar's appearance: the system's background once content scrolls under it (iOS 26's glass and scroll
+    /// edge effect, iOS 18's material), none at the scroll edge, titles in the Bold serif and in ink, and its buttons in
+    /// the serif.
     private static func navigationBar(transparent: Bool) -> UINavigationBarAppearance {
         let appearance = UINavigationBarAppearance()
-        if transparent {
-            appearance.configureWithTransparentBackground()
-        } else {
-            appearance.configureWithDefaultBackground()
-            appearance.backgroundEffect = nil
-            appearance.backgroundColor = .brandToken(.canvas)
-            appearance.shadowColor = nil
-        }
+        if transparent { appearance.configureWithTransparentBackground() } else { appearance.configureWithDefaultBackground() }
         let ink = UIColor.brandToken(.ink)
         appearance.titleTextAttributes = [.font: BrandFont.uiFont(size: BrandFont.size(.headline), bold: true), .foregroundColor: ink]
         // The large title follows Dynamic Type, as the system's does; the inline title keeps its size, as the system's does.

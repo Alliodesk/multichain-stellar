@@ -81,7 +81,7 @@ struct SideMenuView: View {
         Button {
             Haptics.tap()
             dismiss()
-            router.presented = .profile
+            presentAfterDismissal { router.presented = .profile }
         } label: {
             HStack(spacing: 14) {
                 if let account = session.account, account.method == .watchOnly {
@@ -225,11 +225,18 @@ struct SideMenuView: View {
     private func open(_ item: MenuItem) {
         Haptics.selection()
         dismiss()
-        // Let the cover finish dismissing before a new one is presented, or SwiftUI drops the second presentation.
-        let delay: Duration = Self.presentsScreen(item) ? .milliseconds(350) : .zero
+        if Self.presentsScreen(item) {
+            presentAfterDismissal { router.open(item) }
+        } else {
+            Task { @MainActor in router.open(item) }
+        }
+    }
+
+    /// Presents a cover once the menu's has finished dismissing, or SwiftUI drops the second presentation.
+    private func presentAfterDismissal(_ present: @escaping @MainActor () -> Void) {
         Task { @MainActor in
-            try? await Task.sleep(for: delay)
-            router.open(item)
+            try? await Task.sleep(for: .milliseconds(350))
+            present()
         }
     }
 }
