@@ -333,3 +333,7 @@ app/ios/docs/*
 # docs/DECISIONS.md: the project's numbered design decisions, public before this guard and cited across the code and
 # docs (contracts, backend, architecture). It records design choices, not plans or procedures.
 !docs/DECISIONS.md
+
+# The sign-in screen's bundled films (HEVC video): compressed binary data, where a run of random bytes can spell an
+# audit-ID-shaped string. Reviewed: no text in them. Video files only, this one finding only.
+@allow app/ios/Internal/Resources/Onboarding/*.mp4 internal audit finding ID (public repository)
