@@ -790,7 +790,7 @@ struct DeleteAccountView: View {
     var body: some View {
         let lines = self.lines
         NavigationStack {
-            BrandList {
+            List {
                 if isPasskey, let address = session.address { passkeySections(address) }
 
                 Section {
@@ -835,7 +835,7 @@ struct DeleteAccountView: View {
                         }
                     }
                 } header: {
-                    Text("What is deleted").brandSectionNote()
+                    Text("What is deleted")
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(lines.notes, id: \.self) { note in
@@ -853,7 +853,6 @@ struct DeleteAccountView: View {
                         }
                         LearnMoreLink(.exportSignOutDelete)
                     }
-                    .brandSectionNote()
                 }
 
                 if method == .apple {
@@ -862,7 +861,7 @@ struct DeleteAccountView: View {
                         // steps are Apple's own (support.apple.com/102571).
                         Paragraph("Also stop using Sign in with Apple for Alliodesk: open Settings, tap your name, tap Sign in with Apple, select Alliodesk (or DyorHQ), then tap Delete.")
                     } header: {
-                        Text("Sign in with Apple").brandSectionNote()
+                        Text("Sign in with Apple")
                     }
                 }
 
@@ -881,7 +880,7 @@ struct DeleteAccountView: View {
                         }
                         Toggle("I understand only my own backup can recover my funds", isOn: $acknowledged)
                     } header: {
-                        Text("Your wallet").brandSectionNote()
+                        Text("Your wallet")
                     }
                 }
 
@@ -897,29 +896,25 @@ struct DeleteAccountView: View {
                             Spacer()
                             if deleting { ProgressView().controlSize(.small) }
                         }
-                        .brandDestructive()
                     }
                     .disabled(!ready)
                 } footer: {
-                    Group {
-                        if let error { Paragraph(error).foregroundStyle(Color.attention) }
-                        else {
-                            switch lines.footer {
-                            case .passkeyPrompt: Paragraph("\(BiometricGate.promptName) confirms it's your passkey. Your server data is deleted first, then the passkey and this iPhone's data. This cannot be undone.")
-                            case .walletSignature: Paragraph("The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone.")
-                            case .watchedAddress: Paragraph("Removes everything about this watched address from this device.")
-                            #if STELLAR_LITE
-                            // An account made from a Stellar key signs nothing: its public Stellar profile first, where this
-                            // iPhone reaches it, then this iPhone.
-                            case .stellarProfileThenThisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionProfileFirst)
-                            case .thisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionThisIPhone)
-                            #else
-                            case .stellarProfileThenThisIPhone, .thisIPhone: EmptyView()
-                            #endif
-                            }
+                    if let error { Paragraph(error).foregroundStyle(Color.attention) }
+                    else {
+                        switch lines.footer {
+                        case .passkeyPrompt: Paragraph("\(BiometricGate.promptName) confirms it's your passkey. Your server data is deleted first, then the passkey and this iPhone's data. This cannot be undone.")
+                        case .walletSignature: Paragraph("The server asks your wallet for one signature to prove it is you, then deletes everything. This cannot be undone.")
+                        case .watchedAddress: Paragraph("Removes everything about this watched address from this device.")
+                        #if STELLAR_LITE
+                        // An account made from a Stellar key signs nothing: its public Stellar profile first, where this
+                        // iPhone reaches it, then this iPhone.
+                        case .stellarProfileThenThisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionProfileFirst)
+                        case .thisIPhone: Paragraph(AccountDeletion.stellarKeyDeletionThisIPhone)
+                        #else
+                        case .stellarProfileThenThisIPhone, .thisIPhone: EmptyView()
+                        #endif
                         }
                     }
-                    .brandSectionNote()
                 }
             }
             .listStyle(.insetGrouped)
@@ -951,7 +946,7 @@ struct DeleteAccountView: View {
                     .padding(.vertical, 2)
             } else {
                 Paragraph(AccountDeletion.passkeyNoStellarAddress)
-                    .font(.brand(.subheadline))
+                    .font(.subheadline)
             }
             #else
             Text(address.checksummed)
@@ -961,9 +956,9 @@ struct DeleteAccountView: View {
                 .padding(.vertical, 2)
             #endif
             Paragraph("Deleting removes your passkey, which is this wallet's only key. Assume this is permanent unless you export the recovery phrase first.")
-                .font(.brand(.subheadline))
+                .font(.subheadline)
         } header: {
-            Text("Your wallet").brandSectionNote()
+            Text("Your wallet")
         }
 
         Section {
@@ -976,25 +971,22 @@ struct DeleteAccountView: View {
                 #endif
             } label: {
                 Label(exported ? "Recovery Phrase Exported" : "Export Recovery Phrase", systemImage: exported ? "checkmark.seal.fill" : "key.horizontal")
-                    .font(.brandBodyBold)
+                    .fontWeight(.semibold)
                     .foregroundStyle(exported ? Color.positive : Color.brand)
             }
             if wallet.moveFundsOut != .unavailable {
                 Button { moveFundsOut(wallet.moveFundsOut) } label: {
                     Label("Move Funds Out", systemImage: "arrow.up.right")
-                        .font(.brandBodyBold)
+                        .fontWeight(.semibold)
                         .foregroundStyle(Color.brand)
                 }
             }
         } footer: {
-            Group {
-                #if STELLAR_LITE
-                Paragraph(wallet.moveFundsOut == .stellarSend ? AccountDeletion.passkeyKeepFunds : AccountDeletion.passkeyPhraseRestores)
-                #else
-                monadKeepFunds
-                #endif
-            }
-            .brandSectionNote()
+            #if STELLAR_LITE
+            Paragraph(wallet.moveFundsOut == .stellarSend ? AccountDeletion.passkeyKeepFunds : AccountDeletion.passkeyPhraseRestores)
+            #else
+            monadKeepFunds
+            #endif
         }
         .disabled(deleting)
 
@@ -1015,16 +1007,13 @@ struct DeleteAccountView: View {
                 Toggle("I understand I may permanently lose these funds", isOn: $acknowledged)
             }
         } header: {
-            Text("What could be lost").brandSectionNote()
+            Text("What could be lost")
         } footer: {
-            Group {
-                #if STELLAR_LITE
-                Paragraph(AccountDeletion.passkeyFundsStay)
-                #else
-                monadFundsStay(address)
-                #endif
-            }
-            .brandSectionNote()
+            #if STELLAR_LITE
+            Paragraph(AccountDeletion.passkeyFundsStay)
+            #else
+            monadFundsStay(address)
+            #endif
         }
     }
 
@@ -1085,7 +1074,7 @@ struct DeletionNoticeView: View {
 
     var body: some View {
         NavigationStack {
-            BrandList {
+            List {
                 Section {
                     VStack(spacing: 12) {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -1093,11 +1082,11 @@ struct DeletionNoticeView: View {
                             .foregroundStyle(Color.attention)
                             .accessibilityHidden(true)
                         Text("Account deleted, one step left")
-                            .font(.brand(.title2, weight: .bold))
+                            .font(.title2.weight(.bold))
                             .multilineTextAlignment(.center)
                         Paragraph(message)
-                            .font(.brand(.subheadline))
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -1130,18 +1119,18 @@ struct AccountDeletedView: View {
 
     var body: some View {
         NavigationStack {
-            BrandList {
+            List {
                 Section {
                     VStack(spacing: 12) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 48, weight: .semibold))
                             .foregroundStyle(Color.positive)
                         Text(done.title)
-                            .font(.brand(.title2, weight: .bold))
+                            .font(.title2.weight(.bold))
                         if let note = done.recentlyDeleted {
                             Paragraph(note)
-                                .font(.brand(.subheadline))
-                                .foregroundStyle(Color.brandInkSecondary)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
                     }
@@ -1156,7 +1145,7 @@ struct AccountDeletedView: View {
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention)
                         }
-                        .font(.brand(.subheadline))
+                        .font(.subheadline)
                         .modifier(ParagraphLabel())
                     }
                 }
@@ -1164,17 +1153,14 @@ struct AccountDeletedView: View {
                 Section {
                     if done.passkeyRemains {
                         Label(done.stepsHeading, systemImage: "exclamationmark.triangle.fill")
-                            .font(.brand(.headline))
+                            .font(.headline)
                             .foregroundStyle(Color.attention)
                     }
                     ForEach(Array(done.steps.enumerated()), id: \.offset) { index, step in
                         Label { Text(step) } icon: { Image(systemName: "\(index + 1).circle") }
                     }
                 } header: {
-                    Group {
-                        if !done.passkeyRemains { Text(done.stepsHeading) }
-                    }
-                    .brandSectionNote()
+                    if !done.passkeyRemains { Text(done.stepsHeading) }
                 }
 
                 Section {

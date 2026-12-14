@@ -6,11 +6,10 @@
 // 774-818. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// The progress track, 112 × 20: a line through two or three waypoints, ink up to the current one, the current one
-/// marked by the blue capsule (where the hero's traveller lands), finished ones filled, a skipped one ringed in ink.
+/// marked by the purple capsule (where the hero's traveller lands), finished ones filled, a skipped one ringed in ink.
 /// VoiceOver reads it as one element: "Progress, Test XLM, 2 of 3".
 struct OnboardingTrack: View {
     /// The track's state, 1-based: `total` waypoints (3 on testnet, else 2), `current` is the step on screen.
@@ -184,7 +183,7 @@ struct OnboardingDock<Primary: View, Secondary: View>: View {
         VStack(spacing: 0) {
             if let next, Self.showsNextLine(size) {
                 Paragraph(next)
-                    .font(.brand(.footnote))
+                    .font(.footnote)
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)

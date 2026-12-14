@@ -2,10 +2,9 @@ import AuthenticationServices
 import BigInt
 import Combine
 import DyorKit
-import DyorLite
 import SwiftUI
 
-/// Welcome → Get Started. A brand hero (the lockup over a soft brand-blue glow) and an auto-advancing tour of what
+/// Welcome → Get Started. A brand hero (serif wordmark over a soft purple glow) and an auto-advancing tour of what
 /// DyorHQ does, then a focused hub that LEADS with the working path — Email & Password — and keeps Import / Watch as
 /// quiet alternatives. Apple / Google appear only when the build actually enables them, so no one taps a dead method.
 struct OnboardingView: View {
@@ -64,7 +63,7 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Hero: the wordmark on a soft brand-blue glow.
+            // Hero: the wordmark on a soft brand-purple glow.
             ZStack {
                 BrandGlow().offset(y: -8)
                 VStack(spacing: 10) {
@@ -321,7 +320,7 @@ struct SignInView: View {
     }
 }
 
-/// The primary sign-in affordance: a filled brand-blue card that draws the eye first.
+/// The primary sign-in affordance: a filled brand-purple card that draws the eye first.
 private struct HeroAuthCard: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
@@ -400,7 +399,7 @@ private struct SocialButton: View {
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
         }
-        // Plain style so the label stays neutral Ink (not the brand tint) — the blue hero stays the only focal point.
+        // Plain style so the label stays neutral Ink (not the brand tint) — the purple hero stays the only focal point.
         .buttonStyle(.plain)
     }
 }
@@ -694,13 +693,13 @@ struct EmailPasswordView: View {
                 if let upgrade {
                     Section {
                         Paragraph("Your account was created before our email-wallet security upgrade. Choose a new password: it becomes a new wallet that can’t be guessed offline, and we’ll email a code to confirm it’s you. Your previous wallet (\(upgrade.legacy.short)) has no MON or token balance left.")
-                            .font(.brand(.footnote)).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.secondary)
                     } header: { Text("Security upgrade") }
                     .listRowBackground(Color.clear)
                 } else if reset {
                     Section {
                         Paragraph("Resetting creates a **new, empty wallet** for your new password. Anything in your current wallet stays at its address and can only be reached with your old password. We’ll email a code to confirm it’s you.")
-                            .font(.brand(.footnote)).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(.secondary)
                     } header: { Text("Reset password") }
                     .listRowBackground(Color.clear)
                 } else if isChoose {
@@ -729,7 +728,7 @@ struct EmailPasswordView: View {
                     } else if mode == .logIn {
                         VStack(alignment: .leading, spacing: 10) {
                             Paragraph("Log in with the email and password you signed up with. Your wallet is recreated on this device — no code needed.")
-                            Button("Forgot password?") { beginReset() }.font(.brand(.footnote))
+                            Button("Forgot password?") { beginReset() }.font(.footnote)
                         }
                     } else if !password.isEmpty, !confirm.isEmpty, password != confirm {
                         Text("Passwords don’t match.").foregroundStyle(Color.negative)
@@ -740,13 +739,13 @@ struct EmailPasswordView: View {
                     Section {
                         StrengthMeter(score: PasswordStrength.score(password))
                         if !password.isEmpty, let rejection {
-                            Label(rejection, systemImage: "exclamationmark.triangle").font(.brand(.caption)).foregroundStyle(Color.attention)
+                            Label(rejection, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Color.attention)
                         }
                         // The derivation takes the exact characters typed, so a password another keyboard may type
                         // differently is only warned about, never rewritten.
                         if EmailWallet.hasHardToRetypeCharacters(password) {
                             Label("This password has characters beyond a standard keyboard, like curly quotes, long dashes or accents. It opens your wallet only when typed exactly the same way, so make sure you can type it on every device you’ll use.", systemImage: "character.cursor.ibeam")
-                                .font(.brand(.caption)).foregroundStyle(Color.attention)
+                                .font(.caption).foregroundStyle(Color.attention)
                         }
                     } header: { Text("Password strength") }
 
@@ -761,14 +760,14 @@ struct EmailPasswordView: View {
                             Image(systemName: "key.horizontal.fill").foregroundStyle(Color.attention)
                         }
                         .modifier(ParagraphLabel())
-                        .font(.brand(.footnote))
-                        Toggle("I understand my password is the only way back to my wallet", isOn: $acknowledged).font(.brand(.footnote))
+                        .font(.footnote)
+                        Toggle("I understand my password is the only way back to my wallet", isOn: $acknowledged).font(.footnote)
                         if reset, upgrade == nil {
-                            Toggle("I understand my current wallet’s funds don’t move to the new one", isOn: $fundsStay).font(.brand(.footnote))
+                            Toggle("I understand my current wallet’s funds don’t move to the new one", isOn: $fundsStay).font(.footnote)
                         }
                         if let upgrade, upgrade.used {
                             Toggle("I’ve moved everything I want to keep out of my previous wallet (\(upgrade.legacy.short)). Anything left there won’t be reachable in DyorHQ after the upgrade.", isOn: $movedOut)
-                                .font(.brand(.footnote))
+                                .font(.footnote)
                         }
                     }
                 }
@@ -778,7 +777,7 @@ struct EmailPasswordView: View {
                 Section {
                     TextField("6-digit code", text: $code)
                         .textContentType(.oneTimeCode).keyboardType(.numberPad)
-                        .font(.brand(.title2).monospacedDigit()).focused($focus, equals: .code)
+                        .font(.title2.monospacedDigit()).focused($focus, equals: .code)
                         .onChange(of: code) { _, value in
                             code = String(value.filter(\.isNumber).prefix(6))
                             if code.count == 6 { completeVerification() }
@@ -800,7 +799,7 @@ struct EmailPasswordView: View {
                             Button("Send a new code") { startSignUp() }.disabled(busy)
                             Button("Change details") { changeDetails() }.disabled(busy)
                         }
-                        .font(.brand(.footnote))
+                        .font(.footnote)
                     }
                 }
             }
@@ -830,7 +829,7 @@ struct EmailPasswordView: View {
             if let legacy = fundedLegacy, !otpStage {
                 Section {
                     Paragraph("Your account’s original wallet (\(legacy.short)) still holds funds, so its security upgrade waits until they’re moved out. Log in to it now and send them to another wallet you control. Then log out and log in again to finish the upgrade.")
-                        .font(.brand(.footnote))
+                        .font(.footnote)
                     Button("Log In to Move Funds", systemImage: "arrow.right.circle") { continueWithLegacy() }
                 } header: { Text("Security upgrade") }
             }
@@ -872,10 +871,10 @@ struct EmailPasswordView: View {
     @ViewBuilder private var verifiedSections: some View {
         Section {
             Label("Email verified: \(email)", systemImage: "checkmark.seal.fill")
-                .font(.brand(.subheadline))
+                .font(.subheadline)
                 .foregroundStyle(Color.positive)
         } footer: {
-            Button("Change details") { changeDetails() }.font(.brand(.footnote))
+            Button("Change details") { changeDetails() }.font(.footnote)
         }
         if let conflict {
             conflictSections(conflict)
@@ -914,7 +913,7 @@ struct EmailPasswordView: View {
         } header: {
             Text(reset || upgrade != nil ? "Your current wallet" : "Email already registered")
         }
-        .font(.brand(.footnote))
+        .font(.footnote)
 
         if !reset, upgrade == nil {
             Section {
@@ -931,7 +930,7 @@ struct EmailPasswordView: View {
                 .listRowBackground(Color.clear)
             } else {
                 Section {
-                    Toggle(replaceAcknowledgement(conflict.current, holdings), isOn: $replaceAcknowledged).font(.brand(.footnote))
+                    Toggle(replaceAcknowledgement(conflict.current, holdings), isOn: $replaceAcknowledged).font(.footnote)
                     Button("Replace Wallet", systemImage: "arrow.triangle.swap", role: .destructive) { Task { await runBind(replacing: conflict.current) } }
                         .disabled(!replaceAcknowledged)
                 }
@@ -1359,7 +1358,7 @@ private struct PlainTextField: UIViewRepresentable {
         field.smartDashesType = .no
         field.smartInsertDeleteType = .no
         field.inlinePredictionType = .no
-        field.font = BrandFont.uiFont(style: .body)
+        field.font = .preferredFont(forTextStyle: .body)
         field.adjustsFontForContentSizeCategory = true
         field.isSecureTextEntry = secure
         field.text = text
@@ -1439,7 +1438,7 @@ private struct StrengthMeter: View {
                         .frame(height: 5)
                 }
             }
-            Text(label).font(.brand(.caption2)).foregroundStyle(tint)
+            Text(label).font(.caption2).foregroundStyle(tint)
         }
     }
 }

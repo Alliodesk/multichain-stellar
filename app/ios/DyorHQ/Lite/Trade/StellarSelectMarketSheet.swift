@@ -33,12 +33,12 @@ struct StellarSelectMarketSheet: View {
         VStack(spacing: 0) {
             SheetHeader(title: Text("Select Market", tableName: "StellarEarn", comment: "The title of Stellar Earn's market picker: choose which Blend market the screen shows (title case)")) { dismiss() }
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInkSecondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search…", text: $query).autocorrectionDisabled().textInputAutocapitalization(.characters)
             }
-            .font(.brand(.body))
+            .font(.body)
             .padding(.vertical, 12).padding(.horizontal, 14)
-            .background(Color.brandControl, in: Capsule())
+            .background(Color(.tertiarySystemFill), in: Capsule())
             .padding(.horizontal, 20).padding(.top, 4)
 
             ScrollView {
@@ -54,12 +54,11 @@ struct StellarSelectMarketSheet: View {
                 }
                 .padding(.horizontal, 12).padding(.top, 6)
                 if filtered.isEmpty, !markets.isEmpty {
-                    BrandSearchUnavailable(query: query).padding(.top, 24)
+                    ContentUnavailableView.search(text: query).padding(.top, 24)
                 }
             }
         }
         .presentationDetents([.large, .medium])
-        .presentationBackground(Color.brandCanvas)
         .presentationDragIndicator(.visible)
     }
 
@@ -70,19 +69,19 @@ struct StellarSelectMarketSheet: View {
         return HStack(spacing: 12) {
             StellarTokenLogo.init(symbol: market.code, classic: asset(market)?.classic, size: 38)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: market.code).font(.brand(.body, weight: .bold))
-                Text(verbatim: market.poolName).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: market.code).font(.body.weight(.bold))
+                Text(verbatim: market.poolName).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(verbatim: apy)
-                    .font(.brand(.body, weight: .semibold)).monospacedDigit()
+                    .font(.body.weight(.semibold)).monospacedDigit()
                 StellarEarnWords.utilizationValue(utilization)
-                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
-        .background(selected ? Color.brandControl : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(selected ? Color(.tertiarySystemFill) : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(market.code), \(market.poolName), supply APY \(apy), utilization \(utilization)", tableName: "StellarEarn", comment: "VoiceOver: a market in Stellar Earn's market picker. The values are the asset's code (XLM), the Blend pool's name, the supply rate (4.21%) and how much of the pool is lent out (62.30%)"))

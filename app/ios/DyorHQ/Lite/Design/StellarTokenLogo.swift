@@ -4,7 +4,6 @@
 // A Stellar asset's logo (docs/DESIGN-stellar-parity.md §3.5). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import StellarKit
 import SwiftUI
 
@@ -94,7 +93,7 @@ struct StellarLogoDisc<Content: View>: View {
     var body: some View {
         content
             .frame(width: size, height: size)
-            .background(Color.brandControl)
+            .background(Color(.tertiarySystemFill))
             .clipShape(Circle())
             .accessibilityIgnoresInvertColors()
             .overlay(Circle().strokeBorder(Color.logoRing, lineWidth: 0.5))
@@ -128,7 +127,7 @@ struct StellarLogoMonogram: View {
             // One line, shrunk rather than wrapped, inset from the sides so wide letters fit the circle. "?" for an asset
             // with no symbol that draws.
             Text(verbatim: letters.isEmpty ? "?" : letters.uppercased())
-                .font(BrandFont.fixed(size * 0.4, weight: .bold))
+                .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, size * 0.12)

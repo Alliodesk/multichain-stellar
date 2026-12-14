@@ -38,10 +38,10 @@ struct StellarSwapDetailsSheet: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Color.brandCanvas.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .presentationDetents([.height(height)])
-        .presentationBackground(Color.brandCanvas)
-        .presentationCornerRadius(28)
+        // Opaque grouped, as DyorHQ's form sheets (iOS 26 sheets are otherwise translucent).
+        .presentationBackground(Color(.systemGroupedBackground))
         .animation(.snappy, value: page)
     }
 
@@ -70,8 +70,8 @@ struct StellarSwapDetailsSheet: View {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(verbatim: StellarFormat.amountDown(route.minimum, code: model.tokenOut.code, decimals: model.tokenOut.decimals))
                             Text("at \(NumberStyle.basisPoints(model.currentResult?.slippageBps ?? model.slippageBps)) slippage", tableName: "StellarSwap", comment: "Swap's Details, under Minimum received: the slippage it is worked out at. The value is a percentage (1%)")
-                                .font(.brandFootnote)
-                                .foregroundStyle(Color.brandInkSecondary)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     // The figure the form's tier reads (the stricter of the routes the plan may take), never 0 when unknown.
@@ -88,7 +88,7 @@ struct StellarSwapDetailsSheet: View {
                                 }
                                 HStack(spacing: -6) {
                                     ForEach(providers.prefix(3), id: \.self) { venue in
-                                        SwapVenueMark(venue: venue, size: 22).overlay(Circle().strokeBorder(Color.brandCard, lineWidth: 1.5))
+                                        SwapVenueMark(venue: venue, size: 22).overlay(Circle().strokeBorder(Color(.secondarySystemGroupedBackground), lineWidth: 1.5))
                                     }
                                 }
                             }
@@ -100,8 +100,8 @@ struct StellarSwapDetailsSheet: View {
                 notes
             } else {
                 Text("Fetching quote…", tableName: "StellarSwap", comment: "Swap on Stellar, under the cards: every venue is being asked for a quote for the amount typed")
-                    .font(.brandCallout)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -122,8 +122,8 @@ struct StellarSwapDetailsSheet: View {
                 Paragraph(StellarSwapWords.testnetNote)
             }
         }
-        .font(.brandFootnote)
-        .foregroundStyle(Color.brandInkSecondary)
+        .font(.footnote)
+        .foregroundStyle(.secondary)
     }
 
     /// The price impact in a sentence, when it warns: a blocked buy, a thin pool, a starter's fallback through the
@@ -159,7 +159,7 @@ struct StellarSwapDetailsSheet: View {
                     VStack(spacing: 6) {
                         HStack(spacing: 10) {
                             side(model.tokenIn)
-                            Image(systemName: "arrow.right").font(.footnote.weight(.bold)).foregroundStyle(Color.brandInkSecondary)
+                            Image(systemName: "arrow.right").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
                             side(model.tokenOut)
                         }
                         Group {
@@ -169,29 +169,29 @@ struct StellarSwapDetailsSheet: View {
                                 Text("Split across \(paths.count) paths", tableName: "StellarSwap", comment: "Swap's Route sheet, under the pair: the amount is split between several ways. The value is how many (4)")
                             }
                         }
-                        .font(.brandCallout)
-                        .foregroundStyle(Color.brandInkSecondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 18)
                     ForEach(paths) { path in
-                        Rectangle().fill(Color.brandHairline).frame(height: 1).padding(.horizontal, 16)
+                        Divider().padding(.leading, 16)
                         pathRow(path)
                     }
                 }
-                .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Providers", tableName: "StellarSwap", comment: "[tight] Swap's Route sheet: the heading of the venues that quoted this swap")
-                        .font(.brandBodyBold)
-                        .foregroundStyle(Color.brandInk)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(model.providers, id: \.self) { venue in
                                 HStack(spacing: 6) {
                                     SwapVenueMark(venue: venue, size: 22)
-                                    Text(verbatim: StellarSwapRoute.name(venue)).font(.brandCallout).foregroundStyle(Color.brandInk)
+                                    Text(verbatim: StellarSwapRoute.name(venue)).font(.subheadline).foregroundStyle(.primary)
                                 }
                                 .padding(.leading, 4).padding(.trailing, 12).padding(.vertical, 4)
-                                .background(Color.brandCard, in: Capsule())
+                                .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                                 .accessibilityElement(children: .combine)
                             }
                         }
@@ -204,7 +204,7 @@ struct StellarSwapDetailsSheet: View {
     private func side(_ token: StellarSwapToken) -> some View {
         HStack(spacing: 6) {
             StellarTokenLogo.init(symbol: token.code, classic: token.classic, image: token.image, size: 30)
-            Text(verbatim: token.code).font(BrandFont.font(22, bold: true, relativeTo: .title3)).foregroundStyle(Color.brandInk)
+            Text(verbatim: token.code).font(.title3.weight(.semibold)).foregroundStyle(.primary)
         }
     }
 
@@ -219,11 +219,11 @@ struct StellarSwapDetailsSheet: View {
                     SwapPercentPill(percent: path.percent)
                     HStack(spacing: -6) {
                         ForEach(Array(path.venues.prefix(3).enumerated()), id: \.offset) { _, venue in
-                            SwapVenueMark(venue: venue, size: 30).overlay(Circle().strokeBorder(Color.brandCard, lineWidth: 2))
+                            SwapVenueMark(venue: venue, size: 30).overlay(Circle().strokeBorder(Color(.secondarySystemGroupedBackground), lineWidth: 2))
                         }
                     }
                     if path.venues.count > 3 {
-                        Text(verbatim: "+\(path.venues.count - 3)").font(.brandCallout).foregroundStyle(Color.brandInkSecondary)
+                        Text(verbatim: "+\(path.venues.count - 3)").font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Group {
@@ -233,9 +233,9 @@ struct StellarSwapDetailsSheet: View {
                             Text("\(path.pools) pools", tableName: "StellarSwap", comment: "[tight] Swap's Route sheet: how many pools a path goes through (2 or more)")
                         }
                     }
-                    .font(.brandCallout)
-                    .foregroundStyle(Color.brandInkSecondary)
-                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(isOpen ? 180 : 0))
                 }
                 .contentShape(Rectangle())
@@ -244,7 +244,7 @@ struct StellarSwapDetailsSheet: View {
             // Open or folded, as the review's Transaction details: the venues are already in the label (each mark names its own).
             .accessibilityValue(StellarSwapReviewWords.shown(isOpen))
             if isOpen {
-                Text(verbatim: path.assets).font(.brandCallout).monospacedDigit().foregroundStyle(Color.brandInk)
+                Text(verbatim: path.assets).font(.subheadline).monospacedDigit().foregroundStyle(.primary)
             }
         }
         .padding(.horizontal, 16)

@@ -242,7 +242,7 @@ struct StellarLaunchDetailView: View {
     // MARK: Body
 
     var body: some View {
-        BrandList {
+        List {
             headerSection
             statsSection
             chartSection
@@ -301,23 +301,23 @@ struct StellarLaunchDetailView: View {
                     StellarLogoDisc(size: 48) { StellarArtwork(symbol: symbol, image: coin?.image, pointSize: 48) }
                     VStack(alignment: .leading, spacing: 2) {
                         // The token's address while its row is unread, never a blank title.
-                        Text(verbatim: coin?.name ?? state?.name ?? StellarAccountID(token)?.short ?? token).font(.brand(.title3, weight: .semibold))
-                        Text(verbatim: statusLine).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
+                        Text(verbatim: coin?.name ?? state?.name ?? StellarAccountID(token)?.short ?? token).font(.title3.weight(.semibold))
+                        Text(verbatim: statusLine).font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: priceText)
-                            .font(.brand(.title, weight: .semibold)).monospacedDigit()
+                            .font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit()
                         if let usd = coin?.priceUsd {
-                            Text(PriceFormat.usdPrice(usd)).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).monospacedDigit().accessibilityLabel(PriceFormat.spoken(usd))
+                            Text(PriceFormat.usdPrice(usd)).font(.footnote).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel(PriceFormat.spoken(usd))
                         }
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: marketCapText).font(.brand(.body, weight: .medium)).monospacedDigit()
-                        if let usd = coin?.marketCapUsd { Text(PriceFormat.usdValue(usd)).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit() }
-                        else { Text("Market cap").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary) }
+                        Text(verbatim: marketCapText).monospacedDigit().fontWeight(.medium)
+                        if let usd = coin?.marketCapUsd { Text(PriceFormat.usdValue(usd)).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
+                        else { Text("Market cap").font(.caption).foregroundStyle(.secondary) }
                     }
                 }
                 if phase == .bonding, let coin {
@@ -328,7 +328,7 @@ struct StellarLaunchDetailView: View {
                     }
                     .gaugeStyle(.accessoryLinearCapacity)
                     Paragraph("Graduates at \(StellarFormat.units(coin.threshold, compact: true)) \(quoteCode) raised. Liquidity then moves to a locked \(venueName) pool.")
-                        .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .padding(.vertical, 4)
@@ -362,13 +362,13 @@ struct StellarLaunchDetailView: View {
                 stat("Progress", coin == nil ? "—" : "\(percent)%")
             }
             if awaitingRow {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading…").foregroundStyle(Color.brandInkSecondary) }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading…").foregroundStyle(.secondary) }
             }
             if stateUnread {
                 HStack(alignment: .firstTextBaseline) {
                     InlineError(message: "Some details of this launch couldn't be read just now.")
                     Spacer(minLength: 8)
-                    Button("Retry") { reloads += 1 }.font(.brand(.footnote, weight: .semibold))
+                    Button("Retry") { reloads += 1 }.font(.footnote.weight(.semibold))
                 }
             }
             if detailUnread {
@@ -382,12 +382,12 @@ struct StellarLaunchDetailView: View {
                         InlineError(message: "This coin's trades couldn't be read just now.")
                     }
                     Spacer(minLength: 8)
-                    Button("Retry") { reloads += 1 }.font(.brand(.footnote, weight: .semibold))
+                    Button("Retry") { reloads += 1 }.font(.footnote.weight(.semibold))
                 }
             }
             if holders.incomplete {
                 Paragraph(LocalizedStringResource("There may be more holders than shown.", table: "StellarLaunch", comment: "Under a Stellar coin's holder count shown as a minimum (“5+”): some of its transfers couldn't be read yet"))
-                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
     }
@@ -409,8 +409,8 @@ struct StellarLaunchDetailView: View {
 
     private func stat(_ label: LocalizedStringKey, _ value: String) -> some View {
         VStack(spacing: 3) {
-            Text(value).font(.brand(.subheadline, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
     }
@@ -423,7 +423,7 @@ struct StellarLaunchDetailView: View {
                 HStack(alignment: .firstTextBaseline) {
                     InlineError(message: LocalizedStringResource("Prices couldn't be read just now.", table: "StellarLaunch", comment: "On a Stellar coin's page, instead of its chart: the dollar price of the asset it's priced in couldn't be read"))
                     Spacer(minLength: 8)
-                    Button("Retry") { reloads += 1 }.font(.brand(.footnote, weight: .semibold))
+                    Button("Retry") { reloads += 1 }.font(.footnote.weight(.semibold))
                 }
             } else {
                 StellarPriceChart(points: priceSeries, isLoading: detail == nil && !detailUnread, tint: chartTint)
@@ -434,14 +434,11 @@ struct StellarLaunchDetailView: View {
                         : Text("Price from curve trades"))
             }
         } header: {
-            Text("Price").brandSectionNote()
+            Text("Price")
         } footer: {
-            Group {
-                if detail != nil, detail?.trades.isEmpty == true, phase == .bonding {
-                    Paragraph("No trades yet — the chart moves up as people buy on the curve and down as they sell.").font(.brand(.caption))
-                }
+            if detail != nil, detail?.trades.isEmpty == true, phase == .bonding {
+                Paragraph("No trades yet — the chart moves up as people buy on the curve and down as they sell.").font(.caption)
             }
-            .brandSectionNote()
         }
     }
 
@@ -503,7 +500,7 @@ struct StellarLaunchDetailView: View {
                 } icon: {
                     Image(systemName: "arrow.up.right.circle")
                 }
-                .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
+                .font(.subheadline).foregroundStyle(.secondary)
             }
             StellarAmountField(title: "0" as String, text: $amountText, code: side == .buy && buysOpen ? quoteCode : symbol) {
                 amountText = StellarFormat.plain(units: maxUnits)
@@ -528,15 +525,12 @@ struct StellarLaunchDetailView: View {
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
         } header: {
-            Text(buysOpen ? "Trade on the Curve" : "Sell on the Curve").brandSectionNote()
+            Text(buysOpen ? "Trade on the Curve" : "Sell on the Curve")
         } footer: {
-            Group {
-                if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
-                else if store?.account != nil {
-                    Paragraph("Balance: \(StellarFormat.units(tokenBalance, compact: true)) \(symbol) · \(StellarFormat.units(quoteBalance)) \(quoteCode)")
-                }
+            if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
+            else if store?.account != nil {
+                Paragraph("Balance: \(StellarFormat.units(tokenBalance, compact: true)) \(symbol) · \(StellarFormat.units(quoteBalance)) \(quoteCode)")
             }
-            .brandSectionNote()
         }
         .onChange(of: buysOpen, initial: true) { _, open in if !open { side = .sell } }
     }
@@ -626,7 +620,7 @@ struct StellarLaunchDetailView: View {
         Section {
             if let refund = state?.status.refund {
                 Paragraph(LocalizedStringResource("Refund at a fixed \("\(Self.rate(refund.rate)) \(quoteCode)") per token, no fees, any time.", table: "StellarLaunch", comment: "A rescued Stellar launch's refund ticket: every holder gives back coins for the same fixed amount of the quote asset per coin, with no fees and no deadline. The value is that amount with its asset (0.000000048 XLM)"))
-                    .font(.brand(.subheadline))
+                    .font(.subheadline)
             }
             StellarAmountField(title: "0" as String, text: $amountText, code: symbol) { amountText = StellarFormat.plain(units: tokenBalance) }
             if let quote, quote.side == .refund, amountUnits > 0 {
@@ -639,15 +633,12 @@ struct StellarLaunchDetailView: View {
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
         } header: {
-            Text(verbatim: LaunchPhase.refund.title).brandSectionNote()
+            Text(verbatim: LaunchPhase.refund.title)
         } footer: {
-            Group {
-                if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
-                else {
-                    Paragraph(LocalizedStringResource("Graduation timed out. Each coin you return is burned and pays every holder the same.", table: "StellarLaunch", comment: "Footer of a rescued Stellar launch's refund ticket: why refunds are open and that every holder gets the same rate"))
-                }
+            if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
+            else {
+                Paragraph(LocalizedStringResource("Graduation timed out. Each coin you return is burned and pays every holder the same.", table: "StellarLaunch", comment: "Footer of a rescued Stellar launch's refund ticket: why refunds are open and that every holder gets the same rate"))
             }
-            .brandSectionNote()
         }
     }
 
@@ -685,33 +676,27 @@ struct StellarLaunchDetailView: View {
                 }
             }
         } header: {
-            Group {
-                switch phase {
-                case .graduated: Text("Graduated")
-                case .delayed: Text(StellarLaunchWords.graduationDelayed)
-                default: Text("Graduation Pending")
-                }
+            switch phase {
+            case .graduated: Text("Graduated")
+            case .delayed: Text(StellarLaunchWords.graduationDelayed)
+            default: Text("Graduation Pending")
             }
-            .brandSectionNote()
         } footer: {
-            Group {
-                VStack(alignment: .leading, spacing: 6) {
-                    switch phase {
-                    case .graduated:
-                        Paragraph(LocalizedStringResource("Trades on Swap, with its liquidity locked forever in a \(venueName) pool.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin's section. The value is the venue's name (Soroswap)"))
-                        if isRetired {
-                            Paragraph(LocalizedStringResource("The pool's fee stays with the pool; no creator tax is charged after graduation.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin of the retired launchpad (v1): its pool's fees aren't shared out"))
-                        } else {
-                            Paragraph(harvestCopy)
-                        }
-                    case .delayed:
-                        Paragraph(LocalizedStringResource("Graduation failed. Anyone can retry it for the network fee; if it keeps failing, a fallback venue, then refunds, open.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose graduation is delayed: what happens next, in order"))
-                    default:
-                        Paragraph(LocalizedStringResource("The curve is full. Alliodesk moves it to a locked \(venueName) pool within minutes, or graduate it now for the network fee.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose curve is full and waits to graduate into its pool, whose liquidity is then locked forever: Alliodesk does it within minutes, or the user can now and pay only the network fee. The value is the venue's name (Soroswap). Alliodesk is never translated"))
+            VStack(alignment: .leading, spacing: 6) {
+                switch phase {
+                case .graduated:
+                    Paragraph(LocalizedStringResource("Trades on Swap, with its liquidity locked forever in a \(venueName) pool.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin's section. The value is the venue's name (Soroswap)"))
+                    if isRetired {
+                        Paragraph(LocalizedStringResource("The pool's fee stays with the pool; no creator tax is charged after graduation.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin of the retired launchpad (v1): its pool's fees aren't shared out"))
+                    } else {
+                        Paragraph(harvestCopy)
                     }
+                case .delayed:
+                    Paragraph(LocalizedStringResource("Graduation failed. Anyone can retry it for the network fee; if it keeps failing, a fallback venue, then refunds, open.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose graduation is delayed: what happens next, in order"))
+                default:
+                    Paragraph(LocalizedStringResource("The curve is full. Alliodesk moves it to a locked \(venueName) pool within minutes, or graduate it now for the network fee.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose curve is full and waits to graduate into its pool, whose liquidity is then locked forever: Alliodesk does it within minutes, or the user can now and pay only the network fee. The value is the venue's name (Soroswap). Alliodesk is never translated"))
                 }
             }
-            .brandSectionNote()
         }
     }
 
@@ -788,7 +773,7 @@ struct StellarLaunchDetailView: View {
     // MARK: Holdings and rewards
 
     private var holdingsSection: some View {
-        Section {
+        Section("Your Holdings") {
             LabeledContent("Balance") {
                 Text(verbatim: "\(StellarFormat.units(tokenBalance, compact: true)) \(symbol)").monospacedDigit()
             }
@@ -798,15 +783,15 @@ struct StellarLaunchDetailView: View {
             LabeledContent("P&L") {
                 // Nil in the public view (no session) and for coins received by transfer: unread, never 0.
                 if let pnl = detail?.you?.pnlQuote.flatMap({ Int64($0) }) {
-                    // Zero is unsigned and in the secondary ink: neither a gain nor a loss.
+                    // Zero is unsigned and secondary: neither a gain nor a loss.
                     Text(verbatim: "\(pnl < 0 ? "−" : pnl > 0 ? "+" : "")\(StellarFormat.units(pnl == .min ? .max : abs(pnl))) \(quoteCode)")
                         .monospacedDigit()
-                        .foregroundStyle(pnl < 0 ? Color.negative : pnl > 0 ? Color.positive : Color.brandInkSecondary)
+                        .foregroundStyle(pnl < 0 ? Color.negative : pnl > 0 ? Color.positive : Color.secondary)
                 } else {
-                    Text(verbatim: "—").foregroundStyle(Color.brandInkSecondary)
+                    Text(verbatim: "—").foregroundStyle(.secondary)
                 }
             }
-        } header: { Text("Your Holdings").brandSectionNote() }
+        }
     }
 
     /// Holder rewards (L13, F1): pending in the quote and, after graduation, in the coin itself; queued ones are
@@ -839,18 +824,15 @@ struct StellarLaunchDetailView: View {
                 Button("Claim Rewards", systemImage: "gift") { Haptics.tap(); review = .claimRewards }.disabled(!canAct)
             }
         } header: {
-            Text("Holder rewards").brandSectionNote()
+            Text("Holder rewards")
         } footer: {
-            Group {
-                VStack(alignment: .leading, spacing: 6) {
-                    if queuedQuote > 0 || queuedToken > 0 {
-                        Paragraph(LocalizedStringResource("Queued rewards are claimable from the next ledger.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: rewards just paid in are shared out a few seconds later, from the network's next ledger"))
-                    }
-                    Paragraph(LocalizedStringResource("Holders also earn part of the pool fees after graduation, in this coin and in \(quoteCode).", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards, and the Share fees with holders setting: after graduation holders also get part of the pool's fees, in the coin and in its quote asset. The value is the quote asset (XLM)"))
-                    Paragraph(LocalizedStringResource("DEX pools Alliodesk verifies earn no rewards; other contracts, like vaults, earn rewards only they can claim.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: which holders don't earn them (DEX pools Alliodesk verified), and that other contracts holding the coin earn rewards only they can claim. Alliodesk is never translated"))
+            VStack(alignment: .leading, spacing: 6) {
+                if queuedQuote > 0 || queuedToken > 0 {
+                    Paragraph(LocalizedStringResource("Queued rewards are claimable from the next ledger.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: rewards just paid in are shared out a few seconds later, from the network's next ledger"))
                 }
+                Paragraph(LocalizedStringResource("Holders also earn part of the pool fees after graduation, in this coin and in \(quoteCode).", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards, and the Share fees with holders setting: after graduation holders also get part of the pool's fees, in the coin and in its quote asset. The value is the quote asset (XLM)"))
+                Paragraph(LocalizedStringResource("DEX pools Alliodesk verifies earn no rewards; other contracts, like vaults, earn rewards only they can claim.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: which holders don't earn them (DEX pools Alliodesk verified), and that other contracts holding the coin earn rewards only they can claim. Alliodesk is never translated"))
             }
-            .brandSectionNote()
         }
     }
 
@@ -876,12 +858,12 @@ struct StellarLaunchDetailView: View {
                 let claimable = claimableFees
                 if claimable > 0 {
                     LabeledContent("Your claimable fees") {
-                        Text(verbatim: StellarFormat.amount(claimable, code: quoteCode)).font(.brandBodyBold).monospacedDigit().foregroundStyle(Color.brand)
+                        Text(verbatim: StellarFormat.amount(claimable, code: quoteCode)).monospacedDigit().fontWeight(.semibold).foregroundStyle(Color.brand)
                     }
                     Button("Claim Creator Fees", systemImage: "banknote") { Haptics.tap(); review = .claimCreator }.disabled(!canAct)
                 } else if state?.rewards.sharing != true {
                     // With sharing on the creator's part goes to holders, so nothing ever waits here.
-                    Paragraph("Nothing to claim yet — fees accrue as people trade your coin.").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
+                    Paragraph("Nothing to claim yet — fees accrue as people trade your coin.").font(.caption).foregroundStyle(.secondary)
                 }
                 if state?.you?.isRecipient == true, phase != .refund {
                     Button {
@@ -907,24 +889,21 @@ struct StellarLaunchDetailView: View {
                 .disabled(!canAct)
             }
         } header: {
-            Text("Creator Fees").brandSectionNote()
+            Text("Creator Fees")
         } footer: {
-            Group {
-                VStack(alignment: .leading, spacing: 6) {
-                    switch sharesFees {
-                    case true?:
-                        Paragraph(LocalizedStringResource("With fee sharing on, the creator tax and the creator's share of the curve fee go to holders as rewards.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees, when it shares its fees with holders"))
-                    case false?:
-                        Paragraph(LocalizedStringResource("The creator earns the creator tax and part of the \(coin?.feeBps.map { NumberStyle.basisPoints($0) } ?? "—") curve fee, held until claimed.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees: the creator earns the creator tax and part of the curve fee on every curve trade, held in the launchpad until claimed. The value is the curve fee as a percent (1%)"))
-                    case nil:
-                        EmptyView()
-                    }
-                    if state?.pendingTakeover != nil || (owedFees ?? 0) > 0 {
-                        Paragraph(StellarLaunchWords.feesStay)
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                switch sharesFees {
+                case true?:
+                    Paragraph(LocalizedStringResource("With fee sharing on, the creator tax and the creator's share of the curve fee go to holders as rewards.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees, when it shares its fees with holders"))
+                case false?:
+                    Paragraph(LocalizedStringResource("The creator earns the creator tax and part of the \(coin?.feeBps.map { NumberStyle.basisPoints($0) } ?? "—") curve fee, held until claimed.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees: the creator earns the creator tax and part of the curve fee on every curve trade, held in the launchpad until claimed. The value is the curve fee as a percent (1%)"))
+                case nil:
+                    EmptyView()
+                }
+                if state?.pendingTakeover != nil || (owedFees ?? 0) > 0 {
+                    Paragraph(StellarLaunchWords.feesStay)
                 }
             }
-            .brandSectionNote()
         }
     }
 
@@ -960,7 +939,6 @@ struct StellarLaunchDetailView: View {
                     review = .recipient(.cancel)
                 } label: {
                     Label { Text("Veto", tableName: "StellarLaunch", comment: "[tight] Button on a Stellar coin's page, for its fee recipient: refuse a proposed change of the account that receives its creator fees") } icon: { Image(systemName: "hand.raised") }
-                        .brandDestructive()
                 }
                 .disabled(!canAct)
             }
@@ -978,16 +956,16 @@ struct StellarLaunchDetailView: View {
     // MARK: Trades and about
 
     private var tradesSection: some View {
-        Section {
+        Section("Recent Trades") {
             ForEach(Array(trades.prefix(25).enumerated()), id: \.offset) { _, trade in
                 StellarLaunchTradeRow(trade: trade, symbol: symbol, quoteCode: quoteCode)
             }
-        } header: { Text("Recent Trades").brandSectionNote() }
+        }
     }
 
     private var aboutSection: some View {
-        Section {
-            if let description = coin?.description, !description.isEmpty { Paragraph(verbatim: description).font(.brand(.subheadline)) }
+        Section("About") {
+            if let description = coin?.description, !description.isEmpty { Paragraph(verbatim: description).font(.subheadline) }
             if let address = StellarAccountID(token) { StellarAddressRow(title: "Token", address: address) }
             // The creator's public @handle and photo when it has a profile, else its address; Report and Block on someone else's.
             if let creator = coin.flatMap({ StellarAccountID($0.creator) }) { StellarProfileRow(title: "Creator", address: creator) }
@@ -1012,7 +990,7 @@ struct StellarLaunchDetailView: View {
                 LabeledContent("FDV") {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(verbatim: "\(NumberStyle.number(fdvQuote, compact: true)) \(quoteCode)").monospacedDigit()
-                        if let quoteUSD { Text(PriceFormat.usdValue(fdvQuote * quoteUSD)).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit() }
+                        if let quoteUSD { Text(PriceFormat.usdValue(fdvQuote * quoteUSD)).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
                     }
                 }
             }
@@ -1028,7 +1006,7 @@ struct StellarLaunchDetailView: View {
                     }
                 }
             }
-        } header: { Text("About").brandSectionNote() }
+        }
     }
 
     private var socialLinks: [(String, URL)] {
@@ -1302,7 +1280,7 @@ private struct StellarLaunchTradeRow: View {
     var body: some View {
         Group {
             if let hash = trade.txHash, let page = StellarExplorer.transaction(hash, network: LiteGate.pinned.network) {
-                Link(destination: page) { rowContent }.foregroundStyle(Color.brandInk)
+                Link(destination: page) { rowContent }.foregroundStyle(.primary)
             } else {
                 rowContent
             }
@@ -1320,20 +1298,20 @@ private struct StellarLaunchTradeRow: View {
                 .foregroundStyle(isBuy ? Color.positive : Color.negative)
             VStack(alignment: .leading, spacing: 1) {
                 Text(isBuy ? "Buy \(StellarFormat.units(trade.tokenAmount, compact: true)) \(symbol)" : "Sell \(StellarFormat.units(trade.tokenAmount, compact: true)) \(symbol)")
-                    .font(.brand(.subheadline, weight: .medium))
+                    .font(.subheadline.weight(.medium))
                 HStack(spacing: 4) {
                     // The trader's public @handle and photo when it has a profile, else its short address.
                     StellarProfileName(address: trade.trader, avatarSize: 12)
                     if trade.venue == "soroswap" { Text(verbatim: "· Soroswap") } // not localized: a venue's name
                 }
-                .font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                .font(.caption2).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(verbatim: "\(StellarFormat.units(trade.quoteAmount, compact: true)) \(quoteCode)")
-                    .font(.brand(.subheadline, weight: .medium)).monospacedDigit()
+                    .font(.subheadline.weight(.medium)).monospacedDigit()
                 if let time = StellarFormat.date(trade.ts) {
-                    Text("\(RelativeTime.short(Int(time.timeIntervalSince1970))) ago").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                    Text("\(RelativeTime.short(Int(time.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(.tertiary)
                 }
             }
         }
@@ -1443,13 +1421,9 @@ struct StellarPriceChart: View {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ContentUnavailableView {
-                Label {
-                    Text("No Price History").brandUnavailableTitle()
-                } icon: {
-                    Image(systemName: "chart.line.downtrend.xyaxis").foregroundStyle(Color.brandInkSecondary)
-                }
+                Label("No Price History", systemImage: "chart.line.downtrend.xyaxis")
             } description: {
-                Paragraph("This token has no pool with enough liquidity to chart.").brandUnavailableNote()
+                Paragraph("This token has no pool with enough liquidity to chart.")
             }
         }
     }
@@ -1470,7 +1444,7 @@ private struct StellarRecipientChangeSheet: View {
 
     var body: some View {
         NavigationStack {
-            BrandForm {
+            Form {
                 Section {
                     TextField(text: $addressText, prompt: Text(verbatim: "G… / C…")) {
                         Text(StellarLaunchWords.newRecipient)
@@ -1482,9 +1456,9 @@ private struct StellarRecipientChangeSheet: View {
                         InlineError(message: LocalizedStringResource("That isn't a Stellar address.", table: "StellarLaunch", comment: "Under an address field on Stellar: what was typed isn't a valid G… or C… address. Stellar is a network's name, never translated"))
                     }
                 } header: {
-                    Text(StellarLaunchWords.newRecipient).brandSectionNote()
+                    Text(StellarLaunchWords.newRecipient)
                 } footer: {
-                    Paragraph(StellarLaunchWords.feesStay).brandSectionNote()
+                    Paragraph(StellarLaunchWords.feesStay)
                 }
             }
             .navigationTitle(tr(StellarLaunchWords.changeRecipient))
@@ -1553,13 +1527,13 @@ private struct StellarRecipientReview: View {
             }
             if change != .cancel {
                 Paragraph(StellarLaunchWords.feesStay)
-                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if let backlog {
                 DetailRow(Text("Pool fees not collected yet", tableName: "StellarLaunch", comment: "In the review of a Stellar coin's fee recipient change: the pool fees the hourly collections haven't taken yet, which go to the new recipient"),
                           Text(verbatim: "\(StellarFormat.amount(Int64(backlog.residualQuote) ?? 0, code: quoteCode)) · \(StellarFormat.units(backlog.residualToken, compact: true)) \(symbol)"))
                 Paragraph(LocalizedStringResource("Wait about \(Self.hours(until: backlog.drainedBy)) hours for the hourly collections to take it, or change now.", table: "StellarLaunch", comment: "In the review of a Stellar coin's fee recipient change: the uncollected pool fees go to the new recipient unless you wait for the hourly collections. The value is a number of hours; Cancel waits"))
-                    .font(.brand(.footnote)).foregroundStyle(Color.attention)
+                    .font(.footnote).foregroundStyle(Color.attention)
             }
         }
     }

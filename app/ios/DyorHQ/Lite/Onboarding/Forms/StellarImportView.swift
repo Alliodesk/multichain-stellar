@@ -83,11 +83,11 @@ struct StellarImportView: View {
     @ViewBuilder
     private var content: some View {
         Text("Import a wallet", tableName: "StellarOnboarding", comment: "Import a wallet: the screen's title. It brings a Stellar wallet the user already has, from its recovery phrase or secret key. Stellar is a network's name, never translated")
-            .font(.brand(.largeTitle, weight: .bold))
+            .font(.largeTitle.weight(.bold))
             .foregroundStyle(OnboardingColor.textPrimary)
             .accessibilityAddTraits(.isHeader)
         Paragraph(OnboardingCopy.bringWallet)
-            .font(.brand(.body))
+            .font(.body)
             .foregroundStyle(OnboardingColor.textSecondary)
             .padding(.top, Space.tight)
         typePicker
@@ -114,7 +114,7 @@ struct StellarImportView: View {
             Image(systemName: "lock.fill")
         }
         .modifier(ParagraphLabel())
-        .font(.brand(.footnote))
+        .font(.footnote)
         .foregroundStyle(OnboardingColor.textSecondary)
         .padding(.top, Space.group)
         if saveFailed {
@@ -125,7 +125,7 @@ struct StellarImportView: View {
         if !showsNextLine {
             // At AX3 and larger the dock drops its 'Next:' line: it is read here, and as Import's hint.
             Paragraph(Self.next)
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.group)
         }
@@ -166,7 +166,7 @@ struct StellarImportView: View {
         } label: {
             HStack(spacing: Space.close) {
                 title
-                    .font(.brand(.body))
+                    .font(.body)
                     .foregroundStyle(OnboardingColor.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "checkmark")
@@ -257,11 +257,11 @@ struct StellarImportView: View {
                 StellarFieldError(message)
             } else if model.importCleared {
                 Paragraph(LocalizedStringResource("The field was cleared when Alliodesk went to the background.", table: "StellarOnboarding", comment: "Import a wallet: under the field when the user comes back to the app. What was typed (a recovery phrase or a secret key) was erased while the app was in the background. Alliodesk is never translated"))
-                    .font(.brand(.footnote))
+                    .font(.footnote)
                     .foregroundStyle(OnboardingColor.textSecondary)
             } else if case .counting(let count) = shownCheck {
                 Self.wordCount(count)
-                    .font(.brand(.footnote))
+                    .font(.footnote)
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(count)))
             }
@@ -281,14 +281,14 @@ struct StellarImportView: View {
                     .font(.title3)
                     .foregroundStyle(OnboardingColor.positive)
                 Text(verbatim: liteTr(Self.walletFound))
-                    .font(.brand(.subheadline, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(OnboardingColor.textPrimary)
             }
             Text(verbatim: address.stellarShort)
                 .font(.body.monospaced())
                 .foregroundStyle(OnboardingColor.textPrimary)
             Paragraph(LocalizedStringResource("Check this is the address you expect.", table: "StellarOnboarding", comment: "Import a wallet: on the Wallet found card, under the address the recovery phrase or secret key opens, before anything is kept"))
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .foregroundStyle(OnboardingColor.textSecondary)
             if showFull {
                 Text(verbatim: StellarFormLayout.grouped(address))
@@ -684,7 +684,7 @@ struct StellarFieldError: View {
                 .foregroundStyle(OnboardingColor.attention)
         }
         .modifier(ParagraphLabel())
-        .font(.brand(.footnote))
+        .font(.footnote)
         .foregroundStyle(OnboardingColor.attention)
     }
 }

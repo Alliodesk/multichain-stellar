@@ -19,7 +19,7 @@ struct StellarAccountView: View {
     @State private var onScreen = false
 
     var body: some View {
-        BrandList {
+        List {
             if let session {
                 accountSection(session)
                 minimumBalanceSection(session)
@@ -91,14 +91,11 @@ struct StellarAccountView: View {
                 }
             }
         } footer: {
-            Group {
-                if let reserve {
-                    let perAccount = StellarFormat.units(reserve.account)
-                    let perAsset = StellarFormat.units(reserve.perAsset)
-                    Paragraph(LocalizedStringResource("Stellar holds \(perAccount) XLM per account and \(perAsset) XLM per enabled asset; removing an asset returns its part.", table: "StellarProfile", comment: "The Stellar account page in Profile, under the minimum balance: what the network keeps. %1$@ is the account's own share (1), %2$@ each enabled asset's (0.5), returned when that asset is removed. Stellar and XLM are never translated"))
-                }
+            if let reserve {
+                let perAccount = StellarFormat.units(reserve.account)
+                let perAsset = StellarFormat.units(reserve.perAsset)
+                Paragraph(LocalizedStringResource("Stellar holds \(perAccount) XLM per account and \(perAsset) XLM per enabled asset; removing an asset returns its part.", table: "StellarProfile", comment: "The Stellar account page in Profile, under the minimum balance: what the network keeps. %1$@ is the account's own share (1), %2$@ each enabled asset's (0.5), returned when that asset is removed. Stellar and XLM are never translated"))
             }
-            .brandSectionNote()
         }
     }
 
@@ -118,11 +115,10 @@ struct StellarAccountView: View {
                     Spacer()
                     if signingOut { ProgressView().controlSize(.small) }
                 }
-                .brandDestructive()
             }
             .disabled(signingOut)
         } footer: {
-            Paragraph(LocalizedStringResource("Your key and funds stay with your account.", table: "StellarProfile", comment: "The Stellar account page in Profile, under Sign out of Stellar: signing out keeps the key and the funds with the account")).brandSectionNote()
+            Paragraph(LocalizedStringResource("Your key and funds stay with your account.", table: "StellarProfile", comment: "The Stellar account page in Profile, under Sign out of Stellar: signing out keeps the key and the funds with the account"))
         }
     }
 

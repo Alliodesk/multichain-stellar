@@ -40,7 +40,7 @@ struct StellarDisperseSplitSheet: View {
 
     var body: some View {
         NavigationStack {
-            BrandForm {
+            Form {
                 Section {
                     StellarAmountField(placeholder: LocalizedStringResource("Total", table: "StellarDisperse", comment: "[tight] Split equally, in Disperse on Stellar: the placeholder of the field for the total to divide among the recipients"),
                                        text: $total, code: asset.code) {
@@ -49,29 +49,26 @@ struct StellarDisperseSplitSheet: View {
                     }
                     .focused($focused)
                 } header: {
-                    Text("Split a total across \(count) recipients", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: the heading over the total. The value is how many recipients the list holds").brandSectionNote()
+                    Text("Split a total across \(count) recipients", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: the heading over the total. The value is how many recipients the list holds")
                 } footer: {
-                    Group {
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            if overAvailable, let available {
-                                Text("More than your \(StellarFormat.units(available, decimals: asset.decimals)) \(asset.code).").foregroundStyle(Color.attention)
-                            } else if tooSmall {
-                                Text("That's too little to give everyone something.", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: the total is smaller than one smallest unit per recipient")
-                                    .foregroundStyle(Color.attention)
-                            } else if let share {
-                                Text("\(StellarFormat.plain(units: share.each, decimals: asset.decimals)) \(asset.code) each", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: what each recipient gets. The first value is an amount, the second the token's code (USDC)")
-                                    .font(.brand(.subheadline, weight: .semibold))
-                                    .foregroundStyle(Color.brandInk)
-                                    .monospacedDigit()
-                                if share.extra > 0 {
-                                    Text("The first \(share.extra) get the smallest unit more, so it adds up exactly.", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: the total doesn't divide evenly, so this many recipients at the top of the list get one more of the token's smallest unit")
-                                }
-                            } else if let available {
-                                Text("Available: \(StellarFormat.units(available, decimals: asset.decimals)) \(asset.code)")
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        if overAvailable, let available {
+                            Text("More than your \(StellarFormat.units(available, decimals: asset.decimals)) \(asset.code).").foregroundStyle(Color.attention)
+                        } else if tooSmall {
+                            Text("That's too little to give everyone something.", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: the total is smaller than one smallest unit per recipient")
+                                .foregroundStyle(Color.attention)
+                        } else if let share {
+                            Text("\(StellarFormat.plain(units: share.each, decimals: asset.decimals)) \(asset.code) each", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: what each recipient gets. The first value is an amount, the second the token's code (USDC)")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .monospacedDigit()
+                            if share.extra > 0 {
+                                Text("The first \(share.extra) get the smallest unit more, so it adds up exactly.", tableName: "StellarDisperse", comment: "Split equally, in Disperse on Stellar: the total doesn't divide evenly, so this many recipients at the top of the list get one more of the token's smallest unit")
                             }
+                        } else if let available {
+                            Text("Available: \(StellarFormat.units(available, decimals: asset.decimals)) \(asset.code)")
                         }
                     }
-                    .brandSectionNote()
                 }
             }
             .navigationTitle(tr(LocalizedStringResource("Split equally", table: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar, a button: divides one total equally among the recipients")))
@@ -92,7 +89,6 @@ struct StellarDisperseSplitSheet: View {
             .onAppear { focused = true }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color.brandCanvas)
         .presentationDragIndicator(.visible)
     }
 }
@@ -127,7 +123,7 @@ struct StellarDisperseResultView: View {
             .padding(.top, Space.wide)
             .padding(.bottom, Space.wide)
         }
-        .background(Color.brandCanvas)
+        .background(Color(.systemGroupedBackground))
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Space.close) {
                 if !paid.isEmpty {
@@ -138,7 +134,7 @@ struct StellarDisperseResultView: View {
                         } icon: {
                             Image(systemName: "square.and.arrow.up")
                         }
-                        .font(.brandBodyBold)
+                        .fontWeight(.semibold)
                         .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
@@ -151,7 +147,7 @@ struct StellarDisperseResultView: View {
             .padding(.horizontal, Space.gutter)
             .padding(.vertical, Space.close)
             .frame(maxWidth: .infinity)
-            .background(Color.brandCanvas)
+            .background(.bar)
         }
     }
 
@@ -164,15 +160,15 @@ struct StellarDisperseResultView: View {
                 .accessibilityHidden(true)
             if result.isComplete {
                 Text("Sent to everyone", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar: every recipient on the list was paid")
-                    .font(.brand(.title2, weight: .bold))
+                    .font(.title2.weight(.bold))
             } else {
                 Text("It stopped partway", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar: one of its transactions failed, so only some recipients were paid")
-                    .font(.brand(.title2, weight: .bold))
+                    .font(.title2.weight(.bold))
             }
             if !paid.isEmpty {
                 Text("\(amount(.paid)) to \(StellarDisperseText.recipients(paid.count))", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar: what was paid and to whom. The first value is an amount with its code (120 XLM), the second a count of recipients already in the app's language (12 recipients)")
-                    .font(.brand(.subheadline))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
         }
@@ -185,7 +181,7 @@ struct StellarDisperseResultView: View {
         if !result.isComplete {
             VStack(spacing: Space.close) {
                 DetailRow(Text("Paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients a confirmed transaction paid"),
-                          Text(verbatim: line(paid.count, .paid)), tint: paid.isEmpty ? Color.brandInkSecondary : .positive)
+                          Text(verbatim: line(paid.count, .paid)), tint: paid.isEmpty ? .secondary : .positive)
                 if !sent.isEmpty {
                     DetailRow(Text("Sent, not confirmed", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was sent but not seen confirmed"),
                               Text(verbatim: line(sent.count, .sent)), tint: .attention)
@@ -195,7 +191,7 @@ struct StellarDisperseResultView: View {
                               Text(verbatim: line(unknown.count, .unknown)), tint: .attention)
                 }
                 DetailRow(Text("Not paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients whose transaction was never sent"),
-                          Text(verbatim: line(notSent.count, .notSent)), tint: notSent.isEmpty ? Color.brandInkSecondary : .attention)
+                          Text(verbatim: line(notSent.count, .notSent)), tint: notSent.isEmpty ? .secondary : .attention)
             }
             .padding(Space.base)
             .cardBackground()
@@ -216,21 +212,21 @@ struct StellarDisperseResultView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         if result.batches.count > 1 {
                             Text("Transaction \(batch.id) of \(result.batches.count)", tableName: "StellarDisperse", comment: "Disperse on Stellar: the heading of the recipients one transaction of a long dispersal pays. The values are its number and how many there are")
-                                .font(.brand(.subheadline, weight: .semibold))
+                                .font(.subheadline.weight(.semibold))
                         } else {
-                            state(batch.state).font(.brand(.subheadline, weight: .semibold))
+                            state(batch.state).font(.subheadline.weight(.semibold))
                         }
                         Text(verbatim: "\(StellarDisperseText.recipients(batch.recipients.count)) · \(StellarFormat.amount(batch.total, code: result.code, decimals: result.decimals))")
-                            .font(.brand(.footnote))
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                             .monospacedDigit()
                         if result.batches.count > 1 {
-                            state(batch.state).font(.brand(.footnote)).foregroundStyle(tint(batch.state))
+                            state(batch.state).font(.footnote).foregroundStyle(tint(batch.state))
                         }
                     }
                     Spacer(minLength: Space.tight)
                     if let hash = batch.hash, let page = StellarExplorer.transaction(hash, network: LiteGate.pinned.network) {
-                        Link("View", destination: page).font(.brand(.subheadline, weight: .semibold)).frame(minHeight: 44)
+                        Link("View", destination: page).font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                     }
                 }
                 .padding(.horizontal, Space.base)
@@ -255,7 +251,7 @@ struct StellarDisperseResultView: View {
         switch state {
         case .paid: .positive
         case .sent, .unknown: .attention
-        case .notSent: .brandInkSecondary
+        case .notSent: .secondary
         }
     }
 
@@ -281,8 +277,8 @@ struct StellarDisperseResultView: View {
                 Text("Your list now holds only the recipients who weren't paid.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to")
             }
         }
-        .font(.brand(.footnote))
-        .foregroundStyle(Color.brandInkSecondary)
+        .font(.footnote)
+        .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Space.hair)

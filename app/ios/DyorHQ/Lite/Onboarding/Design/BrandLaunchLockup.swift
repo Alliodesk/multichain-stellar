@@ -46,9 +46,9 @@ struct BrandLaunchLockup: View {
                 }
                 .opacity(name)
             ForEach(BrandRail.Part.routes, id: \.self) { part in
-                BrandRail(part: part).trim(from: 0, to: routes).stroke(Color.brand, style: stroke)
+                BrandRail(part: part).trim(from: 0, to: routes).stroke(BrandRail.markColor, style: stroke)
             }
-            BrandRail(part: .exit).trim(from: 0, to: exit).stroke(Color.brand, style: stroke)
+            BrandRail(part: .exit).trim(from: 0, to: exit).stroke(BrandRail.markColor, style: stroke)
         }
         .frame(width: fitted.width, height: fitted.height)
         .frame(width: frame.width, height: frame.height)
@@ -69,7 +69,7 @@ struct BrandLaunchLockup: View {
 
 /// One part of the "One Rail" symbol as the lockup draws it, in the lockup's own coordinates (its SVG's viewBox,
 /// 285.59 × 51.12): four routes that converge, and the one line that leaves. Scaled to the rect it is drawn in, which is
-/// the lockup's fitted frame. Never recoloured per rail: every part takes the same brand colour.
+/// the lockup's fitted frame. Never recoloured per rail: every part takes the mark's own colour.
 struct BrandRail: Shape {
     enum Part: Hashable {
         case top, upper, lower, bottom, exit
@@ -80,6 +80,12 @@ struct BrandRail: Shape {
     static let lineWidth: CGFloat = 6.09375
     /// Where the name begins: everything left of it is the mark.
     static let nameStart: CGFloat = 66
+    /// The mark's stroke colour as the lockup artwork draws it (wordmark.svg, and wordmark-dark.svg in dark), so the
+    /// drawn rails match the still lockup they hand off to. Not the app's tint: the logo keeps its own colours.
+    static let markColor = Color(
+        light: Color(.sRGB, red: 0x21 / 255, green: 0x4D / 255, blue: 0xD8 / 255),
+        dark: Color(.sRGB, red: 0xBF / 255, green: 0xDF / 255, blue: 0xFF / 255)
+    )
 
     let part: Part
 

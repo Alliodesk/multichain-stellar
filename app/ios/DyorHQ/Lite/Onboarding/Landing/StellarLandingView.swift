@@ -6,7 +6,6 @@
 // Import, Watch and Email are pushed on, and More options' sheet. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import PrivySDK
 import SwiftUI
 
@@ -241,7 +240,7 @@ struct StellarLandingView: View {
     /// "Stellar", never translated.
     private var networkName: some View {
         Text(verbatim: StellarChain.name)
-            .font(.brand(.footnote, weight: .semibold))
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(OnboardingColor.textPrimary)
             .fixedSize()
     }
@@ -267,7 +266,7 @@ struct StellarLandingView: View {
                                         delay: LandingEntrance.headline + Double(index) * OnboardingTiming.stagger)
             }
         }
-        .font(.brand(.largeTitle, weight: .bold))
+        .font(.largeTitle.bold())
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.spokenTagline))
@@ -284,7 +283,7 @@ struct StellarLandingView: View {
 
     private var descriptor: some View {
         Paragraph(LocalizedStringResource("Swap, earn, launch coins and pay many addresses at once.", table: "StellarOnboarding", comment: "Onboarding's first screen, under Alliodesk's tagline: what the app does, in the order of the picture above it (swap tokens, earn interest, launch coins, send to many addresses in one go). Up to 3 lines"))
-            .font(.brand(.subheadline))
+            .font(.subheadline)
             .foregroundStyle(OnboardingColor.textSecondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
@@ -313,7 +312,7 @@ struct StellarLandingView: View {
                 .transition(.onboardingRise(LandingEntrance.cardRise, reduceMotion: reduceMotion))
         } else if slow, let busy {
             Paragraph(Self.waiting(for: busy))
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -334,7 +333,7 @@ struct StellarLandingView: View {
                 .foregroundStyle(OnboardingColor.attention)
                 .accessibilityHidden(true)
             issue.paragraph
-                .font(.brand(.subheadline))
+                .font(.subheadline)
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityFocused($focus, equals: .error)
@@ -1062,12 +1061,12 @@ private struct NetworkPopover: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.tight) {
                 Text(verbatim: StellarChain.chainLabel)
-                    .font(.brand(.headline))
+                    .font(.headline)
                     .foregroundStyle(OnboardingColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($titleFocused)
                 Paragraph(LocalizedStringResource("This version of Alliodesk runs on Stellar's test network.", table: "StellarOnboarding", comment: "Onboarding's first screen, the note the network line opens: this version of the app runs on Stellar's test network. Alliodesk and Stellar are never translated"))
-                    .font(.brand(.subheadline))
+                    .font(.subheadline)
                     .foregroundStyle(OnboardingColor.textSecondary)
             }
             .frame(width: LandingMetrics.popoverWidth - 2 * Space.base, alignment: .leading)

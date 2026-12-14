@@ -2,7 +2,6 @@
 // with one honest reason and one way out. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// An account this build can't use yet, and why, with the way out: signing out, then signing in or importing again,
@@ -27,7 +26,7 @@ struct StellarBlockedView: View {
                 heading
                     .padding(.top, Space.group)
                 Paragraph(reason)
-                    .font(.brand(.body))
+                    .font(.body)
                     .foregroundStyle(OnboardingColor.textSecondary)
                     .padding(.top, Space.tight)
             }
@@ -50,7 +49,7 @@ struct StellarBlockedView: View {
 
     private var heading: some View {
         Text("Sign in again", tableName: "StellarOnboarding", comment: "Onboarding, an account this iPhone can't use yet: the screen's title")
-            .font(.brand(.largeTitle, weight: .bold))
+            .font(.largeTitle.bold())
             .foregroundStyle(OnboardingColor.textPrimary)
             .accessibilityAddTraits(.isHeader)
             .accessibilityFocused($titleFocused)

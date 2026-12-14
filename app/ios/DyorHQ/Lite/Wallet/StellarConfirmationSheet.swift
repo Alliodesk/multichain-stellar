@@ -18,8 +18,9 @@ import SwiftUI
 /// typed or confirmed, which every step is held to, with its memo; or, for a change the contract already holds
 /// (applying a pending fee recipient change, `PlanBindings.Destination.unchecked`), the address the step's intent
 /// names, which the transaction doesn't carry and so nothing holds the step to.
-/// The caller's `details` add what the plan can't say (a route, a rate); Swap's review is drawn in the Alliodesk brand
-/// instead (`swap`: the Midnight review, then in progress and complete screens), from the same plan and state. Then each asset the plan enables and its reserve, any archived data it restores, its network
+/// The caller's `details` add what the plan can't say (a route, a rate); Swap's review is laid out as the swap's instead
+/// (`swap`: its review, then in progress and complete screens), from the same plan and state. Then each asset the plan
+/// enables and its reserve, any archived data it restores, its network
 /// fees, and whether the account's XLM covers it all. The fees follow this build's pins (`StellarReviewFees`): with fee
 /// ceilings (mainnet) the most they can come to, each checked again before it is signed; without them (testnet) about
 /// what they will cost, with no most to state; either way "Paid by Alliodesk" where the phone checked that Alliodesk pays.
@@ -47,7 +48,7 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// The caller's own guard on the built plan (terms that changed since the form was filled): its
     /// message, and Confirm stays off; nil when the plan may go.
     var check: ((PreparedAction) -> LocalizedStringResource?)? = nil
-    /// Swap's review (§8.6.1), drawn in the Alliodesk brand: "You are swapping" with the plan's bound spend and the quote's
+    /// Swap's review (§8.6.1), laid out as the swap's: "You are swapping" with the plan's bound spend and the quote's
     /// amount, then Wallet, Rate, the plan's bound minimum as "Minimum received", Price impact and the network fee, and
     /// the rest under Transaction details; after Confirm, the in-progress and complete screens. Nil for every other
     /// review: `details`, then the plan's rows, in a list.
@@ -154,21 +155,15 @@ struct StellarConfirmationSheet<Details: View>: View {
     /// Every review but Swap's: the list.
     private var listBody: some View {
         NavigationStack {
-            BrandList {
+            List {
                 Section {
                     details
                     if let action { StellarBoundRows(action: action, store: store, named: named) }
                 } header: {
-                    Group {
-                        // Every review names its network, Mainnet or Testnet: the app runs on both.
-                        StellarNetworkLine()
-                    }
-                    .brandSectionNote()
+                    // Every review names its network, Mainnet or Testnet: the app runs on both.
+                    StellarNetworkLine()
                 } footer: {
-                    Group {
-                        if action != nil, !run.isDone { checksNote }
-                    }
-                    .brandSectionNote()
+                    if action != nil, !run.isDone { checksNote }
                 }
                 if let action, !run.isDone {
                     enableSection(action)
@@ -186,14 +181,14 @@ struct StellarConfirmationSheet<Details: View>: View {
                 }
                 if preparing {
                     Section {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing transaction").foregroundStyle(Color.brandInkSecondary) }
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Preparing transaction").foregroundStyle(.secondary) }
                     }
                 }
                 if let buildError {
                     Section { InlineError(message: buildError) }.listRowBackground(Color.clear)
                 }
                 if !run.progress.isEmpty {
-                    Section { StellarTransactionProgress(steps: run.progress.steps, onView: onView) } header: { Text("Progress").brandSectionNote() }
+                    Section("Progress") { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }
                 }
                 if case .failed(let message) = run.phase {
                     Section { InlineError(message: message) }.listRowBackground(Color.clear)
@@ -216,14 +211,14 @@ struct StellarConfirmationSheet<Details: View>: View {
                         // Something already reached the network: no Confirm again from this sheet (it would start the plan
                         // over). Check the sent step with View, then start again from the form.
                         Text(TransactionRun.alreadySent)
-                            .font(.brand(.footnote))
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         PrimaryButton(title: "Close", systemImage: "xmark") { finish() }
                     } else if stellar?.canSign == false {
                         Paragraph(SessionError.readOnly.localizedDescription)
-                            .font(.brand(.footnote))
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     } else if let holdToConfirm {
                         HoldToConfirmButton(title: tr(confirmTitle), question: holdToConfirm, isBusy: run.isRunning, isDisabled: confirmOff) { startConfirm() }
@@ -233,7 +228,7 @@ struct StellarConfirmationSheet<Details: View>: View {
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
-                .background(Color.brandCanvas)
+                .background(.bar)
             }
         }
     }
@@ -287,12 +282,9 @@ struct StellarConfirmationSheet<Details: View>: View {
                             ?? Text(verbatim: row.code))
                 }
             } footer: {
-                Group {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(rows) { row in enableNote(row, reserve: reserve) }
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(rows) { row in enableNote(row, reserve: reserve) }
                 }
-                .brandSectionNote()
             }
         }
     }
@@ -317,7 +309,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         Section {
             DetailRow(feeLabel, Text(verbatim: feeFigure(action)))
         } footer: {
-            VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }.brandSectionNote()
+            VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }
         }
     }
 
@@ -389,8 +381,8 @@ struct StellarConfirmationSheet<Details: View>: View {
                     InlineError(message: LocalizedStringResource("Not enough XLM for Stellar's minimum balance.", table: "StellarReview", comment: "The Stellar review: the account's XLM pays the fee, but not the minimum balance Stellar keeps for what this transaction adds. Stellar and XLM are never translated"))
                 }
                 Paragraph(LocalizedStringResource("You need about \(StellarFormat.units(shortage.need)) XLM and can spend \(StellarFormat.units(shortage.spendable)) XLM. Your account keeps \(StellarFormat.units(shortage.minBalance)) XLM to stay open.", table: "StellarReview", comment: "The Stellar review, when the account's XLM is short. The values are amounts of XLM: what the transaction needs, what the account can spend, and the minimum balance Stellar keeps in it"))
-                    .font(.brand(.footnote))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Button {
                     Haptics.tap()
                     actions.addFunds()
@@ -408,7 +400,7 @@ struct StellarConfirmationSheet<Details: View>: View {
         switch accountCheck {
         case .reading:
             Section {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading your balances…").foregroundStyle(Color.brandInkSecondary) }
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Reading your balances…").foregroundStyle(.secondary) }
             }
         case .failed:
             Section {
@@ -573,11 +565,6 @@ extension StellarConfirmationSheet {
     /// Lock applies (`approvalAuthenticates`).
     private var confirmPrompts: Bool { isPasskey || store?.approvalAuthenticates == true }
 
-    /// The network's name, as the guide's small label: "STELLAR TESTNET".
-    private var networkLabel: String {
-        "\(StellarChain.name) \(liteTr(StellarChain.isTestnet ? TestnetBadge.resource : StellarNetworkPill.mainnetResource))" // not localized: two names
-    }
-
     @ViewBuilder private func swapBody(_ swap: StellarSwapPresentation) -> some View {
         switch swapStage {
         case .review:
@@ -585,7 +572,7 @@ extension StellarConfirmationSheet {
         case .progress:
             StellarSwapRunScreen(kind: .progress, sell: swap.sell, buy: swap.buy,
                                  sentence: StellarSwapReviewWords.inProgress(soldText(swap), to: swap.buy.code), onClose: { finish() }) {
-                if !run.progress.isEmpty { StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand) }
+                if !run.progress.isEmpty { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }
             }
         case .complete:
             let received = StellarSwapReceipt.received(settled)
@@ -598,7 +585,7 @@ extension StellarConfirmationSheet {
             StellarSwapRunScreen(kind: .failed(sent: sent), sell: swap.sell, buy: swap.buy,
                                  sentence: StellarSwapReviewWords.inProgress(soldText(swap), to: swap.buy.code), reason: message,
                                  onClose: { finish() }, onTryAgain: { acknowledgedFailures = run.failures }) {
-                if sent { StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand) }
+                if sent { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }
             }
         }
     }
@@ -637,7 +624,7 @@ extension StellarConfirmationSheet {
         let sold = StellarSwapPresentation.sellLine(lines, sell: swap.sell)
         let intents = action?.plan.steps.compactMap(\.intent) ?? []
         return StellarSwapReviewLayout(
-            swap: swap, networkLabel: networkLabel, wallet: walletName, sold: sold,
+            swap: swap, wallet: walletName, sold: sold,
             otherSpends: lines.filter { $0 != sold },
             minimums: action.map { StellarBoundRows.minimumRows($0.bindings, store: store, named: named, intents: intents, spent: $0.spendNames).map(\.text) },
             feeLabel: feeLabel, fee: action.map { feeFigure($0) },
@@ -685,7 +672,7 @@ extension StellarConfirmationSheet {
         if preparing {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Preparing transaction").font(.brandCallout).foregroundStyle(Color.brandInkSecondary)
+                Text("Preparing transaction").font(.subheadline).foregroundStyle(.secondary)
             }
         }
         if let buildError { SwapAlertLine(buildError) }
@@ -698,10 +685,10 @@ extension StellarConfirmationSheet {
                     SwapAlertLine(LocalizedStringResource("Not enough XLM for Stellar's minimum balance.", table: "StellarReview", comment: "The Stellar review: the account's XLM pays the fee, but not the minimum balance Stellar keeps for what this transaction adds. Stellar and XLM are never translated"))
                 }
                 Paragraph(LocalizedStringResource("You need about \(StellarFormat.units(shortage.need)) XLM and can spend \(StellarFormat.units(shortage.spendable)) XLM. Your account keeps \(StellarFormat.units(shortage.minBalance)) XLM to stay open.", table: "StellarReview", comment: "The Stellar review, when the account's XLM is short. The values are amounts of XLM: what the transaction needs, what the account can spend, and the minimum balance Stellar keeps in it"))
-                    .font(.brandFootnote)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 SwapCapsuleButton(title: Text("Add XLM", tableName: "StellarReview", comment: "Button in the Stellar review when the account's XLM is short: opens Deposit to add XLM. XLM is never translated"),
-                                  kind: .outlined) { actions.addFunds() }
+                                  kind: .neutral) { actions.addFunds() }
             }
         }
         if action != nil, !run.isRunning {
@@ -709,11 +696,11 @@ extension StellarConfirmationSheet {
             case .reading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your balances…").font(.brandCallout).foregroundStyle(Color.brandInkSecondary)
+                    Text("Reading your balances…").font(.subheadline).foregroundStyle(.secondary)
                 }
             case .failed:
                 SwapAlertLine("Couldn’t check your wallet’s balance. Check your connection and try again.")
-                SwapCapsuleButton(title: Text("Try Again"), kind: .outlined, symbol: "arrow.clockwise") { Task { await readAccount() } }
+                SwapCapsuleButton(title: Text("Try Again"), kind: .neutral, symbol: "arrow.clockwise") { Task { await readAccount() } }
             case .read:
                 EmptyView()
             }
@@ -722,8 +709,8 @@ extension StellarConfirmationSheet {
     }
 }
 
-/// The sheet's detents and ground: the list review's medium and large on the grouped background; the swap's review
-/// over Swap on Midnight, growing to full height on the brand's ground once confirmed.
+/// The sheet's detents, on the grouped background in both layouts: the list review's medium and large; the swap's
+/// review over Swap, growing to full height once confirmed.
 private struct SheetLook: ViewModifier {
     let swap: Bool
     let review: Bool
@@ -733,7 +720,7 @@ private struct SheetLook: ViewModifier {
         if swap {
             content
                 .presentationDetents([StellarSwapStage.reviewDetent, .large], selection: $detent)
-                .presentationBackground(review ? Color.brandMidnight : Color.brandCanvas)
+                .presentationBackground(Color(.systemGroupedBackground))
                 .onChange(of: review) { _, review in
                     withAnimation(.snappy) { detent = review ? StellarSwapStage.reviewDetent : .large }
                 }
@@ -742,7 +729,7 @@ private struct SheetLook: ViewModifier {
             // screen's dark primary button through that fade.
             content
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Color.brandCanvas)
+                .presentationBackground(Color(.systemGroupedBackground))
         }
     }
 }
@@ -933,11 +920,11 @@ struct StellarBoundRows: View {
             // The whole address the transaction pays, never a short form: a look-alike address can share its first and
             // last characters, so the user checks every one (§5.2). Monospaced, selectable, read out character by character.
             LabeledContent {
-                StellarAddressText(to, whole: true).foregroundStyle(Color.brandInkSecondary)
+                StellarAddressText(to, whole: true).foregroundStyle(.secondary)
             } label: {
                 Text("To")
             }
-            .font(.brand(.subheadline))
+            .font(.subheadline)
         }
         if let memo = intents.lazy.compactMap(\.memo).first {
             DetailRow(Text("Memo", tableName: "StellarReview", comment: "The Stellar review: the memo this transaction carries, as the recipient (an exchange, a cash provider) asked for it"),
@@ -1064,22 +1051,13 @@ struct StellarBoundRows: View {
 }
 /// A Confirm that is held, not tapped: the brand's full fill while it can be held, a darker fill sweeping across while
 /// it is pressed, and it confirms once held for `duration`. VoiceOver's double tap asks `question` first, then confirms
-/// (`HoldToConfirmFlow`). Disabled, it takes the neutral fill PrimaryButton uses, unless the caller passes its own (the
-/// swap's review: the brand's).
+/// (`HoldToConfirmFlow`). Disabled, it takes the neutral fill PrimaryButton uses.
 struct HoldToConfirmButton: View {
     static let duration: Double = 1.5
     let title: String
     let question: String
     var isBusy = false
     var isDisabled = false
-    /// Its fill and text: the brand's action colour (Sky on the swap's Midnight review).
-    var fill: Color = .brand
-    var ink: Color = .onBrand
-    /// The title's type: the headline in the brand serif, or the brand's button type on the swap's review.
-    var font: Font = .brand(.headline)
-    /// Its fill and text while it can't be held: PrimaryButton's neutral ones, or the brand's on the swap's review.
-    var unavailableFill: Color = .brandUnavailable
-    var unavailableInk: Color = .brandInkSecondary
     let action: () -> Void
     @State private var holding = false
     @State private var flow = HoldToConfirmFlow()
@@ -1087,8 +1065,8 @@ struct HoldToConfirmButton: View {
     var body: some View {
         let unavailable = isDisabled && !isBusy
         ZStack(alignment: .leading) {
-            // Enabled: the brand's full fill, as Confirm's own. Unavailable: the neutral fill PrimaryButton uses, by default.
-            Capsule().fill(unavailable ? unavailableFill : fill)
+            // Enabled: the brand's full fill, as Confirm's own. Unavailable: the neutral fill PrimaryButton uses.
+            Capsule().fill(unavailable ? Color(.systemGray5) : Color.brand)
             // While held, a darker fill sweeps across in `duration`: where it reaches the end, the swap is sent.
             GeometryReader { geo in
                 Capsule().fill(Color.black.opacity(0.28))
@@ -1097,14 +1075,14 @@ struct HoldToConfirmButton: View {
             }
             HStack(spacing: 8) {
                 Spacer()
-                if isBusy { ProgressView().tint(ink) } else {
+                if isBusy { ProgressView().tint(.white) } else {
                     Image(systemName: "hand.tap.fill")
                     Text(verbatim: liteTr(LocalizedStringResource("Hold to \(title)", table: "StellarSwap", comment: "[tight] The Stellar review's button for a swap with a large price impact: it confirms only when held. The value is the button's action (Swap)")))
-                        .font(font)
+                        .font(.headline)
                 }
                 Spacer()
             }
-            .foregroundStyle(unavailable ? unavailableInk : ink)
+            .foregroundStyle(unavailable ? Color(.secondaryLabel) : Color.white)
         }
         .frame(height: 54)
         .clipShape(Capsule())

@@ -16,10 +16,11 @@ struct StellarAssetPage: Hashable, Identifiable {
 }
 
 /// Stellar's Home, laid out as Monad's: the add-funds card while the account needs funds, the balance card (the
-/// network chip, the total and its 24h change, Total Volume, Avail. Balance and In Use, the four-part split), the
-/// actions, the allocation ring, Top Tokens and My Holdings. Every figure is a viewer or public read (`/v1/holdings`,
-/// `/v1/account`, `/v1/markets`), so Home fills with or without a session; Total Volume is DyorHQ's history
-/// (`/v1/portfolio`), which a passkey account whose session is gone signs in for, only when it taps to (decision 6).
+/// network chip while `LiteFeatures.networkSwitch` is on, the total and its 24h change, Total Volume, Avail. Balance and
+/// In Use, the four-part split), the actions, the allocation ring, Top Tokens and My Holdings. Every figure is a viewer
+/// or public read (`/v1/holdings`, `/v1/account`, `/v1/markets`), so Home fills with or without a session; Total Volume
+/// is DyorHQ's history (`/v1/portfolio`), which a passkey account whose session is gone signs in for, only when it taps
+/// to (decision 6).
 ///
 /// Nothing locks: after a relaunch, an expired session or the background, Home shows what it saved for the account,
 /// then the fresh figures, with no prompt. Paused (maintenance, an update needed, access turned off), the balance card
@@ -76,7 +77,7 @@ struct StellarHomeView: View {
                 .animation(.snappy, value: funding.phase)
                 // Nothing here is animated by a saved line (Monad Home's rule): saved figures never animate in.
             }
-            .background(Color.brandCanvas)
+            .background(Color(.systemGroupedBackground))
             .scrollIndicators(.hidden)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -214,13 +215,16 @@ struct StellarHomeView: View {
 
     /// The balance card: the total on the left with its 24h move, and on the right the account's Total Volume across
     /// DyorHQ for the selected period, with the period switch right under it; Avail. Balance and In Use; the four-part
-    /// split; on testnet, what its dollar values are. Paused, why, and Try again.
+    /// split. Paused, why, and Try again.
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // The network chip: Mainnet | Testnet, in the card's first row, paused or not.
-            HStack {
-                StellarNetworkPill()
-                Spacer(minLength: 0)
+            // The network chip: Mainnet | Testnet, in the card's first row, paused or not. Left out while the switch
+            // isn't ready (`LiteFeatures.networkSwitch`), and nothing takes its place.
+            if LiteFeatures.networkSwitch {
+                HStack {
+                    StellarNetworkPill()
+                    Spacer(minLength: 0)
+                }
             }
             if case .paused(let failure) = session?.home {
                 paused(failure)
@@ -254,10 +258,9 @@ struct StellarHomeView: View {
         Divider()
 
         HStack(alignment: .top) {
-            statColumn("Avail. Balance", value: model.availableBalance, tint: Color.brandInk)
+            statColumn("Avail. Balance", value: model.availableBalance, tint: .primary)
             Spacer()
-            // In ink: money in use isn't a gain, and green is for gains only.
-            statColumn("In Use", value: model.inUse, tint: Color.brandInk, alignment: .trailing)
+            statColumn("In Use", value: model.inUse, tint: (model.inUse ?? 0) > 0 ? .positive : .primary, alignment: .trailing)
         }
 
         Divider()
@@ -283,7 +286,7 @@ struct StellarHomeView: View {
         let unread = model.total == nil
         return VStack(alignment: .leading, spacing: 4) {
             Text(PriceFormat.usdValue(model.total ?? 0))
-                .font(BrandFont.fixed(40, weight: .semibold))
+                .font(.system(size: 40, weight: .semibold, design: .serif))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -291,9 +294,9 @@ struct StellarHomeView: View {
                 .unreadFigure(unread)
             HStack(spacing: 8) {
                 Text(PriceFormat.usdValue(model.changeAmount, signed: true))
-                    .font(.brand(.subheadline, weight: .medium)).monospacedDigit()
+                    .font(.subheadline.weight(.medium)).monospacedDigit()
                     // No change is neither a gain nor a loss: "$0.00" carries no sign, so it isn't green either.
-                    .foregroundStyle(unread || model.changeAmount == 0 ? Color.brandInkSecondary : model.changeAmount < 0 ? Color.negative : Color.positive)
+                    .foregroundStyle(unread || model.changeAmount == 0 ? Color.secondary : model.changeAmount < 0 ? Color.negative : Color.positive)
                 ChangeBadge(value: unread ? 0 : model.change24hPercent ?? 0)
             }
             .figureLine()
@@ -338,12 +341,12 @@ struct StellarHomeView: View {
         return VStack(alignment: alignment, spacing: 4) {
             Button { Haptics.tap(); router.presented = .portfolio } label: {
                 VStack(alignment: alignment, spacing: 2) {
-                    Text("Total Volume").font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
+                    Text("Total Volume").font(.subheadline).foregroundStyle(.secondary)
                     if watchedWithoutHistory {
-                        Text(verbatim: "—").font(.brand(.headline)).foregroundStyle(Color.brandInkSecondary)
+                        Text(verbatim: "—").font(.headline).foregroundStyle(.tertiary)
                     } else {
                         Text(PriceFormat.usdValue(volume ?? 0))
-                            .font(.brand(.headline)).monospacedDigit().foregroundStyle(Color.brandInk)
+                            .font(.headline).monospacedDigit().foregroundStyle(.primary)
                             .figureLine()
                             .contentTransition(.numericText(value: volume ?? 0))
                             .unreadFigure(volume == nil)
@@ -362,12 +365,12 @@ struct StellarHomeView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "clock").font(.caption2.weight(.semibold))
-                    Text(router.period.label).font(.brand(.subheadline, weight: .medium))
+                    Text(router.period.label).font(.subheadline.weight(.medium))
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
-                .foregroundStyle(Color.brandInk)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.brandControl, in: Capsule())
+                .background(Color(.tertiarySystemFill), in: Capsule())
             }
             .accessibilityLabel("Volume period")
         }
@@ -392,8 +395,8 @@ struct StellarHomeView: View {
     /// `value` nil: the part it comes from isn't read for the account yet, so a placeholder (`unreadFigure`).
     private func statColumn(_ title: LocalizedStringKey, value: Double?, tint: Color, alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(title).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
-            Text(PriceFormat.usdValue(value ?? 0)).font(.brand(.headline)).monospacedDigit().foregroundStyle(tint)
+            Text(title).font(.footnote).foregroundStyle(.secondary)
+            Text(PriceFormat.usdValue(value ?? 0)).font(.headline).monospacedDigit().foregroundStyle(tint)
                 .figureLine()
                 .unreadFigure(value == nil)
         }
@@ -405,10 +408,10 @@ struct StellarHomeView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 Circle().fill(dot).frame(width: 7, height: 7)
-                Text(verbatim: category.label).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).lineLimit(1).minimumScaleFactor(0.7)
+                Text(verbatim: category.label).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
             }
             Text(PriceFormat.usdValue(value ?? 0))
-                .font(.brand(.subheadline, weight: .medium)).monospacedDigit()
+                .font(.subheadline.weight(.medium)).monospacedDigit()
                 .figureLine()
                 .unreadFigure(value == nil)
         }
@@ -447,7 +450,7 @@ struct StellarHomeView: View {
     /// Drawn once every part is read for the account (`StellarHomeModel.split`), so no share is a part not read yet.
     private func allocationCard(_ split: StellarHomeModel.Split) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Allocation").font(.brand(.headline))
+            Text("Allocation").font(.headline)
             StellarAllocationDonut(
                 segments: [
                     // Named as My Holdings' switch and the balance card's split name them, in every language.
@@ -467,7 +470,7 @@ struct StellarHomeView: View {
     /// Stellar's markets (`/v1/markets`, public): shown with or without a session, as Monad's always are.
     private var topTokensCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Top Tokens").font(.brand(.headline))
+            Text("Top Tokens").font(.headline)
             Picker("Filter", selection: $tokenTab) {
                 ForEach(HomeTokenTab.allCases) { Text($0.label).tag($0) }
             }
@@ -480,9 +483,9 @@ struct StellarHomeView: View {
                 case .failed:
                     retryRow(LocalizedStringResource("Markets couldn't be loaded just now.", table: "StellarHome", comment: "Stellar Home, Top Tokens: Stellar's markets couldn't be read. A Retry button follows. Stellar is never translated"))
                 case .loading:
-                    Text("Loading markets…").font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
+                    Text("Loading markets…").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
                 case .none:
-                    Paragraph(Self.noTopTokens(tokenTab)).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+                    Paragraph(Self.noTopTokens(tokenTab)).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
                 }
             } else {
@@ -529,7 +532,7 @@ struct StellarHomeView: View {
     private var holdingsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("My Holdings").font(.brand(.headline))
+                Text("My Holdings").font(.headline)
                 Spacer()
             }
             Picker("Category", selection: $holdingTab) {
@@ -611,8 +614,8 @@ struct StellarHomeView: View {
 
     private func holdingsEmpty(_ title: LocalizedStringResource, _ detail: LocalizedStringResource) -> some View {
         VStack(spacing: 4) {
-            Text(title).font(.brand(.subheadline, weight: .medium))
-            Paragraph(detail).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+            Text(title).font(.subheadline.weight(.medium))
+            Paragraph(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
@@ -626,7 +629,7 @@ struct StellarHomeView: View {
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(reading).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
+                Text(reading).font(.subheadline).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 20)
@@ -646,7 +649,7 @@ struct StellarHomeView: View {
                 ProgressView().controlSize(.small)
             } else {
                 Button("Retry") { if let session { Task { await model.load(session, resume: true) } } }
-                    .font(.brand(.footnote, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
             }
         }
         .padding(.vertical, 12)

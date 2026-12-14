@@ -376,50 +376,47 @@ struct StellarSearchSheet: View {
         let launches = StellarSearchList.launches(current, query: query, shown: listed, phases: phases)
         let noMatch = main.isEmpty && custom.isEmpty && unverified.isEmpty && launches.isEmpty
         NavigationStack {
-            BrandList {
+            List {
                 if !custom.isEmpty {
-                    Section { ForEach(custom) { row($0) } } header: { Text("By address").brandSectionNote() }
+                    Section("By address") { ForEach(custom) { row($0) } }
                 }
                 Section {
                     ForEach(main) { row($0) }
                 } footer: {
-                    Group {
-                        switch StellarSearchList.footer(noMatch: noMatch, lookingUp: lookingUp || StellarSearchList.isPending(text, searched: searched),
-                                                        failure: currentFailure, address: StellarSearchList.isAddress(text)) {
-                        case .none:
-                            EmptyView()
-                        case .lookingUp:
-                            Text("Looking up this token…")
-                        case .searching:
-                            Text("Searching…", tableName: "StellarToken", comment: "The Stellar token search, under an empty list while the server looks for what was typed (Alliodesk's launches by name or ticker): nothing is found yet, which isn't the same as no match")
-                        case .noMatch:
-                            Paragraph(LocalizedStringResource("No match. Paste a contract address to add a token.", table: "StellarToken", comment: "The Stellar token search, when nothing matches what was typed: any Stellar token can be found by pasting its contract address"))
-                        case .failed(let message):
-                            HStack(alignment: .firstTextBaseline) {
-                                InlineError(message: message)
-                                Spacer(minLength: 8)
-                                Button("Retry") { retries += 1 }.font(.brand(.footnote, weight: .semibold)).foregroundStyle(.tint)
-                            }
+                    switch StellarSearchList.footer(noMatch: noMatch, lookingUp: lookingUp || StellarSearchList.isPending(text, searched: searched),
+                                                    failure: currentFailure, address: StellarSearchList.isAddress(text)) {
+                    case .none:
+                        EmptyView()
+                    case .lookingUp:
+                        Text("Looking up this token…")
+                    case .searching:
+                        Text("Searching…", tableName: "StellarToken", comment: "The Stellar token search, under an empty list while the server looks for what was typed (Alliodesk's launches by name or ticker): nothing is found yet, which isn't the same as no match")
+                    case .noMatch:
+                        Paragraph(LocalizedStringResource("No match. Paste a contract address to add a token.", table: "StellarToken", comment: "The Stellar token search, when nothing matches what was typed: any Stellar token can be found by pasting its contract address"))
+                    case .failed(let message):
+                        HStack(alignment: .firstTextBaseline) {
+                            InlineError(message: message)
+                            Spacer(minLength: 8)
+                            Button("Retry") { retries += 1 }.font(.footnote.weight(.semibold))
                         }
                     }
-                    .brandSectionNote()
                 }
                 if !launches.isEmpty {
                     Section {
                         ForEach(launches) { row($0) }
                     } header: {
-                        Text("Alliodesk launches", tableName: "StellarToken", comment: "The Stellar token search, a section header: coins launched on the Alliodesk launchpad that match the search. Alliodesk is never translated").brandSectionNote()
+                        Text("Alliodesk launches", tableName: "StellarToken", comment: "The Stellar token search, a section header: coins launched on the Alliodesk launchpad that match the search. Alliodesk is never translated")
                     } footer: {
-                        madeOnDyorHQ.brandSectionNote()
+                        madeOnDyorHQ
                     }
                 }
                 if !unverified.isEmpty {
                     Section {
                         ForEach(unverified) { row($0) }
                     } header: {
-                        Text("Unverified: in your wallet", tableName: "StellarToken", comment: "The Stellar token search, a section header: assets the account holds that Alliodesk doesn't list, shown only when the search matches them").brandSectionNote()
+                        Text("Unverified: in your wallet", tableName: "StellarToken", comment: "The Stellar token search, a section header: assets the account holds that Alliodesk doesn't list, shown only when the search matches them")
                     } footer: {
-                        Paragraph(Self.unverifiedFooter(StellarSearchList.check(unverified))).brandSectionNote()
+                        Paragraph(Self.unverifiedFooter(StellarSearchList.check(unverified)))
                     }
                 }
             }
@@ -501,11 +498,11 @@ struct StellarSearchSheet: View {
             } label: {
                 label(entry)
             }
-            .foregroundStyle(Color.brandInk)
+            .foregroundStyle(.primary)
         } else {
             // Named so a coin on its curve is no dead end, never picked for Swap.
             label(entry)
-                .foregroundStyle(Color.brandInkSecondary)
+                .foregroundStyle(.secondary)
                 .accessibilityElement(children: .combine)
         }
     }
@@ -515,7 +512,7 @@ struct StellarSearchSheet: View {
             StellarTokenLogo.init(symbol: entry.code, classic: entry.classic, image: entry.image, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(verbatim: entry.code).font(.brand(.headline)).lineLimit(1)
+                    Text(verbatim: entry.code).font(.headline).lineLimit(1)
                     // The label is read whole, Unverified above all: a long code gives way to it ("USDC-XTAR-SOROSWAP-LP"
                     // left "No…" of Spanish's "No verificado").
                     if let badge = entry.badge { StellarTokenBadge(badge).fixedSize() }
@@ -523,13 +520,13 @@ struct StellarSearchSheet: View {
                 (offers(entry)
                     ? Text(verbatim: entry.detail)
                     : Text("Trades on its Launch page", tableName: "StellarToken", comment: "The Stellar token search in Swap, under a coin still on its bonding curve: it can't be swapped, it is bought and sold on its Launch page"))
-                    .font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                    .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if entry.units > 0 {
-                Text(verbatim: StellarFormat.units(entry.units, decimals: entry.decimals, compact: true)).monospacedDigit().foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: StellarFormat.units(entry.units, decimals: entry.decimals, compact: true)).monospacedDigit().foregroundStyle(.secondary)
             }
-            if entry.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+            if entry.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
         }
         .contentShape(Rectangle())
     }

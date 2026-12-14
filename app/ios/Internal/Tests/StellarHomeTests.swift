@@ -675,6 +675,18 @@ final class StellarHomeTests: XCTestCase {
                       "Monad's Home keeps its Bridge")
     }
 
+    /// Home's Mainnet | Testnet switch isn't ready, so this build leaves it out: `LiteFeatures.networkSwitch` is off, and
+    /// the network pill is drawn only inside its check (nothing else on Home draws it).
+    func testTheNetworkSwitchIsLeftOutUntilItIsReady() throws {
+        XCTAssertFalse(LiteFeatures.networkSwitch, "not ready yet: flip to true to bring the switch back")
+        let view = try XCTUnwrap(try homeSources().first { $0.name == "StellarHomeView.swift" }?.text)
+        XCTAssertTrue(view.contains("if LiteFeatures.networkSwitch {\n                HStack {\n                    StellarNetworkPill()"))
+        XCTAssertEqual(view.components(separatedBy: "StellarNetworkPill()").count - 1, 1, "the pill only behind the flag")
+        for (name, text) in try homeSources() where name != "StellarHomeView.swift" {
+            XCTAssertFalse(text.contains("StellarNetworkPill()"), name)
+        }
+    }
+
     func testPasteboardDefaultsAndCoinValueRules() throws {
         let coinValue = try NSRegularExpression(pattern: #"priceNumber|LaunchpadMath\.marketCap\(|\b(launch|\$0|\$1)\.(price|marketCap)\b"#)
         for (name, text) in try homeSources() {

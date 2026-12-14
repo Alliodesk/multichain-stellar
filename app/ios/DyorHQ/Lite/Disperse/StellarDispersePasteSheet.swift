@@ -44,11 +44,11 @@ struct StellarDispersePasteSheet: View {
                 VStack(alignment: .leading, spacing: Space.group) {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         Text("One line per recipient", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: the heading over the box where a list of recipients is pasted")
-                            .font(.brand(.headline))
+                            .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                         Text("An address, then an optional amount, separated by a comma, tab or space.", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: how each pasted line is written")
-                            .font(.brand(.subheadline))
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     box
@@ -67,7 +67,6 @@ struct StellarDispersePasteSheet: View {
                                 text = ""
                             } label: {
                                 Text("Clear", tableName: "StellarDisperse", comment: "[tight] Disperse on Stellar, a button: empties the list of recipients (after asking), or the box a list is pasted in")
-                                    .brandDestructive()
                             }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
@@ -78,7 +77,7 @@ struct StellarDispersePasteSheet: View {
                 .padding(.vertical, Space.base)
             }
             .scrollDismissesKeyboard(.interactively)
-            .background(Color.brandCanvas)
+            .background(Color(.systemGroupedBackground))
             .navigationTitle(tr(LocalizedStringResource("Paste list", table: "StellarDisperse", comment: "[tight] The Disperse screen on Stellar, a button: opens a box to paste many recipients at once, one per line")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -92,7 +91,7 @@ struct StellarDispersePasteSheet: View {
                 }
                 .padding(.horizontal, Space.gutter)
                 .padding(.vertical, Space.close)
-                .background(Color.brandCanvas)
+                .background(.bar)
             }
             .navigationDestination(item: $reviewing) { reviewing in
                 StellarDisperseImportReview(reviewed: DisperseImport(text: reviewing.text, into: list), list: list, code: code) { reviewed in
@@ -103,7 +102,6 @@ struct StellarDispersePasteSheet: View {
             }
         }
         .presentationDetents([.large])
-        .presentationBackground(Color.brandCanvas)
         .presentationDragIndicator(.visible)
     }
 
@@ -116,12 +114,12 @@ struct StellarDispersePasteSheet: View {
             .scrollContentBackground(.hidden)
             .frame(minHeight: 200)
             .padding(Space.tight)
-            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text("address, amount", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: the hint shown in the empty box, the shape of one line")
                         .font(.footnote.monospaced())
-                        .foregroundStyle(Color.brandInkSecondary)
+                        .foregroundStyle(.tertiary)
                         .padding(.horizontal, Space.close + 1)
                         .padding(.vertical, Space.base)
                         .allowsHitTesting(false)
@@ -173,8 +171,8 @@ struct StellarDisperseImportReview: View {
                 let shown = reviewed.lines(filter)
                 if shown.isEmpty {
                     Text("No lines of this kind.", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: the filter chosen (Valid, Duplicates, Invalid) matches no line")
-                        .font(.brand(.subheadline))
-                        .foregroundStyle(Color.brandInkSecondary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                         .padding(.vertical, Space.group)
                         .frame(maxWidth: .infinity)
                 } else {
@@ -192,7 +190,7 @@ struct StellarDisperseImportReview: View {
             .padding(.vertical, Space.base)
             .animation(Motion.spring(reduceMotion: reduceMotion), value: filter)
         }
-        .background(Color.brandCanvas)
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(tr(LocalizedStringResource("Review lines", table: "StellarDisperse", comment: "[tight] Disperse on Stellar: the title of the screen that shows what each pasted or imported line is, before any is added")))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
@@ -216,16 +214,16 @@ struct StellarDisperseImportReview: View {
             filter = kind
         } label: {
             HStack(spacing: 6) {
-                name(kind).font(.brand(.subheadline, weight: .medium))
+                name(kind).font(.subheadline.weight(.medium))
                 Text(verbatim: "\(reviewed.count(kind))")
-                    .font(.brand(.footnote, weight: .semibold))
+                    .font(.footnote.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(selected ? AnyShapeStyle(Color.onBrand.opacity(0.85)) : AnyShapeStyle(Color.brandInkSecondary))
+                    .foregroundStyle(selected ? AnyShapeStyle(.white.opacity(0.85)) : AnyShapeStyle(.secondary))
             }
             .padding(.horizontal, Space.close)
             .frame(minHeight: 44)
-            .background(selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.brandCard), in: Capsule())
-            .foregroundStyle(selected ? AnyShapeStyle(Color.onBrand) : AnyShapeStyle(Color.brandInk))
+            .background(selected ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)), in: Capsule())
+            .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -239,12 +237,12 @@ struct StellarDisperseImportReview: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.tight) {
                 dot(line)
                 Text("Line \(line.number)", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar: a line, by its number in the pasted text")
-                    .font(.brand(.footnote))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
                 Spacer(minLength: Space.tight)
                 if let amount = amount(line) {
-                    Text(verbatim: amount).font(.brand(.subheadline, weight: .semibold)).monospacedDigit()
+                    Text(verbatim: amount).font(.subheadline.weight(.semibold)).monospacedDigit()
                 }
             }
             switch line.status {
@@ -253,15 +251,15 @@ struct StellarDisperseImportReview: View {
                 if amount == nil { quiet(Text("No amount yet", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: a line holds an address alone, and its amount is entered afterwards")) }
             case .duplicate(let address, _, let first):
                 addressText(address)
-                duplicateNote(first).font(.brand(.footnote)).foregroundStyle(Color.attention)
+                duplicateNote(first).font(.footnote).foregroundStyle(Color.attention)
                 choices(line)
             case .invalid(let problem):
                 Text(verbatim: line.text)
                     .font(.footnote.monospaced())
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(3)
                     .textSelection(.enabled)
-                Text(verbatim: StellarDisperseText.describe(problem)).font(.brand(.footnote)).foregroundStyle(Color.negative)
+                Text(verbatim: StellarDisperseText.describe(problem)).font(.footnote).foregroundStyle(Color.negative)
             }
         }
         .padding(.horizontal, Space.base)
@@ -297,7 +295,7 @@ struct StellarDisperseImportReview: View {
     }
 
     private func quiet(_ text: Text) -> some View {
-        text.font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+        text.font(.footnote).foregroundStyle(.secondary)
     }
 
     private func duplicateNote(_ first: DisperseLine.First) -> Text {
@@ -332,11 +330,11 @@ struct StellarDisperseImportReview: View {
             Haptics.selection()
             action()
         } label: {
-            title.font(.brand(.subheadline, weight: .medium))
+            title.font(.subheadline.weight(.medium))
                 .padding(.horizontal, Space.base)
                 .frame(minHeight: 36)
-                .background(on ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color.brandControl), in: Capsule())
-                .foregroundStyle(on ? AnyShapeStyle(Color.onBrand) : AnyShapeStyle(Color.brandInk))
+                .background(on ? AnyShapeStyle(Color.brand) : AnyShapeStyle(Color(.tertiarySystemFill)), in: Capsule())
+                .foregroundStyle(on ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -350,12 +348,12 @@ struct StellarDisperseImportReview: View {
         let invalid = reviewed.invalidText
         return VStack(spacing: Space.close) {
             Text("\(reviewed.recipientsToImport) recipients to import", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: how many rows Add to list adds")
-                .font(.brand(.subheadline, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .contentTransition(.numericText())
             if over > 0 {
                 Text("That's \(over) more than the list has room for.", tableName: "StellarDisperse", comment: "The review of a pasted list, in Disperse on Stellar: the import holds more recipients than a dispersal takes. The value is how many too many")
-                    .font(.brand(.footnote))
+                    .font(.footnote)
                     .foregroundStyle(Color.attention)
                     .multilineTextAlignment(.center)
             }
@@ -369,7 +367,7 @@ struct StellarDisperseImportReview: View {
                         Image(systemName: "square.and.arrow.up")
                     }
                 }
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
@@ -378,10 +376,10 @@ struct StellarDisperseImportReview: View {
                 Button {
                     onCancel()
                 } label: {
-                    Text("Cancel").font(.brandBodyBold).frame(maxWidth: .infinity, minHeight: 50)
+                    Text("Cancel").fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.plain)
-                .background(Color.brandCard, in: Capsule())
+                .background(Color(.secondarySystemGroupedBackground), in: Capsule())
                 PrimaryButton(title: Text("Add to list", tableName: "StellarDisperse", comment: "[tight] The review of a pasted list, in Disperse on Stellar: the button that adds the recipients kept to the list"),
                               isDisabled: reviewed.recipientsToImport == 0 && !mergesAny || over > 0) {
                     onAdd(reviewed)
@@ -391,7 +389,7 @@ struct StellarDisperseImportReview: View {
         .padding(.horizontal, Space.gutter)
         .padding(.vertical, Space.close)
         .frame(maxWidth: .infinity)
-        .background(Color.brandCanvas)
+        .background(.bar)
     }
 
     /// Whether a duplicate line merges into the list: an import that adds no row can still change amounts.

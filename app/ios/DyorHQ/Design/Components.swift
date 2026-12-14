@@ -1,6 +1,5 @@
 import BigInt
 import DyorKit
-import DyorLite
 import SwiftUI
 
 // Small, reusable pieces that keep every screen on the same system: SF Symbols, text styles, semantic colors.
@@ -70,7 +69,7 @@ private struct LogoDisc<Content: View>: View {
     var body: some View {
         content
             .frame(width: size, height: size)
-            .background(Color.brandControl)
+            .background(Color(.tertiarySystemFill))
             .clipShape(Circle())
             .accessibilityIgnoresInvertColors()
             .overlay(Circle().strokeBorder(Color.logoRing, lineWidth: 0.5))
@@ -96,7 +95,7 @@ private struct LogoMonogram: View {
             // letters skip the isolate around right-to-left text (`ChainText.leading`); "?" for a token with no symbol
             // that draws, as the launch views show.
             Text(letters.isEmpty ? "?" : letters.uppercased())
-                .font(BrandFont.fixed(size * 0.4, weight: .bold))
+                .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .padding(.horizontal, size * 0.12)
@@ -141,7 +140,7 @@ struct TokenBadgeView: View {
         if let title = badge.title {
             let tint = badge.isWarning ? Color.attention : Color.brand
             Text(title)
-                .font(.brand(.caption2, weight: .semibold))
+                .font(.caption2.weight(.semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8) // shrinks a little before it truncates: the label's point is its whole name
                 .foregroundStyle(tint)
@@ -157,7 +156,7 @@ struct TokenBadgeView: View {
 struct UnverifiedBadge: View {
     var body: some View {
         Text("Unverified")
-            .font(.brand(.caption2, weight: .semibold))
+            .font(.caption2.weight(.semibold))
             .foregroundStyle(Color.attention)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(Color.attention.opacity(0.14), in: Capsule())
@@ -175,7 +174,7 @@ struct Avatar: View {
         Group {
             if let url {
                 RemoteImage(url: url, pointSize: size) { loading in
-                    if loading { ZStack { Color.brandControl; ImageLoadingSpinner() } } else { placeholder }
+                    if loading { ZStack { Color(.tertiarySystemFill); ImageLoadingSpinner() } } else { placeholder }
                 }
             } else {
                 placeholder
@@ -184,17 +183,17 @@ struct Avatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityIgnoresInvertColors() // the photo; its ring inverts with the card, like TokenLogo's
-        .overlay(Circle().strokeBorder(Color.brandHairline, lineWidth: 0.5))
+        .overlay(Circle().strokeBorder(Color(.separator).opacity(0.6), lineWidth: 0.5))
         .accessibilityHidden(true)
     }
 
     private var placeholder: some View {
         ZStack {
-            Color.brandControl
+            Color(.tertiarySystemFill)
             if initials.isEmpty {
-                Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(Color.brandInkSecondary)
+                Image(systemName: "person.fill").font(.system(size: size * 0.46)).foregroundStyle(.secondary)
             } else {
-                Text(initials).font(BrandFont.fixed(size * 0.4, weight: .semibold)).foregroundStyle(Color.brandInkSecondary)
+                Text(initials).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
             }
         }
     }
@@ -234,18 +233,17 @@ extension UIImage {
 /// Signed percentage in the semantic color, with a text sign so color is never the only cue.
 struct ChangeText: View {
     let value: Double?
-    /// The text style it's drawn in, in the brand serif.
-    var style: Font.TextStyle = .subheadline
+    var style: Font = .subheadline
 
     var body: some View {
         if let raw = value {
             let value = abs(raw) < 0.005 ? 0 : raw
             Text(NumberStyle.percent(value))
-                .font(.brand(style, weight: .medium))
+                .font(style.weight(.medium))
                 .monospacedDigit()
-                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary)
+                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary)
         } else {
-            Text(verbatim: "—").font(.brand(style)).foregroundStyle(Color.brandInkSecondary)
+            Text(verbatim: "—").font(style).foregroundStyle(.tertiary)
         }
     }
 }
@@ -258,12 +256,12 @@ struct ChangeBadge: View {
         if let raw = value {
             let value = abs(raw) < 0.005 ? 0 : raw
             Text(NumberStyle.percent(value))
-                .font(.brand(.footnote, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background((value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary).opacity(0.14), in: Capsule())
-                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary)
+                .background((value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary).opacity(0.14), in: Capsule())
+                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary)
         }
     }
 }
@@ -276,8 +274,8 @@ struct USDText: View {
     private let isPrice: Bool
     private let font: Font
 
-    init(price: Double?, font: Font = .brandBody) { dollars = price; isPrice = true; self.font = font }
-    init(value: Double?, font: Font = .brandBody) { dollars = value; isPrice = false; self.font = font }
+    init(price: Double?, font: Font = .body) { dollars = price; isPrice = true; self.font = font }
+    init(value: Double?, font: Font = .body) { dollars = value; isPrice = false; self.font = font }
 
     var body: some View {
         if let dollars, dollars.isFinite {
@@ -289,7 +287,7 @@ struct USDText: View {
                 .minimumScaleFactor(0.75)
                 .accessibilityLabel(isPrice ? PriceFormat.spoken(dollars) : PriceFormat.usdValue(dollars))
         } else {
-            Text(verbatim: "—").font(font).foregroundStyle(Color.brandInkSecondary)
+            Text(verbatim: "—").font(font).foregroundStyle(.tertiary)
         }
     }
 }
@@ -299,7 +297,7 @@ struct AmountText: View {
     let amount: BigUInt
     let token: Token
     var compact = false
-    var font: Font = .brandBody
+    var font: Font = .body
 
     var body: some View {
         // An amount with its symbol, nothing to translate: shown as it is, never the key "%@ %@".
@@ -351,13 +349,13 @@ struct AmountField: View {
         HStack(spacing: 12) {
             field
                 .keyboardType(.decimalPad)
-                .font(.brand(.title2, weight: .medium))
+                .font(.title2.weight(.medium))
                 .monospacedDigit()
                 .textFieldStyle(.plain)
             if let token {
                 Text(token.symbol)
-                    .font(.brand(.headline))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
             }
             if let onMax {
                 Button("Max", action: onMax)
@@ -390,7 +388,7 @@ struct AddressRow: View {
             Text(address.short)
                 .speechSpellsOutCharacters()
                 .font(.body.monospaced())
-                .foregroundStyle(Color.brandInkSecondary)
+                .foregroundStyle(.secondary)
         } label: {
             title
         }
@@ -411,7 +409,7 @@ struct SavedLine: View {
     var body: some View {
         HStack(spacing: 6) {
             if reading { ProgressView().controlSize(.mini) }
-            Text("Updated \(date, style: .relative) ago").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+            Text("Updated \(date, style: .relative) ago").font(.caption2).foregroundStyle(.secondary)
         }
     }
 }
@@ -452,7 +450,7 @@ struct InlineError: View {
             }
         } icon: { Image(systemName: "exclamationmark.triangle.fill") }
             .modifier(ParagraphLabel())
-            .font(.brand(.footnote))
+            .font(.footnote)
             .foregroundStyle(Color.attention)
             .symbolRenderingMode(.hierarchical)
             .accessibilityLabel(Text("Error: \(spoken)"))
@@ -484,26 +482,26 @@ struct PrimaryButton: View {
     var image: String?
     var isBusy = false
     var isDisabled = false
-    /// Label/spinner color on the prominent fill. Defaults to `onBrand`, which reads on the brand colour in both themes.
+    /// Label/spinner color on the prominent fill. Defaults to white, which reads on the brand purple in both themes.
     /// When the caller tints the button with a status color (`.positive`/`.negative`), pass `.onStatus` instead — the
     /// dark-mode status hues are light mint/rose where white fails WCAG contrast.
-    var foreground: Color = .onBrand
+    var foreground: Color = .white
     let action: () -> Void
 
     init(title: LocalizedStringKey, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false,
-         foreground: Color = .onBrand, action: @escaping () -> Void) {
+         foreground: Color = .white, action: @escaping () -> Void) {
         self.init(title: Text(title), systemImage: systemImage, image: image, isBusy: isBusy, isDisabled: isDisabled, foreground: foreground, action: action)
     }
 
     @_disfavoredOverload
     init<S: StringProtocol>(title: S, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false,
-                            foreground: Color = .onBrand, action: @escaping () -> Void) {
+                            foreground: Color = .white, action: @escaping () -> Void) {
         self.init(title: Text(verbatim: String(title)), systemImage: systemImage, image: image, isBusy: isBusy, isDisabled: isDisabled,
                   foreground: foreground, action: action)
     }
 
     init(title: Text, systemImage: String? = nil, image: String? = nil, isBusy: Bool = false, isDisabled: Bool = false,
-         foreground: Color = .onBrand, action: @escaping () -> Void) {
+         foreground: Color = .white, action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.image = image
@@ -523,11 +521,11 @@ struct PrimaryButton: View {
                 if isBusy { ProgressView().controlSize(.small).tint(foreground) }
                 else if let systemImage { Image(systemName: systemImage) }
                 else if let image { Image(image) }
-                title.font(.brandBodyBold)
+                title.fontWeight(.semibold)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
-            .foregroundStyle(unavailable ? Color.brandInkSecondary : foreground)
+            .foregroundStyle(unavailable ? Color(.secondaryLabel) : foreground)
         }
         if unavailable {
             // iOS draws a disabled prominent button as a near-clear fill with faded text, which all but vanishes on a
@@ -544,12 +542,12 @@ struct PrimaryButton: View {
 }
 
 /// `PrimaryButton` while it can't be used: the height and shape of a `.large` `.borderedProminent` button (a capsule
-/// from iOS 26, a rounded rectangle before), on the brand's solid unavailable fill, which reads in light and dark.
+/// from iOS 26, a rounded rectangle before), on a solid gray that reads in light and dark.
 private struct UnavailablePrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.vertical, 15) // measured against the enabled button: both 62 pt at the default text size
-            .background(Color.brandUnavailable, in: shape)
+            .background(Color(.systemGray5), in: shape)
     }
 
     private var shape: AnyShape {
@@ -563,7 +561,7 @@ struct DetailRows<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 10) { content }
-            .font(.brand(.subheadline))
+            .font(.subheadline)
     }
 }
 
@@ -574,25 +572,25 @@ struct DetailRows<Content: View>: View {
 struct DetailRow: View {
     private let label: Text
     private let value: Text
-    var tint: Color = Color.brandInk
+    var tint: Color = .primary
     /// VoiceOver reads the value character by character: an address, a hash (AI-13).
     var spellsOut = false
 
-    init(_ label: LocalizedStringKey, _ value: LocalizedStringKey, tint: Color = Color.brandInk, spellsOut: Bool = false) {
+    init(_ label: LocalizedStringKey, _ value: LocalizedStringKey, tint: Color = .primary, spellsOut: Bool = false) {
         self.init(Text(label), Text(value), tint: tint, spellsOut: spellsOut)
     }
 
     @_disfavoredOverload
-    init<S: StringProtocol>(_ label: LocalizedStringKey, _ value: S, tint: Color = Color.brandInk, spellsOut: Bool = false) {
+    init<S: StringProtocol>(_ label: LocalizedStringKey, _ value: S, tint: Color = .primary, spellsOut: Bool = false) {
         self.init(Text(label), Text(verbatim: String(value)), tint: tint, spellsOut: spellsOut)
     }
 
-    init(_ label: LocalizedStringKey, verbatim value: String, tint: Color = Color.brandInk, spellsOut: Bool = false) {
+    init(_ label: LocalizedStringKey, verbatim value: String, tint: Color = .primary, spellsOut: Bool = false) {
         self.init(Text(label), Text(verbatim: value), tint: tint, spellsOut: spellsOut)
     }
 
     /// Either side already made: a label built at run time is `Text(verbatim:)`.
-    init(_ label: Text, _ value: Text, tint: Color = Color.brandInk, spellsOut: Bool = false) {
+    init(_ label: Text, _ value: Text, tint: Color = .primary, spellsOut: Bool = false) {
         self.label = label
         self.value = value
         self.tint = tint
@@ -601,7 +599,7 @@ struct DetailRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            label.foregroundStyle(Color.brandInkSecondary)
+            label.foregroundStyle(.secondary)
             Spacer(minLength: 16)
             value.speechSpellsOutCharacters(spellsOut).monospacedDigit().foregroundStyle(tint).multilineTextAlignment(.trailing)
         }
@@ -623,15 +621,15 @@ struct TransactionProgress: View {
             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                 switch event {
                 case .preparing(let label):
-                    Label(label, systemImage: "circle.dotted").foregroundStyle(Color.brandInkSecondary)
+                    Label(label, systemImage: "circle.dotted").foregroundStyle(.secondary)
                 case .sent(let label, let hash):
                     HStack {
-                        Label("\(label) sent", systemImage: "paperplane").foregroundStyle(Color.brandInkSecondary)
+                        Label("\(label) sent", systemImage: "paperplane").foregroundStyle(.secondary)
                         Spacer()
                         // Until it confirms, the explorer is the only way to see whether a sent step landed — which the
                         // user must check before trying again after an error.
                         if !events.contains(.confirmed(label, hash)) {
-                            Link("View", destination: Monad.explorerTransaction(hash)).font(.brand(.footnote))
+                            Link("View", destination: Monad.explorerTransaction(hash)).font(.footnote)
                         }
                     }
                 case .confirmed(let label, let hash):
@@ -642,21 +640,21 @@ struct TransactionProgress: View {
                             } icon: {
                                 Image(systemName: "checkmark.circle")
                             }
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .foregroundStyle(.secondary)
                         } else {
                             Label("\(label) confirmed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.positive)
                         }
                         Spacer()
                         if let onView {
-                            Button("View") { onView(hash) }.font(.brand(.footnote))
+                            Button("View") { onView(hash) }.font(.footnote)
                         } else {
-                            Link("View", destination: Monad.explorerTransaction(hash)).font(.brand(.footnote))
+                            Link("View", destination: Monad.explorerTransaction(hash)).font(.footnote)
                         }
                     }
                 }
             }
         }
-        .font(.brand(.subheadline))
+        .font(.subheadline)
         .symbolRenderingMode(.hierarchical)
     }
 }

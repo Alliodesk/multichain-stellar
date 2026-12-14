@@ -3,7 +3,6 @@
 // canvas surfaces. Colours from `OnboardingColor`, sizes from `OnboardingLayout`. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// Every door and primary button: a full-width rounded rectangle at least 52 pt tall whose label wraps (never cut,
@@ -42,7 +41,7 @@ private struct OnboardingButtonBody: View {
         let shape = RoundedRectangle(cornerRadius: OnboardingLayout.buttonRadius, style: .continuous)
         let pressed = configuration.isPressed
         configuration.label
-            .font(.brand(.body, weight: .semibold))
+            .font(.body.weight(.semibold))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(labelColor)
@@ -154,7 +153,7 @@ struct OnboardingLinkButton: View {
     var body: some View {
         Button(action: action) {
             title
-                .font(.brand(.body, weight: .semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(OnboardingColor.brandAct)
                 .frame(maxWidth: .infinity, minHeight: OnboardingLayout.touchTarget, alignment: alignment)
                 .contentShape(Rectangle())
@@ -185,8 +184,8 @@ private struct OnboardingLinkBody: View {
     }
 }
 
-/// The brand's lockup in its own colours (Signal Blue and Midnight, or Sky and white in dark), taken from the brand guide
-/// unchanged: the launch screen's and Landing's, in the same frame. VoiceOver reads the app's name as a header.
+/// Alliodesk's wordmark in the artwork's own colours (the asset's light and dark variants): the launch screen's and
+/// Landing's, in the same frame. VoiceOver reads the app's name as a header.
 struct OnboardingWordmark: View {
     init() {}
 
@@ -243,7 +242,7 @@ struct OnboardingTestnetBadge: View {
 
     var body: some View {
         TestnetBadge.name
-            .font(.brand(.caption, weight: .semibold))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(OnboardingColor.testnetBadgeText)
             .lineLimit(1)
             .fixedSize()
@@ -266,7 +265,7 @@ struct OnboardingNote: View {
 
     var body: some View {
         Paragraph(message)
-            .font(.brand(.subheadline))
+            .font(.subheadline)
             .foregroundStyle(OnboardingColor.textSecondary)
     }
 }

@@ -406,7 +406,7 @@ struct StellarSendSheet: View {
 
     var body: some View {
         NavigationStack {
-            BrandForm {
+            Form {
                 Section {
                     TextField("Address", text: $recipient)
                         .font(.body.monospaced())
@@ -423,9 +423,9 @@ struct StellarSendSheet: View {
                             .tint(Color.attention)
                     }
                 } header: {
-                    Text("To").brandSectionNote()
+                    Text("To")
                 } footer: {
-                    toFooter.brandSectionNote()
+                    toFooter
                 }
                 Section {
                     TextField(text: $memo, prompt: Text("Memo (optional)", tableName: "StellarWallet", comment: "Send on Stellar: the placeholder of the memo field, which an exchange may ask for")) {
@@ -434,16 +434,16 @@ struct StellarSendSheet: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 } footer: {
-                    memoFooter.brandSectionNote()
+                    memoFooter
                 }
                 Section {
                     assetRow
                     StellarAmountField(title: "Amount", text: $amount, code: choice?.code) { useMax() }
                         .disabled(choice == nil)
                 } header: {
-                    Text("Amount").brandSectionNote()
+                    Text("Amount")
                 } footer: {
-                    amountFooter.brandSectionNote()
+                    amountFooter
                 }
             }
             .navigationTitle(tr("Send"))
@@ -537,18 +537,18 @@ struct StellarSendSheet: View {
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
+                    Text("Reading your wallet…").foregroundStyle(.secondary)
                 }
             }
         } else if ranked.isEmpty {
             if reading {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Reading your wallet…").foregroundStyle(Color.brandInkSecondary)
+                    Text("Reading your wallet…").foregroundStyle(.secondary)
                 }
             } else {
                 Paragraph(LocalizedStringResource("This account holds nothing on Stellar yet, so there's nothing to send.", table: "StellarWallet", comment: "Send on Stellar, where the asset to send is chosen: the account holds no asset. Stellar is never translated"))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .foregroundStyle(.secondary)
             }
         } else {
             NavigationLink {
@@ -562,12 +562,12 @@ struct StellarSendSheet: View {
             }
             if let droppedChoice, choice == nil {
                 Paragraph(LocalizedStringResource("Your account no longer holds the \(droppedChoice) you picked. Choose another.", table: "StellarWallet", comment: "Send on Stellar: the asset the user had picked is no longer in the account (it was sent, or swapped). %@ is its code (USDC), never translated"))
-                    .font(.brand(.footnote))
+                    .font(.footnote)
                     .foregroundStyle(Color.attention)
             }
             if status == .failed, !reading {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Part of your wallet couldn't be read, so a token may be missing from the list.").font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                    Text("Part of your wallet couldn't be read, so a token may be missing from the list.").font(.footnote).foregroundStyle(.secondary)
                     Button("Retry", systemImage: "arrow.clockwise") { Task { await read() } }
                 }
             }
@@ -693,7 +693,7 @@ struct StellarSendAssetPicker: View {
 
     var body: some View {
         let shown = StellarSendAssets.matching(assets, query: query)
-        BrandList {
+        List {
             Section {
                 ForEach(shown) { asset in
                     Button {
@@ -703,24 +703,21 @@ struct StellarSendAssetPicker: View {
                     } label: {
                         HStack(spacing: 8) {
                             StellarSendAssetRow(asset: asset)
-                            if asset.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.brand).accessibilityLabel("Selected") }
+                            if asset.id == selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor).accessibilityLabel("Selected") }
                         }
                     }
-                    .foregroundStyle(Color.brandInk)
+                    .foregroundStyle(.primary)
                 }
             } footer: {
-                Group {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if shown.isEmpty {
-                            Text("No token in this wallet matches.")
-                        } else if shown.contains(where: \.unverified) {
-                            Paragraph(LocalizedStringResource("Alliodesk doesn't list Unverified assets. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: what an Unverified badge means (anyone can issue an asset with any code, a real one's included). Alliodesk is never translated"))
-                        } else if shown.contains(where: \.looksAlike) {
-                            Paragraph(LocalizedStringResource("Some assets here copy another asset's code. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it"))
-                        }
+                VStack(alignment: .leading, spacing: 8) {
+                    if shown.isEmpty {
+                        Text("No token in this wallet matches.")
+                    } else if shown.contains(where: \.unverified) {
+                        Paragraph(LocalizedStringResource("Alliodesk doesn't list Unverified assets. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: what an Unverified badge means (anyone can issue an asset with any code, a real one's included). Alliodesk is never translated"))
+                    } else if shown.contains(where: \.looksAlike) {
+                        Paragraph(LocalizedStringResource("Some assets here copy another asset's code. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it"))
                     }
                 }
-                .brandSectionNote()
             }
         }
         .listStyle(.insetGrouped)
@@ -744,21 +741,21 @@ struct StellarSendAssetRow: View {
             StellarTokenLogo.init(symbol: asset.code, classic: asset.classic, image: asset.image, size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(verbatim: asset.code).font(.brand(.headline)).lineLimit(1)
+                    Text(verbatim: asset.code).font(.headline).lineLimit(1)
                     if let badge = asset.badge { StellarTokenBadge(badge) }
                 }
                 // So a look-alike's name is never all there is to go on.
                 Text(verbatim: subtitle)
-                    .font(.brand(.footnote))
-                    .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(Color.brandInkSecondary))
+                    .font(.footnote)
+                    .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(verbatim: StellarFormat.units(asset.units, decimals: asset.decimals, compact: true)).monospacedDigit()
                 Text(verbatim: valueText)
-                    .font(.brand(.footnote))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(asset.valueUsd == nil ? HierarchicalShapeStyle.tertiary : .secondary)
                     .monospacedDigit()
             }
         }

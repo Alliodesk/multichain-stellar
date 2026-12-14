@@ -185,7 +185,7 @@ struct StellarSetupContent: View {
         let issue = state.shownIssue(StellarOnboardingModel.issue(of: lite, method: method))
         VStack(alignment: .leading, spacing: 0) {
             Text("Setting up your account", tableName: "StellarOnboarding", comment: "Onboarding, Setting up: the screen's title while the account is created on Stellar and made ready to use")
-                .font(.brand(.largeTitle, weight: .bold))
+                .font(.largeTitle.weight(.bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -245,7 +245,7 @@ struct StellarSetupContent: View {
                     .transition(.opacity)
             }
         }
-        .font(.brand(.body))
+        .font(.body)
         .foregroundStyle(OnboardingColor.textSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -427,13 +427,13 @@ private struct SetupRow: View {
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + firstLineMiddle }
             VStack(alignment: .leading, spacing: Space.hair) {
                 name
-                    .font(.brand(.body, weight: state == .done ? .medium : .regular))
+                    .font(.body.weight(state == .done ? .medium : .regular))
                     .foregroundStyle(state == .pending ? OnboardingColor.textSecondary : OnboardingColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 if state == .failed {
                     // Seen beside the failed glyph; VoiceOver hears it once, as the row's value.
                     Self.didntFinish
-                        .font(.brand(.footnote, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(OnboardingColor.negative)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityHidden(true)
@@ -500,7 +500,7 @@ private struct SetupRow: View {
     /// its capitals, where the glyph's centre sits.
     private var firstLineMiddle: CGFloat {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
-        return BrandFont.uiFont(style: .body, compatibleWith: traits).capHeight / 2
+        return UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).capHeight / 2
     }
 
     @ViewBuilder
@@ -508,7 +508,7 @@ private struct SetupRow: View {
         switch detail {
         case .sign(let resource), .text(let resource):
             Paragraph(resource)
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .address(let address):

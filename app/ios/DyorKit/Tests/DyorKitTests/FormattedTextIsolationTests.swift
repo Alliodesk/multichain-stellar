@@ -111,8 +111,8 @@ final class FormattedTextIsolationTests: XCTestCase {
     /// axis with `PriceFormat.axis`.
     func testPricesAreSpokenAndChartsLabelled() throws {
         let components = try DocsLinksTests.appSource("Design/Components.swift")
-        XCTAssertTrue(components.contains("init(price: Double?, font: Font = .brandBody)"))
-        XCTAssertTrue(components.contains("init(value: Double?, font: Font = .brandBody)"))
+        XCTAssertTrue(components.contains("init(price: Double?, font: Font = .body)"))
+        XCTAssertTrue(components.contains("init(value: Double?, font: Font = .body)"))
         XCTAssertTrue(components.contains(".accessibilityLabel(isPrice ? PriceFormat.spoken(dollars) : PriceFormat.usdValue(dollars))"))
         let home = try DocsLinksTests.appSource("Home/HomeView.swift")
         XCTAssertTrue(home.contains("Text(PriceFormat.axis(price, span: domain.upperBound - domain.lowerBound))"))

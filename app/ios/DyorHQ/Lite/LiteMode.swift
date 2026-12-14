@@ -81,8 +81,9 @@ enum LiteGate {
     /// Whether this build can run on `network`: it has the network's pins and its API.
     static func isAvailable(_ network: StellarNetwork) -> Bool { pins(for: network) != nil && apiURL(for: network) != nil }
 
-    /// The networks this build can run on, in the pill's order.
-    static var available: [StellarNetwork] { networks.filter(isAvailable) }
+    /// The networks this build can run on, in the pill's order. Mainnet only while Home's network switch is in the build
+    /// (`LiteFeatures.networkSwitch`): with the switch left out there would be no way back to Testnet.
+    static var available: [StellarNetwork] { networks.filter { isAvailable($0) && ($0 != .mainnet || LiteFeatures.networkSwitch) } }
 
     /// Whether the network the app is on is a test network, whose balances have no value (`StellarChain.isTestnet`).
     static var isTestnet: Bool { pinned.network != .mainnet }

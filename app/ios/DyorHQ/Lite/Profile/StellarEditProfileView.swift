@@ -39,15 +39,15 @@ struct StellarEditProfileView: View {
 
     var body: some View {
         let identity = StellarIdentity(address: profiles?.owner, profiles: profiles)
-        BrandList {
+        List {
             if let unavailable = StellarEditProfileModel.unavailable(profiles) {
                 Section {
                     Label {
                         Paragraph(unavailable.note)
                     } icon: {
-                        Image(systemName: "info.circle").foregroundStyle(Color.brandInkSecondary)
+                        Image(systemName: "info.circle").foregroundStyle(.secondary)
                     }
-                    .font(.brand(.subheadline))
+                    .font(.subheadline)
                 }
             }
             if StellarEditProfileModel.showsHiddenNote(own) {
@@ -57,7 +57,7 @@ struct StellarEditProfileView: View {
                     } icon: {
                         Image(systemName: "eye.slash").foregroundStyle(Color.attention)
                     }
-                    .font(.brand(.subheadline))
+                    .font(.subheadline)
                 }
             }
             photoSection(identity)
@@ -72,17 +72,14 @@ struct StellarEditProfileView: View {
                 }
                 .disabled(!model.canSave(profiles, now: Date()))
             } footer: {
-                Group {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let error = model.error {
-                            InlineError(message: error)
-                        } else if let notice = model.notice {
-                            Label(notice, systemImage: "checkmark.circle.fill").foregroundStyle(Color.positive)
-                        }
-                        Paragraph(StellarEditProfileModel.publicNote)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let error = model.error {
+                        InlineError(message: error)
+                    } else if let notice = model.notice {
+                        Label(notice, systemImage: "checkmark.circle.fill").foregroundStyle(Color.positive)
                     }
+                    Paragraph(StellarEditProfileModel.publicNote)
                 }
-                .brandSectionNote()
             }
         }
         .listStyle(.insetGrouped)
@@ -123,21 +120,20 @@ struct StellarEditProfileView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label(identity.avatar == nil ? "Add Photo" : "Change Photo", systemImage: "camera")
-                            .font(.brand(.subheadline, weight: .medium))
+                            .font(.subheadline.weight(.medium))
                     }
                     .disabled(!available || model.photoBusy)
                     if identity.avatar != nil {
                         Button(role: .destructive) { Task { await model.removePhoto(profiles) } } label: {
                             Label { Text(StellarEditProfileModel.removePhoto) } icon: { Image(systemName: "trash") }
-                                .font(.brand(.subheadline, weight: .medium))
-                                .brandDestructive()
+                                .font(.subheadline.weight(.medium))
                         }
                         .disabled(!available || model.photoBusy)
                     }
                     if model.photoBusy {
-                        HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Uploading…").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary) }
+                        HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Uploading…").font(.caption).foregroundStyle(.secondary) }
                     } else {
-                        Text("A square image works best.").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
+                        Text("A square image works best.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)
@@ -151,7 +147,7 @@ struct StellarEditProfileView: View {
     private var handleSection: some View {
         Section {
             HStack(spacing: 4) {
-                Text(verbatim: "@").foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: "@").foregroundStyle(.secondary)
                 TextField("handle", text: $model.typed)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -160,35 +156,32 @@ struct StellarEditProfileView: View {
                     .disabled(!available || changeableAt != nil || model.saving)
             }
         } header: {
-            Text(StellarEditProfileModel.handleHeader).brandSectionNote()
+            Text(StellarEditProfileModel.handleHeader)
         } footer: {
-            Group {
-                if let changeableAt {
-                    Paragraph(verbatim: StellarEditProfileModel.cooldownNote(changeableAt))
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        switch StellarEditProfileModel.note(model.check) {
-                        case .hint:
-                            Paragraph("Handle is lowercase letters, numbers and underscores, 3–20 characters.")
-                        case .checking:
-                            HStack(spacing: 6) {
-                                ProgressView().controlSize(.mini)
-                                Text(StellarEditProfileModel.checking)
-                            }
-                        case .available:
-                            Label { Text(StellarEditProfileModel.availableNote) } icon: { Image(systemName: "checkmark.circle.fill") }
-                                .foregroundStyle(Color.positive)
-                        case .unavailable(let why), .failed(let why):
-                            InlineError(message: why)
+            if let changeableAt {
+                Paragraph(verbatim: StellarEditProfileModel.cooldownNote(changeableAt))
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    switch StellarEditProfileModel.note(model.check) {
+                    case .hint:
+                        Paragraph("Handle is lowercase letters, numbers and underscores, 3–20 characters.")
+                    case .checking:
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text(StellarEditProfileModel.checking)
                         }
-                        // Before a change is saved: once made, the handle can't change again for a day.
-                        if model.canSave(profiles, now: Date()) {
-                            Paragraph(StellarEditProfileModel.onceADayNote)
-                        }
+                    case .available:
+                        Label { Text(StellarEditProfileModel.availableNote) } icon: { Image(systemName: "checkmark.circle.fill") }
+                            .foregroundStyle(Color.positive)
+                    case .unavailable(let why), .failed(let why):
+                        InlineError(message: why)
+                    }
+                    // Before a change is saved: once made, the handle can't change again for a day.
+                    if model.canSave(profiles, now: Date()) {
+                        Paragraph(StellarEditProfileModel.onceADayNote)
                     }
                 }
             }
-            .brandSectionNote()
         }
     }
 }

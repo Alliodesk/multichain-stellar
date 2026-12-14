@@ -1,5 +1,4 @@
 import DyorKit
-import DyorLite
 import Foundation
 import Observation
 import SwiftUI
@@ -68,19 +67,19 @@ struct PriceAlertsView: View {
     @State private var showCreate = false
 
     var body: some View {
-        BrandList {
+        List {
             if !settings.notificationsEnabled || !settings.notifyPriceAlerts {
                 Section {
                     Label("Turn on Notifications and Price Alerts above to receive these.", systemImage: "bell.slash")
-                        .font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             Section {
                 if alerts.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("No price alerts yet.").font(.brand(.subheadline, weight: .medium))
+                        Text("No price alerts yet.").font(.subheadline.weight(.medium))
                         Button("Add an Alert", systemImage: "plus") { Haptics.tap(); showCreate = true }
-                            .font(.brand(.subheadline)).buttonStyle(.borderless)
+                            .font(.subheadline).buttonStyle(.borderless)
                     }
                     .padding(.vertical, 2)
                 } else {
@@ -88,9 +87,9 @@ struct PriceAlertsView: View {
                         HStack(spacing: 12) {
                             TokenLogo(token: Token(address: alert.token, symbol: alert.symbol, name: alert.symbol, decimals: alert.decimals), size: 32)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(alert.symbol).font(.brand(.subheadline, weight: .semibold))
+                                Text(alert.symbol).font(.subheadline.weight(.semibold))
                                 Text(alert.above ? "Above \(PriceFormat.usdPrice(alert.target))" : "Below \(PriceFormat.usdPrice(alert.target))")
-                                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
+                                    .font(.caption).foregroundStyle(.secondary)
                                     .accessibilityLabel(alert.above ? "Above \(PriceFormat.spoken(alert.target))" : "Below \(PriceFormat.spoken(alert.target))")
                             }
                             Spacer()
@@ -110,7 +109,7 @@ struct PriceAlertsView: View {
                     Button { Haptics.tap(); showCreate = true } label: { Label("Add", systemImage: "plus") }.textCase(nil)
                 }
             } footer: {
-                Paragraph("Alerts arrive only while Alliodesk is open, and each fires once.").brandSectionNote()
+                Paragraph("Alerts arrive only while Alliodesk is open, and each fires once.")
             }
         }
         .navigationTitle(tr("Price Alerts"))
@@ -139,15 +138,15 @@ private struct CreateAlertView: View {
 
     var body: some View {
         NavigationStack {
-            BrandForm {
-                Section {
+            Form {
+                Section("Token") {
                     Picker("Token", selection: Binding(get: { token.address }, set: { addr in if let t = universe.first(where: { $0.address == addr }) { token = t } })) {
                         ForEach(universe) { Text($0.symbol).tag($0.address) }
                     }
                     if let currentPrice {
                         LabeledContent("Current price") { Text(PriceFormat.usdPrice(currentPrice)).accessibilityLabel(PriceFormat.spoken(currentPrice)) }
                     }
-                } header: { Text("Token").brandSectionNote() }
+                }
                 Section {
                     Picker("Notify when", selection: $above) {
                         Text("Rises above").tag(true)
@@ -162,15 +161,12 @@ private struct CreateAlertView: View {
                         Spacer()
                         TextField("0.00" as String, text: $targetText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).monospacedDigit()
                             .frame(maxWidth: 220).layoutPriority(1)
-                        Text("USD").foregroundStyle(Color.brandInkSecondary).fixedSize()
+                        Text("USD").foregroundStyle(.secondary).fixedSize()
                     }
                 } footer: {
-                    Group {
-                        Paragraph(above
-                             ? "Alliodesk notifies you once when \(token.symbol) rises above this price."
-                             : "Alliodesk notifies you once when \(token.symbol) falls below this price.")
-                    }
-                    .brandSectionNote()
+                    Paragraph(above
+                         ? "Alliodesk notifies you once when \(token.symbol) rises above this price."
+                         : "Alliodesk notifies you once when \(token.symbol) falls below this price.")
                 }
             }
             .navigationTitle(tr("New Alert"))

@@ -1,5 +1,4 @@
 import DyorKit
-import DyorLite
 import SwiftUI
 import UIKit
 
@@ -18,7 +17,7 @@ struct ManageWalletsView: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        BrandList {
+        List {
             if let account = session.account {
                 Section {
                     AddressRow(title: "Address", address: account.address)
@@ -29,18 +28,15 @@ struct ManageWalletsView: View {
                     }
                     if let label = account.label { LabeledContent("Account", value: label) }
                 } header: {
-                    Text("This Wallet").brandSectionNote()
+                    Text("This Wallet")
                 } footer: {
-                    Group {
-                        Paragraph(account.method == .watchOnly
-                             ? "You are watching this address. Sign in to create a wallet you can sign with."
-                             : account.method == .meraPasskey
-                             ? "This wallet is derived from your passkey every time you unlock it; its key is never stored, on this device or on a server. The same passkey gives the same wallet on any device."
-                             : [.apple, .google, .email, .passkey].contains(account.method)
-                             ? "This is a Privy embedded wallet, secured by your \(account.method.title) sign-in. The same sign-in opens it on any device. DyorHQ never holds your keys."
-                             : "This wallet was created on this device and is secured by your \(account.method.title) account. DyorHQ never holds your keys.")
-                    }
-                    .brandSectionNote()
+                    Paragraph(account.method == .watchOnly
+                         ? "You are watching this address. Sign in to create a wallet you can sign with."
+                         : account.method == .meraPasskey
+                         ? "This wallet is derived from your passkey every time you unlock it; its key is never stored, on this device or on a server. The same passkey gives the same wallet on any device."
+                         : [.apple, .google, .email, .passkey].contains(account.method)
+                         ? "This is a Privy embedded wallet, secured by your \(account.method.title) sign-in. The same sign-in opens it on any device. DyorHQ never holds your keys."
+                         : "This wallet was created on this device and is secured by your \(account.method.title) account. DyorHQ never holds your keys.")
                 }
 
                 if account.method == .meraPasskey {
@@ -58,14 +54,11 @@ struct ManageWalletsView: View {
                             Label(account.method == .meraPasskey ? "Export Recovery Phrase" : "Export Wallet", systemImage: "key.horizontal")
                         }
                     } footer: {
-                        Group {
-                            Paragraph(account.method == .imported || account.method == .emailPassword
-                                 ? "Reveal this wallet's private key to back it up or move it to another wallet. The key never leaves your device."
-                                 : account.method == .meraPasskey
-                                 ? "Show the 24-word recovery phrase your passkey derives, to back this wallet up or restore it in another wallet without the passkey. It asks for your passkey every time and is never stored."
-                                 : "Export this wallet's private key through Privy's secure export page.")
-                        }
-                        .brandSectionNote()
+                        Paragraph(account.method == .imported || account.method == .emailPassword
+                             ? "Reveal this wallet's private key to back it up or move it to another wallet. The key never leaves your device."
+                             : account.method == .meraPasskey
+                             ? "Show the 24-word recovery phrase your passkey derives, to back this wallet up or restore it in another wallet without the passkey. It asks for your passkey every time and is never stored."
+                             : "Export this wallet's private key through Privy's secure export page.")
                     }
                 }
 
@@ -73,15 +66,15 @@ struct ManageWalletsView: View {
                     Section {
                         NavigationLink { ImportWalletView() } label: { Label("Import an Existing Wallet", systemImage: "square.and.arrow.down") }
                     } footer: {
-                        Paragraph("Import your own wallet with its recovery phrase or private key. It stays on this device.").brandSectionNote()
+                        Paragraph("Import your own wallet with its recovery phrase or private key. It stays on this device.")
                     }
                 }
             }
-            Section {
+            Section("Network") {
                 LabeledContent("Chain", value: tr("Monad mainnet"))
                 LabeledContent("Chain ID", value: "143")
                 LabeledContent("RPC", value: env.config.rpcURL.host() ?? "—")
-            } header: { Text("Network").brandSectionNote() }
+            }
         }
         .navigationTitle(tr("Manage Wallets"))
         .navigationBarTitleDisplayMode(.inline)
@@ -98,7 +91,7 @@ struct SecurityView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        BrandList {
+        List {
             Section {
                 if session.hasPasskeys {
                     Button {
@@ -120,19 +113,16 @@ struct SecurityView: View {
                 } else if session.hasMera {
                     // Privy passkeys are off whenever Mera is on (they'd share the rpId): a passkey is an account of its own.
                     Label("Passkey accounts are created from the sign-in screen, not added here.", systemImage: "person.badge.key")
-                        .foregroundStyle(Color.brandInkSecondary).font(.brand(.subheadline))
+                        .foregroundStyle(.secondary).font(.subheadline)
                 } else {
-                    Label("Passkeys are not enabled in this build.", systemImage: "key.slash").foregroundStyle(Color.brandInkSecondary).font(.brand(.subheadline))
+                    Label("Passkeys are not enabled in this build.", systemImage: "key.slash").foregroundStyle(.secondary).font(.subheadline)
                 }
             } header: {
-                Text("Passkeys").brandSectionNote()
+                Text("Passkeys")
             } footer: {
-                Group {
-                    if let message { Paragraph(message).foregroundStyle(isError ? Color.attention : Color.positive) }
-                    else if session.hasMera { Paragraph("iCloud Keychain keeps your passkey on your other Apple devices.") }
-                    else { Paragraph("Sign in with Face ID or Touch ID. Add one per device.") }
-                }
-                .brandSectionNote()
+                if let message { Paragraph(message).foregroundStyle(isError ? Color.attention : Color.positive) }
+                else if session.hasMera { Paragraph("iCloud Keychain keeps your passkey on your other Apple devices.") }
+                else { Paragraph("Sign in with Face ID or Touch ID. Add one per device.") }
             }
 
             Section {
@@ -147,22 +137,19 @@ struct SecurityView: View {
                             Task { if await BiometricGate.authenticate(reason: "Turn off App Lock") { settings.requireBiometrics = false } }
                         }))
                 } else {
-                    Label("No biometrics enrolled on this device.", systemImage: "faceid").foregroundStyle(Color.brandInkSecondary).font(.brand(.subheadline))
+                    Label("No biometrics enrolled on this device.", systemImage: "faceid").foregroundStyle(.secondary).font(.subheadline)
                 }
             } header: {
-                Text("App Lock").brandSectionNote()
+                Text("App Lock")
             } footer: {
-                Group {
-                    if session.account?.method == .meraPasskey {
-                        // `AppSettings.appLockApplies`: a passkey account's lock is its passkey, never a second prompt.
-                        Paragraph("Your passkey is this account's lock, so App Lock adds no second prompt.")
-                    } else if settings.requireBiometrics, !BiometricGate.canAuthenticateOwner {
-                        Paragraph("Set a device passcode in iOS Settings — App Lock can't confirm transactions without one.").foregroundStyle(Color.attention)
-                    } else {
-                        Paragraph("Asks for \(BiometricGate.typeName) or your passcode before each signature, and before App Lock can be turned off.")
-                    }
+                if session.account?.method == .meraPasskey {
+                    // `AppSettings.appLockApplies`: a passkey account's lock is its passkey, never a second prompt.
+                    Paragraph("Your passkey is this account's lock, so App Lock adds no second prompt.")
+                } else if settings.requireBiometrics, !BiometricGate.canAuthenticateOwner {
+                    Paragraph("Set a device passcode in iOS Settings — App Lock can't confirm transactions without one.").foregroundStyle(Color.attention)
+                } else {
+                    Paragraph("Asks for \(BiometricGate.typeName) or your passcode before each signature, and before App Lock can be turned off.")
                 }
-                .brandSectionNote()
             }
         }
         .navigationTitle(tr("Security"))
@@ -180,7 +167,7 @@ struct NotificationsView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        BrandList {
+        List {
             Section {
                 Toggle("Enable Notifications", isOn: $settings.notificationsEnabled)
             } footer: {
@@ -202,20 +189,17 @@ struct NotificationsView: View {
                     HStack {
                         Label("Manage Price Alerts", systemImage: "bell.badge")
                         Spacer()
-                        Text(verbatim: "\(PriceAlertStore.all(owner: session.address).count)").foregroundStyle(Color.brandInkSecondary)
+                        Text(verbatim: "\(PriceAlertStore.all(owner: session.address).count)").foregroundStyle(.secondary)
                     }
                 }
             } header: {
-                Text("Alerts").brandSectionNote()
+                Text("Alerts")
             } footer: {
-                Group {
-                    #if STELLAR_LITE
-                    EmptyView()
-                    #else
-                    Paragraph("Alerts arrive while DyorHQ is open, on any screen: order fills, a Perps position at 80% and 90% of its margin in use, and price alerts. Nothing arrives while DyorHQ is closed, so don't rely on them to protect a position: set a stop-loss on it. Everything is also kept in the in-app center.")
-                    #endif
-                }
-                .brandSectionNote()
+                #if STELLAR_LITE
+                EmptyView()
+                #else
+                Paragraph("Alerts arrive while DyorHQ is open, on any screen: order fills, a Perps position at 80% and 90% of its margin in use, and price alerts. Nothing arrives while DyorHQ is closed, so don't rely on them to protect a position: set a stop-loss on it. Everything is also kept in the in-app center.")
+                #endif
             }
             .disabled(!settings.notificationsEnabled)
         }
@@ -239,13 +223,13 @@ struct TradingPreferencesView: View {
 
     var body: some View {
         @Bindable var settings = settings
-        BrandList {
+        List {
             Section {
                 Stepper(value: $settings.defaultLeverage, in: TradingDefaults.leverageRange, step: 1) {
                     LabeledContent("Default Leverage", value: "\(Int(settings.defaultLeverage))×")
                 }
             } footer: {
-                Paragraph("The leverage a new perps order opens on. Each market still caps it to its own maximum.").brandSectionNote()
+                Paragraph("The leverage a new perps order opens on. Each market still caps it to its own maximum.")
             }
             Section {
                 Picker("Max Slippage", selection: $settings.slippageBps) {
@@ -253,7 +237,7 @@ struct TradingPreferencesView: View {
                     ForEach(TradingDefaults.slippageChoicesBps, id: \.self) { Text(NumberStyle.basisPoints($0)).tag($0) }
                 }
             } footer: {
-                Paragraph("The furthest a market order or swap may move from its quote before it is cancelled.").brandSectionNote()
+                Paragraph("The furthest a market order or swap may move from its quote before it is cancelled.")
             }
         }
         .navigationTitle(tr("Trading Preferences"))
@@ -277,7 +261,7 @@ struct PerplTradingView: View {
     private var liveTriggerCount: Int { trading.ordersAreLive ? trading.openOrders.filter(\.isTrigger).count : 0 }
 
     var body: some View {
-        BrandList {
+        List {
             Section {
                 LabeledContent("Status") { statusLabel }
                 if trading.key != nil {
@@ -300,13 +284,13 @@ struct PerplTradingView: View {
                     HStack {
                         Label("Create a Perpl Account", systemImage: "arrow.up.forward.square")
                         Spacer()
-                        Image(systemName: "safari").foregroundStyle(Color.brandInkSecondary)
+                        Image(systemName: "safari").foregroundStyle(.secondary)
                     }
                 }
             } header: {
-                Text("New to Perpl?").brandSectionNote()
+                Text("New to Perpl?")
             } footer: {
-                Paragraph("Your wallet needs a Perpl account before it can trade. Opens app.perpl.xyz.").brandSectionNote()
+                Paragraph("Your wallet needs a Perpl account before it can trade. Opens app.perpl.xyz.")
             }
 
             Section {
@@ -317,7 +301,7 @@ struct PerplTradingView: View {
                 case .enrolled:
                     Button("Reconnect") { run { try await trading.connect() } }.disabled(busy)
                 case .connecting:
-                    HStack { ProgressView().controlSize(.small); Text("Connecting…").foregroundStyle(Color.brandInkSecondary) }
+                    HStack { ProgressView().controlSize(.small); Text("Connecting…").foregroundStyle(.secondary) }
                 case .needsForwarding:
                     Button("Enable One-Click Trading") { run { try await enableForwarding() } }.disabled(busy)
                 case .connected:
@@ -331,22 +315,19 @@ struct PerplTradingView: View {
                     .disabled(busy)
                 }
             } header: {
-                Text("Connection").brandSectionNote()
+                Text("Connection")
             } footer: {
-                Group {
-                    if let error { InlineError(message: error) }
-                    // A drop that happened outside a tap (idle timeout, rejected key, connection cap) is only on `status`.
-                    else if case .failed(let why) = trading.status { InlineError(message: why) }
-                    else if trading.status == .needsForwarding { Paragraph("Lets Perpl's keeper forward your signed orders. One on-chain transaction.") }
-                }
-                .brandSectionNote()
+                if let error { InlineError(message: error) }
+                // A drop that happened outside a tap (idle timeout, rejected key, connection cap) is only on `status`.
+                else if case .failed(let why) = trading.status { InlineError(message: why) }
+                else if trading.status == .needsForwarding { Paragraph("Lets Perpl's keeper forward your signed orders. One on-chain transaction.") }
             }
 
             if trading.isEnrolled {
                 Section {
                     Button("Remove API Key", role: .destructive) { confirmRemoveKey = true }.disabled(busy)
                 } footer: {
-                    Paragraph("Deletes the key from this device. Take-profit and stop-loss orders already on Perpl stay live.").brandSectionNote()
+                    Paragraph("Deletes the key from this device. Take-profit and stop-loss orders already on Perpl stay live.")
                 }
                 .confirmationDialog("Remove the API key?", isPresented: $confirmRemoveKey, titleVisibility: .visible) {
                     Button("Remove API Key", role: .destructive) { if let address = session.address { trading.forget(address: address) } }
@@ -367,14 +348,14 @@ struct PerplTradingView: View {
 
     private func checkmark(_ on: Bool) -> some View {
         Image(systemName: on ? "checkmark.circle.fill" : "circle")
-            .foregroundStyle(on ? Color.positive : Color.brandInkSecondary)
+            .foregroundStyle(on ? Color.positive : Color.secondary)
     }
 
     @ViewBuilder private var statusLabel: some View {
         switch trading.status {
-        case .notEnrolled: Text("Not connected").foregroundStyle(Color.brandInkSecondary)
-        case .enrolled: Text("Enrolled", comment: "Perpl trading's status: a trading key is set up, not connected yet [tight]").foregroundStyle(Color.brandInkSecondary)
-        case .connecting: Text("Connecting…").foregroundStyle(Color.brandInkSecondary)
+        case .notEnrolled: Text("Not connected").foregroundStyle(.secondary)
+        case .enrolled: Text("Enrolled", comment: "Perpl trading's status: a trading key is set up, not connected yet [tight]").foregroundStyle(.secondary)
+        case .connecting: Text("Connecting…").foregroundStyle(.secondary)
         case .needsForwarding: Text("Enable one-click", comment: "Perpl trading's status: one-click trading still needs enabling [tight]").foregroundStyle(Color.attention)
         case .connected: Text("Ready", comment: "Perpl trading's status: connected and ready to trade [tight]").foregroundStyle(Color.positive)
         case .failed: Text("Error", comment: "Perpl trading's status: the connection failed, a noun [tight]").foregroundStyle(Color.attention)
@@ -410,27 +391,24 @@ struct LanguageView: View {
     @Environment(LanguageStore.self) private var language
 
     var body: some View {
-        BrandList {
+        List {
             Section {
                 row(.system) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("System", comment: "Follows the device's own setting: on Appearance its light or dark look, on the Language screen and menu its language [tight]")
                         Text("Uses your device language (\(language.deviceLanguageName))")
-                            .font(.brand(.footnote))
-                            .foregroundStyle(Color.brandInkSecondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 ForEach(language.available) { option in
                     row(.language(option)) { Text(verbatim: option.endonym) }
                 }
             } footer: {
-                Group {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Paragraph("Face ID and permission prompts change the next time you open Alliodesk.")
-                        if language.available.count < 2 { Text("More languages are coming in the next update.") }
-                    }
+                VStack(alignment: .leading, spacing: 8) {
+                    Paragraph("Face ID and permission prompts change the next time you open Alliodesk.")
+                    if language.available.count < 2 { Text("More languages are coming in the next update.") }
                 }
-                .brandSectionNote()
             }
         }
         .navigationTitle(tr("Language"))
@@ -449,7 +427,7 @@ struct LanguageView: View {
             }
             .contentShape(Rectangle())
         }
-        .foregroundStyle(Color.brandInk)
+        .foregroundStyle(.primary)
         .accessibilityAddTraits(language.choice == choice ? .isSelected : [])
     }
 }
@@ -488,17 +466,17 @@ struct AppearanceSheet: View {
                         Button { settings.appearance = mode } label: {
                             VStack(spacing: 10) {
                                 Image(systemName: mode.symbol).font(.title2)
-                                Text(mode.label).font(.brand(.subheadline, weight: .medium))
+                                Text(mode.label).font(.subheadline.weight(.medium))
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 20)
-                            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             .overlay {
                                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(settings.appearance == mode ? Color.brand : Color.clear, lineWidth: 2)
+                                    .strokeBorder(settings.appearance == mode ? Color.accentColor : Color.clear, lineWidth: 2)
                             }
                         }
-                        .foregroundStyle(settings.appearance == mode ? Color.brandInk : Color.brandInkSecondary)
+                        .foregroundStyle(settings.appearance == mode ? Color.primary : Color.secondary)
                     }
                 }
 
@@ -526,7 +504,7 @@ struct AppearanceSheet: View {
         // dark app (and the other way round). Styling the sheet from the chosen mode, and drawing its backdrop in
         // SwiftUI instead of the default UIKit material, makes the whole sheet follow every tap immediately.
         .environment(\.colorScheme, settings.appearance.resolved)
-        .presentationBackground(BrandPalette.color(settings.appearance.resolved == .dark ? BrandToken.canvas.dark : BrandToken.canvas.light))
+        .presentationBackground(Color(uiColor: .systemGroupedBackground.resolvedColor(with: UITraitCollection(userInterfaceStyle: settings.appearance.resolved == .dark ? .dark : .light))))
     }
 
     private func swatch(_ color: Color, _ label: LocalizedStringKey) -> some View {
@@ -536,11 +514,11 @@ struct AppearanceSheet: View {
     private func swatch(_ color: Color, _ label: Text) -> some View {
         HStack(spacing: 8) {
             Circle().fill(color).frame(width: 12, height: 12)
-            label.font(.brand(.subheadline))
+            label.font(.subheadline)
             Spacer()
         }
         .padding(12)
-        .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -560,7 +538,7 @@ private struct MeraSessionSection: View {
                         let clock = String(format: "%02d:%02d", left / 60, left % 60) // not localized: minutes and seconds
                         Text("Unlocked · \(clock) left").monospacedDigit().foregroundStyle(Color.positive)
                     } else {
-                        Text("Locked", comment: "The passkey session is locked or has ended: the next signature asks for the passkey [tight]").foregroundStyle(Color.brandInkSecondary)
+                        Text("Locked", comment: "The passkey session is locked or has ended: the next signature asks for the passkey [tight]").foregroundStyle(.secondary)
                     }
                 } label: {
                     Text("Session", comment: "The passkey's signing session, a label [tight]")
@@ -574,13 +552,10 @@ private struct MeraSessionSection: View {
             .disabled(changing)
             Button("Lock now", systemImage: "lock") { Haptics.tap(); mera.end() }.disabled(!mera.isUnlocked)
         } header: {
-            Text("Passkey").brandSectionNote()
+            Text("Passkey")
         } footer: {
-            Group {
-                if let error { InlineError(message: error) }
-                else { Paragraph("Signs without another prompt until the session ends; then \(BiometricGate.promptName) again. A new length applies from the next session, and a longer one needs \(BiometricGate.promptName).") }
-            }
-            .brandSectionNote()
+            if let error { InlineError(message: error) }
+            else { Paragraph("Signs without another prompt until the session ends; then \(BiometricGate.promptName) again. A new length applies from the next session, and a longer one needs \(BiometricGate.promptName).") }
         }
     }
 

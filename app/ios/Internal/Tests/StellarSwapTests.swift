@@ -441,7 +441,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(view.contains("let holds = tier.holdsToConfirm || tier == .blocked"), "a route past the block is held, never sent on a tap")
         XCTAssertTrue(details.contains("you get about \\(NumberStyle.basisPoints(model.impactBps ?? 0)) less"), "Details' warning names the figure its tier reads")
         XCTAssertTrue(details.contains("Paragraph(StellarSwapWords.testnetNote)"), "in Details")
-        XCTAssertTrue(view.contains("SwapCapsuleButton(title: Text(verbatim: StellarSwapWords.action(model))"))
+        XCTAssertTrue(view.contains("PrimaryButton(title: StellarSwapWords.action(model), isBusy: false, isDisabled: model.review == nil)"))
         var lite = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { lite.deleteLastPathComponent() }
         let sheet = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
@@ -661,37 +661,18 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertTrue(sheet.contains(".accessibilityAction { flow.voiceOverActivate(enabled: !isDisabled && !isBusy) }"))
         XCTAssertTrue(sheet.contains("isPresented: $flow.asking"))
         XCTAssertTrue(sheet.contains("Button(title) { if flow.answer(confirm: true, enabled: !isDisabled && !isBusy) { action() } }"))
-        // Enabled: the brand's full fill; disabled: the brand's unavailable one (PrimaryButton's), unless the caller passes its own.
-        XCTAssertTrue(sheet.contains("Capsule().fill(unavailable ? unavailableFill : fill)"))
-        XCTAssertTrue(sheet.contains("var fill: Color = .brand\n"), "the enabled look stays the brand's by default")
-        XCTAssertTrue(sheet.contains("var ink: Color = .onBrand\n"), "white on Signal Blue, Midnight on Sky")
-        XCTAssertTrue(sheet.contains("var unavailableFill: Color = .brandUnavailable\n"), "PrimaryButton's unavailable fill by default")
-        XCTAssertTrue(sheet.contains("var unavailableInk: Color = .brandInkSecondary\n"))
-        XCTAssertTrue(sheet.contains(".foregroundStyle(unavailable ? unavailableInk : ink)"))
-        XCTAssertTrue(sheet.contains(".font(font)"), "the title in the caller's type")
-        XCTAssertEqual(HoldToConfirmButton(title: "Swap", question: "Sure?") {}.font, .brand(.headline), "the list review: the headline in the serif")
+        // Enabled: the brand's full fill; disabled: PrimaryButton's neutral one.
+        XCTAssertTrue(sheet.contains("Capsule().fill(unavailable ? Color(.systemGray5) : Color.brand)"))
     }
 
-    /// The swap's review draws its held Confirm in the brand, as its tapped Confirm: the brand's button type, Sky with
-    /// Midnight text while it can be held, and the brand's unavailable fill and secondary ink while it can't.
-    func testTheSwapReviewsHeldConfirmIsInTheBrand() throws {
+    /// The swap's review draws its held Confirm as the list review does (DyorHQ's look: the brand purple with white
+    /// text, PrimaryButton's neutral fill while it can't be held), and its tapped Confirm takes the same colours.
+    func testTheSwapReviewsHeldConfirmMatchesTheListReview() throws {
         let layout = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapReviewViews.swift" }?.text)
-        XCTAssertTrue(layout.contains("""
-            HoldToConfirmButton(title: confirm.title, question: hold, isBusy: confirm.busy, isDisabled: confirm.off,
-                                                        fill: .brandAction, ink: .brandOnAction, font: .brandButton,
-                                                        unavailableFill: .brandUnavailable, unavailableInk: .brandInkSecondary, action: onConfirm)
-            """))
-        let button = HoldToConfirmButton(title: "Swap", question: "Sure?", fill: .brandAction, ink: .brandOnAction, font: .brandButton,
-                                         unavailableFill: .brandUnavailable, unavailableInk: .brandInkSecondary) {}
-        XCTAssertEqual(button.font, .brandButton)
-        XCTAssertEqual(drawn(button.unavailableFill), drawn(.brandUnavailable))
-        XCTAssertEqual(drawn(button.unavailableInk), drawn(.brandInkSecondary))
-        XCTAssertEqual(drawn(button.fill), drawn(.brandAction))
-        // The tapped Confirm beside it takes the same three.
+        XCTAssertTrue(layout.contains("HoldToConfirmButton(title: confirm.title, question: hold, isBusy: confirm.busy, isDisabled: confirm.off, action: onConfirm)"))
         let parts = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapParts.swift" }?.text)
-        XCTAssertTrue(parts.contains(".font(.brandButton)"))
-        XCTAssertTrue(parts.contains("Capsule().fill(unavailable ? Color.brandUnavailable : Color.brandAction)"))
-        XCTAssertTrue(parts.contains(".foregroundStyle(unavailable ? Color.brandInkSecondary :"))
+        XCTAssertTrue(parts.contains("case .filled: Capsule().fill(unavailable ? Color(.systemGray5) : Color.brand)"))
+        XCTAssertTrue(parts.contains(".foregroundStyle(unavailable ? Color(.secondaryLabel) : kind == .filled ? Color.white : Color.primary)"))
     }
 
     /// The screen shows the best route only, "via" its venue, with its minimum: no list of venues, no venue to pick.
@@ -1801,16 +1782,6 @@ final class StellarSwapTests: XCTestCase {
                        "CAAQ…C526", "an asset neither side is: its short id")
     }
 
-    /// `color` as drawn, light then dark, as 0xRRGGBB: two brand colours made apart compare by what they draw.
-    private func drawn(_ color: Color) -> [UInt32] {
-        [UIUserInterfaceStyle.light, .dark].map { style in
-            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
-            UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            func byte(_ value: CGFloat) -> UInt32 { UInt32(max(0, min(255, (value * 255).rounded()))) }
-            return byte(red) << 16 | byte(green) << 8 | byte(blue)
-        }
-    }
-
     // MARK: - Source rules
 
     /// Swap's sources (ios/DyorHQ/Lite/Trade), read from this checkout.
@@ -2081,10 +2052,12 @@ extension StellarSwapTests {
         XCTAssertEqual(paths.map(\.percent).reduce(0, +), 100)
     }
 
-    /// Until quotes carry a split, a route is one path at 100% through its venue, with a pool per hop.
+    /// Until quotes carry a split, a route is one path at 100% through its venue, with a pool per hop. The hop in the
+    /// middle is a pinned token (testnet Blend's USDC), as Swap offers only routes the phone would sign (`signable`).
     func testARouteIsOnePathWithAPoolPerHop() async throws {
         let source = FakeSwapSource()
-        source.quotes = [try quote([("soroswap", 18_900_000, 18_711_000)], paths: ["soroswap": [xlmContract, eurcContract, usdcContract]])]
+        let pinnedMiddle = "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU"
+        source.quotes = [try quote([("soroswap", 18_900_000, 18_711_000)], paths: ["soroswap": [xlmContract, pinnedMiddle, usdcContract]])]
         let model = try model(source)
         model.amountText = "10"
         await quoteOnce(model)
@@ -2173,7 +2146,7 @@ extension StellarSwapTests {
         XCTAssertTrue(layout.contains("""
                     case .progress:
                         SwapCapsuleButton(title: Text("Close"),
-                                          kind: .outlined, isDisabled: !kind.closes, action: onClose)
+                                          kind: .neutral, isDisabled: !kind.closes, action: onClose)
             """), "the in-progress screen's Close")
         XCTAssertFalse(layout.contains("You can close this screen"), "nothing invites a close it won't take")
         var lite = URL(fileURLWithPath: #filePath)
@@ -2199,30 +2172,22 @@ extension StellarSwapTests {
                       "sent, outcome unknown: amber")
     }
 
-    /// The run's step line takes the brand's type and colours on the swap's screens: its secondary ink for a step
-    /// preparing or sent, and View in the brand's type and action colour. The list review's rows keep their sizes, in the
-    /// serif.
-    func testTheSwapsStepLineIsInTheBrand() throws {
-        typealias Look = StellarTransactionProgress.Look
-        XCTAssertEqual(Look.brand.font, .brandCallout)
-        XCTAssertEqual(Look.brand.linkFont, .brandFootnote)
-        XCTAssertEqual(drawn(try XCTUnwrap(Look.brand.linkTint)), drawn(.brandAction))
-        XCTAssertEqual(Look.list.font, .brand(.subheadline), "the list review: the subheadline in the serif")
-        XCTAssertEqual(Look.list.linkFont, .brand(.footnote))
-        XCTAssertNil(Look.list.linkTint, "the app's tint, as before")
-        XCTAssertEqual(StellarTransactionProgress(steps: []).look, .list, "every other caller keeps the list's look")
-
+    /// The run's step line is the list review's on every screen (DyorHQ's look): the subheadline, `.secondary` for a
+    /// step preparing or sent, View in the footnote and the app's tint. The swap's screens and the list review show the
+    /// same rows, with no look of their own.
+    func testTheSwapsStepLineIsTheListReviews() throws {
         var lite = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { lite.deleteLastPathComponent() }
         let progress = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Design/StellarTransactionProgress.swift"), encoding: .utf8)
-        XCTAssertTrue(progress.contains("var secondary: AnyShapeStyle { AnyShapeStyle(Color.brandInkSecondary) }"), "the brand's secondary ink in both looks")
-        XCTAssertEqual(progress.components(separatedBy: ".foregroundStyle(look.secondary)").count - 1, 2, "preparing and sent")
-        XCTAssertFalse(progress.contains(".foregroundStyle(.secondary)"))
-        XCTAssertEqual(progress.components(separatedBy: ".font(look.linkFont).tint(look.linkTint)").count - 1, 2, "View, as a button and as a link")
+        XCTAssertTrue(progress.contains("        .font(.subheadline)\n        .symbolRenderingMode(.hierarchical)"))
+        XCTAssertEqual(progress.components(separatedBy: ".foregroundStyle(.secondary)").count - 1, 2, "preparing and sent")
+        XCTAssertTrue(progress.contains("Button(\"View\") { onView(hash) }.font(.footnote)"))
+        XCTAssertTrue(progress.contains("Link(\"View\", destination: page).font(.footnote)"))
+        XCTAssertFalse(progress.contains("var look"), "one look for every caller")
         let sheet = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Wallet/StellarConfirmationSheet.swift"), encoding: .utf8)
-        XCTAssertEqual(sheet.components(separatedBy: "StellarTransactionProgress(steps: run.progress.steps, onView: onView, look: .brand)").count - 1, 2,
-                       "in progress, and after a failure that sent something")
-        XCTAssertTrue(sheet.contains("Section { StellarTransactionProgress(steps: run.progress.steps, onView: onView) } header: { Text(\"Progress\").brandSectionNote() }"), "the list review")
+        XCTAssertEqual(sheet.components(separatedBy: "StellarTransactionProgress(steps: run.progress.steps, onView: onView) }").count - 1, 3,
+                       "the list review's section, in progress, and after a failure that sent something")
+        XCTAssertTrue(sheet.contains("Section(\"Progress\") { StellarTransactionProgress(steps: run.progress.steps, onView: onView) }"), "the list review")
     }
 
     /// The card's sold amount is the plan's bound spend of the side sold, found by its id or contract.
@@ -2241,13 +2206,13 @@ extension StellarSwapTests {
     func testTheSwapTabIsTheCardsTheLineAndOneAction() throws {
         let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
         for part in ["sellCard", "receiveCard.overlay(alignment: .top) { flipButton", "noticeLine", ".safeAreaInset(edge: .bottom)",
-                     "SwapCapsuleButton(title: Text(verbatim: StellarSwapWords.action(model)), isDisabled: model.review == nil)",
+                     "PrimaryButton(title: StellarSwapWords.action(model), isBusy: false, isDisabled: model.review == nil) { onReview() }",
                      "ForEach([25, 50, 100], id: \\.self)", ".keyboardType(.decimalPad)", "StellarSwapHistorySheet(", "StellarSwapDetailsSheet(model: model",
                      "swap: review.presentation("] {
             XCTAssertTrue(view.contains(part), part)
         }
         XCTAssertFalse(view.contains("List {"), "no list: the history has its own sheet")
-        XCTAssertFalse(view.contains(".font(.system"), "brand type only")
+        XCTAssertFalse(view.contains(".font(.system"), "the system's text styles only")
     }
 
     // MARK: - Accessibility and brand
@@ -2306,8 +2271,9 @@ extension StellarSwapTests {
         let parts = try XCTUnwrap(sources.first { $0.name == "StellarSwapParts.swift" }?.text)
         XCTAssertTrue(parts.contains("title.lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)"))
         XCTAssertFalse(parts.contains("title.lineLimit(1)"))
-        XCTAssertTrue(parts.contains(".frame(maxWidth: .infinity, minHeight: 54)"), "a minimum, never a fixed height")
-        XCTAssertTrue(parts.contains(".font(.custom(BrandFont.bold, fixedSize: size * 0.42))"), "the monogram doesn't grow past its disc")
+        XCTAssertTrue(parts.contains(".frame(maxWidth: .infinity, minHeight: minHeight)"), "a minimum, never a fixed height")
+        XCTAssertTrue(parts.contains("var minHeight: CGFloat = 62"), "PrimaryButton's 62 pt")
+        XCTAssertTrue(parts.contains(".font(.system(size: size * 0.42, weight: .bold, design: .rounded))"), "the monogram doesn't grow past its disc")
         let layout = try XCTUnwrap(sources.first { $0.name == "StellarSwapReviewViews.swift" }?.text)
         XCTAssertTrue(layout.contains("let stacked = typeSize.isAccessibilitySize"))
         XCTAssertTrue(layout.contains("stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))"))
@@ -2337,18 +2303,30 @@ extension StellarSwapTests {
         XCTAssertTrue(layout.contains(".accessibilityValue(StellarSwapReviewWords.shown(showsDetails))"))
     }
 
-    /// Swap History's sheet is in the brand: the serif title in ink, Done in the brand's type and action colour, the rows
-    /// in ink with a secondary chevron, never the system's primary or tertiary.
-    func testSwapHistorysSheetIsInTheBrand() throws {
+    /// Swap History's sheet is DyorHQ's: a grouped list under the system's inline title with a system Done, and the rows
+    /// as main drew them (the line in primary, the time and chevron in tertiary).
+    func testSwapHistorysSheetIsDyorHQs() throws {
         let history = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapHistory.swift" }?.text)
-        XCTAssertTrue(history.contains("ToolbarItem(placement: .principal) {\n                    Text(\"Swap History\").font(.brandTitle).foregroundStyle(Color.brandInk)"))
-        XCTAssertTrue(history.contains("Text(\"Done\").font(.brandBodyBold).foregroundStyle(Color.brandAction)"))
-        XCTAssertFalse(history.contains("Button(\"Done\")"))
-        XCTAssertTrue(history.contains("Link(destination: page) { content }.foregroundStyle(Color.brandInk)"))
-        XCTAssertTrue(history.contains("Image(systemName: \"chevron.right\").font(.caption2).foregroundStyle(Color.brandInkSecondary)"))
-        for system in [".primary)", ".tertiary)", ".secondary)"] {
-            XCTAssertFalse(history.contains(".foregroundStyle(\(system)"), system)
-        }
+        XCTAssertTrue(history.contains(".listStyle(.insetGrouped)\n            .navigationTitle(tr(\"Swap History\"))\n            .navigationBarTitleDisplayMode(.inline)"))
+        XCTAssertTrue(history.contains("Button(\"Done\") { dismiss() }"))
+        XCTAssertFalse(history.contains("ToolbarItem(placement: .principal)"), "the system's title, no title of its own")
+        XCTAssertTrue(history.contains("Link(destination: page) { content }.foregroundStyle(.primary)"))
+        XCTAssertTrue(history.contains("Image(systemName: \"chevron.right\").font(.caption2).foregroundStyle(.tertiary)"))
+    }
+
+    /// Limit orders aren't ready, so this build leaves them out: `LiteFeatures.limitOrders` is off, Swap's Limit Order
+    /// button sits inside its check, and the sheet's presentation stays false while it is off (the demo screen too).
+    func testLimitOrdersAreLeftOutUntilTheyAreReady() throws {
+        XCTAssertFalse(LiteFeatures.limitOrders, "not ready yet: flip to true to bring limit orders back")
+        let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
+        XCTAssertTrue(view.contains("if LiteFeatures.limitOrders {\n                            Button { Haptics.selection(); showLimitOrder = true } label: {"))
+        XCTAssertTrue(view.contains("Binding(get: { LiteFeatures.limitOrders && showLimitOrder }, set: { showLimitOrder = $0 })"))
+        XCTAssertEqual(view.components(separatedBy: "showLimitOrder = true").count - 1, 1, "one way in, behind the flag")
+        XCTAssertFalse(view.contains("isPresented: $showLimitOrder"), "the sheet only through the flag's binding")
+        var folder = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { folder.deleteLastPathComponent() }
+        let demo = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Debug/SwapDemo.swift"), encoding: .utf8)
+        XCTAssertTrue(demo.contains("if LiteFeatures.limitOrders { Button {} label: { Image(systemName: \"list.bullet.rectangle\") } }"))
     }
 
     /// The Limit Order sheet, opened from Swap, says no Alliodesk fee, in English and every language the app ships.

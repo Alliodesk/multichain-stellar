@@ -1,6 +1,5 @@
 import BigInt
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// A unified, in-app feed of everything the wallet does across DyorHQ — launches, curve buys/sells, swaps and perp
@@ -13,7 +12,7 @@ struct RecentActivityView: View {
     @State private var model = RecentActivityModel()
 
     var body: some View {
-        BrandList {
+        List {
             if model.items.isEmpty {
                 if model.loading || model.historyFilling {
                     // Nothing recorded here yet, and the chain history still being read: how far it has got, never
@@ -21,9 +20,9 @@ struct RecentActivityView: View {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         if model.loading {
-                            Text("Loading activity…").foregroundStyle(Color.brandInkSecondary)
+                            Text("Loading activity…").foregroundStyle(.secondary)
                         } else {
-                            Text("Reading your history… \(NumberStyle.percent(model.historyProgress * 100, fractionDigits: 0, signed: false))").foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                            Text("Reading your history… \(NumberStyle.percent(model.historyProgress * 100, fractionDigits: 0, signed: false))").foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                 } else if let incomplete = model.incomplete ?? model.historyUnread {
@@ -49,7 +48,7 @@ struct RecentActivityView: View {
                         // Older rows from the chain join the list as the history fills in.
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Reading your history… \(NumberStyle.percent(model.historyProgress * 100, fractionDigits: 0, signed: false))").font(.footnote).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                            Text("Reading your history… \(NumberStyle.percent(model.historyProgress * 100, fractionDigits: 0, signed: false))").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                         }
                     }
                     ForEach(model.items) { RecentActivityRow(item: $0) }
@@ -92,7 +91,7 @@ private struct RecentActivityRow: View {
     var body: some View {
         Group {
             if let hash = item.hash {
-                Link(destination: Monad.explorerTransaction(hash)) { content }.foregroundStyle(Color.brandInk)
+                Link(destination: Monad.explorerTransaction(hash)) { content }.foregroundStyle(.primary)
             } else {
                 content
             }
@@ -108,12 +107,12 @@ private struct RecentActivityRow: View {
                 .foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.subheadline.weight(.medium))
-                if !item.subtitle.isEmpty { Text(item.subtitle).font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit() }
+                if !item.subtitle.isEmpty { Text(item.subtitle).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(Color.brandInkSecondary)
-                if item.hash != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.brandInkSecondary) }
+                Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(.tertiary)
+                if item.hash != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary) }
             }
         }
         .contentShape(Rectangle())

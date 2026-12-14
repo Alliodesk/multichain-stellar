@@ -1,7 +1,6 @@
 // Stellar copy of ios/DyorHQ/Design/Components.swift AddressRow (42cd8c7 sha256:6746f410615e)
 // A copyable Stellar address row (docs/DESIGN-stellar-parity.md §3.5, §3.10). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
-import DyorLite
 import SwiftUI
 
 /// Copyable Stellar address row. Its title is a catalog key when written in the code, a resource that names its Stellar
@@ -31,7 +30,7 @@ struct StellarAddressRow: View {
     var body: some View {
         LabeledContent {
             StellarAddressText(address)
-                .foregroundStyle(Color.brandInkSecondary)
+                .foregroundStyle(.secondary)
         } label: {
             title
         }

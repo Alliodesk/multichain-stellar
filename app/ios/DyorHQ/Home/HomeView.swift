@@ -1,7 +1,6 @@
 import BigInt
 import Charts
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// Portfolio first, then the market. The layout follows a trading app's home: a balance hero with the spot,
@@ -59,7 +58,7 @@ struct HomeView: View {
                 // garbled on its first opening (build 23 speed work). Home's own line sits under the balance, beside Total
                 // Volume's column, so the card keeps its height when it goes while that column is the taller (`savedLine`).
             }
-            .background(Color.brandCanvas)
+            .background(Color(.systemGroupedBackground))
             .scrollIndicators(.hidden)
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .top, spacing: 0) { HomeHeader(showSearch: $showSearch, error: model.error ?? volumeError, updatedAt: model.updatedAt) }
@@ -148,7 +147,7 @@ struct HomeView: View {
                     HStack(spacing: 8) {
                         Text(PriceFormat.usdValue(changeAmount, signed: true))
                             .font(.subheadline.weight(.medium)).monospacedDigit()
-                            .foregroundStyle(unread ? Color.brandInkSecondary : changeAmount < 0 ? Color.negative : Color.positive)
+                            .foregroundStyle(unread ? Color.secondary : changeAmount < 0 ? Color.negative : Color.positive)
                         ChangeBadge(value: unread ? 0 : model.change24h ?? 0)
                     }
                     .unreadFigure(unread)
@@ -161,9 +160,9 @@ struct HomeView: View {
             Divider()
 
             HStack(alignment: .top) {
-                statColumn("Avail. Balance", value: model.availableBalance, tint: Color.brandInk)
+                statColumn("Avail. Balance", value: model.availableBalance, tint: .primary)
                 Spacer()
-                statColumn("In Use", value: model.inUse, tint: (model.inUse ?? 0) > 0 ? .positive : Color.brandInk, alignment: .trailing)
+                statColumn("In Use", value: model.inUse, tint: (model.inUse ?? 0) > 0 ? .positive : .primary, alignment: .trailing)
             }
 
             Divider()
@@ -207,9 +206,9 @@ struct HomeView: View {
         return VStack(alignment: .trailing, spacing: 4) {
             Button { Haptics.tap(); router.presented = .portfolio } label: {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("Total Volume").font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                    Text("Total Volume").font(.subheadline).foregroundStyle(.secondary)
                     Text(PriceFormat.usdValue(volume ?? 0))
-                        .font(.headline).monospacedDigit().foregroundStyle(Color.brandInk)
+                        .font(.headline).monospacedDigit().foregroundStyle(.primary)
                         .contentTransition(.numericText(value: volume ?? 0))
                         .unreadFigure(volume == nil)
                 }
@@ -225,7 +224,7 @@ struct HomeView: View {
                 // of older trades is never taken for the whole. Not before the store's instant read has landed (`read`):
                 // the figure is a placeholder until then, and the line would flash "0%".
                 Text("Reading your history… \(NumberStyle.percent(env.portfolio.historyProgress(router.period, scans: WalletHistoryScans.volume) * 100, fractionDigits: 0, signed: false))")
-                    .font(.caption2).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
             }
             Menu {
                 Picker("Period", selection: $router.period) {
@@ -237,9 +236,9 @@ struct HomeView: View {
                     Text(router.period.label).font(.subheadline.weight(.medium))
                     Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
                 }
-                .foregroundStyle(Color.brandInk)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.brandControl, in: Capsule())
+                .background(Color(.tertiarySystemFill), in: Capsule())
             }
             .accessibilityLabel("Volume period")
         }
@@ -271,7 +270,7 @@ struct HomeView: View {
     /// `value` nil: the part it comes from isn't read for the wallet yet, so a placeholder (`unreadFigure`).
     private func statColumn(_ title: LocalizedStringKey, value: Double?, tint: Color, alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
-            Text(title).font(.footnote).foregroundStyle(Color.brandInkSecondary)
+            Text(title).font(.footnote).foregroundStyle(.secondary)
             Text(PriceFormat.usdValue(value ?? 0)).font(.headline).monospacedDigit().foregroundStyle(tint)
                 .unreadFigure(value == nil)
         }
@@ -283,7 +282,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 Circle().fill(dot).frame(width: 7, height: 7)
-                Text(verbatim: category.label).font(.caption).foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: category.label).font(.caption).foregroundStyle(.secondary)
             }
             Text(PriceFormat.usdValue(value ?? 0))
                 .font(.subheadline.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
@@ -336,7 +335,7 @@ struct HomeView: View {
 
             let tokens = model.topTokens(tokenTab)
             if tokens.isEmpty {
-                Text("Loading markets…").font(.subheadline).foregroundStyle(Color.brandInkSecondary).frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
+                Text("Loading markets…").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center).padding(.vertical, 12)
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(tokens.prefix(6).enumerated()), id: \.element.id) { index, row in
@@ -475,7 +474,7 @@ struct HomeView: View {
     private func holdingsEmpty(_ title: LocalizedStringKey, _ detail: LocalizedStringResource) -> some View {
         VStack(spacing: 4) {
             Text(title).font(.subheadline.weight(.medium))
-            Paragraph(detail).font(.footnote).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+            Paragraph(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 20)
@@ -489,7 +488,7 @@ struct HomeView: View {
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(reading).font(.subheadline).foregroundStyle(Color.brandInkSecondary)
+                Text(reading).font(.subheadline).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 20)
@@ -558,9 +557,9 @@ private struct HomeAction: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .foregroundStyle(Color.brandInk)
+        .foregroundStyle(.primary)
     }
 }
 
@@ -589,7 +588,7 @@ struct AllocationDonut: View {
             .frame(width: 128, height: 128)
             .overlay {
                 VStack(spacing: 1) {
-                    Text("Total").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                    Text("Total").font(.caption2).foregroundStyle(.secondary)
                     Text(PriceFormat.usdValue(total)).font(.subheadline.weight(.semibold)).monospacedDigit()
                         .minimumScaleFactor(0.6).lineLimit(1)
                 }
@@ -603,7 +602,7 @@ struct AllocationDonut: View {
                         Text(segment.label).font(.subheadline)
                         Spacer(minLength: 8)
                         Text(NumberStyle.percent(hasValue ? segment.value / total * 100 : 0, fractionDigits: 1, signed: false))
-                            .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(Color.brandInkSecondary)
+                            .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
             }
@@ -630,7 +629,7 @@ private struct TokenListRow: View {
 
     var body: some View {
         HStack(spacing: Self.spacing) {
-            Text(verbatim: "\(rank)").font(.footnote.monospacedDigit()).foregroundStyle(Color.brandInkSecondary).frame(width: rankWidth, alignment: .center)
+            Text(verbatim: "\(rank)").font(.footnote.monospacedDigit()).foregroundStyle(.tertiary).frame(width: rankWidth, alignment: .center)
             TokenLogo(token: row.token, size: Self.logoSize)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
@@ -638,7 +637,7 @@ private struct TokenListRow: View {
                     // Top Tokens lists no token the wallet was sent unasked (`HomeModel.topTokens`).
                     TokenBadgeView(token: row.token, receivedUnasked: false)
                 }
-                Text(row.token.displayName).font(.caption).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                Text(row.token.displayName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             USDText(price: row.usd, font: .subheadline.weight(.medium))
@@ -664,18 +663,18 @@ private struct HoldingRow: View {
                     Text(row.token.symbol).font(.subheadline.weight(.semibold))
                     TokenBadgeView(token: row.token, receivedUnasked: unverified)
                 }
-                AmountText(amount: row.balance, token: row.token, compact: true, font: .caption).foregroundStyle(Color.brandInkSecondary)
+                AmountText(amount: row.balance, token: row.token, compact: true, font: .caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             if row.notTradingYet {
                 // A Moment still collecting: no pool yet, so no price, and no value to show.
-                Text("Not trading yet").font(.subheadline.weight(.medium)).foregroundStyle(Color.brandInkSecondary)
+                Text("Not trading yet").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
             } else {
                 VStack(alignment: .trailing, spacing: 1) {
                     USDText(value: row.value, font: .subheadline.weight(.medium))
                     // Always surface the per-unit price next to the 24h change, even for tokens with a small balance.
                     HStack(spacing: 5) {
-                        USDText(price: row.usd, font: .caption2).foregroundStyle(Color.brandInkSecondary)
+                        USDText(price: row.usd, font: .caption2).foregroundStyle(.secondary)
                         ChangeText(value: row.change24h, style: .caption2)
                     }
                 }
@@ -700,13 +699,13 @@ private struct LaunchHoldingRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(holding.launch.symbol).font(.subheadline.weight(.semibold))
                 Text(verbatim: "\(NumberStyle.units(holding.balance, decimals: 18, compact: true)) \(holding.launch.symbol)")
-                    .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 USDText(value: value, font: .subheadline.weight(.medium))
                 (holding.launch.phase == .bonding ? Text("\(holding.launch.progressBps / 100)% to graduation") : Text(verbatim: holding.launch.phase.title))
-                    .font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                    .font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 8)
@@ -730,14 +729,14 @@ private struct PositionSummaryRow: View {
                         .foregroundStyle(position.side == .long ? Color.positive : Color.negative)
                 }
                 Text("\(NumberStyle.number(position.size)) at \(NumberStyle.number(position.entry))", comment: "A perp position's size, then the price it was opened at")
-                    .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 Text(PriceFormat.usdValue(position.unrealized, signed: true))
                     .font(.subheadline.weight(.medium)).monospacedDigit()
                     .foregroundStyle(position.unrealized < 0 ? Color.negative : Color.positive)
-                Text("Unrealized", comment: "Under a perp position's unrealized profit or loss [tight]").font(.caption2).foregroundStyle(Color.brandInkSecondary)
+                Text("Unrealized", comment: "Under a perp position's unrealized profit or loss [tight]").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 8)
@@ -755,7 +754,7 @@ private struct PositionSummaryRow: View {
 extension View {
     /// The standard grouped card: secondary surface, continuous corners, hairline separation from the ground.
     func cardBackground() -> some View {
-        background(Color.brandCard, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// A figure not read yet (`unread`) — on Home, a part of the wallet; on My Launchpad, a stat, a holding's value or its
@@ -1289,13 +1288,13 @@ struct TokenDetailView: View {
     private var badge: TokenBadge { env.dyorCoins.badge(row.token, receivedUnasked: received) }
 
     var body: some View {
-        BrandList {
+        List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .center, spacing: 10) {
                         TokenLogo(token: row.token, size: 44)
                         if notTradingYet {
-                            Text("Not trading yet").font(.system(.title2, design: .rounded).weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+                            Text("Not trading yet").font(.system(.title2, design: .rounded).weight(.semibold)).foregroundStyle(.secondary)
                         } else {
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 USDText(price: price, font: .system(.largeTitle, design: .rounded).weight(.semibold))
@@ -1305,15 +1304,15 @@ struct TokenDetailView: View {
                     }
                     // A DyorHQ coin: its move against its pair asset, then where its price comes from.
                     if !notTradingYet, let pairChange = info?.pairChangeText {
-                        Text(pairChange).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(Color.brandInkSecondary)
+                        Text(pairChange).font(.footnote.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
                     }
                     if !notTradingYet, let source = info?.sourceLine {
-                        Text(source).font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                        Text(source).font(.footnote).foregroundStyle(.secondary)
                     }
                     if notTradingYet {
-                        Paragraph("Its Moment hasn't graduated yet, so the coin has no market. It trades once the Moment graduates.").font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                        Paragraph("Its Moment hasn't graduated yet, so the coin has no market. It trades once the Moment graduates.").font(.footnote).foregroundStyle(.secondary)
                     } else {
-                        Text("Past 24 hours").font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                        Text("Past 24 hours").font(.footnote).foregroundStyle(.secondary)
                         PriceChart(points: history, isLoading: loadingHistory, tint: (change ?? 0) < 0 ? Color.negative : Color.positive)
                             .frame(height: 180)
                     }
@@ -1325,7 +1324,7 @@ struct TokenDetailView: View {
                 Section {
                     Label(title, systemImage: "exclamationmark.shield").font(.subheadline.weight(.semibold)).foregroundStyle(Color.attention)
                     Paragraph("This token carries the name of another token but is a different contract. Check the contract below before you trade it, and never follow a link or site its name points to.")
-                        .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             } else if badge.isDyorHQ, let coin = env.dyorCoins.coin(row.token.address) {
                 launchedOnDyorHQ(coin)
@@ -1335,26 +1334,26 @@ struct TokenDetailView: View {
                     Text(received
                          ? "This token arrived in your wallet without you choosing it in DyorHQ. Anyone can send any token to any wallet, with any name — including a real token's. Check the contract below before you trade it, and never follow a link or site its name points to."
                          : "This token's name or symbol has characters that can make it read as another. Check the contract below before you trade it, and never follow a link or site its name points to.")
-                        .font(.footnote).foregroundStyle(Color.brandInkSecondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if row.balance > 0 {
-                Section {
+                Section("Your Balance") {
                     LabeledContent("Amount") { AmountText(amount: row.balance, token: row.token) }
                     LabeledContent("Value") {
-                        if notTradingYet { Text("Not trading yet").foregroundStyle(Color.brandInkSecondary) } else { USDText(value: price.map { Amount.units(row.balance, decimals: row.token.decimals) * $0 }) }
+                        if notTradingYet { Text("Not trading yet").foregroundStyle(.secondary) } else { USDText(value: price.map { Amount.units(row.balance, decimals: row.token.decimals) * $0 }) }
                     }
-                } header: { Text("Your Balance").brandSectionNote() }
+                }
             }
-            Section {
+            Section("About") {
                 LabeledContent("Name", value: row.token.displayName)
                 if !row.token.isNative { AddressRow(title: "Contract", address: row.token.address) }
                 LabeledContent("Decimals", value: String(row.token.decimals))
-            } header: { Text("About").brandSectionNote() }
+            }
             Section {
                 if !SwapEngine.isTradable(row.token) {
                     // A retired cohort's Moment coin: past cohorts are claim-only, so no swap is offered.
-                    Label("Past cohort · trading closed", systemImage: "lock").foregroundStyle(Color.brandInkSecondary)
+                    Label("Past cohort · trading closed", systemImage: "lock").foregroundStyle(.secondary)
                 } else if let route = curveRoute, route.isOnCurve, let title = route.actionTitle(row.token.symbol) {
                     // Never Swap: no venue routes a coin still on a launchpad's curve, live or retired. Its curve trades
                     // on its Launch page (Buy and Sell on the live launchpad, Sell only on a retired one), opened by
@@ -1374,10 +1373,7 @@ struct TokenDetailView: View {
                     Link(destination: url) { Label("View on Monadscan", systemImage: "safari") }
                 }
             } footer: {
-                Group {
-                    if SwapEngine.isTradable(row.token), let notice = curveRoute?.notice { Paragraph(notice) }
-                }
-                .brandSectionNote()
+                if SwapEngine.isTradable(row.token), let notice = curveRoute?.notice { Paragraph(notice) }
             }
         }
         .listStyle(.insetGrouped)
@@ -1418,9 +1414,9 @@ struct TokenDetailView: View {
                 }
             }
         } header: {
-            Text("Launched on DyorHQ").brandSectionNote()
+            Text("Launched on DyorHQ")
         } footer: {
-            Paragraph("Anyone can launch a coin or publish a Moment on DyorHQ: this says where the coin was made, not that DyorHQ vouches for it.").brandSectionNote()
+            Paragraph("Anyone can launch a coin or publish a Moment on DyorHQ: this says where the coin was made, not that DyorHQ vouches for it.")
         }
     }
 
@@ -1536,43 +1532,43 @@ struct HomeHeader: View {
             Button { Haptics.tap(); router.menuOpen = true } label: {
                 Image(systemName: "line.3.horizontal")
                     .font(.title3.weight(.semibold))
-                    .foregroundStyle(Color.brandInk)
+                    .foregroundStyle(.primary)
                     .frame(width: 44, height: 44)
-                    .background(Color.brandCard, in: Circle())
+                    .background(Color(.secondarySystemGroupedBackground), in: Circle())
             }
             .accessibilityLabel("Menu")
 
             Button { Haptics.tap(); showSearch = true } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Color.brandInkSecondary)
-                    Text("Search tokens…").foregroundStyle(Color.brandInkSecondary).lineLimit(1).minimumScaleFactor(0.8)
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Text("Search tokens…").foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                     if let error {
                         Image(systemName: "wifi.exclamationmark").foregroundStyle(Color.attention).accessibilityLabel(error)
                     } else if let updatedAt {
-                        Text(updatedAt, style: .relative).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                        Text(updatedAt, style: .relative).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                     }
                 }
-                .font(.brand(.body))
+                .font(.body)
                 .padding(.horizontal, 14)
                 .frame(height: 44)
-                .background(Color.brandCard, in: Capsule())
+                .background(Color(.secondarySystemGroupedBackground), in: Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Search tokens")
 
             Button { Haptics.tap(); router.presented = .notifications } label: {
-                // The bell in ink: blue is for actions, and the unread count says what's new.
                 Image(systemName: NotificationHub.shared.unreadCount > 0 ? "bell.badge" : "bell")
-                    .foregroundStyle(Color.brandInk)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(Color.brand, Color.primary)
                     .font(.title3.weight(.semibold))
                     .frame(width: 44, height: 44)
-                    .background(Color.brandCard, in: Circle())
+                    .background(Color(.secondarySystemGroupedBackground), in: Circle())
                     .overlay(alignment: .topTrailing) {
                         let unread = NotificationHub.shared.unreadCount
                         if unread > 0 {
                             Text(verbatim: unread > 99 ? "99+" : "\(unread)")
-                                .font(.brand(.caption2, weight: .bold)).foregroundStyle(Color.onStatus)
+                                .font(.caption2.weight(.bold)).foregroundStyle(.white)
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Color.negative, in: Capsule())
                                 .offset(x: 4, y: -2)
@@ -1584,8 +1580,8 @@ struct HomeHeader: View {
             Button { Haptics.tap(); router.presented = .profile } label: {
                 if let account = session.account, account.method == .watchOnly {
                     ZStack {
-                        Circle().fill(Color.brandCard).frame(width: 44, height: 44)
-                        Image(systemName: "eye").foregroundStyle(Color.brandInkSecondary)
+                        Circle().fill(Color(.secondarySystemGroupedBackground)).frame(width: 44, height: 44)
+                        Image(systemName: "eye").foregroundStyle(.secondary)
                     }
                 } else {
                     #if STELLAR_LITE
@@ -1608,7 +1604,7 @@ struct HomeHeader: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 8)
-        .background(Color.brandCanvas)
+        .background(Color(.systemGroupedBackground))
     }
     #if STELLAR_LITE
     #else
@@ -1642,17 +1638,17 @@ private struct MomentHoldingRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.moment.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Text(verbatim: "\(tr("\(row.nftBalance) editions")) · \(NumberStyle.number(coins, compact: true)) \(row.moment.symbol)")
-                    .font(.caption).foregroundStyle(Color.brandInkSecondary).monospacedDigit().lineLimit(1)
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 if row.moment.isNotTradingYet {
-                    Text("Not trading yet").font(.subheadline.weight(.medium)).foregroundStyle(Color.brandInkSecondary)
+                    Text("Not trading yet").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 } else {
                     USDText(value: value, font: .subheadline.weight(.medium))
                 }
                 Text(row.moment.graduated ? "Graduated" : row.moment.state == .expired ? "Expired" : "\(row.moment.progressBps / 100)% to graduation")
-                    .font(.caption2).foregroundStyle(row.moment.graduated ? Color.positive : Color.brandInkSecondary)
+                    .font(.caption2).foregroundStyle(row.moment.graduated ? Color.positive : .secondary)
             }
         }
         .padding(.vertical, 8)

@@ -211,16 +211,16 @@ struct StellarCreateLaunchView: View {
 
     var body: some View {
         NavigationStack {
-            BrandForm {
+            Form {
                 if let blocker {
                     Section {
                         Label { Paragraph(blocker) } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .font(.brand(.subheadline)).foregroundStyle(Color.attention)
+                            .font(.subheadline).foregroundStyle(Color.attention)
                     }
                 }
                 imageSection
                 previewSection
-                Section {
+                Section("Coin") {
                     TextField("Name", text: $name)
                         .onChange(of: name) { _, typed in
                             let fitted = Self.fitted(typed, bytes: Self.maxNameBytes)
@@ -246,7 +246,7 @@ struct StellarCreateLaunchView: View {
                             let fitted = Self.fitted(typed, scalars: Self.maxDescription)
                             if fitted != typed { description = fitted }
                         }
-                } header: { Text("Coin").brandSectionNote() }
+                }
                 linksSection
                 pairingSection
                 developerBuySection
@@ -280,12 +280,12 @@ struct StellarCreateLaunchView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Label(imageData == nil ? "Choose Image" : "Change Image", systemImage: "photo")
-                            .font(.brand(.subheadline, weight: .medium))
+                            .font(.subheadline.weight(.medium))
                     }
                     if let imageError {
-                        Paragraph(verbatim: imageError).font(.brand(.caption)).foregroundStyle(Color.attention)
+                        Paragraph(verbatim: imageError).font(.caption).foregroundStyle(Color.attention)
                     } else {
-                        Text("Square images look best.").font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary)
+                        Text("Square images look best.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -309,7 +309,7 @@ struct StellarCreateLaunchView: View {
                 StellarLaunchPreviewCard(name: trimmedName, symbol: symbol, image: previewImage, pairSymbol: quoteCode)
                     .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             } header: {
-                Text("Your Coin").brandSectionNote()
+                Text("Your Coin")
             }
         }
     }
@@ -334,14 +334,11 @@ struct StellarCreateLaunchView: View {
             }
             LabeledContent("Launch fee", value: launchFee > 0 ? "\(StellarFormat.units(launchFee)) XLM" : "—")
         } header: {
-            Text("Pairing").brandSectionNote()
+            Text("Pairing")
         } footer: {
-            Group {
-                if let terms {
-                    Paragraph(LocalizedStringResource("Graduates to a \(venueName) pool, liquidity locked forever, once the curve raises \(StellarFormat.units(terms.threshold, compact: true)) \(quoteCode).", table: "StellarLaunch", comment: "Footer of the pairing on Stellar's Launch a Coin screen. Values: the venue's name (Soroswap), the raise that completes the curve, and its asset (XLM)"))
-                }
+            if let terms {
+                Paragraph(LocalizedStringResource("Graduates to a \(venueName) pool, liquidity locked forever, once the curve raises \(StellarFormat.units(terms.threshold, compact: true)) \(quoteCode).", table: "StellarLaunch", comment: "Footer of the pairing on Stellar's Launch a Coin screen. Values: the venue's name (Soroswap), the raise that completes the curve, and its asset (XLM)"))
             }
-            .brandSectionNote()
         }
         .onChange(of: quoteAsset) { _, _ in venue = nil }
     }
@@ -352,7 +349,7 @@ struct StellarCreateLaunchView: View {
 
     /// The coin's links, each refused under its field when the server would refuse it.
     private var linksSection: some View {
-        Section {
+        Section("Links") {
             TextField("Website", text: $website).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
             if !Self.linkAccepted(website, .website) {
                 InlineError(message: LocalizedStringResource("Website: an https link, at most \(Self.maxLink) characters.", table: "StellarLaunch", comment: "Under the website field of Stellar's Launch a Coin screen: what a coin's website link may be. The value is the most characters (200). https stays as it is"))
@@ -365,7 +362,7 @@ struct StellarCreateLaunchView: View {
             if !Self.linkAccepted(telegram, .telegram) {
                 InlineError(message: LocalizedStringResource("Telegram: an https link on t.me, at most \(Self.maxLink) characters.", table: "StellarLaunch", comment: "Under the Telegram field of Stellar's Launch a Coin screen: what a coin's Telegram link may be. The value is the most characters (200). Telegram, https and t.me stay as they are"))
             }
-        } header: { Text("Links").brandSectionNote() }
+        }
     }
 
     /// A coin's link fields, and the sites the server holds X and Telegram links to.
@@ -406,7 +403,7 @@ struct StellarCreateLaunchView: View {
                 }
             }
         } header: {
-            Text("Developer Buy (Optional)").brandSectionNote()
+            Text("Developer Buy (Optional)")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 // Review waits for the preview, so whenever it is off for the preview's sake this says why, and each of
@@ -416,24 +413,23 @@ struct StellarCreateLaunchView: View {
                     HStack(alignment: .firstTextBaseline) {
                         InlineError(message: previewError)
                         Spacer(minLength: 8)
-                        Button("Retry") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold)).foregroundStyle(.tint)
+                        Button("Retry") { previewReads += 1 }.font(.footnote.weight(.semibold))
                     }
                 } else if let shortfall {
                     HStack(alignment: .firstTextBaseline) {
                         Paragraph(verbatim: shortfall).foregroundStyle(Color.attention)
                         Spacer(minLength: 8)
-                        Button("Check Again") { previewReads += 1 }.font(.brand(.footnote, weight: .semibold)).foregroundStyle(.tint)
+                        Button("Check Again") { previewReads += 1 }.font(.footnote.weight(.semibold))
                     }
                 } else if previewPending {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.mini)
                         Text("Checking…")
                     }
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .foregroundStyle(.secondary)
                 }
                 Paragraph("Buy your own coin in the same transaction — snipe-tax exempt.")
             }
-            .brandSectionNote()
         }
     }
 
@@ -476,10 +472,7 @@ struct StellarCreateLaunchView: View {
                 Label("Advanced", systemImage: "slider.horizontal.3")
             }
         } footer: {
-            Group {
-                if let terms { Paragraph(Self.feeFooter(terms)) }
-            }
-            .brandSectionNote()
+            if let terms { Paragraph(Self.feeFooter(terms)) }
         }
     }
 
@@ -555,7 +548,7 @@ struct StellarCreateLaunchView: View {
                 DetailRow(Text("Creator tax"), Text(verbatim: NumberStyle.basisPoints(creatorFeeBps)))
                 DetailRow(Text("Fee sharing"), Text(holderSharing ? "On" : "Off"))
                 if holderSharing {
-                    Paragraph(Self.sharingTakesCreatorFees).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary)
+                    Paragraph(Self.sharingTakesCreatorFees).font(.footnote).foregroundStyle(.secondary)
                 }
                 if let recipient { DetailRow("Fee recipient", verbatim: recipient.short) }
                 if !exempt.isEmpty {
@@ -766,21 +759,21 @@ private struct StellarLaunchPreviewCard: View {
             .clipped()
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    (name.isEmpty ? Text("Your coin") : Text(verbatim: name)).font(.brand(.subheadline, weight: .semibold)).lineLimit(1)
+                    (name.isEmpty ? Text("Your coin") : Text(verbatim: name)).font(.subheadline.weight(.semibold)).lineLimit(1)
                     // not localized: a ticker stands in for the one still to be typed, as tickers are never translated.
-                    Text(verbatim: "$\(symbol.isEmpty ? "TICKER" : symbol)").font(.brand(.caption, weight: .medium)).foregroundStyle(Color.brandInkSecondary)
+                    Text(verbatim: "$\(symbol.isEmpty ? "TICKER" : symbol)").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     Spacer()
                 }
                 HStack {
-                    Text("New").font(.brand(.caption2, weight: .semibold)).foregroundStyle(Color.brand)
+                    Text("New").font(.caption2.weight(.semibold)).foregroundStyle(Color.brand)
                         .padding(.horizontal, 7).padding(.vertical, 2).background(Color.brand.opacity(0.14), in: Capsule())
                     Spacer()
-                    Text("Pairs with \(pairSymbol)").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                    Text("Pairs with \(pairSymbol)").font(.caption2).foregroundStyle(.secondary)
                 }
             }
             .padding(10)
         }
-        .background(Color.brandControl)
+        .background(Color(.tertiarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

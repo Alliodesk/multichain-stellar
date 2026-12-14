@@ -343,8 +343,8 @@ final class StellarProfileTests: XCTestCase {
         XCTAssertTrue(Self.contains(whole, lines: ["#if STELLAR_LITE", "addressRow(account)", "#else",
                                                    #"AddressRow(title: "Address", address: account.address)"#, "#endif"]),
                       "Profile's header follows the network, build 23's in the #else")
-        XCTAssertTrue(Self.contains(whole, lines: ["#if STELLAR_LITE", "Text(headerName(account)).font(.brand(.title3, weight: .semibold))", "#else",
-                                                   "Text(social.profile?.display_name ?? account.label ?? account.address.short).font(.brand(.title3, weight: .semibold))",
+        XCTAssertTrue(Self.contains(whole, lines: ["#if STELLAR_LITE", "Text(headerName(account)).font(.title3.weight(.semibold))", "#else",
+                                                   "Text(social.profile?.display_name ?? account.label ?? account.address.short).font(.title3.weight(.semibold))",
                                                    "#endif"]),
                       "the header's name, when it is the address, too")
         XCTAssertTrue(profile.contains("if let stellar = account.stellar, let id = StellarAccountID(stellar) { return id }"),

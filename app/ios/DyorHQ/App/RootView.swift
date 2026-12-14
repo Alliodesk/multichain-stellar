@@ -1,5 +1,4 @@
 import DyorKit
-import DyorLite
 import SwiftUI
 import UIKit
 
@@ -58,10 +57,8 @@ struct RootView: View {
             if let notice = router.linkNotice {
                 Paragraph(notice)
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(Color.brandInk)
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(Color.brandCard, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.brandHairline, lineWidth: 0.5))
+                    .background(.regularMaterial, in: Capsule())
                     .padding(.bottom, 24)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task { try? await Task.sleep(for: .seconds(2.5)); router.linkNotice = nil }
@@ -293,17 +290,13 @@ enum PrivacyShield {
     }
 }
 
-/// An opaque cover shown whenever the app is not foreground-active, so the OS snapshot can't capture on-screen secrets:
-/// the brand's ground with its mark, Signal Blue on Paper or Sky on Midnight.
+/// An opaque cover shown whenever the app is not foreground-active, so the OS snapshot can't capture on-screen secrets.
 private struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Color.brandCanvas.ignoresSafeArea()
-            Image(.mark)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 64)
+            Color(.systemBackground).ignoresSafeArea()
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 48, weight: .semibold))
                 .foregroundStyle(Color.brand)
         }
         .accessibilityHidden(true)
@@ -332,20 +325,16 @@ struct MainTabView: View {
         .sensoryFeedback(.selection, trigger: router.tab)
         .fullScreenCover(isPresented: $router.menuOpen) { SideMenuView() }
         .fullScreenCover(item: $router.presented) { screen in
-            Group {
-                switch screen {
-                case .portfolio: PortfolioView()
-                case .news: NewsView()
-                case .help: GetHelpView()
-                case .profile: ProfileView(presented: true)
-                case .notifications: NotificationCenterView()
-                #if STELLAR_LITE
-                case .disperse: EmptyView() // Stellar's alone, presented by StellarShellView
-                #endif
-                }
+            switch screen {
+            case .portfolio: PortfolioView()
+            case .news: NewsView()
+            case .help: GetHelpView()
+            case .profile: ProfileView(presented: true)
+            case .notifications: NotificationCenterView()
+            #if STELLAR_LITE
+            case .disperse: EmptyView() // Stellar's alone, presented by StellarShellView
+            #endif
             }
-            // In the app's appearance, never the dark the side menu's cover left on the presentation.
-            .presentationFollowsAppAppearance()
         }
     }
 }

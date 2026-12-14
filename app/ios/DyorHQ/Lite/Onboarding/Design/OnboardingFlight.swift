@@ -1,4 +1,4 @@
-// The traveller's flight (the approved "Trailhead" spec): when a sign-in from Landing goes through, the hero's blue
+// The traveller's flight (the approved "Trailhead" spec): when a sign-in from Landing goes through, the hero's purple
 // "you" dot flies onto the progress track and becomes its "you are here" capsule. One shape, drawn in an overlay of the
 // onboarding container, moves in window coordinates from the frame the hero's traveller reported to the frame the
 // track's capsule reports. Window coordinates are the same inside and outside Landing's NavigationStack, which

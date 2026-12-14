@@ -260,14 +260,12 @@ final class DyorCoinWiringTests: XCTestCase {
     /// on the phone never flashes one.
     func testPicturesKeptOrJustUploadedPaintWithoutASpinner() throws {
         let app = Self.squeezed(try Self.source("App/DyorHQApp.swift"))
-        XCTAssertTrue(app.contains("Notifications.configure() // The brand's colours for the UIKit controls SwiftUI draws through, before the first screen makes one. BrandAppearance.apply() // The image cache's index is read off the main thread now, before the first screen asks it for a picture. RemoteImageLoader.shared.prepare() return true"))
+        XCTAssertTrue(app.contains("Notifications.configure() // The image cache's index is read off the main thread now, before the first screen asks it for a picture. RemoteImageLoader.shared.prepare() return true"))
         let social = Self.squeezed(try Self.source("Social/SocialSession.swift"))
         let upload = try Self.between(social, "func uploadAvatar(jpeg: Data) async throws {", "/// A public DyorHQ profile row.")
         let seeded = try XCTUnwrap(upload.range(of: "if let shown = URL(string: updated.avatar_url ?? cacheBusted) { RemoteImageLoader.shared.seed(jpeg, for: [RemoteImageSource(url: shown)]) }"))
         XCTAssertLessThan(seeded.upperBound, try XCTUnwrap(upload.range(of: "profile = updated")).lowerBound, "seeded before the profile shows the new link")
-        // The shared one waits on the brand's control fill; the Monad screens keep the system fill.
-        XCTAssertTrue(try Self.source("Design/Components.swift").contains("if loading { ZStack { Color.brandControl; ImageLoadingSpinner() } } else { placeholder }"))
-        for path in ["Moments/MomentsUI.swift", "Launchpad/LaunchpadView.swift"] {
+        for path in ["Design/Components.swift", "Moments/MomentsUI.swift", "Launchpad/LaunchpadView.swift"] {
             XCTAssertTrue(try Self.source(path).contains("if loading { ZStack { Color(.tertiarySystemFill); ImageLoadingSpinner() } } else { placeholder }"), path)
         }
         XCTAssertTrue(try Self.source("Portfolio/AssetsModel.swift").contains("if loading { ImageLoadingSpinner() } else { Image(systemName: \"photo\").foregroundStyle(.secondary) }"))

@@ -1,5 +1,4 @@
 import DyorKit
-import DyorLite
 import SwiftUI
 import UIKit
 
@@ -45,13 +44,13 @@ struct GetHelpView: View {
     var body: some View {
         NavigationStack {
             ScrollView { GetHelpContent().padding(16) }
-            .background(Color.brandCanvas)
+            .background(Color(.systemGroupedBackground))
             .navigationTitle(tr("Support"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { Haptics.tap(); dismiss() } label: { Image(systemName: "xmark").fontWeight(.semibold) }
-                        .accessibilityLabel(Text("Close", comment: "Closes this screen or sheet (a verb)"))
+                    Button { Haptics.tap(); dismiss() } label: { Image(systemName: "chevron.left").fontWeight(.semibold) }
+                        .accessibilityLabel("Back")
                 }
             }
         }
@@ -91,15 +90,15 @@ struct GetHelpContent: View {
                 HelpRow(symbol: "hand.raised", title: Text("Privacy Policy"), detail: Text(verbatim: "alliodesk.com/privacy")) { openURL(SupportLinks.privacy) }
             }
             Paragraph("Self-custodial: support can never reach your keys or funds. Never share a recovery phrase with anyone.")
-                .font(.brand(.footnote))
-                .foregroundStyle(Color.brandInkSecondary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
                 .padding(.horizontal, 4)
         }
     }
 
     private func group<Content: View>(_ title: LocalizedStringKey, @ViewBuilder rows: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.brand(.subheadline)).foregroundStyle(Color.brandInkSecondary).padding(.horizontal, 4)
+            Text(title).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 4)
             rows()
         }
     }
@@ -149,15 +148,15 @@ private struct HelpRow: View {
                     .frame(width: 40, height: 40)
                     .background(Color.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    title.font(.brand(.body, weight: .semibold)).foregroundStyle(Color.brandInk)
-                    if let detail { detail.font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary) }
+                    title.font(.body.weight(.semibold)).foregroundStyle(.primary)
+                    if let detail { detail.font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer()
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 14)
-            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)

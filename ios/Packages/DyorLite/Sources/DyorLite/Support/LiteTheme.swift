@@ -9,14 +9,14 @@ import UIKit
 // selection and primary actions, status hues (from `LiteStyle`) only beside a word or a sign, the serif hero figure.
 
 extension Color {
-    /// The screen's ground: the brand's Paper (Midnight in dark).
-    static var liteCanvas: Color { .brandCanvas }
-    /// A card's surface: the brand's Surface (a lifted Midnight in dark).
-    static var liteCard: Color { .brandCard }
-    /// A control's fill: chips, option rows, fields, logo plates.
-    static var liteControl: Color { .brandControl }
-    /// An unavailable primary button's fill.
-    static var liteUnavailable: Color { .brandUnavailable }
+    /// The screen's ground (`systemGroupedBackground`).
+    static var liteCanvas: Color { system("systemGroupedBackground") }
+    /// A card's surface (`secondarySystemGroupedBackground`).
+    static var liteCard: Color { system("secondarySystemGroupedBackground") }
+    /// A control's fill: chips, option rows, fields, logo plates (`tertiarySystemFill`).
+    static var liteControl: Color { system("tertiarySystemFill") }
+    /// An unavailable primary button's fill (`systemGray5`).
+    static var liteUnavailable: Color { system("systemGray5") }
 
     /// The hairline around every coin disc: it edges a white logo on a light card and a near-black one on a dark card,
     /// and is stronger under Increase Contrast (DyorHQ `Color.logoRing`).
@@ -28,6 +28,25 @@ extension Color {
         })
         #else
         Color.primary.opacity(0.1)
+        #endif
+    }
+
+    /// System colors by name, so the same file compiles where UIKit isn't there (the package also builds for macOS).
+    private static func system(_ name: String) -> Color {
+        #if canImport(UIKit)
+        switch name {
+        case "systemGroupedBackground": return Color(UIColor.systemGroupedBackground)
+        case "secondarySystemGroupedBackground": return Color(UIColor.secondarySystemGroupedBackground)
+        case "tertiarySystemFill": return Color(UIColor.tertiarySystemFill)
+        case "systemGray5": return Color(UIColor.systemGray5)
+        default: return .primary
+        }
+        #else
+        switch name {
+        case "systemGroupedBackground": return Color.gray.opacity(0.08)
+        case "secondarySystemGroupedBackground": return Color.gray.opacity(0.16)
+        default: return Color.gray.opacity(0.2)
+        }
         #endif
     }
 }
@@ -72,8 +91,8 @@ struct LitePrimaryButton: View {
     var systemImage: String?
     var busy = false
     var enabled = true
-    /// The label's colour on the prominent fill: white on Signal Blue, Midnight on Sky (the app's `onBrand`).
-    var foreground: Color = Color(lightHex: 0xFFFFFF, darkHex: 0x0C1C35)
+    /// The label's colour on the prominent fill: white, which reads on the brand purple in both appearances.
+    var foreground: Color = .white
     let action: () -> Void
 
     var body: some View {
@@ -167,7 +186,7 @@ struct TestnetBadge: View {
 
     var body: some View {
         Text(tr("Testnet"))
-            .font(.brand(.caption2, weight: .semibold))
+            .font(.caption2.weight(.semibold))
             .foregroundStyle(style.attention)
             .padding(.horizontal, 6).padding(.vertical, 1)
             .background(style.attention.opacity(0.14), in: Capsule())

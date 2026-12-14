@@ -40,7 +40,7 @@ struct StellarAccountRow: View {
         LabeledContent {
             Text(verbatim: wallet.short)
                 .font(.body.monospaced())
-                .foregroundStyle(Color.brandInkSecondary)
+                .foregroundStyle(.secondary)
                 .speechSpellsOutCharacters()
         } label: {
             SettingsRow(Self.title, symbol: "person.text.rectangle", tint: .accent)

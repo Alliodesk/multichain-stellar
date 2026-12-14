@@ -73,16 +73,15 @@ struct StellarHomeAction: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                // The brand's quick-action tile: a Signal Blue (Sky in dark) symbol on Surface, the label in ink.
-                Image(systemName: symbol).font(.body.weight(.semibold)).frame(height: symbolHeight).foregroundStyle(Color.brand)
-                title.font(.brand(.caption, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: symbol).font(.body.weight(.semibold)).frame(height: symbolHeight)
+                title.font(.caption).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8)
             }
             .opacity(isEnabled ? 1 : 0.4)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
-            .background(Color.brandCard, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .foregroundStyle(Color.brandInk)
+        .foregroundStyle(.primary)
     }
 }
 
@@ -139,8 +138,8 @@ struct StellarAllocationDonut: View {
         .frame(width: size, height: size)
         .overlay {
             VStack(spacing: 1) {
-                Text("Total").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
-                Text(PriceFormat.usdValue(total)).font(.brand(.subheadline, weight: .semibold)).monospacedDigit()
+                Text("Total").font(.caption2).foregroundStyle(.secondary)
+                Text(PriceFormat.usdValue(total)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     .minimumScaleFactor(Self.totalMinimumScale).lineLimit(1)
             }
             .frame(width: Self.totalWidth(ring: size, margin: totalMargin))
@@ -151,9 +150,9 @@ struct StellarAllocationDonut: View {
     private var legend: some View {
         VStack(spacing: 10) {
             ForEach(segments) { segment in
-                let label = Text(segment.label).font(.brand(.subheadline)).lineLimit(1)
+                let label = Text(segment.label).font(.subheadline).lineLimit(1)
                 let share = Text(NumberStyle.percent(hasValue ? segment.value / total * 100 : 0, fractionDigits: 1, signed: false))
-                    .font(.brand(.subheadline, weight: .medium)).monospacedDigit().foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+                    .font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) {
                         dot(segment.color)
@@ -238,7 +237,7 @@ struct StellarTokenListRow: View {
     }
 
     private var rankText: some View {
-        Text(verbatim: "\(rank)").font(.brand(.footnote).monospacedDigit()).foregroundStyle(Color.brandInkSecondary).frame(width: rankWidth, alignment: .center)
+        Text(verbatim: "\(rank)").font(.footnote.monospacedDigit()).foregroundStyle(.tertiary).frame(width: rankWidth, alignment: .center)
     }
 
     private var logo: some View {
@@ -248,12 +247,12 @@ struct StellarTokenListRow: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: 1) {
             StellarCodeLine(code: row.code, badge: StellarTokenBadge.kind(badges: row.badges, verified: row.verified, code: row.code))
-            Text(verbatim: row.name).font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).lineLimit(1)
+            Text(verbatim: row.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 
     private var price: some View {
-        USDText(price: row.priceUsd, font: .brand(.subheadline, weight: .medium))
+        USDText(price: row.priceUsd, font: .subheadline.weight(.medium))
     }
 
     private var change: some View {
@@ -309,7 +308,7 @@ struct StellarCodeLine: View {
     static let codeMinimumScale: CGFloat = 0.75
 
     private var codeText: some View {
-        Text(verbatim: code).font(.brand(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(Self.codeMinimumScale)
+        Text(verbatim: code).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(Self.codeMinimumScale)
     }
 
     /// A badge that warns about the asset, which a row never cuts beside its code.
@@ -330,12 +329,12 @@ struct StellarChangeBadge: View {
         if let raw = value {
             let value = abs(raw) < 0.005 ? 0 : raw
             Text(verbatim: Self.text(value))
-                .font(.brand(.footnote, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background((value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary).opacity(0.14), in: Capsule())
-                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.brandInkSecondary)
+                .background((value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary).opacity(0.14), in: Capsule())
+                .foregroundStyle(value < 0 ? Color.negative : value > 0 ? Color.positive : Color.secondary)
         }
     }
 
@@ -360,19 +359,19 @@ struct StellarHoldingRow: View {
             stellarLogo(code: asset.code, classic: classic, image: image, size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(verbatim: asset.code).font(.brand(.subheadline, weight: .semibold))
+                    Text(verbatim: asset.code).font(.subheadline.weight(.semibold))
                     badge
                 }
                 // An amount with its code, nothing to translate: shown as it is, never the key "%@ %@".
                 Text(verbatim: "\(StellarFormat.units(balance, decimals: decimals, compact: true)) \(asset.code)")
-                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
-                USDText(value: asset.valueUsd, font: .brand(.subheadline, weight: .medium))
+                USDText(value: asset.valueUsd, font: .subheadline.weight(.medium))
                 // Always the per-unit price next to the 24h change, even for a small balance.
                 HStack(spacing: 5) {
-                    USDText(price: price, font: .brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                    USDText(price: price, font: .caption2).foregroundStyle(.secondary)
                     ChangeText(value: asset.change24hPercent, style: .caption2)
                 }
             }
@@ -442,14 +441,14 @@ struct StellarLaunchHoldingRow: View {
                 .frame(width: 34, height: 34)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: coin.symbol).font(.brand(.subheadline, weight: .semibold))
+                Text(verbatim: coin.symbol).font(.subheadline.weight(.semibold))
                 Text(verbatim: "\(StellarFormat.units(coin.balance, compact: true)) \(coin.symbol)")
-                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
-                USDText(value: coin.valueUsd, font: .brand(.subheadline, weight: .medium))
-                phase.font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                USDText(value: coin.valueUsd, font: .subheadline.weight(.medium))
+                phase.font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 8)
@@ -484,28 +483,28 @@ struct StellarEarnPositionRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(verbatim: position.code).font(.brand(.subheadline, weight: .semibold))
+                    Text(verbatim: position.code).font(.subheadline.weight(.semibold))
                     if let apy = position.supplyApyPercent {
                         Text("\(NumberStyle.percent(apy, signed: false)) APY", tableName: "StellarHome", comment: "[tight] Stellar Home, My Holdings' Earn tab: a chip with the yearly rate a position earns. %@ is a percentage (3.10%). APY: annual percentage yield")
-                            .font(.brand(.caption2, weight: .semibold))
+                            .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(Color.brand.opacity(0.15), in: Capsule())
                             .foregroundStyle(Color.brand)
                     }
                 }
                 Text("\(StellarFormat.units(position.supplied, compact: true)) \(position.code) supplied", tableName: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab, under a position: how much is lent. The values are an amount (1,250.5), then the asset's code (XLM), never translated")
-                    .font(.brand(.caption)).foregroundStyle(Color.brandInkSecondary).monospacedDigit()
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
                 if let earned = Self.earnedUsd(position, markets: session?.store?.earnMarkets ?? []) {
                     Text(PriceFormat.usdValue(earned, signed: true))
-                        .font(.brand(.subheadline, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(earned < 0 ? Color.negative : earned > 0 ? Color.positive : Color.brandInk)
+                        .font(.subheadline.weight(.medium)).monospacedDigit()
+                        .foregroundStyle(earned < 0 ? Color.negative : earned > 0 ? Color.positive : Color.primary)
                 } else {
-                    Text(verbatim: "—").font(.brand(.subheadline, weight: .medium)).foregroundStyle(Color.brandInkSecondary)
+                    Text(verbatim: "—").font(.subheadline.weight(.medium)).foregroundStyle(.tertiary)
                 }
-                Text("Earned", tableName: "StellarHome", comment: "[tight] Stellar Home, My Holdings' Earn tab: under the interest a position has earned so far, in dollars").font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                Text("Earned", tableName: "StellarHome", comment: "[tight] Stellar Home, My Holdings' Earn tab: under the interest a position has earned so far, in dollars").font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 8)

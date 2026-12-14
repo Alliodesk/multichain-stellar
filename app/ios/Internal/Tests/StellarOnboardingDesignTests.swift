@@ -12,10 +12,10 @@ final class StellarOnboardingDesignTests: XCTestCase {
 
     /// The spec's values, light and dark (page-spec tokens).
     private static let spec: [OnboardingToken: (light: UInt32, dark: UInt32)] = [
-        .canvas: (0xF7FBFF, 0x0C1C35), .surface: (0xFFFFFF, 0x15294A), .surface2: (0xE7F2FF, 0x1F3761),
-        .hairline: (0xC9DBF0, 0x2A4470), .controlBorder: (0x6E81A3, 0x7E95BB), .textPrimary: (0x0C1C35, 0xF7FBFF),
-        .textSecondary: (0x4F6180, 0xA9BEDA), .brandAct: (0x214DD8, 0xBFDFFF), .onBrandAct: (0xFFFFFF, 0x0C1C35),
-        .disabledFill: (0xE7F2FF, 0x1F3761), .disabledLabel: (0x4F6180, 0xA9BEDA), .testnetBadgeFill: (0xF2EBDA, 0x2E2919),
+        .canvas: (0xF7F7F5, 0x18191B), .surface: (0xFFFFFF, 0x222326), .surface2: (0xEFEFEC, 0x2C2D30),
+        .hairline: (0xDADAD6, 0x303135), .controlBorder: (0x8A8B90, 0x7A7B80), .textPrimary: (0x18191B, 0xF7F7F5),
+        .textSecondary: (0x5D5E63, 0xA3A4A8), .brandAct: (0x5E48E0, 0x8B78FA), .onBrandAct: (0xFFFFFF, 0x18191B),
+        .disabledFill: (0xE6E6E3, 0x2C2D30), .disabledLabel: (0x5D5E63, 0xA3A4A8), .testnetBadgeFill: (0xF2EBDA, 0x2E2919),
         .testnetBadgeText: (0x775812, 0xE4C67D), .positive: (0x126A4B, 0x77D8AC), .negative: (0xAD3047, 0xF496AA),
         .attention: (0x775812, 0xE4C67D), .appleFill: (0x000000, 0xFFFFFF), .appleLabel: (0xFFFFFF, 0x000000),
         .googleFill: (0xFFFFFF, 0x131314), .googleStroke: (0x747775, 0x8E918F), .googleLabel: (0x1F1F1F, 0xE3E3E3),
@@ -51,9 +51,9 @@ final class StellarOnboardingDesignTests: XCTestCase {
         // The formula: black on white is 21, a colour on itself 1, either way round.
         XCTAssertEqual(OnboardingContrast.ratio(0x000000, 0xFFFFFF), 21, accuracy: 0.001)
         XCTAssertEqual(OnboardingContrast.ratio(0xFFFFFF, 0x000000), 21, accuracy: 0.001)
-        XCTAssertEqual(OnboardingContrast.ratio(0x214DD8, 0x214DD8), 1, accuracy: 0.001)
+        XCTAssertEqual(OnboardingContrast.ratio(0x5E48E0, 0x5E48E0), 1, accuracy: 0.001)
         // The spec's own figure for the primary button's pair.
-        XCTAssertEqual(OnboardingContrast.ratio(OnboardingToken.onBrandAct.light, OnboardingToken.brandAct.light), 6.74, accuracy: 0.01)
+        XCTAssertEqual(OnboardingContrast.ratio(OnboardingToken.onBrandAct.light, OnboardingToken.brandAct.light), 6.04, accuracy: 0.01)
     }
 
     /// The canvas is the launch screen's colour, so the first frame never flips.

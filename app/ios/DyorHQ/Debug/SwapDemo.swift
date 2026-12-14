@@ -172,16 +172,14 @@ struct SwapDemoView: View {
                             onLaunch: { _ in })
                 .navigationTitle(TradeMode.swap.label)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(Color.brandCanvas, for: .navigationBar)
                 .toolbar {
-                    ToolbarItem(placement: .principal) { Text(verbatim: TradeMode.swap.label).font(.brandTitle).foregroundStyle(Color.brandInk) }
                     ToolbarItemGroup(placement: .topBarLeading) {
-                        Button {} label: { Image(systemName: "list.bullet.rectangle") }
+                        // As Swap's own: Limit Order only while its flag is on.
+                        if LiteFeatures.limitOrders { Button {} label: { Image(systemName: "list.bullet.rectangle") } }
                         Button {} label: { Image(systemName: "clock.arrow.circlepath") }
                     }
                     ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "slider.horizontal.3") } }
                 }
-                .tint(Color.brandInk)
         }
         .task {
             model.attach(source)
@@ -222,7 +220,7 @@ private struct SwapDemoReview: View {
             case .progress:
                 StellarSwapRunScreen(kind: .progress, sell: swap.sell, buy: swap.buy,
                                      sentence: StellarSwapReviewWords.inProgress(sold.text, to: "USDC"), onClose: { dismiss() }) {
-                    StellarTransactionProgress(steps: [.preparing("Swap 1,000 XLM for USDC")], look: .brand) // not localized: a fixture step
+                    StellarTransactionProgress(steps: [.preparing("Swap 1,000 XLM for USDC")]) // not localized: a fixture step
                 }
             case .complete:
                 StellarSwapRunScreen(kind: .complete, sell: swap.sell, buy: swap.buy,
@@ -236,7 +234,7 @@ private struct SwapDemoReview: View {
                                      onClose: { dismiss() }, onTryAgain: { dismiss() }) { EmptyView() }
             default:
                 StellarSwapReviewLayout(
-                    swap: swap, networkLabel: "\(StellarChain.name) \(liteTr(TestnetBadge.resource))", wallet: "GCLJ…BNYH", sold: sold,
+                    swap: swap, wallet: "GCLJ…BNYH", sold: sold,
                     minimums: [StellarFormat.amount(SwapDemo.amountOut - SwapDemo.amountOut / 100, code: "USDC")],
                     feeLabel: Text(verbatim: "Network fee"),
                     fee: StellarFormat.feeAbout(stroops: 500_000),
@@ -252,7 +250,7 @@ private struct SwapDemoReview: View {
             }
         }
         .presentationDetents([StellarSwapStage.reviewDetent, .large], selection: $detent)
-        .presentationBackground(state == .review ? Color.brandMidnight : Color.brandCanvas)
+        .presentationBackground(Color(.systemGroupedBackground))
         .interactiveDismissDisabled(state == .progress)
         .onAppear { if state != .review { detent = .large } }
     }

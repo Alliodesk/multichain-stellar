@@ -2,7 +2,6 @@
 // (docs/DESIGN-stellar-native.md §2.6). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import StellarKit
 import SwiftUI
 
@@ -23,7 +22,7 @@ struct StellarNetworkPill: View {
             }
         }
         .padding(2)
-        .background(Color.brandControl, in: Capsule())
+        .background(Color(.tertiarySystemFill), in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: liteTr(Self.networkLabel)))
         .alert(Text(verbatim: liteTr(Self.testnetTitle)), isPresented: $askingTestnet) {
@@ -51,14 +50,14 @@ struct StellarNetworkPill: View {
             tapped(network)
         } label: {
             Self.name(network)
-                .font(.brand(.footnote, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .lineLimit(1)
                 .fixedSize()
-                .foregroundStyle(on ? Self.tint(network) : Color.brandInkSecondary)
+                .foregroundStyle(on ? Self.tint(network) : Color.secondary)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 30)
                 .background {
-                    if on { Capsule().fill(Color.brandCard).shadow(color: .black.opacity(0.08), radius: 1, y: 1) }
+                    if on { Capsule().fill(Color(.secondarySystemGroupedBackground)).shadow(color: .black.opacity(0.08), radius: 1, y: 1) }
                 }
                 .opacity(can || on ? 1 : 0.45)
                 .contentShape(Capsule())
@@ -89,7 +88,7 @@ struct StellarNetworkPill: View {
     }
 
     /// The word on the network that is on: Testnet in the attention colour, as its badge; Mainnet in the primary one.
-    static func tint(_ network: StellarNetwork) -> Color { network == .mainnet ? Color.brandInk : .attention }
+    static func tint(_ network: StellarNetwork) -> Color { network == .mainnet ? .primary : .attention }
 
     static var mainnetResource: LocalizedStringResource {
         LocalizedStringResource("Mainnet", table: "Lite", comment: "[tight] Home's network switch, and a review's network line: Stellar's main network, where assets have real value. One short word if possible")
@@ -131,7 +130,7 @@ struct StellarTestnetBand: View {
                 .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
-        .font(.brand(.footnote, weight: .semibold))
+        .font(.footnote.weight(.semibold))
         .foregroundStyle(Color.attention)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

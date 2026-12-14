@@ -1,4 +1,4 @@
-// The swap's review, in progress and complete screens in the Alliodesk brand: the parts `StellarConfirmationSheet`
+// The swap's review, in progress and complete screens in DyorHQ's system: the parts `StellarConfirmationSheet`
 // composes for a swap (docs/DESIGN-stellar-parity.md §8.6.1, §8.7). The sheet keeps every rule of the review (the plan's
 // bound rows, the account check, the shortage, hold-to-confirm, the already-sent state); these views only draw.
 // Internal builds only (STELLAR_LITE).
@@ -70,10 +70,10 @@ enum StellarSwapStage: Equatable {
     }
 }
 
-/// The guide's swap review: Midnight in both appearances, a lifted card with what leaves and what arrives, the rows
-/// (Wallet, Rate, Minimum received, Price impact, Network fee), Transaction details folded, then Cancel and the Sky
-/// Confirm with "You sign after you review." Every figure it shows of the plan comes from the review sheet
-/// (`StellarConfirmationSheet`): the plan's bound spend (`sold`), its bound minimums, its fee; nil while it is built.
+/// The swap's review, on the grouped ground of every review sheet in both appearances: a card with what leaves and
+/// what arrives, the rows (Wallet, Rate, Minimum received, Price impact, Network fee), Transaction details folded, then
+/// Cancel and the brand Confirm with "You sign after you review." Every figure it shows of the plan comes from the review
+/// sheet (`StellarConfirmationSheet`): the plan's bound spend (`sold`), its bound minimums, its fee; nil while it is built.
 struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: View {
     /// Confirm's state, from the sheet.
     struct Confirm {
@@ -90,7 +90,6 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
     }
 
     let swap: StellarSwapPresentation
-    let networkLabel: String
     let wallet: String
     /// The plan's bound spend of the side sold; nil until built (a placeholder of the amount typed meanwhile).
     let sold: StellarBoundRows.SpendLine?
@@ -123,9 +122,9 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(StellarSwapReviewWords.title).font(.brandHeadline).foregroundStyle(Color.brandInk).accessibilityAddTraits(.isHeader)
+                        Text(StellarSwapReviewWords.title).font(.title2.weight(.bold)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
                         // Every review names its network, Mainnet or Testnet: the app runs on both.
-                        SwapSmallLabel(text: Text(verbatim: networkLabel))
+                        StellarNetworkLine().font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(.top, 24)
                     card
@@ -143,10 +142,7 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
             }
             bottomBar
         }
-        .foregroundStyle(Color.brandInk)
-        .background(Color.brandMidnight.ignoresSafeArea())
-        // The review is Midnight in both appearances: the brand's dark values (lifted cards, Sky-grey labels, Sky actions).
-        .environment(\.colorScheme, .dark)
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 
     private func amount(_ units: Int64, of token: StellarSwapToken) -> String {
@@ -157,14 +153,14 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
         SwapCard {
             VStack(alignment: .leading, spacing: 12) {
                 Text("You are swapping", tableName: "StellarReview", comment: "The Stellar swap review: the heading of the card with what leaves the account and what arrives")
-                    .font(.brandCallout)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 // What leaves: the plan's bound spend, the figure the phone holds the transaction to.
                 SwapReviewSide(token: swap.sell, amount: sold?.text, placeholder: amount(swap.amountIn, of: swap.sell),
                                usd: StellarSwapPresentation.usd(sold?.units, of: swap.sell))
                 Image(systemName: "arrow.down")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .foregroundStyle(.tertiary)
                     .padding(.leading, 13)
                     .accessibilityHidden(true)
                 // What arrives: the quote reviewed (the least it may be is Minimum received, below).
@@ -217,13 +213,14 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
                 HStack(spacing: 10) {
                     Image(systemName: "list.bullet").font(.footnote.weight(.semibold))
                     Text("Transaction details", tableName: "StellarReview", comment: "[tight] The Stellar swap review: the row that opens the swap's venue, route, slippage and checks")
-                        .font(.brandBodyBold)
+                        .font(.headline)
                     Spacer()
-                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).rotationEffect(.degrees(showsDetails ? 180 : 0))
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(showsDetails ? 180 : 0))
                 }
-                .foregroundStyle(Color.brandInk)
+                .foregroundStyle(.primary)
                 .padding(.horizontal, 16).padding(.vertical, 14)
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.brandHairline))
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(SwapPressStyle())
@@ -240,55 +237,55 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
                     }
                     ForEach(restores, id: \.self) { name in
                         Text("Restore archived data for \(name)", tableName: "StellarReview", comment: "The Stellar review: a step that first brings back data the Stellar network archived. The value is what it belongs to (a coin's symbol, an asset's code)")
-                            .font(.brandCallout)
-                            .padding(.horizontal, 16).padding(.vertical, 13)
+                            .padding(.horizontal, 16).padding(.vertical, 12)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) { notes }
-                    .font(.brandFootnote)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
     }
 
-    /// Cancel and the Sky Confirm (held for a large or unknown impact), with the guide's line under them; for an account
-    /// that can't sign, why, and Cancel.
+    /// Cancel and the brand Confirm (held for a large or unknown impact), with "You sign after you review." under them,
+    /// on the bar material as every review sheet's; for an account that can't sign, why, and Cancel.
     private var bottomBar: some View {
         VStack(spacing: 10) {
             if !confirm.canSign {
                 Paragraph(SessionError.readOnly.localizedDescription)
-                    .font(.brandFootnote)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                SwapCapsuleButton(title: Text("Cancel"), kind: .outlined, action: onCancel)
+                SwapCapsuleButton(title: Text("Cancel"), kind: .neutral, action: onCancel)
             } else {
                 // Side by side; stacked at accessibility text sizes, where Confirm's title wouldn't fit beside Cancel.
                 let stacked = typeSize.isAccessibilitySize
                 let layout = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
                 layout {
-                    SwapCapsuleButton(title: Text("Cancel"), kind: .outlined, isDisabled: confirm.busy, action: onCancel)
+                    SwapCapsuleButton(title: Text("Cancel"), kind: .neutral, isDisabled: confirm.busy, minHeight: confirm.hold == nil ? 62 : 54,
+                                      action: onCancel)
                         .frame(maxWidth: stacked ? .infinity : 140)
                     if let hold = confirm.hold {
-                        HoldToConfirmButton(title: confirm.title, question: hold, isBusy: confirm.busy, isDisabled: confirm.off,
-                                            fill: .brandAction, ink: .brandOnAction, font: .brandButton,
-                                            unavailableFill: .brandUnavailable, unavailableInk: .brandInkSecondary, action: onConfirm)
+                        HoldToConfirmButton(title: confirm.title, question: hold, isBusy: confirm.busy, isDisabled: confirm.off, action: onConfirm)
                     } else {
                         SwapCapsuleButton(title: Text(StellarSwapReviewWords.confirm), symbol: confirm.prompts ? BiometricGate.promptSymbol : nil,
                                           isBusy: confirm.busy, isDisabled: confirm.off, action: onConfirm)
                     }
                 }
                 Text("You sign after you review.", tableName: "StellarReview", comment: "The Stellar swap review, under Confirm: nothing is signed before the person confirms")
-                    .font(.brandFootnote)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
-        .background(Color.brandMidnight)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
     }
 }
 
-/// An error or caution line: an amber glyph and the message in ink. Like `InlineError` it wraps between words in Korean
+/// An error or caution line: an attention-coloured glyph and the message in the primary colour. Like `InlineError` it
+/// wraps between words in Korean
 /// (`Paragraph`), and VoiceOver says what it is first: "Error: …", or "Warning: …" for a caution.
 struct SwapAlertLine: View {
     enum Kind: Equatable {
@@ -343,8 +340,8 @@ struct SwapAlertLine: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.attention).font(.footnote)
         }
         .modifier(ParagraphLabel())
-        .font(.brandCallout)
-        .foregroundStyle(Color.brandInk)
+        .font(.subheadline)
+        .foregroundStyle(.primary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.spokenLabel(kind, spoken)))
@@ -364,15 +361,15 @@ struct SwapReviewSide: View {
             StellarTokenLogo.init(symbol: token.code, classic: token.classic, image: token.image, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: amount ?? placeholder)
-                    .font(BrandFont.font(22, bold: true, relativeTo: .title3))
+                    .font(.title3.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(Color.brandInk)
+                    .foregroundStyle(.primary)
                     .redacted(reason: amount == nil ? .placeholder : [])
                     // Never cut off: the bound spend is the figure the phone holds the transaction to, so at large text
                     // sizes it wraps.
                     .fixedSize(horizontal: false, vertical: true)
                 if let usd {
-                    Text(verbatim: PriceFormat.usdValue(usd)).font(.brandCallout).monospacedDigit().foregroundStyle(Color.brandInkSecondary)
+                    Text(verbatim: PriceFormat.usdValue(usd)).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                 }
             }
         }
@@ -388,14 +385,14 @@ struct SwapPairLogos: View {
     var body: some View {
         HStack(spacing: 14) {
             StellarTokenLogo.init(symbol: sell.code, classic: sell.classic, image: sell.image, size: 44)
-            Image(systemName: "arrow.right").font(.body.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
+            Image(systemName: "arrow.right").font(.body.weight(.semibold)).foregroundStyle(.tertiary)
             StellarTokenLogo.init(symbol: buy.code, classic: buy.classic, image: buy.image, size: 44)
         }
         .accessibilityHidden(true)
     }
 }
 
-/// The screen after Confirm, on the brand's ground: in progress (a spinner, the pair and the live step line, Close off
+/// The screen after Confirm, on the grouped ground: in progress (a spinner, the pair and the live step line, Close off
 /// until the run settles or stops), then complete (a check, the receipt, View transaction and Done) or failed (the reason,
 /// Try again or Close). The pair card stays put from one to the next.
 struct StellarSwapRunScreen<Steps: View>: View {
@@ -429,42 +426,44 @@ struct StellarSwapRunScreen<Steps: View>: View {
             ScrollView {
                 VStack(spacing: 22) {
                     icon.frame(height: 48).padding(.top, 72)
-                    title.font(.brandHeadline).foregroundStyle(Color.brandInk).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                    title.font(.title2.weight(.bold)).foregroundStyle(.primary).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
                     SwapCard(padding: 22) {
                         VStack(spacing: 16) {
                             SwapPairLogos(sell: sell, buy: buy)
-                            Paragraph(sentence).font(BrandFont.font(20, relativeTo: .title3)).monospacedDigit().foregroundStyle(Color.brandInk)
+                            Paragraph(sentence).font(.title3).monospacedDigit().foregroundStyle(.primary)
                                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity)
                     }
                     if let reason {
-                        Paragraph(verbatim: reason).font(.brandCallout).foregroundStyle(Color.brandInk).multilineTextAlignment(.center)
+                        Paragraph(verbatim: reason).font(.subheadline).foregroundStyle(.primary).multilineTextAlignment(.center)
                     }
                     if case .failed(sent: true) = kind {
-                        Paragraph(verbatim: TransactionRun.alreadySent).font(.brandFootnote).foregroundStyle(Color.brandInkSecondary)
+                        Paragraph(verbatim: TransactionRun.alreadySent).font(.footnote).foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
-                    steps.font(.brandCallout).frame(maxWidth: .infinity, alignment: .leading)
+                    steps.frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.horizontal, 20)
             }
             VStack(spacing: 12) {
                 if kind == .progress {
                     Paragraph(LocalizedStringResource("Your swap should complete in less than a minute.", table: "StellarReview", comment: "The Stellar swap's in-progress screen, above Close (off until the swap settles or stops): how long the swap should take"))
-                        .font(.brandFootnote).foregroundStyle(Color.brandInkSecondary).multilineTextAlignment(.center)
+                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 buttons
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 16)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.brandCanvas.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
     }
 
     @ViewBuilder private var icon: some View {
         switch kind {
-        case .progress: ProgressView().controlSize(.large).tint(Color.brandInkSecondary)
+        case .progress: ProgressView().controlSize(.large)
         // Success keeps green, with its word.
         case .complete: Image(systemName: "checkmark.circle").font(.system(size: 44, weight: .regular)).foregroundStyle(Color.positive)
         // A failure is an error, never a caution: red, with its word. Amber stays for "sent, outcome unknown".
@@ -484,11 +483,11 @@ struct StellarSwapRunScreen<Steps: View>: View {
         switch kind {
         case .progress:
             SwapCapsuleButton(title: Text("Close"),
-                              kind: .outlined, isDisabled: !kind.closes, action: onClose)
+                              kind: .neutral, isDisabled: !kind.closes, action: onClose)
         case .complete:
             if let onViewTransaction {
                 SwapCapsuleButton(title: Text("View transaction", tableName: "StellarReview", comment: "[tight] Button on the Stellar swap's complete screen: opens the swap's transaction on StellarExpert"),
-                                  kind: .outlined, action: onViewTransaction)
+                                  kind: .neutral, action: onViewTransaction)
             }
             SwapCapsuleButton(title: Text("Done"), action: onDone ?? onClose)
         case .failed(let sent):
@@ -497,7 +496,7 @@ struct StellarSwapRunScreen<Steps: View>: View {
                                   action: onTryAgain)
             }
             SwapCapsuleButton(title: Text("Close"),
-                              kind: .outlined, action: onClose)
+                              kind: .neutral, action: onClose)
         }
     }
 }

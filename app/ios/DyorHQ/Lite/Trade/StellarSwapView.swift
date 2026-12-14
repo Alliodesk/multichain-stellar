@@ -1,7 +1,6 @@
 // Stellar copy of ios/DyorHQ/Swap/SwapView.swift SwapView (42cd8c7 sha256:621f0d426a56)
 // Stellar copy of ios/DyorHQ/Swap/SwapView.swift SwapConfirmation (42cd8c7 sha256:8de476a28af6)
-// Stellar's Swap tab (docs/DESIGN-stellar-parity.md §8.6.1, §8.6.2), in the Alliodesk brand. Internal builds only
-// (STELLAR_LITE).
+// Stellar's Swap tab (docs/DESIGN-stellar-parity.md §8.6.1, §8.6.2). Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
 import DyorLite
@@ -27,7 +26,7 @@ struct StellarSwapView: View {
     /// Details, or Route, over the form.
     @State private var details: StellarSwapDetailsSheet.Page?
     @State private var showSlippage = false
-    /// Limit orders for the pair on screen (`StellarLimitOrderView`).
+    /// Limit orders for the pair on screen (`StellarLimitOrderView`), only while `LiteFeatures.limitOrders` is on.
     @State private var showLimitOrder = false
     @State private var showHistory = false
     @State private var historyWindow: SwapHistoryService.Window = .day
@@ -49,15 +48,14 @@ struct StellarSwapView: View {
                             onLaunch: { coin in router.openStellar(.launch(token: coin.contract ?? coin.id)) })
                 .navigationTitle(TradeMode.swap.label)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(Color.brandCanvas, for: .navigationBar)
                 .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        Text(verbatim: TradeMode.swap.label).font(.brandTitle).foregroundStyle(Color.brandInk).accessibilityAddTraits(.isHeader)
-                    }
                     ToolbarItemGroup(placement: .topBarLeading) {
-                        Button { Haptics.selection(); showLimitOrder = true } label: {
-                            Label { Text(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")) } icon: {
-                                Image(systemName: "list.bullet.rectangle")
+                        // Limit orders aren't ready yet: no way in until the flag is on.
+                        if LiteFeatures.limitOrders {
+                            Button { Haptics.selection(); showLimitOrder = true } label: {
+                                Label { Text(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")) } icon: {
+                                    Image(systemName: "list.bullet.rectangle")
+                                }
                             }
                         }
                         // All the account's swaps, in a sheet of their own (a passkey account whose session ended signs in
@@ -75,7 +73,6 @@ struct StellarSwapView: View {
                         }
                     }
                 }
-                .tint(Color.brandInk)
                 .keyboardDoneButton()
                 .sheet(item: $picking) { side in
                     StellarSearchSheet(purpose: side == .pay ? .pay : .receive) { id in
@@ -85,7 +82,7 @@ struct StellarSwapView: View {
                 }
                 .sheet(item: $reviewing) { review in confirmation(review) }
                 .sheet(item: $details) { page in StellarSwapDetailsSheet(model: model, start: page) }
-                .sheet(isPresented: $showLimitOrder) { StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut) }
+                .sheet(isPresented: limitOrderShown) { StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut) }
                 .sheet(isPresented: $showHistory) { StellarSwapHistorySheet(model: model, window: $historyWindow, settledSwaps: settledSwaps) }
                 // Monad's sheet, within what a Stellar swap takes: a custom value outside it is capped, and the sheet says so.
                 .sheet(isPresented: $showSlippage) { SlippageSheet(slippageBps: $model.slippageBps, range: StellarSwapModel.slippageRange) }
@@ -122,6 +119,11 @@ struct StellarSwapView: View {
         }
     }
 
+    /// The Limit Order sheet's presentation: never shown while `LiteFeatures.limitOrders` is off.
+    private var limitOrderShown: Binding<Bool> {
+        Binding(get: { LiteFeatures.limitOrders && showLimitOrder }, set: { showLimitOrder = $0 })
+    }
+
     private func confirmation(_ review: StellarSwapReview) -> some View {
         StellarSwapConfirmation(review: review, build: { try await model.plan(for: review) }, pathText: { model.pathText($0) },
                                 onDone: { model.amountText = "" }, onCompleted: {
@@ -138,7 +140,7 @@ struct StellarSwapView: View {
     }
 }
 
-/// Swap's form: the two cards, the line under them and the bottom action, on the brand's ground. It reads and edits the
+/// Swap's form: the two cards, the line under them and the bottom action, on the grouped ground. It reads and edits the
 /// model only; the screen around it opens the sheets.
 struct StellarSwapForm: View {
     @Bindable var model: StellarSwapModel
@@ -167,12 +169,12 @@ struct StellarSwapForm: View {
             .padding(.top, 8)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.brandCanvas.ignoresSafeArea())
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             bottomSlot
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(Color.brandCanvas)
+                .background(Color(.systemGroupedBackground))
         }
         .onAppear { if focusOnAppear { amountFocused = true } }
         .onChange(of: isCovered) { _, covered in if covered { amountFocused = false } }
@@ -197,17 +199,16 @@ struct StellarSwapForm: View {
                             .fixedSize(horizontal: false, vertical: stacked)
                     }
                 }
-                .font(.brandCallout)
-                .foregroundStyle(Color.brandInkSecondary)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
                 HStack(spacing: 12) {
-                    TextField(text: $model.amountText, prompt: Text(verbatim: "0").foregroundStyle(Color.brandInkSecondary)) {
+                    TextField(text: $model.amountText, prompt: Text(verbatim: "0").foregroundStyle(.tertiary)) {
                         Text("You sell", tableName: "StellarSwap", comment: "[tight] Swap on Stellar: the label of the card with the amount and asset the swap sells")
                     }
                     .keyboardType(.decimalPad)
-                    .font(.brandAmount)
+                    .font(.title2.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(Color.brandInk)
-                    .tint(Color.brandAction)
+                    .textFieldStyle(.plain)
                     .focused($amountFocused)
                     .minimumScaleFactor(0.5)
                     SwapTokenPill(token: model.tokenIn) { Haptics.selection(); onPick(.pay) }
@@ -223,14 +224,14 @@ struct StellarSwapForm: View {
         SwapCard {
             VStack(alignment: .leading, spacing: 10) {
                 Text("You receive", tableName: "StellarSwap", comment: "[tight] Swap on Stellar: the label of the card with what the swap brings, as quoted")
-                    .font(.brandCallout)
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 HStack(spacing: 12) {
                     let route = model.shownRoute
                     Text(verbatim: route.map { model.tokenOut.shown($0.amountOut) } ?? "0")
-                        .font(.brandAmount)
+                        .font(.title2.weight(.medium))
                         .monospacedDigit()
-                        .foregroundStyle(route == nil ? Color.brandInkSecondary : Color.brandInk)
+                        .foregroundStyle(route == nil ? Color(.tertiaryLabel) : Color.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -254,19 +255,19 @@ struct StellarSwapForm: View {
             if let badge { StellarTokenBadge(badge) }
             Spacer(minLength: 0)
         }
-        .font(.brandCallout)
-        .foregroundStyle(Color.brandInkSecondary)
+        .font(.footnote)
+        .foregroundStyle(.secondary)
     }
 
     /// The flip, on the seam between the cards: the ground's colour around it cuts the seam.
     private var flipButton: some View {
         Button { Haptics.selection(); model.flip() } label: {
             Image(systemName: "arrow.up.arrow.down")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(Color.brandInk)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
                 .frame(width: 36, height: 36)
-                .background(Color.brandCard, in: Circle())
-                .overlay(Circle().strokeBorder(Color.brandCanvas, lineWidth: 4))
+                .background(Color(.secondarySystemGroupedBackground), in: Circle())
+                .overlay(Circle().strokeBorder(Color(.systemGroupedBackground), lineWidth: 4))
                 .frame(width: 44, height: 44)
                 .contentShape(Circle())
         }
@@ -284,7 +285,7 @@ struct StellarSwapForm: View {
                 EmptyView()
             case .fetching:
                 HStack(spacing: 8) {
-                    ProgressView().controlSize(.small).tint(Color.brandInkSecondary)
+                    ProgressView().controlSize(.small)
                     Paragraph(LocalizedStringResource("Fetching quote…", table: "StellarSwap", comment: "Swap on Stellar, under the cards: every venue is being asked for a quote for the amount typed"))
                 }
             case .curve:
@@ -313,8 +314,8 @@ struct StellarSwapForm: View {
                 }
             }
         }
-        .font(.brandCallout)
-        .foregroundStyle(Color.brandInkSecondary)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .animation(.snappy, value: notice)
@@ -325,14 +326,14 @@ struct StellarSwapForm: View {
         Button { Haptics.selection(); onDetails() } label: {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if warns { Image(systemName: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Color.attention) }
-                message().foregroundStyle(warns ? Color.brandInk : Color.brandInkSecondary).monospacedDigit()
+                message().foregroundStyle(warns ? Color.primary : Color.secondary).monospacedDigit()
                 Text(verbatim: "·").accessibilityHidden(true)
                 HStack(spacing: 4) {
                     Text("See details", tableName: "StellarSwap", comment: "[tight] Swap on Stellar, at the end of the line under the cards: opens Details (fee, rate, minimum received, price impact, route)")
-                        .font(BrandFont.font(16, bold: true, relativeTo: .callout))
+                        .fontWeight(.semibold)
                     Image(systemName: "info.circle").font(.footnote)
                 }
-                .foregroundStyle(Color.brandAction)
+                .foregroundStyle(Color.brand)
                 .fixedSize()
             }
             // A 44 pt tap target however short the line, all of it tappable.
@@ -358,12 +359,12 @@ struct StellarSwapForm: View {
             }
             .disabled((model.balance(model.sell) ?? 0) == 0)
         } else if let coin = model.curveToken {
-            SwapCapsuleButton(title: Text("Open the Launch page", tableName: "StellarSwap", comment: "[tight] Swap on Stellar, the button when one side is a DyorHQ coin still on its launchpad: opens the coin's Launch page, where it trades")) {
+            PrimaryButton(title: Text("Open the Launch page", tableName: "StellarSwap", comment: "[tight] Swap on Stellar, the button when one side is a DyorHQ coin still on its launchpad: opens the coin's Launch page, where it trades")) {
                 onLaunch(coin)
             }
         } else {
             // Off while the amount can't be swapped: the title says why (UI-4).
-            SwapCapsuleButton(title: Text(verbatim: StellarSwapWords.action(model)), isDisabled: model.review == nil) { onReview() }
+            PrimaryButton(title: StellarSwapWords.action(model), isBusy: false, isDisabled: model.review == nil) { onReview() }
         }
     }
 }

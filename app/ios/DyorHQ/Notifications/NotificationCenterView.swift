@@ -1,5 +1,4 @@
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// The in-app notification center: everything the app has told the user, newest first, grouped by day, with unread
@@ -44,18 +43,9 @@ struct NotificationCenterView: View {
         NavigationStack {
             Group {
                 if hub.items.isEmpty {
-                    ContentUnavailableView {
-                        Label {
-                            Text("No Notifications").brandUnavailableTitle()
-                        } icon: {
-                            Image(systemName: "bell").foregroundStyle(Color.brandInkSecondary)
-                        }
-                    } description: {
-                        Text(settings.notificationsEnabled ? "Trades, claims, fees, fills and price alerts show up here." : "Notifications are off. Turn them on in Profile → Notifications to be alerted; events are still recorded here.")
-                            .brandUnavailableNote()
-                    }
+                    ContentUnavailableView("No Notifications", systemImage: "bell", description: Text(settings.notificationsEnabled ? "Trades, claims, fees, fills and price alerts show up here." : "Notifications are off. Turn them on in Profile → Notifications to be alerted; events are still recorded here."))
                 } else {
-                    BrandList {
+                    List {
                         if presentKinds.count > 1 {
                             Section {
                                 chips.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -73,7 +63,7 @@ struct NotificationCenterView: View {
                     .listStyle(.insetGrouped)
                 }
             }
-            .background(Color.brandCanvas)
+            .background(Color(.systemGroupedBackground))
             .navigationTitle(tr("Notifications"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -121,10 +111,10 @@ struct NotificationCenterView: View {
     private func chip(_ title: Text, selected: Bool, action: @escaping () -> Void) -> some View {
         Button { Haptics.selection(); action() } label: {
             title
-                .font(.brand(.subheadline, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
+                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.white : Color.primary)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(selected ? Color.brand : Color.brandCard, in: Capsule())
+                .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -153,11 +143,11 @@ private struct NotificationRow: View {
                 .foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(item.title).font(.brand(.subheadline, weight: item.read ? .medium : .semibold)).lineLimit(2)
+                    Text(item.title).font(.subheadline.weight(item.read ? .medium : .semibold)).lineLimit(2)
                     Spacer(minLength: 8)
-                    Text(item.time, style: .time).font(.brand(.caption2)).foregroundStyle(Color.brandInkSecondary)
+                    Text(item.time, style: .time).font(.caption2).foregroundStyle(.tertiary)
                 }
-                Text(item.body).font(.brand(.footnote)).foregroundStyle(Color.brandInkSecondary).lineLimit(3)
+                Text(item.body).font(.footnote).foregroundStyle(item.read ? .tertiary : .secondary).lineLimit(3)
             }
             if !item.read {
                 Circle().fill(Color.brand).frame(width: 8, height: 8).padding(.top, 6)
@@ -172,9 +162,8 @@ private struct NotificationRow: View {
         case .swap, .transaction: return .allocationSpot
         case .perp: return .allocationPerps
         case .moments: return .allocationMoments
-        // A price alert the user set is news, not a warning: amber is for caution only.
-        case .priceAlert: return .brand
-        case .system: return .brandInkSecondary
+        case .priceAlert: return .attention
+        case .system: return .secondary
         }
     }
 }

@@ -62,7 +62,7 @@ struct StellarSwapHistoryRow: View {
     var body: some View {
         Group {
             if let page {
-                Link(destination: page) { content }.foregroundStyle(Color.brandInk)
+                Link(destination: page) { content }.foregroundStyle(.primary)
             } else {
                 content
             }
@@ -74,14 +74,14 @@ struct StellarSwapHistoryRow: View {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.footnote.weight(.bold))
                 .frame(width: 34, height: 34)
-                .background(Color.brandControl, in: Circle())
-                .foregroundStyle(Color.brandAction)
+                .background(Color.brand.opacity(0.14), in: Circle())
+                .foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.text).font(.brandBody).monospacedDigit().foregroundStyle(Color.brandInk)
-                Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.brandFootnote).foregroundStyle(Color.brandInkSecondary)
+                Text(verbatim: item.text).font(.subheadline.weight(.medium)).monospacedDigit()
+                Text("\(RelativeTime.short(Int(item.time.timeIntervalSince1970))) ago").font(.caption2).foregroundStyle(.tertiary)
             }
             Spacer(minLength: 8)
-            if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(Color.brandInkSecondary) }
+            if page != nil { Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary) }
         }
         .contentShape(Rectangle())
     }
@@ -115,26 +115,20 @@ struct StellarSwapHistorySheet: View {
                     } else if model.historyStatus == .failed, model.history.isEmpty {
                         InlineError(message: session?.store?.lastError ?? tr("No connection. Check your network and try again."))
                     } else if model.history.isEmpty, model.loadingHistory || model.historyStatus == .unread {
-                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading swaps…").font(.brandCallout).foregroundStyle(Color.brandInkSecondary) }
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading swaps…").font(.subheadline).foregroundStyle(.secondary) }
                     } else if model.history.isEmpty {
-                        Text("No swaps in this range yet.").font(.brandCallout).foregroundStyle(Color.brandInkSecondary)
+                        Text("No swaps in this range yet.").font(.subheadline).foregroundStyle(.secondary)
                     } else {
                         ForEach(model.history) { StellarSwapHistoryRow(item: $0) }
                     }
                 }
-                .listRowBackground(Color.brandCard)
             }
-            .scrollContentBackground(.hidden)
-            .background(Color.brandCanvas.ignoresSafeArea())
+            .listStyle(.insetGrouped)
             .navigationTitle(tr("Swap History"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // The serif title, as Swap's own and its sheets' headers.
-                ToolbarItem(placement: .principal) {
-                    Text("Swap History").font(.brandTitle).foregroundStyle(Color.brandInk).accessibilityAddTraits(.isHeader)
-                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button { dismiss() } label: { Text("Done").font(.brandBodyBold).foregroundStyle(Color.brandAction) }
+                    Button("Done") { dismiss() }
                 }
             }
             // Again after each swap settles, and once a passkey account's sign-in brings its session back.
@@ -143,7 +137,8 @@ struct StellarSwapHistorySheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color.brandCanvas)
+        // Opaque grouped, as DyorHQ's form sheets (iOS 26 sheets are otherwise translucent).
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 }
 #endif

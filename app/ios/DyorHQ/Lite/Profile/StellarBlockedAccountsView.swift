@@ -26,39 +26,36 @@ struct StellarBlockedAccountsView: View {
 
     var body: some View {
         let blocked = Self.rows(profiles?.blocked ?? [])
-        BrandList {
+        List {
             if !available {
                 Section {
                     Label {
                         Paragraph(Self.unavailableNote)
                     } icon: {
-                        Image(systemName: "info.circle").foregroundStyle(Color.brandInkSecondary)
+                        Image(systemName: "info.circle").foregroundStyle(.secondary)
                     }
-                    .font(.brand(.subheadline))
+                    .font(.subheadline)
                 }
             }
             if blocked.isEmpty {
                 Section {
                     ContentUnavailableView {
-                        Label { Text(Self.emptyTitle).brandUnavailableTitle() } icon: { Image(systemName: "hand.raised").foregroundStyle(Color.brandInkSecondary) }
+                        Label { Text(Self.emptyTitle) } icon: { Image(systemName: "hand.raised") }
                     } description: {
-                        Paragraph(Self.emptyMessage).brandUnavailableNote()
+                        Paragraph(Self.emptyMessage)
                     }
                     .listRowBackground(Color.clear)
                 } footer: {
-                    outcome.brandSectionNote()
+                    outcome
                 }
             } else {
                 Section {
                     ForEach(blocked, id: \.self) { address in row(address) }
                 } footer: {
-                    Group {
-                        VStack(alignment: .leading, spacing: 6) {
-                            outcome
-                            Paragraph(Self.footer)
-                        }
+                    VStack(alignment: .leading, spacing: 6) {
+                        outcome
+                        Paragraph(Self.footer)
                     }
-                    .brandSectionNote()
                 }
             }
         }

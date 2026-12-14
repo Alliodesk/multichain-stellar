@@ -418,7 +418,7 @@ final class StellarPublicProfileTests: XCTestCase {
         XCTAssertEqual(liteTr(EditForm.onceADayNote), "You can change your handle once a day.")
         XCTAssertEqual(liteTr(EditForm.clearTitle), "Clear your handle?")
         let editor = try Self.source("DyorHQ/Lite/Profile/StellarEditProfileView.swift")
-        XCTAssertTrue(editor.contains("if model.canSave(profiles, now: Date()) {\n                            Paragraph(StellarEditProfileModel.onceADayNote)"),
+        XCTAssertTrue(editor.contains("if model.canSave(profiles, now: Date()) {\n                        Paragraph(StellarEditProfileModel.onceADayNote)"),
                       "under the field while a change can be saved")
         XCTAssertTrue(editor.contains(".confirmationDialog(Text(StellarEditProfileModel.clearTitle), isPresented: $model.confirmingClear"))
         XCTAssertTrue(editor.contains("await model.save(profiles, clearConfirmed: true)"), "the dialog's Clear Handle")

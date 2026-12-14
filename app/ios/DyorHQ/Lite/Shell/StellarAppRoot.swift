@@ -59,9 +59,10 @@ struct StellarAppRoot: View {
                     .zIndex(Self.screenLayer)
             case .accountDeleted:
                 // A passkey account just deleted: what's left to do about the passkey, then onboarding (RootView's rule).
-                // The deletion screens draw their List inside a NavigationStack of their own, on the brand's ground
-                // (`BrandList`). What else the deletion left (a public Stellar profile that couldn't be deleted) shows on
-                // it, and closes with it.
+                // The deletion screens keep the system's grouped background: they draw their List inside a
+                // NavigationStack of their own, through which the canvas never shows (hiding the List's background
+                // would only leave its rows on a plain white or black page). What else the deletion left (a public
+                // Stellar profile that couldn't be deleted) shows on it, and closes with it.
                 if let done = session.passkeyDeletion {
                     AccountDeletedView(done: done, notice: session.deletionNotice) {
                         session.passkeyDeletion = nil
@@ -82,10 +83,6 @@ struct StellarAppRoot: View {
         }
         .animation(Motion.settle(reduceMotion: reduceMotion), value: resolved.screen)
         .overlay(alignment: .bottom) { linkNotice }
-        // The brand serif for every text that sets no font of its own, in every screen and sheet below.
-        .font(.brandBody)
-        // LabeledContent's values in the brand's secondary ink everywhere below, in lists, cards and sheets alike.
-        .labeledContentStyle(BrandLabeledContentStyle())
         .animation(.default, value: router.linkNotice)
         // A tapped banner's screen opens once the app may navigate: the account it names signed in, its Stellar screens
         // on (not onboarding), and no review, approved action or prompt on screen (RootView's `NotificationRouteGate`).
@@ -275,11 +272,9 @@ struct StellarAppRoot: View {
     @ViewBuilder private var linkNotice: some View {
         if let notice = router.linkNotice {
             Paragraph(notice)
-                .font(.brand(.footnote, weight: .medium))
-                .foregroundStyle(Color.brandInk)
+                .font(.footnote.weight(.medium))
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(Color.brandCard, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.brandHairline, lineWidth: 0.5))
+                .background(.regularMaterial, in: Capsule())
                 .padding(.bottom, Space.group)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .task { try? await Task.sleep(for: .seconds(2.5)); router.linkNotice = nil }
@@ -330,18 +325,14 @@ struct StellarShellView: View {
         StellarRootView(session: lite)
             .fullScreenCover(isPresented: $router.menuOpen) { SideMenuView() }
             .fullScreenCover(item: $router.presented) { screen in
-                Group {
-                    switch screen {
-                    case .portfolio: StellarPortfolioView()
-                    case .news: NewsView()
-                    case .help: GetHelpView()
-                    case .profile: ProfileView(presented: true)
-                    case .notifications: NotificationCenterView()
-                    case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? ""))
-                    }
+                switch screen {
+                case .portfolio: StellarPortfolioView()
+                case .news: NewsView()
+                case .help: GetHelpView()
+                case .profile: ProfileView(presented: true)
+                case .notifications: NotificationCenterView()
+                case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? ""))
                 }
-                // In the app's appearance, never the dark the side menu's cover left on the presentation.
-                .presentationFollowsAppAppearance()
             }
             .environment(\.stellarSession, lite)
             .environment(\.stellarActions, actions)
@@ -373,9 +364,6 @@ struct StellarShellView: View {
             .environment(\.stellarSession, lite)
             .environment(\.stellarActions, actions)
             .tint(.brand)
-            // The root's type and LabeledContent inks don't reach a controller UIKit presents: given here, as at the root.
-            .font(.brandBody)
-            .labeledContentStyle(BrandLabeledContentStyle())
         StellarPresenter.present(UIHostingController(rootView: receive))
     }
 }

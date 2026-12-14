@@ -202,8 +202,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     /// Restyles every window right now. `preferredColorScheme` on the root view only reaches the window itself, so a
     /// sheet or full-screen cover that is already on screen — Profile, and the Appearance sheet above it — keeps the
     /// old scheme until it is dismissed. Setting the window's own style restyles the presented hierarchy with it, so
-    /// the switch is visible the instant it is tapped. A presentation drawn dark whatever the appearance (the side
-    /// menu's Midnight panel, `presentationAlwaysDark`) stays dark.
+    /// the switch is visible the instant it is tapped.
     @MainActor
     func apply() {
         let style = interfaceStyle
@@ -214,15 +213,12 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
                 // would shadow the window; clear it down the chain so the whole stack follows.
                 var presented = window.rootViewController
                 while let controller = presented {
-                    controller.overrideUserInterfaceStyle = Self.alwaysDark.contains(controller) ? .dark : style
+                    controller.overrideUserInterfaceStyle = style
                     presented = controller.presentedViewController
                 }
             }
         }
     }
-
-    /// The presentations drawn dark whatever the appearance, while they are on screen (`PresentationStyle`).
-    @MainActor static let alwaysDark = NSHashTable<UIViewController>.weakObjects()
 
     /// The mode's name on the Appearance sheet and in Profile, in the app's language.
     var label: String {
@@ -249,150 +245,18 @@ extension Color {
     }
 
     /// The hairline around every coin logo: it edges a white logo (WBTC, cbBTC, WETH) on a light card and a near-black
-    /// one (HYPE, USDe, LBTC) on a dark card, and is stronger under Increase Contrast. Drawn in the brand's inks (Midnight
-    /// on light, Sky on dark) so it sits in the palette. It resolves through the traits, so it follows the in-app
-    /// appearance too.
+    /// one (HYPE, USDe, LBTC) on a dark card, and is stronger under Increase Contrast. It resolves through the traits,
+    /// so it follows the in-app appearance too.
     static let logoRing = Color(uiColor: UIColor { traits in
         let strong = traits.accessibilityContrast == .high
-        return traits.userInterfaceStyle == .dark ? UIColor(rgb: 0xBFDFFF, alpha: strong ? 0.34 : 0.16)
-                                                  : UIColor(rgb: 0x0C1C35, alpha: strong ? 0.24 : 0.10)
+        return traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: strong ? 0.28 : 0.12)
+                                                  : UIColor(white: 0, alpha: strong ? 0.22 : 0.08)
     })
 
-    // Allocation hues: one ramp of the brand's blues (Signal Blue, Midnight and a lifted blue on light; Sky, a mid blue
-    // and Surface on dark), each distinct from its neighbour and from the card. They are identity, not status: never
-    // reused for up/down, which stay Positive/Negative, and every segment is named beside its figure.
-    static let allocationSpot = Color(light: Color(rgb: 0x214DD8), dark: Color(rgb: 0xBFDFFF))
-    static let allocationPerps = Color(light: Color(rgb: 0x0C1C35), dark: Color(rgb: 0x6F95EC))
-    static let allocationLaunchpad = Color(light: Color(rgb: 0x5A82EA), dark: Color(rgb: 0xE7F2FF))
-    static let allocationMoments = Color(light: Color(rgb: 0x3A63D9), dark: Color(rgb: 0x93B8F4))
-    /// Glyphs on a filled allocation hue: white on the deep light steps, Midnight on the pale ones (4.5:1 or better).
-    static let onAllocationSpot = Color(light: .white, dark: Color(rgb: 0x0C1C35))
-    static let onAllocationPerps = Color(light: .white, dark: Color(rgb: 0x0C1C35))
-    static let onAllocationLaunchpad = Color(rgb: 0x0C1C35)
-
-    /// A fixed sRGB colour from 0xRRGGBB.
-    init(rgb: UInt32) {
-        self.init(.sRGB, red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255,
-                  blue: Double(rgb & 0xFF) / 255)
-    }
-}
-
-private extension UIColor {
-    /// A fixed sRGB colour from 0xRRGGBB.
-    convenience init(rgb: UInt32, alpha: CGFloat) {
-        self.init(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
-                  blue: CGFloat(rgb & 0xFF) / 255, alpha: alpha)
-    }
-}
-
-/// Sets the style of the sheet or full-screen cover this view is in, on the presentation's own controller: the
-/// appearance the app is set to, or dark whatever it is set to (the side menu's Midnight panel, with its light status
-/// bar). `preferredColorScheme` can't be used for the dark panel: SwiftUI keeps the full-screen cover's controller for
-/// the next cover presented from the same view (Portfolio, News, Get Help, Profile, opened from the menu), with the
-/// panel's dark still set on it, and a root preference of "System" never clears it. So the panel sets its dark here and
-/// gives it back once it is gone, and every screen the menu opens sets the app's own style as it appears.
-private struct PresentationStyle: UIViewControllerRepresentable {
-    enum Mode: Equatable {
-        /// The app's appearance (`AppSettings.appearance`).
-        case app(AppearanceMode)
-        /// Dark while on screen; the app's appearance once gone.
-        case dark(restoring: AppearanceMode)
-    }
-
-    let mode: Mode
-
-    func makeUIViewController(context: Context) -> Setter { Setter(mode: mode) }
-
-    func updateUIViewController(_ setter: Setter, context: Context) {
-        setter.mode = mode
-        setter.setStyle()
-    }
-
-    final class Setter: UIViewController {
-        var mode: Mode
-        /// The presentation's controller, once found.
-        private weak var presentation: UIViewController?
-
-        init(mode: Mode) {
-            self.mode = mode
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-        override func loadView() {
-            let view = UIView()
-            view.isUserInteractionEnabled = false
-            view.accessibilityElementsHidden = true
-            self.view = view
-        }
-
-        override func didMove(toParent parent: UIViewController?) {
-            super.didMove(toParent: parent)
-            setStyle()
-        }
-
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            setStyle()
-        }
-
-        override func viewDidDisappear(_ animated: Bool) {
-            super.viewDidDisappear(animated)
-            guard case .dark(let restoring) = mode, let presentation else { return }
-            AppearanceMode.alwaysDark.remove(presentation)
-            presentation.overrideUserInterfaceStyle = restoring.interfaceStyle
-        }
-
-        /// The topmost controller this one is contained in, when that is a presented one (never the window's root).
-        private var presentedRoot: UIViewController? {
-            var controller: UIViewController = self
-            while let parent = controller.parent { controller = parent }
-            return controller !== self && controller.presentingViewController != nil ? controller : nil
-        }
-
-        func setStyle() {
-            guard let root = presentedRoot else { return }
-            presentation = root
-            switch mode {
-            case .app(let appearance):
-                AppearanceMode.alwaysDark.remove(root)
-                root.overrideUserInterfaceStyle = appearance.interfaceStyle
-            case .dark:
-                AppearanceMode.alwaysDark.add(root)
-                root.overrideUserInterfaceStyle = .dark
-            }
-        }
-    }
-}
-
-/// The app's appearance on the presentation a screen is shown in (`PresentationStyle`).
-private struct FollowsAppAppearance: ViewModifier {
-    @Environment(AppSettings.self) private var settings
-
-    func body(content: Content) -> some View {
-        content.background(PresentationStyle(mode: .app(settings.appearance)))
-    }
-}
-
-/// Dark on the presentation a screen is shown in, whatever the appearance (`PresentationStyle`).
-private struct AlwaysDarkPresentation: ViewModifier {
-    @Environment(AppSettings.self) private var settings
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.colorScheme, .dark)
-            .background(PresentationStyle(mode: .dark(restoring: settings.appearance)))
-    }
-}
-
-extension View {
-    /// The full-screen cover or sheet this screen is presented in follows the app's appearance (System, Light or Dark),
-    /// whatever the cover presented before it from the same view set (the side menu's dark panel).
-    func presentationFollowsAppAppearance() -> some View { modifier(FollowsAppAppearance()) }
-
-    /// The full-screen cover or sheet this screen is presented in is dark whatever the app's appearance, status bar
-    /// included, and gives the app's appearance back once it is gone (the side menu).
-    func presentationAlwaysDark() -> some View { modifier(AlwaysDarkPresentation()) }
+    // Allocation ring hues — three restrained, distinguishable tones that hold up on paper and ink grounds.
+    // They are identity, not status: never reused for up/down, which stay Positive/Negative.
+    static let allocationSpot = Color(light: Color(red: 0.12, green: 0.51, blue: 0.60), dark: Color(red: 0.42, green: 0.79, blue: 0.86))
+    static let allocationPerps = Color(light: Color(red: 0.36, green: 0.33, blue: 0.66), dark: Color(red: 0.62, green: 0.58, blue: 0.95))
+    static let allocationLaunchpad = Color(light: Color(red: 0.72, green: 0.48, blue: 0.14), dark: Color(red: 0.93, green: 0.71, blue: 0.36))
+    static let allocationMoments = Color(light: Color(red: 0.70, green: 0.30, blue: 0.42), dark: Color(red: 0.94, green: 0.56, blue: 0.68))
 }

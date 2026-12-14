@@ -1,5 +1,5 @@
 // Landing's trail hero (the approved "Trailhead" spec, "One line, four stops", and its tour): an
-// ink line through the four things Alliodesk does (Swap, Earn, Launch, Disperse) and the blue "you" traveller. Once
+// ink line through the four things Alliodesk does (Swap, Earn, Launch, Disperse) and the purple "you" traveller. Once
 // Landing is in place the traveller tours the line on its own: from the start dot it travels to each stop in turn, the
 // stop's ring lights up and the caption under the line says what that feature does, then it goes on; after Disperse it
 // starts again from the dot, for as long as Landing shows it. Where the caption has no room under the line
@@ -14,7 +14,6 @@
 // When a sign-in from Landing goes through, the traveller is what flies onto the progress track (`OnboardingFlight`).
 // Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
-import DyorLite
 import SwiftUI
 
 /// The hero's line in its 353 × 180 artboard, and the rules its traveller follows. Pure geometry: the line is x-monotonic,
@@ -309,10 +308,10 @@ struct StellarTrailStopText: View {
     var body: some View {
         VStack(spacing: Space.hair) {
             feature.name
-                .font(.brand(.subheadline, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
             Paragraph(feature.tourLine)
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .foregroundStyle(OnboardingColor.textSecondary)
         }
         .multilineTextAlignment(.center)
@@ -573,7 +572,7 @@ struct StellarTrailHero: View {
     private func chip(_ node: (feature: OnboardingFeature, point: CGPoint)) -> some View {
         HeroChipPlacement(anchor: node.point, above: node.point.y > Metrics.chipBelowAbove) {
             node.feature.name
-                .font(.brand(.footnote, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .fixedSize()
                 .padding(.horizontal, Space.close)

@@ -38,7 +38,7 @@ struct StellarRecentActivityView: View {
     }
 
     var body: some View {
-        BrandList {
+        List {
             if listing != .signIn, store != nil {
                 Section {
                     chips.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
@@ -50,33 +50,27 @@ struct StellarRecentActivityView: View {
             case .loading:
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Loading activity…").foregroundStyle(Color.brandInkSecondary)
+                    Text("Loading activity…").foregroundStyle(.secondary)
                 }
             case .failed(let failure):
                 // Nothing to show because the activity couldn't be read: the error, with Retry, never "No Activity Yet".
                 HStack(alignment: .firstTextBaseline) {
                     InlineError(message: failure)
                     Spacer(minLength: 8)
-                    Button("Retry") { Task { await retry() } }.font(.brand(.footnote, weight: .semibold))
+                    Button("Retry") { Task { await retry() } }.font(.footnote.weight(.semibold))
                 }
             case .empty:
                 if model.filter == .all {
                     ContentUnavailableView {
-                        Label {
-                            Text("No Activity Yet").brandUnavailableTitle()
-                        } icon: {
-                            Image(systemName: "clock.arrow.circlepath").foregroundStyle(Color.brandInkSecondary)
-                        }
+                        Label("No Activity Yet", systemImage: "clock.arrow.circlepath")
                     } description: {
-                        Paragraph(LocalizedStringResource("Your swaps, launches, sends and Earn deposits on Stellar show up here.", table: "StellarProfile", comment: "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated")).brandUnavailableNote()
+                        Paragraph(LocalizedStringResource("Your swaps, launches, sends and Earn deposits on Stellar show up here.", table: "StellarProfile", comment: "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated"))
                     } actions: {
-                        Button { Haptics.tap(); router.openStellarSwap() } label: {
-                            Text("Start Trading").font(.brandButton).foregroundStyle(Color.brandAction)
-                        }
+                        Button("Start Trading") { Haptics.tap(); router.openStellarSwap() }
                     }
                 } else {
                     // A filter with none of its kind: the chips stay to pick another.
-                    Text("Nothing here yet").foregroundStyle(Color.brandInkSecondary)
+                    Text("Nothing here yet").foregroundStyle(.secondary)
                 }
             case .list(let warning):
                 // The rows last read stay when a new read fails, under what went wrong.
@@ -90,7 +84,7 @@ struct StellarRecentActivityView: View {
                         HStack(alignment: .firstTextBaseline) {
                             InlineError(message: failure)
                             Spacer(minLength: 8)
-                            Button("Retry") { model.readMore(store) }.font(.brand(.footnote, weight: .semibold))
+                            Button("Retry") { model.readMore(store) }.font(.footnote.weight(.semibold))
                         }
                     } else if model.hasMore {
                         // The end of the list reads the next page when it comes on screen, and again for each page that
@@ -100,7 +94,7 @@ struct StellarRecentActivityView: View {
                         // closing ends.
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Loading…").foregroundStyle(Color.brandInkSecondary)
+                            Text("Loading…").foregroundStyle(.secondary)
                         }
                         .id(model.moreKey)
                         .onAppear { model.readMore(store) }
@@ -114,7 +108,7 @@ struct StellarRecentActivityView: View {
                                 Image(systemName: "safari")
                             }
                         }
-                        .font(.brand(.footnote))
+                        .font(.footnote)
                     }
                 }
             }
@@ -152,10 +146,10 @@ struct StellarRecentActivityView: View {
     private func chip(_ filter: StellarActivityFilter, selected: Bool, action: @escaping () -> Void) -> some View {
         Button { Haptics.selection(); action() } label: {
             Text(verbatim: filter.title)
-                .font(.brand(.subheadline, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.onBrand : Color.brandInk)
+                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.white : Color.primary)
                 .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(selected ? Color.brand : Color.brandCard, in: Capsule())
+                .background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

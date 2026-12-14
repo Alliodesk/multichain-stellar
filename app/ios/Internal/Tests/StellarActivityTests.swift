@@ -374,9 +374,8 @@ final class StellarActivityTests: XCTestCase {
     func testRecentActivityKeepsMonadsLook() throws {
         let view = try source("Profile/StellarRecentActivityView.swift")
         let row = try source("Design/StellarActivityRow.swift")
-        // The notification center's chips (NotificationCenterView.chip), filled with the brand colour when picked, on a
-        // brand card otherwise.
-        XCTAssertTrue(view.contains(".background(selected ? Color.brand : Color.brandCard, in: Capsule())"))
+        // The notification center's chips (NotificationCenterView.chip), filled with the brand colour when picked.
+        XCTAssertTrue(view.contains(".background(selected ? Color.brand : Color(.secondarySystemGroupedBackground), in: Capsule())"))
         // Monad's empty, loading and history-unread words.
         for words in ["\"No Activity Yet\"", "\"Loading activity…\"", "\"Start Trading\"", "\"Nothing here yet\"",
                       "Part of your history couldn't be read just now, so some activity may be missing. Pull to refresh."] {

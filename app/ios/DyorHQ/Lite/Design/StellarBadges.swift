@@ -1,7 +1,6 @@
 // Stellar's mark, name and Testnet badge, and a picker sheet's header. Internal builds only (STELLAR_LITE).
 #if STELLAR_LITE
 import DyorKit
-import DyorLite
 import SwiftUI
 
 /// Stellar's mark: `logo-XLM`, its official white mark on a black disc, in the look of every logo's disc, which the ring
@@ -16,14 +15,14 @@ struct StellarMark: View {
             } else {
                 // Not bundled: the network's initial, as a coin with no logo shows letters.
                 Text(verbatim: String(StellarChain.name.prefix(1)))
-                    .font(BrandFont.fixed(size * 0.42, weight: .bold))
-                    .foregroundStyle(Color.brandInkSecondary)
+                    .font(.system(size: size * 0.42, weight: .bold, design: .rounded))
+                    .foregroundStyle(.secondary)
             }
         }
         // `LogoDisc`'s look (Components.swift): a neutral plate, clipped round, under the faint ring that suits the
         // appearance; Smart Invert leaves the mark as it is.
         .frame(width: size, height: size)
-        .background(Color.brandControl)
+        .background(Color(.tertiarySystemFill))
         .clipShape(Circle())
         .accessibilityIgnoresInvertColors()
         .overlay(Circle().strokeBorder(Color.logoRing, lineWidth: 0.5))
@@ -36,7 +35,7 @@ struct StellarMark: View {
 struct TestnetBadge: View {
     var body: some View {
         Self.name
-            .font(.brand(.caption2, weight: .semibold))
+            .font(.caption2.weight(.semibold))
             // One line at its own width, never wrapped or hyphenated ("Test-/net"): where it doesn't fit, the chip moves
             // it below the name instead.
             .lineLimit(1)
@@ -76,7 +75,7 @@ struct StellarNameLine: View {
     }
 
     private var name: some View {
-        Text(verbatim: StellarChain.name).font(.brand(.body, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        Text(verbatim: StellarChain.name).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
@@ -101,7 +100,7 @@ struct SheetHeader: View {
                 circleButton("chevron.left", label: Text("Back"), action: onBack)
             }
             if let title {
-                title.font(.brand(.title2, weight: .bold))
+                title.font(.title2.weight(.bold))
             }
             Spacer()
             if let onClose {
@@ -113,8 +112,8 @@ struct SheetHeader: View {
 
     private func circleButton(_ symbol: String, label: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(Color.brandInkSecondary)
-                .frame(width: 32, height: 32).background(Color.brandControl, in: Circle())
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .frame(width: 32, height: 32).background(Color(.tertiarySystemFill), in: Circle())
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

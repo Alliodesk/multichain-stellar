@@ -61,7 +61,7 @@ struct StellarRateChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             title
-                .font(.brand(.subheadline, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity, alignment: .leading)
             chart
                 .frame(height: 240)
@@ -104,7 +104,7 @@ struct StellarRateChart: View {
                 Chart(samples) { sample in
                     LineMark(x: .value("Time", sample.time), y: .value(StellarEarnWords.utilization, sample.utilization))
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(Color.brandInkSecondary)
+                        .foregroundStyle(Color.secondary)
                         .lineStyle(StrokeStyle(lineWidth: 1))
                 }
                 .chartYScale(domain: 0...100)
@@ -119,24 +119,19 @@ struct StellarRateChart: View {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if failed {
             ContentUnavailableView {
-                Label {
-                    Text("Chart Unavailable").brandUnavailableTitle()
-                } icon: {
-                    Image(systemName: "wifi.exclamationmark").foregroundStyle(Color.brandInkSecondary)
-                }
+                Label("Chart Unavailable", systemImage: "wifi.exclamationmark")
             } description: {
-                Paragraph(LocalizedStringResource("Blend's rate history couldn't be loaded. Retrying every 30 seconds.", table: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: the market's rate history couldn't be read; Alliodesk tries again by itself. Blend is a protocol's name, never translated")).brandUnavailableNote()
+                Paragraph(LocalizedStringResource("Blend's rate history couldn't be loaded. Retrying every 30 seconds.", table: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: the market's rate history couldn't be read; Alliodesk tries again by itself. Blend is a protocol's name, never translated"))
             }
         } else {
             ContentUnavailableView {
                 Label {
                     Text("No Rate History Yet", tableName: "StellarEarn", comment: "Stellar Earn's chart view, in place of the chart: Alliodesk hasn't recorded enough of this market's rates to draw one (title case)")
-                        .brandUnavailableTitle()
                 } icon: {
-                    Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Color.brandInkSecondary)
+                    Image(systemName: "chart.line.uptrend.xyaxis")
                 }
             } description: {
-                Paragraph(LocalizedStringResource("Alliodesk records this rate every 10 minutes.", table: "StellarEarn", comment: "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from (a reading every 10 minutes since the market was listed). Alliodesk is never translated")).brandUnavailableNote()
+                Paragraph(LocalizedStringResource("Alliodesk records this rate every 10 minutes.", table: "StellarEarn", comment: "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from (a reading every 10 minutes since the market was listed). Alliodesk is never translated"))
             }
         }
     }
@@ -150,11 +145,11 @@ struct StellarRateChart: View {
                     if range != option { Haptics.selection(); range = option }
                 } label: {
                     Self.chip(option)
-                        .font(.brand(.caption, weight: active ? .bold : .regular))
-                        .foregroundStyle(active ? Color.brandInk : Color.brandInkSecondary)
+                        .font(.caption.weight(active ? .bold : .regular))
+                        .foregroundStyle(active ? Color.primary : Color.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                        .background(active ? Color.brandControl : .clear, in: Capsule())
+                        .background(active ? Color(.tertiarySystemFill) : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

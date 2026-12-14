@@ -123,11 +123,10 @@ public enum LiteTab: String, CaseIterable, Hashable, Sendable {
     case home, earn, launch
 }
 
-/// Alliodesk's tokens, set by the host so the Stellar screens draw in the app's own colours (design spec §7). The default
-/// mirrors Alliodesk's colour sets, for LiteHarness. The interactive tint is never set here: it is inherited from the app.
+/// DyorHQ's tokens, set by the host so the Stellar screens draw in the app's own colours (design spec §7). The default
+/// mirrors DyorHQ's colour sets, for LiteHarness. The interactive tint is never set here: it is inherited from the app.
 public struct LiteStyle: Sendable {
-    /// The brand's action colour (Signal Blue, Sky in dark): selection, charts and curve progress. Prominent buttons take
-    /// the inherited tint.
+    /// Brand purple: selection, charts and curve progress. Prominent buttons take the inherited tint.
     public var accent: Color
     public var positive: Color
     public var negative: Color
@@ -143,9 +142,9 @@ public struct LiteStyle: Sendable {
         self.onStatus = onStatus
     }
 
-    /// Alliodesk's Brand, Positive, Negative and Attention colour sets (light / dark), and `Color.onStatus`.
+    /// DyorHQ's Brand, Positive, Negative and Attention colour sets (light / dark), and `Color.onStatus`.
     public static let `default` = LiteStyle(
-        accent: Color(lightHex: 0x214DD8, darkHex: 0xBFDFFF),
+        accent: Color(lightHex: 0x836EF9, darkHex: 0x8B78FA),
         positive: Color(lightHex: 0x126A4B, darkHex: 0x77D8AC),
         negative: Color(lightHex: 0xAD3047, darkHex: 0xF496AA),
         attention: Color(lightHex: 0x775812, darkHex: 0xE4C67D),

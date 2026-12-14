@@ -376,12 +376,12 @@ struct StellarFirstTaskContent: View {
         let value = state.displayed ?? lite.xlmBalance ?? 0
         VStack(alignment: .leading, spacing: 0) {
             Text("Your first task", tableName: "StellarOnboarding", comment: "Onboarding: the title of the step where the user claims free test XLM on Stellar's test network. XLM is never translated")
-                .font(.brand(.largeTitle, weight: .bold))
+                .font(.largeTitle.weight(.bold))
                 .foregroundStyle(OnboardingColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .onboardingEntrance(appeared, dx: shift)
             Paragraph(FirstTaskText.body)
-                .font(.brand(.body))
+                .font(.body)
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .padding(.top, Space.tight)
                 .onboardingEntrance(appeared, dx: shift, delay: OnboardingTiming.stagger)
@@ -456,7 +456,7 @@ struct StellarFirstTaskContent: View {
     /// "XLM" in a ringed disc: an asset code, never a logo, never translated.
     private var disc: some View {
         Text(verbatim: "XLM")
-            .font(.brand(.caption, weight: .semibold))
+            .font(.caption.weight(.semibold))
             .foregroundStyle(OnboardingColor.textPrimary)
             .lineLimit(1)
             .fixedSize()
@@ -467,14 +467,14 @@ struct StellarFirstTaskContent: View {
 
     private var cardLabel: some View {
         Text("Test XLM balance", tableName: "StellarOnboarding", comment: "Onboarding's first task: the label of the card showing the account's test XLM balance. XLM is never translated")
-            .font(.brand(.footnote, weight: .semibold))
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(OnboardingColor.textSecondary)
     }
 
     /// The balance as a figure: monospaced digits, so a roll never jitters the width; a crossfade with Reduce Motion.
     private func figure(_ digits: String, value: Int64) -> some View {
         Text(verbatim: digits)
-            .font(BrandFont.fixed(figureSize, weight: .bold))
+            .font(.system(size: figureSize, weight: .bold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(OnboardingColor.textPrimary)
             .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(value)))
@@ -487,7 +487,7 @@ struct StellarFirstTaskContent: View {
                 .font(.system(size: receivedGlyph))
                 .foregroundStyle(OnboardingColor.positive)
             Text("Received", tableName: "StellarOnboarding", comment: "Onboarding's first task, beside a check on the balance card: the test XLM arrived in the account")
-                .font(.brand(.footnote, weight: .semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(OnboardingColor.textPrimary)
         }
         .frame(minHeight: FirstTaskMetrics.receivedRow)
@@ -504,7 +504,7 @@ struct StellarFirstTaskContent: View {
                 .transition(.opacity)
         } else if state.still {
             Paragraph(FirstTaskText.still)
-                .font(.brand(.footnote))
+                .font(.footnote)
                 .foregroundStyle(OnboardingColor.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, Space.base)
