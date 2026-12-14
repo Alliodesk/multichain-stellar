@@ -330,14 +330,18 @@ struct StellarShellView: View {
         StellarRootView(session: lite)
             .fullScreenCover(isPresented: $router.menuOpen) { SideMenuView() }
             .fullScreenCover(item: $router.presented) { screen in
-                switch screen {
-                case .portfolio: StellarPortfolioView()
-                case .news: NewsView()
-                case .help: GetHelpView()
-                case .profile: ProfileView(presented: true)
-                case .notifications: NotificationCenterView()
-                case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? ""))
+                Group {
+                    switch screen {
+                    case .portfolio: StellarPortfolioView()
+                    case .news: NewsView()
+                    case .help: GetHelpView()
+                    case .profile: ProfileView(presented: true)
+                    case .notifications: NotificationCenterView()
+                    case .disperse: StellarDisperseCover(session: lite, model: disperseLists.model(for: lite.address ?? ""))
+                    }
                 }
+                // In the app's appearance, never the dark the side menu's cover left on the presentation.
+                .presentationFollowsAppAppearance()
             }
             .environment(\.stellarSession, lite)
             .environment(\.stellarActions, actions)

@@ -96,6 +96,10 @@ struct StellarEarnView: View {
                     }
                 }
             }
+            // On the brand's ground while it loads or has no market, as the market's own page: the tab's hosting view is the
+            // system's white or black.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.brandCanvas.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)
             .task(id: polling) {
                 guard polling.active, let store else { return }

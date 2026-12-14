@@ -45,11 +45,11 @@ struct BrandLabeledContentStyle: LabeledContentStyle {
 
 extension View {
     /// The ground behind a List or Form: the system's grouped background hidden, `brandCanvas` behind it (under the safe
-    /// areas too), and the navigation bar on the same ground once rows scroll under it.
+    /// areas too). The navigation bar is on the same ground once rows scroll under it, from `BrandAppearance`: never
+    /// `toolbarBackground`, which makes SwiftUI give the bar appearances of its own with the title in the system font.
     func brandListGround() -> some View {
         scrollContentBackground(.hidden)
             .background(Color.brandCanvas.ignoresSafeArea())
-            .toolbarBackground(Color.brandCanvas, for: .navigationBar)
     }
 
     /// A section header's or footer's text: the serif at the footnote size, in the brand's secondary ink (the system's
@@ -106,8 +106,12 @@ struct BrandSearchUnavailable: View {
 
 /// The brand's colours and serif for the UIKit controls SwiftUI draws through: `Picker` in the segmented style (the track
 /// on `brandControl`, the chosen segment on `brandCanvas`, the words in ink), navigation bar titles (Bold, in ink), bar
-/// buttons and tab bar labels. Set once, at launch, before any is made. The bars keep the system's backgrounds: a
-/// material once content scrolls under them, none at the scroll edge.
+/// buttons and tab bar labels. Set once, at launch, before any is made. A navigation bar is on `brandCanvas` once content
+/// scrolls under it and has no background at the scroll edge; the tab bar keeps the system's.
+///
+/// A screen's `toolbarBackground` (or `toolbarColorScheme`) makes SwiftUI give its navigation item appearances of its
+/// own, built from the system's defaults, and the inline and large titles then draw in the system font: the brand's bar
+/// background is set here instead, for every bar.
 @MainActor
 enum BrandAppearance {
     static func apply() {
@@ -130,10 +134,10 @@ enum BrandAppearance {
             item.setTitleTextAttributes([.font: barButtonFont], for: state)
         }
 
-        let tab = UITabBarItem.appearance()
-        for state in [UIControl.State.normal, .selected] {
-            tab.setTitleTextAttributes([.font: BrandFont.uiFont(size: tabSize)], for: state)
-        }
+        // The tab bar's labels: TabView's bar reads its titles from UITabBarAppearance, not from UITabBarItem's proxy.
+        let tabs = UITabBar.appearance()
+        tabs.standardAppearance = tabBar()
+        tabs.scrollEdgeAppearance = tabBar()
     }
 
     /// The segmented control's and tab bar's type sizes: the system's, which don't follow Dynamic Type.
@@ -143,11 +147,31 @@ enum BrandAppearance {
     /// A bar button's title: the serif at the body size.
     private static var barButtonFont: UIFont { BrandFont.uiFont(size: BrandFont.size(.body)) }
 
-    /// A navigation bar's appearance: the system's background (or none, at the scroll edge), titles in the Bold serif and
-    /// in ink, and its buttons in the serif.
+    /// The tab bar's appearance: the system's background, every layout's labels in the serif.
+    private static func tabBar() -> UITabBarAppearance {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithDefaultBackground()
+        let title: [NSAttributedString.Key: Any] = [.font: BrandFont.uiFont(size: tabSize)]
+        for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
+            layout.normal.titleTextAttributes = title
+            layout.selected.titleTextAttributes = title
+        }
+        return appearance
+    }
+
+    /// A navigation bar's appearance: `brandCanvas` with no hairline once content scrolls under it (what
+    /// `toolbarBackground(Color.brandCanvas)` gave), none at the scroll edge, titles in the Bold serif and in ink, and its
+    /// buttons in the serif.
     private static func navigationBar(transparent: Bool) -> UINavigationBarAppearance {
         let appearance = UINavigationBarAppearance()
-        if transparent { appearance.configureWithTransparentBackground() } else { appearance.configureWithDefaultBackground() }
+        if transparent {
+            appearance.configureWithTransparentBackground()
+        } else {
+            appearance.configureWithDefaultBackground()
+            appearance.backgroundEffect = nil
+            appearance.backgroundColor = .brandToken(.canvas)
+            appearance.shadowColor = nil
+        }
         let ink = UIColor.brandToken(.ink)
         appearance.titleTextAttributes = [.font: BrandFont.uiFont(size: BrandFont.size(.headline), bold: true), .foregroundColor: ink]
         // The large title follows Dynamic Type, as the system's does; the inline title keeps its size, as the system's does.

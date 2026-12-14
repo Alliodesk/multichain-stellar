@@ -332,16 +332,20 @@ struct MainTabView: View {
         .sensoryFeedback(.selection, trigger: router.tab)
         .fullScreenCover(isPresented: $router.menuOpen) { SideMenuView() }
         .fullScreenCover(item: $router.presented) { screen in
-            switch screen {
-            case .portfolio: PortfolioView()
-            case .news: NewsView()
-            case .help: GetHelpView()
-            case .profile: ProfileView(presented: true)
-            case .notifications: NotificationCenterView()
-            #if STELLAR_LITE
-            case .disperse: EmptyView() // Stellar's alone, presented by StellarShellView
-            #endif
+            Group {
+                switch screen {
+                case .portfolio: PortfolioView()
+                case .news: NewsView()
+                case .help: GetHelpView()
+                case .profile: ProfileView(presented: true)
+                case .notifications: NotificationCenterView()
+                #if STELLAR_LITE
+                case .disperse: EmptyView() // Stellar's alone, presented by StellarShellView
+                #endif
+                }
             }
+            // In the app's appearance, never the dark the side menu's cover left on the presentation.
+            .presentationFollowsAppAppearance()
         }
     }
 }

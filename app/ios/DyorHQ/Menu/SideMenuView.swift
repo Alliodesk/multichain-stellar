@@ -47,9 +47,9 @@ struct SideMenuView: View {
             }
         }
         // The brand's dark panel in light and dark alike: every brand colour, and the lockup's dark variant, resolve dark
-        // here, and the status bar follows the panel (the cover's own presentation only).
-        .environment(\.colorScheme, .dark)
-        .preferredColorScheme(.dark)
+        // here, and the status bar follows the panel. Set on the cover's own controller, never with
+        // `preferredColorScheme`, whose dark would stay on the next screen the menu opens (`presentationAlwaysDark`).
+        .presentationAlwaysDark()
     }
 
     private var header: some View {
