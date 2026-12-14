@@ -1,5 +1,5 @@
 # XcodeGen spec for the internal Lite harness (xcodegen generate, then open LiteHarness.xcodeproj).
-# The DyorHQ app integrates the same packages; see docs/INTEGRATION-ios.md.
+# The Alliodesk app integrates the same packages; see docs/INTEGRATION-ios.md.
 name: LiteHarness
 options:
   bundleIdPrefix: fun.dyorhq

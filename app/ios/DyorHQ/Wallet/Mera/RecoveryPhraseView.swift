@@ -19,7 +19,7 @@ struct RecoveryPhraseView: View {
     /// The account's Stellar wallet, which the words restore too (their SEP-5 account), when the page is opened for it
     /// (Stellar's Manage Wallets › Export Recovery Phrase, Delete Account): its footer names that wallet's address, and the
     /// words must restore it before they show. Nil otherwise. Either way the Stellar build's page says the words open this
-    /// account's Stellar wallet again in DyorHQ through Import a wallet, never Monad or EVM wallet apps
+    /// account's Stellar wallet again through Import a wallet, never Monad or EVM wallet apps
     /// (`StellarRecoveryPhraseWarning`).
     var stellarWallet: StellarAccountID? = nil
     #endif
@@ -155,8 +155,6 @@ struct RecoveryPhraseView: View {
         Section {
             Button("I've Written It Down", systemImage: "checkmark") { Haptics.tap(); hide(notice: nil) }
             Button("Keep Showing", systemImage: "clock.arrow.circlepath") { Haptics.tap(); keepShowing() }
-        } footer: {
-            Paragraph("Keep Showing gives you another minute. Nothing else is asked.")
         }
     }
 

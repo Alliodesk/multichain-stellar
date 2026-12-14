@@ -4,7 +4,7 @@
 // capsule is compact, My Holdings' rows, the add-funds card's phases (Friendbot once, no cash), and the source rules Home
 // keeps.
 import BigInt
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -339,7 +339,7 @@ final class StellarHomeTests: XCTestCase {
     /// (`HomeTotals`): Stellar's Spot lists the launch coins in the account beside the assets, each opening its own page,
     /// while Spot's figure stays the server's, which leaves them out.
     /// A launch coin someone sent the account whose ticker reads as a listed asset's keeps the server's warning in Spot,
-    /// naming what it reads as, as the search, Swap and Send show it; any other launch coin is "DyorHQ Launch".
+    /// naming what it reads as, as the search, Swap and Send show it; any other launch coin is "Alliodesk Launch".
     func testSpotWarnsOfALookAlikeLaunchCoin() throws {
         func coin(_ symbol: String, lookAlike: Bool?, imitates: String?) throws -> StellarHoldings.LaunchHolding {
             let flags = [lookAlike.map { #""lookAlike": \#($0)"# }, imitates.map { #""imitates": "\#($0)""# }].compactMap { $0 }
@@ -673,6 +673,18 @@ final class StellarHomeTests: XCTestCase {
         let monadHome = try String(contentsOf: monad.appending(path: "DyorHQ/Home/HomeView.swift"), encoding: .utf8)
         XCTAssertTrue(monadHome.contains(#"HomeAction(title: "Bridge", symbol: "point.3.connected.trianglepath.dotted") { showBridge = true }"#),
                       "Monad's Home keeps its Bridge")
+    }
+
+    /// Home's Mainnet | Testnet switch isn't ready, so this build leaves it out: `LiteFeatures.networkSwitch` is off, and
+    /// the network pill is drawn only inside its check (nothing else on Home draws it).
+    func testTheNetworkSwitchIsLeftOutUntilItIsReady() throws {
+        XCTAssertFalse(LiteFeatures.networkSwitch, "not ready yet: flip to true to bring the switch back")
+        let view = try XCTUnwrap(try homeSources().first { $0.name == "StellarHomeView.swift" }?.text)
+        XCTAssertTrue(view.contains("if LiteFeatures.networkSwitch {\n                HStack {\n                    StellarNetworkPill()"))
+        XCTAssertEqual(view.components(separatedBy: "StellarNetworkPill()").count - 1, 1, "the pill only behind the flag")
+        for (name, text) in try homeSources() where name != "StellarHomeView.swift" {
+            XCTAssertFalse(text.contains("StellarNetworkPill()"), name)
+        }
     }
 
     func testPasteboardDefaultsAndCoinValueRules() throws {

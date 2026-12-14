@@ -271,10 +271,10 @@ struct StellarDisperseResultView: View {
                 if !notSent.isEmpty {
                     Text("Your list now holds only the recipients no transaction was signed for.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway, with a transaction whose outcome isn't known: what Back to the list returns to")
                 }
-                Text("Some recipients may be paid already. Open their transaction with View and check it before you pay them again: they aren't in your list.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: a transaction was sent, or signed with no answer back, and its outcome isn't known yet. View is the button beside it, translated as in the app")
+                Text("Some recipients may be paid already and aren't in your list. Check with View before paying them again.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: a transaction was sent, or signed with no answer back, and its outcome isn't known yet. View is the button beside it, translated as in the app")
                     .foregroundStyle(Color.attention)
             } else {
-                Text("Your list now holds only the recipients who weren't paid, so sending again pays no one twice.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to")
+                Text("Your list now holds only the recipients who weren't paid.", tableName: "StellarDisperse", comment: "The result of a dispersal on Stellar that stopped partway: what Back to the list returns to")
             }
         }
         .font(.footnote)

@@ -20,10 +20,10 @@ set -euo pipefail
 
 # §9's list, then three for evidence that its table says this scan tests and that the list misses: the copy "DyorHQ
 # pays the network fees and the reserve" (NetworkSheet) and the testnet faucet's 10,000 written in code (NetworkSheet,
-# LiteHomeView).
-PATTERNS=('"TOKEN"' 'example.invalid' 'USDC: 1' 'BUSDC: 1' 'Paid by DyorHQ' 'pays the Stellar network fees'
-  'Reserves paid by DyorHQ' '10,000 test' '10000 test' 'Lorem'
-  'pays the network fees' 'number(10_000)' '10_000.formatted')
+# LiteHomeView). The sponsor phrases are listed under both names: the app was DyorHQ before it was Alliodesk.
+PATTERNS=('"TOKEN"' 'example.invalid' 'USDC: 1' 'BUSDC: 1' 'Paid by DyorHQ' 'Paid by Alliodesk'
+  'pays the Stellar network fees' 'Reserves paid by DyorHQ' 'Reserves paid by Alliodesk' '10,000 test' '10000 test'
+  'Lorem' 'pays the network fees' 'number(10_000)' '10_000.formatted')
 APP_PATHS=(app/ios/DyorHQ/Lite app/ios/Internal)
 LITE_PATHS=(backend ios/Packages)
 # Every grep leaves these out, tracked or not.

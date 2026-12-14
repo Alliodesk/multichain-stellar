@@ -1,64 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Balances and markets" : {
-      "comment" : "The side menu on Stellar: what its Home holds (the account's balances and Stellar's markets), under the row's name",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldos y mercados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soldes et marchés"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잔액 및 마켓"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "余额与行情"
-          }
-        }
-      }
-    },
-    "Pay many addresses at once" : {
-      "comment" : "The side menu: what its Disperse row does (sends one token to many addresses in one confirmation), under the row's name",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paga a muchas direcciones a la vez"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payez plusieurs adresses à la fois"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "여러 주소에 한 번에 보내기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一次向多个地址付款"
-          }
-        }
-      }
-    },
     "Stellar isn't available for this account." : {
       "comment" : "A notice at the bottom of the screen: a Stellar notification or link was tapped, but this account can't use Stellar on this iPhone. Stellar is a network's name, never translated",
       "localizations" : {
@@ -117,37 +59,8 @@
         }
       }
     },
-    "Swap across Stellar's venues" : {
-      "comment" : "The side menu on Stellar: what its Spot row does (swaps at the best price across Stellar's exchanges), under the row's name. Stellar is a network's name, never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intercambia en las plataformas de Stellar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échangez sur les plateformes Stellar"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 거래소에서 스왑"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Stellar 交易场所兑换"
-          }
-        }
-      }
-    },
     "Try again" : {
-      "comment" : "A button while DyorHQ on Stellar is paused or couldn't be reached: looks again",
+      "comment" : "A button while Alliodesk on Stellar is paused or couldn't be reached: looks again",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -171,35 +84,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重试"
-          }
-        }
-      }
-    },
-    "Volume, fees and P&L on Stellar" : {
-      "comment" : "The side menu on Stellar: what its Portfolio holds (the account's trading volume, fees paid and profit and loss on Stellar), under the row's name. Stellar is a network's name, never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volumen, comisiones y PnL en Stellar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volume, frais et PnL sur Stellar"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar의 거래량, 수수료, 손익"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 上的交易量、手续费和盈亏"
           }
         }
       }

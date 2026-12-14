@@ -7,7 +7,7 @@
 // ticker, XLM shortage, preview (read again for another account or once XLM is added), Advanced's footer and durations,
 // Done opening the new coin's page, actions waiting for the coin's row, no phase shown before anything is read, a retired
 // launch known from its row, and the source rules the Lite launch screens keep.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -464,7 +464,7 @@ final class StellarLaunchTests: XCTestCase {
         for ticker in ["XLM", "AQUA", "YXLM", "BLND", "EURC"] {
             XCTAssertNil(SymbolSafety.createRefusal(name: "My Coin", symbol: ticker, maxName: Create.maxNameBytes), "\(ticker): Monad's guard lets it through")
         }
-        for ticker in ["XLM", "USDC", "AQUA", "YXLM", "BLND", "EURC", "PYUSD", "BTC", "DYOR", "DYORHQ"] {
+        for ticker in ["XLM", "USDC", "AQUA", "YXLM", "BLND", "EURC", "PYUSD", "BTC", "DYOR", "DYORHQ", "ALLIODESK"] {
             XCTAssertEqual(Create.reservedLookAlike(ticker, registry: registry), ticker)
         }
         // Read as the API reads them: 0→O, 1→I, L→I, 5→S, 8→B.
@@ -473,6 +473,7 @@ final class StellarLaunchTests: XCTestCase {
         XCTAssertEqual(Create.reservedLookAlike("U5DC", registry: registry), "USDC")
         XCTAssertEqual(Create.reservedLookAlike("8LND", registry: registry), "BLND")
         XCTAssertEqual(Create.reservedLookAlike("DY0RHQ", registry: registry), "DYORHQ")
+        XCTAssertEqual(Create.reservedLookAlike("A11IODESK", registry: registry), "ALLIODESK")
         // The registry's codes count too, whatever the list holds.
         XCTAssertEqual(Create.reservedLookAlike("QA", registry: ["QA"]), "QA")
         XCTAssertNil(Create.reservedLookAlike("QA", registry: registry))
@@ -480,7 +481,7 @@ final class StellarLaunchTests: XCTestCase {
         for ticker in ["XLMDOG", "AQUAMAN", "WPLTN", "ECAT", "HARBOR", "QALNCH"] {
             XCTAssertNil(Create.reservedLookAlike(ticker, registry: registry), ticker)
         }
-        XCTAssertEqual(Create.reservedTickerMessage("AQUA").key, "This ticker looks like %@, a widely traded token this coin isn't. Choose another ticker.")
+        XCTAssertEqual(Create.reservedTickerMessage("AQUA").key, "This ticker looks like %@. Choose another.")
     }
 
     /// A developer buy that fills the curve says what comes back, as the launch page says it of a buy: the launch takes only

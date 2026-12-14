@@ -1,6 +1,6 @@
 // The Stellar section's shell (docs/DESIGN-stellar-parity.md §3.5, §3.6, §3.7, §8.13, §8.15): its tabs, the side menu's
 // rows on Stellar, where each row and each Stellar reference leads, and the notifications its settled actions post.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -55,9 +55,17 @@ final class StellarRoutingTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: lite.appending(path: "DyorHQ/Lite/Trade/StellarTradeView.swift").path))
     }
 
-    func testTheMenuIsStellarsSections() {
-        XCTAssertEqual(MenuItem.stellarItems, [.home, .spot, .earn, .launch, .disperse, .portfolio, .help],
-                       "no Moments, Perps or News: the app is Stellar's only")
+    func testTheMenuIsStellarsSections() throws {
+        XCTAssertEqual(MenuItem.stellarItems, [.home, .spot, .earn, .launch, .disperse, .portfolio, .news, .help],
+                       "no Moments or Perps: the app is Stellar's only; News sits next to Portfolio")
+        XCTAssertTrue(SideMenuView.presentsScreen(.news), "News opens after the menu's cover has closed")
+        // The shell presents the headlines for News and the help page for Get Help, each its own screen.
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let shell = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/Shell/StellarAppRoot.swift"), encoding: .utf8)
+        XCTAssertTrue(shell.contains("case .news: NewsView()"))
+        XCTAssertTrue(shell.contains("case .help: GetHelpView()"))
+        XCTAssertFalse(shell.contains("case .news, .help:"), "News is never Get Help")
     }
 
     func testEachRowsStellarTab() {
@@ -66,15 +74,16 @@ final class StellarRoutingTests: XCTestCase {
         for item in MenuItem.allCases { XCTAssertEqual(item.stellarTab, tabs[item] ?? nil, "\(item)") }
     }
 
-    func testTheRowsLines() {
-        XCTAssertEqual(MenuItem.home.stellarSubtitle, "Balances and markets")
-        XCTAssertEqual(MenuItem.spot.stellarSubtitle, "Swap across Stellar's venues")
-        XCTAssertEqual(MenuItem.earn.stellarSubtitle, "Lend XLM and USDC on Blend")
-        XCTAssertEqual(MenuItem.launch.stellarSubtitle, "Launch and trade coins on Stellar")
-        XCTAssertEqual(MenuItem.disperse.stellarSubtitle, "Pay many addresses at once")
-        XCTAssertEqual(MenuItem.portfolio.stellarSubtitle, "Volume, fees and P&L on Stellar")
-        XCTAssertEqual(MenuItem.help.stellarSubtitle, MenuItem.help.subtitle, "Get Help is the app's")
+    /// A menu row is its section's name alone: no line under it says what the section holds.
+    func testTheRowsAreTheirNamesAlone() throws {
         XCTAssertEqual(MenuItem.disperse.title, StellarDisperseText.title)
+        var ios = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { ios.deleteLastPathComponent() } // StellarRoutingTests.swift → Tests → Internal → ios
+        let menu = try String(contentsOf: ios.appendingPathComponent("DyorHQ/Menu/SideMenuView.swift"), encoding: .utf8)
+        let router = try String(contentsOf: ios.appendingPathComponent("DyorHQ/App/Router.swift"), encoding: .utf8)
+        XCTAssertFalse(menu.contains("subtitle"), "the menu's rows have no subtitle")
+        XCTAssertFalse(router.contains("var subtitle"), "MenuItem has no subtitle")
+        XCTAssertFalse(router.contains("var stellarSubtitle"))
     }
 
     // MARK: - References
@@ -380,7 +389,7 @@ final class StellarRoutingTests: XCTestCase {
     // MARK: - The side menu on Stellar
 
     func testEveryMenuRow() {
-        for item in MenuItem.stellarItems + [.news] {
+        for item in MenuItem.stellarItems {
             let router = makeRouter()
             router.menuOpen = true
             router.open(item)

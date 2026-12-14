@@ -2,7 +2,7 @@
 // with the network fees apart, saved figures show until a read and go at sign-out, nothing shows while the history needs a
 // sign-in, a section header lands on its Stellar tab or side, Activity keeps the server's list, My Holdings lists every
 // held token with the retired v1 coins said to be, and the source rules Portfolio keeps.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -279,7 +279,7 @@ final class StellarPortfolioTests: XCTestCase {
         let bridge = try XCTUnwrap(try fixture(ActivityPage.self, "activity.json").items.first { $0.id == pastBridge.id })
         XCTAssertEqual(StellarActivityPresenter.present(bridge).title, .bridged(code: "USDC"), "Bridged USDC")
         XCTAssertTrue(rows.allSatisfy { $0.time != nil })
-        XCTAssertEqual(read.coverage.note, "Swaps made outside DyorHQ between non-launch assets aren't counted.", "shown verbatim under Activity")
+        XCTAssertEqual(read.coverage.note, "Swaps made outside Alliodesk between non-launch assets aren't counted.", "the API's coverage note")
 
         let other = try decode(StellarPortfolio.self, """
             {"period": "all", "since": null, "asOf": "2026-10-15T09:41:00.000Z",

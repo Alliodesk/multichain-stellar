@@ -2,7 +2,7 @@
 // list and checksum, a secret key's format, what the footer shows while the user is still typing, the wallet an input
 // opens, and what Watch makes of an address, a contract or a secret key. Every vector is made at run time: no phrase
 // or key is written in this file.
-@testable import DyorHQ
+@testable import Alliodesk
 import StellarKit
 import SwiftUI
 import UIKit

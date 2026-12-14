@@ -1,4 +1,4 @@
-// Landing (the approved "Trailhead" spec): the wordmark, the trail hero, the network line and its testnet note, DyorHQ's
+// Landing (the approved "Trailhead" spec): the wordmark, the trail hero, the network line and its testnet note, Alliodesk's
 // tagline and what it does, then the doors (Apple, Google, email, a passkey) and More options in the thumb zone, on the
 // canvas.
 // One sign-in at a time: the tapped door shows a spinner while the system's own sign-in UI is up, a closed sheet says
@@ -66,17 +66,17 @@ struct StellarLandingView: View {
             content
                 .toolbar(.hidden, for: .navigationBar)
                 // On the content, not a column: the accessibility sizes' column presents it too.
-                .confirmationDialog(Text("Continue with a passkey", tableName: "StellarOnboarding", comment: "Onboarding's first screen: the main sign-in button, which signs in with a DyorHQ passkey already on this iPhone or, with none, makes a new passkey account (Face ID or Touch ID, no recovery phrase to write down); also the title of the choice shown after its passkey sheet was closed. The label wraps onto more lines, never cut. DyorHQ, Face ID and Touch ID are never translated"),
+                .confirmationDialog(Text("Continue with a passkey", tableName: "StellarOnboarding", comment: "Onboarding's first screen: the main sign-in button, which signs in with an Alliodesk passkey already on this iPhone or, with none, makes a new passkey account (Face ID or Touch ID, no recovery phrase to write down); also the title of the choice shown after its passkey sheet was closed. The label wraps onto more lines, never cut. Alliodesk, Face ID and Touch ID are never translated"),
                                     isPresented: $passkeyChoice, titleVisibility: .visible) {
                     Button {
                         createPasskeyAccount()
                     } label: {
-                        Text("Create a new account", tableName: "StellarOnboarding", comment: "Onboarding's first screen, the choice after the passkey sheet was closed: makes a new DyorHQ account with a new passkey. DyorHQ is never translated")
+                        Text("Create a new account", tableName: "StellarOnboarding", comment: "Onboarding's first screen, the choice after the passkey sheet was closed: makes a new Alliodesk account with a new passkey. Alliodesk is never translated")
                     }
                     Button {
                         usePasskeyFromAnotherDevice()
                     } label: {
-                        Text("Use a passkey from another device", tableName: "StellarOnboarding", comment: "Onboarding's first screen, the choice after the passkey sheet was closed: signs in with a DyorHQ passkey kept on another phone, tablet or computer (the system's sheet shows a QR code to scan with it)")
+                        Text("Use a passkey from another device", tableName: "StellarOnboarding", comment: "Onboarding's first screen, the choice after the passkey sheet was closed: signs in with an Alliodesk passkey kept on another phone, tablet or computer (the system's sheet shows a QR code to scan with it)")
                     }
                     Button(role: .cancel) {
                         focus = .door(.passkey)
@@ -255,7 +255,7 @@ struct StellarLandingView: View {
         }
     }
 
-    /// DyorHQ's tagline, in English in every language, word by word so "All-in-One" never breaks at its hyphens; the
+    /// Alliodesk's tagline, in English in every language, word by word so "all-in-one" never breaks at its hyphens; the
     /// words rise one after another. VoiceOver reads it once, whole, in English, as a header.
     private var headline: some View {
         TaglineFlow(spacing: Space.tight, lineGap: taglineLineGap) {
@@ -282,7 +282,7 @@ struct StellarLandingView: View {
     }
 
     private var descriptor: some View {
-        Paragraph(LocalizedStringResource("Swap, earn, launch coins and pay many addresses at once.", table: "StellarOnboarding", comment: "Onboarding's first screen, under DyorHQ's tagline: what the app does, in the order of the picture above it (swap tokens, earn interest, launch coins, send to many addresses in one go). Up to 3 lines"))
+        Paragraph(LocalizedStringResource("Swap, earn, launch coins and pay many addresses at once.", table: "StellarOnboarding", comment: "Onboarding's first screen, under Alliodesk's tagline: what the app does, in the order of the picture above it (swap tokens, earn interest, launch coins, send to many addresses in one go). Up to 3 lines"))
             .font(.subheadline)
             .foregroundStyle(OnboardingColor.textSecondary)
             .multilineTextAlignment(.center)
@@ -466,7 +466,7 @@ struct StellarLandingView: View {
         }
     }
 
-    /// What "Continue with a passkey" does (`StellarPasskeyDoor`): a DyorHQ passkey already on this iPhone (or its
+    /// What "Continue with a passkey" does (`StellarPasskeyDoor`): an Alliodesk passkey already on this iPhone (or its
     /// iCloud Keychain) signs in to its account; with none, and nothing shown, a new passkey account is made; a passkey
     /// sheet the person closed offers the choice (`passkeyChoice`). "I already have a passkey" stays in More options. Its
     /// VoiceOver hint (`DoorButton`) says this.
@@ -602,9 +602,9 @@ struct StellarLandingView: View {
 
     // MARK: - Text
 
-    /// DyorHQ's tagline, never translated, and its one accent word.
-    private static let taglineWords = ["Your", "All-in-One", "Crypto", "App"] // not localized: DyorHQ's tagline, English everywhere
-    private static let accentWord = "All-in-One" // not localized: the tagline's accent word
+    /// Alliodesk's tagline, never translated, and its one accent word.
+    private static let taglineWords = ["Your", "all-in-one", "crypto", "app."] // not localized: Alliodesk's tagline, English everywhere
+    private static let accentWord = "all-in-one" // not localized: the tagline's accent word
 
     /// The tagline as VoiceOver reads it: whole, marked as English whatever the app's language. SwiftUI's attribute
     /// scopes have no speech-language attribute, so the text carries Foundation's language identifier; VoiceOver's own
@@ -668,7 +668,7 @@ extension StellarMoreOption {
     }
 }
 
-/// What Landing's passkey door does: a DyorHQ passkey already on this iPhone (or its iCloud Keychain) signs in to its
+/// What Landing's passkey door does: an Alliodesk passkey already on this iPhone (or its iCloud Keychain) signs in to its
 /// account and nothing is made; with none, and nothing shown, a new passkey account is made; a passkey sheet the
 /// person closed (the picker, or the new passkey's own sheet) asks (`choose`), never making an account on its own. Any
 /// other failure of either step goes on as it is.
@@ -718,7 +718,7 @@ enum StellarSignInAttempt: Hashable {
 /// Why a sign-in didn't go through, as Landing's error card says it.
 enum StellarSignInIssue: Equatable {
     case apple, google, passkey, offline
-    /// The passkey provider can't make a DyorHQ account (it lacks the PRF extension).
+    /// The passkey provider can't make an Alliodesk account (it lacks the PRF extension).
     case provider
     /// Apple's sign-in couldn't start (no Apple Account on this iPhone): the session's own text, already translated.
     case appleUnavailable(String)
@@ -790,7 +790,7 @@ extension StellarSignInIssue {
         case .offline:
             .localized(OnboardingCopy.offline)
         case .provider:
-            .localized(LocalizedStringResource("This passkey provider can't make a DyorHQ account. Use Passwords on iOS 18 or later.", table: "StellarOnboarding", comment: "Onboarding's first screen, above the sign-in buttons: the app the user keeps passkeys in can't make a DyorHQ account (it lacks a passkey feature DyorHQ needs). Passwords is Apple's Passwords app, named as iOS names it in the language. DyorHQ is never translated"))
+            .localized(LocalizedStringResource("This passkey provider can't make an Alliodesk account. Use Passwords on iOS 18 or later.", table: "StellarOnboarding", comment: "Onboarding's first screen, above the sign-in buttons: the app the user keeps passkeys in can't make an Alliodesk account (it lacks a passkey feature Alliodesk needs). Passwords is Apple's Passwords app, named as iOS names it in the language. Alliodesk is never translated"))
         case .appleUnavailable(let text):
             .worded(text)
         }
@@ -985,7 +985,7 @@ private struct DoorButton: View {
         .disabled(isDimmed)
         .allowsHitTesting(!isBusy)
         .accessibilityValue(isBusy ? Text("Signing in", tableName: "StellarOnboarding", comment: "Onboarding's first screen, VoiceOver: the value of the sign-in button that is working while Apple's, Google's or the passkey's own screen is up (the button keeps its label)") : Text(verbatim: ""))
-        .accessibilityHint(door == .passkey ? Text("Uses your DyorHQ passkey on this iPhone, or makes a new one.", tableName: "StellarOnboarding", comment: "Onboarding's first screen, VoiceOver: the hint of Continue with a passkey, which signs in with a DyorHQ passkey already on this iPhone or, with none, makes a new passkey account. It names no passkey app, because the passkey may be kept in another one. DyorHQ is never translated") : Text(verbatim: ""))
+        .accessibilityHint(door == .passkey ? Text("Uses your Alliodesk passkey on this iPhone, or makes a new one.", tableName: "StellarOnboarding", comment: "Onboarding's first screen, VoiceOver: the hint of Continue with a passkey, which signs in with an Alliodesk passkey already on this iPhone or, with none, makes a new passkey account. It names no passkey app, because the passkey may be kept in another one. Alliodesk is never translated") : Text(verbatim: ""))
     }
 
     @ViewBuilder private var glyphSlot: some View {
@@ -1019,7 +1019,7 @@ private struct DoorButton: View {
         case .email:
             OnboardingCopy.text(OnboardingCopy.continueWithEmail)
         case .passkey:
-            Text("Continue with a passkey", tableName: "StellarOnboarding", comment: "Onboarding's first screen: the main sign-in button, which signs in with a DyorHQ passkey already on this iPhone or, with none, makes a new passkey account (Face ID or Touch ID, no recovery phrase to write down); also the title of the choice shown after its passkey sheet was closed. The label wraps onto more lines, never cut. DyorHQ, Face ID and Touch ID are never translated")
+            Text("Continue with a passkey", tableName: "StellarOnboarding", comment: "Onboarding's first screen: the main sign-in button, which signs in with an Alliodesk passkey already on this iPhone or, with none, makes a new passkey account (Face ID or Touch ID, no recovery phrase to write down); also the title of the choice shown after its passkey sheet was closed. The label wraps onto more lines, never cut. Alliodesk, Face ID and Touch ID are never translated")
         }
     }
 
@@ -1049,7 +1049,7 @@ private struct NetworkLineStyle: ButtonStyle {
     }
 }
 
-/// What testnet means, in a popover under the network line: Surface, its title then two lines, at most 320 pt wide,
+/// What testnet means, in a popover under the network line: Surface, its title then one line, at most 320 pt wide,
 /// scrolling only when the text is taller than the screen allows. VoiceOver starts at its title; a tap outside or
 /// Escape closes it. It keeps the system popover's own shape (its corner radius and arrow, which no presentation
 /// modifier changes and a drawn edge can't follow), so it has no hairline edge: in dark mode the system's dimming of the
@@ -1065,10 +1065,7 @@ private struct NetworkPopover: View {
                     .foregroundStyle(OnboardingColor.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($titleFocused)
-                Paragraph(LocalizedStringResource("This version of DyorHQ runs on Stellar's test network.", table: "StellarOnboarding", comment: "Onboarding's first screen, the note the network line opens: this version of the app runs on Stellar's test network. DyorHQ and Stellar are never translated"))
-                    .font(.subheadline)
-                    .foregroundStyle(OnboardingColor.textSecondary)
-                Paragraph(LocalizedStringResource("Test assets have no value, and Stellar resets testnet from time to time.", table: "StellarOnboarding", comment: "Onboarding's first screen, the note the network line opens, its second line: what the test network holds is worth nothing, and Stellar erases its test network now and then. Stellar is never translated"))
+                Paragraph(LocalizedStringResource("This version of Alliodesk runs on Stellar's test network.", table: "StellarOnboarding", comment: "Onboarding's first screen, the note the network line opens: this version of the app runs on Stellar's test network. Alliodesk and Stellar are never translated"))
                     .font(.subheadline)
                     .foregroundStyle(OnboardingColor.textSecondary)
             }

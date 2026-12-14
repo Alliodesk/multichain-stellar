@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Xcode Cloud runs this right after cloning, before it resolves packages or builds. It looks for ci_scripts/ next to
-# the project it builds (ios/DyorHQ.xcodeproj). That project is generated from project.yml by XcodeGen and git-ignored,
+# the project it builds (ios/Alliodesk.xcodeproj). That project is generated from project.yml by XcodeGen and git-ignored,
 # so a cloud checkout has none until this script creates it — without it every build stops at
-# "Project DyorHQ.xcodeproj does not exist at ios/DyorHQ.xcodeproj". It also writes the git-ignored Secrets.xcconfig
+# "Project Alliodesk.xcodeproj does not exist at ios/Alliodesk.xcodeproj". It also writes the git-ignored Secrets.xcconfig
 # from the workflow's environment variables and installs the pinned Package.resolved, which Xcode Cloud needs because
 # it builds with automatic package resolution disabled.
 #
@@ -77,7 +77,7 @@ USER=${USER:-$(id -un)} "$XCODEGEN" generate --spec project.yml --quiet
 
 # Xcode Cloud never resolves packages itself, so the pins have to be inside the generated project. Refresh
 # ios/Package.resolved with scripts/pin-packages.sh whenever a package requirement changes.
-RESOLVED=DyorHQ.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+RESOLVED=Alliodesk.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 mkdir -p ${RESOLVED:h}
 cp Package.resolved $RESOLVED
-echo "Generated DyorHQ.xcodeproj with XcodeGen $XCODEGEN_VERSION and pinned its packages."
+echo "Generated Alliodesk.xcodeproj with XcodeGen $XCODEGEN_VERSION and pinned its packages."

@@ -1,14 +1,14 @@
-# Developing DyorHQ on Stellar
+# Developing Alliodesk on Stellar
 
-DyorHQ is an iPhone app on Stellar only (`docs/DESIGN-stellar-native.md`): users pay their own network fees, within
-pinned ceilings, and DyorHQ's sponsor pays only an account's setup (with 0 XLM) and, on mainnet, one starter swap. This repository holds all of it, on Stellar **testnet**:
+Alliodesk (formerly DyorHQ) is an iPhone app on Stellar only (`docs/DESIGN-stellar-native.md`): users pay their own network fees, within
+pinned ceilings, and Alliodesk's sponsor pays only an account's setup (with 0 XLM) and, on mainnet, one starter swap. This repository holds all of it, on Stellar **testnet**:
 
 | Path | What it is |
 |---|---|
 | `contracts/` | The Soroban contracts (launchpad, launch token, LP locker, Soroswap executor, Disperse; the Moments, Moment NFT and coin and graduator sources stay as the record of what was deployed). `contracts/build.sh` builds `dist/*.wasm`. |
 | `backend/` | The Supabase backend: the `lite` API and `lite-indexer` Edge Functions, the `lite` schema's migrations, and scripts. |
 | `ios/Packages/` | `StellarKit` (keys, transaction building and the on-device verifier) and `DyorLite` (the app's Stellar store and session). |
-| `app/` | The DyorHQ iOS app, with the Stellar network in `app/ios/DyorHQ/Lite/` (every file inside `#if STELLAR_LITE`). |
+| `app/` | The Alliodesk iOS app, with the Stellar network in `app/ios/DyorHQ/Lite/` (every file inside `#if STELLAR_LITE`). |
 | `docs/` | Architecture, API, design and verification docs. |
 
 The live testnet deployment's contract ids are in `backend/supabase/functions/_shared/deployments/testnet-v2.json`.
@@ -88,7 +88,7 @@ backend/scripts/local-stack.sh stop
 cd app/ios && xcodegen generate --spec project.local.yml
 ```
 
-This writes `DyorHQ.xcodeproj`: the app, Stellar's only (`docs/DESIGN-stellar-native.md` §2.6). Its Debug build talks
+This writes `Alliodesk.xcodeproj`: the app, Stellar's only (`docs/DESIGN-stellar-native.md` §2.6). Its Debug build talks
 to the local backend at `http://127.0.0.1:8000/lite` (the simulator shares the Mac's loopback; another port with
 `xcodebuild … LITE_API_URL=http://127.0.0.1:9500/lite`), and its Release build to the hosted testnet backend. Media on
 the local backend is served over plain HTTP, which the app's image loader refuses by design, so pictures show their

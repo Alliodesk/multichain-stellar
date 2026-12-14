@@ -24,7 +24,7 @@ import { BridgeRecord, EarnFlow, feeExecuted, LaunchFill, LoggedTx, PORTFOLIO_SE
 type Row = postgres.Row;
 
 /** Shown under the figures: what they can't count. */
-export const COVERAGE_NOTE = "Swaps made outside DyorHQ between non-launch assets aren't counted.";
+export const COVERAGE_NOTE = "Swaps made outside Alliodesk between non-launch assets aren't counted.";
 /** The most items Portfolio's activity lists. */
 const ACTIVITY_MAX = 500;
 

@@ -434,7 +434,7 @@
       }
     },
     "Access to Stellar was turned off for this account." : {
-      "comment" : "An error: DyorHQ turned off this account's access to its Stellar features. Stellar is a network's name.",
+      "comment" : "An error: Alliodesk turned off this account's access to its Stellar features. Stellar is a network's name.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -516,6 +516,296 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加图片"
+          }
+        }
+      }
+    },
+    "Alliodesk already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: the account's one free swap into XLM was already used, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk ya pagó tu primer intercambio a XLM. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk a déjà payé votre premier échange vers XLM. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 이미 XLM으로의 첫 스왑 비용을 지불했습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 已为你首次兑换成 XLM 付费。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
+    "Alliodesk already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself." : {
+      "comment" : "An error: the account's one free swap into XLM (paid by Alliodesk) was already used. Trying again builds the swap at the user's own network fee. Alliodesk and XLM are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk ya pagó tu primer intercambio a XLM. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk a déjà payé votre premier échange en XLM. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk가 XLM으로의 첫 스왑 수수료를 이미 냈습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 已为你首次兑换为 XLM 支付过费用。未发送任何内容。再试一次即可自行支付网络费用。"
+          }
+        }
+      }
+    },
+    "Alliodesk doesn't support that token on Stellar." : {
+      "comment" : "An error: the token chosen isn't one Alliodesk supports on Stellar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk no admite ese token en Stellar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk ne prend pas en charge ce jeton sur Stellar."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk는 Stellar에서 이 토큰을 지원하지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 不支持 Stellar 上的该代币。"
+          }
+        }
+      }
+    },
+    "Alliodesk on Stellar is paused for maintenance. Monad is unaffected." : {
+      "comment" : "Stellar Home's card and the setup's error while Alliodesk pauses its Stellar features. Monad and Stellar are network names.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk en Stellar está en pausa por mantenimiento. Monad no se ve afectado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk sur Stellar est en pause pour maintenance. Monad n'est pas concerné."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar의 Alliodesk가 점검으로 일시 중지되었습니다. Monad는 영향을 받지 않습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 上的 Alliodesk 正在维护，暂停使用。Monad 不受影响。"
+          }
+        }
+      }
+    },
+    "Alliodesk on Stellar isn't answering. Try again in a minute." : {
+      "comment" : "An error: the server answered with an HTTP error and no explanation (a gateway's 502 or 503). Alliodesk and Stellar are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk en Stellar no responde. Inténtalo de nuevo en un minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk sur Stellar ne répond pas. Réessayez dans une minute."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar의 Alliodesk가 응답하지 않습니다. 잠시 후 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 上的 Alliodesk 没有响应。请稍后重试。"
+          }
+        }
+      }
+    },
+    "Alliodesk on Stellar sent an answer this version can't read. Try again, or update Alliodesk." : {
+      "comment" : "An error: the server's answer couldn't be read by this version of the app.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk en Stellar envió una respuesta que esta versión no puede leer. Vuelve a intentarlo o actualiza Alliodesk."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk sur Stellar a envoyé une réponse que cette version ne sait pas lire. Réessayez ou mettez à jour Alliodesk."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar의 Alliodesk가 이 버전에서 읽을 수 없는 응답을 보냈습니다. 다시 시도하거나 Alliodesk를 업데이트하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 上的 Alliodesk 返回了此版本无法读取的应答。重试，或更新 Alliodesk。"
+          }
+        }
+      }
+    },
+    "Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap." : {
+      "comment" : "An error: Alliodesk can't pay for the account's free first swap into XLM right now, and the account has no XLM to pay this swap's fee itself.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratis a XLM de Alliodesk no está disponible ahora mismo. No se envió nada. Añade XLM a tu cuenta para intercambiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit vers XLM d'Alliodesk n'est pas disponible pour le moment. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk의 XLM 무료 첫 스왑을 지금은 이용할 수 없습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 的首次免费兑换成 XLM 暂时不可用。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
+          }
+        }
+      }
+    },
+    "Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself." : {
+      "comment" : "An error: Alliodesk can't pay for the account's first swap into XLM right now (a limit was reached). Trying again builds the swap at the user's own network fee. Alliodesk and XLM are never translated.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primer intercambio gratuito a XLM de Alliodesk no está disponible ahora. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le premier échange gratuit en XLM d'Alliodesk n'est pas disponible pour le moment. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 Alliodesk의 XLM 무료 첫 스왑을 이용할 수 없습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 的首次免费兑换 XLM 暂不可用。未发送任何内容。再试一次即可自行支付网络费用。"
+          }
+        }
+      }
+    },
+    "Alliodesk's free setup is busy today. Try again tomorrow." : {
+      "comment" : "An error: Alliodesk's free account setup reached today's limit.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuración gratuita de Alliodesk está saturada hoy. Vuelve a intentarlo mañana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuration gratuite d'Alliodesk est saturée aujourd'hui. Réessayez demain."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘은 Alliodesk의 무료 설정 요청이 많습니다. 내일 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 的免费设置今天已满。明天再试。"
+          }
+        }
+      }
+    },
+    "Alliodesk's uploads are full for everyone today. Try again later or tomorrow." : {
+      "comment" : "An error: an upload was refused because Alliodesk's uploads for all users reached today's limit. Not the user's doing; places come back as unused uploads expire.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy se ha alcanzado el límite de subidas de Alliodesk para todos. Vuelve a intentarlo más tarde o mañana."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limite de téléversements d'Alliodesk est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "오늘은 모든 사용자의 Alliodesk 업로드 한도가 찼습니다. 나중에 또는 내일 다시 시도하십시오."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 今天所有用户的上传名额已满。请稍后或明天再试。"
           }
         }
       }
@@ -1362,7 +1652,7 @@
       }
     },
     "Create your Stellar account" : {
-      "comment" : "A transaction's title: DyorHQ creates the account on Stellar and pays for it.",
+      "comment" : "A transaction's title: Alliodesk creates the account on Stellar and pays for it.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1535,267 +1825,6 @@
         }
       }
     },
-    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap." : {
-      "comment" : "An error: the account's one free swap into XLM was already used, and the account has no XLM to pay this swap's fee itself.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Añade XLM a tu cuenta para intercambiar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ a déjà payé votre premier échange vers XLM. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 이미 XLM으로의 첫 스왑 비용을 지불했습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 已为你首次兑换成 XLM 付费。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
-          }
-        }
-      }
-    },
-    "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself." : {
-      "comment" : "An error: the account's one free swap into XLM (paid by DyorHQ) was already used. Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ya pagó tu primer intercambio a XLM. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ a déjà payé votre premier échange en XLM. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 XLM으로의 첫 스왑 수수료를 이미 냈습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 已为你首次兑换为 XLM 支付过费用。未发送任何内容。再试一次即可自行支付网络费用。"
-          }
-        }
-      }
-    },
-    "DyorHQ doesn't support that token on Stellar." : {
-      "comment" : "An error: the token chosen isn't one DyorHQ supports on Stellar.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ no admite ese token en Stellar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ ne prend pas en charge ce jeton sur Stellar."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ는 Stellar에서 이 토큰을 지원하지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 不支持 Stellar 上的该代币。"
-          }
-        }
-      }
-    },
-    "DyorHQ on Stellar is paused for maintenance. Monad is unaffected." : {
-      "comment" : "Stellar Home's card and the setup's error while DyorHQ pauses its Stellar features. Monad and Stellar are network names.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ en Stellar está en pausa por mantenimiento. Monad no se ve afectado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ sur Stellar est en pause pour maintenance. Monad n'est pas concerné."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar의 DyorHQ가 점검으로 일시 중지되었습니다. Monad는 영향을 받지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 上的 DyorHQ 正在维护，暂停使用。Monad 不受影响。"
-          }
-        }
-      }
-    },
-    "DyorHQ on Stellar sent an answer this version can't read. Try again, or update DyorHQ." : {
-      "comment" : "An error: the server's answer couldn't be read by this version of the app.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ en Stellar envió una respuesta que esta versión no puede leer. Vuelve a intentarlo o actualiza DyorHQ."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ sur Stellar a envoyé une réponse que cette version ne sait pas lire. Réessayez ou mettez à jour DyorHQ."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar의 DyorHQ가 이 버전에서 읽을 수 없는 응답을 보냈습니다. 다시 시도하거나 DyorHQ를 업데이트하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 上的 DyorHQ 返回了此版本无法读取的应答。重试，或更新 DyorHQ。"
-          }
-        }
-      }
-    },
-    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap." : {
-      "comment" : "An error: DyorHQ can't pay for the account's free first swap into XLM right now, and the account has no XLM to pay this swap's fee itself.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El primer intercambio gratis a XLM de DyorHQ no está disponible ahora mismo. No se envió nada. Añade XLM a tu cuenta para intercambiar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le premier échange gratuit vers XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Ajoutez des XLM à votre compte pour échanger."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ의 XLM 무료 첫 스왑을 지금은 이용할 수 없습니다. 아무것도 보내지 않았습니다. 스왑하려면 계정에 XLM을 추가하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 的首次免费兑换成 XLM 暂时不可用。未发送任何内容。请向你的账户添加 XLM 后再兑换。"
-          }
-        }
-      }
-    },
-    "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself." : {
-      "comment" : "An error: DyorHQ can't pay for the account's first swap into XLM right now (a limit was reached). Trying again builds the swap at the user's own network fee. DyorHQ and XLM are never translated.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El primer intercambio gratuito a XLM de DyorHQ no está disponible ahora. No se envió nada. Vuelve a intentarlo para pagar tú la comisión de red."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le premier échange gratuit en XLM de DyorHQ n'est pas disponible pour le moment. Rien n'a été envoyé. Réessayez pour payer vous-même les frais de réseau."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지금은 DyorHQ의 XLM 무료 첫 스왑을 이용할 수 없습니다. 아무것도 전송되지 않았습니다. 다시 시도하면 네트워크 수수료를 직접 냅니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 的首次免费兑换 XLM 暂不可用。未发送任何内容。再试一次即可自行支付网络费用。"
-          }
-        }
-      }
-    },
-    "DyorHQ's free setup is busy today. Try again tomorrow." : {
-      "comment" : "An error: DyorHQ's free account setup reached today's limit.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La configuración gratuita de DyorHQ está saturada hoy. Vuelve a intentarlo mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La configuration gratuite de DyorHQ est saturée aujourd'hui. Réessayez demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘은 DyorHQ의 무료 설정 요청이 많습니다. 내일 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 的免费设置今天已满。明天再试。"
-          }
-        }
-      }
-    },
-    "DyorHQ's uploads are full for everyone today. Try again later or tomorrow." : {
-      "comment" : "An error: an upload was refused because DyorHQ's uploads for all users reached today's limit. Not the user's doing; places come back as unused uploads expire.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hoy se ha alcanzado el límite de subidas de DyorHQ para todos. Vuelve a intentarlo más tarde o mañana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La limite de téléversements de DyorHQ est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘은 모든 사용자의 DyorHQ 업로드 한도가 찼습니다. 나중에 또는 내일 다시 시도하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 今天所有用户的上传名额已满。请稍后或明天再试。"
-          }
-        }
-      }
-    },
     "Earn" : {
       "comment" : "[tight] The Stellar tab for lending XLM and USDC on Blend to earn interest, and its title.",
       "localizations" : {
@@ -1913,7 +1942,7 @@
       }
     },
     "Enable %@" : {
-      "comment" : "A transaction's title: turn on an asset in the account (a Stellar trustline); %@ is its code. DyorHQ pays the reserve.",
+      "comment" : "A transaction's title: turn on an asset in the account (a Stellar trustline); %@ is its code. Alliodesk pays the reserve.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -2551,7 +2580,7 @@
       }
     },
     "Keep the note to 200 characters or fewer, with no invisible characters." : {
-      "comment" : "An error when reporting another user's profile to DyorHQ: the optional note the user wrote is longer than 200 characters, or holds an invisible character (such as a zero-width space). Line breaks are fine.",
+      "comment" : "An error when reporting another user's profile to Alliodesk: the optional note the user wrote is longer than 200 characters, or holds an invisible character (such as a zero-width space). Line breaks are fine.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3420,31 +3449,31 @@
         }
       }
     },
-    "No minimum to receive in %@: DyorHQ won't sign this." : {
-      "comment" : "The review of a Stellar transaction: a step receives an asset (%@, its code) with no minimum (zero), so the phone refuses to sign it. DyorHQ is never translated.",
+    "No minimum to receive in %@: Alliodesk won't sign this." : {
+      "comment" : "The review of a Stellar transaction: a step receives an asset (%@, its code) with no minimum (zero), so the phone refuses to sign it. Alliodesk is never translated.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin mínimo a recibir en %@: DyorHQ no firmará esto."
+            "value" : "Sin mínimo a recibir en %@: Alliodesk no firmará esto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun minimum à recevoir en %@ : DyorHQ ne signera pas ceci."
+            "value" : "Aucun minimum à recevoir en %@ : Alliodesk ne signera pas ceci."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 최소 수령액이 없습니다: DyorHQ는 이 거래에 서명하지 않습니다."
+            "value" : "%@ 최소 수령액이 없습니다: Alliodesk는 이 거래에 서명하지 않습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 没有最低接收数量：DyorHQ 不会签署此交易。"
+            "value" : "%@ 没有最低接收数量：Alliodesk 不会签署此交易。"
           }
         }
       }
@@ -3972,7 +4001,7 @@
       }
     },
     "Not signed: who pays the network fee for %@ isn't who you confirmed. Nothing was sent." : {
-      "comment" : "An error: a step would be paid by another than the payer confirmed (DyorHQ was to pay its network fee, and the step now asks the user to); %@ is the step.",
+      "comment" : "An error: a step would be paid by another than the payer confirmed (Alliodesk was to pay its network fee, and the step now asks the user to); %@ is the step.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -4261,31 +4290,31 @@
         }
       }
     },
-    "Paid by DyorHQ" : {
+    "Paid by Alliodesk" : {
       "comment" : "The review sheet: the network fee's value.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo paga DyorHQ"
+            "value" : "Lo paga Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Payés par DyorHQ"
+            "value" : "Payés par Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 부담"
+            "value" : "Alliodesk 부담"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由 DyorHQ 支付"
+            "value" : "由 Alliodesk 支付"
           }
         }
       }
@@ -4580,31 +4609,31 @@
         }
       }
     },
-    "Privy didn't confirm this Stellar wallet as yours, so DyorHQ won't use it. Nothing was signed." : {
+    "Privy didn't confirm this Stellar wallet as yours, so Alliodesk won't use it. Nothing was signed." : {
       "comment" : "An error: the Stellar wallet found for an Apple, Google, email-code or Privy-passkey account isn't one Privy (the company holding the key) says only the user controls",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privy no confirmó esta billetera de Stellar como tuya, así que DyorHQ no la usará. No se firmó nada."
+            "value" : "Privy no confirmó esta billetera de Stellar como tuya, así que Alliodesk no la usará. No se firmó nada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privy n'a pas confirmé que ce portefeuille Stellar est le vôtre, donc DyorHQ ne l'utilisera pas. Rien n'a été signé."
+            "value" : "Privy n'a pas confirmé que ce portefeuille Stellar est le vôtre, donc Alliodesk ne l'utilisera pas. Rien n'a été signé."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privy가 이 Stellar 지갑을 회원님의 지갑으로 확인하지 않아 DyorHQ는 이 지갑을 사용하지 않습니다. 아무것도 서명되지 않았습니다."
+            "value" : "Privy가 이 Stellar 지갑을 회원님의 지갑으로 확인하지 않아 Alliodesk는 이 지갑을 사용하지 않습니다. 아무것도 서명되지 않았습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Privy 未确认此 Stellar 钱包属于你，因此 DyorHQ 不会使用它。未签署任何内容。"
+            "value" : "Privy 未确认此 Stellar 钱包属于你，因此 Alliodesk 不会使用它。未签署任何内容。"
           }
         }
       }
@@ -5393,7 +5422,7 @@
       }
     },
     "Sign in" : {
-      "comment" : "A button under Stellar Activity with no session: signs in to DyorHQ on Stellar again (a passkey account asks for its passkey).",
+      "comment" : "A button under Stellar Activity with no session: signs in to Alliodesk on Stellar again (a passkey account asks for its passkey).",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5479,60 +5508,60 @@
         }
       }
     },
-    "Sign in to DyorHQ again to use Stellar." : {
+    "Sign in to Alliodesk again to use Stellar." : {
       "comment" : "An error: the account's Privy sign-in (Apple, Google, an email code) expired, so its Stellar wallet can't be reached",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuelve a iniciar sesión en DyorHQ para usar Stellar."
+            "value" : "Vuelve a iniciar sesión en Alliodesk para usar Stellar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconnectez-vous à DyorHQ pour utiliser Stellar."
+            "value" : "Reconnectez-vous à Alliodesk pour utiliser Stellar."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar를 사용하려면 DyorHQ에 다시 로그인하십시오."
+            "value" : "Stellar를 사용하려면 Alliodesk에 다시 로그인하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请重新登录 DyorHQ 以使用 Stellar。"
+            "value" : "请重新登录 Alliodesk 以使用 Stellar。"
           }
         }
       }
     },
-    "Sign in to DyorHQ on Stellar" : {
-      "comment" : "The passkey prompt's reason when signing in to DyorHQ's Stellar service.",
+    "Sign in to Alliodesk on Stellar" : {
+      "comment" : "The passkey prompt's reason when signing in to Alliodesk's Stellar service.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Iniciar sesión en DyorHQ en Stellar"
+            "value" : "Iniciar sesión en Alliodesk en Stellar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se connecter à DyorHQ sur Stellar"
+            "value" : "Se connecter à Alliodesk sur Stellar"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar의 DyorHQ에 로그인"
+            "value" : "Stellar의 Alliodesk에 로그인"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Stellar 上登录 DyorHQ"
+            "value" : "在 Stellar 上登录 Alliodesk"
           }
         }
       }
@@ -5857,7 +5886,7 @@
       }
     },
     "Stellar isn't available for this sign-in right now. Try again later." : {
-      "comment" : "An error: an account that signs in with Apple, Google, an email code or a Privy passkey can't get its Stellar wallet now (DyorHQ's service is off or Privy is down)",
+      "comment" : "An error: an account that signs in with Apple, Google, an email code or a Privy passkey can't get its Stellar wallet now (Alliodesk's service is off or Privy is down)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6240,7 +6269,7 @@
       }
     },
     "That handle is reserved. Choose another." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: DyorHQ keeps this name (or one that looks like it) for itself, such as admin or support.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: Alliodesk keeps this name (or one that looks like it) for itself, such as admin or support.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6269,7 +6298,7 @@
       }
     },
     "That handle is taken. Choose another." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: another account already has this name.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: another account already has this name.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6298,7 +6327,7 @@
       }
     },
     "That handle isn't allowed. Choose another." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the name contains a word DyorHQ doesn't allow.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the name contains a word Alliodesk doesn't allow.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6327,7 +6356,7 @@
       }
     },
     "That handle isn't available. Choose another." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the name can't be had, for a reason the app has no more specific words for.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the name can't be had, for a reason the app has no more specific words for.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6356,7 +6385,7 @@
       }
     },
     "That handle was used recently and isn't free yet. Choose another." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: another account gave this name up less than 14 days ago, and it is kept for that account until then.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: another account gave this name up less than 14 days ago, and it is kept for that account until then.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -6380,6 +6409,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该用户名最近有人使用过，暂时还不能使用。换一个。"
+          }
+        }
+      }
+    },
+    "That image couldn't be used. Choose it again." : {
+      "comment" : "An error on Launch a Coin: the server didn't take the coin's image as this account's finished upload. The user picks the image again.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo usar esa imagen. Elígela de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette image n'a pas pu être utilisée. Choisissez-la à nouveau."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 이미지를 사용할 수 없습니다. 다시 선택하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法使用该图片。请重新选择。"
           }
         }
       }
@@ -6496,6 +6554,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "该上传已过期。请重新选择照片。"
+          }
+        }
+      }
+    },
+    "The coin's details weren't saved. Try again." : {
+      "comment" : "An error on Launch a Coin: the server has no saved details (name, ticker, image) of this account's coin. Trying again saves them first.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardaron los datos de la moneda. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les détails du jeton n'ont pas été enregistrés. Réessayez."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코인 정보가 저장되지 않았습니다. 다시 시도하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "代币信息未保存。请重试。"
           }
         }
       }
@@ -6878,7 +6965,7 @@
       }
     },
     "This profile can't be reported." : {
-      "comment" : "An error: this user's profile can't be reported to DyorHQ (for example, it is the user's own profile, or the address isn't an account).",
+      "comment" : "An error: this user's profile can't be reported to Alliodesk (for example, it is the user's own profile, or the address isn't an account).",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -7337,31 +7424,31 @@
         }
       }
     },
-    "Update DyorHQ to use Stellar." : {
-      "comment" : "An error: this version of the app is too old for DyorHQ's Stellar features.",
+    "Update Alliodesk to use Stellar." : {
+      "comment" : "An error: this version of the app is too old for Alliodesk's Stellar features.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Actualiza DyorHQ para usar Stellar."
+            "value" : "Actualiza Alliodesk para usar Stellar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mettez à jour DyorHQ pour utiliser Stellar."
+            "value" : "Mettez à jour Alliodesk pour utiliser Stellar."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar를 사용하려면 DyorHQ를 업데이트하십시오."
+            "value" : "Stellar를 사용하려면 Alliodesk를 업데이트하십시오."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新 DyorHQ 以使用 Stellar。"
+            "value" : "更新 Alliodesk 以使用 Stellar。"
           }
         }
       }
@@ -7396,7 +7483,7 @@
       }
     },
     "Use 3 to 20 lowercase letters, numbers or underscores, with at least one letter or number." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name: 3 to 20 lowercase letters, digits or underscores, with at least one letter or digit (underscores alone aren't a handle). An error, and live feedback while typing one: the handle typed doesn't have that form.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name: 3 to 20 lowercase letters, digits or underscores, with at least one letter or digit (underscores alone aren't a handle). An error, and live feedback while typing one: the handle typed doesn't have that form.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -7657,7 +7744,7 @@
       }
     },
     "You can change your handle once a day. Try again after %@." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the handle was changed less than a day ago. %@ is the date and time it may change again, already written in the current language (“Nov 23, 2026 at 10:00 AM”).",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the handle was changed less than a day ago. %@ is the date and time it may change again, already written in the current language (“Nov 23, 2026 at 10:00 AM”).",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -7686,7 +7773,7 @@
       }
     },
     "You can change your handle once a day. Try again later." : {
-      "comment" : "A handle is a user's unique public name on DyorHQ, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the handle was changed less than a day ago; the server didn't say when it may change again.",
+      "comment" : "A handle is a user's unique public name on Alliodesk, shown as @name (3 to 20 lowercase letters, digits or underscores). An error: the handle was changed less than a day ago; the server didn't say when it may change again.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -7889,7 +7976,7 @@
       }
     },
     "You've sent a lot of reports. Try again later." : {
-      "comment" : "An error: reporting another user's profile to DyorHQ was refused because this account sent too many reports recently.",
+      "comment" : "An error: reporting another user's profile to Alliodesk was refused because this account sent too many reports recently.",
       "localizations" : {
         "es" : {
           "stringUnit" : {

@@ -46,7 +46,7 @@ struct StellarDispersePasteSheet: View {
                         Text("One line per recipient", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: the heading over the box where a list of recipients is pasted")
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
-                        Text("An address, then its amount: a comma, a tab or a space between them. An address alone works too: enter or split its amount afterwards.", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: how each pasted line is written")
+                        Text("An address, then an optional amount, separated by a comma, tab or space.", tableName: "StellarDisperse", comment: "Paste list, in Disperse on Stellar: how each pasted line is written")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

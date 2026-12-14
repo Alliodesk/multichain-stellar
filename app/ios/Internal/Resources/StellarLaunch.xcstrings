@@ -1,37 +1,37 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@ pool fee on DyorHQ's locked liquidity, collected hourly, in both %@ and %@. Each is split %@ DyorHQ, %@ holders or creator. No creator fee after graduation. DyorHQ keeps the %@ it collects; it earns no holder rewards and isn't sold automatically." : {
-      "comment" : "A graduated Stellar coin: what happens to its pool's fees. Values in order: the pool fee (0.3%), the quote asset (XLM), the coin's ticker, DyorHQ's share (50%), the holders' or creator's share (50%), the coin's ticker. DyorHQ is never translated",
+    "%@ pool fee, collected hourly in %@ and %@: %@ to Alliodesk, %@ to holders or the creator. Alliodesk keeps its %@ and never sells it automatically." : {
+      "comment" : "A graduated Stellar coin: what happens to its pool's fees. Values in order: the pool fee (0.3%), the quote asset (XLM), the coin's ticker, Alliodesk's share (50%), the holders' or creator's share (50%), the coin's ticker. Alliodesk is never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ pool fee on DyorHQ's locked liquidity, collected hourly, in both %2$@ and %3$@. Each is split %4$@ DyorHQ, %5$@ holders or creator. No creator fee after graduation. DyorHQ keeps the %6$@ it collects; it earns no holder rewards and isn't sold automatically."
+            "value" : "%1$@ pool fee, collected hourly in %2$@ and %3$@: %4$@ to Alliodesk, %5$@ to holders or the creator. Alliodesk keeps its %6$@ and never sells it automatically."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comisión del pool de %1$@ sobre la liquidez bloqueada de DyorHQ, cobrada cada hora, en %2$@ y en %3$@. Cada una se reparte %4$@ para DyorHQ y %5$@ para los holders o el creador. Sin comisión de creador después de la graduación. DyorHQ conserva los %6$@ que cobra; no gana recompensas de holder y no se venden automáticamente."
+            "value" : "Comisión del pool de %1$@, cobrada cada hora en %2$@ y %3$@: %4$@ para Alliodesk y %5$@ para los holders o el creador. Alliodesk conserva sus %6$@ y nunca los vende automáticamente."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frais de pool de %1$@ sur la liquidité verrouillée de DyorHQ, collectés chaque heure, en %2$@ et en %3$@. Chacun est réparti %4$@ pour DyorHQ, %5$@ pour les détenteurs ou le créateur. Pas de frais de créateur après la graduation. DyorHQ garde les %6$@ qu'il collecte ; ils ne gagnent aucune récompense de détenteur et ne sont pas vendus automatiquement."
+            "value" : "Frais de pool de %1$@, collectés chaque heure en %2$@ et %3$@ : %4$@ pour Alliodesk, %5$@ pour les détenteurs ou le créateur. Alliodesk garde ses %6$@ et ne les vend jamais automatiquement."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ의 잠긴 유동성에 붙는 %1$@ 풀 수수료는 매시간 %2$@와 %3$@ 두 가지로 수집돼요. 각각 DyorHQ %4$@, 홀더 또는 크리에이터 %5$@로 나뉘어요. 졸업 후에는 크리에이터 수수료가 없어요. DyorHQ는 수집한 %6$@를 보유하며, 홀더 보상을 받지 않고 자동으로 팔지 않아요."
+            "value" : "%1$@ 풀 수수료는 매시간 %2$@와 %3$@로 수집되며, Alliodesk %4$@, 홀더 또는 크리에이터 %5$@로 나뉘어요. Alliodesk는 받은 %6$@를 보유하며 자동으로 팔지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 锁定流动性的 %1$@ 资金池费用每小时收取一次，以 %2$@ 和 %3$@ 两种形式。每部分按 DyorHQ %4$@、持有者或创作者 %5$@ 分配。毕业后不再收取创作者费用。DyorHQ 保留其收取的 %6$@；这些代币不赚取持有者奖励，也不会被自动卖出。"
+            "value" : "%1$@ 资金池费用每小时以 %2$@ 和 %3$@ 收取：Alliodesk %4$@，持有者或创作者 %5$@。Alliodesk 保留其 %6$@，从不自动卖出。"
           }
         }
       }
@@ -123,60 +123,66 @@
         }
       }
     },
-    "Counted from this coin's transfers we've read, so there may be more holders." : {
+    "There may be more holders than shown." : {
       "comment" : "Under a Stellar coin's holder count shown as a minimum (“5+”): some of its transfers couldn't be read yet",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contados a partir de las transferencias de esta moneda que hemos leído, así que puede haber más holders."
+            "value" : "Puede haber más holders de los que se muestran."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comptés à partir des transferts de ce coin que nous avons lus : il peut y avoir plus de détenteurs."
+            "value" : "Il peut y avoir plus de détenteurs qu'affiché."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "읽어 온 이 코인의 전송 기록으로 센 숫자라 홀더가 더 있을 수 있어요."
+            "value" : "표시된 것보다 홀더가 더 있을 수 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "根据我们已读取的该代币转账统计，持有者可能更多。"
+            "value" : "持有者可能比显示的更多。"
           }
         }
       }
     },
-    "Creator tax is charged on curve trades only. You, or the fee recipient you set, receive it with a share of the curve fee and, after graduation, %@ of the fees its locked %@ liquidity earns (%@ go to DyorHQ). With fee sharing on, holders receive all of it instead." : {
-      "comment" : "The footer of Advanced on Stellar's Launch a Coin screen. The values are shares (50%, 50%) and the graduation venue's name (Soroswap, never translated). DyorHQ is never translated",
+    "Creator tax applies to curve trades only. You or your fee recipient get it, part of the curve fee and %@ of %@ pool fees (%@ to Alliodesk), unless fee sharing gives it to holders." : {
+      "comment" : "The footer of Advanced on Stellar's Launch a Coin screen: the creator tax applies to curve trades only; the creator (or the fee recipient set) gets it, part of the curve fee and, after graduation, a share of the fees the locked pool earns, unless fee sharing sends it all to holders. The values are shares (50%), the graduation venue's name (Soroswap, never translated) and Alliodesk's share (50%). Alliodesk is never translated",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Creator tax applies to curve trades only. You or your fee recipient get it, part of the curve fee and %1$@ of %2$@ pool fees (%3$@ to Alliodesk), unless fee sharing gives it to holders."
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El impuesto del creador solo se cobra en las operaciones de la curva. Lo recibes tú (o el receptor de comisiones que indiques) junto con una parte de la comisión de la curva y, tras la graduación, el %1$@ de las comisiones que genera su liquidez bloqueada en %2$@ (el %3$@ va a DyorHQ). Con el reparto de comisiones activado, los holders lo reciben todo en tu lugar."
+            "value" : "El impuesto del creador solo se aplica en la curva. Lo recibes tú o tu receptor de comisiones, junto con parte de la comisión de la curva y el %1$@ de las comisiones del pool de %2$@ (el %3$@ para Alliodesk), salvo que el reparto de comisiones lo dé a los holders."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La taxe du créateur ne s'applique qu'aux échanges de la courbe. Vous la recevez (ou le destinataire des frais que vous choisissez) avec une part des frais de la courbe et, après la graduation, %1$@ des frais que rapporte sa liquidité verrouillée sur %2$@ (%3$@ vont à DyorHQ). Avec le partage des frais activé, ce sont les détenteurs qui reçoivent le tout."
+            "value" : "La taxe du créateur ne s'applique qu'aux échanges de la courbe. Vous ou votre destinataire des frais la recevez, avec une part des frais de courbe et %1$@ des frais du pool %2$@ (%3$@ pour Alliodesk), sauf si le partage des frais la donne aux détenteurs."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "크리에이터 세금은 커브 거래에만 붙어요. 나(또는 지정한 수수료 수령인)는 이 세금과 커브 수수료 일부를 받고, 졸업 후에는 %2$@에 잠긴 유동성이 버는 수수료의 %1$@를 받아요(%3$@는 DyorHQ 몫). 수수료 분배를 켜면 대신 홀더가 전부 받아요."
+            "value" : "크리에이터 세금은 커브 거래에만 붙어요. 나 또는 수수료 수령인이 이 세금, 커브 수수료 일부, %2$@ 풀 수수료의 %1$@를 받아요(%3$@는 Alliodesk 몫). 수수료 분배를 켜면 홀더가 받아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创作者税仅对曲线交易收取。你（或你设置的费用接收方）会连同部分曲线手续费一起收到它，毕业后还会获得其锁定在 %2$@ 的流动性所赚手续费的 %1$@（%3$@ 归 DyorHQ）。开启手续费分成时，则全部由持有者获得。"
+            "value" : "创作者税仅对曲线交易收取。你或你的费用接收方获得该税、部分曲线费用以及 %2$@ 资金池费用的 %1$@（%3$@ 归 Alliodesk），除非开启手续费分成将其分给持有者。"
           }
         }
       }
@@ -239,60 +245,31 @@
         }
       }
     },
-    "DEX pools of this coin are excluded from holder rewards once DyorHQ verifies them. Other contracts that hold the coin, such as lending markets and vaults, keep earning rewards that only they can claim." : {
-      "comment" : "Under a Stellar coin's holder rewards: which holders don't earn them. DyorHQ is never translated",
+    "DEX pools Alliodesk verifies earn no rewards; other contracts, like vaults, earn rewards only they can claim." : {
+      "comment" : "Under a Stellar coin's holder rewards: which holders don't earn them (DEX pools Alliodesk verified), and that other contracts holding the coin earn rewards only they can claim. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los pools de DEX de esta moneda quedan excluidos de las recompensas de holder cuando DyorHQ los verifica. Otros contratos que tienen la moneda, como mercados de préstamo y bóvedas, siguen ganando recompensas que solo ellos pueden cobrar."
+            "value" : "Los pools de DEX que verifica Alliodesk no ganan recompensas; otros contratos, como las bóvedas, ganan recompensas que solo ellos pueden cobrar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les pools DEX de ce coin sont exclus des récompenses de détenteur dès que DyorHQ les vérifie. Les autres contrats qui détiennent le coin, comme les marchés de prêt et les coffres, continuent de gagner des récompenses qu'eux seuls peuvent récupérer."
+            "value" : "Les pools DEX vérifiés par Alliodesk ne gagnent aucune récompense ; les autres contrats, comme les coffres, gagnent des récompenses qu'eux seuls peuvent récupérer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 코인의 DEX 풀은 DyorHQ가 확인하면 홀더 보상에서 제외돼요. 대출 마켓이나 볼트처럼 이 코인을 보유한 다른 컨트랙트는 계속 보상을 받지만, 그 보상은 해당 컨트랙트만 받을 수 있어요."
+            "value" : "Alliodesk가 확인한 DEX 풀은 보상을 받지 않고, 볼트 같은 다른 컨트랙트는 자신만 받을 수 있는 보상을 받아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 核实后，该代币的 DEX 资金池将不再获得持有者奖励。持有该代币的其他合约（如借贷市场和金库）仍会赚取奖励，但只有它们自己能领取。"
-          }
-        }
-      }
-    },
-    "Dollar values use mainnet market prices. Testnet assets have no value." : {
-      "comment" : "Under a Stellar coin's price on its page: its dollar figures come from real mainnet prices of its quote asset, while testnet coins themselves are worth nothing",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los valores en dólares usan precios de mercado de mainnet. Los activos de testnet no tienen valor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les valeurs en dollars utilisent les prix du marché du mainnet. Les actifs du testnet n'ont aucune valeur."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "달러 가치는 메인넷 시장 가격을 사용해요. 테스트넷 자산은 가치가 없어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "美元价值采用主网市场价格。测试网资产没有价值。"
+            "value" : "经 Alliodesk 核实的 DEX 资金池不获得奖励；金库等其他合约获得的奖励只有它们自己能领取。"
           }
         }
       }
@@ -651,31 +628,31 @@
         }
       }
     },
-    "Graduation didn't happen in time, so the curve's funds are shared out: each coin you give back is burned and pays the same amount to every holder, whatever the order." : {
+    "Graduation timed out. Each coin you return is burned and pays every holder the same." : {
       "comment" : "Footer of a rescued Stellar launch's refund ticket: why refunds are open and that every holder gets the same rate",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La graduación no llegó a tiempo, así que los fondos de la curva se reparten: cada moneda que devuelves se quema y paga la misma cantidad a cada holder, sin importar el orden."
+            "value" : "La graduación no llegó a tiempo. Cada moneda que devuelves se quema y paga lo mismo a todos los holders."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La graduation n'a pas eu lieu à temps, les fonds de la courbe sont donc répartis : chaque coin que vous rendez est brûlé et rapporte le même montant à chaque détenteur, quel que soit l'ordre."
+            "value" : "La graduation n'a pas eu lieu à temps. Chaque coin rendu est brûlé et rapporte le même montant à chaque détenteur."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "졸업이 제때 이뤄지지 않아 커브의 자금을 나눠 드려요. 돌려주는 코인은 소각되고, 순서와 상관없이 모든 홀더가 같은 금액을 받아요."
+            "value" : "졸업 기한이 지났어요. 돌려준 코인은 소각되고 모든 홀더가 같은 금액을 받아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "毕业未能按时完成，因此曲线资金将被分配：你退回的每枚代币都会被销毁，并按相同金额支付给每位持有者，与先后顺序无关。"
+            "value" : "毕业已超时。你退回的每枚代币都会被销毁，每位持有者获得相同金额。"
           }
         }
       }
@@ -1122,7 +1099,7 @@
       }
     },
     "Proposed recipient" : {
-      "comment" : "On a Stellar coin's page: the account DyorHQ's admin proposed to receive its creator fees, a change the current recipient can veto. DyorHQ is never translated",
+      "comment" : "On a Stellar coin's page: the account Alliodesk's admin proposed to receive its creator fees, a change the current recipient can veto. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1209,7 +1186,7 @@
       }
     },
     "Recipient takeover notice" : {
-      "comment" : "In the review of a Stellar launch: how long the fee recipient has to veto a change DyorHQ's admin proposes. DyorHQ is never translated",
+      "comment" : "In the review of a Stellar launch: how long the fee recipient has to veto a change Alliodesk's admin proposes. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1238,7 +1215,7 @@
       }
     },
     "Recipient takeover window" : {
-      "comment" : "In the review of a Stellar launch: once its notice is over, how long a fee recipient change DyorHQ's admin proposed can be applied before it lapses. DyorHQ is never translated",
+      "comment" : "In the review of a Stellar launch: once its notice is over, how long a fee recipient change Alliodesk's admin proposed can be applied before it lapses. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1353,60 +1330,60 @@
         }
       }
     },
-    "Refunds by DyorHQ after" : {
-      "comment" : "In the review of a Stellar launch: how long after a delay DyorHQ's admin can switch it to refunds, before anyone can. DyorHQ is never translated",
+    "Refunds by Alliodesk after" : {
+      "comment" : "In the review of a Stellar launch: how long after a delay Alliodesk's admin can switch it to refunds, before anyone can. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reembolsos por DyorHQ tras"
+            "value" : "Reembolsos por Alliodesk tras"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remboursements par DyorHQ après"
+            "value" : "Remboursements par Alliodesk après"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 환불 개시까지"
+            "value" : "Alliodesk 환불 개시까지"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 开启退款需等待"
+            "value" : "Alliodesk 开启退款需等待"
           }
         }
       }
     },
-    "Refunds by DyorHQ from" : {
-      "comment" : "On a Stellar coin whose graduation is delayed: from when DyorHQ's admin may switch it to refunds, before anyone may. DyorHQ is never translated",
+    "Refunds by Alliodesk from" : {
+      "comment" : "On a Stellar coin whose graduation is delayed: from when Alliodesk's admin may switch it to refunds, before anyone may. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reembolsos por DyorHQ desde"
+            "value" : "Reembolsos por Alliodesk desde"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remboursements par DyorHQ dès le"
+            "value" : "Remboursements par Alliodesk dès le"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 환불 개시 가능일"
+            "value" : "Alliodesk 환불 개시 가능일"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 可开启退款于"
+            "value" : "Alliodesk 可开启退款于"
           }
         }
       }
@@ -1556,118 +1533,118 @@
         }
       }
     },
-    "The creator earns the creator tax plus a share of the %@ curve fee on every curve trade. Fees wait in the launchpad until the creator claims them." : {
-      "comment" : "Footer of a Stellar coin's creator fees. The value is the curve fee as a percent (1%)",
+    "The creator earns the creator tax and part of the %@ curve fee, held until claimed." : {
+      "comment" : "Footer of a Stellar coin's creator fees: the creator earns the creator tax and part of the curve fee on every curve trade, held in the launchpad until claimed. The value is the curve fee as a percent (1%)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El creador gana el impuesto de creador más una parte de la comisión de curva del %@ en cada operación de la curva. Las comisiones esperan en el launchpad hasta que el creador las cobra."
+            "value" : "El creador gana el impuesto de creador y parte de la comisión de curva del %@, guardados hasta que los cobre."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le créateur gagne la taxe de créateur plus une part des frais de courbe de %@ sur chaque échange de la courbe. Les frais attendent dans le launchpad jusqu'à ce que le créateur les récupère."
+            "value" : "Le créateur gagne la taxe de créateur et une part des frais de courbe de %@, conservés jusqu'à leur récupération."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "크리에이터는 커브 거래마다 크리에이터 세금과 %@ 커브 수수료의 일부를 받아요. 수수료는 크리에이터가 받을 때까지 런치패드에 보관돼요."
+            "value" : "크리에이터는 크리에이터 세금과 %@ 커브 수수료 일부를 받으며, 수령할 때까지 보관돼요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每笔曲线交易，创作者都能获得创作者税以及 %@ 曲线费用中的一部分。费用存放在发射台中，直到创作者领取。"
+            "value" : "创作者获得创作者税和 %@ 曲线费用的一部分，在领取前一直保留。"
           }
         }
       }
     },
-    "The curve is full. It graduates next, into a %@ pool with its liquidity locked forever, and then trades on Swap. DyorHQ graduates it within a few minutes, or you can do it now and pay only the network fee." : {
-      "comment" : "Footer of a Stellar coin whose curve is full and waits to graduate. The value is the venue's name (Soroswap). DyorHQ is never translated",
+    "The curve is full. Alliodesk moves it to a locked %@ pool within minutes, or graduate it now for the network fee." : {
+      "comment" : "Footer of a Stellar coin whose curve is full and waits to graduate into its pool, whose liquidity is then locked forever: Alliodesk does it within minutes, or the user can now and pay only the network fee. The value is the venue's name (Soroswap). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La curva está llena. Ahora se gradúa a un pool de %@ con la liquidez bloqueada para siempre, y luego se opera en Swap. DyorHQ la gradúa en unos minutos, o puedes hacerlo ahora y pagar solo la comisión de red."
+            "value" : "La curva está llena. Alliodesk la pasa a un pool bloqueado de %@ en minutos, o gradúala ahora por la comisión de red."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La courbe est pleine. Il gradue ensuite vers un pool %@, liquidité verrouillée pour toujours, puis s'échange sur Swap. DyorHQ le gradue en quelques minutes, ou vous pouvez le faire maintenant et ne payer que les frais de réseau."
+            "value" : "La courbe est pleine. Alliodesk le passe dans un pool %@ verrouillé en quelques minutes, ou faites-le graduer maintenant pour les frais de réseau."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "커브가 가득 찼어요. 다음으로 유동성이 영구히 잠긴 %@ 풀로 졸업한 뒤 스왑에서 거래돼요. DyorHQ가 몇 분 안에 졸업시키거나, 지금 직접 하고 네트워크 수수료만 낼 수도 있어요."
+            "value" : "커브가 가득 찼어요. Alliodesk가 몇 분 안에 잠긴 %@ 풀로 옮기며, 지금 네트워크 수수료만 내고 직접 졸업시킬 수도 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "曲线已满。接下来它将毕业进入 %@ 资金池，流动性永久锁定，之后在兑换中交易。DyorHQ 会在几分钟内完成毕业，你也可以现在自行操作，只需支付网络费用。"
+            "value" : "曲线已满。Alliodesk 会在几分钟内将其移入锁定的 %@ 资金池，你也可以现在只付网络费用让它毕业。"
           }
         }
       }
     },
-    "The curve's liquidity is locked forever in a %@ pool. Trades now route through Swap." : {
+    "Trades on Swap, with its liquidity locked forever in a %@ pool." : {
       "comment" : "Footer of a graduated Stellar coin's section. The value is the venue's name (Soroswap)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La liquidez de la curva está bloqueada para siempre en un pool de %@. Ahora las operaciones pasan por Swap."
+            "value" : "Se opera en Swap, con su liquidez bloqueada para siempre en un pool de %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La liquidité de la courbe est verrouillée pour toujours dans un pool %@. Les échanges passent désormais par Swap."
+            "value" : "S'échange sur Swap, sa liquidité verrouillée pour toujours dans un pool %@."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "커브의 유동성은 %@ 풀에 영구히 잠겨 있어요. 이제 거래는 스왑을 통해 이뤄져요."
+            "value" : "스왑에서 거래되며, 유동성은 %@ 풀에 영구히 잠겨 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "曲线的流动性已永久锁定在 %@ 资金池中。现在交易通过兑换进行。"
+            "value" : "在兑换中交易，其流动性永久锁定在 %@ 资金池中。"
           }
         }
       }
     },
-    "The last graduation attempt failed. Anyone can retry it and pay only the network fee. If it keeps failing, the fallback venue opens, and then refunds at one fixed rate for every holder." : {
+    "Graduation failed. Anyone can retry it for the network fee; if it keeps failing, a fallback venue, then refunds, open." : {
       "comment" : "Footer of a Stellar coin whose graduation is delayed: what happens next, in order",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El último intento de graduación falló. Cualquiera puede reintentarlo pagando solo la comisión de red. Si sigue fallando, se abre la plataforma alternativa y, después, los reembolsos a un precio fijo para todos los holders."
+            "value" : "La graduación falló. Cualquiera puede reintentarla por la comisión de red; si sigue fallando, se abren una plataforma alternativa y luego los reembolsos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière tentative de graduation a échoué. Tout le monde peut la relancer en ne payant que les frais de réseau. Si elle échoue encore, la plateforme de repli s'ouvre, puis les remboursements à un taux fixe pour chaque détenteur."
+            "value" : "La graduation a échoué. Tout le monde peut la relancer pour les frais de réseau ; si elle échoue encore, une plateforme de repli puis les remboursements s'ouvrent."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "마지막 졸업 시도가 실패했어요. 누구나 네트워크 수수료만 내고 다시 시도할 수 있어요. 계속 실패하면 대체 거래소가 열리고, 그다음 모든 홀더에게 같은 고정 금액으로 환불돼요."
+            "value" : "졸업에 실패했어요. 누구나 네트워크 수수료만 내고 다시 시도할 수 있고, 계속 실패하면 대체 거래소가, 그다음 환불이 열려요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上一次毕业尝试失败。任何人都可以重试，只需支付网络费用。如果持续失败，将开放备用场所，之后再按统一的固定价格为所有持有者退款。"
+            "value" : "毕业失败。任何人都可以只付网络费用重试；如果持续失败，将先开放备用场所，再开放退款。"
           }
         }
       }
@@ -1730,31 +1707,31 @@
         }
       }
     },
-    "This coin is on DyorHQ's retired launchpad: you can sell it on its curve and claim its fees. New buys are closed." : {
-      "comment" : "On a Stellar coin of the retired launchpad (v1), above its ticket: only selling and claiming remain. DyorHQ is never translated",
+    "On Alliodesk's retired launchpad: you can sell and claim fees, not buy." : {
+      "comment" : "On a Stellar coin of the retired launchpad (v1), above its ticket: only selling and claiming remain. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta moneda está en el launchpad retirado de DyorHQ: puedes venderla en su curva y cobrar sus comisiones. Las compras nuevas están cerradas."
+            "value" : "En el launchpad retirado de Alliodesk: puedes vender y cobrar comisiones, no comprar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce coin est sur l'ancien launchpad de DyorHQ : vous pouvez le vendre sur sa courbe et récupérer ses frais. Les nouveaux achats sont fermés."
+            "value" : "Sur l'ancien launchpad d'Alliodesk : vous pouvez vendre et récupérer les frais, pas acheter."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 코인은 DyorHQ의 종료된 런치패드에 있어요. 커브에서 팔거나 수수료를 받을 수 있지만, 새로 살 수는 없어요."
+            "value" : "Alliodesk의 종료된 런치패드예요. 팔거나 수수료를 받을 수 있지만 살 수는 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "该代币位于 DyorHQ 已停用的发射台：你可以在其曲线上卖出并领取费用，但不再开放买入。"
+            "value" : "位于 Alliodesk 已停用的发射台：可以卖出和领取费用，不能买入。"
           }
         }
       }
@@ -1788,60 +1765,60 @@
         }
       }
     },
-    "This ticker looks like %@, a widely traded token this coin isn't. Choose another ticker." : {
-      "comment" : "Under the ticker field of Stellar's Launch a Coin screen: the ticker reads as a widely traded token's (XLM, USDC, AQUA…), which DyorHQ refuses. The value is that token's ticker, never translated",
+    "This ticker looks like %@. Choose another." : {
+      "comment" : "Under the ticker field of Stellar's Launch a Coin screen: the ticker reads as a widely traded token's (XLM, USDC, AQUA…), which Alliodesk refuses. The value is that token's ticker, never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este ticker se parece a %@, un token muy negociado que esta moneda no es. Elige otro ticker."
+            "value" : "Este ticker se parece a %@. Elige otro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce ticker ressemble à %@, un jeton largement échangé que ce jeton n'est pas. Choisissez un autre ticker."
+            "value" : "Ce ticker ressemble à %@. Choisissez-en un autre."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 티커는 널리 거래되는 토큰(%@)과 비슷하지만, 이 코인은 그 토큰이 아닙니다. 다른 티커를 선택하십시오."
+            "value" : "이 티커는 %@와 비슷해요. 다른 티커를 고르세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此代码看起来像 %@（一种被广泛交易的代币，而此币并不是它）。换一个代码。"
+            "value" : "此代码看起来像 %@。请换一个。"
           }
         }
       }
     },
-    "This version of DyorHQ can't launch on Stellar's new launchpad yet. Update DyorHQ." : {
-      "comment" : "On Stellar's Launch a Coin screen: this build of the app can't sign for the new launchpad. DyorHQ and Stellar are never translated",
+    "Update Alliodesk to launch on Stellar's new launchpad." : {
+      "comment" : "On Stellar's Launch a Coin screen: this build of the app can't sign for the new launchpad yet, so it needs an update. Alliodesk and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de DyorHQ aún no puede lanzar en el nuevo launchpad de Stellar. Actualiza DyorHQ."
+            "value" : "Actualiza Alliodesk para lanzar en el nuevo launchpad de Stellar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de DyorHQ ne peut pas encore lancer sur le nouveau launchpad de Stellar. Mettez DyorHQ à jour."
+            "value" : "Mettez Alliodesk à jour pour lancer sur le nouveau launchpad de Stellar."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 버전의 DyorHQ는 아직 Stellar의 새 런치패드에서 런칭할 수 없어요. DyorHQ를 업데이트하세요."
+            "value" : "Stellar의 새 런치패드에서 런칭하려면 Alliodesk를 업데이트하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 DyorHQ 还无法在 Stellar 的新发射台上发射。请更新 DyorHQ。"
+            "value" : "请更新 Alliodesk，以在 Stellar 的新发射台上发射。"
           }
         }
       }
@@ -2103,31 +2080,31 @@
         }
       }
     },
-    "With fee sharing on, the creator fee and the creator's share of the curve fee go to holders as rewards, so there are no creator fees to claim. Turn sharing off to keep them." : {
-      "comment" : "On Stellar's Launch a Coin screen and its review, while Share fees with holders is on: the creator's fees all go to the coin's holders",
+    "With fee sharing on, your creator fees go to holders, so there's nothing to claim." : {
+      "comment" : "On Stellar's Launch a Coin screen and its review, while Share fees with holders is on: the creator's fees all go to the coin's holders, so the creator has none to claim",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con el reparto de comisiones activado, la comisión de creador y la parte del creador de la comisión de la curva van a los holders como recompensas, así que no habrá comisiones de creador que reclamar. Desactiva el reparto para quedártelas."
+            "value" : "Con el reparto de comisiones activado, tus comisiones de creador van a los holders, así que no hay nada que reclamar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avec le partage des frais activé, les frais de créateur et la part du créateur des frais de courbe vont aux détenteurs sous forme de récompenses : il n'y aura donc aucuns frais de créateur à réclamer. Désactivez le partage pour les garder."
+            "value" : "Avec le partage des frais activé, vos frais de créateur vont aux détenteurs : il n'y a rien à réclamer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "수수료 공유가 켜져 있으면 크리에이터 수수료와 크리에이터 몫의 커브 수수료가 홀더에게 보상으로 가서 받을 크리에이터 수수료가 없어요. 직접 받으려면 공유를 끄세요."
+            "value" : "수수료 공유가 켜져 있으면 크리에이터 수수료가 홀더에게 가서 받을 수수료가 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启费用分享后，创作者费用和创作者所得的曲线费用将作为奖励发给持有者，因此没有可领取的创作者费用。关闭分享即可自己保留。"
+            "value" : "开启费用分享后，你的创作者费用将发给持有者，因此没有可领取的费用。"
           }
         }
       }

@@ -182,7 +182,7 @@ final class LanguageWiringTests: XCTestCase {
             XCTAssertEqual(english, info[key] as? String, "\(key): the catalog's English is the Info.plist's, byte for byte")
         }
         for key in ["CFBundleDisplayName", "CFBundleName"] {
-            XCTAssertEqual((plist[key] as? [String: Any])?["shouldTranslate"] as? Bool, false, "\(key): DyorHQ is never translated")
+            XCTAssertEqual((plist[key] as? [String: Any])?["shouldTranslate"] as? Bool, false, "\(key): Alliodesk is never translated")
         }
     }
 

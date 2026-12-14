@@ -16,10 +16,11 @@ struct StellarAssetPage: Hashable, Identifiable {
 }
 
 /// Stellar's Home, laid out as Monad's: the add-funds card while the account needs funds, the balance card (the
-/// network chip, the total and its 24h change, Total Volume, Avail. Balance and In Use, the four-part split), the
-/// actions, the allocation ring, Top Tokens and My Holdings. Every figure is a viewer or public read (`/v1/holdings`,
-/// `/v1/account`, `/v1/markets`), so Home fills with or without a session; Total Volume is DyorHQ's history
-/// (`/v1/portfolio`), which a passkey account whose session is gone signs in for, only when it taps to (decision 6).
+/// network chip while `LiteFeatures.networkSwitch` is on, the total and its 24h change, Total Volume, Avail. Balance and
+/// In Use, the four-part split), the actions, the allocation ring, Top Tokens and My Holdings. Every figure is a viewer
+/// or public read (`/v1/holdings`, `/v1/account`, `/v1/markets`), so Home fills with or without a session; Total Volume
+/// is DyorHQ's history (`/v1/portfolio`), which a passkey account whose session is gone signs in for, only when it taps
+/// to (decision 6).
 ///
 /// Nothing locks: after a relaunch, an expired session or the background, Home shows what it saved for the account,
 /// then the fresh figures, with no prompt. Paused (maintenance, an update needed, access turned off), the balance card
@@ -214,13 +215,16 @@ struct StellarHomeView: View {
 
     /// The balance card: the total on the left with its 24h move, and on the right the account's Total Volume across
     /// DyorHQ for the selected period, with the period switch right under it; Avail. Balance and In Use; the four-part
-    /// split; on testnet, what its dollar values are. Paused, why, and Try again.
+    /// split. Paused, why, and Try again.
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // The network chip: Mainnet | Testnet, in the card's first row, paused or not.
-            HStack {
-                StellarNetworkPill()
-                Spacer(minLength: 0)
+            // The network chip: Mainnet | Testnet, in the card's first row, paused or not. Left out while the switch
+            // isn't ready (`LiteFeatures.networkSwitch`), and nothing takes its place.
+            if LiteFeatures.networkSwitch {
+                HStack {
+                    StellarNetworkPill()
+                    Spacer(minLength: 0)
+                }
             }
             if case .paused(let failure) = session?.home {
                 paused(failure)
@@ -275,12 +279,6 @@ struct StellarHomeView: View {
                 splitStat(.launch, model.launchValue, .allocationLaunchpad)
             }
         }
-
-        if StellarChain.isTestnet {
-            Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarHome", comment: "Stellar Home, under the balance card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing"))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
     }
 
     /// The total, and the day's move in it, which wait for every part of the account (`StellarHomeModel.total`).
@@ -297,7 +295,8 @@ struct StellarHomeView: View {
             HStack(spacing: 8) {
                 Text(PriceFormat.usdValue(model.changeAmount, signed: true))
                     .font(.subheadline.weight(.medium)).monospacedDigit()
-                    .foregroundStyle(unread ? Color.secondary : model.changeAmount < 0 ? Color.negative : Color.positive)
+                    // No change is neither a gain nor a loss: "$0.00" carries no sign, so it isn't green either.
+                    .foregroundStyle(unread || model.changeAmount == 0 ? Color.secondary : model.changeAmount < 0 ? Color.negative : Color.positive)
                 ChangeBadge(value: unread ? 0 : model.change24hPercent ?? 0)
             }
             .figureLine()
@@ -311,7 +310,7 @@ struct StellarHomeView: View {
         VStack(alignment: .leading, spacing: 14) {
             InlineError(message: LiteErrorText.describe(failure))
             if failure.canRetry {
-                PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while DyorHQ on Stellar is paused or couldn't be reached: looks again")) {
+                PrimaryButton(title: Text("Try again", tableName: "StellarShell", comment: "A button while Alliodesk on Stellar is paused or couldn't be reached: looks again")) {
                     Task { await actions.retry() }
                 }
             }

@@ -1,7 +1,7 @@
 // Landing's doors, More options' ways in and the sign-in errors (the approved "Trailhead" spec): which doors and ways in
 // a build offers, in their order; which failures say nothing (a closed system sheet) and what the others say; and where
 // Landing's pinned column puts each part, so the doors stay at the bottom whatever shows above them.
-@testable import DyorHQ
+@testable import Alliodesk
 import AuthenticationServices
 import XCTest
 

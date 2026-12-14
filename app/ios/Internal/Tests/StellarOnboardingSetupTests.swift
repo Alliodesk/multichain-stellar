@@ -3,7 +3,7 @@
 // says each new error once, the stall line waits out one whole run and never shows early, the dock's button and
 // Sign out follow the issue, and Continue reads the account before it runs the setup again. Pure: no view is drawn,
 // and waits and sessions are stand-ins. Where a view's body makes the call, its source is read and the call pinned.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -117,7 +117,7 @@ final class StellarOnboardingSetupTests: XCTestCase {
             .apple: "A Stellar wallet only you control.", .google: "A Stellar wallet only you control.",
             .passkey: "Your key comes from your passkey, on this iPhone. It isn't stored.",
             .phrase: "Your key stays on this iPhone, in the Keychain.", .secretKey: "Your key stays on this iPhone, in the Keychain.",
-            .emailCode: "A Stellar wallet only you control.", .emailPassword: "DyorHQ never holds your keys.",
+            .emailCode: "A Stellar wallet only you control.", .emailPassword: "Alliodesk never holds your keys.",
         ]
         for (kind, title) in titles {
             XCTAssertEqual(kind.title.key, title)
@@ -617,11 +617,11 @@ final class StellarOnboardingSetupTests: XCTestCase {
         XCTAssertEqual(key(.signatureCancelled), "Setup needs one signature from your passkey. Nothing was sent.")
         XCTAssertTrue(isNote(.signatureCancelled), "a note, not an error")
         XCTAssertEqual(key(.offline), "No connection. Check your network, then try again.")
-        XCTAssertEqual(key(.paused), "DyorHQ is paused for maintenance. Nothing was spent. Try again later.")
+        XCTAssertEqual(key(.paused), "Alliodesk is paused for maintenance. Nothing was spent. Try again later.")
         XCTAssertEqual(key(.passkeyMismatch), "That passkey is for a different account. Try again with the one you signed in with.")
         XCTAssertEqual(key(.notOnDevice), "This iPhone can't sign for this account yet. Sign out, then sign in again the same way.")
         XCTAssertEqual(key(.tooMany), "Too many tries. Wait a moment, then try again.")
-        XCTAssertEqual(key(.inviteNeeded), "This account needs an invite code, and this version of DyorHQ can't take one. Nothing was spent.")
+        XCTAssertEqual(key(.inviteNeeded), "This account needs an invite code, and this version of Alliodesk can't take one. Nothing was spent.")
         XCTAssertEqual(key(.generic), "Couldn't finish setting up. Nothing was spent. Try again picks up where it stopped.")
         for issue: Issue in [.offline, .paused, .passkeyMismatch, .notOnDevice, .tooMany, .inviteNeeded, .generic] {
             XCTAssertFalse(isNote(issue), "\(issue) is an error")
@@ -651,21 +651,21 @@ final class StellarOnboardingSetupTests: XCTestCase {
 
     // MARK: - The fee row's wording
 
-    /// The fee row's detail is the owner's approved wording: "DyorHQ pays it." in the row, and in the catalog and the
+    /// The fee row's detail is the owner's approved wording: "Alliodesk pays it." in the row, and in the catalog and the
     /// app's bundle exactly these words in Spanish, French, Korean and Chinese. No allowance wording is left anywhere in
     /// the catalog.
-    func testTheFeeRowSaysDyorHQPaysItInEveryLanguage() throws {
+    func testTheFeeRowSaysAlliodeskPaysItInEveryLanguage() throws {
         let step = try Self.source("DyorHQ/Lite/Onboarding/Steps/StellarSetupStep.swift")
         let row = try Self.slice(step, from: "SetupRow(index: 2,", to: "\n")
         XCTAssertTrue(row.contains("Text(\"Checking the network fee\", tableName: \"StellarOnboarding\""), row)
-        XCTAssertTrue(row.contains("detail: .text(LocalizedStringResource(\"DyorHQ pays it.\", table: \"StellarOnboarding\""), row)
+        XCTAssertTrue(row.contains("detail: .text(LocalizedStringResource(\"Alliodesk pays it.\", table: \"StellarOnboarding\""), row)
         XCTAssertEqual(step.components(separatedBy: "SetupRow(index: 2,").count - 1, 1, "one fee row")
 
-        let approved = ["es": "DyorHQ la paga.", "fr": "DyorHQ les paie.", "ko": "DyorHQ가 부담해요.", "zh-Hans": "由 DyorHQ 支付。"]
+        let approved = ["es": "Alliodesk la paga.", "fr": "Alliodesk les paie.", "ko": "Alliodesk가 부담해요.", "zh-Hans": "由 Alliodesk 支付。"]
         let data = try XCTUnwrap(try Self.source("Internal/Resources/StellarOnboarding.xcstrings").data(using: .utf8))
         let catalog = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: Any])
-        let entry = try XCTUnwrap(strings["DyorHQ pays it."] as? [String: Any], "the key is in the catalog")
+        let entry = try XCTUnwrap(strings["Alliodesk pays it."] as? [String: Any], "the key is in the catalog")
         let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
         XCTAssertEqual(Set(localizations.keys), Set(approved.keys), "English is the key itself; no other language")
         for (language, value) in approved {
@@ -674,7 +674,7 @@ final class StellarOnboardingSetupTests: XCTestCase {
             XCTAssertEqual(unit["state"] as? String, "translated", language)
             let lproj = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), "\(language).lproj in the app")
             let bundle = try XCTUnwrap(Bundle(path: lproj))
-            XCTAssertEqual(bundle.localizedString(forKey: "DyorHQ pays it.", value: "missing", table: "StellarOnboarding"), value,
+            XCTAssertEqual(bundle.localizedString(forKey: "Alliodesk pays it.", value: "missing", table: "StellarOnboarding"), value,
                            "\(language), as the app shows it")
         }
         for key in strings.keys {

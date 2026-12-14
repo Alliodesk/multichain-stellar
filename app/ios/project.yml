@@ -1,5 +1,7 @@
-# XcodeGen spec for the native DyorHQ app. Regenerate the project with `xcodegen generate` from this folder.
-name: DyorHQ
+# XcodeGen spec for the native Alliodesk app (formerly DyorHQ). Regenerate the project with `xcodegen generate` from
+# this folder: it writes Alliodesk.xcodeproj. The sources stay in the DyorHQ folder, and the bundle id stays
+# fun.dyorhq.app.
+name: Alliodesk
 options:
   bundleIdPrefix: fun.dyorhq
   # English is the development language: the source of every string catalog (Localizable, InfoPlist, DyorKit's).
@@ -37,15 +39,15 @@ packages:
   Privy:
     url: https://github.com/privy-io/privy-ios
     from: 2.16.2
-  # DyorHQ on Stellar (docs/DESIGN-stellar-native.md §2.6): the app's Stellar client and its screens' package, next to
-  # this app copy in the multichain-stellar repository (app/ is the app, ios/Packages the Stellar packages).
+  # Alliodesk on Stellar (docs/DESIGN-stellar-native.md §2.6): the app's Stellar client and its screens' package,
+  # next to this app copy in the multichain-stellar repository (app/ is the app, ios/Packages the Stellar packages).
   StellarKit:
     path: ../../ios/Packages/StellarKit
   DyorLite:
     path: ../../ios/Packages/DyorLite
 
 targets:
-  DyorHQ:
+  Alliodesk:
     type: application
     platform: iOS
     sources:
@@ -64,12 +66,12 @@ targets:
     info:
       path: DyorHQ/Info.plist
       properties:
-        CFBundleDisplayName: DyorHQ
-        CFBundleName: DyorHQ
+        CFBundleDisplayName: Alliodesk
+        CFBundleName: Alliodesk
         CFBundleShortVersionString: "1.1"
         # The build number. scripts/testflight.sh archives this one as it is (BUILD=<n> writes another here first), and
         # Xcode Cloud's ci_post_xcodebuild.sh refuses an archive numbered lower than it.
-        CFBundleVersion: "35"
+        CFBundleVersion: "36"
         # Only the languages that ship: a language is added here, and to the catalogs, once its translation is complete
         # (scripts/dev/check-strings.py). The Language screen offers the bundle's languages (AppLanguage.shipped).
         CFBundleLocalizations: [en, es, fr, zh-Hans, ko]
@@ -81,8 +83,8 @@ targets:
         UIRequiresFullScreen: true
         UIUserInterfaceStyle: Automatic
         ITSAppUsesNonExemptEncryption: false
-        NSFaceIDUsageDescription: DyorHQ uses Face ID to unlock your wallet on this device.
-        NSPhotoLibraryUsageDescription: DyorHQ uses your photos to add a token image when you launch a coin.
+        NSFaceIDUsageDescription: Alliodesk uses Face ID to unlock your wallet on this device.
+        NSPhotoLibraryUsageDescription: Alliodesk uses your photos to add a token image when you launch a coin.
         CFBundleURLTypes:
           - CFBundleURLName: fun.dyorhq.app
             CFBundleURLSchemes: [dyorhq]
@@ -127,7 +129,7 @@ targets:
         # The Aurora API key is NOT here: it lives server-side in the aurora-proxy Edge Function (Supabase secret
         # AURORA_API_KEY). The fee recipient is a public NEAR account name.
         AuroraFeeRecipient: "$(AURORA_FEE_RECIPIENT)"
-        # DyorHQ's Stellar service: the local stack in Debug (docs/DEVELOPMENT.md), the project's lite function in
+        # Alliodesk's Stellar service: the local stack in Debug (docs/DEVELOPMENT.md), the project's lite function in
         # Release. A public URL, no key.
         LITE_API_URL: "$(LITE_API_URL)"
         # Mainnet's Lite API (`LiteGate.apiURL(for: .mainnet)`): empty until the mainnet service is deployed. With it
@@ -273,27 +275,27 @@ targets:
         shell: /bin/sh
         script: |
           exec python3 -I "$SRCROOT/scripts/stellar-release-gate.py" plist "$TARGET_BUILD_DIR/$INFOPLIST_PATH"
-    # Share the DyorHQ scheme (archive builds Release) for the Xcode Cloud workflow, as Apple's setup guide asks. XcodeGen
-    # writes no scheme unless asked; locally Xcode auto-creates one, which is why `-scheme DyorHQ` works there. Its Test
-    # action runs the app's hosted tests.
+    # Share the Alliodesk scheme (archive builds Release) for the Xcode Cloud workflow, as Apple's setup guide asks.
+    # XcodeGen writes no scheme unless asked; locally Xcode auto-creates one, which is why `-scheme Alliodesk` works there.
+    # Its Test action runs the app's hosted tests.
     scheme:
-      testTargets: [DyorHQInternalTests]
+      testTargets: [AlliodeskInternalTests]
 
   # The app's Stellar glue, tested inside the app it is part of: one hosted unit-test bundle, compiled with the app's
-  # conditions, run by the DyorHQ scheme's Test action (or injected into the installed app, docs/DEVELOPMENT.md).
-  DyorHQInternalTests:
+  # conditions, run by the Alliodesk scheme's Test action (or injected into the installed app, docs/DEVELOPMENT.md).
+  AlliodeskInternalTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: Internal/Tests
     dependencies:
-      - target: DyorHQ
+      - target: Alliodesk
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fun.dyorhq.app.internal-tests
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/DyorHQ.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DyorHQ"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Alliodesk.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Alliodesk"
         BUNDLE_LOADER: "$(TEST_HOST)"
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) STELLAR_LITE $(DYOR_EXTRA_CONDITIONS)"
         DYOR_EXTRA_CONDITIONS: ""

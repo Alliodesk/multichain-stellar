@@ -14,7 +14,7 @@ The build writes what each source looks up, and in which table, to a .stringsdat
   5. with --enforce, a Lite or Stellar* table holds a key the Lite code doesn't use (listed, without failing,
      otherwise).
 
-From app/ios/, after building DyorHQ.xcodeproj (Debug) into <DerivedData>, with Python's isolated mode:
+From app/ios/, after building Alliodesk.xcodeproj (Debug) into <DerivedData>, with Python's isolated mode:
     python3 -I Internal/check-lite-strings.py --derived <DerivedData>
     python3 -I Internal/check-lite-strings.py --derived <DerivedData> --enforce
     python3 -I Internal/check-lite-strings.py --derived <DerivedData> --base <rev>   # another snapshot of the app
@@ -36,7 +36,7 @@ TABLES = IOS / "Internal" / "Resources"
 DEFAULT_TABLE = "Localizable"
 LITE_TABLE = re.compile(r"Lite|Stellar\w+")
 SOURCE = "en"
-NEVER_TRANSLATED = ["Stellar", "Monad", "DyorHQ", "XLM", "USDC", "EURC", "Soroswap", "Aquarius", "Blend", "Circle CCTP",
+NEVER_TRANSLATED = ["Stellar", "Monad", "Alliodesk", "DyorHQ", "XLM", "USDC", "EURC", "Soroswap", "Aquarius", "Blend", "Circle CCTP",
                     "Freighter", "StellarExpert"]
 
 findings = []
@@ -199,10 +199,10 @@ def used_keys(derived):
     code = lite_code()
     sources = {os.path.realpath(path): path for path in code}
     found = {}
-    patterns = ("Build/Intermediates.noindex/DyorHQ.build/*/DyorHQ.build/Objects-normal/*/*.stringsdata",
+    patterns = ("Build/Intermediates.noindex/Alliodesk.build/*/Alliodesk.build/Objects-normal/*/*.stringsdata",
                 # An archive's (xcodebuild archive, Xcode Cloud): its intermediates sit under ArchiveIntermediates.
-                "Build/Intermediates.noindex/ArchiveIntermediates/DyorHQ/IntermediateBuildFilesPath/DyorHQ.build/*/"
-                "DyorHQ.build/Objects-normal/*/*.stringsdata")
+                "Build/Intermediates.noindex/ArchiveIntermediates/Alliodesk/IntermediateBuildFilesPath/Alliodesk.build/*/"
+                "Alliodesk.build/Objects-normal/*/*.stringsdata")
     for data in (data for pattern in patterns for data in derived.glob(pattern)):
         try:
             extracted = json.loads(data.read_text(encoding="utf-8"))
@@ -226,7 +226,7 @@ def used_keys(derived):
                     if code[source] is None or line in code[source]:
                         used.setdefault(table, {}).setdefault(entry["key"], f"{where}:{line}" if line else str(where))
     if stale:
-        stop(f"no .stringsdata newer than {', '.join(stale)} under {derived}: build DyorHQ.xcodeproj into it "
+        stop(f"no .stringsdata newer than {', '.join(stale)} under {derived}: build Alliodesk.xcodeproj into it "
              "first (Debug)")
     return used
 
@@ -282,7 +282,7 @@ def main():
     except ValueError:
         stop(f"the Localizable.xcstrings at {label} is not a readable String Catalog")
     if not args.derived.is_dir():
-        stop(f"no {args.derived}: build DyorHQ.xcodeproj with -derivedDataPath {args.derived} first")
+        stop(f"no {args.derived}: build Alliodesk.xcodeproj with -derivedDataPath {args.derived} first")
     shipped = shipped_languages()
     used = used_keys(args.derived.resolve())
 

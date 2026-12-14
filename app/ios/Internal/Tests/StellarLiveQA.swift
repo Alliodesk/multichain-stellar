@@ -3,7 +3,7 @@
 // the hosted indexer, so a test coin or Moment made there is shown to everyone. Such a test runs against a local stack
 // started with `local-stack.sh start --deployment testnet-qa` (TEST_RUNNER_LITE_API), from a Debug build that pins
 // testnet-qa (generated with its pins, built with LITE_PINNED=testnet-qa), and is skipped anywhere else.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorLite
 import StellarKit
 import XCTest

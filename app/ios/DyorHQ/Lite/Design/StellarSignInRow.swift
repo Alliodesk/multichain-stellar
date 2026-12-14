@@ -19,7 +19,7 @@ struct StellarSignInRow: View {
 
     var body: some View {
         if watching {
-            Paragraph(LocalizedStringResource("History isn't shown for a watched address.", table: "StellarCommon", comment: "In place of the account's DyorHQ history (Total Volume, portfolio, activity) when the app only watches an address, which never signs in, so there is no button. Watched as in the profile's “Watching this address”"))
+            Paragraph(LocalizedStringResource("History isn't shown for a watched address.", table: "StellarCommon", comment: "In place of the account's Alliodesk history (Total Volume, portfolio, activity) when the app only watches an address, which never signs in, so there is no button. Watched as in the profile's “Watching this address”"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 4)
@@ -39,7 +39,7 @@ struct StellarSignInRow: View {
             } label: {
                 HStack(spacing: 8) {
                     if signingIn { ProgressView().controlSize(.small) }
-                    Text("Sign in with your passkey", tableName: "StellarCommon", comment: "Button: sign in to DyorHQ on Stellar with the account's passkey (one passkey prompt), to see its history")
+                    Text("Sign in with your passkey", tableName: "StellarCommon", comment: "Button: sign in to Alliodesk on Stellar with the account's passkey (one passkey prompt), to see its history")
                 }
             }
             .buttonStyle(.bordered)

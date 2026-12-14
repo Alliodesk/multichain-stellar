@@ -142,7 +142,7 @@ const UPLOAD_REFUSALS: Record<UploadRefusal, string> = {
   open:
     "Uploads you've already started need a few minutes to clear, or their links must expire, before another can start. Try again later.",
   address: "You've uploaded a lot today. Try again tomorrow.",
-  bucket: "DyorHQ's uploads are full for today. Try again tomorrow.",
+  bucket: "Alliodesk's uploads are full for today. Try again tomorrow.",
 };
 
 /** POST /v1/media/upload-url: a one-time URL for one upload to `uploads/<user>/<uuid>.<ext>`, after the type (an image),

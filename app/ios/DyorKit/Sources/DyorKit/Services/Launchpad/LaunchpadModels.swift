@@ -361,7 +361,7 @@ public enum LaunchBlocker: Hashable, Sendable {
     public var message: String {
         switch self {
         case .modulesNotSealed: return L10n.tr("The launchpad's contracts aren't locked yet, so launching stays off for now.")
-        case .modulesChanged: return L10n.tr("The launchpad's contracts aren't the ones this version of DyorHQ was built for, so launching is off. Update the app.")
+        case .modulesChanged: return L10n.tr("The launchpad's contracts aren't the ones this version of Alliodesk was built for, so launching is off. Update the app.")
         case .configDisabled: return L10n.tr("New launches are paused right now.")
         case .notAllowed: return L10n.tr("Launching is limited to approved wallets right now, and this wallet isn't one.")
         }
@@ -1024,7 +1024,7 @@ public enum LaunchpadError: Error, LocalizedError, Equatable {
         case .termsChanged: return L10n.tr("The launch terms changed since this screen loaded, so nothing was sent. Close this screen, refresh the Launchpad and review the new terms.")
         case .launchBlocked(let blocker): return L10n.string(LocalizedStringResource("\(blocker.message) Nothing was sent.", bundle: L10n.kit, comment: "The value is a sentence that says why; this one adds that no transaction was sent."))
         case .retiredLaunchpad: return L10n.string(LocalizedStringResource("\(RetiredLaunchpad.notice) Nothing was sent.", bundle: L10n.kit, comment: "The value is a sentence that says why; this one adds that no transaction was sent."))
-        case .graduateFallbackByKeepers: return L10n.tr("DyorHQ's keepers will finish this graduation: they retry it with the gas it needs and, if Monday Trade still refuses it, move it to a locked Uniswap v4 pool. Nothing was sent.")
+        case .graduateFallbackByKeepers: return L10n.tr("Alliodesk's keepers will finish this graduation: they retry it with the gas it needs and, if Monday Trade still refuses it, move it to a locked Uniswap v4 pool. Nothing was sent.")
         case .unexpectedResponse(let what): return L10n.tr("The launchpad returned something the app could not read (\(what)).")
         }
     }

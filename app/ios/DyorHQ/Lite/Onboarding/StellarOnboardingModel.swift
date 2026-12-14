@@ -13,7 +13,7 @@ import StellarKit
 @MainActor
 protocol StellarSetupDriving: AnyObject {
     var state: LiteSession.State { get }
-    /// The setup as the phone priced it: DyorHQ's to pay, read from the plan's own transactions once built.
+    /// The setup as the phone priced it: Alliodesk's to pay, read from the plan's own transactions once built.
     var setupFee: PlanFees? { get }
     /// The account as the server last read it: nil until read.
     var accountExists: Bool? { get }
@@ -70,7 +70,7 @@ final class StellarOnboardingModel {
         case settingUp
         /// Testnet's first task: claim the test XLM.
         case firstTask
-        /// The account is ready: Enter DyorHQ.
+        /// The account is ready: Enter Alliodesk.
         case ready
     }
 
@@ -86,7 +86,7 @@ final class StellarOnboardingModel {
     /// How the account just signed in, for the "Signed in with …" card when Setting up comes on. A watched address
     /// never signs in.
     private(set) var connected: Session.Method?
-    /// The account the user entered the app with (Enter DyorHQ): its departing screen stays Ready while it fades.
+    /// The account the user entered the app with (Enter Alliodesk): its departing screen stays Ready while it fades.
     private(set) var enteredOwner: Address?
     /// Whether the user has entered the app from Ready.
     var entered: Bool { enteredOwner != nil }
@@ -196,7 +196,7 @@ final class StellarOnboardingModel {
         phase = .ready
     }
 
-    /// Enter DyorHQ: onboarding lets the account go and the app comes on. The step stays Ready, for this account only
+    /// Enter Alliodesk: onboarding lets the account go and the app comes on. The step stays Ready, for this account only
     /// (`screen(for:)`), so the screen fading out doesn't flicker.
     func finish() {
         if let holding { enteredOwner = holding }
@@ -382,7 +382,7 @@ final class StellarOnboardingModel {
 
     /// Runs the account's setup through to the end: the session's own run (its check, its sign-in, its read of the
     /// account), then its setup at once where it waits for one. The tap that signed in was the user's consent to it,
-    /// and it costs them nothing (DyorHQ pays the account, its reserves and the fee). Nothing for a run under way or one
+    /// and it costs them nothing (Alliodesk pays the account, its reserves and the fee). Nothing for a run under way or one
     /// that finished; a failed one is tried again from its failed step.
     static func drive(_ session: StellarSetupDriving) async {
         switch session.state {
@@ -432,7 +432,7 @@ final class StellarOnboardingModel {
         let account: RowState = session.accountExists == true ? .done : failed ? .failed : working ? .running : .pending
         let usdc: RowState = session.usdcEnabled ? .done : failed ? (account == .done ? .failed : .pending)
             : (working ? .running : .pending)
-        // DyorHQ pays the setup when its plan's transactions, as decoded, declare no fee of the user's; an account that
+        // Alliodesk pays the setup when its plan's transactions, as decoded, declare no fee of the user's; an account that
         // was set up already needed no setup, so nothing of it was the user's to pay either.
         let decoded = session.setupFee.map { $0.steps.contains(where: \.built) && $0.paidByDyorHQ } ?? false
         let fees: RowState = decoded || (ready && account == .done && usdc == .done) ? .done
@@ -447,7 +447,7 @@ final class StellarOnboardingModel {
         /// A passkey account closed the signature sheet: a note, and Continue setup asks again.
         case signatureCancelled
         case offline
-        /// DyorHQ on Stellar is paused for maintenance.
+        /// Alliodesk on Stellar is paused for maintenance.
         case paused
         /// The passkey used belongs to another account.
         case passkeyMismatch
@@ -502,7 +502,7 @@ final class StellarOnboardingModel {
         case .cancelled:
             // A passkey account's run also ends when the app leaves, even while the setup is being sent: the note says
             // nothing was sent, so it shows only when nothing could have been, at the sign-in or before a setup step
-            // was built. Otherwise the generic error, which says nothing of what was sent and stays true: DyorHQ pays
+            // was built. Otherwise the generic error, which says nothing of what was sent and stays true: Alliodesk pays
             // a sponsored step, and a step of the user's is refused before signing.
             guard method == .meraPasskey else { return .generic }
             let built = session.setupFee?.steps.contains(where: \.built) ?? false
@@ -522,7 +522,7 @@ final class StellarOnboardingModel {
             // it, so they are shown. Any other words there, such as the server's, which are in English only, give way to
             // the generic error, which is in the user's language.
             if step == .signIn { return signInRefusals(method: method).contains(message) ? .serverText(message) : .generic }
-            // At the setup step something may have been sent, unless the plan shown was DyorHQ's to pay (a user-paid
+            // At the setup step something may have been sent, unless the plan shown was Alliodesk's to pay (a user-paid
             // step is refused before signing): only then is the generic "nothing was spent" true.
             return step == .setUp && session.setupFee?.paidByDyorHQ != true ? .serverText(message) : .generic
         }

@@ -150,10 +150,10 @@ public enum SwapError: Error, LocalizedError, Equatable {
         case .amountTooLarge: return L10n.tr("The amount is too large for this venue.")
         case .tradingClosed(let address):
             return MomentsAddresses.isRetiredCoin(address)
-                ? L10n.tr("Past cohort · trading closed. \(address.short) is a retired Moment coin, so DyorHQ never trades it.")
-                : L10n.tr("Past cohort · trading closed. \(address.short) is a retired Moment pool, so DyorHQ never trades it.")
+                ? L10n.tr("Past cohort · trading closed. \(address.short) is a retired Moment coin, so Alliodesk never trades it.")
+                : L10n.tr("Past cohort · trading closed. \(address.short) is a retired Moment pool, so Alliodesk never trades it.")
         case .retiredLaunchpad: return RetiredLaunchpad.notice
-        case .launchpadUnchecked: return L10n.tr("DyorHQ couldn't check this coin's launchpad just now, so buying it isn't offered. Try again in a moment.")
+        case .launchpadUnchecked: return L10n.tr("Alliodesk couldn't check this coin's launchpad just now, so buying it isn't offered. Try again in a moment.")
         case .venue(let message): return message
         }
     }

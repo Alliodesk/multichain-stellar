@@ -1,4 +1,4 @@
-// Continue with email: Landing's email door. The person types an email, DyorHQ asks Privy to email a 6-digit code, and
+// Continue with email: Landing's email door. The person types an email, Alliodesk asks Privy to email a 6-digit code, and
 // the code signs up or signs in through the same Privy path Apple and Google take (`Session.signIn(email:code:)`: the
 // session adopts the account's embedded wallet, then the steps run the wallet check and the setup). There is no
 // password. An account made with an email and a password in an earlier version keeps its own screen (More options,
@@ -545,11 +545,11 @@ struct StellarEmailCodeView: View {
     private static let countdownStep: Duration = .seconds(1)
 
     private static var subtitle: LocalizedStringResource {
-        LocalizedStringResource("A 6-digit code goes to your email. No password.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: under the title. The address typed gets a 6-digit code (from DyorHQ's sign-in service) that signs up or signs in; there is no password to make or remember")
+        LocalizedStringResource("A 6-digit code goes to your email. No password.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: under the title. The address typed gets a 6-digit code (from Alliodesk's sign-in service) that signs up or signs in; there is no password to make or remember")
     }
 
     static var olderAccountFound: LocalizedStringResource {
-        LocalizedStringResource("This email has an account with a password.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: shown under the email field instead of sending a code, when the address belongs to an account made with an email and a password in an earlier version of DyorHQ. The button under it opens that sign-in. DyorHQ is never translated")
+        LocalizedStringResource("This email has an account with a password.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: shown under the email field instead of sending a code, when the address belongs to an account made with an email and a password in an earlier version of Alliodesk. The button under it opens that sign-in. Alliodesk is never translated")
     }
 
     static var useEmailAndPassword: LocalizedStringResource {
@@ -557,7 +557,7 @@ struct StellarEmailCodeView: View {
     }
 
     private static var olderAccountNote: LocalizedStringResource {
-        LocalizedStringResource("Made an account with an email and a password before? It won't open here: use Email and password in More options.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: under the email field, for someone whose account was made with an email and a password in an earlier version: that account opens from the first screen's More options, row Email and password (its title as that row shows it). That account doesn't open on this screen; going on here makes a different account. Quote the screen names as the language quotes interface names")
+        LocalizedStringResource("For an email-and-password account, use Email and password in More options.", table: "StellarOnboarding", comment: "Onboarding, Continue with email: under the email field, for someone whose account was made with an email and a password in an earlier version: that account opens from the first screen's More options, row Email and password (its title as that row shows it), not on this screen. Quote the screen names as the language quotes interface names")
     }
 
     private static var disabledHint: Text {

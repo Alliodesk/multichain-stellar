@@ -42,7 +42,7 @@ final class DyorCoinBadgeTests: XCTestCase {
             check(token(symbol), coin(symbol, logo: art), major, symbol)
             XCTAssertEqual(TokenBadge.imitates(major).title, "Not the real \(symbol)")
         }
-        XCTAssertEqual(TokenBadge.imitates(.usdc).title, "Not the USDC DyorHQ lists")
+        XCTAssertEqual(TokenBadge.imitates(.usdc).title, "Not the USDC Alliodesk lists")
     }
 
     /// The words that aren't imitations keep their DyorHQ label; the curated tokens have none.
@@ -75,7 +75,7 @@ final class DyorCoinBadgeTests: XCTestCase {
     // MARK: The badge reads the name (F7)
 
     /// A DyorHQ coin whose name has a direction override — "USDC COIN" drawn from "NIOC CDSU" — a hidden character, a
-    /// word mixing look-alike alphabets, or text that couldn't be read is Unverified, never "DyorHQ Launch"; so is one
+    /// word mixing look-alike alphabets, or text that couldn't be read is Unverified, never "Alliodesk Launch"; so is one
     /// whose symbol couldn't be read. The create forms refuse each of those names.
     func testTheBadgeChecksTheCoinsName() {
         for name in ["\u{202E}NIOC CDSU", "P\u{0430}ypal", "Doge\u{200B}", "\u{FFFD}", "Coin\u{2800}"] + LookAlikeRuleTests.hiddenNames {

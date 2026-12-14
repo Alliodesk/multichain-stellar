@@ -730,19 +730,19 @@ final class LiteHelpersTests: XCTestCase {
         }
         XCTAssertEqual(copy("not_enough_xlm_for_fee"), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         // The starter swap's own refusals: trying again is the user's own swap.
-        XCTAssertEqual(copy("starter_used"), "DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
-        XCTAssertEqual(copy("starter_unavailable"), "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("starter_used"), "Alliodesk already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("starter_unavailable"), "Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
         // Worded for their case: a swap short of XLM for its own fee isn't sent to a swap, and an account that can't pay
         // the starter's fee itself is told to add XLM.
         XCTAssertEqual(copy("not_enough_xlm_for_fee", ["action": "swap", "need": "100", "spendable": "0"]),
                        "Not enough XLM for this swap's network fee. Add XLM to your account first.")
         XCTAssertEqual(copy("starter_used", ["canPay": "false"], status: 409),
-                       "DyorHQ already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.")
+                       "Alliodesk already paid for your first swap into XLM. Nothing was sent. Add XLM to your account to swap.")
         XCTAssertEqual(copy("starter_unavailable", ["canPay": "false"], status: 429),
-                       "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.")
+                       "Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Add XLM to your account to swap.")
         XCTAssertEqual(copy("starter_unavailable", ["canPay": "true"], status: 429),
-                       "DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
-        XCTAssertEqual(copy("sponsor_limit"), "DyorHQ's free setup is busy today. Try again tomorrow.", "a setup's limit stays its own")
+                       "Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself.")
+        XCTAssertEqual(copy("sponsor_limit"), "Alliodesk's free setup is busy today. Try again tomorrow.", "a setup's limit stays its own")
         XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_fee"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(copy("tx_rejected", ["code": "tx_insufficient_balance"]), "Not enough XLM for the network fee. Swap some of what you hold for XLM first.")
         XCTAssertEqual(copy("not_enough_xlm_for_reserve"), "Not enough XLM for Stellar's minimum balance.")
@@ -764,9 +764,9 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("fee_above_advertised", ["fee": "60000", "max": "50000"], status: 422),
                        "Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly.",
                        "above the ceiling its plan showed, within its kind's: it can pass later")
-        XCTAssertEqual(copy("sponsor_limit", status: 429), "DyorHQ's free setup is busy today. Try again tomorrow.")
+        XCTAssertEqual(copy("sponsor_limit", status: 429), "Alliodesk's free setup is busy today. Try again tomorrow.")
         XCTAssertEqual(copy("already_set_up"), "Your account is already set up.")
-        XCTAssertEqual(copy("unsupported_asset", status: 400), "DyorHQ doesn't support that token on Stellar.")
+        XCTAssertEqual(copy("unsupported_asset", status: 400), "Alliodesk doesn't support that token on Stellar.")
         XCTAssertEqual(copy("look_alike_symbol", status: 400), "That ticker looks like another token's. Choose another.")
         XCTAssertEqual(copy("muxed_unsupported", status: 400), "Muxed (M…) addresses aren't supported. Use the G… address and the memo you were given.")
         XCTAssertEqual(copy("recipient_missing", ["assetCode": "USDC"]), "This account doesn't exist yet, so it can't receive USDC.")
@@ -790,7 +790,7 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(copy("upload_budget", ["reason": "address"], status: 429), daily, "the account's own daily budget")
         XCTAssertEqual(copy("upload_budget", ["reason": "open"], status: 429), "Your earlier uploads haven't finished yet. Try again later.",
                        "uploads not settled yet: never tomorrow, and never minutes (a link never used frees its place about 2 hours on)")
-        XCTAssertEqual(copy("upload_budget", ["reason": "bucket"], status: 429), "DyorHQ's uploads are full for everyone today. Try again later or tomorrow.",
+        XCTAssertEqual(copy("upload_budget", ["reason": "bucket"], status: 429), "Alliodesk's uploads are full for everyone today. Try again later or tomorrow.",
                        "every user's uploads are full: never the user's doing")
         XCTAssertEqual(copy("upload_budget", status: 429), daily, "no reason: an older server")
         XCTAssertEqual(copy("upload_budget", ["reason": "something_new"], status: 429), daily, "a reason this build doesn't know")
@@ -894,7 +894,7 @@ final class LiteHelpersTests: XCTestCase {
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 429, code: "upload_budget", message: "x", detail: ["reason": "open"])),
                        "Vos téléversements précédents ne sont pas encore terminés. Réessayez plus tard.")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 429, code: "upload_budget", message: "x", detail: ["reason": "bucket"])),
-                       "La limite de téléversements de DyorHQ est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain.")
+                       "La limite de téléversements d'Alliodesk est atteinte pour tout le monde aujourd'hui. Réessayez plus tard ou demain.")
         LiteL10n.locale = Locale(identifier: "es_ES")
         XCTAssertEqual(LiteErrorText.describe(LiteAPIError.server(status: 409, code: "not_enough_xlm", message: "x", detail: ["minBalance": "15000000"])),
                        "No hay suficiente XLM. 1,5 XLM se quedan en tu cuenta.")

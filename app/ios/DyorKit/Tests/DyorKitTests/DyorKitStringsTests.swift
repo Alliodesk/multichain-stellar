@@ -57,7 +57,7 @@ final class DyorKitStringsTests: XCTestCase {
     }
 
     /// Names that are never translated, which the code returns as they are: venues, price sources, the app's own name.
-    private static let names: Set<String> = ["Kuru Flow", "Uniswap", "Monday Trade", "Uniswap v4", "Uniswap v3", "Nad.fun", "DyorHQ",
+    private static let names: Set<String> = ["Kuru Flow", "Uniswap", "Monday Trade", "Uniswap v4", "Uniswap v3", "Nad.fun", "Alliodesk", "DyorHQ",
                                              "DyorHQ curve", "DyorHQ Moment pool"]
 
     // MARK: Written text goes through DyorKit's catalog
@@ -368,12 +368,12 @@ final class DyorKitStringsTests: XCTestCase {
             .contains(#"public static let statement = "I authorize the creation of Perpl API key with the specified scope and parameters""#))
         let venue = try Self.source("Services/Prices/DyorVenue.swift")
         XCTAssertTrue(venue.contains(#"static let curveLabel = "DyorHQ curve""#))
-        XCTAssertEqual(PriceInfo(usd: 1, change24h: nil, source: DyorListing.curveLabel, pairSymbol: "MON").sourceLine, "Priced from its DyorHQ curve")
+        XCTAssertEqual(PriceInfo(usd: 1, change24h: nil, source: DyorListing.curveLabel, pairSymbol: "MON").sourceLine, "Priced from its Alliodesk curve")
         XCTAssertEqual(PriceInfo(usd: 1, change24h: nil, source: DyorListing.momentLabel, pairSymbol: "USDC").sourceLine, "Priced from its Moment pool")
         XCTAssertEqual(Venue.kuru.displayName, "Kuru Flow")
         XCTAssertEqual(Venue.wrap.displayName, "Wrap")
         XCTAssertEqual(AppLanguage.en.endonym, "English")
-        XCTAssertEqual(DocsLinks.home.topic, "DyorHQ")
+        XCTAssertEqual(DocsLinks.home.topic, "Alliodesk")
         XCTAssertEqual(DocsLinks.quickstart.topic, "getting started")
         // A name or symbol that couldn't be read stands as U+FFFD, a symbol, not a word.
         XCTAssertEqual(ChainText.unreadable, "\u{FFFD}")
@@ -389,7 +389,7 @@ final class DyorKitStringsTests: XCTestCase {
 
         XCTAssertEqual(ChainListUnread(.launch).errorDescription, "A launch couldn't be read from the chain just now. Try again.")
         XCTAssertEqual(ChainListUnread(.momentName).errorDescription, "A Moment's name couldn't be read from the chain just now. Try again.")
-        XCTAssertEqual(ChainListUnread(.dyorCoin).errorDescription, "A DyorHQ coin couldn't be read from the chain just now. Try again.")
+        XCTAssertEqual(ChainListUnread(.dyorCoin).errorDescription, "An Alliodesk coin couldn't be read from the chain just now. Try again.")
         XCTAssertEqual(Address.inputProblem("0x12g4"), "“g” can't be part of an address: it uses only 0–9 and a–f.")
         XCTAssertEqual(SwapError.timedOut(.kuru, seconds: 8).errorDescription, "Kuru Flow did not answer within 8s.")
         XCTAssertEqual(TokenBadge.unverified.title, "Unverified")
@@ -401,9 +401,9 @@ final class DyorKitStringsTests: XCTestCase {
         XCTAssertEqual(Mera.SigningPolicy.Reason.overSessionCap.summary, "over this session’s $250 limit")
         XCTAssertEqual(Mera.AlwaysAsk.send.summary, "sending to another address")
         XCTAssertEqual(PerplEnrollmentError.wrongChain.errorDescription,
-                       "DyorHQ refused to sign Perpl's trading-key request because it is for a different network. Nothing was signed. Try again later.")
+                       "Alliodesk refused to sign Perpl's trading-key request because it is for a different network. Nothing was signed. Try again later.")
         XCTAssertEqual(PerplEnrollmentError.wrongDomain("salt").errorDescription,
-                       "DyorHQ refused to sign Perpl's trading-key request because its signing domain is not Perpl's (salt). Nothing was signed. Try again later.")
+                       "Alliodesk refused to sign Perpl's trading-key request because its signing domain is not Perpl's (salt). Nothing was signed. Try again later.")
 
         // A revert's custom error keeps its selector and, when the payload has words, says them.
         XCTAssertEqual(RevertReason.describe(RPCError(code: 3, message: "execution reverted: custom error 0xdeadbeef", data: "0xdeadbeef")),
@@ -415,7 +415,7 @@ final class DyorKitStringsTests: XCTestCase {
         // A retired Moment's coin and its pool are each a sentence of their own.
         let pool = Address(literal: "0x000000000000000000000000000000000000dEaD")
         XCTAssertEqual(SwapError.tradingClosed(pool).errorDescription,
-                       "Past cohort · trading closed. \(pool.short) is a retired Moment pool, so DyorHQ never trades it.")
+                       "Past cohort · trading closed. \(pool.short) is a retired Moment pool, so Alliodesk never trades it.")
 
         // Perps orders: the verb for each side and for a close.
         let service = PerplService(rpc: RPCClient(url: URL(string: "http://127.0.0.1:1")!))
@@ -445,7 +445,7 @@ final class DyorKitStringsTests: XCTestCase {
                            "An address has 40 characters after 0x; this one has 1234.", locale)
             XCTAssertEqual(NetworkError.badStatus(503).errorDescription, "The server answered with status 503.", locale)
             XCTAssertEqual(PerplError.contextUnavailable(status: 502).errorDescription, "Perpl market data is unavailable (status 502).", locale)
-            XCTAssertEqual(SupabaseError.http(503, "").errorDescription, "DyorHQ's server isn't answering right now (503). Try again in a minute.", locale)
+            XCTAssertEqual(SupabaseError.http(503, "").errorDescription, "Alliodesk's server isn't answering right now (503). Try again in a minute.", locale)
             XCTAssertEqual(Mera.SigningPolicy.Reason.overActionCap.summary, "over the $100 limit per action", locale)
         }
         // At the call sites: each such number is converted to its digits before it goes into the key.

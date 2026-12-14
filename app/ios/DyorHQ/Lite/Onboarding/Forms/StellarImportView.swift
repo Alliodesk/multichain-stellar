@@ -109,7 +109,7 @@ struct StellarImportView: View {
                 .transition(.onboardingRise(StellarFormLayout.cardRise, reduceMotion: reduceMotion))
         }
         Label {
-            Paragraph(LocalizedStringResource("Your key stays on this iPhone, in the Keychain. DyorHQ never sees it.", table: "StellarOnboarding", comment: "Import a wallet: under the field, where the key is kept. Keychain is Apple's name for the iPhone's secure storage: use Apple's own word for it in your language. DyorHQ is never translated"))
+            Paragraph(LocalizedStringResource("Your key stays on this iPhone, in the Keychain. Alliodesk never sees it.", table: "StellarOnboarding", comment: "Import a wallet: under the field, where the key is kept. Keychain is Apple's name for the iPhone's secure storage: use Apple's own word for it in your language. Alliodesk is never translated"))
         } icon: {
             Image(systemName: "lock.fill")
         }
@@ -256,7 +256,7 @@ struct StellarImportView: View {
             if let message = Self.message(for: shownCheck) {
                 StellarFieldError(message)
             } else if model.importCleared {
-                Paragraph(LocalizedStringResource("The field was cleared when DyorHQ went to the background.", table: "StellarOnboarding", comment: "Import a wallet: under the field when the user comes back to the app. What was typed (a recovery phrase or a secret key) was erased while the app was in the background. DyorHQ is never translated"))
+                Paragraph(LocalizedStringResource("The field was cleared when Alliodesk went to the background.", table: "StellarOnboarding", comment: "Import a wallet: under the field when the user comes back to the app. What was typed (a recovery phrase or a secret key) was erased while the app was in the background. Alliodesk is never translated"))
                     .font(.footnote)
                     .foregroundStyle(OnboardingColor.textSecondary)
             } else if case .counting(let count) = shownCheck {
@@ -538,7 +538,7 @@ struct StellarImportView: View {
     }
 
     private static var next: LocalizedStringResource {
-        LocalizedStringResource("Next: DyorHQ gets this account ready.", table: "StellarOnboarding", comment: "Import a wallet: the line above the Import button saying what comes after it (setting the account up), and at the largest text sizes the button's VoiceOver hint. DyorHQ is never translated")
+        LocalizedStringResource("Next: Alliodesk gets this account ready.", table: "StellarOnboarding", comment: "Import a wallet: the line above the Import button saying what comes after it (setting the account up), and at the largest text sizes the button's VoiceOver hint. Alliodesk is never translated")
     }
 
     private static var importTitle: Text {

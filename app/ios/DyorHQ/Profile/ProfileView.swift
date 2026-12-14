@@ -30,6 +30,11 @@ struct ProfileView: View {
     @Environment(\.stellarSession) private var stellarSession
     #endif
 
+    /// The app's version, for Profile's last line.
+    private static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    /// The brand line without its closing period, as Profile's last line runs on after it ("… · Self-custodial.").
+    private static var tagline: String { SupportLinks.tagline.trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
+
     /// Sign-out removes the signing key from this device, so say what that means for each kind of wallet: an imported
     /// key exists nowhere else unless the user saved it, so it must never read as "your wallet stays with your account".
     private var signOutMessage: String {
@@ -142,7 +147,7 @@ struct ProfileView: View {
                         }
                         .disabled(signingOut)
                     } footer: {
-                        Paragraph("Removes this account from this iPhone. Your passkey keeps it — sign in again anytime.")
+                        Paragraph("Your passkey keeps this account. Sign in again anytime.")
                     }
                 }
 
@@ -158,7 +163,7 @@ struct ProfileView: View {
                     }
                     .disabled(signingOut)
                 } footer: {
-                    Paragraph("DyorHQ \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · \(SupportLinks.tagline) · Self-custodial.")
+                    Paragraph("Alliodesk \(Self.version) · \(Self.tagline) · Self-custodial.")
                 }
             }
             .listStyle(.insetGrouped)
@@ -187,14 +192,14 @@ struct ProfileView: View {
             #if STELLAR_LITE
             .stellarWalletSheet($stellarWalletSheet)
             #endif
-            .confirmationDialog(session.canSign ? "Sign out of DyorHQ?" : "Stop watching this address?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+            .confirmationDialog(session.canSign ? "Sign out of Alliodesk?" : "Stop watching this address?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button(session.canSign ? "Sign Out" : "Stop Watching", role: .destructive) {
                     let address = session.address
                     Task { @MainActor in
                         // Signing out can delete the only copy of an imported key, so with App Lock on it asks for the
                         // device owner first, like key export (audit F5).
                         if session.canSign, settings.appLockApplies(to: session.account),
-                           !(await BiometricGate.authenticate(reason: "Sign out of DyorHQ")) { return }
+                           !(await BiometricGate.authenticate(reason: "Sign out of Alliodesk")) { return }
                         signingOut = true
                         // The Perpl trading key on this device is a delegate for this wallet: it goes with the session.
                         if let address { perplTrading.forget(address: address) }
@@ -297,9 +302,9 @@ extension ProfileView {
     static func stellarSignOutMessage(_ method: Session.Method?, stellarOnly: Bool = false) -> String? {
         guard method == .imported else { return nil }
         if stellarOnly {
-            return liteTr(LocalizedStringResource("This removes the key from this iPhone. Only the recovery phrase or secret key you imported brings this wallet back in DyorHQ. If you haven't saved it, export it first (Manage Wallets → Export Wallet).", table: "StellarProfile", comment: "Profile › Sign Out's confirmation for a Stellar wallet imported from its recovery phrase or secret key: signing out erases the key from this iPhone; only what the user imported restores the wallet, so back it up first from Manage Wallets › Export Wallet. DyorHQ is never translated"))
+            return liteTr(LocalizedStringResource("This removes the key from this iPhone. Only the recovery phrase or secret key you imported brings this wallet back. If you haven't saved it, export it first (Manage Wallets → Export Wallet).", table: "StellarProfile", comment: "Profile › Sign Out's confirmation for a Stellar wallet imported from its recovery phrase or secret key: signing out erases the key from this iPhone; only what the user imported restores the wallet, so back it up first from Manage Wallets › Export Wallet"))
         }
-        return liteTr(LocalizedStringResource("This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet.", table: "StellarProfile", comment: "Profile › Sign Out's confirmation for an account imported from a recovery phrase or private key: signing out erases the imported key and the Stellar wallet derived from it; only the phrase or key the user imported restores both in DyorHQ, so without it, back up each wallet's own key: the Stellar one from Manage Wallets › Export Wallet, the Monad one from Profile's Monad wallet row (translated as that row is). Stellar, Monad and DyorHQ are never translated"))
+        return liteTr(LocalizedStringResource("This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet.", table: "StellarProfile", comment: "Profile › Sign Out's confirmation for an account imported from a recovery phrase or private key: signing out erases the imported key and the Stellar wallet derived from it; only the phrase or key the user imported restores both, so without it, back up each wallet's own key: the Stellar one from Manage Wallets › Export Wallet, the Monad one from Profile's Monad wallet row (translated as that row is). Stellar and Monad are never translated"))
     }
 
     /// Profile's header name: the account's public @handle, else its short Stellar address, as the side menu, Home's
@@ -395,7 +400,7 @@ extension ProfileView {
             Text("Network")
         } footer: {
             if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Testnet balances have no value. Network fees come out of your test XLM; DyorHQ pays only your account's setup.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: test balances are worth nothing; the user pays each transaction's network fee from their test XLM, and DyorHQ pays only the account's setup. DyorHQ and XLM are never translated"))
+                Paragraph(LocalizedStringResource("Alliodesk pays only your account setup; network fees come from your test XLM.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: Alliodesk pays only the account's setup, and the user pays each transaction's network fee from their test XLM. Alliodesk and XLM are never translated"))
             }
         }
     }
@@ -411,7 +416,7 @@ extension ProfileView {
                                 symbol: "archivebox", tint: .secondary)
                 }
             } footer: {
-                Paragraph(LocalizedStringResource("DyorHQ is on Stellar now. Your wallet on Monad is still yours: export its key to use it in another wallet app.", table: "StellarProfile", comment: "Profile, under the Monad wallet row: the app moved to the Stellar network; the wallet the account had on Monad still belongs to the user, who can export its key into another wallet app. DyorHQ, Stellar and Monad are never translated"))
+                Paragraph(LocalizedStringResource("Your Monad wallet from Alliodesk, formerly DyorHQ, is still yours: export its key to use it in another wallet app.", table: "StellarProfile", comment: "Profile, under the Monad wallet row: the wallet the account had on the Monad network in the app's earlier version, when the app was called DyorHQ, still belongs to the user, who can export its key into another wallet app. Alliodesk, DyorHQ and Monad are never translated"))
             }
         }
     }
@@ -433,7 +438,7 @@ struct MonadWalletView: View {
             Section {
                 AddressRow(title: "Address", address: address)
             } footer: {
-                Paragraph(LocalizedStringResource("This wallet is on the Monad network. DyorHQ no longer shows its balances or signs for it.", table: "StellarProfile", comment: "The Monad wallet screen, under its address: the wallet is on the Monad network, whose balances the app no longer shows and for which it no longer signs. DyorHQ and Monad are never translated"))
+                Paragraph(LocalizedStringResource("Alliodesk no longer shows this Monad wallet's balances or signs for it.", table: "StellarProfile", comment: "The Monad wallet screen, under its address: the app no longer shows this Monad wallet's balances and no longer signs for it. Alliodesk and Monad are never translated"))
             }
             Section {
                 NavigationLink { WalletExportView() } label: {

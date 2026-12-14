@@ -27,7 +27,7 @@ public struct ChainListUnread: Error, LocalizedError, Equatable, Sendable {
         case .moment: return L10n.tr("A Moment couldn't be read from the chain just now. Try again.")
         case .thisMoment: return L10n.tr("This Moment couldn't be read from the chain just now. Try again.")
         case .momentName: return L10n.tr("A Moment's name couldn't be read from the chain just now. Try again.")
-        case .dyorCoin: return L10n.tr("A DyorHQ coin couldn't be read from the chain just now. Try again.")
+        case .dyorCoin: return L10n.tr("An Alliodesk coin couldn't be read from the chain just now. Try again.")
         }
     }
 }

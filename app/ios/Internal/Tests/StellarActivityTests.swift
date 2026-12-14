@@ -5,7 +5,7 @@
 // lands nor holds up the next page of the one shown; a page that failed keeps the rows and says so; a
 // deposit from another wallet reads as Monad's "Received" and links its transaction on StellarExpert (testnet); each
 // action the app settles posts its notification once; and the screen keeps Monad's look, never the words Lite or Pro.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

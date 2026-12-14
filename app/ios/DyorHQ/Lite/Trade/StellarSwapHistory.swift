@@ -86,4 +86,59 @@ struct StellarSwapHistoryRow: View {
         .contentShape(Rectangle())
     }
 }
+
+/// Swap History, in a sheet from Swap's clock: all the account's swaps over the selected range, Alliodesk's activity, each
+/// with what it really brought, newest first. A passkey account whose session ended signs in for it only when it taps to
+/// (decision 6).
+struct StellarSwapHistorySheet: View {
+    @Environment(\.stellarSession) private var session
+    @Environment(\.dismiss) private var dismiss
+    let model: StellarSwapModel
+    @Binding var window: SwapHistoryService.Window
+    /// Counts the swaps settled on Swap: the history reads again after each.
+    let settledSwaps: Int
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Picker("Range", selection: $window) {
+                        ForEach(SwapHistoryService.Window.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+                Section {
+                    if model.historyStatus == .needsSignIn {
+                        StellarSignInRow()
+                    } else if model.historyStatus == .failed, model.history.isEmpty {
+                        InlineError(message: session?.store?.lastError ?? tr("No connection. Check your network and try again."))
+                    } else if model.history.isEmpty, model.loadingHistory || model.historyStatus == .unread {
+                        HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Loading swaps…").font(.subheadline).foregroundStyle(.secondary) }
+                    } else if model.history.isEmpty {
+                        Text("No swaps in this range yet.").font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.history) { StellarSwapHistoryRow(item: $0) }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle(tr("Swap History"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            // Again after each swap settles, and once a passkey account's sign-in brings its session back.
+            .task(id: "\(window.rawValue)-\(model.account ?? "")-\(settledSwaps)-\(session?.access == .session)") {
+                await model.loadHistory(window)
+            }
+        }
+        .presentationDetents([.medium, .large])
+        // Opaque grouped, as DyorHQ's form sheets (iOS 26 sheets are otherwise translucent).
+        .presentationBackground(Color(.systemGroupedBackground))
+    }
+}
 #endif

@@ -18,6 +18,15 @@ import SwiftUI
 /// The figures are DyorHQ's history (`/v1/portfolio`): a passkey account whose session is gone sees them unread, with
 /// "Sign in with your passkey" under the hero, and nothing prompts until it is tapped; the holdings fill in either way.
 struct StellarPortfolioView: View {
+    /// The server's coverage note (`coverage.note`) in the app's own words when it is the one the API sends (under
+    /// either name the app has had), so it is translated and names Alliodesk; any other note as the server wrote it.
+    static func coverageNote(_ note: String) -> Paragraph {
+        let known = ["Swaps made outside Alliodesk between non-launch assets aren't counted.",
+                     "Swaps made outside DyorHQ between non-launch assets aren't counted."]
+        guard known.contains(note) else { return Paragraph(verbatim: note) }
+        return Paragraph(LocalizedStringResource("Swaps made outside Alliodesk between non-launch assets aren't counted.", table: "StellarPortfolio", comment: "Stellar Portfolio, under the activity card: swaps between two non-launch assets made in another app aren't in these figures. Alliodesk is never translated"))
+    }
+
     @Environment(\.stellarSession) private var session
     @Environment(Session.self) private var account
     @Environment(Router.self) private var router
@@ -52,7 +61,7 @@ struct StellarPortfolioView: View {
                     if status != .needsSignIn {
                         activityCard
                         if let note = live?.coverage.note {
-                            Paragraph(verbatim: note).font(.footnote).foregroundStyle(.secondary)
+                            Self.coverageNote(note).font(.footnote).foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 4)
                         }
@@ -165,15 +174,10 @@ struct StellarPortfolioView: View {
                 metric("Trades", "\(totals.trades)", tint: .primary)
             }
             // The network's fees, paid in XLM as MON is on Monad: never part of Fees paid.
-            Text("Network fees paid: \(StellarFormat.units(totals.networkFeesStroops)) XLM", tableName: "StellarPortfolio", comment: "Stellar Portfolio, under the figures: the Stellar network fees the account paid in the period, apart from DyorHQ's fees. %@ is an amount (0.0154); XLM is never translated")
+            Text("Network fees paid: \(StellarFormat.units(totals.networkFeesStroops)) XLM", tableName: "StellarPortfolio", comment: "Stellar Portfolio, under the figures: the Stellar network fees the account paid in the period, apart from Alliodesk's fees. %@ is an amount (0.0154); XLM is never translated")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .unreadFigure(unread)
             statusLine
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarPortfolio", comment: "Stellar Portfolio, in the hero card on Stellar's test network: the dollar figures value test XLM and USDC at the real (mainnet) market's prices, though test assets are worth nothing"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
         }
         .padding(16)
         .cardBackground()
@@ -548,7 +552,7 @@ private struct StellarAssetsCard: View {
     }
 
     private var retiredText: Text {
-        Text("Retired", tableName: "StellarPortfolio", comment: "[tight] Stellar Portfolio, My Holdings: a coin of DyorHQ's first (v1) Stellar launchpad, which is retired: it can be viewed and sold or claimed, never bought")
+        Text("Retired", tableName: "StellarPortfolio", comment: "[tight] Stellar Portfolio, My Holdings: a coin of Alliodesk's first (v1) Stellar launchpad, which is retired: it can be viewed and sold or claimed, never bought")
     }
 
     /// A token's row.

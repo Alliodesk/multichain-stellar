@@ -2,7 +2,7 @@
 // §8.7; docs/DESIGN-stellar-native.md §2.4): never to sign the sign-in, once per confirmed action whatever App Lock says
 // (nothing on a phone with no passcode, whose actions sign on their Confirm), always to show the secret key, and a
 // passkey account its passkey instead.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

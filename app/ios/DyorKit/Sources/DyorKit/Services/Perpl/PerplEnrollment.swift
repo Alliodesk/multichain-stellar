@@ -25,23 +25,23 @@ public enum PerplEnrollmentError: Error, LocalizedError, Equatable {
     case digestMismatch
 
     public var errorDescription: String? {
-        L10n.tr("DyorHQ refused to sign Perpl's trading-key request because \(reason). Nothing was signed. Try again later.")
+        L10n.tr("Alliodesk refused to sign Perpl's trading-key request because \(reason). Nothing was signed. Try again later.")
     }
 
     private var reason: String {
         switch self {
-        case .wrongChain: return L10n.string(LocalizedStringResource("it is for a different network", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .wrongDomain(let field): return L10n.string(LocalizedStringResource("its signing domain is not Perpl's (\(field))", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.” The value is a field of the request, in English."))
-        case .disallowedType: return L10n.string(LocalizedStringResource("it is not an API-key registration", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .wrongTypes: return L10n.string(LocalizedStringResource("its fields are not an API-key registration's", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .foreignSigner: return L10n.string(LocalizedStringResource("it names a different wallet", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .foreignKey: return L10n.string(LocalizedStringResource("it registers a key this device did not create", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .wrongScope: return L10n.string(LocalizedStringResource("it asks for permissions the app did not request", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .builderFee: return L10n.string(LocalizedStringResource("it adds a builder fee you never agreed to", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .unexpectedTerms(let field): return L10n.string(LocalizedStringResource("it changes the key's terms (\(field))", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.” The value is a term of the request, in English."))
-        case .stale: return L10n.string(LocalizedStringResource("it is expired or this device's clock is off", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
-        case .unexpectedShape(let what): return L10n.string(LocalizedStringResource("it is malformed (\(what))", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.” The value names the part of the request, in English."))
-        case .digestMismatch: return L10n.string(LocalizedStringResource("its hash does not match its contents", bundle: L10n.kit, comment: "Why DyorHQ refused to sign, completing “DyorHQ refused to sign Perpl’s trading-key request because <this>.”"))
+        case .wrongChain: return L10n.string(LocalizedStringResource("it is for a different network", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .wrongDomain(let field): return L10n.string(LocalizedStringResource("its signing domain is not Perpl's (\(field))", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.” The value is a field of the request, in English."))
+        case .disallowedType: return L10n.string(LocalizedStringResource("it is not an API-key registration", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .wrongTypes: return L10n.string(LocalizedStringResource("its fields are not an API-key registration's", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .foreignSigner: return L10n.string(LocalizedStringResource("it names a different wallet", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .foreignKey: return L10n.string(LocalizedStringResource("it registers a key this device did not create", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .wrongScope: return L10n.string(LocalizedStringResource("it asks for permissions the app did not request", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .builderFee: return L10n.string(LocalizedStringResource("it adds a builder fee you never agreed to", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .unexpectedTerms(let field): return L10n.string(LocalizedStringResource("it changes the key's terms (\(field))", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.” The value is a term of the request, in English."))
+        case .stale: return L10n.string(LocalizedStringResource("it is expired or this device's clock is off", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
+        case .unexpectedShape(let what): return L10n.string(LocalizedStringResource("it is malformed (\(what))", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.” The value names the part of the request, in English."))
+        case .digestMismatch: return L10n.string(LocalizedStringResource("its hash does not match its contents", bundle: L10n.kit, comment: "Why Alliodesk refused to sign, completing “Alliodesk refused to sign Perpl’s trading-key request because <this>.”"))
         }
     }
 }

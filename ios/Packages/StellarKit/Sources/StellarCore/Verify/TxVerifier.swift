@@ -466,7 +466,7 @@ public struct TxVerifier {
                 return .dyorHQ(.setup)
             }
             if intent?.kind == "swap" { return .dyorHQ(.starterSwap) }
-            throw fail("DyorHQ pays the network fee only of an account's setup and a starter swap.")
+            throw fail("Alliodesk pays the network fee only of an account's setup and a starter swap.")
         }
         guard flaggedPayer != "sponsor" else { throw fail("The sponsored step's own network fee is not zero.") }
         return .user

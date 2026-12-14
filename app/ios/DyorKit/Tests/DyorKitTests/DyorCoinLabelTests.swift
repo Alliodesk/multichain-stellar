@@ -2,7 +2,7 @@ import XCTest
 @testable import DyorKit
 
 /// What a coin shows, end to end: the registry reads the factories (`MomentsChainStub`, `DyorCoinChain`), and the badge
-/// and the picture follow from its entry. QT gets "DyorHQ Launch" and its launch image; DyorHQ coins with Chinese, Korean or
+/// and the picture follow from its entry. QT gets "Alliodesk Launch" and its launch image; DyorHQ coins with Chinese, Korean or
 /// Japanese symbols are labelled; a DyorHQ launch named "USDC" warns and shows letters; JAMES, a nad.fun coin, stays
 /// Unverified with its letters; and a read that failed labels nothing.
 final class DyorCoinLabelTests: XCTestCase {
@@ -22,7 +22,7 @@ final class DyorCoinLabelTests: XCTestCase {
         Token(address: address, symbol: symbol, name: name, decimals: 18)
     }
 
-    /// QT, graduated on the retired legacy launchpad 0xad3d: "DyorHQ Launch" wherever it is listed — sent to the wallet or
+    /// QT, graduated on the retired legacy launchpad 0xad3d: "Alliodesk Launch" wherever it is listed — sent to the wallet or
     /// bought in it — and its launch image from DyorHQ's bucket, filled, in place of the "QT" monogram. Found by
     /// enumeration and, for a held coin not seen yet, by point proof.
     func testQTIsADyorHQLaunchWithItsImage() async throws {
@@ -37,7 +37,7 @@ final class DyorCoinLabelTests: XCTestCase {
         let token = snapshot(DyorCoinChain.qt, "QT", "Quet")
         XCTAssertEqual(TokenBadge.of(token, coin: qt, receivedUnasked: true), .dyorLaunch)
         XCTAssertEqual(TokenBadge.of(token, coin: qt, receivedUnasked: false), .dyorLaunch)
-        XCTAssertEqual(TokenBadge.dyorLaunch.title, "DyorHQ Launch")
+        XCTAssertEqual(TokenBadge.dyorLaunch.title, "Alliodesk Launch")
         let image = URL(string: DyorCoinChain.media(DyorCoinChain.owner, "0136f3f3-24cf-45e5-b4d8-1f68423c36cf.jpg"))!
         XCTAssertEqual(CoinIcon.resolve(token, coin: qt, policy: policy), .remote([RemoteImageSource(url: image)], fill: true))
         XCTAssertTrue(qt.retired, "0xad3d is retired; the label doesn't depend on it")
@@ -105,7 +105,7 @@ final class DyorCoinLabelTests: XCTestCase {
         XCTAssertFalse(MomentsChainStub.calls().contains { $0.to == DyorCoinChain.james }, "nothing is asked of JAMES itself")
     }
 
-    /// A chain read that fails labels nothing: the coin is unknown, never "DyorHQ Launch", and shows as today — Unverified
+    /// A chain read that fails labels nothing: the coin is unknown, never "Alliodesk Launch", and shows as today — Unverified
     /// if it was sent to the wallet — and it is asked again next time.
     func testAFailedReadLabelsNothing() async {
         MomentsChainStub.install({ DyorCoinChain.mainnet.answer($0, $1) }, refusing: ["eth_call"])

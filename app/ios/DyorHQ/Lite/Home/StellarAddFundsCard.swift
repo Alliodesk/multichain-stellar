@@ -12,7 +12,7 @@ import SwiftUI
 /// §2.4): the card asks for funds of an account with nothing to use, next to no XLM (`firstFunding.needsXlm`, from
 /// `/v1/account`) and no other asset worth $1: "Add funds to start trading". An account that holds another asset but no
 /// XLM is offered its one free swap into XLM while DyorHQ offers it (`firstFunding.starterSwap` "available", mainnet):
-/// "Your first swap into XLM is on DyorHQ". When a balance rises the card says "Funds arrived", then offers the first
+/// "Your first swap into XLM is on Alliodesk". When a balance rises the card says "Funds arrived", then offers the first
 /// trade, until the account has traded (`/v1/activity`) or the card is closed. On testnet an address that never had
 /// Friendbot's test XLM gets "Fund with Friendbot", once (decision 7); nothing offers cash.
 enum StellarFunding {
@@ -93,7 +93,7 @@ enum StellarFunding {
         case arrived(Arrival, since: Date)
         /// "Make your first trade".
         case firstTrade(Trade)
-        /// "Your first swap into XLM is on DyorHQ": an account with another asset and no XLM, while its starter swap is
+        /// "Your first swap into XLM is on Alliodesk": an account with another asset and no XLM, while its starter swap is
         /// there to take.
         case starterSwap(Trade)
         /// The account has traded, or the card was closed. Nothing shows or polls.
@@ -300,12 +300,12 @@ struct StellarAddFundsCard: View {
     private func addFundsDetail(_ offer: StellarFunding.Offer) -> LocalizedStringResource {
         guard isTestnet else {
             let xlm = StellarFormat.units(offer.suggestXlm)
-            return LocalizedStringResource("Send about \(xlm) XLM or USDC on Stellar to your account. Funds usually arrive in seconds.", table: "StellarHome", comment: "Stellar Home, the add-funds card on Stellar's main network: how to fund a new account. %@ is an amount of XLM (2). XLM, USDC and Stellar are never translated")
+            return LocalizedStringResource("Send about \(xlm) XLM or USDC on Stellar to your account.", table: "StellarHome", comment: "Stellar Home, the add-funds card on Stellar's main network: how to fund a new account. %@ is an amount of XLM (2). XLM, USDC and Stellar are never translated")
         }
         if offer.friendbot != nil {
-            return LocalizedStringResource("Send test XLM or USDC on the Stellar testnet to your account, or fund it once with Friendbot below.", table: "StellarHome", comment: "Stellar Home, the add-funds card on Stellar's test network, while the account can still claim Friendbot's free test XLM (one claim per address). Friendbot is Stellar's faucet, never translated; XLM, USDC and Stellar neither")
+            return LocalizedStringResource("Send test XLM or USDC, or use Friendbot below once.", table: "StellarHome", comment: "Stellar Home, the add-funds card on Stellar's test network, while the account can still claim Friendbot's free test XLM (one claim per address). Friendbot is Stellar's faucet, never translated; XLM, USDC and Stellar neither")
         }
-        return LocalizedStringResource("Send test XLM or USDC on the Stellar testnet to your account.", table: "StellarHome", comment: "Stellar Home, the add-funds card on Stellar's test network, once the account had Friendbot's free test XLM. XLM, USDC and Stellar are never translated")
+        return LocalizedStringResource("Send test XLM or USDC to your account.", table: "StellarHome", comment: "Stellar Home, the add-funds card on Stellar's test network, once the account had Friendbot's free test XLM. XLM, USDC and Stellar are never translated")
     }
 
     /// "Fund with Friendbot" and what it brings, once. The server then says the claim is made, and the row goes.
@@ -420,7 +420,7 @@ struct StellarAddFundsCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 8) {
                 header("arrow.left.arrow.right", tint: .positive, title: "Make your first trade",
-                       detail: LocalizedStringResource("Swap \(trade.sell) for \(trade.buy) at the best price across Stellar's venues.", table: "StellarHome", comment: "Stellar Home, the add-funds card once the account is funded: its first trade. The values are asset codes (XLM, then USDC), never translated; Stellar's venues are the exchanges a swap is routed through"))
+                       detail: LocalizedStringResource("Compare quotes from Stellar's venues.", table: "StellarHome", comment: "Stellar Home, the add-funds card once the account is funded, under Make your first trade (its button names the swap): Swap compares quotes from the exchanges a swap can go through. Stellar is never translated"))
                 Spacer(minLength: 0)
                 Button { Haptics.tap(); onClose() } label: {
                     Image(systemName: "xmark")
@@ -444,8 +444,8 @@ struct StellarAddFundsCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 8) {
                 header("gift", tint: .positive,
-                       title: LocalizedStringResource("Your first swap into XLM is on DyorHQ", table: "StellarHome", comment: "Stellar Home, the add-funds card on mainnet for an account that holds another asset but no XLM: DyorHQ pays the network fee of its one first swap into XLM; after that the user pays network fees from their XLM. DyorHQ and XLM are never translated"),
-                       detail: LocalizedStringResource("Swap some \(trade.sell) for XLM to pay your network fees from then on. DyorHQ pays this first swap\u{2019}s fee.", table: "StellarHome", comment: "Under the add-funds card's starter offer on Stellar Home: why and what. %@ is an asset code the account holds (USDC), never translated; XLM and DyorHQ are never translated"))
+                       title: LocalizedStringResource("Your first swap into XLM is on Alliodesk", table: "StellarHome", comment: "Stellar Home, the add-funds card on mainnet for an account that holds another asset but no XLM: Alliodesk pays the network fee of its one first swap into XLM; after that the user pays network fees from their XLM. Alliodesk and XLM are never translated"),
+                       detail: LocalizedStringResource("Get XLM for network fees. Alliodesk pays this swap\u{2019}s fee.", table: "StellarHome", comment: "Under the add-funds card's starter offer on Stellar Home: the swap brings XLM, which covers network fees from then on, and Alliodesk pays the fee of this one swap. XLM and Alliodesk are never translated"))
                 Spacer(minLength: 0)
                 Button { Haptics.tap(); onClose() } label: {
                     Image(systemName: "xmark")

@@ -3,7 +3,7 @@
 // logos ship in the app; that every route a launch's row comes from gives the row its image; that a hosted image
 // decodes through the app's image pipeline, Storage's render first; and
 // that a coin with no picture wears the same monogram, in the same colour, as a round logo and as artwork.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

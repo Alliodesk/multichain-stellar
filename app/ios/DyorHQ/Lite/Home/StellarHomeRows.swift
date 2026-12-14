@@ -271,7 +271,7 @@ struct StellarTokenListRow: View {
 /// A code and its badge, as Monad's rows show a symbol's badge beside it: the code always whole, and beside it the badge
 /// in full, else cut to the room left ("DyorHQ L…", "Dyor…"); where not even "Dyor…" fits, the badge goes under the
 /// code, whole where the column holds it. A badge is never left out: on 2026-10-19 every launch row of Top Tokens beside
-/// a dust price and its change lost its "DyorHQ Launch" (TESLA, WPHBR, WX39780), which My Holdings showed. Never a hard
+/// a dust price and its change lost its "Alliodesk Launch" (TESLA, WPHBR, WX39780), which My Holdings showed. Never a hard
 /// width that squeezes the code to a letter or pushes the row past its card. A warning (Unverified, a look-alike) is
 /// never cut beside the code: it goes under it whole. A code longer than its column shrinks a little before it is cut,
 /// so a ten-character ticker beside a dust price reads whole ("QALIVE337", never "QALIVE3…").

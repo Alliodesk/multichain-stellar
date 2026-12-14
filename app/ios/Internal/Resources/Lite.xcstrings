@@ -1,107 +1,37 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "DyorHQ %@ · Stellar testnet" : {
+    "Alliodesk %@ · Stellar testnet" : {
       "comment" : "The side menu's footer on Stellar's test network. %@ is the app's version (1.1)",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "DyorHQ %@ · Stellar testnet"
+            "value" : "Alliodesk %@ · Stellar testnet"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ %@ · Testnet de Stellar"
+            "value" : "Alliodesk %@ · Testnet de Stellar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ %@ · Stellar testnet"
+            "value" : "Alliodesk %@ · Stellar testnet"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ %@ · Stellar 테스트넷"
+            "value" : "Alliodesk %@ · Stellar 테스트넷"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ %@ · Stellar 测试网"
-          }
-        }
-      }
-    },
-    "Launch and trade coins on Stellar" : {
-      "comment" : "The side menu on Stellar: what its Launch tab does, under the row's name",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Launch and trade coins on Stellar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lanza y opera monedas en Stellar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lancez et tradez des jetons sur Stellar"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar에서 코인 런칭 및 거래"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Stellar 上发射和交易币"
-          }
-        }
-      }
-    },
-    "Lend XLM and USDC on Blend" : {
-      "comment" : "The side menu on Stellar: what Earn does, under the row's name. “Blend” is a lending protocol's name",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Lend XLM and USDC on Blend"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Presta XLM y USDC en Blend"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prêtez des XLM et de l'USDC sur Blend"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blend에서 XLM과 USDC 빌려주기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Blend 上出借 XLM 和 USDC"
+            "value" : "Alliodesk %@ · Stellar 测试网"
           }
         }
       }
@@ -456,72 +386,72 @@
         }
       }
     },
-    "Testnet is Stellar's test network. Test XLM and other test assets have no value, and nothing you do there touches your Mainnet account's funds." : {
-      "comment" : "Under the question before the first switch to Stellar's test network. Stellar and XLM are names, never translated; Testnet and Mainnet as the switch names them",
+    "Test assets have no value. Your Mainnet funds aren't touched." : {
+      "comment" : "Under the question before the first switch to Stellar's test network: test assets are worth nothing, and nothing done there touches the account's Mainnet funds. Testnet and Mainnet as the switch names them",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Testnet is Stellar's test network. Test XLM and other test assets have no value, and nothing you do there touches your Mainnet account's funds."
+            "value" : "Test assets have no value. Your Mainnet funds aren't touched."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testnet es la red de prueba de Stellar. Los XLM de prueba y los demás activos de prueba no tienen valor, y nada de lo que hagas allí afecta a los fondos de tu cuenta en Mainnet."
+            "value" : "Los activos de prueba no tienen valor. Tus fondos de Mainnet no se tocan."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le Testnet est le réseau de test de Stellar. Les XLM de test et les autres actifs de test n’ont aucune valeur, et rien de ce que vous y faites ne touche aux fonds de votre compte sur Mainnet."
+            "value" : "Les actifs de test n’ont aucune valeur. Vos fonds Mainnet ne sont pas touchés."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "테스트넷은 Stellar의 테스트 네트워크입니다. 테스트 XLM과 다른 테스트 자산은 가치가 없으며, 테스트넷에서 하는 어떤 일도 메인넷 계정의 자금에 영향을 주지 않습니다."
+            "value" : "테스트 자산은 가치가 없습니다. 메인넷 자금에는 영향을 주지 않습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "测试网是 Stellar 的测试网络。测试 XLM 和其他测试资产没有价值，你在测试网上的任何操作都不会影响你主网账户的资金。"
+            "value" : "测试资产没有价值。你的主网资金不受影响。"
           }
         }
       }
     },
-    "This version of DyorHQ runs on Testnet only. Mainnet comes in an update." : {
-      "comment" : "Under the title that Mainnet isn't available yet. DyorHQ is the app's name, never translated",
+    "This version of Alliodesk runs on Testnet only." : {
+      "comment" : "Under the title that Mainnet isn't available yet. Alliodesk is the app's name, never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This version of DyorHQ runs on Testnet only. Mainnet comes in an update."
+            "value" : "This version of Alliodesk runs on Testnet only."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de DyorHQ solo funciona en Testnet. Mainnet llegará en una actualización."
+            "value" : "Esta versión de Alliodesk solo funciona en Testnet."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de DyorHQ fonctionne uniquement sur le Testnet. Mainnet arrivera dans une mise à jour."
+            "value" : "Cette version d'Alliodesk fonctionne uniquement sur le Testnet."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 버전의 DyorHQ는 테스트넷에서만 작동합니다. 메인넷은 업데이트로 제공됩니다."
+            "value" : "이 버전의 Alliodesk는 테스트넷에서만 작동합니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 DyorHQ 仅在测试网上运行。主网将在后续更新中推出。"
+            "value" : "此版本的 Alliodesk 仅在测试网上运行。"
           }
         }
       }

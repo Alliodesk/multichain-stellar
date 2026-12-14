@@ -1,31 +1,60 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Anyone can launch a coin on DyorHQ: this says where the coin was made, not that DyorHQ vouches for it." : {
-      "comment" : "The Stellar token search, under the DyorHQ launches section: being launched on DyorHQ is no endorsement. DyorHQ is never translated",
+    "A retired Alliodesk launchpad" : {
+      "comment" : "A Stellar launch coin's page, “Made on” in “Launched on Alliodesk”: the coin was launched on Alliodesk's previous, retired launchpad. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cualquiera puede lanzar una moneda en DyorHQ: esto indica dónde se creó la moneda, no que DyorHQ la respalde."
+            "value" : "Un launchpad retirado de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout le monde peut lancer un jeton sur DyorHQ : ce libellé indique où le jeton a été créé, pas que DyorHQ s'en porte garant."
+            "value" : "Un launchpad Alliodesk retiré"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "누구나 DyorHQ에서 코인을 런칭할 수 있습니다. 이 표시는 코인이 만들어진 곳을 알려줄 뿐, DyorHQ가 이 코인을 보증한다는 뜻이 아닙니다."
+            "value" : "운영 종료된 Alliodesk 런치패드"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任何人都可以在 DyorHQ 上发射代币：这表示该币的创建地点，而不表示 DyorHQ 为其担保。"
+            "value" : "已退役的 Alliodesk Launchpad"
+          }
+        }
+      }
+    },
+    "Anyone can launch a coin on Alliodesk: it isn't an endorsement." : {
+      "comment" : "Under the Alliodesk launches section of the Stellar token search, and under Launched on Alliodesk on a coin's page: being launched on Alliodesk is no endorsement. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cualquiera puede lanzar una moneda en Alliodesk: no es un respaldo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout le monde peut lancer un jeton sur Alliodesk : ce n'est pas une garantie."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "누구나 Alliodesk에서 코인을 런칭할 수 있어요. 보증의 의미는 아니에요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "任何人都能在 Alliodesk 上发射代币：这并不代表背书。"
           }
         }
       }
@@ -59,240 +88,240 @@
         }
       }
     },
-    "Dollar values use mainnet market prices. Testnet assets have no value." : {
-      "comment" : "Under a Stellar token's price on its page: its dollar figures come from real mainnet prices, while testnet assets themselves are worth nothing",
+    "Anyone can copy a real asset's code. Check the issuer below before you trade." : {
+      "comment" : "A Stellar token's page, under “Unverified token”, for a classic Stellar asset Alliodesk doesn't list: anyone can issue one with any code",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los valores en dólares usan precios de mercado de mainnet. Los activos de testnet no tienen valor."
+            "value" : "Cualquiera puede copiar el código de un activo real. Revisa el emisor de abajo antes de operar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les valeurs en dollars utilisent les prix du marché du mainnet. Les actifs du testnet n'ont aucune valeur."
+            "value" : "N'importe qui peut copier le code d'un vrai actif. Vérifiez l'émetteur ci-dessous avant de trader."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "달러 가치는 메인넷 시장 가격을 사용해요. 테스트넷 자산은 가치가 없어요."
+            "value" : "누구나 실제 자산의 코드를 따라 쓸 수 있어요. 거래하기 전에 아래 발행자를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "美元价值采用主网市场价格。测试网资产没有价值。"
+            "value" : "任何人都能仿用真实资产的代码。交易前先检查下方的发行方。"
           }
         }
       }
     },
-    "DyorHQ didn't list this asset. Anyone can issue a Stellar asset with any code, including a real one's. Check the issuer below before you trade it." : {
-      "comment" : "A Stellar token's page, under “Unverified token”, for a classic Stellar asset DyorHQ doesn't list. DyorHQ and Stellar are never translated",
+    "Anyone can copy a real token's name. Check the contract below before you trade." : {
+      "comment" : "A Stellar token's page, under “Unverified token”, for a token contract Alliodesk doesn't list: anyone can make one with any name",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no ha listado este activo. Cualquiera puede emitir un activo de Stellar con cualquier código, incluso el de uno real. Revisa el emisor de abajo antes de operarlo."
+            "value" : "Cualquiera puede copiar el nombre de un token real. Revisa el contrato de abajo antes de operar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ n'a pas listé cet actif. N'importe qui peut émettre un actif Stellar avec n'importe quel code, y compris celui d'un vrai. Vérifiez l'émetteur ci-dessous avant de le trader."
+            "value" : "N'importe qui peut copier le nom d'un vrai jeton. Vérifiez le contrat ci-dessous avant de trader."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 등록하지 않은 자산이에요. 누구나 어떤 코드로든 Stellar 자산을 발행할 수 있고, 실제 자산의 코드도 쓸 수 있어요. 거래하기 전에 아래 발행자를 확인하세요."
+            "value" : "누구나 실제 토큰의 이름을 따라 쓸 수 있어요. 거래하기 전에 아래 컨트랙트를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 未收录此资产。任何人都能以任意代码发行 Stellar 资产，包括真实资产的代码。交易前先检查下方的发行方。"
+            "value" : "任何人都能仿用真实代币的名称。交易前先检查下方的合约。"
           }
         }
       }
     },
-    "DyorHQ didn't list this token. Anyone can make a Stellar token with any name, including a real one's. Check the contract below before you trade it." : {
-      "comment" : "A Stellar token's page, under “Unverified token”, for a token contract DyorHQ doesn't list. DyorHQ and Stellar are never translated",
+    "Anyone can copy a real name or code. Check the issuer or the contract before you trade." : {
+      "comment" : "The Stellar token search, under the account's unverified assets and tokens, when it lists both: a classic asset is checked by its issuer, a token by its contract",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no ha listado este token. Cualquiera puede crear un token de Stellar con cualquier nombre, incluso el de uno real. Revisa el contrato de abajo antes de operarlo."
+            "value" : "Cualquiera puede copiar un nombre o código real. Revisa el emisor o el contrato antes de operar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ n'a pas listé ce jeton. N'importe qui peut créer un jeton Stellar avec n'importe quel nom, y compris celui d'un vrai. Vérifiez le contrat ci-dessous avant de le trader."
+            "value" : "N'importe qui peut copier un vrai nom ou code. Vérifiez l'émetteur ou le contrat avant de trader."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 등록하지 않은 토큰이에요. 누구나 어떤 이름으로든 Stellar 토큰을 만들 수 있고, 실제 토큰의 이름도 쓸 수 있어요. 거래하기 전에 아래 컨트랙트를 확인하세요."
+            "value" : "누구나 실제 이름이나 코드를 따라 쓸 수 있어요. 거래하기 전에 발행자나 컨트랙트를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 未收录此代币。任何人都能以任意名称创建 Stellar 代币，包括真实代币的名称。交易前先检查下方的合约。"
+            "value" : "任何人都能仿用真实的名称或代码。交易前先检查发行方或合约。"
           }
         }
       }
     },
-    "DyorHQ doesn't list these. Anyone can issue a Stellar asset or make a token with any name, including a real one's. Check the issuer or the contract before you trade." : {
-      "comment" : "The Stellar token search, under the account's unverified assets and tokens, when it lists both: a classic asset is checked by its issuer, a token by its contract. DyorHQ and Stellar are never translated",
+    "Anyone can copy a real asset's code. Check the issuer before you trade." : {
+      "comment" : "The Stellar token search, under the account's unverified assets (assets Alliodesk doesn't list): anyone can issue a Stellar asset with any code",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no los lista. Cualquiera puede emitir un activo o crear un token de Stellar con cualquier nombre, incluso el de uno real. Revisa el emisor o el contrato antes de operar."
+            "value" : "Cualquiera puede copiar el código de un activo real. Revisa el emisor antes de operar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ ne les liste pas. N'importe qui peut émettre un actif ou créer un jeton Stellar avec n'importe quel nom, y compris celui d'un vrai. Vérifiez l'émetteur ou le contrat avant de trader."
+            "value" : "N'importe qui peut copier le code d'un vrai actif. Vérifiez l'émetteur avant de trader."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 등록하지 않은 자산과 토큰이에요. 누구나 어떤 이름으로든 Stellar 자산을 발행하거나 토큰을 만들 수 있고, 실제 이름도 쓸 수 있어요. 거래하기 전에 발행자나 컨트랙트를 확인하세요."
+            "value" : "누구나 실제 자산의 코드를 따라 쓸 수 있어요. 거래하기 전에 발행자를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 未收录这些资产和代币。任何人都能以任意名称发行 Stellar 资产或创建代币，包括真实的名称。交易前先检查发行方或合约。"
+            "value" : "任何人都能仿用真实资产的代码。交易前先检查发行方。"
           }
         }
       }
     },
-    "DyorHQ doesn't list these. Anyone can issue a Stellar asset with any code, including a real one's. Check the issuer before you trade." : {
-      "comment" : "The Stellar token search, under the account's unverified assets. DyorHQ and Stellar are never translated",
+    "Anyone can copy a real token's name. Check the contract before you trade." : {
+      "comment" : "The Stellar token search, under the account's unverified tokens and look-alikes (a token named like a real one, such as a launch coin someone sent the account): each is a token contract, checked by its contract",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no los lista. Cualquiera puede emitir un activo de Stellar con cualquier código, incluso el de uno real. Revisa el emisor antes de operar."
+            "value" : "Cualquiera puede copiar el nombre de un token real. Revisa el contrato antes de operar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ ne les liste pas. N'importe qui peut émettre un actif Stellar avec n'importe quel code, y compris celui d'un vrai. Vérifiez l'émetteur avant de trader."
+            "value" : "N'importe qui peut copier le nom d'un vrai jeton. Vérifiez le contrat avant de trader."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 등록하지 않은 자산이에요. 누구나 어떤 코드로든 Stellar 자산을 발행할 수 있고, 실제 자산의 코드도 쓸 수 있어요. 거래하기 전에 발행자를 확인하세요."
+            "value" : "누구나 실제 토큰의 이름을 따라 쓸 수 있어요. 거래하기 전에 컨트랙트를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 未收录这些资产。任何人都能以任意代码发行 Stellar 资产，包括真实资产的代码。交易前先检查发行方。"
+            "value" : "任何人都能仿用真实代币的名称。交易前先检查合约。"
           }
         }
       }
     },
-    "DyorHQ doesn't list these. Anyone can make a Stellar token with any name, including a real one's. Check the contract before you trade." : {
-      "comment" : "The Stellar token search, under the account's unverified tokens and look-alikes (a token named like a real one, such as a launch coin someone sent the account): each is a token contract, checked by its contract. DyorHQ and Stellar are never translated",
+    "Alliodesk launches" : {
+      "comment" : "The Stellar token search, a section header: coins launched on the Alliodesk launchpad that match the search. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no los lista. Cualquiera puede crear un token de Stellar con cualquier nombre, incluso el de uno real. Revisa el contrato antes de operar."
+            "value" : "Lanzamientos de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ ne les liste pas. N'importe qui peut créer un jeton Stellar avec n'importe quel nom, y compris celui d'un vrai. Vérifiez le contrat avant de trader."
+            "value" : "Lancements Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ가 등록하지 않은 토큰이에요. 누구나 어떤 이름으로든 Stellar 토큰을 만들 수 있고, 실제 토큰의 이름도 쓸 수 있어요. 거래하기 전에 컨트랙트를 확인하세요."
+            "value" : "Alliodesk 런칭"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 未收录这些代币。任何人都能以任意名称创建 Stellar 代币，包括真实代币的名称。交易前先检查合约。"
+            "value" : "Alliodesk 发射"
           }
         }
       }
     },
-    "DyorHQ launches" : {
-      "comment" : "The Stellar token search, a section header: coins launched on the DyorHQ launchpad that match the search. DyorHQ is never translated",
+    "Launched on Alliodesk" : {
+      "comment" : "[tight] A Stellar launch coin's page, the header of the section saying where the coin was made: the Alliodesk launchpad. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lanzamientos de DyorHQ"
+            "value" : "Lanzada en Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lancements DyorHQ"
+            "value" : "Lancé sur Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 런칭"
+            "value" : "Alliodesk에서 런칭됨"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 发射"
+            "value" : "在 Alliodesk 上发射"
           }
         }
       }
     },
-    "DyorHQ lists no market for this token, so it has no price or chart here." : {
-      "comment" : "A Stellar token's page, under “No market”: an asset DyorHQ doesn't list (any Stellar asset or token can be added by its address) has no price and no chart. DyorHQ is never translated",
+    "This token has no price or chart here." : {
+      "comment" : "A Stellar token's page, under “No market”: an asset Alliodesk doesn't list (any Stellar asset or token can be added by its address) has no price and no chart",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ no lista ningún mercado para este token, así que aquí no tiene precio ni gráfico."
+            "value" : "Este token no tiene precio ni gráfico aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ ne liste aucun marché pour ce jeton : il n'a donc ni prix ni graphique ici."
+            "value" : "Ce jeton n'a ni prix ni graphique ici."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ에 이 토큰의 시장이 없어서 여기에는 가격과 차트가 없어요."
+            "value" : "여기에는 이 토큰의 가격과 차트가 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 未列出此代币的市场，因此这里没有价格和图表。"
+            "value" : "此代币在这里没有价格和图表。"
           }
         }
       }
     },
     "Graduated to Soroswap" : {
-      "comment" : "[tight] A Stellar launch coin's page, its phase in “Launched on DyorHQ”: the coin left its bonding curve and trades in its Soroswap pool. Soroswap is never translated",
+      "comment" : "[tight] A Stellar launch coin's page, its phase in “Launched on Alliodesk”: the coin left its bonding curve and trades in its Soroswap pool. Soroswap is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -378,37 +407,37 @@
         }
       }
     },
-    "Mainnet market price (%@). Testnet %@ has no value." : {
-      "comment" : "A Stellar token's page, under its price on testnet: the dollar price is a real mainnet market's, while the testnet asset is worth nothing. The values are the market (Kraken XLM/USD) and the asset's code (XLM), never translated",
+    "Mainnet market price (%@)." : {
+      "comment" : "A Stellar token's page, under its price on testnet: the dollar price is a real mainnet market's (the testnet asset itself is worth nothing). The value is the market (Kraken XLM/USD), never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Mainnet market price (%1$@). Testnet %2$@ has no value."
+            "value" : "Mainnet market price (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Precio de mercado de mainnet (%1$@). El %2$@ de testnet no tiene valor."
+            "value" : "Precio de mercado de mainnet (%@)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prix du marché du mainnet (%1$@). Le %2$@ du testnet n'a aucune valeur."
+            "value" : "Prix du marché du mainnet (%@)."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "메인넷 시장 가격(%1$@)이에요. 테스트넷 %2$@는 가치가 없어요."
+            "value" : "메인넷 시장 가격(%@)이에요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主网市场价格（%1$@）。测试网 %2$@ 没有价值。"
+            "value" : "主网市场价格（%@）。"
           }
         }
       }
@@ -443,7 +472,7 @@
       }
     },
     "No market" : {
-      "comment" : "[tight] A Stellar token's page, in place of its price: DyorHQ lists no market for this token, so it has no price",
+      "comment" : "[tight] A Stellar token's page, in place of its price: Alliodesk lists no market for this token, so it has no price",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -471,37 +500,37 @@
         }
       }
     },
-    "No token matches. Paste a contract address to add any Stellar token." : {
-      "comment" : "The Stellar token search, when nothing matches what was typed: any Stellar token can be found by pasting its contract address. Stellar is never translated",
+    "No match. Paste a contract address to add a token." : {
+      "comment" : "The Stellar token search, when nothing matches what was typed: any Stellar token can be found by pasting its contract address",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ningún token coincide. Pega una dirección de contrato para añadir cualquier token de Stellar."
+            "value" : "Sin resultados. Pega una dirección de contrato para añadir un token."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun jeton ne correspond. Collez l'adresse d'un contrat pour ajouter n'importe quel jeton Stellar."
+            "value" : "Aucun résultat. Collez l'adresse d'un contrat pour ajouter un jeton."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "일치하는 토큰이 없어요. 컨트랙트 주소를 붙여넣으면 어떤 Stellar 토큰이든 추가할 수 있어요."
+            "value" : "일치하는 항목이 없어요. 컨트랙트 주소를 붙여넣어 토큰을 추가하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有匹配的代币。粘贴合约地址即可添加任意 Stellar 代币。"
+            "value" : "没有匹配项。粘贴合约地址即可添加代币。"
           }
         }
       }
     },
     "On its curve" : {
-      "comment" : "[tight] A Stellar launch coin's page, its phase in “Launched on DyorHQ”: the coin still trades on its bonding curve",
+      "comment" : "[tight] A Stellar launch coin's page, its phase in “Launched on Alliodesk”: the coin still trades on its bonding curve",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -529,31 +558,31 @@
         }
       }
     },
-    "Only Blend's testnet pool uses this test USDC. It isn't Circle's USDC." : {
+    "Blend's testnet pool uses this test USDC, not Circle's." : {
       "comment" : "A Stellar token's page, under “Blend test”, for Blend's test USDC: a test token the Blend lending protocol's testnet pool lends, which is not Circle's USDC. Blend, USDC and Circle are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo el pool de testnet de Blend usa este USDC de prueba. No es el USDC de Circle."
+            "value" : "El pool de testnet de Blend usa este USDC de prueba, no el de Circle."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seul le pool du testnet de Blend utilise cet USDC de test. Ce n'est pas l'USDC de Circle."
+            "value" : "Le pool du testnet de Blend utilise cet USDC de test, pas celui de Circle."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 테스트 USDC는 Blend의 테스트넷 풀에서만 써요. Circle의 USDC가 아니에요."
+            "value" : "Blend 테스트넷 풀이 쓰는 테스트 USDC이며, Circle의 USDC가 아니에요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只有 Blend 的测试网资金池使用这种测试 USDC。它不是 Circle 的 USDC。"
+            "value" : "这是 Blend 测试网资金池使用的测试 USDC，不是 Circle 的。"
           }
         }
       }
@@ -616,31 +645,31 @@
         }
       }
     },
-    "Price on its DyorHQ curve, in %@." : {
-      "comment" : "A Stellar launch coin's page, under its price: the price is set by its bonding curve on the DyorHQ launchpad. The value is the asset it is priced in (XLM, USDC), never translated. DyorHQ is never translated",
+    "Price on its launch curve, in %@." : {
+      "comment" : "A Stellar launch coin's page, under its price: the price is set by its bonding curve on the Alliodesk launchpad. The value is the asset it is priced in (XLM, USDC), never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Precio en su curva de DyorHQ, en %@."
+            "value" : "Precio en su curva de lanzamiento, en %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prix sur sa courbe DyorHQ, en %@."
+            "value" : "Prix sur sa courbe de lancement, en %@."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 기준 DyorHQ 커브 가격이에요."
+            "value" : "%@ 기준 런칭 커브 가격이에요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其 DyorHQ 曲线上的价格，以 %@ 计。"
+            "value" : "其发射曲线上的价格，以 %@ 计。"
           }
         }
       }
@@ -675,7 +704,7 @@
       }
     },
     "Searching…" : {
-      "comment" : "The Stellar token search, under an empty list while the server looks for what was typed (DyorHQ's launches by name or ticker): nothing is found yet, which isn't the same as no match",
+      "comment" : "The Stellar token search, under an empty list while the server looks for what was typed (Alliodesk's launches by name or ticker): nothing is found yet, which isn't the same as no match",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -732,118 +761,118 @@
         }
       }
     },
-    "Stellar keeps %@ XLM of your balance as your account's minimum balance and for open offers. It's returned when you remove an asset or close an offer." : {
+    "Stellar holds %@ XLM for your minimum balance and open offers; removing an asset or closing an offer returns its part." : {
       "comment" : "Under the XLM balance on its page: the part of it the Stellar network keeps (its minimum balance, and XLM held by open offers). The value is an amount (1.5). Stellar and XLM are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar retiene %@ XLM de tu saldo como saldo mínimo de tu cuenta y para ofertas abiertas. Se te devuelve cuando quitas un activo o cierras una oferta."
+            "value" : "Stellar retiene %@ XLM para tu saldo mínimo y tus ofertas abiertas; al quitar un activo o cerrar una oferta se devuelve su parte."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar garde %@ XLM de votre solde comme solde minimum de votre compte et pour les offres ouvertes. Ils vous sont rendus quand vous retirez un actif ou fermez une offre."
+            "value" : "Stellar garde %@ XLM pour votre solde minimum et vos offres ouvertes ; retirer un actif ou fermer une offre rend sa part."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar는 잔액 중 %@ XLM을 계정 최소 잔액과 열린 주문용으로 보관해요. 자산을 제거하거나 주문을 닫으면 돌려받아요."
+            "value" : "Stellar는 최소 잔액과 열린 주문용으로 %@ XLM을 보관해요. 자산을 제거하거나 주문을 닫으면 해당 몫을 돌려받아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar 会保留你余额中的 %@ XLM，作为账户最低余额并用于未完成的挂单。移除资产或关闭挂单后即退还。"
+            "value" : "Stellar 会为你的最低余额和未完成挂单保留 %@ XLM；移除资产或关闭挂单会退还相应部分。"
           }
         }
       }
     },
-    "The DyorHQ launchpad on Stellar" : {
-      "comment" : "A Stellar launch coin's page, “Made on” in “Launched on DyorHQ”: the coin was launched on DyorHQ's live launchpad on the Stellar network. DyorHQ and Stellar are never translated",
+    "The Alliodesk launchpad on Stellar" : {
+      "comment" : "A Stellar launch coin's page, “Made on” in “Launched on Alliodesk”: the coin was launched on Alliodesk's live launchpad on the Stellar network. Alliodesk and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El launchpad de DyorHQ en Stellar"
+            "value" : "El launchpad de Alliodesk en Stellar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le launchpad DyorHQ sur Stellar"
+            "value" : "Le launchpad Alliodesk sur Stellar"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar의 DyorHQ 런치패드"
+            "value" : "Stellar의 Alliodesk 런치패드"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stellar 上的 DyorHQ Launchpad"
+            "value" : "Stellar 上的 Alliodesk Launchpad"
           }
         }
       }
     },
-    "This coin's launch is in refund mode: refund it on its Launch page, at one fixed rate per coin for every holder and with no fees." : {
+    "Refunds are open: one fixed rate per coin for every holder, no fees." : {
       "comment" : "Under the button on a Stellar launch coin's page when its launch is in refund mode: its graduation failed, so every holder can give coins back on its launch page for the same fixed amount per coin, with no fees",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El lanzamiento de esta moneda está en modo de reembolso: reembólsala en su página de lanzamiento, a una misma tasa fija por moneda para todos los titulares y sin comisiones."
+            "value" : "Los reembolsos están abiertos: una misma tasa fija por moneda para todos, sin comisiones."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le lancement de ce jeton est en mode remboursement : faites-le rembourser depuis sa page de lancement, à un même taux fixe par jeton pour tous les détenteurs et sans frais."
+            "value" : "Les remboursements sont ouverts : un même taux fixe par jeton pour tous, sans frais."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 코인의 런칭은 환불 모드입니다. 런칭 페이지에서 모든 보유자에게 같은 코인당 고정 금액으로 수수료 없이 환불받으세요."
+            "value" : "환불이 열렸어요. 모든 보유자에게 코인당 같은 고정 금액, 수수료 없음."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此币的发射处于退款模式：在其发射页面上退还，所有持有者每枚币按同一固定价格退款，无手续费。"
+            "value" : "退款已开放：所有持有者每枚币同一固定价格，无手续费。"
           }
         }
       }
     },
-    "This token carries the name of another token. Check its contract before you trade it." : {
+    "Named like another token. Check its contract before you trade." : {
       "comment" : "A Stellar token's page, under “Not the real USDC”: a look-alike token named like a listed one",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este token lleva el nombre de otro token. Revisa su contrato antes de operarlo."
+            "value" : "Se llama como otro token. Revisa su contrato antes de operar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce jeton porte le nom d'un autre jeton. Vérifiez son contrat avant de le trader."
+            "value" : "Nommé comme un autre jeton. Vérifiez son contrat avant de trader."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 토큰은 다른 토큰의 이름을 쓰고 있어요. 거래하기 전에 컨트랙트를 확인하세요."
+            "value" : "다른 토큰과 이름이 같아요. 거래하기 전에 컨트랙트를 확인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此代币使用了其他代币的名称。交易前先检查它的合约。"
+            "value" : "名称与其他代币相同。交易前先检查它的合约。"
           }
         }
       }
@@ -907,7 +936,7 @@
       }
     },
     "Unverified: in your wallet" : {
-      "comment" : "The Stellar token search, a section header: assets the account holds that DyorHQ doesn't list, shown only when the search matches them",
+      "comment" : "The Stellar token search, a section header: assets the account holds that Alliodesk doesn't list, shown only when the search matches them",
       "localizations" : {
         "es" : {
           "stringUnit" : {

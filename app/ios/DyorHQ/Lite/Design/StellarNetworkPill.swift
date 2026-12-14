@@ -103,7 +103,7 @@ struct StellarNetworkPill: View {
     }
 
     static var testnetMessage: LocalizedStringResource {
-        LocalizedStringResource("Testnet is Stellar's test network. Test XLM and other test assets have no value, and nothing you do there touches your Mainnet account's funds.", table: "Lite", comment: "Under the question before the first switch to Stellar's test network. Stellar and XLM are names, never translated; Testnet and Mainnet as the switch names them")
+        LocalizedStringResource("Test assets have no value. Your Mainnet funds aren't touched.", table: "Lite", comment: "Under the question before the first switch to Stellar's test network: test assets are worth nothing, and nothing done there touches the account's Mainnet funds. Testnet and Mainnet as the switch names them")
     }
 
     static var testnetConfirm: LocalizedStringResource {
@@ -115,7 +115,7 @@ struct StellarNetworkPill: View {
     }
 
     static var unavailableMessage: LocalizedStringResource {
-        LocalizedStringResource("This version of DyorHQ runs on Testnet only. Mainnet comes in an update.", table: "Lite", comment: "Under the title that Mainnet isn't available yet. DyorHQ is the app's name, never translated")
+        LocalizedStringResource("This version of Alliodesk runs on Testnet only.", table: "Lite", comment: "Under the title that Mainnet isn't available yet. Alliodesk is the app's name, never translated")
     }
 }
 

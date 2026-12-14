@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct DyorHQApp: App {
+struct AlliodeskApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var environment = AppEnvironment(config: .current)
     @State private var router = Router.shared
@@ -19,6 +19,10 @@ struct DyorHQApp: App {
                 .environment(environment.social)
                 .environment(router)
                 .tint(.brand)
+                #if DEBUG && targetEnvironment(simulator)
+                // `-SwapDemo <state>`: Swap's screens on fixtures, over whatever the session shows (DEBUG + Simulator only).
+                .modifier(SwapDemoCover())
+                #endif
             #else
             RootView()
                 .environment(environment)

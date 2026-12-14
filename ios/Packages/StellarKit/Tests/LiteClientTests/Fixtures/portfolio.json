@@ -84,6 +84,6 @@
   ],
   "coverage": {
     "from": "2026-10-05T09:41:00.000Z",
-    "note": "Swaps made outside DyorHQ between non-launch assets aren't counted."
+    "note": "Swaps made outside Alliodesk between non-launch assets aren't counted."
   }
 }

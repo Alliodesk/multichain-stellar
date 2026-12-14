@@ -162,7 +162,7 @@ extension Router {
 
     /// A side menu row: Home, Spot (the Swap tab), Earn and Launch are its tabs, and Disperse and Portfolio open over the
     /// tabs. A row the menu doesn't list (Monad's Perps and Moments) opens Home. False
-    /// for Get Help and News, which the app's own handling presents.
+    /// for News and Get Help, which the app's own handling presents.
     func openOnStellar(_ item: MenuItem) -> Bool {
         switch item {
         case .home, .perps, .moments: openStellar(.home)

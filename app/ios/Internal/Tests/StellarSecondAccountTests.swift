@@ -2,7 +2,7 @@
 // with its picture, is on every other account's Launch board, opens on its page there, and can be bought from there. It
 // creates, so it runs only on the testnet-qa deployment (§12.6): what it makes never reaches the live
 // deployment's board.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

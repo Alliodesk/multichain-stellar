@@ -401,7 +401,7 @@ public enum PerpAlertText {
         let used = usageText(notice.usage)
         let act: String
         switch (notice.level, canAct) {
-        case (_, false): act = L10n.tr("You're watching this wallet: DyorHQ can't change its positions.")
+        case (_, false): act = L10n.tr("You're watching this wallet: Alliodesk can't change its positions.")
         case (.critical, true): act = L10n.tr("Add margin or reduce the position now.")
         default: act = L10n.tr("Add margin or reduce the position on Perps to stay clear of it.")
         }

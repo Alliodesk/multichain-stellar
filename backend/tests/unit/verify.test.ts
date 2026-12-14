@@ -136,7 +136,7 @@ Deno.test("the vectors cover every case of the design's list, with the verdict i
   // Who pays is read from the transaction (DESIGN-stellar-native §2.4): the user, at the fee the step declares, except
   // an account's setup and a starter swap, whose own fee is 0; a fee of 0 on any other step is refused, whatever the
   // step says, and so is a step marked as sponsored that declares a fee.
-  const only = "DyorHQ pays the network fee only of an account's setup and a starter swap";
+  const only = "Alliodesk pays the network fee only of an account's setup and a starter swap";
   const notZero = "the sponsored step's own network fee is not zero";
   assertEquals(byName.get("user-paid payment ok")?.step, { ok: true, payer: "user" });
   assertEquals(byName.get("user-paid contract call ok")?.step, { ok: true, payer: "user" });

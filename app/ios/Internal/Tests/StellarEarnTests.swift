@@ -4,7 +4,7 @@
 // priced at its market's price, the Assets totals, the History tab's rows and their read (which leaves the account's
 // activity as other screens read it), Portfolio's "Earned so far", Blend's test USDC and its swap, the rate chart's points
 // and range, the market picker's search, Earn's destinations, and the source rules Earn keeps.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

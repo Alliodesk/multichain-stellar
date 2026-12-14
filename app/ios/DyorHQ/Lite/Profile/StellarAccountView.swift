@@ -87,14 +87,14 @@ struct StellarAccountView: View {
                 LabeledContent {
                     Text(verbatim: StellarFormat.xlm(stroops: sponsored)).monospacedDigit()
                 } label: {
-                    Text("Set up by DyorHQ", tableName: "StellarProfile", comment: "The Stellar account page in Profile, on Stellar's main network only: the row of the part of the minimum balance DyorHQ provided when it set the account up. DyorHQ is never translated")
+                    Text("Set up by Alliodesk", tableName: "StellarProfile", comment: "The Stellar account page in Profile, on Stellar's main network only: the row of the part of the minimum balance the app provided when it set the account up. Alliodesk is never translated")
                 }
             }
         } footer: {
             if let reserve {
                 let perAccount = StellarFormat.units(reserve.account)
                 let perAsset = StellarFormat.units(reserve.perAsset)
-                Paragraph(LocalizedStringResource("Stellar keeps this much XLM in every account: \(perAccount) XLM for the account and \(perAsset) XLM for each enabled asset. It's returned when you remove the asset.", table: "StellarProfile", comment: "The Stellar account page in Profile, under the minimum balance: why the network keeps it. The first value is the account's own share (1), the second each enabled asset's (0.5). Stellar and XLM are never translated"))
+                Paragraph(LocalizedStringResource("Stellar holds \(perAccount) XLM per account and \(perAsset) XLM per enabled asset; removing an asset returns its part.", table: "StellarProfile", comment: "The Stellar account page in Profile, under the minimum balance: what the network keeps. %1$@ is the account's own share (1), %2$@ each enabled asset's (0.5), returned when that asset is removed. Stellar and XLM are never translated"))
             }
         }
     }
@@ -108,7 +108,7 @@ struct StellarAccountView: View {
             } label: {
                 HStack {
                     Label {
-                        Text("Sign out of Stellar", tableName: "StellarProfile", comment: "Button on the Stellar account page in Profile: ends DyorHQ's Stellar session on this iPhone, with no prompt, and goes back to Monad. Stellar is never translated")
+                        Text("Sign out of Stellar", tableName: "StellarProfile", comment: "Button on the Stellar account page in Profile: ends the app's Stellar session on this iPhone, with no prompt, and goes back to Monad. Stellar is never translated")
                     } icon: {
                         Image(systemName: "rectangle.portrait.and.arrow.right")
                     }
@@ -118,7 +118,7 @@ struct StellarAccountView: View {
             }
             .disabled(signingOut)
         } footer: {
-            Paragraph(LocalizedStringResource("Your Stellar key and funds stay with your account. The next time you switch to Stellar, you sign in again.", table: "StellarProfile", comment: "The Stellar account page in Profile, under Sign out of Stellar: signing out keeps the key and the funds, and the next switch to the Stellar network signs in again. Stellar is never translated"))
+            Paragraph(LocalizedStringResource("Your key and funds stay with your account.", table: "StellarProfile", comment: "The Stellar account page in Profile, under Sign out of Stellar: signing out keeps the key and the funds with the account"))
         }
     }
 

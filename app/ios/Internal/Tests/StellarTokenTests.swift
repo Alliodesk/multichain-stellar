@@ -6,7 +6,7 @@
 // CODE:G…, in any case; a look-alike warned of), a failed search said as
 // one with Retry and one not answered yet as searching, never as no match, a page the search opened knowing its asset at
 // once, and the source rules both files keep.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -144,12 +144,12 @@ final class StellarTokenTests: XCTestCase {
         L10n.locale = Locale(identifier: "en")
         defer { L10n.locale = saved }
         let xlm = try market("XLM", code: "XLM", classic: "native")
-        XCTAssertEqual(Page.sourceLine(xlm, isTestnet: true), "Mainnet market price (Kraken XLM/USD). Testnet XLM has no value.")
+        XCTAssertEqual(Page.sourceLine(xlm, isTestnet: true), "Mainnet market price (Kraken XLM/USD).")
         XCTAssertEqual(Page.sourceLine(xlm, isTestnet: false), "Market price (Kraken XLM/USD).")
         let usdc = try market("USDC", code: "USDC", classic: "USDC:\(circle)", market: "Kraken USDC/USD")
-        XCTAssertEqual(Page.sourceLine(usdc, isTestnet: true), "Mainnet market price (Kraken USDC/USD). Testnet USDC has no value.")
+        XCTAssertEqual(Page.sourceLine(usdc, isTestnet: true), "Mainnet market price (Kraken USDC/USD).")
         let curve = try market(coin, kind: "launch", code: "ECAT", badges: ["launch"], source: "curve", market: nil, quote: "XLM", phase: "curve")
-        XCTAssertEqual(Page.sourceLine(curve, isTestnet: true), "Price on its DyorHQ curve, in XLM.")
+        XCTAssertEqual(Page.sourceLine(curve, isTestnet: true), "Price on its launch curve, in XLM.")
         let pool = try market(graduated, kind: "launch", code: "GRAD", badges: ["launch"], source: "pool", market: nil, quote: "USDC", phase: "graduated")
         XCTAssertEqual(Page.sourceLine(pool, isTestnet: true), "Price on Soroswap, in USDC.")
         XCTAssertNil(Page.sourceLine(try market("XLM", code: "XLM", market: nil), isTestnet: true), "a row that doesn't say: no line")
@@ -174,7 +174,7 @@ final class StellarTokenTests: XCTestCase {
         let found = try result(coin, kind: "launch", code: "ECAT", contract: coin, verified: true, phase: "curve", creator: issuer, generation: 2)
         let named = launched(row: curve, found: found)
         XCTAssertEqual(named.creator, issuer)
-        XCTAssertEqual(named.retired, false, "launchpad-v2's: The DyorHQ launchpad on Stellar")
+        XCTAssertEqual(named.retired, false, "launchpad-v2's: The Alliodesk launchpad on Stellar")
         XCTAssertTrue(named.isComplete)
         // A graduated coin swaps; a launch the board read says its own creator and launchpad.
         let graduate = launched(row: pool, read: try launchRead(graduated, phase: "graduated", graduated: true))
@@ -198,7 +198,7 @@ final class StellarTokenTests: XCTestCase {
         XCTAssertFalse(launched(found: try result(pasted, kind: "contract", code: "TKN", contract: pasted, verified: false)).isLaunch)
         XCTAssertFalse(launched(row: try market("XLM", code: "XLM")).onCurve)
 
-        // A launch coin carries no warning: "Launched on DyorHQ" says where it was made. A look-alike keeps its warning.
+        // A launch coin carries no warning: "Launched on Alliodesk" says where it was made. A look-alike keeps its warning.
         XCTAssertNil(Page.warning(row: curve, found: nil, holding: nil, unlisted: false, classic: false))
         let fake = try market(pasted, kind: "launch", code: "USDC", badges: ["launch", "lookAlike"], verified: false, source: "curve", phase: "curve")
         XCTAssertEqual(Page.warning(row: fake, found: nil, holding: nil, unlisted: false, classic: false), .imitation("USDC"))
@@ -237,7 +237,7 @@ final class StellarTokenTests: XCTestCase {
         let refund = Page.launchAction(phase: "rescued", retired: false, code: "ECAT")
         XCTAssertEqual(refund.title, "Refund ECAT on its Launch page")
         let line = try XCTUnwrap(refund.notice, "a holder in refund mode is told what to do")
-        XCTAssertEqual(line, "This coin's launch is in refund mode: refund it on its Launch page, at one fixed rate per coin for every holder and with no fees.")
+        XCTAssertEqual(line, "Refunds are open: one fixed rate per coin for every holder, no fees.")
         XCTAssertNotEqual(line, LaunchpadCurve.refundOnLaunchPage, "no curve sale on Stellar")
         XCTAssertEqual(Page.launchAction(phase: nil, retired: nil, code: "ECAT"), Page.LaunchAction(title: "Open ECAT's Launch page", notice: nil))
         // Monad's own translations, in the page's table.

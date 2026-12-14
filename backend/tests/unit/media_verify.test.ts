@@ -945,7 +945,7 @@ Deno.test("a ticket is reserved under the user's open tickets, their daily budge
       "Uploads you've already started need a few minutes to clear, or their links must expire, before another can start. Try again later.",
     ],
     ["address", "You've uploaded a lot today. Try again tomorrow."],
-    ["bucket", "DyorHQ's uploads are full for today. Try again tomorrow."],
+    ["bucket", "Alliodesk's uploads are full for today. Try again tomorrow."],
   ];
   for (const [reason, message] of messages) {
     reset();

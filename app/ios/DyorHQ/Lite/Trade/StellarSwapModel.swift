@@ -103,6 +103,10 @@ struct StellarSwapRoute: Equatable, Identifiable {
     var totalLossBps: Int? = nil
     /// The most this route sells at a price impact of 5% or less; nil when the amount is within it already.
     var maxAmountAtImpact: Int64? = nil
+    /// How the route splits the amount, as the quote says (`StellarQuoteRoute.plan`); nil from an older server.
+    var plan: [StellarQuoteRoute.Split]? = nil
+    /// The server's estimate of the route's network fee, in stroops (`StellarQuoteRoute.networkFee`); nil when unknown.
+    var networkFee: Int64? = nil
     var id: String { venue }
 
     /// A venue's name: proper names, never translated.
@@ -111,6 +115,7 @@ struct StellarSwapRoute: Equatable, Identifiable {
         case "sdex": "Stellar DEX" // not localized: the network's exchange, by name
         case "soroswap": "Soroswap"
         case "aquarius": "Aquarius"
+        case "phoenix": "Phoenix"
         default: venue.prefix(1).uppercased() + venue.dropFirst()
         }
     }
@@ -290,6 +295,8 @@ final class StellarSwapModel {
     @ObservationIgnored private let listed: Set<String>
     /// The network the build signs for, which names a classic asset's contract (`assetContract`).
     @ObservationIgnored private let network: StellarNetwork
+    /// The most a route's quoted network fee may be and still be read (`quotedFeeCeiling`).
+    @ObservationIgnored private let feeCeiling: Int64
     /// The account the quotes are asked for: part of `quoteKey`, so no quote made for another account stays reviewable.
     private(set) var account: String?
     /// Rows looked up for sides Top Tokens doesn't list.
@@ -338,6 +345,7 @@ final class StellarSwapModel {
         self.defaults = defaults
         listed = pinned.allContracts
         network = pinned.network
+        feeCeiling = Self.quotedFeeCeiling(pinned.feePolicy)
         allowsHighImpact = defaults.bool(forKey: StellarSwapImpact.overrideKey)
     }
 
@@ -618,7 +626,7 @@ final class StellarSwapModel {
     /// Every venue's route for what is on screen now that the phone would sign, the best first.
     var routes: [StellarSwapRoute] {
         guard amountIn > 0, let quote = currentResult else { return [] }
-        return Self.routes(quote, listed: listed)
+        return Self.routes(quote, listed: listed, feeCeiling: feeCeiling)
     }
 
     /// The route the screen shows and Review takes: the best, the one that brings the most, whichever venue it is.
@@ -689,7 +697,7 @@ final class StellarSwapModel {
                 // Only the answer to this very request: the review binds the answer's amount and minimum, so an answer
                 // for another amount, pair, direction or slippage is never shown or reviewed.
                 let matches = answers(answer, sell: request.sell, buy: request.buy, amount: request.amount, slippageBps: request.slippageBps)
-                let offered = matches ? Self.routes(answer, listed: listed) : []
+                let offered = matches ? Self.routes(answer, listed: listed, feeCeiling: feeCeiling) : []
                 // An answer whose every route the phone would refuse to sign is no route at all: Monad's words, and
                 // nothing to review (a server that offered such a route before it kept to the allowlist itself).
                 result = offered.isEmpty ? nil : answer
@@ -755,8 +763,10 @@ final class StellarSwapModel {
 
     /// A quote's routes, the best first: one per venue that answered (`SwapQuote.routes`), but for a venue Swap doesn't
     /// offer (`venues`) and a route the phone would refuse to sign (`signable`), so the first left is the best. An older
-    /// server's answer without them is its best route only, the one the store binds without them.
-    static func routes(_ quote: SwapQuote, listed: Set<String>) -> [StellarSwapRoute] {
+    /// server's answer without them is its best route only, the one the store binds without them. A route's network fee
+    /// estimate above `feeCeiling` (`quotedFeeCeiling`) is dropped as no estimate, so Swap prices that step as the fee
+    /// table does.
+    static func routes(_ quote: SwapQuote, listed: Set<String>, feeCeiling: Int64 = .max) -> [StellarSwapRoute] {
         guard let routes = quote.routes, !routes.isEmpty else {
             let best = quote.best
             guard venues.contains(best.venue.lowercased()) else { return [] }
@@ -772,6 +782,8 @@ final class StellarSwapModel {
             shown.valueOutUsd = r.valueOutUsd
             shown.totalLossBps = r.totalLossBps
             shown.maxAmountAtImpact = r.maxAmountAtImpact.flatMap { Int64($0) }
+            shown.plan = r.plan
+            shown.networkFee = r.networkFee.flatMap { Int64($0) }.flatMap { $0 >= 0 && $0 <= feeCeiling ? $0 : nil }
             return shown
         }
     }
@@ -796,6 +808,13 @@ final class StellarSwapModel {
     /// (the smallest Int has no positive counterpart, so it can't be negated).
     static func impactMagnitude(_ bps: Int) -> Int {
         bps == .min ? 10_000 : min(abs(bps), 10_000)
+    }
+
+    /// The most a route's quoted network fee (one transaction's) may be and still be read: with user fee ceilings
+    /// (mainnet), the most any transaction may declare (`FeePolicy.maxFee`), as no plan's step can cost more; without
+    /// them (testnet), 100 XLM, far past any swap's fee. A figure above it is a server's mistake, never a fee to show.
+    static func quotedFeeCeiling(_ policy: FeePolicy) -> Int64 {
+        policy.userCeilings ? min(policy.maxFee, policy.planMaxFee) : 1_000_000_000
     }
 
     /// A swap's minimum as the store binds it (`LiteStore.swapPlan`): the route's own minimum, never less than the quoted

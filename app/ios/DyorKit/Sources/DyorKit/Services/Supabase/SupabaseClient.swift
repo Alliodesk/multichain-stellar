@@ -27,9 +27,9 @@ public enum SupabaseError: LocalizedError {
         switch self {
         case .http(let code, let body):
             if code == 500, body.contains("APP_JWT_SECRET") { return L10n.tr("Sign-in isn't finished on the server yet (APP_JWT_SECRET not set).") }
-            if (500...599).contains(code) { return L10n.tr("DyorHQ's server isn't answering right now (\(String(code))). Try again in a minute.") }
+            if (500...599).contains(code) { return L10n.tr("Alliodesk's server isn't answering right now (\(String(code))). Try again in a minute.") }
             return L10n.tr("Supabase request failed (\(String(code))).")
-        case .notSignedIn: return L10n.tr("Sign in to DyorHQ to continue.")
+        case .notSignedIn: return L10n.tr("Sign in to Alliodesk to continue.")
         case .decoding(let what): return L10n.tr("Could not read \(what) from the server.")
         case .signInRejected(let reason):
             // not localized: the server's own English reason, matched as it sends it

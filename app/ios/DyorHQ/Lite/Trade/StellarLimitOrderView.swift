@@ -75,7 +75,7 @@ struct StellarLimitOrderView: View {
             }
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(Text(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")))
+            .navigationTitle(tr(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -118,7 +118,7 @@ struct StellarLimitOrderView: View {
                           isDisabled: amount == nil || price == nil || store == nil) { review() }
         } footer: {
             if let reserve = store?.orders.flatMap({ Int64($0.reserveStroops) }) {
-                Paragraph(LocalizedStringResource("No DyorHQ fee. Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: DyorHQ charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and DyorHQ are never translated"))
+                Paragraph(LocalizedStringResource("No Alliodesk fee. Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated"))
             }
         }
     }

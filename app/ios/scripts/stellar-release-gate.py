@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The release gate of DyorHQ on Stellar: what an archive must pass before it goes to TestFlight or the App Store.
+"""The release gate of Alliodesk on Stellar: what an archive must pass before it goes to TestFlight or the App Store.
 
 Four parts, each run where its inputs exist:
 
     python3 -I scripts/stellar-release-gate.py tree                         # before archiving, from app/ios
-    python3 -I scripts/stellar-release-gate.py built <DerivedData> <DyorHQ.app>   # after archiving, before upload
+    python3 -I scripts/stellar-release-gate.py built <DerivedData> <Alliodesk.app>   # after archiving, before upload
     python3 -I scripts/stellar-release-gate.py settings                     # the archive's build phase, before compiling
     python3 -I scripts/stellar-release-gate.py plist <built Info.plist>     # the archive's build phase, after the plist
 
@@ -50,7 +50,7 @@ from urllib.parse import urlparse
 
 IOS = Path(__file__).resolve().parent.parent  # app/ios
 APP = IOS.parent  # app/
-TARGET = "DyorHQ"
+TARGET = "Alliodesk"
 QA_CONDITION = "STELLAR_QA_PINS"
 PINNED_OK = ("", "testnet")
 ATS_EXCEPTIONS = ("NSAllowsLocalNetworking", "NSAllowsArbitraryLoads", "NSAllowsArbitraryLoadsInWebContent",
@@ -143,7 +143,7 @@ def check_project():
                if path[:1] == ("settings",) and (path[1:2] == ("base",) or path[1:3] == ("configs", "Release"))}
     api = expand(release.get("LITE_API_URL", ""))
     if not api:
-        refuse("project.yml: the DyorHQ target's Release config sets no LITE_API_URL")
+        refuse(f"project.yml: the {TARGET} target's Release config sets no LITE_API_URL")
     elif problem := hosted_api(api):
         refuse(f"project.yml: the Release LITE_API_URL {problem}")
     mainnet = expand(release.get("LITE_API_URL_MAINNET", ""))

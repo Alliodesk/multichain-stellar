@@ -569,30 +569,31 @@
         }
       }
     },
-    "%@ confirms it's your passkey, even if your session is open. Your data on the server is deleted first; only then is the passkey removed and this phone cleared. This cannot be undone." : {
+    "%@ confirms it's your passkey. Your server data is deleted first, then the passkey and this iPhone's data. This cannot be undone." : {
+      "comment" : "Delete Account for a passkey account, under the delete button: %@ (Face ID, Touch ID or your passkey) confirms the passkey; the server data goes first, then the passkey and what this iPhone keeps. It can't be undone",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ confirma que es tu llave de acceso, aunque tu sesión esté abierta. Primero se eliminan tus datos del servidor; solo entonces se elimina la llave de acceso y se borra la cuenta de este teléfono. Esto no se puede deshacer."
+            "value" : "%@ confirma que es tu llave de acceso. Primero se eliminan tus datos del servidor y después la llave de acceso y los datos de este iPhone. Esto no se puede deshacer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La confirmation avec %@ vérifie qu'il s'agit bien de votre clé d'accès, même si votre session est ouverte. Vos données sur le serveur sont d'abord supprimées ; ce n'est qu'ensuite que la clé d'accès est retirée et que ce téléphone est effacé. Cette action est irréversible."
+            "value" : "La confirmation avec %@ vérifie qu'il s'agit bien de votre clé d'accès. Vos données sur le serveur sont supprimées d'abord, puis la clé d'accès et les données de cet iPhone. Cette action est irréversible."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "세션이 열려 있더라도 %@로 본인의 패스키인지 확인해요. 서버에 있는 데이터가 먼저 삭제되고, 그다음에 패스키가 제거되며 이 휴대폰의 데이터가 지워져요. 이 작업은 되돌릴 수 없어요."
+            "value" : "%@로 본인의 패스키인지 확인해요. 서버 데이터가 먼저 삭제되고, 그다음 패스키와 이 iPhone의 데이터가 삭제돼요. 이 작업은 되돌릴 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 会确认这是你的通行密钥，即使你的会话已开启也是如此。服务器上你的数据会先被删除；之后才会移除通行密钥并清除这台手机上的数据。此操作无法撤销。"
+            "value" : "%@ 会确认这是你的通行密钥。服务器上的数据会先被删除，然后是通行密钥和此 iPhone 上的数据。此操作无法撤销。"
           }
         }
       }
@@ -4970,34 +4971,6 @@
         }
       }
     },
-    "A passkey account unlocks with Face ID or Touch ID, and iCloud Keychain keeps its passkey on your other Apple devices." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cuenta con llave de acceso se desbloquea con Face ID o Touch ID, y el Llavero de iCloud guarda su llave de acceso en tus otros dispositivos Apple."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un compte à clé d'accès se déverrouille avec Face ID ou Touch ID, et le trousseau iCloud conserve sa clé d'accès sur vos autres appareils Apple."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "패스키 계정은 Face ID 또는 Touch ID로 잠금 해제되고, iCloud 키체인이 다른 Apple 기기에도 패스키를 보관해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通行密钥账户可通过 Face ID 或 Touch ID 解锁，iCloud 钥匙串会在你的其他 Apple 设备上保留其通行密钥。"
-          }
-        }
-      }
-    },
     "A past Moments cohort" : {
       "localizations" : {
         "es" : {
@@ -5937,6 +5910,64 @@
         }
       }
     },
+    "Alerts arrive only while Alliodesk is open, and each fires once." : {
+      "comment" : "Price Alerts, under the list: alerts are checked on the phone while the app is open, never while it is closed, and each one fires once, then goes. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas solo llegan mientras Alliodesk está abierta, y cada una se activa una vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les alertes n'arrivent que lorsque Alliodesk est ouvert, et chacune se déclenche une fois."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림은 Alliodesk가 열려 있을 때만 도착하고, 각 알림은 한 번만 울려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有在 Alliodesk 打开时才会收到提醒，且每个提醒只触发一次。"
+          }
+        }
+      }
+    },
+    "Alerts arrive only while Alliodesk is open." : {
+      "comment" : "Notifications settings, under Enable Notifications: alerts are made on the phone while the app runs, so none arrive while it is closed. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las alertas solo llegan mientras Alliodesk está abierta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les alertes n'arrivent que lorsque Alliodesk est ouvert."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알림은 Alliodesk가 열려 있을 때만 도착해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有在 Alliodesk 打开时才会收到提醒。"
+          }
+        }
+      }
+    },
     "Alerts arrive while DyorHQ is open, on any screen: order fills, a Perps position at 80% and 90% of its margin in use, and price alerts. Nothing arrives while DyorHQ is closed, so don't rely on them to protect a position: set a stop-loss on it. Everything is also kept in the in-app center." : {
       "comment" : "Notifications settings: which alerts DyorHQ sends. Write 80% and 90% as they are, the percent sign right after the number",
       "localizations" : {
@@ -5962,62 +5993,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DyorHQ 打开时，在任何界面都会收到提醒：订单成交、永续仓位的保证金使用率达到 80% 和 90%，以及价格提醒。DyorHQ 关闭时不会收到任何提醒，所以不要依赖它们来保护仓位：为仓位设置止损。所有提醒也会保存在应用内的通知中心。"
-          }
-        }
-      }
-    },
-    "Alerts arrive while DyorHQ is open. iOS pauses the app in the background, so nothing reaches your lock screen while DyorHQ is closed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las alertas llegan mientras DyorHQ está abierta. iOS pausa la app en segundo plano, así que no llega nada a tu pantalla bloqueada mientras DyorHQ está cerrada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les alertes arrivent quand DyorHQ est ouvert. iOS met l'app en pause en arrière-plan : rien n'atteint donc votre écran verrouillé tant que DyorHQ est fermé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알림은 DyorHQ가 열려 있을 때 도착해요. iOS는 백그라운드에서 앱을 일시 정지하므로, DyorHQ가 닫혀 있는 동안에는 잠금 화면에 아무 알림도 표시되지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 打开时会收到提醒。iOS 会在后台暂停应用，因此 DyorHQ 关闭时，你的锁屏上不会收到任何提醒。"
-          }
-        }
-      }
-    },
-    "Alerts arrive while DyorHQ is open: it checks prices every 30 seconds on any screen, and again as soon as you come back to it. iOS pauses the app in the background, so an alert can't reach your lock screen while DyorHQ is closed, and a price that crosses and comes back in the meantime isn't reported. An alert fires once, then it's removed. To protect a perp position, set a stop-loss on it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las alertas llegan mientras DyorHQ está abierta: revisa los precios cada 30 segundos en cualquier pantalla, y otra vez en cuanto vuelves a la app. iOS pausa la app en segundo plano, así que una alerta no puede llegar a tu pantalla bloqueada mientras DyorHQ está cerrada, y si un precio cruza tu objetivo y vuelve mientras tanto, no se notifica. Una alerta se activa una vez y luego se elimina. Para proteger una posición en perpetuos, ponle un stop loss."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les alertes arrivent quand DyorHQ est ouvert : l'app vérifie les prix toutes les 30 secondes sur n'importe quel écran, puis à nouveau dès que vous y revenez. iOS met l'app en pause en arrière-plan : une alerte ne peut donc pas atteindre votre écran verrouillé tant que DyorHQ est fermé, et un prix qui franchit le seuil puis revient entre-temps n'est pas signalé. Une alerte se déclenche une fois, puis elle est supprimée. Pour protéger une position perp, placez-y un stop loss."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "알림은 DyorHQ가 열려 있을 때 도착합니다. DyorHQ는 어느 화면에서든 30초마다 가격을 확인하며, 앱으로 돌아오는 즉시 다시 확인합니다. iOS는 백그라운드에서 앱을 일시 정지하므로 DyorHQ가 닫혀 있는 동안에는 알림이 잠금 화면에 도착할 수 없으며, 그 사이에 가격이 목표가를 넘었다가 되돌아오면 알리지 않습니다. 알림은 한 번 울린 후 삭제됩니다. 무기한 선물 포지션을 보호하려면 손절을 설정하십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 打开时会收到提醒：在任何界面，它都会每 30 秒检查一次价格，你回到应用时也会立即再检查一次。iOS 会在后台暂停应用，因此 DyorHQ 关闭时，提醒无法到达你的锁屏，而且在此期间价格穿过目标后又回来的情况不会被报告。提醒只触发一次，之后即被移除。如需保护永续合约仓位，应为其设置止损。"
           }
         }
       }
@@ -6106,6 +6081,127 @@
         }
       }
     },
+    "Alliodesk %@ · %@ · Self-custodial." : {
+      "comment" : "Profile's last line: the app's name (Alliodesk, never translated), %1$@ its version (1.0), %2$@ its tagline (kept in English), and that the app is self-custodial",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Alliodesk %1$@ · %2$@ · Self-custodial."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %1$@ · %2$@ · De autocustodia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %1$@ · %2$@ · Non custodial."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %1$@ · %2$@ · 셀프 커스터디."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %1$@ · %2$@ · 自托管。"
+          }
+        }
+      }
+    },
+    "Alliodesk %@ · Monad mainnet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Mainnet de Monad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Monad mainnet"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Monad 메인넷"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk %@ · Monad 主网"
+          }
+        }
+      }
+    },
+    "Alliodesk notifies you once when %@ falls below this price." : {
+      "comment" : "New Alert, under the target, for Falls below: one notification when the token's price goes below the target. %@ is the token's symbol. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk te avisa una vez cuando %@ baje de este precio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk vous avertit une fois quand %@ passe sous ce prix."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 가격이 이 가격 아래로 내려가면 Alliodesk가 한 번 알려 드려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 跌破此价格时，Alliodesk 会通知你一次。"
+          }
+        }
+      }
+    },
+    "Alliodesk notifies you once when %@ rises above this price." : {
+      "comment" : "New Alert, under the target, for Rises above: one notification when the token's price goes above the target. %@ is the token's symbol. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk te avisa una vez cuando %@ supere este precio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk vous avertit une fois quand %@ dépasse ce prix."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 가격이 이 가격보다 오르면 Alliodesk가 한 번 알려 드려요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 涨过此价格时，Alliodesk 会通知你一次。"
+          }
+        }
+      }
+    },
     "Allocation" : {
       "localizations" : {
         "es" : {
@@ -6190,30 +6286,31 @@
         }
       }
     },
-    "Also stop using Sign in with Apple for DyorHQ: open Settings, tap your name, tap Sign in with Apple, select DyorHQ, then tap Delete." : {
+    "Also stop using Sign in with Apple for Alliodesk: open Settings, tap your name, tap Sign in with Apple, select Alliodesk (or DyorHQ), then tap Delete." : {
+      "comment" : "Delete Account for a Sign in with Apple account: Apple's own steps to stop using Sign in with Apple for the app, which iOS may still list under its earlier name, DyorHQ. Alliodesk and DyorHQ are never translated; Settings, Sign in with Apple and Delete as iOS names them",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deja también de usar Iniciar sesión con Apple para DyorHQ: abre Ajustes, toca tu nombre, toca Iniciar sesión con Apple, selecciona DyorHQ y luego toca Eliminar."
+            "value" : "Deja también de usar Iniciar sesión con Apple para Alliodesk: abre Ajustes, toca tu nombre, toca Iniciar sesión con Apple, selecciona Alliodesk (o DyorHQ) y luego toca Eliminar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cessez aussi d'utiliser « Se connecter avec Apple » pour DyorHQ : ouvrez Réglages, touchez votre nom, touchez « Se connecter avec Apple », sélectionnez DyorHQ, puis touchez Supprimer."
+            "value" : "Cessez aussi d'utiliser « Se connecter avec Apple » pour Alliodesk : ouvrez Réglages, touchez votre nom, touchez « Se connecter avec Apple », sélectionnez Alliodesk (ou DyorHQ), puis touchez Supprimer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ에 대한 Apple로 로그인 사용도 중단하세요. ‘설정’을 열고 이름을 탭한 다음, ‘Apple로 로그인’을 탭하고 DyorHQ를 선택한 후 ‘삭제’를 탭하세요."
+            "value" : "Alliodesk에 대한 Apple로 로그인 사용도 중단하세요. ‘설정’을 열고 이름을 탭한 다음, ‘Apple로 로그인’을 탭하고 Alliodesk(또는 DyorHQ)를 선택한 후 ‘삭제’를 탭하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同时停止对 DyorHQ 使用“通过 Apple 登录”：打开“设置”，轻点你的名字，轻点“通过 Apple 登录”，选择 DyorHQ，然后轻点“删除”。"
+            "value" : "同时停止对 Alliodesk 使用“通过 Apple 登录”：打开“设置”，轻点你的名字，轻点“通过 Apple 登录”，选择 Alliodesk（或 DyorHQ），然后轻点“删除”。"
           }
         }
       }
@@ -6470,30 +6567,31 @@
         }
       }
     },
-    "Anyone with this key has full control of your funds. Never share it — DyorHQ support will never ask for it." : {
+    "Anyone with this key has full control of your funds. Never share it — Alliodesk support will never ask for it." : {
+      "comment" : "The warning under an exported key: whoever has the key controls the funds; never share it, and the app's support team never asks for it. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cualquier persona con esta clave tiene control total de tus fondos. Nunca la compartas. El soporte de DyorHQ nunca te la pedirá."
+            "value" : "Cualquier persona con esta clave tiene control total de tus fondos. Nunca la compartas. El soporte de Alliodesk nunca te la pedirá."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quiconque possède cette clé a le contrôle total de vos fonds. Ne la partagez jamais — l'assistance DyorHQ ne vous la demandera jamais."
+            "value" : "Quiconque possède cette clé a le contrôle total de vos fonds. Ne la partagez jamais — l'assistance Alliodesk ne vous la demandera jamais."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 키를 가진 사람은 누구나 자금에 대한 완전한 통제권을 갖습니다. 절대 공유하지 마십시오 — DyorHQ 고객 지원팀은 절대 이 키를 요청하지 않습니다."
+            "value" : "이 키를 가진 사람은 누구나 자금을 완전히 통제할 수 있어요. 절대 공유하지 마세요 — Alliodesk 고객 지원팀은 절대 이 키를 요청하지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任何人只要拥有此私钥，就能完全控制你的资金。切勿分享。DyorHQ 客服绝不会向你索要私钥。"
+            "value" : "任何人只要拥有此私钥，就能完全控制你的资金。切勿分享。Alliodesk 客服绝不会向你索要私钥。"
           }
         }
       }
@@ -6725,30 +6823,31 @@
         }
       }
     },
-    "Asks for %@ (or your passcode) before every transaction is signed, and before App Lock can be turned off." : {
+    "Asks for %@ or your passcode before each signature, and before App Lock can be turned off." : {
+      "comment" : "Security › App Lock, under the switch: what App Lock asks for and when. %@ is Face ID, Touch ID or Optic ID",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pide %@ (o tu código) antes de firmar cada transacción y antes de que se pueda desactivar el Bloqueo de app."
+            "value" : "Pide %@ o tu código antes de cada firma y antes de que se pueda desactivar el Bloqueo de app."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demande %@ (ou votre code) avant la signature de chaque transaction, et avant de pouvoir désactiver le verrouillage de l'app."
+            "value" : "Demande %@ ou votre code avant chaque signature, et avant de pouvoir désactiver le verrouillage de l'app."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 트랜잭션에 서명하기 전과 앱 잠금을 끄기 전에 %@(또는 기기 암호)를 요구합니다."
+            "value" : "서명할 때마다, 그리고 앱 잠금을 끄기 전에 %@ 또는 기기 암호를 요청해요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每次签名交易前，以及关闭应用锁前，都会要求 %@（或你的锁屏密码）。"
+            "value" : "每次签名前以及关闭应用锁前，都会要求 %@ 或你的锁屏密码。"
           }
         }
       }
@@ -7133,34 +7232,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "均衡：推荐用于大多数兑换。"
-          }
-        }
-      }
-    },
-    "Balances and markets" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saldos y mercados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soldes et marchés"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잔액 및 마켓"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "余额与行情"
           }
         }
       }
@@ -9966,6 +10037,35 @@
         }
       }
     },
+    "Check the spelling or try a new search." : {
+      "comment" : "Under No Results for “…”: what to do next",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa la ortografía o prueba otra búsqueda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez l'orthographe ou essayez une autre recherche."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "철자를 확인하거나 다른 검색어를 입력하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请检查拼写或换个搜索词。"
+          }
+        }
+      }
+    },
     "Check this is the address you expect before importing." : {
       "localizations" : {
         "es" : {
@@ -11862,34 +11962,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收藏并毕业"
-          }
-        }
-      }
-    },
-    "Collect moments, graduate coins" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Colecciona Moments, gradúa monedas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collectez des Moments, faites graduer des jetons"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Moment 수집, 코인 졸업"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收藏 Moment，推动币毕业"
           }
         }
       }
@@ -14691,34 +14763,6 @@
         }
       }
     },
-    "Crypto headlines" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Titulares cripto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualités crypto"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "암호화폐 헤드라인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加密资讯头条"
-          }
-        }
-      }
-    },
     "Cumulative Volume" : {
       "localizations" : {
         "es" : {
@@ -15086,30 +15130,31 @@
         }
       }
     },
-    "Delete your DyorHQ account" : {
+    "Delete your Alliodesk account" : {
+      "comment" : "The Face ID or passcode prompt before an account is deleted while App Lock is on. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar tu cuenta de DyorHQ"
+            "value" : "Eliminar tu cuenta de Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer votre compte DyorHQ"
+            "value" : "Supprimer votre compte Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 계정 삭제"
+            "value" : "Alliodesk 계정 삭제"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除你的 DyorHQ 账户"
+            "value" : "删除你的 Alliodesk 账户"
           }
         }
       }
@@ -15676,68 +15721,6 @@
         }
       }
     },
-    "DyorHQ %@ · %@ · Self-custodial." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "DyorHQ %1$@ · %2$@ · Self-custodial."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %1$@ · %2$@ · De autocustodia."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %1$@ · %2$@ · Non custodial."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %1$@ · %2$@ · 셀프 커스터디."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %1$@ · %2$@ · 自托管。"
-          }
-        }
-      }
-    },
-    "DyorHQ %@ · Monad mainnet" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Mainnet de Monad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Monad mainnet"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Monad 메인넷"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ %@ · Monad 主网"
-          }
-        }
-      }
-    },
     "DyorHQ Moments" : {
       "localizations" : {
         "es" : {
@@ -15821,62 +15804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DyorHQ 从不持有你的密钥或资金。"
-          }
-        }
-      }
-    },
-    "DyorHQ notifies you once when it finds %@ above this price. Alerts arrive while DyorHQ is open: it checks every 30 seconds." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ te avisa una vez cuando encuentra %@ por encima de este precio. Las alertas llegan mientras DyorHQ está abierta: revisa cada 30 segundos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ vous avertit une fois lorsqu'il trouve %@ au-dessus de ce prix. Les alertes arrivent quand DyorHQ est ouvert : il vérifie toutes les 30 secondes."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 %@ 가격이 이 가격보다 높은 것을 확인하면 한 번 알림을 보내요. 알림은 DyorHQ가 열려 있을 때 도착하며, 30초마다 확인해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 发现 %@ 高于此价格时会通知你一次。DyorHQ 打开时会收到提醒：它每 30 秒检查一次。"
-          }
-        }
-      }
-    },
-    "DyorHQ notifies you once when it finds %@ below this price. Alerts arrive while DyorHQ is open: it checks every 30 seconds." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ te avisa una vez cuando encuentra %@ por debajo de este precio. Las alertas llegan mientras DyorHQ está abierta: revisa cada 30 segundos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ vous avertit une fois lorsqu'il trouve %@ en dessous de ce prix. Les alertes arrivent quand DyorHQ est ouvert : il vérifie toutes les 30 secondes."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 %@ 가격이 이 가격보다 낮은 것을 확인하면 한 번 알림을 보내요. 알림은 DyorHQ가 열려 있을 때 도착하며, 30초마다 확인해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 发现 %@ 低于此价格时会通知你一次。DyorHQ 打开时会收到提醒：它每 30 秒检查一次。"
           }
         }
       }
@@ -17578,6 +17505,35 @@
         }
       }
     },
+    "Face ID and permission prompts change the next time you open Alliodesk." : {
+      "comment" : "The Language screen's footer: screens iOS draws itself (Face ID, permission prompts) switch language only at the app's next launch. Alliodesk and Face ID are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID y las solicitudes de permisos cambian la próxima vez que abras Alliodesk."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID et les demandes d'autorisation changent à la prochaine ouverture d'Alliodesk."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID와 권한 요청은 다음에 Alliodesk를 열 때 바뀌어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face ID 和权限提示会在你下次打开 Alliodesk 时更改。"
+          }
+        }
+      }
+    },
     "Failed" : {
       "comment" : "A bridge's status [tight]",
       "localizations" : {
@@ -18451,34 +18407,6 @@
         }
       }
     },
-    "From sign-in to your first trade" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde el inicio de sesión hasta tu primera operación"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De la connexion à votre première transaction"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로그인부터 첫 거래까지"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从登录到你的第一笔交易"
-          }
-        }
-      }
-    },
     "Full range · locked forever" : {
       "localizations" : {
         "es" : {
@@ -19284,34 +19212,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "毕业交易场所"
-          }
-        }
-      }
-    },
-    "Guides to every part of DyorHQ" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guías de cada parte de DyorHQ"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guides pour chaque partie de DyorHQ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ의 모든 기능에 대한 가이드"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 各部分的使用指南"
           }
         }
       }
@@ -21361,34 +21261,6 @@
         }
       }
     },
-    "Keep Showing gives you another minute. Nothing else is asked." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seguir mostrando te da un minuto más. No se pide nada más."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Afficher encore » vous donne une minute de plus. Rien d'autre n'est demandé."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "‘계속 표시’를 누르면 1분이 더 주어집니다. 그 밖에 요청하는 것은 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“继续显示”会再给你一分钟。不会再要求任何其他操作。"
-          }
-        }
-      }
-    },
     "Keeper trigger" : {
       "localizations" : {
         "es" : {
@@ -21837,34 +21709,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发射代币后，它会连同市值和表现显示在这里。"
-          }
-        }
-      }
-    },
-    "Launch and trade new coins" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lanza y opera monedas nuevas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lancez et tradez de nouveaux jetons"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 코인 런칭 및 거래"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发射和交易新币"
           }
         }
       }
@@ -26638,6 +26482,35 @@
         }
       }
     },
+    "No Results for “%@”" : {
+      "comment" : "A search that found nothing, as a heading. The value is what was typed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay resultados para “%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat pour « %@ »"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”에 대한 결과 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有“%@”的结果"
+          }
+        }
+      }
+    },
     "No biometrics enrolled on this device." : {
       "localizations" : {
         "es" : {
@@ -28200,36 +28073,37 @@
         }
       }
     },
-    "Nothing was deleted: removing the email sign-in DyorHQ created at Privy didn't work (%@). Try again in a few minutes, or contact %@." : {
+    "Nothing was deleted: your email sign-in at Privy couldn't be removed (%@). Try again in a few minutes, or contact %@." : {
+      "comment" : "Delete Account for an Email & Password account: the email sign-in at Privy couldn't be removed, so nothing was deleted. %1$@ is the reason, %2$@ the support email address. Privy is never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Nothing was deleted: removing the email sign-in DyorHQ created at Privy didn't work (%1$@). Try again in a few minutes, or contact %2$@."
+            "value" : "Nothing was deleted: your email sign-in at Privy couldn't be removed (%1$@). Try again in a few minutes, or contact %2$@."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se eliminó nada: no se pudo quitar el inicio de sesión con correo electrónico que DyorHQ creó en Privy (%1$@). Vuelve a intentarlo en unos minutos o contacta con %2$@."
+            "value" : "No se eliminó nada: no se pudo quitar tu inicio de sesión con correo electrónico en Privy (%1$@). Vuelve a intentarlo en unos minutos o contacta con %2$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été supprimé : la suppression de la connexion par e-mail créée par DyorHQ chez Privy a échoué (%1$@). Réessayez dans quelques minutes ou contactez %2$@."
+            "value" : "Rien n'a été supprimé : votre connexion par e-mail chez Privy n'a pas pu être retirée (%1$@). Réessayez dans quelques minutes ou contactez %2$@."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "아무것도 삭제되지 않았어요. DyorHQ가 Privy에 만든 이메일 로그인을 제거하지 못했어요(%1$@). 몇 분 후 다시 시도하거나 %2$@에 문의하세요."
+            "value" : "아무것도 삭제되지 않았어요. Privy의 이메일 로그인을 제거하지 못했어요(%1$@). 몇 분 후 다시 시도하거나 %2$@에 문의하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未删除任何内容：移除 DyorHQ 在 Privy 创建的邮箱登录方式失败（%1$@）。几分钟后重试，或联系 %2$@。"
+            "value" : "未删除任何内容：无法移除你在 Privy 的邮箱登录方式（%1$@）。几分钟后重试，或联系 %2$@。"
           }
         }
       }
@@ -28348,6 +28222,35 @@
         }
       }
     },
+    "Notifications are off for Alliodesk in iOS Settings. Turn them on there to get alerts." : {
+      "comment" : "Notifications settings, when iOS Settings has the app's notifications turned off: turn them on there. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notificaciones de Alliodesk están desactivadas en los Ajustes de iOS. Actívalas allí para recibir alertas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notifications sont désactivées pour Alliodesk dans les Réglages d'iOS. Activez-les dans les Réglages pour recevoir des alertes."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS 설정에서 Alliodesk 알림이 꺼져 있어요. 알림을 받으려면 설정에서 켜세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 的通知已在 iOS 设置中关闭。在那里开启通知即可收到提醒。"
+          }
+        }
+      }
+    },
     "Notifications are off. Turn them on in Profile → Notifications to be alerted; events are still recorded here." : {
       "localizations" : {
         "es" : {
@@ -28372,34 +28275,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "通知已关闭。在“个人资料”→“通知”中开启即可收到提醒；事件仍会记录在这里。"
-          }
-        }
-      }
-    },
-    "Notifications are turned off for DyorHQ in iOS Settings. Enable them there to receive alerts." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las notificaciones de DyorHQ están desactivadas en los Ajustes de iOS. Actívalas allí para recibir alertas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les notifications sont désactivées pour DyorHQ dans les Réglages d'iOS. Activez-les dans les Réglages pour recevoir des alertes."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "iOS 설정에서 DyorHQ 알림이 꺼져 있습니다. 알림을 받으려면 설정에서 켜십시오."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 的通知已在 iOS 设置中关闭。在那里启用通知即可收到提醒。"
           }
         }
       }
@@ -29323,30 +29198,31 @@
         }
       }
     },
-    "Opens the DyorHQ docs in Safari." : {
+    "Opens the Alliodesk docs in Safari." : {
+      "comment" : "VoiceOver hint of every Learn more link: it opens the app's documentation in Safari. Alliodesk and Safari are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre la documentación de DyorHQ en Safari."
+            "value" : "Abre la documentación de Alliodesk en Safari."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre la documentation DyorHQ dans Safari."
+            "value" : "Ouvre la documentation Alliodesk dans Safari."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Safari에서 DyorHQ 문서를 열어요."
+            "value" : "Safari에서 Alliodesk 문서를 열어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Safari 中打开 DyorHQ 文档。"
+            "value" : "在 Safari 中打开 Alliodesk 文档。"
           }
         }
       }
@@ -31273,34 +31149,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "周期"
-          }
-        }
-      }
-    },
-    "Perpetuals on Perpl" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perpetuos en Perpl"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contrats perpétuels sur Perpl"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perpl 무기한 선물"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Perpl 上的永续合约"
           }
         }
       }
@@ -33876,6 +33724,35 @@
         }
       }
     },
+    "Privy holds your %@ wallet's key, not Alliodesk. Export opens Privy's secure page; Alliodesk never sees the key." : {
+      "comment" : "Export Wallet for a Privy wallet: Privy, not the app, holds its key, and the export happens on Privy's own page. %@ is the sign-in method (Apple, Google, Email). Privy and Alliodesk are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privy guarda la clave de tu billetera de %@, no Alliodesk. Exportar abre la página segura de Privy; Alliodesk nunca ve la clave."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privy détient la clé de votre portefeuille %@, pas Alliodesk. L'export ouvre la page sécurisée de Privy ; Alliodesk ne voit jamais la clé."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 지갑의 키는 Alliodesk가 아니라 Privy가 보관해요. 내보내기를 하면 Privy의 보안 페이지가 열리며, Alliodesk는 키를 절대 보지 않아요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 %@ 钱包的密钥由 Privy 持有，而不是 Alliodesk。导出会打开 Privy 的安全页面；Alliodesk 从不查看该密钥。"
+          }
+        }
+      }
+    },
     "Proceeds" : {
       "comment" : "The USDC a creator or the platform earned from collects, a row label (a noun)",
       "localizations" : {
@@ -34407,34 +34284,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "时间范围"
-          }
-        }
-      }
-    },
-    "Read these before you trade" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lee esto antes de operar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À lire avant de trader"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "거래 전에 읽어 보세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "交易前先阅读这些内容"
           }
         }
       }
@@ -35481,34 +35330,6 @@
         }
       }
     },
-    "Removes this account from this iPhone. Your passkey keeps it — sign in again anytime." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quita esta cuenta de este iPhone. Tu llave de acceso la conserva: vuelve a iniciar sesión cuando quieras."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retire ce compte de cet iPhone. Votre clé d'accès le conserve — reconnectez-vous à tout moment."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 iPhone에서 이 계정을 제거해요. 패스키에 계정이 남아 있으니 언제든 다시 로그인할 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从此 iPhone 移除此账户。你的通行密钥会保留该账户，随时可以重新登录。"
-          }
-        }
-      }
-    },
     "Replace Wallet" : {
       "localizations" : {
         "es" : {
@@ -36439,34 +36260,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已保存到 DyorHQ。"
-          }
-        }
-      }
-    },
-    "Screens iOS draws itself, such as Face ID and permission prompts, change the next time you open DyorHQ." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las pantallas que dibuja el propio iOS, como Face ID y las solicitudes de permisos, cambian la próxima vez que abras DyorHQ."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les écrans affichés par iOS lui-même, comme Face ID et les demandes d'autorisation, changent à la prochaine ouverture de DyorHQ."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Face ID나 권한 요청처럼 iOS가 직접 표시하는 화면은 다음에 DyorHQ를 열 때 바뀌어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "由 iOS 自行绘制的界面（如 Face ID 和权限提示）会在你下次打开 DyorHQ 时更改。"
           }
         }
       }
@@ -38659,58 +38452,60 @@
         }
       }
     },
-    "Sign out of DyorHQ" : {
+    "Sign out of Alliodesk" : {
+      "comment" : "The Face ID or passcode prompt before signing out while App Lock is on. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerrar sesión en DyorHQ"
+            "value" : "Cerrar sesión en Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se déconnecter de DyorHQ"
+            "value" : "Se déconnecter d'Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ에서 로그아웃"
+            "value" : "Alliodesk에서 로그아웃"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从 DyorHQ 退出登录"
+            "value" : "从 Alliodesk 退出登录"
           }
         }
       }
     },
-    "Sign out of DyorHQ?" : {
+    "Sign out of Alliodesk?" : {
+      "comment" : "Profile › Sign Out: the confirmation's title. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Cerrar sesión en DyorHQ?"
+            "value" : "¿Cerrar sesión en Alliodesk?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se déconnecter de DyorHQ ?"
+            "value" : "Se déconnecter d'Alliodesk ?"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ에서 로그아웃할까요?"
+            "value" : "Alliodesk에서 로그아웃할까요?"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从 DyorHQ 退出登录？"
+            "value" : "从 Alliodesk 退出登录？"
           }
         }
       }
@@ -40646,34 +40441,6 @@
         }
       }
     },
-    "Support and community" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soporte y comunidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Assistance et communauté"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "고객 지원 및 커뮤니티"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "客服与社区"
-          }
-        }
-      }
-    },
     "Swap" : {
       "comment" : "Button: make the swap the review shows (a verb)",
       "localizations" : {
@@ -40857,34 +40624,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兑换历史"
-          }
-        }
-      }
-    },
-    "Swap across every Monad venue" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Intercambia en todas las plataformas de Monad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échangez sur toutes les plateformes Monad"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모든 Monad 거래소에서 스왑"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在所有 Monad 交易场所兑换"
           }
         }
       }
@@ -42011,34 +41750,6 @@
     "Telegram" : {
       "shouldTranslate" : false
     },
-    "Tell us what went wrong" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuéntanos qué salió mal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites-nous ce qui n'a pas fonctionné"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "어떤 문제가 있었는지 알려 주세요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "告诉我们出了什么问题"
-          }
-        }
-      }
-    },
     "Terms of Use" : {
       "localizations" : {
         "es" : {
@@ -42522,30 +42233,31 @@
         }
       }
     },
-    "The Privy account that verified your email, unless it's also another way into DyorHQ" : {
+    "The Privy account that verified your email, unless it's also another way into Alliodesk" : {
+      "comment" : "Delete Account, under What is deleted, for an Email & Password account: the Privy account that verified its email, kept when it is also another way to sign in. Alliodesk and Privy are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cuenta de Privy que verificó tu correo electrónico, salvo que también sea otra forma de acceder a DyorHQ"
+            "value" : "La cuenta de Privy que verificó tu correo electrónico, salvo que también sea otra forma de acceder a Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le compte Privy qui a vérifié votre e-mail, sauf s'il vous permet aussi d'accéder autrement à DyorHQ"
+            "value" : "Le compte Privy qui a vérifié votre e-mail, sauf s'il vous permet aussi d'accéder autrement à Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이메일을 인증한 Privy 계정(DyorHQ에 들어가는 다른 방법으로도 쓰이는 경우 제외)"
+            "value" : "이메일을 인증한 Privy 계정(Alliodesk에 들어가는 다른 방법으로도 쓰이는 경우 제외)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "验证你邮箱的 Privy 账户，除非它也是进入 DyorHQ 的另一种方式"
+            "value" : "验证你邮箱的 Privy 账户，除非它也是进入 Alliodesk 的另一种方式"
           }
         }
       }
@@ -45987,34 +45699,6 @@
         }
       }
     },
-    "This wallet is recreated from your email and password. Removing it deletes the device copy; keep your email and password, the only way back to the funds. A password reset can't bring them back: it creates a new, empty wallet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta billetera se vuelve a crear a partir de tu correo electrónico y tu contraseña. Al quitarla se elimina la copia del dispositivo; conserva tu correo electrónico y tu contraseña, la única forma de volver a los fondos. Restablecer la contraseña no puede recuperarlos: crea una billetera nueva y vacía."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce portefeuille est recréé à partir de votre e-mail et de votre mot de passe. Le retirer supprime la copie sur l'appareil ; conservez votre e-mail et votre mot de passe, seul moyen de récupérer les fonds. Une réinitialisation du mot de passe ne peut pas les récupérer : elle crée un nouveau portefeuille vide."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 지갑은 이메일과 비밀번호로 다시 만들어져요. 제거하면 기기의 사본이 삭제돼요. 자금으로 돌아갈 수 있는 유일한 방법인 이메일과 비밀번호를 잘 보관하세요. 비밀번호를 재설정해도 자금을 되찾을 수 없어요. 재설정하면 비어 있는 새 지갑이 만들어져요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此钱包由你的邮箱和密码重新生成。移除它会删除设备上的副本；保管好你的邮箱和密码，这是找回资金的唯一途径。重置密码无法找回资金：它会创建一个新的空钱包。"
-          }
-        }
-      }
-    },
     "This wallet was created on this device and is secured by your %@ account. DyorHQ never holds your keys." : {
       "localizations" : {
         "es" : {
@@ -46043,30 +45727,31 @@
         }
       }
     },
-    "This wallet's private key is removed from this device. Keep its recovery phrase or key somewhere safe; it is the only way back to the funds." : {
+    "This wallet's key is removed from this iPhone. Its recovery phrase or key is your only way back to the funds." : {
+      "comment" : "Delete Account for an imported wallet: its key leaves this iPhone, and the recovery phrase or key the user kept is the only way back to the funds",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La clave privada de esta billetera se elimina de este dispositivo. Guarda su frase de recuperación o su clave en un lugar seguro; es la única forma de volver a los fondos."
+            "value" : "La clave de esta billetera se elimina de este iPhone. Su frase de recuperación o su clave es tu única forma de volver a los fondos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La clé privée de ce portefeuille est supprimée de cet appareil. Conservez sa phrase de récupération ou sa clé en lieu sûr ; c'est le seul moyen de récupérer les fonds."
+            "value" : "La clé de ce portefeuille est supprimée de cet iPhone. Sa phrase de récupération ou sa clé est votre seul moyen de récupérer les fonds."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 지갑의 개인 키가 이 기기에서 제거돼요. 복구 구문이나 키를 안전한 곳에 보관하세요. 자금으로 돌아갈 수 있는 유일한 방법이에요."
+            "value" : "이 지갑의 키가 이 iPhone에서 제거돼요. 자금을 되찾을 수 있는 방법은 복구 구문이나 키뿐이에요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此钱包的私钥已从此设备移除。将其助记词或私钥保存在安全的地方；这是找回资金的唯一途径。"
+            "value" : "此钱包的密钥会从此 iPhone 移除。它的助记词或私钥是你找回资金的唯一途径。"
           }
         }
       }
@@ -48366,34 +48051,6 @@
         }
       }
     },
-    "Verify every contract DyorHQ uses" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica cada contrato que usa DyorHQ"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifiez chaque contrat utilisé par DyorHQ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ가 사용하는 모든 컨트랙트 확인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "验证 DyorHQ 使用的每个合约"
-          }
-        }
-      }
-    },
     "Verify your email" : {
       "localizations" : {
         "es" : {
@@ -48700,34 +48357,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "交易量周期"
-          }
-        }
-      }
-    },
-    "Volume, fees and P&L across DyorHQ" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volumen, comisiones y PnL en todo DyorHQ"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Volume, frais et PnL sur DyorHQ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 전체의 거래량, 수수료, 손익"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 全平台的交易量、手续费和盈亏"
           }
         }
       }
@@ -51013,34 +50642,6 @@
         }
       }
     },
-    "Your %@ wallet's key is held by Privy, not DyorHQ. Export opens Privy's own secure page — you re-confirm your Privy sign-in there, and the key is shown inside that page only. DyorHQ never sees or stores it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La clave de tu billetera de %@ la guarda Privy, no DyorHQ. Exportar abre la propia página segura de Privy: allí vuelves a confirmar tu inicio de sesión en Privy, y la clave solo se muestra dentro de esa página. DyorHQ nunca la ve ni la guarda."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La clé de votre portefeuille %@ est détenue par Privy, et non par DyorHQ. L'export ouvre la page sécurisée de Privy — vous y confirmez à nouveau votre connexion Privy, et la clé n'est affichée que dans cette page. DyorHQ ne la voit ni ne la stocke jamais."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 지갑의 키는 DyorHQ가 아닌 Privy가 보관합니다. 내보내기를 하면 Privy의 자체 보안 페이지가 열립니다 — 그곳에서 Privy 로그인을 다시 확인하며, 키는 그 페이지 안에서만 표시됩니다. DyorHQ는 키를 절대 보거나 저장하지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 %@ 钱包的密钥由 Privy 持有，而不是 DyorHQ。导出会打开 Privy 自己的安全页面：你需要在那里重新确认 Privy 登录，密钥只会在该页面内显示。DyorHQ 从不查看或存储它。"
-          }
-        }
-      }
-    },
     "Your %@ was deleveraged by Perpl." : {
       "localizations" : {
         "es" : {
@@ -51181,9 +50782,98 @@
         }
       }
     },
-    "Your All-in-One Crypto App" : {
-      "comment" : "DyorHQ's tagline, under the wordmark. Ask the owner before translating it.",
-      "shouldTranslate" : false
+    "Your Alliodesk data was deleted and this iPhone is signed out, but your %@ sign-in account at Privy wasn't deleted (%@). To finish, sign in with %@ again and delete the account once more, or contact %@." : {
+      "comment" : "Shown after a deletion: the account's data was deleted and the phone signed out, but the Privy sign-in account wasn't. %1$@ and %3$@ are the sign-in method (Apple, Google, Email), %2$@ the reason, %4$@ the support email address. Alliodesk and Privy are never translated",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your Alliodesk data was deleted and this iPhone is signed out, but your %1$@ sign-in account at Privy wasn't deleted (%2$@). To finish, sign in with %3$@ again and delete the account once more, or contact %4$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminaron tus datos de Alliodesk y se cerró la sesión en este iPhone, pero tu cuenta de inicio de sesión con %1$@ en Privy no se eliminó (%2$@). Para terminar, vuelve a iniciar sesión con %3$@ y elimina la cuenta otra vez, o contacta con %4$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos données Alliodesk ont été supprimées et cet iPhone est déconnecté, mais votre compte de connexion %1$@ chez Privy n'a pas été supprimé (%2$@). Pour terminer, reconnectez-vous avec %3$@ et supprimez à nouveau le compte, ou contactez %4$@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 데이터가 삭제되고 이 iPhone에서 로그아웃되었지만, Privy의 %1$@ 로그인 계정은 삭제되지 않았어요(%2$@). 마무리하려면 %3$@ 계정으로 다시 로그인해 계정을 한 번 더 삭제하거나, %4$@에 문의하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Alliodesk 数据已删除，此 iPhone 也已退出登录，但你在 Privy 的 %1$@ 登录账户未被删除（%2$@）。要完成删除，再次使用 %3$@ 登录并重新删除账户，或联系 %4$@。"
+          }
+        }
+      }
+    },
+    "Your Alliodesk data was deleted and this iPhone is signed out, but your Privy sign-in account couldn't be. Contact support to finish." : {
+      "comment" : "Shown after a deletion: the account's data was deleted and the phone signed out, but the server couldn't delete the Privy sign-in account (its deletion isn't set up there yet), so support must finish. Alliodesk and Privy are never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminaron tus datos de Alliodesk y se cerró la sesión en este iPhone, pero tu cuenta de inicio de sesión de Privy no se pudo eliminar. Contacta con soporte para terminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos données Alliodesk ont été supprimées et cet iPhone est déconnecté, mais votre compte de connexion Privy n'a pas pu l'être. Contactez l'assistance pour terminer."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 데이터가 삭제되고 이 iPhone에서 로그아웃되었지만, Privy 로그인 계정은 삭제하지 못했어요. 마무리하려면 고객 지원팀에 문의하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Alliodesk 数据已删除，此 iPhone 也已退出登录，但你的 Privy 登录账户无法删除。联系客服以完成删除。"
+          }
+        }
+      }
+    },
+    "Your Alliodesk profile, posts, comments, follows and reactions" : {
+      "comment" : "Delete Account, under What is deleted: the account's profile on the app's server, with its posts, comments, follows and reactions. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu perfil de Alliodesk, tus publicaciones, comentarios, seguimientos y reacciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre profil Alliodesk, vos publications, commentaires, abonnements et réactions"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 프로필, 게시물, 댓글, 팔로우 및 반응"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Alliodesk 个人资料、帖子、评论、关注和表情回应"
+          }
+        }
+      }
     },
     "Your Balance" : {
       "localizations" : {
@@ -51237,96 +50927,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的币"
-          }
-        }
-      }
-    },
-    "Your DyorHQ data was deleted and this iPhone is signed out, but the sign-in account (Privy) could not be: deletion isn't enabled on the server yet. Contact support to finish." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se eliminaron tus datos de DyorHQ y se cerró la sesión en este iPhone, pero la cuenta de inicio de sesión (Privy) no se pudo eliminar: la eliminación aún no está activada en el servidor. Contacta con soporte para terminar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vos données DyorHQ ont été supprimées et cet iPhone est déconnecté, mais le compte de connexion (Privy) n'a pas pu l'être : la suppression n'est pas encore activée sur le serveur. Contactez l'assistance pour terminer."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 데이터가 삭제되고 이 iPhone에서 로그아웃되었지만, 로그인 계정(Privy)은 삭제하지 못했어요. 서버에서 아직 삭제 기능이 활성화되지 않았어요. 마무리하려면 고객 지원팀에 문의하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 DyorHQ 数据已删除，此 iPhone 也已退出登录，但登录账户（Privy）无法删除：服务器尚未启用删除功能。联系客服以完成删除。"
-          }
-        }
-      }
-    },
-    "Your DyorHQ data was deleted and this iPhone is signed out, but your %@ sign-in account at Privy wasn't deleted (%@). To finish, sign in with %@ again and delete the account once more, or contact %@." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Your DyorHQ data was deleted and this iPhone is signed out, but your %1$@ sign-in account at Privy wasn't deleted (%2$@). To finish, sign in with %3$@ again and delete the account once more, or contact %4$@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se eliminaron tus datos de DyorHQ y se cerró la sesión en este iPhone, pero tu cuenta de inicio de sesión con %1$@ en Privy no se eliminó (%2$@). Para terminar, vuelve a iniciar sesión con %3$@ y elimina la cuenta otra vez, o contacta con %4$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vos données DyorHQ ont été supprimées et cet iPhone est déconnecté, mais votre compte de connexion %1$@ chez Privy n'a pas été supprimé (%2$@). Pour terminer, reconnectez-vous avec %3$@ et supprimez à nouveau le compte, ou contactez %4$@."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 데이터가 삭제되고 이 iPhone에서 로그아웃되었지만, Privy의 %1$@ 로그인 계정은 삭제되지 않았어요(%2$@). 마무리하려면 %3$@ 계정으로 다시 로그인해 계정을 한 번 더 삭제하거나, %4$@에 문의하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 DyorHQ 数据已删除，此 iPhone 也已退出登录，但你在 Privy 的 %1$@ 登录账户未被删除（%2$@）。要完成删除，再次使用 %3$@ 登录并重新删除账户，或联系 %4$@。"
-          }
-        }
-      }
-    },
-    "Your DyorHQ profile, posts, comments, follows and reactions" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu perfil de DyorHQ, tus publicaciones, comentarios, seguimientos y reacciones"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre profil DyorHQ, vos publications, commentaires, abonnements et réactions"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 프로필, 게시물, 댓글, 팔로우 및 반응"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 DyorHQ 个人资料、帖子、评论、关注和表情回应"
           }
         }
       }
@@ -51783,6 +51383,10 @@
         }
       }
     },
+    "Your all-in-one crypto app." : {
+      "comment" : "Alliodesk's tagline. Kept in English in every language: ask the owner before translating it.",
+      "shouldTranslate" : false
+    },
     "Your allocation" : {
       "localizations" : {
         "es" : {
@@ -52063,6 +51667,35 @@
         }
       }
     },
+    "Your email and password are the only way back to the funds. A password reset can't bring them back: it creates a new, empty wallet." : {
+      "comment" : "Delete Account for an Email & Password account: its wallet comes from the email and password, which are the only way back to the funds; a password reset makes a new, empty wallet instead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu correo electrónico y tu contraseña son la única forma de volver a los fondos. Restablecer la contraseña no puede recuperarlos: crea una billetera nueva y vacía."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre e-mail et votre mot de passe sont le seul moyen de récupérer les fonds. Une réinitialisation du mot de passe ne peut pas les récupérer : elle crée un nouveau portefeuille vide."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자금을 되찾을 수 있는 방법은 이메일과 비밀번호뿐이에요. 비밀번호를 재설정해도 자금을 되찾을 수 없어요. 재설정하면 비어 있는 새 지갑이 만들어져요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的邮箱和密码是找回资金的唯一途径。重置密码无法找回资金：它会创建一个新的空钱包。"
+          }
+        }
+      }
+    },
     "Your email is linked to the DyorHQ wallet %@. Going on moves your email to a new, empty wallet. Funds in %@ stay there, reachable only with its old password." : {
       "localizations" : {
         "en" : {
@@ -52125,30 +51758,31 @@
         }
       }
     },
-    "Your embedded wallet is deleted together with the Privy account. Send your funds elsewhere or export the wallet's key first; afterwards nobody can recover it." : {
+    "Your embedded wallet is deleted with the Privy account. Move your funds or export its key first: nobody can recover it after." : {
+      "comment" : "Delete Account for a Privy account (Apple, Google, email): its embedded wallet goes with the Privy account, so move the funds or export the key first; nobody can recover it afterwards. Privy is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu billetera integrada se elimina junto con la cuenta de Privy. Primero envía tus fondos a otro lugar o exporta la clave de la billetera; después, nadie podrá recuperarla."
+            "value" : "Tu billetera integrada se elimina con la cuenta de Privy. Mueve tus fondos o exporta su clave antes: después nadie podrá recuperarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre portefeuille intégré est supprimé avec le compte Privy. Envoyez d'abord vos fonds ailleurs ou exportez la clé du portefeuille ; ensuite, personne ne pourra le récupérer."
+            "value" : "Votre portefeuille intégré est supprimé avec le compte Privy. Déplacez vos fonds ou exportez sa clé avant : ensuite, personne ne pourra le récupérer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "내장 지갑은 Privy 계정과 함께 삭제돼요. 먼저 자금을 다른 곳으로 보내거나 지갑의 키를 내보내세요. 삭제 후에는 아무도 복구할 수 없어요."
+            "value" : "내장 지갑은 Privy 계정과 함께 삭제돼요. 먼저 자금을 옮기거나 키를 내보내세요. 삭제 후에는 아무도 복구할 수 없어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的嵌入式钱包会与 Privy 账户一起被删除。先将资金转到别处，或导出钱包的密钥；之后任何人都无法恢复它。"
+            "value" : "你的嵌入式钱包会与 Privy 账户一起被删除。请先转移资金或导出其密钥：之后任何人都无法恢复它。"
           }
         }
       }
@@ -52295,30 +51929,31 @@
         }
       }
     },
-    "Your passkey is this account's lock: signing asks for it whenever the session is locked, so App Lock doesn't add a second %@ prompt." : {
+    "Your passkey is this account's lock, so App Lock adds no second prompt." : {
+      "comment" : "Security › App Lock, under the section, for a passkey account: signing already asks for the passkey whenever its session is locked, so App Lock never asks a second time",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu llave de acceso es el bloqueo de esta cuenta: firmar la pide siempre que la sesión está bloqueada, así que el Bloqueo de app no añade una segunda solicitud de %@."
+            "value" : "Tu llave de acceso es el bloqueo de esta cuenta, así que el Bloqueo de app no añade una segunda solicitud."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre clé d'accès est le verrou de ce compte : la signature la demande chaque fois que la session est verrouillée, donc le verrouillage de l'app n'ajoute pas de seconde confirmation avec %@."
+            "value" : "Votre clé d'accès est le verrou de ce compte : le verrouillage de l'app n'ajoute donc pas de seconde demande."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "패스키가 이 계정의 잠금 장치입니다. 세션이 잠겨 있을 때마다 서명 시 패스키를 요청하므로, 앱 잠금이 %@ 요청을 한 번 더 추가하지 않습니다."
+            "value" : "패스키가 이 계정의 잠금 장치라서 앱 잠금이 요청을 한 번 더 추가하지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的通行密钥就是此账户的锁：会话锁定时，签名都会要求验证它，因此应用锁不会额外增加第二次 %@ 提示。"
+            "value" : "你的通行密钥就是此账户的锁，因此应用锁不会再额外提示。"
           }
         }
       }
@@ -52351,30 +51986,60 @@
         }
       }
     },
-    "Your passkey: DyorHQ asks your passkey app to remove it" : {
+    "Your passkey keeps this account. Sign in again anytime." : {
+      "comment" : "Profile, under Forget This Device for a passkey account: the passkey keeps the account, so the user can sign in again at any time",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tu llave de acceso: DyorHQ pide a tu app de llaves de acceso que la elimine"
+            "value" : "Tu llave de acceso conserva esta cuenta. Vuelve a iniciar sesión cuando quieras."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre clé d'accès : DyorHQ demande à votre app de clés d'accès de la supprimer"
+            "value" : "Votre clé d'accès conserve ce compte. Reconnectez-vous à tout moment."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "패스키: DyorHQ가 패스키 앱에 삭제를 요청해요"
+            "value" : "패스키에 이 계정이 남아 있어요. 언제든 다시 로그인하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的通行密钥：DyorHQ 会请求你的通行密钥应用将其移除"
+            "value" : "你的通行密钥会保留此账户。随时可以重新登录。"
+          }
+        }
+      }
+    },
+    "Your passkey: Alliodesk asks your passkey app to remove it" : {
+      "comment" : "Delete Account, under What is deleted, for a passkey account: the app asks the passkey app (Passwords, iCloud Keychain) to remove the passkey. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu llave de acceso: Alliodesk pide a tu app de llaves de acceso que la elimine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre clé d'accès : Alliodesk demande à votre app de clés d'accès de la supprimer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "패스키: Alliodesk가 패스키 앱에 삭제를 요청해요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的通行密钥：Alliodesk 会请求你的通行密钥应用将其移除"
           }
         }
       }
@@ -53935,6 +53600,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "现货"
+          }
+        }
+      }
+    },
+    "iCloud Keychain keeps your passkey on your other Apple devices." : {
+      "comment" : "Security › Passkeys, under the section, for a passkey account: iCloud Keychain keeps the passkey on the user's other Apple devices",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Llavero de iCloud guarda tu llave de acceso en tus otros dispositivos Apple."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le trousseau iCloud conserve votre clé d'accès sur vos autres appareils Apple."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 키체인이 다른 Apple 기기에도 패스키를 보관해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 钥匙串会在你的其他 Apple 设备上保留你的通行密钥。"
           }
         }
       }

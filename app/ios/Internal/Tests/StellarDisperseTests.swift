@@ -1,7 +1,7 @@
 // Disperse on Stellar (docs/DESIGN-stellar-native.md §3.5, §2.5): the tab's list as the screen edits it (add, remove
 // with Undo, merge, split, a reviewed import), which rows an issue marks, what a run paid batch by batch and what the
 // list keeps after one that stopped, the export, and the rules every gesture follows (`Motion`).
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

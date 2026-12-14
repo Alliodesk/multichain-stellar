@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Archive DyorHQ on Stellar (DyorHQ.xcodeproj, generated from project.yml: the app is Stellar's only) and upload it to
+# Archive Alliodesk on Stellar (Alliodesk.xcodeproj, generated from project.yml: the app is Stellar's only) and upload it to
 # TestFlight for the INTERNAL group only. The export sets testFlightInternalTestingOnly, so App Store Connect never lets
 # this build reach external testers or the App Store.
 #
@@ -31,15 +31,15 @@ restore_plists() { git checkout -- DyorHQ/Info.plist DyorKit/Package.resolved 2>
 trap restore_plists EXIT
 VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' DyorHQ/Info.plist)
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD" DyorHQ/Info.plist
-echo "DyorHQ internal $VERSION ($BUILD) · team $TEAM"
+echo "Alliodesk internal $VERSION ($BUILD) · team $TEAM"
 
-ARCHIVE=build/DyorHQ-Stellar-$VERSION-$BUILD.xcarchive
+ARCHIVE=build/Alliodesk-Stellar-$VERSION-$BUILD.xcarchive
 rm -rf "$ARCHIVE"
-xcodebuild -project DyorHQ.xcodeproj -scheme DyorHQ -configuration Release \
+xcodebuild -project Alliodesk.xcodeproj -scheme Alliodesk -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath DerivedDataInternalDevice \
   -allowProvisioningUpdates -skipMacroValidation -skipPackagePluginValidation archive | grep -E "error:|REFUSED|ARCHIVE (SUCCEEDED|FAILED)"
 
-APP="$ARCHIVE/Products/Applications/DyorHQ.app"
+APP="$ARCHIVE/Products/Applications/Alliodesk.app"
 [[ -d "$APP" ]] || { echo "Archive has no app bundle at $APP" >&2; exit 1; }
 # The internal app carries the build number asked for, and passes the gate's built part (the hosted Lite API, no App
 # Transport Security exception, no testnet-qa pins, its Stellar text translated).

@@ -3,7 +3,7 @@
 // once it has left, that a change records the stage it left, and that the steps without a session draw Landing. And the
 // app root around it: the screen on stays while the app signs out, and Import's buffers go whenever onboarding leaves
 // or the app goes to the background.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

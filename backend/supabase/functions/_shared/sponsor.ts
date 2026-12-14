@@ -44,11 +44,11 @@ export function refusalError(kind: SponsorKind, refusal: Refusal): ApiError {
     // The starter swap's own codes: the swap is built again as the user's (plans.ts), so this reaches the phone only
     // when a limit was reached between the build and the send.
     return refusal === "once"
-      ? new ApiError(409, "starter_used", "DyorHQ already paid for this account's first swap into XLM. Nothing was sent.", { limit: refusal, kind })
-      : new ApiError(429, "starter_unavailable", "DyorHQ's free first swap isn't available right now. Nothing was sent.", { limit: refusal, kind });
+      ? new ApiError(409, "starter_used", "Alliodesk already paid for this account's first swap into XLM. Nothing was sent.", { limit: refusal, kind })
+      : new ApiError(429, "starter_unavailable", "Alliodesk's free first swap isn't available right now. Nothing was sent.", { limit: refusal, kind });
   }
   if (refusal === "once") return new ApiError(409, "already_set_up", "Your account is already set up.");
-  return new ApiError(429, "sponsor_limit", "DyorHQ's free setup is busy today. Try again tomorrow.", { limit: refusal, kind });
+  return new ApiError(429, "sponsor_limit", "Alliodesk's free setup is busy today. Try again tomorrow.", { limit: refusal, kind });
 }
 
 /** Why DyorHQ wouldn't sponsor `kind` for this address now, or null when it would (lite.sponsorship_refusal), reserving

@@ -211,12 +211,12 @@ export async function writeLaunchMetadata(user: string, input: Partial<LaunchMet
   }
   if (description !== null && [...description].length > DESCRIPTION_MAX) throw bad("bad_arg", `Description: at most ${DESCRIPTION_MAX} characters.`);
   const image = optional(input.imageUrl, "imageUrl");
-  if (image !== null && !isOwnImage(image, user)) throw bad("bad_media", "Upload the image through DyorHQ first.");
+  if (image !== null && !isOwnImage(image, user)) throw bad("bad_media", "Upload the image through Alliodesk first.");
   const links: Links = { website: launchLink("website", input.website), x: launchLink("x", input.x), telegram: launchLink("telegram", input.telegram) };
   if (image !== null) {
     const state = await checkUpload(image.slice(mediaBase().length));
     if (state === "rejected") throw bad("bad_media", "That picture didn't upload as a picture. Choose it again.");
-    if (state !== "ok") throw bad("bad_media", "Upload the image through DyorHQ first.");
+    if (state !== "ok") throw bad("bad_media", "Upload the image through Alliodesk first.");
   }
   const uri = await putPublicObject(
     `launches/${user}/${crypto.randomUUID()}.json`,
@@ -247,7 +247,7 @@ export async function writeLaunchMetadata(user: string, input: Partial<LaunchMet
 export async function checkLaunchUri(user: string, uri: string, name: string, symbol: string): Promise<void> {
   if (uri === "") return;
   const rows = await sql()`select address, name, symbol from lite.launch_metadata where uri = ${uri}`;
-  if (rows.length === 0 || rows[0].address !== user) throw bad("bad_uri", "Write the coin's details through DyorHQ first.");
+  if (rows.length === 0 || rows[0].address !== user) throw bad("bad_uri", "Write the coin's details through Alliodesk first.");
   if (rows[0].name !== name || rows[0].symbol !== symbol) throw bad("bad_uri", "Those details are for another name or ticker.");
 }
 

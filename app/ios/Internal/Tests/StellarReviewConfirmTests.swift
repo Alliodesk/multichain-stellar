@@ -2,7 +2,7 @@
 // sheet (`StellarConfirmationSheet`, or Claim All's own), which builds the plan and reads the account, and signs and
 // sends nothing until its Confirm. Face ID, the passcode or the passkey is asked then, once per action (Claim All: once
 // per claim).
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

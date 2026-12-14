@@ -14,9 +14,9 @@
 // SwiftUI.
 //
 // Keeping the tables up to date:
-// 1. Sync: build DyorHQ.xcodeproj (SWIFT_EMIT_LOC_STRINGS is on), then
+// 1. Sync: build Alliodesk.xcodeproj (SWIFT_EMIT_LOC_STRINGS is on), then
 //    `xcrun xcstringstool sync ios/Internal/Resources/<table>.xcstrings --stringsdata <file>…` with every .stringsdata
-//    under the build's DyorHQ.build/Objects-normal (DerivedData/Build/Intermediates.noindex/DyorHQ.build/…).
+//    under the build's Alliodesk.build/Objects-normal (DerivedData/Build/Intermediates.noindex/Alliodesk.build/…).
 //    Never scripts/dev/strings-sync.sh: it syncs Localizable and DyorKit's catalog, not these tables.
 // 2. Translate: give every key es, fr, zh-Hans and ko (and its English), with the comment written at its call site; a key
 //    with a [tight] comment stays short. scripts/dev/check-strings.py reads every tracked ios/**/*.xcstrings, these tables

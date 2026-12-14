@@ -10,7 +10,7 @@ import WebKit
 /// - **Privy embedded wallets** (email / Apple / Google / passkey) — Privy's iOS SDK has **no** native key export;
 ///   export is only offered through Privy's React SDK. Per Privy's mobile key-export recipe we load a Privy-hosted
 ///   export page in a **non-persistent** `WKWebView`; the key is reconstructed off-device and shown inside Privy's
-///   own secure UI, and is never held by DyorHQ. Requires `WalletExportURL` to be configured and its origin added
+///   own secure UI, and is never held by the app. Requires `WalletExportURL` to be configured and its origin added
 ///   to the Privy dashboard's allowed origins.
 /// - **Passkey (Mera) accounts** — no key is stored anywhere and nothing is held by Privy: export is the 24-word
 ///   recovery phrase the passkey derives, behind a fresh passkey prompt every time (`RecoveryPhraseView`, MERA-PLAN §7).
@@ -125,7 +125,7 @@ struct WalletExportView: View {
             if env.config.walletExportURL == nil {
                 Paragraph("Key export for this wallet type isn't set up in this build yet.")
             } else {
-                Paragraph("Your \(method?.title ?? "") wallet's key is held by Privy, not DyorHQ. Export opens Privy's own secure page — you re-confirm your Privy sign-in there, and the key is shown inside that page only. DyorHQ never sees or stores it.")
+                Paragraph("Privy holds your \(method?.title ?? "") wallet's key, not Alliodesk. Export opens Privy's secure page; Alliodesk never sees the key.")
             }
         }
 
@@ -147,7 +147,7 @@ struct WalletExportView: View {
 
     private var warningSection: some View {
         Section {
-            Label("Anyone with this key has full control of your funds. Never share it — DyorHQ support will never ask for it.", systemImage: "exclamationmark.triangle.fill")
+            Label("Anyone with this key has full control of your funds. Never share it — Alliodesk support will never ask for it.", systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(Color.attention)
             Label("Only enter it into a wallet you trust (MetaMask, Rabby, OKX…). A hardware wallet is safest.", systemImage: "hand.raised.fill")
                 .font(.footnote).foregroundStyle(.secondary)

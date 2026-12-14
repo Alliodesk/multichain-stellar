@@ -71,6 +71,35 @@
         }
       }
     },
+    "Alliodesk Launch" : {
+      "comment" : "[tight] A Stellar coin's badge: launched on the Alliodesk launchpad. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Launch"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk Launch"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 런칭"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk 发射"
+          }
+        }
+      }
+    },
     "Blend test" : {
       "comment" : "[tight] A badge on Blend's test USDC: a test token only the Blend lending protocol's testnet pool uses, not Circle's USDC. Blend is never translated",
       "localizations" : {
@@ -125,35 +154,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已跨链转移 %@"
-          }
-        }
-      }
-    },
-    "DyorHQ Launch" : {
-      "comment" : "[tight] A Stellar coin's badge: launched on the DyorHQ launchpad. DyorHQ is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Launch"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ Launch"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 런칭"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ 发射"
           }
         }
       }
@@ -216,31 +216,31 @@
         }
       }
     },
-    "Fee paid by DyorHQ" : {
-      "comment" : "A row of Stellar activity: DyorHQ paid this transaction's network fee (a new account's setup, or a first swap into XLM). DyorHQ is never translated",
+    "Fee paid by Alliodesk" : {
+      "comment" : "A row of Stellar activity: Alliodesk paid this transaction's network fee (a new account's setup, or a first swap into XLM). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comisión pagada por DyorHQ"
+            "value" : "Comisión pagada por Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frais payés par DyorHQ"
+            "value" : "Frais payés par Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "수수료 DyorHQ 부담"
+            "value" : "수수료 Alliodesk 부담"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "费用由 DyorHQ 支付"
+            "value" : "费用由 Alliodesk 支付"
           }
         }
       }
@@ -275,7 +275,7 @@
       }
     },
     "History isn't shown for a watched address." : {
-      "comment" : "In place of the account's DyorHQ history (Total Volume, portfolio, activity) when the app only watches an address, which never signs in, so there is no button. Watched as in the profile's “Watching this address”",
+      "comment" : "In place of the account's Alliodesk history (Total Volume, portfolio, activity) when the app only watches an address, which never signs in, so there is no button. Watched as in the profile's “Watching this address”",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -449,7 +449,7 @@
       }
     },
     "Sign in with your passkey" : {
-      "comment" : "Button: sign in to DyorHQ on Stellar with the account's passkey (one passkey prompt), to see its history",
+      "comment" : "Button: sign in to Alliodesk on Stellar with the account's passkey (one passkey prompt), to see its history",
       "localizations" : {
         "es" : {
           "stringUnit" : {

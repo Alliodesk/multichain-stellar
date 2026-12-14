@@ -1,29 +1,29 @@
-# DyorHQ on Stellar
+# Alliodesk on Stellar
 
 [![contracts](https://github.com/DyorHQ/multichain-stellar/actions/workflows/contracts.yml/badge.svg)](https://github.com/DyorHQ/multichain-stellar/actions/workflows/contracts.yml)
 [![backend](https://github.com/DyorHQ/multichain-stellar/actions/workflows/backend.yml/badge.svg)](https://github.com/DyorHQ/multichain-stellar/actions/workflows/backend.yml)
 [![ios](https://github.com/DyorHQ/multichain-stellar/actions/workflows/ios.yml/badge.svg)](https://github.com/DyorHQ/multichain-stellar/actions/workflows/ios.yml)
 [![leak-guard](https://github.com/DyorHQ/multichain-stellar/actions/workflows/leak-guard.yml/badge.svg)](https://github.com/DyorHQ/multichain-stellar/actions/workflows/leak-guard.yml)
 
-**The all-in-one, self-custodial crypto app on Stellar.** From one account on an iPhone you swap at the best price,
-earn interest, launch coins and pay many addresses at once. An account takes seconds to create, with no KYC wall, no
+**Your all-in-one crypto app.** Alliodesk (formerly DyorHQ) is self-custodial crypto on Stellar. From one account on
+an iPhone you swap across Stellar venues, earn interest, launch coins and pay many addresses at once. An account takes seconds to create, with no KYC wall, no
 seed phrase to write down and no XLM to buy first.
 
 > **Status: live on Stellar testnet.** Test assets have no value. Mainnet and the App Store release are next on the
 > [roadmap](#roadmap).
 
-[Website](https://dyorhq.fun) · [Docs](https://dyorhq.gitbook.io/docs) · [X](https://x.com/DyorHQ_) ·
+[Website](https://alliodesk.com) · [Docs](https://dyorhq.gitbook.io/docs) · [X](https://x.com/DyorHQ_) ·
 [Contracts on StellarExpert](#deployed-contracts-testnet)
 
 ## Try it
 
-DyorHQ is in beta on TestFlight, for iPhone: **[testflight.apple.com/join/24dvKxKu](https://testflight.apple.com/join/24dvKxKu)**
+Alliodesk is in beta on TestFlight, for iPhone: **[testflight.apple.com/join/24dvKxKu](https://testflight.apple.com/join/24dvKxKu)**
 
 1. Open the link above on your iPhone.
 2. Download TestFlight if you don't have it. It is Apple's app for testing apps in beta before they reach the App Store.
-3. Install DyorHQ and get started. The setup screen gives you free test XLM, so you can swap, earn, launch and
+3. Install Alliodesk and get started. The setup screen gives you free test XLM, so you can swap, earn, launch and
    disperse straight away.
-4. Share your feedback on the app, through TestFlight or at [team@dyorhq.fun](mailto:team@dyorhq.fun).
+4. Share your feedback on the app, through TestFlight or at [team@alliodesk.com](mailto:team@alliodesk.com).
 
 ---
 
@@ -34,17 +34,17 @@ coin with local currency, then needs a different app to swap, another to earn an
 Self-custody adds a seed phrase to protect and a fee token to hold before anything works. Most people stop at the first
 step.
 
-## What DyorHQ does
+## What Alliodesk does
 
-DyorHQ brings the main things people do with crypto into one self-custodial app, for newcomers, active crypto users
+Alliodesk brings the main things people do with crypto into one self-custodial app, for newcomers, active crypto users
 and businesses alike.
 
 | Product | What you do | Runs on |
 |---|---|---|
 | **Swap** | Swap any Stellar token. Every swap is quoted on three venues at once and sent through the best one, with price-impact protection. | Soroswap, Aquarius, Stellar DEX |
 | **Earn** | Lend XLM or USDC and earn interest. Withdraw whenever the pool has liquidity. | Blend |
-| **Launch** | Fair-launch a coin on a bonding curve, paired with XLM or USDC. At graduation its liquidity moves to a Soroswap pool and is locked forever. | DyorHQ Launchpad contracts |
-| **Disperse** | Pay up to 100 addresses in one confirmation: type them, paste a list or import a CSV. | DyorHQ Disperse contract |
+| **Launch** | Fair-launch a coin on a bonding curve, paired with XLM or USDC. At graduation its liquidity moves to a Soroswap pool and is locked forever. | Alliodesk Launchpad contracts |
+| **Disperse** | Pay up to 100 addresses in one confirmation: type them, paste a list or import a CSV. | Alliodesk Disperse contract |
 
 Around these sit the parts every wallet needs: a Home overview, a Portfolio with volume and fees paid, send and
 receive, a public profile with an @handle, and notifications. The app ships in English, Spanish, French, Simplified
@@ -54,18 +54,18 @@ Chinese and Korean.
 
 - **Sign in with Apple, Google, an email code or a passkey.** Existing wallets can be imported, and any address can be
   watched without a key.
-- **No XLM needed to start.** DyorHQ sponsors the account's reserves and its USDC trustline and pays the setup fee, so
+- **No XLM needed to start.** Alliodesk sponsors the account's reserves and its USDC trustline and pays the setup fee, so
   a new account is created with 0 XLM from a single signature.
 - **No seed phrase by default.** A passkey account derives its key from the passkey each time it signs; a 24-word
   backup can be exported at any time and opens the same wallet in any SEP-5 Stellar wallet.
 
 ## How it uses Stellar
 
-| Stellar feature | How DyorHQ uses it |
+| Stellar feature | How Alliodesk uses it |
 |---|---|
-| **Soroban smart contracts** | The Launchpad, launch token, LP Locker, Soroswap graduation executor and Disperse are DyorHQ's own contracts, in Rust (`soroban-sdk` 26, OpenZeppelin `stellar-tokens`). |
+| **Soroban smart contracts** | The Launchpad, launch token, LP Locker, Soroswap graduation executor and Disperse are Alliodesk's own contracts, in Rust (`soroban-sdk` 26, OpenZeppelin `stellar-tokens`). |
 | **Sponsored reserves** (CAP-33) | A new account and its USDC trustline are created inside a sponsoring sandwich, so the user starts with 0 XLM. |
-| **Fee-bump transactions** (CAP-15) | DyorHQ's sponsor pays the fee for account setup only. Every later transaction is paid by the user at the normal network fee. |
+| **Fee-bump transactions** (CAP-15) | Alliodesk's sponsor pays the fee for account setup only. Every later transaction is paid by the user at the normal network fee. |
 | **Classic accounts and SEP-5** | Each user holds a G-account whose ed25519 key is derived on the phone (`m/44'/148'/0'`), so the account works in any Stellar wallet and with exchanges and anchors. |
 | **SEP-41 tokens and Stellar Asset Contracts** | Launched coins are SEP-41 tokens with optional holder rewards. XLM and USDC are used through their asset contracts. |
 | **Stellar DEX and path payments** | The built-in exchange is one of the three swap venues. |
@@ -91,7 +91,7 @@ flowchart LR
     DB[("Postgres")]
   end
   subgraph Stellar["Stellar testnet"]
-    C["DyorHQ Soroban contracts"]
+    C["Alliodesk Soroban contracts"]
     P["Soroswap · Aquarius · Stellar DEX · Blend"]
   end
   UI -->|"1. request"| API
@@ -104,7 +104,7 @@ flowchart LR
   IDX --> DB
 ```
 
-- **Self-custodial.** Keys never reach a DyorHQ server. A passkey account's key is derived when it signs, an imported
+- **Self-custodial.** Keys never reach an Alliodesk server. A passkey account's key is derived when it signs, an imported
   wallet's key stays in the iPhone's Keychain, and Apple, Google and email sign-ins use a Privy wallet owned by the user.
 - **You sign what you see.** The same verification rules run on the phone (Swift) and on the server (TypeScript), and
   both are tested against one shared set of vectors.
@@ -138,7 +138,7 @@ table is updated.
 |---|---|
 | Supply per coin | 1,000,000,000 |
 | Launch fee | 10 XLM |
-| Curve fee | 1%, split 50% DyorHQ / 50% creator (or holders, with fee sharing on) |
+| Curve fee | 1%, split 50% Alliodesk / 50% creator (or holders, with fee sharing on) |
 | Creator tax | 0% to 10%, set at launch, on curve trades only |
 | Early-buy tax | 98% → 25% → 3% → 0.3% in 5-second steps after launch, then 0 |
 | Graduation | At about 10× the launch price. Liquidity moves to Soroswap and is locked forever; leftover supply is burned. |
@@ -151,7 +151,7 @@ table is updated.
 | [`contracts/`](contracts/) | The Soroban contracts (Rust): `launchpad-v2`, `launch-token-v2`, `lp-locker`, `exec-soroswap`, `disperse`, the shared `common` crate and an `integration-tests` suite. Earlier contract sources are kept as the record of what was deployed. |
 | [`backend/`](backend/) | The Supabase backend (TypeScript on Deno): the API and indexer Edge Functions, database migrations, deploy and measurement scripts, and tests. |
 | [`ios/Packages/`](ios/Packages/) | `StellarKit` (keys, transaction building and the on-device verifier, pure Swift) and `DyorLite` (the app's Stellar store and session). |
-| [`app/`](app/) | The DyorHQ iPhone app (SwiftUI), brought in with git subtree. The Stellar screens are in `app/ios/DyorHQ/Lite/`. The copy also carries legacy code from before the app became Stellar-only. |
+| [`app/`](app/) | The Alliodesk iPhone app (SwiftUI), brought in with git subtree. The Stellar screens are in `app/ios/DyorHQ/Lite/`. The copy also carries legacy code from before the app became Stellar-only. |
 | [`docs/`](docs/) | Design, API, development and verification documents. |
 | [`scripts/`](scripts/), [`.github/workflows/`](.github/workflows/) | Verification scripts, the leak guard and CI. |
 
@@ -208,7 +208,7 @@ Report a vulnerability privately through this repository's **Security** tab. See
 | **Now** | Swap, Earn, Launch and Disperse live on Stellar testnet, with sponsored onboarding. |
 | **Next** | Stellar mainnet, external audit of the contracts, and the App Store release. |
 | **Then** | On-ramp and off-ramp through Stellar anchors, starting in Ghana, so a first purchase with local currency happens inside the app. |
-| **Later** | Real-world assets (US stocks, ETFs and commodities, with dividends) and DyorHQ AI, a personalised asset manager. |
+| **Later** | Real-world assets (US stocks, ETFs and commodities, with dividends) and Alliodesk AI, a personalised asset manager. |
 
 ## Team
 
@@ -219,11 +219,11 @@ Report a vulnerability privately through this repository's **Security** tab. See
 
 ## Links
 
-- Website: [dyorhq.fun](https://dyorhq.fun)
+- Website: [alliodesk.com](https://alliodesk.com)
 - Docs: [dyorhq.gitbook.io/docs](https://dyorhq.gitbook.io/docs)
 - X: [@DyorHQ_](https://x.com/DyorHQ_)
-- Contact: [team@dyorhq.fun](mailto:team@dyorhq.fun)
+- Contact: [team@alliodesk.com](mailto:team@alliodesk.com)
 
 ---
 
-© 2026 DyorHQ. All rights reserved.
+© 2026 Alliodesk. All rights reserved.

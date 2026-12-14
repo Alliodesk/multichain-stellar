@@ -1,6 +1,93 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ to %@" : {
+      "comment" : "The Stellar swap's in-progress card: what is being swapped for what. The values are an amount with its code (1,000 XLM) and the code it is swapped for (USDC)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ → %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 兑换为 %2$@"
+          }
+        }
+      }
+    },
+    "%@ was swapped for %@" : {
+      "comment" : "The Stellar swap's complete card. The values are what was sold (1,000 XLM) and what the transaction brought (149.99 USDC)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se intercambiaron %1$@ por %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ échangés contre %2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@을(를) %2$@(으)로 스왑했어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将 %1$@ 兑换为 %2$@"
+          }
+        }
+      }
+    },
+    "%@ was swapped. You were quoted %@." : {
+      "comment" : "The Stellar swap's complete card, when the transaction's result didn't say what it brought. The values are what was sold (1,000 XLM) and what the quote said it would bring (149.99 USDC)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se intercambiaron %1$@. La cotización era de %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ échangés. Le prix annoncé était de %2$@."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@을(를) 스왑했어요. 견적은 %2$@였어요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已兑换 %1$@。报价为 %2$@。"
+          }
+        }
+      }
+    },
     "%@ · Preparing…" : {
       "comment" : "The review's progress row: this step's transaction is being built and checked before it is signed. The value is the step (Swap XLM for USDC)",
       "localizations" : {
@@ -152,6 +239,64 @@
         }
       }
     },
+    "Alliodesk pays this one: your account's setup." : {
+      "comment" : "The Stellar review, under the network fee Alliodesk pays: it pays the fee of the account's setup only. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta la paga Alliodesk: la configuración de tu cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk paie celui-ci : la configuration de votre compte."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이번 수수료는 Alliodesk가 부담합니다: 계정 설정."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这笔由 Alliodesk 支付：你的账户设置。"
+          }
+        }
+      }
+    },
+    "Alliodesk pays this reserve." : {
+      "comment" : "The Stellar review on mainnet, under the asset the account's setup enables: Alliodesk pays the XLM Stellar holds for it. Alliodesk is never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk paga esta reserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alliodesk paie cette réserve."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 예치금은 Alliodesk가 부담합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此储备由 Alliodesk 支付。"
+          }
+        }
+      }
+    },
     "An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it." : {
       "comment" : "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there",
       "localizations" : {
@@ -181,60 +326,31 @@
         }
       }
     },
-    "DyorHQ pays this one: your account's setup." : {
-      "comment" : "The Stellar review, under the network fee DyorHQ pays: it pays the fee of the account's setup only. DyorHQ is never translated",
+    "Confirm swap" : {
+      "comment" : "[tight] The Stellar swap review's button that signs and sends the swap",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta la paga DyorHQ: la configuración de tu cuenta."
+            "value" : "Confirmar intercambio"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ paie celui-ci : la configuration de votre compte."
+            "value" : "Confirmer l'échange"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이번 수수료는 DyorHQ가 부담합니다: 계정 설정."
+            "value" : "스왑 확인"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这笔由 DyorHQ 支付：你的账户设置。"
-          }
-        }
-      }
-    },
-    "DyorHQ pays this reserve." : {
-      "comment" : "The Stellar review on mainnet, under the asset the account's setup enables: DyorHQ pays the XLM Stellar holds for it. DyorHQ is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ paga esta reserva."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DyorHQ paie cette réserve."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 예치금은 DyorHQ가 부담합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此储备由 DyorHQ 支付。"
+            "value" : "确认兑换"
           }
         }
       }
@@ -299,6 +415,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用 %1$@。启用期间占用 %2$@ XLM。"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "comment" : "VoiceOver: a row on the Stellar swap's screens that opens what it lists (the review's Transaction details, a path on the Route sheet) is folded",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqués"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "숨김"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已收起"
           }
         }
       }
@@ -419,31 +564,31 @@
         }
       }
     },
-    "Paid by DyorHQ" : {
-      "comment" : "The review's Max network fee row, when DyorHQ pays this transaction's network fee (a new account's setup, or a first swap into XLM). DyorHQ is never translated",
+    "Paid by Alliodesk" : {
+      "comment" : "The review's Max network fee row, when Alliodesk pays this transaction's network fee (a new account's setup, or a first swap into XLM). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo paga DyorHQ"
+            "value" : "Lo paga Alliodesk"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Payés par DyorHQ"
+            "value" : "Payés par Alliodesk"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DyorHQ 부담"
+            "value" : "Alliodesk 부담"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由 DyorHQ 支付"
+            "value" : "由 Alliodesk 支付"
           }
         }
       }
@@ -473,6 +618,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢复 %@ 的归档数据"
+          }
+        }
+      }
+    },
+    "Review swap" : {
+      "comment" : "[tight] The title of the Stellar swap's review sheet",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar intercambio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier l'échange"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑 검토"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看兑换"
+          }
+        }
+      }
+    },
+    "Shown" : {
+      "comment" : "VoiceOver: a row on the Stellar swap's screens that opens what it lists (the review's Transaction details, a path on the Route sheet) is open",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visibles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichés"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "표시됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已展开"
           }
         }
       }
@@ -508,6 +711,267 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用 %2$@ 期间，Stellar 会占用你余额中的 %1$@ XLM。移除后会退还。"
+          }
+        }
+      }
+    },
+    "Swap complete" : {
+      "comment" : "[tight] The Stellar swap's screen once its transactions settled",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intercambio completado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échange terminé"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑 완료"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换完成"
+          }
+        }
+      }
+    },
+    "Swap failed" : {
+      "comment" : "[tight] The Stellar swap's screen when its run stopped with an error",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El intercambio falló"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de l'échange"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑 실패"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换失败"
+          }
+        }
+      }
+    },
+    "Swap in progress" : {
+      "comment" : "[tight] The Stellar swap's screen after Confirm, while its transactions are signed and sent",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intercambio en curso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échange en cours"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑 진행 중"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换进行中"
+          }
+        }
+      }
+    },
+    "Transaction details" : {
+      "comment" : "[tight] The Stellar swap review: the row that opens the swap's venue, route, slippage and checks",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalles de la transacción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails de la transaction"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "거래 세부 정보"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交易详情"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "[tight] Button on the Stellar swap's failed screen when nothing was sent: back to the review, to confirm again",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 시도"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        }
+      }
+    },
+    "View transaction" : {
+      "comment" : "[tight] Button on the Stellar swap's complete screen: opens the swap's transaction on StellarExpert",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver transacción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la transaction"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "거래 보기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看交易"
+          }
+        }
+      }
+    },
+    "Wallet" : {
+      "comment" : "[tight] The Stellar swap review: the row naming the account the swap is made from",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Billetera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portefeuille"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지갑"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "钱包"
+          }
+        }
+      }
+    },
+    "Warning: %@" : {
+      "comment" : "VoiceOver, before a caution on the Stellar swap's screens (a thin pool, an unknown price impact). The value is the caution's sentence",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advertencia: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avertissement : %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "경고: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "警告：%@"
+          }
+        }
+      }
+    },
+    "You are swapping" : {
+      "comment" : "The Stellar swap review: the heading of the card with what leaves the account and what arrives",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vas a intercambiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous échangez"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑할 내용"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你正在兑换"
           }
         }
       }
@@ -576,6 +1040,35 @@
         }
       }
     },
+    "You sign after you review." : {
+      "comment" : "The Stellar swap review, under Confirm: nothing is signed before the person confirms",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmas después de revisar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous signez après vérification."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검토한 뒤에 서명해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认后才会签名。"
+          }
+        }
+      }
+    },
     "Your phone checks every transaction against this review before it signs, and refuses anything else." : {
       "comment" : "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows",
       "localizations" : {
@@ -630,6 +1123,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的手机会在签名前将每笔交易支出、收到和支付的内容与此确认页核对，并拒绝任何不符的内容。在测试网上，它不检查网络费。"
+          }
+        }
+      }
+    },
+    "Your swap should complete in less than a minute." : {
+      "comment" : "The Stellar swap's in-progress screen, above Close (off until the swap settles or stops): how long the swap should take",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu intercambio debería completarse en menos de un minuto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre échange devrait se terminer en moins d'une minute."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑은 1분 안에 끝날 거예요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换应会在一分钟内完成。"
           }
         }
       }

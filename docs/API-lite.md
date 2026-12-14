@@ -1,6 +1,6 @@
 # The Lite API
 
-The Lite API is DyorHQ's Stellar backend: the `lite` Edge Function (`backend/supabase/functions/lite`). The phone
+The Lite API is Alliodesk's Stellar backend: the `lite` Edge Function (`backend/supabase/functions/lite`). The phone
 talks to it through StellarKit's `LiteAPI`. This page is the contract both sides build to. It covers every request,
 response and error code, including the parity API of `docs/DESIGN-stellar-parity.md` §6.
 
@@ -35,7 +35,7 @@ optional in Swift.
 - **Periods** use the app's `VolumePeriod` raw values: `day | week | month | all` (`VolumePeriodKey` in Swift).
 - **Assets** are named by id: a registry id (`XLM`, `USDC`, `BUSDC`), a token's contract id (C…), or for a trustline
   outside the registry `CODE:G…`. `spend` and `receive` maps in intents are keyed by contract id.
-- **Auth: three route classes** (the `auth` of each route in `contract.ts`). Viewing never needs a session; DyorHQ's
+- **Auth: three route classes** (the `auth` of each route in `contract.ts`). Viewing never needs a session; Alliodesk's
   own history and every write do.
   - **public**: no token, and nothing about any account: `auth/*`, `config`, `fees`, `markets*`, `prices`,
     `economics`, `earn/markets`, `earn/history`, the local media stand-in's reads and a profile handle's availability
@@ -49,13 +49,13 @@ optional in Swift.
     accounts the caller blocked are left out). With a valid
     `authorization: Bearer <token>` (§2): the **owner view** of the token's account, `"view": "owner"`. With no
     `Authorization` header: the **public view** for `?address=G…`, `"view": "public"`: on-chain facts only, every
-    field from DyorHQ's own history `null` (§2, "Public views"), `Cache-Control: public, max-age=15`. A route about an
+    field from Alliodesk's own history `null` (§2, "Public views"), `Cache-Control: public, max-age=15`. A route about an
     account (`account`, `holdings`, `earn/positions`) answers 400 `address_required` with neither
     (the phone doesn't ask it then: `LiteAPIError.notSignedIn`); the board and a launch answer without
     `?address=`, with no `you`. A token that is present but invalid, expired or from a session that ended (§2) gets
     401, never the public view, so the phone renews instead of silently getting less. The public view never checks the tester list and answers every
     valid G… alike.
-  - **session**: the token is required: DyorHQ's history (`portfolio`, `activity`, `launchpad/me`,
+  - **session**: the token is required: Alliodesk's history (`portfolio`, `activity`, `launchpad/me`,
     `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `disperse/*`, `plans/*`,
     `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, `media/*`,
     `bridge/*`, the own `profile`, `reports` and `blocks`, §18). Without it: 401 `unauthorized`.
@@ -103,7 +103,7 @@ optional in Swift.
   positions), public reads that miss their copy and asset searches that would read the chain answer 429
   `rate_limited`. The other GETs that read the chain have no ceiling over every caller, count in their base class alone
   and go through when the counter can't answer: the portfolio (its Earn positions), an owner's launch page (its fresh
-  curve), recipient checks, transaction status and on-chain activity. Anything that costs DyorHQ money is also limited
+  curve), recipient checks, transaction status and on-chain activity. Anything that costs Alliodesk money is also limited
   by its own counts in Postgres (sponsorships, upload budgets).
   - **Metadata writes** (`POST /v1/launches/metadata`): each writes a public JSON object (about 3 KB at most) and a
     row, outside the media budgets, so beside each account's 10 a minute they have a ceiling over every caller,
@@ -406,7 +406,7 @@ its successor. When neither works, a viewer request is answered with the public 
 that the user needs to sign in. None of this asks for Face ID, the passcode or a passkey.
 
 **Public views** (viewer routes without a token, §0): the owner view's shape with `"view": "public"`. On-chain facts
-stay; DyorHQ's own history is `null`:
+stay; Alliodesk's own history is `null`:
 
 | Route | `null` in the public view | Notes |
 |---|---|---|
@@ -431,7 +431,7 @@ media base, the RPC and explorer links).
 | `network` | `testnet \| mainnet` | |
 | `passphrase`, `horizonUrl` | string | |
 | `rpcUrl` | string | The network's keyless public RPC, the one the app pins; never the API's own `STELLAR_RPC_URL`, which can carry a provider's key. Empty where the network has none yet (mainnet). The phone never uses it for checks (its RPC is pinned). |
-| `activation` | `friendbot \| sponsored` | `sponsored` on every network: DyorHQ sets an account up with 0 XLM, once. A testnet stack may still ask for `friendbot` (`LITE_ACTIVATION`). |
+| `activation` | `friendbot \| sponsored` | `sponsored` on every network: Alliodesk sets an account up with 0 XLM, once. A testnet stack may still ask for `friendbot` (`LITE_ACTIVATION`). |
 | `sponsor` | G… | Checked against the pinned sponsor. |
 | `assets[]` | `AssetInfo` | `{id, code, name, decimals, contract, classic, note?}`, plus *added* `priceRef` (`XLM`/`USDC`; BUSDC is valued as USDC), `logo` (a bundled logo key or null) and `listed` (false for BUSDC). |
 | `contracts` | object | `launchpad` (null when not deployed), `soroswapRouter`, `soroswapFactory`, `aquariusRouter`, `blendPools[] {id, name}`, `cctp {tokenMessengerMinter, messageTransmitter, forwarder, domain}` or null. |
@@ -441,7 +441,7 @@ media base, the RPC and explorer links).
 | `minBuild` | number | Older builds are asked to update. |
 | `deployment` *added* | `{id, launchpad}` | `id` is the deployment's name (`testnet`, `testnet-qa`). |
 | `explorer` *added* | string | StellarExpert's base. Informational: the phone builds links from its pinned network. |
-| `fees` *added* | `{payer, maxFee, maxInclusionPerOp, starterInnerFeeMax, starterSwap, fundingFloor}` | Stroops. `payer` is `user`: users pay their own network fees, at the network's going rate and never above the ceiling of what the transaction calls (its fee class, pinned in the app: docs/DESIGN-stellar-native.md §2.4, "Fee ceilings"); `maxFee` is the most any transaction may declare. DyorHQ pays only an account's setup and, where `starterSwap` (mainnet; a testnet stack rehearsing it with `LITE_STARTER_SWAP=1`), its one starter swap. Informational: the phone enforces its pinned `feePolicy`. |
+| `fees` *added* | `{payer, maxFee, maxInclusionPerOp, starterInnerFeeMax, starterSwap, fundingFloor}` | Stroops. `payer` is `user`: users pay their own network fees, at the network's going rate and never above the ceiling of what the transaction calls (its fee class, pinned in the app: docs/DESIGN-stellar-native.md §2.4, "Fee ceilings"); `maxFee` is the most any transaction may declare. Alliodesk pays only an account's setup and, where `starterSwap` (mainnet; a testnet stack rehearsing it with `LITE_STARTER_SWAP=1`), its one starter swap. Informational: the phone enforces its pinned `feePolicy`. |
 | `faucet` *added* | `{amount}` or null | Friendbot's grant on testnet, in XLM ("10000"): one claim per address, ever. Null off testnet. |
 | `limits` *added* | `{launchName: [min, max], launchSymbol: [min, max], uriMax, uploadBytes, disperseMin, disperseMax, disperseBatch}` | What the server accepts. `launchName` is UTF-8 bytes. `disperseMin` (2) and `disperseMax` (100) are the fewest and the most payouts one dispersal takes, `disperseBatch` (50) how many go in one transaction. |
 | `pricing` *added* | `Pricing` | §8. |
@@ -483,7 +483,7 @@ media base, the RPC and explorer links).
 | Field | Notes |
 |---|---|
 | `address`, `exists`, `network`, `activation`, `sponsor` | |
-| `balances[]` | `BalanceRow`: `{asset, code, name, contract, classic, decimals, balance, enabled, note?}`. Every registry asset, every other Horizon trustline (no pool shares) and held launch tokens: those the token index holds (`lite.token_balances`, every move of the coin: curve trades, pool swaps, coins sent to the account or away) and, for the owner, those it traded, as `GET /v1/holdings` counts them, the owner's read live (the indexed balance when the read fails). *Added:* `kind` (`native \| classic \| sac \| launch`), `verified` (false for an asset DyorHQ doesn't list, and for a launch whose ticker reads as a reserved one), `logo`, and on such a look-alike only `imitates`, the reserved ticker it reads as (as a market row's). Real codes only: a launch token carries its own symbol. |
+| `balances[]` | `BalanceRow`: `{asset, code, name, contract, classic, decimals, balance, enabled, note?}`. Every registry asset, every other Horizon trustline (no pool shares) and held launch tokens: those the token index holds (`lite.token_balances`, every move of the coin: curve trades, pool swaps, coins sent to the account or away) and, for the owner, those it traded, as `GET /v1/holdings` counts them, the owner's read live (the indexed balance when the read fails). *Added:* `kind` (`native \| classic \| sac \| launch`), `verified` (false for an asset Alliodesk doesn't list, and for a launch whose ticker reads as a reserved one), `logo`, and on such a look-alike only `imitates`, the reserved ticker it reads as (as a market row's). Real codes only: a launch token carries its own symbol. |
 | `reserves` | `{subentries, sponsoredByDyorHQ}`, or null without an account. |
 | `xlm` *added* | `{balance, minBalance, sellingLiabilities, spendable, baseReserve, reserves: {base, subentries, sponsoring, sponsored}}`, stroops; null without an account. |
 | `firstFunding` *added* | `{needsXlm, suggestXlm, starterSwap, faucet}`: the add-funds card. |
@@ -505,8 +505,8 @@ do.
 | Account | Answer |
 |---|---|
 | Missing, `friendbot` (a testnet stack with `LITE_ACTIVATION=friendbot`) | Friendbot funds it (10,000 test XLM): the address's one claim, logged as its faucet row with Friendbot's transaction. Then the setup's `trust` plan for USDC (below). 502 `friendbot_failed` when Friendbot refuses or can't be reached; 504 `friendbot_slow` when Friendbot's round (its answer, the account showing on the ledger, Horizon's record of the funding) doesn't end within 30 s. |
-| Missing, `sponsored` (the default on every network) | An `activate` plan: DyorHQ creates the account with 0 XLM and sponsors the USDC trustline (`feePayer: sponsor`, `sponsorReason: setup`). |
-| Exists, USDC not enabled | The rest of the setup, DyorHQ's once: a `trust` plan whose step is the user's `changeTrust` inside the sponsor's sandwich, its own fee 0 for the sponsor's fee-bump (`feePayer: sponsor`, `sponsorReason: setup`, `reserveDelta: 0`). |
+| Missing, `sponsored` (the default on every network) | An `activate` plan: Alliodesk creates the account with 0 XLM and sponsors the USDC trustline (`feePayer: sponsor`, `sponsorReason: setup`). |
+| Exists, USDC not enabled | The rest of the setup, Alliodesk's once: a `trust` plan whose step is the user's `changeTrust` inside the sponsor's sandwich, its own fee 0 for the sponsor's fee-bump (`feePayer: sponsor`, `sponsorReason: setup`, `reserveDelta: 0`). |
 | Exists, USDC enabled | `{status: "active", account}`. |
 
 **`POST /v1/account/trust`** `{asset}` → a user-paid `trust` plan (`reserveDelta: 1`).
@@ -573,7 +573,7 @@ against its intent and the amounts the user confirmed, signs it and submits it.
 | `reserveDelta` *added* | New base reserves the step holds back (a trustline is 1). |
 
 `fees` *added*: `{userMax, sponsored, newReserves}` across the plan. **The phone recomputes** `maxFee` and the payer from
-the transaction itself and believes "DyorHQ pays" only where it can check it; the server's values are for
+the transaction itself and believes "Alliodesk pays" only where it can check it; the server's values are for
 display before a step is built.
 
 **`Intent`** (the server's self-check and the phone's verifier read the same object):
@@ -595,7 +595,7 @@ display before a step is built.
 
 **`POST /v1/tx/submit`** `{planId, stepId, signedXdr}` → `{hash, status: "pending"}`. The hash must match the built
 step (409 `stale_step`) and carry the user's signature (400 `unsigned`); the server verifies it again. A step flagged
-as DyorHQ's for anything but the setup or a starter swap (an earlier fee rule's `network_fee`) is 409 `stale_step`
+as Alliodesk's for anything but the setup or a starter swap (an earlier fee rule's `network_fee`) is 409 `stale_step`
 and built again. A user-paid fee above its fee class's ceiling: 422 `fee_too_high`, or 422 `fee_above_ceiling` when the
 step's own resource fee is above it; a later step's own resource fee above the ceiling its plan advertised, within its
 class's: 422 `fee_above_advertised`. On testnet, which has no user fee ceilings, none of these is answered: a user-paid step is built and sent at its own fee, and a later step is advertised at twice its kind's estimate.
@@ -638,7 +638,7 @@ router call itself along the same path.
 
 ### 7.1 Limit orders (*added*, plan step 3)
 
-Native offers on the Stellar DEX (`ManageSellOffer` / `ManageBuyOffer`). DyorHQ charges no fee: the user pays the
+Native offers on the Stellar DEX (`ManageSellOffer` / `ManageBuyOffer`). Alliodesk charges no fee: the user pays the
 network fee, and each open order keeps one base reserve of XLM until it fills or is cancelled. An account has at most
 20 open orders placed through the app. Only listed classic assets can be ordered; an order of an unlisted asset
 (placed elsewhere) can only be cancelled.
@@ -683,7 +683,7 @@ dropping unpriced rows.
 | `kind` | `registry \| launch` |
 | `contract`, `classic`, `code`, `name`, `decimals` | `classic` is null for a launch. |
 | `logo` | A bundled logo key (`XLM`, `USDC`) or null. |
-| `image` | A launch's image on DyorHQ's media storage, or null. |
+| `image` | A launch's image on Alliodesk's media storage, or null. |
 | `verified`, `badges` | Badges: `launch`, `unverified`, `lookAlike` (never listed), `testAsset`. A launch's ticker that reads as a reserved one is `verified: false` with `lookAlike`. |
 | `imitates` *added* | On a look-alike only: the reserved ticker its code reads as, in upper case (`U5DC` reads as `USDC`), which its warning names ("Not the real USDC"). |
 | `note` | e.g. "Test XLM". |
@@ -713,9 +713,9 @@ mints), however many codes nobody issued come first. An asset past those 600 cod
 stellar.toml lists it, and only operations between the first and latest 200 name it, others' payments to the issuer
 counting among those) isn't answered for the issuer's G…; its `CODE:G…` or its contract finds it. A launch whose ticker reads as a reserved
 one is `verified: false` and names the ticker it reads as (`imitates`, as a market row's). Optional fields: `image`, a
-launch's as its board row carries it (its creator's upload on DyorHQ's media storage), null without one; a launch's
+launch's as its board row carries it (its creator's upload on Alliodesk's media storage), null without one; a launch's
 `phase`, `creator` and `generation` (1 for the retired launchpad, 2 for launchpad-v2); a contract's `decimals`; and
-`badges: ["testAsset"]` on a registry asset DyorHQ doesn't list.
+`badges: ["testAsset"]` on a registry asset Alliodesk doesn't list.
 
 **`GET /v1/prices`** (public) → `{usd: {id: number}, reference, at}`, kept for older clients. Values come from the
 reference cache (BUSDC as USDC); an unknown price is left out, never 1.
@@ -754,12 +754,12 @@ user paid in the section, never part of `fees`. `pnlComplete` is false when an o
 
 | Section | Volume | Fees | P&L | Other |
 |---|---|---|---|---|
-| spot | DyorHQ swaps not touching a launch: amount in × p(sell), or out × p(buy) when sell is unpriced | 0 | Σ(out × p(buy) − in × p(sell)) | |
+| spot | Alliodesk swaps not touching a launch: amount in × p(sell), or out × p(buy) when sell is unpriced | 0 | Σ(out × p(buy) − in × p(sell)) | |
 | launch | curve and pool trades by the user: quote amount × p(quote) | curve fees × p | received − spent + Σ Δtokens × p(token) | `claimedFees`: creator fees claimed |
 | earn | deposits and withdrawals × p | 0 | (supplied now + withdrawn − deposited) × p | |
 | bridge | completed transfers × p(USDC) | Circle's fee | 0 | `trades` = count |
 
-A launch buy made through DyorHQ counts once, from the trade, and its transaction adds only its network fee.
+A launch buy made through Alliodesk counts once, from the trade, and its transaction adds only its network fee.
 
 ---
 
@@ -772,7 +772,7 @@ lastPrice` (quote price), `volume` (all-time curve volume, base units), `trades,
 | Field | Notes |
 |---|---|
 | `quoteCode` | `XLM`, `USDC` |
-| `image`, `description`, `links {website, x, telegram}` | From the coin's metadata; the image only from DyorHQ's storage. |
+| `image`, `description`, `links {website, x, telegram}` | From the coin's metadata; the image only from Alliodesk's storage. |
 | `burned`, `circulating` | `circulating = supply − burned`. |
 | `phase` | `curve \| completed \| graduated` |
 | `priceQuote`, `priceUsd` | `quoteReserve / tokenReserve` on the curve; the pool's price after graduation. |
@@ -970,23 +970,23 @@ newest first. Every filter is *added* and optional; `market` is a market row id 
 
 - **Pages** (WP-43): `next` is the next page's `?cursor=`, null after the last page. Each page starts where the one
   before stopped, so an item lists once; a malformed cursor is 400 `bad_arg`. With `onchain=1` a page can hold fewer
-  items than `limit`, or none, and still have a `next`: the ledger's records it read were DyorHQ's own or none of the
+  items than `limit`, or none, and still have a `next`: the ledger's records it read were Alliodesk's own or none of the
   filter's. A client reads on while a page lists nothing.
-- **`onchain=1`** (Recent Activity, WP-43): the account's payments on the ledger that DyorHQ didn't make are merged in
+- **`onchain=1`** (Recent Activity, WP-43): the account's payments on the ledger that Alliodesk didn't make are merged in
   time order, read from Horizon's `/accounts/{G}/payments` (a payment or path payment, an account created or merged
   into it, a Soroban call that moved a classic asset's contract): items of `type: "chain"`, kind `deposit` (in from
   another account, section `account`), `payment` (out, section `spot`) or `swap` (both, section `spot`). A transaction
-  DyorHQ logged for the account (by its hash, or a fee bump's inner hash) or a bridge transfer's Stellar side is listed
-  as DyorHQ's item only. A cash transfer (`type: "cash"`) names no Stellar transaction, so once a listing has listed the
+  Alliodesk logged for the account (by its hash, or a fee bump's inner hash) or a bridge transfer's Stellar side is listed
+  as Alliodesk's item only. A cash transfer (`type: "cash"`) names no Stellar transaction, so once a listing has listed the
   ledger's payments (the `next` cursor says so), a transfer that paid on Stellar (a deposit `completed` or
   `pending_stellar`, a withdrawal past `pending_user_transfer_start`) is the ledger's item to or from the anchor and its
   own row is left out, for the rest of the listing; one that moved nothing on Stellar keeps its row. `onchain: "failed"`
-  when Horizon didn't answer: the rest of the listing is DyorHQ's alone, its cash transfers by that same rule (all of
+  when Horizon didn't answer: the rest of the listing is Alliodesk's alone, its cash transfers by that same rule (all of
   them when the listing never listed the ledger's payments). Portfolio's read never includes the ledger's payments.
 
 | Field | Notes |
 |---|---|
-| `type` | `tx \| bridge \| cash \| chain`. `cash`: only transfers from before cash was removed until mainnet, titled "Transaction". `chain`: a payment on the ledger DyorHQ didn't make (`onchain=1`); its `id` is Horizon's operation id, `display` is `{asset, amount, from}` (deposit), `{asset, amount, to}` (payment) or `{sell, buy, amountIn}` with `result.amountOut` (swap). |
+| `type` | `tx \| bridge \| cash \| chain`. `cash`: only transfers from before cash was removed until mainnet, titled "Transaction". `chain`: a payment on the ledger Alliodesk didn't make (`onchain=1`); its `id` is Horizon's operation id, `display` is `{asset, amount, from}` (deposit), `{asset, amount, to}` (payment) or `{sell, buy, amountIn}` with `result.amountOut` (swap). |
 | `id`, `kind`, `status`, `at` | `kind`: an intent kind (§6), a bridge direction, or `deposit`/`withdraw`. |
 | `summary` | The server's English words. |
 | `amount` | Bridge: base units of the sending side's USDC; cash: the amount as its provider wrote it. |
@@ -1040,11 +1040,11 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 422 `fee_too_high` | a fee above its fee class's ceiling, or above the ceiling the plan advertised for the step, because of the bid; or a bid above `maxInclusionPerOp` (`detail: {fee, max}`), before anything is stored or signed | Not signed: the network fee is unusually high right now (%@ XLM). Nothing was sent. Try again in a minute. |
 | 422 `fee_above_ceiling` | the step's own resource fee above its fee class's ceiling (`detail: {fee, max}`): its size, not the network's rate, so trying again won't help | Not signed: this transaction needs a larger network fee than the app allows for it. Nothing was sent. |
 | 422 `fee_above_advertised` | a later step's own resource fee above the ceiling its plan advertised, within its class's (`detail: {fee, max}`): the call costs more now than when the plan was made, which can pass | Not signed: this step's network fee is higher than the one you confirmed. Nothing was sent. Try again shortly. |
-| 429 `sponsor_limit` | a daily, IP or attempt cap on DyorHQ's setup | DyorHQ's free setup is busy today. Try again tomorrow. |
+| 429 `sponsor_limit` | a daily, IP or attempt cap on Alliodesk's setup | Alliodesk's free setup is busy today. Try again tomorrow. |
 | 409 `already_set_up` | the account's setup already used | Your account is already set up. |
-| 409 `starter_used` | the account's starter swap already reserved, sent or paid (when a send races its build; the build itself makes the swap the user's); `detail.canPay` whether the account could pay the swap's fee itself | DyorHQ already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
-| 429 `starter_unavailable` | a limit refuses the starter swap between its build and its send, or the sponsor can't fund its fee-bump; `detail.canPay` as above. The build asks every limit the send will, the request's IP's included | DyorHQ's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
-| 400 `unsupported_asset` | not a registry id, a launch, a valid `CODE:ISSUER` or a C… token | DyorHQ doesn't support that token on Stellar. |
+| 409 `starter_used` | the account's starter swap already reserved, sent or paid (when a send races its build; the build itself makes the swap the user's); `detail.canPay` whether the account could pay the swap's fee itself | Alliodesk already paid for your first swap into XLM. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
+| 429 `starter_unavailable` | a limit refuses the starter swap between its build and its send, or the sponsor can't fund its fee-bump; `detail.canPay` as above. The build asks every limit the send will, the request's IP's included | Alliodesk's free first swap into XLM isn't available right now. Nothing was sent. Try again to pay its network fee yourself. (With `canPay` false: …Add XLM to your account to swap.) |
+| 400 `unsupported_asset` | not a registry id, a launch, a valid `CODE:ISSUER` or a C… token | Alliodesk doesn't support that token on Stellar. |
 | 422 `bad_symbol` | create with a ticker that isn't 2 to 10 ASCII letters or digits | Use 2 to 10 letters or digits for the symbol. |
 | 400 `look_alike_symbol` | create with a reserved-looking ticker | That ticker looks like another token's. Choose another. |
 | 429 `faucet_used` | a second claim of Friendbot's test XLM | You already claimed your test XLM. |
@@ -1139,7 +1139,7 @@ the phone shows short addresses and keeps the editor's Save off. Types: `contrac
 
 **`GET /v1/profile`** (session) → `{address, handle, avatarUrl, hidden, handleChangeableAt}`: the session's own
 profile. `handle` and `avatarUrl` are null when not set (an account that never saved one answers all nulls and
-`hidden: false`); `hidden` is true when DyorHQ hid it (it still shows to its owner); `handleChangeableAt` is when the
+`hidden: false`); `hidden` is true when Alliodesk hid it (it still shows to its owner); `handleChangeableAt` is when the
 handle may next be set, changed or cleared (ISO 8601), or null when it may be now (always so for an account that never
 had a handle). `no-store`.
 
@@ -1150,17 +1150,18 @@ is; `null` clears it; other fields are ignored. A body that changes nothing writ
   one letter or digit; a control, format or other invisible character anywhere refuses it. Anything else: 400
   `bad_handle`, `detail.reason` `format`. Handles are unique by how they read, their *fold*: the handle in upper case
   with its underscores removed, 0 read as O, 1 and L as I, 5 as S and 8 as B, so `alice1`, `a_l_i_c_e_1` and `AL1CE1`
-  are one handle. Refused as `reserved` (400 `bad_handle`): a fold equal to the fold of dyorhq, dyor, admin,
+  are one handle. Refused as `reserved` (400 `bad_handle`): a fold equal to the fold of alliodesk, dyorhq, dyor, admin,
   administrator, support, stellar, official, moderator, mod, help, team, staff, security, system, root, api, null,
   undefined or everyone, of a compound that reads as the platform's or the network's own account or notice
   (stellarhq, stellarorg, stellarfoundation, stellarteam, stellardev, stellarmod, stellarstaff, stellarhelp,
-  stellarsecurity, stellarnetwork, sdf, sdfteam, teamdyor, securityteam, securityalert, securitynotice, helpdesk,
-  helpcenter, helpteam, modteam, staffteam, staffhelp, systemnotice, systemalert, noreply, donotreply), or of offical,
-  oficial or suport (official and support misspelt, or in Spanish and Portuguese); or containing that of dyorhq, dyor,
-  admin, official, support or moderator, or of moderador (moderator in Spanish and Portuguese). So `dy0rhq`,
-  `the_admin`, `dyorhq_support`, `stellar_hq`, `offical`, `oficial` and `stellar_moderador` are reserved. The
-  compounds, offical, oficial and suport are matched whole, never as parts: `stellarfan`, `stellar_jo`, `koffi_caleb`,
-  `kofi_claire` and `katsu_port` are ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a
+  stellarsecurity, stellarnetwork, sdf, sdfteam, teamdyor, teamalliodesk, alliodeskhq, alliodeskteam, securityteam,
+  securityalert, securitynotice, helpdesk, helpcenter, helpteam, modteam, staffteam, staffhelp, systemnotice,
+  systemalert, noreply, donotreply), or of offical, oficial or suport (official and support misspelt, or in Spanish and
+  Portuguese); or containing that of alliodesk, dyorhq, dyor, admin, official, support or moderator, or of moderador
+  (moderator in Spanish and Portuguese). So `dy0rhq`, `a11iodesk`, `the_admin`, `alliodesk_support`, `dyorhq_support`,
+  `stellar_hq`, `offical`, `oficial` and `stellar_moderador` are reserved. The compounds, offical, oficial and suport
+  are matched whole, never as parts: `stellarfan`, `stellar_jo`, `koffi_caleb`, `kofi_claire` and `katsu_port` are
+  ordinary handles. Refused as `blocked` (400 `bad_handle`): a fold containing a
   word of a short list of slurs and profanity. These two checks also read the handle with the other digits people
   write for letters (2 as Z, 3 as E, 4 as A, 6 and 9 as G, 7 as T), save a year from 1900 to 2099 the handle ends with
   (exactly four digits once its underscores are removed, as in `kevin_1994`): the handle is read once with the year's
@@ -1194,7 +1195,7 @@ is; `null` clears it; other fields are ignored. A body that changes nothing writ
   it back (a change like any other). An account holds **one handle at most**, the last it gave up: a new hold ends its
   others, so the handle it gave up before is free to anyone from then.
 - **The photo.** `avatarUrl` is the `publicUrl` of one of the user's own uploads (`POST /v1/media/upload-url`, §12):
-  `uploads/<own address>/<uuid>.jpg`, `.png` or `.webp` on DyorHQ's storage, no GIF. Anything else, another account's
+  `uploads/<own address>/<uuid>.jpg`, `.png` or `.webp` on Alliodesk's storage, no GIF. Anything else, another account's
   upload included: 400 `bad_image`, `detail.state` `format`. The upload is then checked against its ticket (§12) and
   stored only when the check answers ok: otherwise 400 `bad_image` with `detail.state` `pending` (nothing stored there
   yet: the phone tries once more a moment later), `missing` (nothing stored before its link expired), `rejected` (not
@@ -1218,7 +1219,7 @@ account made and the accounts it blocked, in one transaction; then its photo, fr
 is held 14 days for the account as a clear holds it, so nobody can take it the moment it is deleted, and the account
 can set a new one 24 hours after the deletion at the earliest; that hold is then its only one (a handle held for it
 before is freed), and its expired holds are deleted. Its photo is given up for good, as a replaced one is. A profile
-DyorHQ hid keeps its row, emptied of its handle and photo, so it is still hidden if the account saves a profile again.
+Alliodesk hid keeps its row, emptied of its handle and photo, so it is still hidden if the account saves a profile again.
 Reports others made about the account, and others' blocks of it, stay. The phone calls it when the account is deleted.
 
 **`GET /v1/profiles?addresses=G…,G…`** (viewer) → `{profiles: [{address, handle, avatarUrl}]}`: the public profiles of
@@ -1234,7 +1235,7 @@ token which verifies is answered for that account: its own handle, and handles h
 `no-store`. The editor asks it as the user types, debounced.
 
 **`POST /v1/reports`** (session) `{address, reason, note?}` → 204, no body: a report of the account's profile, for
-DyorHQ to review. `address` a G… other than the caller's own; `reason` one of `spam`, `impersonation`, `offensive`,
+Alliodesk to review. `address` a G… other than the caller's own; `reason` one of `spam`, `impersonation`, `offensive`,
 `other`; `note` optional, at most 200 characters once trimmed (line breaks allowed, no other control or invisible
 character; blank is no note). Anything else: 400 `bad_arg`. One report per reporter, account and reason in 24 hours: a
 repeat within them (whatever its note) is answered 204 with nothing recorded, and doesn't count toward the day. At
@@ -1255,7 +1256,7 @@ token, per account with one), without a token 60 a minute per IP group besides, 
 When the counter can't answer, profile writes, reports, profile reads and availability checks are refused (429
 `rate_limited`); blocks go through.
 
-**Moderation by DyorHQ** (SQL, as the owner; `profiles_test.sql` runs the hiding and the handle's take-down):
+**Moderation by Alliodesk** (SQL, as the owner; `profiles_test.sql` runs the hiding and the handle's take-down):
 
 - *Hide a profile* from everyone but its owner, whether or not the account has a row (a deleted profile has none):
   `insert into lite.profiles (address, hidden) values ('G…', true) on conflict (address) do update set hidden = true,

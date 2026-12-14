@@ -1,7 +1,7 @@
 // Onboarding's model (the approved "Trailhead" spec): which step shows for which account, what the progress track
 // fills, how the account signed in for the Signed in card, the import buffers that nothing keeps, and why a setup
 // stopped with the one button that answers it. Pure: a stand-in session for every state.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -360,7 +360,7 @@ final class StellarOnboardingModelTests: XCTestCase {
         XCTAssertEqual(Model.issue(of: setup, method: .meraPasskey), .serverText(passkey))
 
         // The server's own words at the sign-in, and the API client's fallback for a refusal with no body.
-        for message in ["Not allowed.", "DyorHQ on Stellar answered 401.", ""] {
+        for message in ["Not allowed.", "Alliodesk on Stellar answered 401.", ""] {
             setup.state = .failed(.signIn, .server(message))
             for method: Session.Method? in [.apple, .google, .imported, .meraPasskey, nil] {
                 XCTAssertEqual(Model.issue(of: setup, method: method), .generic, "\(message), \(String(describing: method))")

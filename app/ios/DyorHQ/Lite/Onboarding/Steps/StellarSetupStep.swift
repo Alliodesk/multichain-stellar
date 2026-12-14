@@ -241,7 +241,7 @@ struct StellarSetupContent: View {
                 Paragraph(SetupCopy.stalled)
                     .transition(.opacity)
             } else {
-                Paragraph(LocalizedStringResource("Setting up costs you nothing. It usually takes a few seconds.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under the title, that the user pays nothing for the account's setup (no XLM needed first) and how long it usually takes"))
+                Paragraph(LocalizedStringResource("Setting up is free and takes a few seconds.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under the title, that the user pays nothing for the account's setup (no XLM needed first) and that it usually takes a few seconds"))
                     .transition(.opacity)
             }
         }
@@ -297,7 +297,7 @@ struct StellarSetupContent: View {
         case .offline:
             .error(OnboardingCopy.offline)
         case .paused:
-            .error(LocalizedStringResource("DyorHQ is paused for maintenance. Nothing was spent. Try again later.", table: "StellarOnboarding", comment: "Onboarding, Setting up: an error when DyorHQ's service is paused for maintenance; nothing was charged, and Try again works once it is back. DyorHQ is never translated"))
+            .error(LocalizedStringResource("Alliodesk is paused for maintenance. Nothing was spent. Try again later.", table: "StellarOnboarding", comment: "Onboarding, Setting up: an error when Alliodesk's service is paused for maintenance; nothing was charged, and Try again works once it is back. Alliodesk is never translated"))
         case .passkeyMismatch:
             .error(LocalizedStringResource("That passkey is for a different account. Try again with the one you signed in with.", table: "StellarOnboarding", comment: "Onboarding, Setting up: an error when the user chose another account's passkey at the signing prompt"))
         case .notOnDevice:
@@ -309,7 +309,7 @@ struct StellarSetupContent: View {
         case .accessRevoked:
             .verbatim(LiteErrorText.describe(LiteSession.Failure.accessRevoked))
         case .inviteNeeded:
-            .error(LocalizedStringResource("This account needs an invite code, and this version of DyorHQ can't take one. Nothing was spent.", table: "StellarOnboarding", comment: "Onboarding, Setting up: an error when the server asks this account for an invite code, which this version of the app has no way to enter; the button under it is Sign out. DyorHQ is never translated"))
+            .error(LocalizedStringResource("This account needs an invite code, and this version of Alliodesk can't take one. Nothing was spent.", table: "StellarOnboarding", comment: "Onboarding, Setting up: an error when the server asks this account for an invite code, which this version of the app has no way to enter; the button under it is Sign out. Alliodesk is never translated"))
         case .generic:
             .error(LocalizedStringResource("Couldn't finish setting up. Nothing was spent. Try again picks up where it stopped.", table: "StellarOnboarding", comment: "Onboarding, Setting up: an error when the account's setup failed before anything was charged. 'Try again' is the name of the button under it, which resumes the setup from the step that failed"))
         case .serverText(let message):
@@ -345,7 +345,7 @@ private struct SetupChecklist: View {
         VStack(alignment: .leading, spacing: Space.base) {
             SetupRow(index: 0, state: rows.account, name: Text("Creating your account", tableName: "StellarOnboarding", comment: "Onboarding, Setting up, the checklist's first row: the account is being created on the Stellar network"), detail: accountDetail)
             SetupRow(index: 1, state: rows.usdc, name: Text("Adding USDC", tableName: "StellarOnboarding", comment: "Onboarding, Setting up, the checklist's second row: the account is being enabled to hold USDC. USDC is never translated"), detail: usdcDetail)
-            SetupRow(index: 2, state: rows.fees, name: Text("Checking the network fee", tableName: "StellarOnboarding", comment: "Onboarding, Setting up, the checklist's third row: the phone checks that the setup's network fee is DyorHQ's to pay, not the user's"), detail: .text(LocalizedStringResource("DyorHQ pays it.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under 'Checking the network fee', shown from the start: DyorHQ pays the network fee of the account's setup. DyorHQ is never translated")))
+            SetupRow(index: 2, state: rows.fees, name: Text("Checking the network fee", tableName: "StellarOnboarding", comment: "Onboarding, Setting up, the checklist's third row: the phone checks that the setup's network fee is Alliodesk's to pay, not the user's"), detail: .text(LocalizedStringResource("Alliodesk pays it.", table: "StellarOnboarding", comment: "Onboarding, Setting up: under 'Checking the network fee', shown from the start: Alliodesk pays the network fee of the account's setup. Alliodesk is never translated")))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .backgroundPreferenceValue(SetupGlyphFrames.self) { frames in

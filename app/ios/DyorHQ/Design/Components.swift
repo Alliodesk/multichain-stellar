@@ -104,7 +104,7 @@ private struct LogoMonogram: View {
     }
 }
 
-/// What a token's row says about where it came from (`TokenBadge`): "DyorHQ Launch" or "DyorHQ Moment" in the brand
+/// What a token's row says about where it came from (`TokenBadge`): "Alliodesk Launch" or "Alliodesk Moment" in the brand
 /// colour, or a warning in the attention colour — "Unverified", or a look-alike's "Not the real ETH" — and nothing for
 /// MON, the curated tokens and a token the user chose. It replaces `UnverifiedBadge` for tokens: a DyorHQ coin sent to the
 /// wallet shows its DyorHQ label, never "Unverified", unless its own name or symbol makes it a warning. Decided from the
@@ -469,7 +469,7 @@ struct LearnMoreLink: View {
         Link("Learn more", destination: page.url)
             .foregroundStyle(.tint)
             .accessibilityLabel("Learn more about \(page.topic)")
-            .accessibilityHint("Opens the DyorHQ docs in Safari.")
+            .accessibilityHint("Opens the Alliodesk docs in Safari.")
     }
 }
 

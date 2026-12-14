@@ -204,7 +204,7 @@ final class PerplEnrollmentTests: XCTestCase {
         XCTAssertTrue(text.contains("did not create"))
         // Reasons name the app's own fields only; nothing from the payload is interpolated.
         XCTAssertEqual(PerplEnrollmentError.unexpectedTerms("expiry").errorDescription,
-                       "DyorHQ refused to sign Perpl's trading-key request because it changes the key's terms (expiry). Nothing was signed. Try again later.")
+                       "Alliodesk refused to sign Perpl's trading-key request because it changes the key's terms (expiry). Nothing was signed. Try again later.")
     }
 
     // MARK: Client (stubbed transport)

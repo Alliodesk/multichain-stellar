@@ -160,7 +160,8 @@ enum OnboardingLayout {
     static let nextLineGap: CGFloat = 8
 
     // The top of the screen
-    static let wordmark = CGSize(width: 120, height: 40)
+    /// The brand lockup's frame: the lockup fits its width (156 × 28) and sits centred in the 40 pt the layout keeps.
+    static let wordmark = CGSize(width: 156, height: 40)
     /// The wordmark below the safe area's top (launch and Landing alike, so it never moves).
     static let wordmarkTop: CGFloat = 16
     static let trackSize = CGSize(width: 112, height: 20)

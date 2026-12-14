@@ -8,7 +8,7 @@
 // a whole position withdrawn in full as Max decided it, whatever a later read says, and Blend's pool named as Earn names
 // it; each send, transfer and claim goes through the route that logs it once; Profile opens these sheets; and the sources
 // hold no seam, no legacy screen, no lock, no cash and no bridge.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -539,7 +539,7 @@ final class StellarWalletTests: XCTestCase {
 
         let transfer = try XCTUnwrap(try walletSources().first { $0.name == "StellarTransferSheet.swift" }).text
         XCTAssertTrue(transfer.contains("store.earnPlan(deposit: deposit, market: market, amount: review.amount, all: review.all, name: shown.code)"))
-        XCTAssertTrue(transfer.contains(#"Text("Your whole position, with what it earns until the withdrawal goes through.", tableName: "StellarEarn""#),
+        XCTAssertTrue(transfer.contains(#"Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn""#),
                       "the review says so, in Earn's words")
     }
 

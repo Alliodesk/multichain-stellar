@@ -45,13 +45,13 @@ extension Mera {
 
         // MARK: Naming
 
-        /// The name a new passkey is saved under, e.g. "DyorHQ · Sep 25, 2026", so several DyorHQ passkeys can be told
+        /// The name a new passkey is saved under, e.g. "Alliodesk · Sep 25, 2026", so several of the app's passkeys can be told
         /// apart in Passwords. It never carries an email address or anything else about the person.
         public static func passkeyName(createdAt date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
             var calendar = locale.calendar
             calendar.timeZone = timeZone
             let style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone)
-            return "DyorHQ · \(date.formatted(style))"
+            return "Alliodesk · \(date.formatted(style))"
         }
 
         // MARK: Failures

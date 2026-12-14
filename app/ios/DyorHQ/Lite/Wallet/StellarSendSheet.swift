@@ -480,9 +480,9 @@ struct StellarSendSheet: View {
             }
             if form.isContract {
                 if let choice {
-                    Paragraph("This address is a contract, not a wallet. Most contracts can't send tokens back, so funds sent to the wrong one are lost. Send only if you know this contract accepts \(choice.code).")
+                    Paragraph(LocalizedStringResource("This is a contract, not a wallet. If it doesn't accept \(choice.code), funds sent here are lost.", table: "StellarWallet", comment: "Send on Stellar, under the To field, for a contract (C…) address and a picked token: most contracts can't send tokens back, so funds sent to the wrong one are lost. The value is the token's code (USDC), never translated"))
                 } else {
-                    Paragraph("This address is a contract, not a wallet. Most contracts can't send tokens back, so funds sent to the wrong one are lost. Send only if you know this contract accepts this token.")
+                    Paragraph(LocalizedStringResource("This is a contract, not a wallet. If it doesn't accept this token, funds sent here are lost.", table: "StellarWallet", comment: "Send on Stellar, under the To field, for a contract (C…) address before a token is picked: most contracts can't send tokens back, so funds sent to the wrong one are lost"))
                 }
             } else if check == .failed {
                 Paragraph(LocalizedStringResource("Couldn't check whether this address can receive it. Check it before sending.", table: "StellarWallet", comment: "Send on Stellar, under the To field: the check of the recipient (that it exists and has enabled the asset) couldn't be made"))
@@ -496,7 +496,7 @@ struct StellarSendSheet: View {
             Paragraph(verbatim: problem.text).foregroundStyle(Color.attention)
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Paragraph(LocalizedStringResource("Exchanges often need a memo to credit you. Use the one they give you.", table: "StellarWallet", comment: "Send on Stellar, under the memo field: an exchange's deposit address is shared, and its memo says whose account to credit"))
+                Paragraph(LocalizedStringResource("Sending to an exchange? Add the memo it gives you.", table: "StellarWallet", comment: "Send on Stellar, under the memo field: an exchange's deposit address is shared, and its memo says whose account to credit"))
                 switch form.memo?.kind {
                 case .id?: Text("Sent as a memo ID.", tableName: "StellarWallet", comment: "Send on Stellar, under the memo: the number typed goes as a Stellar ID memo, the kind most exchanges ask for")
                 case .hash?: Text("Sent as a hash memo.", tableName: "StellarWallet", comment: "Send on Stellar, under the memo: the 32 bytes typed (hex or base64) go as a Stellar hash memo")
@@ -713,9 +713,9 @@ struct StellarSendAssetPicker: View {
                     if shown.isEmpty {
                         Text("No token in this wallet matches.")
                     } else if shown.contains(where: \.unverified) {
-                        Paragraph(LocalizedStringResource("Unverified assets aren't listed by DyorHQ. Anyone can issue an asset with any code, a real one's included. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: what an Unverified badge means. DyorHQ is never translated"))
+                        Paragraph(LocalizedStringResource("Alliodesk doesn't list Unverified assets. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: what an Unverified badge means (anyone can issue an asset with any code, a real one's included). Alliodesk is never translated"))
                     } else if shown.contains(where: \.looksAlike) {
-                        Paragraph(LocalizedStringResource("Some assets here carry the code of another asset but have another issuer. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it"))
+                        Paragraph(LocalizedStringResource("Some assets here copy another asset's code. Check the issuer before you send.", table: "StellarWallet", comment: "Send on Stellar, under the list of assets to send: some carry a listed asset's code (a look-alike) but aren't it"))
                     }
                 }
             }

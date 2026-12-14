@@ -1,7 +1,7 @@
-# DyorHQ
+# Alliodesk
 
-DyorHQ is a self-custodial iPhone app for Monad (chain id 143). From one account it swaps tokens across Kuru Flow,
-Uniswap v3/v4 and Monday Trade, trades perpetuals on Perpl's on-chain exchange, launches memecoins on the DyorHQ
+Alliodesk (formerly DyorHQ) is a self-custodial iPhone app for Monad (chain id 143). From one account it swaps tokens across Kuru Flow,
+Uniswap v3/v4 and Monday Trade, trades perpetuals on Perpl's on-chain exchange, launches memecoins on the Alliodesk
 Launchpad (bonding curves that graduate into a Uniswap v4 or Monday Trade pool), turns photos and videos into Moments
 (an NFT with its own coin), bridges from other EVM chains through Aurora Intents, and keeps a portfolio, alerts, news and
 a social feed. Keys stay on the phone: Privy's embedded wallet (email code, Apple or Google sign-in), passkey accounts
@@ -15,7 +15,7 @@ This repository holds the app and everything it depends on. There is no web app.
 
 | Path | What it is |
 |---|---|
-| `ios/` | The SwiftUI app `DyorHQ` (iOS 18+), generated with XcodeGen from `ios/project.yml`. Start with [`ios/README.md`](ios/README.md). |
+| `ios/` | The SwiftUI app `Alliodesk` (iOS 18+; its sources are in `ios/DyorHQ/`), generated with XcodeGen from `ios/project.yml`. Start with [`ios/README.md`](ios/README.md). |
 | `ios/DyorKit/` | The Swift package behind the app: Keccak, ABI codec, JSON-RPC and Multicall3, transactions, and the venue, Perpl, launchpad, Moments, prices, Supabase, Mera and news services, with their tests. |
 | `supabase/` | The backend for what is not on chain: wallet sign-in sessions, email accounts, profiles and social, alerts, sync, media pinning and the bridge proxy. Migrations, Edge Functions and their tests. See [`supabase/README.md`](supabase/README.md). |
 | `contracts/` | The Foundry contracts (Launchpad, Moments), deployment records per chain, deploy scripts and the keepers that run graduations and buybacks. See [`contracts/README.md`](contracts/README.md). |
@@ -33,7 +33,7 @@ This repository holds the app and everything it depends on. There is no web app.
 - **On chain first.** The app reads Monad directly (JSON-RPC, Multicall3, `eth_getLogs`) and signs every transaction on
   the device. No provider API key ships in the app; a Debug build can point at a local Anvil fork.
 - **Venues and protocols.** Swaps quote Kuru Flow, Uniswap v3/v4 and Monday Trade and execute the best route. Perps use
-  Perpl's Exchange contract with its market-data feeds. Launches and Moments use the DyorHQ contracts in `contracts/`,
+  Perpl's Exchange contract with its market-data feeds. Launches and Moments use the Alliodesk contracts in `contracts/`,
   whose live addresses are baked into DyorKit and checked by the release gate before any archive.
 - **Backend only where needed.** Supabase holds profiles, follows, alerts, activity sync and media pointers behind
   row-level security keyed to a wallet-signed session; the Edge Functions mint sessions, pin Moment media and proxy
@@ -56,7 +56,7 @@ ids, sign-in explains what is missing and **Watch an Address** still works.
 
 ```bash
 cp ios/DyorHQ/Config/Secrets.example.xcconfig ios/DyorHQ/Config/Secrets.xcconfig
-(cd ios && xcodegen generate && open DyorHQ.xcodeproj)
+(cd ios && xcodegen generate && open Alliodesk.xcodeproj)
 ```
 
 The package tests run without a simulator:
@@ -83,7 +83,7 @@ deno test -A --no-config --node-modules-dir=none supabase/functions/ supabase/te
 - **leak-guard** (GitHub Actions) runs on every push and pull request and nightly: forbidden paths, secret patterns,
   gitleaks, and the guard's own tests. It always uses the default branch's copy of the guard, so a push cannot switch
   off its own check.
-- **Xcode Cloud** archives `ios/DyorHQ.xcodeproj` on every push to `main`. The project is generated in the cloud
+- **Xcode Cloud** archives `ios/Alliodesk.xcodeproj` on every push to `main`. The project is generated in the cloud
   checkout by `ios/ci_scripts/ci_post_clone.sh`, which needs `PRIVY_APP_ID` and `PRIVY_CLIENT_ID` in the workflow's
   environment; the archive stops, by design, when they are missing. The Xcode Cloud section of
   [`ios/README.md`](ios/README.md) has the setup.
@@ -92,4 +92,4 @@ deno test -A --no-config --node-modules-dir=none supabase/functions/ supabase/te
 
 Never commit secrets or internal documents. The leak guard (`scripts/dev/install-hooks.sh`, CI `leak-guard`) enforces
 this; see `CLAUDE.md`. Audit reports, runbooks and handoffs live in the private repository DyorHQ/internal. Report
-vulnerabilities to team@dyorhq.fun.
+vulnerabilities to team@alliodesk.com.

@@ -378,8 +378,7 @@ struct StellarEmailSignInView: View {
             return Message(view: InlineError(message: OnboardingCopy.tooMany), spoken: liteTr(OnboardingCopy.tooMany))
         case .outage:
             // An outage never reads as a wrong password, so nobody resets one that was right: the app's own sentence.
-            let outage = tr("We couldn’t reach DyorHQ to check your password. Nothing is wrong with your password or your wallet: try again in a few minutes, and don’t reset your password meanwhile — a reset creates a new, empty wallet.")
-            return Message(view: InlineError(message: outage), spoken: outage)
+            return Message(view: InlineError(message: Self.outage), spoken: liteTr(Self.outage))
         case .code:
             return Message(view: InlineError(message: Self.codeError), spoken: liteTr(Self.codeError))
         case .needsCode:
@@ -638,11 +637,15 @@ struct StellarEmailSignInView: View {
     }
 
     private static var subtitle: LocalizedStringResource {
-        LocalizedStringResource("For accounts made with an email in an earlier version of DyorHQ.", table: "StellarOnboarding", comment: "Onboarding, Sign in with email: under the title, who the screen is for. DyorHQ is never translated")
+        LocalizedStringResource("For accounts made with an email in DyorHQ, as Alliodesk was called before.", table: "StellarOnboarding", comment: "Onboarding, Sign in with email: under the title, who the screen is for: accounts made with an email and a password when the app was called DyorHQ, its former name. Alliodesk and DyorHQ are never translated")
+    }
+
+    private static var outage: LocalizedStringResource {
+        LocalizedStringResource("Couldn't reach Alliodesk to check your password. Try again in a few minutes, and don't reset it: a reset makes a new, empty wallet.", table: "StellarOnboarding", comment: "Onboarding, Sign in with email: an error when the app's service didn't answer the password check (an outage, never a wrong password). The password may be right, so it must not be reset: a reset makes a new wallet with nothing in it. Alliodesk is never translated")
     }
 
     private static var note: LocalizedStringResource {
-        LocalizedStringResource("Your password unlocks this account. DyorHQ can't recover it.", table: "StellarOnboarding", comment: "Onboarding, Sign in with email: under the password. The password is the account's only key: DyorHQ can't reset it or send it by email. DyorHQ is never translated")
+        LocalizedStringResource("Your password unlocks this account. Alliodesk can't recover it.", table: "StellarOnboarding", comment: "Onboarding, Sign in with email: under the password. The password is the account's only key: Alliodesk can't reset it or send it by email. Alliodesk is never translated")
     }
 
     private static var next: LocalizedStringResource { StellarEmailCopy.next }
@@ -670,7 +673,7 @@ enum StellarEmailIssue: Equatable {
     /// emails have one.
     case wrong
     case offline
-    /// DyorHQ's server couldn't be reached or failed: never read as a wrong password.
+    /// Alliodesk's server couldn't be reached or failed: never read as a wrong password.
     case outage
     case tooMany
     /// The email's anonymous budget is spent, or a proof went stale (`EmailPepperError`): a one-time code proves it.
@@ -711,7 +714,7 @@ enum StellarEmailCopy {
     }
 
     static var next: LocalizedStringResource {
-        LocalizedStringResource("Next: DyorHQ gets your account ready.", table: "StellarOnboarding", comment: "Onboarding, the email screens: the line above the bottom button, saying what comes after it (the account's setup). DyorHQ is never translated")
+        LocalizedStringResource("Next: Alliodesk gets your account ready.", table: "StellarOnboarding", comment: "Onboarding, the email screens: the line above the bottom button, saying what comes after it (the account's setup). Alliodesk is never translated")
     }
 
     static var useDifferentEmail: Text {

@@ -27,11 +27,7 @@ private enum FirstTaskMetrics {
 /// The first task's text that is shown in more than one way (on screen and to VoiceOver), each with its one literal.
 private enum FirstTaskText {
     static var body: LocalizedStringResource {
-        LocalizedStringResource("Get test XLM to try Swap, Earn, Launch and Disperse. You can get it once, now or later from Home.", table: "StellarOnboarding", comment: "Onboarding's first task, under its title: what the free test XLM is for, and that each address can get it once, now or later from Home. XLM is never translated; Swap, Earn, Launch and Disperse are the app's features, named as its tabs name them")
-    }
-
-    static var noValue: LocalizedStringResource {
-        LocalizedStringResource("Test XLM has no value.", table: "StellarOnboarding", comment: "Onboarding's first task, on the balance card under the test XLM balance: test XLM is worth nothing. XLM is never translated")
+        LocalizedStringResource("Get free test XLM to try the app, once per address.", table: "StellarOnboarding", comment: "Onboarding's first task, under its title: the free test XLM is for trying the app, and each address can get it once. XLM is never translated")
     }
 
     static var still: LocalizedStringResource {
@@ -407,8 +403,8 @@ struct StellarFirstTaskContent: View {
         }
     }
 
-    /// The balance card: the XLM disc, its label and the Testnet badge; the balance; that it has no value; and the
-    /// Received row, laid out from the start. VoiceOver reads it as one element with the final balance only.
+    /// The balance card: the XLM disc, its label and the Testnet badge; the balance; and the Received row, laid out from
+    /// the start. VoiceOver reads it as one element with the final balance only.
     private func card(_ value: Int64) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -428,10 +424,6 @@ struct StellarFirstTaskContent: View {
                 if !state.received { transaction.animation = nil }
             }
             .padding(.top, Space.close)
-            Paragraph(FirstTaskText.noValue)
-                .font(.footnote)
-                .foregroundStyle(OnboardingColor.textSecondary)
-                .padding(.top, Space.hair)
             receivedRow
                 .padding(.top, Space.close)
         }
@@ -439,7 +431,7 @@ struct StellarFirstTaskContent: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onboardingCard()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Test XLM balance, \(StellarFormat.units(value)) XLM. Testnet. Test XLM has no value.", tableName: "StellarOnboarding", comment: "VoiceOver, onboarding's first task: the balance card read as one. %@ is the account's test XLM balance, formatted for the language. Testnet is Stellar's test network. XLM is never translated"))
+        .accessibilityLabel(Text("Test XLM balance, \(StellarFormat.units(value)) XLM. Testnet.", tableName: "StellarOnboarding", comment: "VoiceOver, onboarding's first task: the balance card read as one. %@ is the account's test XLM balance, formatted for the language. Testnet is Stellar's test network. XLM is never translated"))
     }
 
     /// The card's header: one row, or stacked at the accessibility sizes (the badge under the label).

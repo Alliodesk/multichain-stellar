@@ -1,7 +1,7 @@
 // Stellar Home's Top Tokens (docs/DESIGN-stellar-parity.md §8.2.5, §11): a row never grows past its card at any text
 // size, its code stays whole with its badge beside it or under it, a tab with no row says why, and every row opens its
 // token page. Also Home's balance card and allocation ring at the accessibility sizes (§8.2.2, §8.2.4).
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -91,7 +91,7 @@ final class StellarTopTokensTests: XCTestCase {
 
     /// Every launch row of Top Tokens shows its badge, laid out in the row: beside its code where the row leaves room, and
     /// under it, the row a line taller, where it doesn't, at every text size. On 2026-10-19 at the default text size
-    /// TESLA, WPHBR, WX39780 and WX42743 lost "DyorHQ Launch" beside a dust price and its change, and at AX-XL all but
+    /// TESLA, WPHBR, WX39780 and WX42743 lost "Alliodesk Launch" beside a dust price and its change, and at AX-XL all but
     /// TESLA did, while My Holdings showed it: the code line was only ever measured on its own.
     func testEveryLaunchRowShowsItsBadge() throws {
         for size in [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5] {

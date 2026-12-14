@@ -33,7 +33,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
             case .perp: return tr(LocalizedStringResource("Perps", comment: "Perpetual futures [tight]"))
             case .priceAlert: return tr(LocalizedStringResource("Price alerts", comment: "A notification center filter [tight]"))
             case .moments: return tr(LocalizedStringResource("Moments", comment: "The Moments feature's name [tight]"))
-            case .system: return "DyorHQ" // not localized: the app's name
+            case .system: return "Alliodesk" // not localized: the app's name
             }
         }
     }

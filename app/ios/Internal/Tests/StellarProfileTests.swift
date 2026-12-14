@@ -8,7 +8,7 @@
 // and Stellar's wallet apps, and shows only when the words restore it; every key, Privy's too, has Monad's warning), and
 // an imported account's texts never send the user to Monad's exported key alone, which brings back a phrase import's
 // Monad wallet but not its Stellar wallet; then the source rules the Profile pieces keep.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -216,7 +216,7 @@ final class StellarProfileTests: XCTestCase {
         XCTAssertFalse(swap.paidByDyorHQ)
         XCTAssertEqual(StellarFormat.xlm(stroops: try XCTUnwrap(swap.feeStroops)), "0.0154 XLM")
         let setup = StellarActivityPresenter.present(store.activity[1])
-        XCTAssertTrue(setup.paidByDyorHQ, "the setup's fee: Fee paid by DyorHQ")
+        XCTAssertTrue(setup.paidByDyorHQ, "the setup's fee: Fee paid by Alliodesk")
         XCTAssertNil(setup.feeStroops)
         let page = try XCTUnwrap(store.activity[0].hash.flatMap { StellarExplorer.transaction($0, network: .testnet) })
         XCTAssertEqual(page.absoluteString, "https://stellar.expert/explorer/testnet/tx/\(ProfileServer.swapHash)")
@@ -290,7 +290,7 @@ final class StellarProfileTests: XCTestCase {
     func testTheProfilePiecesAreMonadsWithNoSeamNoLegacyScreenAndNoFaucet() throws {
         for (name, text) in try profileSources() {
             for gone in ["SEAM(", "LiteLegacyScreens", "LiteAccountView", "LiteDepositSheet", "LiteWithdrawSheet", "liteStyle", "LiteStyle",
-                         "LiteChrome", "Reserves paid by DyorHQ", "faucet", "Friendbot", "Fund with", "Add cash", "Cash out",
+                         "LiteChrome", "Reserves paid by DyorHQ", "Reserves paid by Alliodesk", "faucet", "Friendbot", "Fund with", "Add cash", "Cash out",
                          "unlock", "Unlock", "env.history", "confirmationDialog",
                          // No Learn more: the docs have no Stellar pages (docs/DESIGN-stellar-parity.md §1, §12 rule 6).
                          "LearnMoreLink", "DocsLinks", "dyorhq.gitbook.io"] {
@@ -420,17 +420,17 @@ final class StellarProfileTests: XCTestCase {
     func testManageWalletsSaysHowEachKindOfAccountKeepsItsStellarKey() {
         typealias Wallets = StellarManageWalletsView
         for method: Session.Method in [.apple, .google, .email, .passkey] {
-            XCTAssertEqual(Wallets.walletNote(method), "This is a Privy wallet on Stellar, secured by your \(method.title) sign-in. The same sign-in opens it on any device. DyorHQ never holds your keys.")
-            XCTAssertEqual(Wallets.exportNote(method), "Your Stellar wallet's key is held by Privy, not DyorHQ.")
+            XCTAssertEqual(Wallets.walletNote(method), "A Privy wallet, secured by your \(method.title) sign-in. Alliodesk never holds your keys.")
+            XCTAssertEqual(Wallets.exportNote(method), "Privy holds this wallet's key, not Alliodesk.")
         }
         for method: Session.Method in [.emailPassword, .imported] {
-            XCTAssertEqual(Wallets.walletNote(method), "This Stellar wallet was created on this device and is secured by your \(method.title) account. DyorHQ never holds your keys.")
+            XCTAssertEqual(Wallets.walletNote(method), "This wallet's key is kept on this device. Alliodesk never holds your keys.")
         }
-        XCTAssertEqual(Wallets.exportNote(.emailPassword), "Reveal this Stellar wallet's secret key to back it up or move it to another Stellar wallet. The key never leaves your device.")
-        // An imported account's Stellar key comes from what was imported, which alone brings it back in DyorHQ; the secret
+        XCTAssertEqual(Wallets.exportNote(.emailPassword), "Reveal this wallet's secret key to back it up. It never leaves your device.")
+        // An imported account's Stellar key comes from what was imported, which alone brings it back in the app; the secret
         // key is its backup (testAnImportedPhrasesStellarWalletComesBackOnlyFromThePhrase).
-        XCTAssertEqual(Wallets.exportNote(.imported), "Reveal this Stellar wallet's secret key to back it up or move it to another Stellar wallet. The key never leaves your device. Only the recovery phrase or private key you imported brings this wallet back in DyorHQ.")
-        XCTAssertEqual(Wallets.exportNote(.meraPasskey), "Show the 24-word recovery phrase your passkey derives. It also restores this Stellar wallet in Freighter, LOBSTR or xBull, without the passkey. It asks for your passkey every time and is never stored.")
+        XCTAssertEqual(Wallets.exportNote(.imported), "Reveal this wallet's secret key to back it up. Only the recovery phrase or private key you imported brings it back here.")
+        XCTAssertEqual(Wallets.exportNote(.meraPasskey), "Your passkey's 24-word phrase also opens this wallet in Freighter, LOBSTR or xBull.")
         XCTAssertNotNil(Wallets.walletNote(.meraPasskey))
         XCTAssertNil(Wallets.walletNote(.watchOnly))
         XCTAssertNil(Wallets.exportNote(.watchOnly))
@@ -447,9 +447,8 @@ final class StellarProfileTests: XCTestCase {
     }
 
     /// Stellar's Export Recovery Phrase is Monad's page said of what is true on Stellar: its footer names the G… address,
-    /// and its lines say the words open this account's Stellar wallet again in DyorHQ through Import a wallet (a new
-    /// imported account with that wallet, never the passkey account itself, so never that they restore the DyorHQ
-    /// account). They name no Monad and no wallet app (no EVM wallet, nor a Stellar one: nothing here checks that another
+    /// and its lines say the words open this account's Stellar wallet through Import a wallet (a new imported account
+    /// with that wallet, never the passkey account itself, so never that they restore the Alliodesk account). They name no Monad and no wallet app (no EVM wallet, nor a Stellar one: nothing here checks that another
     /// app restores the wallet from these words), and never the Monad wallet's address (the owner's report: "EVM address
     /// instead of Stellar address"), though the session has one. Opened without a Stellar wallet (Delete Account before
     /// this iPhone has the account's Stellar address, the Monad wallet's Export Key), the Stellar build's page says the
@@ -459,26 +458,26 @@ final class StellarProfileTests: XCTestCase {
         let session = try sessionWithAnAddress()
         // The session's 0x… address as Vision reads it: its short form after "0x", which Vision may read "Ox".
         let monadAddress = String(try XCTUnwrap(session.address).short.dropFirst(2))
-        let lines = ["again in DyorHQ through Import a wallet, even without your passkey.",
+        let lines = ["open this Stellar wallet through Import a wallet, even without your passkey.",
                      "full control of your funds, on Stellar and on every other network.",
-                     "Only enter them into DyorHQ or a wallet you trust. A hardware wallet is safest."]
+                     "Only enter them into Alliodesk or a wallet you trust. A hardware wallet is safest."]
         let never = ["Monad", "MetaMask", "Rabby", "OKX", "Freighter", "LOBSTR", "xBull", "0x", "Ox", monadAddress, String(monadAddress.suffix(4)),
-                     "DyorHQ account", "restore this"]
+                     "DyorHQ account", "Alliodesk account", "restore this"]
 
         let stellar = try await screenText(NavigationStack { RecoveryPhraseView(stellarWallet: wallet) }.environment(session))
-        for line in lines + ["This is the phrase for \(wallet.short). DyorHQ never stores it."] {
+        for line in lines + ["This is the phrase for \(wallet.short). Alliodesk never stores it."] {
             XCTAssertTrue(stellar.contains(line), "shows: \(line)\nshown: \(stellar)")
         }
         for monad in never + ["for your wallet"] {
             XCTAssertFalse(stellar.contains(monad), "never on Stellar: \(monad)\nshown: \(stellar)")
         }
-        XCTAssertEqual(liteTr(StellarRecoveryPhraseWarning.trustedWallets), "Only enter them into DyorHQ or a wallet you trust. A hardware wallet is safest.")
-        XCTAssertEqual(liteTr(StellarRecoveryPhraseWarning.fullControl), "Anyone with these words has full control of your funds, on Stellar and on every other network. Never share them — DyorHQ support will never ask for them.")
-        XCTAssertEqual(liteTr(StellarRecoveryPhraseWarning.about(promptName: "your passkey")), "Your passkey is this wallet's key. These 24 words are a second way in: they open this account's Stellar wallet (its address and what it holds) again in DyorHQ through Import a wallet, even without your passkey. Showing them always asks for your passkey, and they hide after a minute unless you keep them showing.")
+        XCTAssertEqual(liteTr(StellarRecoveryPhraseWarning.trustedWallets), "Only enter them into Alliodesk or a wallet you trust. A hardware wallet is safest.")
+        XCTAssertEqual(liteTr(StellarRecoveryPhraseWarning.fullControl), "Anyone with these words has full control of your funds, on Stellar and on every other network. Never share them — Alliodesk support will never ask for them.")
+        XCTAssertEqual(liteTr(StellarRecoveryPhraseWarning.about(promptName: "your passkey")), "These 24 words open this Stellar wallet through Import a wallet, even without your passkey. Showing them asks for your passkey.")
 
         // Without a Stellar wallet, the Stellar build's page says the same, never Monad's words or its 0x… address.
         let unnamed = try await screenText(NavigationStack { RecoveryPhraseView() }.environment(session))
-        for line in lines + ["This is the phrase for your wallet. DyorHQ never stores it."] {
+        for line in lines + ["This is the phrase for your wallet. Alliodesk never stores it."] {
             XCTAssertTrue(unnamed.contains(line), "shows: \(line)\nshown: \(unnamed)")
         }
         for monad in never {
@@ -486,7 +485,7 @@ final class StellarProfileTests: XCTestCase {
         }
     }
 
-    /// The Stellar build's recovery phrase page names no Monad and no wallet app other than DyorHQ (no MetaMask, Rabby or
+    /// The Stellar build's recovery phrase page names no Monad and no wallet app other than Alliodesk (no MetaMask, Rabby or
     /// OKX) in any of the five languages, and each of its texts is in all five: every key the page writes in that build,
     /// read from its code (Monad's warning and footer, written outside `#if STELLAR_LITE` so their keys stay in use, are
     /// left out, and the build never shows them), and Stellar's warning and footers. The Stellar warning's own text speaks
@@ -558,7 +557,7 @@ final class StellarProfileTests: XCTestCase {
                 }
             }
         }
-        XCTAssertEqual(checked["StellarProfile"], 3, "Stellar's three lines: what the words restore, who controls the funds, where to enter them")
+        XCTAssertEqual(checked["StellarProfile"], 5, "Stellar's five lines: what the words restore, who controls the funds, where to enter them, and the footer that Alliodesk never stores them, with the wallet's address or without")
         XCTAssertGreaterThanOrEqual(checked["Localizable", default: 0], 20, "the page's own text and its footers: \(checked)")
     }
 
@@ -628,7 +627,7 @@ final class StellarProfileTests: XCTestCase {
                                   keys: seedKeys(seed: seed, address: Self.shownWallet, asked: Asked()))
         let wallet = try XCTUnwrap(StellarAccountID(Self.shownWallet))
         let shown = try await screenText(List { StellarSecretKeySection(session: session) })
-        for line in ["Private Key", "Show Stellar secret key", "Never share it — DyorHQ support will never ask for it.",
+        for line in ["Private Key", "Show Stellar secret key", "Never share it — Alliodesk support will never ask for it.",
                      "Only enter it into a wallet you trust (Freighter, LOBSTR, xBull…). A hardware wallet is safest.",
                      "This is the key for \(wallet.short). Treat it like the keys to a safe."] {
             XCTAssertTrue(shown.localizedCaseInsensitiveContains(line), "shows: \(line)\nshown: \(shown)")
@@ -649,7 +648,7 @@ final class StellarProfileTests: XCTestCase {
         let shown = try await screenText(NavigationStack { StellarWalletExportView(wallet: wallet) }
             .environment(session).environment(\.stellarSession, privy))
         for line in ["Key export for this wallet type isn't set up in this build yet.",
-                     "Anyone with this key has full control of your funds. Never share it — DyorHQ support will never ask for it.",
+                     "Anyone with this key has full control of your funds. Never share it — Alliodesk support will never ask for it.",
                      "Only enter it into a wallet you trust (Freighter, LOBSTR, xBull…). A hardware wallet is safest.",
                      "This is the key for \(wallet.short). Treat it like the keys to a safe."] {
             XCTAssertTrue(shown.contains(line), "shows: \(line)\nshown: \(shown)")
@@ -697,11 +696,11 @@ final class StellarProfileTests: XCTestCase {
     }
 
     /// Signing out of an imported account that has a Stellar wallet erases the imported key and that wallet, whichever
-    /// network is on screen: only what was imported brings both back in DyorHQ, and without it each wallet's own key is the
+    /// network is on screen: only what was imported brings both back, and without it each wallet's own key is the
     /// backup, exported on its network. Every other account's dialog is build 23's, which holds for it on Stellar too.
     func testOnStellarSigningOutOfAnImportedAccountSaysWhatBringsItsWalletsBack() throws {
         let imported = try XCTUnwrap(ProfileView.stellarSignOutMessage(.imported))
-        XCTAssertEqual(imported, "This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back in DyorHQ. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet.")
+        XCTAssertEqual(imported, "This removes the imported key from this iPhone, and the Stellar wallet that comes from it. Only the recovery phrase or private key you imported brings both back. If you haven't saved it, export each wallet's key first: the Stellar secret key from Manage Wallets → Export Wallet, the Monad private key from Profile → Monad wallet.")
         for method: Session.Method? in [nil, .watchOnly, .emailPassword, .meraPasskey, .apple, .google, .email, .passkey] {
             XCTAssertNil(ProfileView.stellarSignOutMessage(method), "build 23's dialog holds for \(String(describing: method))")
         }

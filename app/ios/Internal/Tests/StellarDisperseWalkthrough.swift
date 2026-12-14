@@ -2,7 +2,7 @@
 // for a fresh account on a testnet-qa local stack, shown until told to stop, so they can be driven and looked at without
 // signing an account in to the app. They pay test XLM to addresses the test makes up, so they run only where
 // StellarLiveQA allows a live write.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit

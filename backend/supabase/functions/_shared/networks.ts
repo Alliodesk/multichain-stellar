@@ -329,7 +329,9 @@ const MAX_LAUNCH_FEE_STROOPS = 100_000_000n;
 /** v2's contracts before its deployment exists. */
 const NO_V2 = { launchpadV2: null, lpLocker: null, execSoroswap: null, execAquarius: null, disperse: null } as const;
 
-const RESERVED_SYMBOLS = ["XLM", "USDC", "EURC", "USDT", "PYUSD", "AQUA", "BLND", "YXLM", "BTC", "WBTC", "ETH", "WETH", "SOL", "MON", "DYOR", "DYORHQ"];
+/** Tickers no launch may imitate besides the registry's codes: widely traded tokens, and the app's own names (Alliodesk,
+ *  and DyorHQ, as it was called before). StellarCreateLaunchView.reservedTickers repeats it (launch.test.ts). */
+const RESERVED_SYMBOLS = ["XLM", "USDC", "EURC", "USDT", "PYUSD", "AQUA", "BLND", "YXLM", "BTC", "WBTC", "ETH", "WETH", "SOL", "MON", "DYOR", "DYORHQ", "ALLIODESK"];
 
 const TESTNET_XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const TESTNET_USDC = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";

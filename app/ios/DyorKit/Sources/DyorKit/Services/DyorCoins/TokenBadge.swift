@@ -60,11 +60,11 @@ public enum TokenBadge: Hashable, Sendable {
     public var title: String? {
         switch self {
         case .none: return nil
-        case .dyorLaunch: return L10n.string(LocalizedStringResource("DyorHQ Launch", bundle: L10n.kit, comment: "[tight] A coin's badge: launched on the DyorHQ launchpad. DyorHQ is never translated."))
-        case .dyorMoment: return L10n.string(LocalizedStringResource("DyorHQ Moment", bundle: L10n.kit, comment: "[tight] A coin's badge: the coin of a DyorHQ Moment. DyorHQ is never translated."))
+        case .dyorLaunch: return L10n.string(LocalizedStringResource("Alliodesk Launch", bundle: L10n.kit, comment: "[tight] A coin's badge: launched on the Alliodesk launchpad. Alliodesk is never translated."))
+        case .dyorMoment: return L10n.string(LocalizedStringResource("Alliodesk Moment", bundle: L10n.kit, comment: "[tight] A coin's badge: the coin of an Alliodesk Moment. Alliodesk is never translated."))
         case .unverified: return L10n.string(LocalizedStringResource("Unverified", bundle: L10n.kit, comment: "[tight] A warning badge on a token the app can't vouch for."))
         case .imitates(let listed) where Token.core(listed.address) != nil:
-            return L10n.string(LocalizedStringResource("Not the \(listed.symbol) DyorHQ lists", bundle: L10n.kit, comment: "[tight] A warning badge on a look-alike: the value is the symbol of the token DyorHQ lists (USDC)."))
+            return L10n.string(LocalizedStringResource("Not the \(listed.symbol) Alliodesk lists", bundle: L10n.kit, comment: "[tight] A warning badge on a look-alike: the value is the symbol of the token Alliodesk lists (USDC)."))
         case .imitates(let major):
             return L10n.string(LocalizedStringResource("Not the real \(major.symbol)", bundle: L10n.kit, comment: "[tight] A warning badge on a look-alike: the value is the symbol of a widely traded token (ETH)."))
         }

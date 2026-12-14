@@ -139,7 +139,7 @@ final class WalletHoldingsTests: XCTestCase {
         XCTAssertEqual(WalletHoldings.selection(keeping: fakeUSDC.address, in: onlyLookAlike)?.id, fakeUSDC.address, "and keeps their pick")
     }
 
-    /// The Send sheet says "Not the BTC DyorHQ lists" for any token `imitates` names, so it names curated tokens only: a
+    /// The Send sheet says "Not the BTC Alliodesk lists" for any token `imitates` names, so it names curated tokens only: a
     /// held look-alike of BTC, ETH or USDT (which DyorHQ doesn't list) isn't called one of DyorHQ's, but is still never
     /// where a send starts. Its badge names it (`TokenBadge`: "Not the real BTC").
     func testALookAlikeOfAWidelyTradedTokenIsNeverTheDefaultNorCalledOneDyorHQLists() {

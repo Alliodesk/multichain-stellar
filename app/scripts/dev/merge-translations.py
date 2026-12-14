@@ -38,7 +38,7 @@ SOURCE = "en"
 PLURALS = {"es": ["one", "other"], "fr": ["one", "other"], "zh-Hans": ["other"], "ko": ["other"]}
 LANGUAGES = list(PLURALS)
 OVERLAY = "merge-overlay.json"
-NEVER_TRANSLATED = ["DyorHQ", "Face ID", "Touch ID", "Optic ID"]
+NEVER_TRANSLATED = ["Alliodesk", "DyorHQ", "Face ID", "Touch ID", "Optic ID"]
 # As check-strings.py reads them: %% is a percent sign, and a percent sign before a space is text ("1% slippage").
 SPECIFIER = re.compile(r"%(?:(\d+)\$)?[-+#0]*\d*(?:\.\d+)?(hh|h|ll|l|q|z|t|j)?([@dDiuUxXoOfFeEgGcCsSpaA])")
 

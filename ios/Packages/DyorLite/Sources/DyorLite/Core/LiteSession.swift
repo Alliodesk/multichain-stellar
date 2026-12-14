@@ -73,8 +73,8 @@ public final class LiteSession {
             case .cancelled: tr("Not finished. Try again.")
             case .otherAccountsKey: tr("That passkey is for a different account. Use this account's passkey.")
             case .keyNotOnDevice: tr("Your Stellar key isn't on this iPhone yet. Sign in again on this iPhone to use Stellar.")
-            case .paused: tr("DyorHQ on Stellar is paused for maintenance. Monad is unaffected.")
-            case .updateRequired: tr("Update DyorHQ to use Stellar.")
+            case .paused: tr("Alliodesk on Stellar is paused for maintenance. Monad is unaffected.")
+            case .updateRequired: tr("Update Alliodesk to use Stellar.")
             case .inviteRejected: tr("That code isn't valid, has expired or was already used.")
             case .accessRevoked: tr("Access to Stellar was turned off for this account.")
             case .rateLimited: tr("Too many tries. Wait a moment and try again.")
@@ -403,7 +403,7 @@ public final class LiteSession {
         if let keys, keys.signsInSilently {
             try await silentSignIn(invite: nil)
         } else {
-            let box = try await ceremony(reason: tr("Sign in to DyorHQ on Stellar"))
+            let box = try await ceremony(reason: tr("Sign in to Alliodesk on Stellar"))
             defer { release(box) }
             try await signIn(with: box, invite: nil)
         }
@@ -724,7 +724,7 @@ public final class LiteSession {
         let signsInOnly = !tapped && (address.map(isActivated) ?? false)
         let box: SignerBox
         do {
-            box = try await ceremony(reason: signsInOnly ? tr("Sign in to DyorHQ on Stellar") : tr("Set up your Stellar account"))
+            box = try await ceremony(reason: signsInOnly ? tr("Sign in to Alliodesk on Stellar") : tr("Set up your Stellar account"))
         } catch {
             guard gen == generation else { return }
             fail(.signIn, Self.failure(for: error))

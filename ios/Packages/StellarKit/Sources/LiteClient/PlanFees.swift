@@ -39,7 +39,7 @@ public struct PlanFees: Equatable, Sendable {
         steps.reduce(0) { $0 + $1.reserveDelta }
     }
 
-    /// Whether DyorHQ pays a step, checked on the phone: the review says "Paid by DyorHQ" only then.
+    /// Whether Alliodesk pays a step, checked on the phone: the review says "Paid by Alliodesk" only then.
     public var sponsorVerified: Bool {
         steps.contains { $0.payer != .user }
     }

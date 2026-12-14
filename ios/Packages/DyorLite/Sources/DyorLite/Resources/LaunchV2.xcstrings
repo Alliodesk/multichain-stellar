@@ -471,31 +471,31 @@
         }
       }
     },
-    "The launchpad's terms aren't the ones this version of DyorHQ signs. Update DyorHQ to launch." : {
-      "comment" : "An error before the launch review: the launchpad's terms (its fee or its waiting times) differ from the ones this build of the app may sign. DyorHQ is never translated",
+    "The launchpad's terms aren't the ones this version of Alliodesk signs. Update Alliodesk to launch." : {
+      "comment" : "An error before the launch review: the launchpad's terms (its fee or its waiting times) differ from the ones this build of the app may sign. Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las condiciones del launchpad no son las que firma esta versión de DyorHQ. Actualiza DyorHQ para lanzar."
+            "value" : "Las condiciones del launchpad no son las que firma esta versión de Alliodesk. Actualiza Alliodesk para lanzar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les conditions du launchpad ne sont pas celles que signe cette version de DyorHQ. Mettez DyorHQ à jour pour lancer."
+            "value" : "Les conditions du launchpad ne sont pas celles que signe cette version d'Alliodesk. Mettez Alliodesk à jour pour lancer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "런치패드 조건이 이 버전의 DyorHQ가 서명하는 조건과 달라요. 런칭하려면 DyorHQ를 업데이트하세요."
+            "value" : "런치패드 조건이 이 버전의 Alliodesk가 서명하는 조건과 달라요. 런칭하려면 Alliodesk를 업데이트하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "发射台的条款与此版本 DyorHQ 可签署的条款不同。请更新 DyorHQ 后再发射。"
+            "value" : "发射台的条款与此版本 Alliodesk 可签署的条款不同。请更新 Alliodesk 后再发射。"
           }
         }
       }
@@ -529,31 +529,31 @@
         }
       }
     },
-    "This version of DyorHQ can't sign on Stellar's new launchpad yet. Update DyorHQ to continue." : {
-      "comment" : "An error before any review: this build of the app doesn't know the new Stellar launchpad's contracts, so it can't sign for it. DyorHQ and Stellar are never translated",
+    "This version of Alliodesk can't sign on Stellar's new launchpad yet. Update Alliodesk to continue." : {
+      "comment" : "An error before any review: this build of the app doesn't know the new Stellar launchpad's contracts, so it can't sign for it. Alliodesk and Stellar are never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de DyorHQ aún no puede firmar en el nuevo launchpad de Stellar. Actualiza DyorHQ para continuar."
+            "value" : "Esta versión de Alliodesk aún no puede firmar en el nuevo launchpad de Stellar. Actualiza Alliodesk para continuar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de DyorHQ ne peut pas encore signer sur le nouveau launchpad de Stellar. Mettez DyorHQ à jour pour continuer."
+            "value" : "Cette version d'Alliodesk ne peut pas encore signer sur le nouveau launchpad de Stellar. Mettez Alliodesk à jour pour continuer."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 버전의 DyorHQ는 아직 Stellar의 새 런치패드에서 서명할 수 없어요. 계속하려면 DyorHQ를 업데이트하세요."
+            "value" : "이 버전의 Alliodesk는 아직 Stellar의 새 런치패드에서 서명할 수 없어요. 계속하려면 Alliodesk를 업데이트하세요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 DyorHQ 还无法在 Stellar 的新发射台上签名。请更新 DyorHQ 后继续。"
+            "value" : "此版本的 Alliodesk 还无法在 Stellar 的新发射台上签名。请更新 Alliodesk 后继续。"
           }
         }
       }

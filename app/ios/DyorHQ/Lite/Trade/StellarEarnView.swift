@@ -732,7 +732,7 @@ struct StellarEarnMarketView: View {
         ) {
             DetailRow("Amount", verbatim: StellarFormat.amount(review.amount, code: name.code, decimals: name.decimals))
             if review.all {
-                Text("Your whole position, with what it earns until the withdrawal goes through.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
+                Text("Your whole position, plus interest until it settles.", tableName: "StellarEarn", comment: "Stellar Earn's withdrawal review, under the amount, when the whole position is withdrawn: the amount shown is the least that arrives, and the interest earned in the meantime comes too")
                     .font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -749,7 +749,7 @@ struct StellarEarnMarketView: View {
         if isTestnet {
             VStack(alignment: .leading, spacing: 6) {
                 if twin != nil {
-                    Paragraph(LocalizedStringResource("On testnet, Blend's pool uses its own test \(market.code), not the \(market.code) in your wallet.", table: "StellarEarn", comment: "Stellar Earn, under the market of Blend's own test USDC on the test network: it isn't the USDC the wallet holds. Both values are the asset's code (USDC). Blend is never translated"))
+                    Paragraph(LocalizedStringResource("Blend's testnet pool uses its own test \(market.code).", table: "StellarEarn", comment: "Stellar Earn, under the market of Blend's own test USDC on the test network: it isn't the USDC the wallet holds. The value is the asset's code (USDC). Blend is never translated"))
                 }
                 Paragraph(LocalizedStringResource("Testnet rates come from test activity, not real markets.", table: "StellarEarn", comment: "Stellar Earn on the test network, a footnote: the rates shown are set by testers' lending and borrowing, not by a real market"))
             }

@@ -757,7 +757,7 @@ struct StellarDisperseView: View {
                 DetailRow("Token", "Unverified", tint: .attention)
             }
             if batches.count > 1 {
-                Text("Sent as \(batches.count) transactions, one after another. If one fails, the ones after it aren't sent, and you'll see who was paid.", tableName: "StellarDisperse", comment: "The review of a dispersal on Stellar that is too long for one transaction. The value is the number of transactions (2 or more)")
+                Text("Sent as \(batches.count) transactions in order. If one fails, the rest aren't sent.", tableName: "StellarDisperse", comment: "The review of a dispersal on Stellar that is too long for one transaction. The value is the number of transactions (2 or more)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

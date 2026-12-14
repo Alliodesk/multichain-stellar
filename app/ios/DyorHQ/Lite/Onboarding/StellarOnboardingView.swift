@@ -93,10 +93,11 @@ struct StellarOnboardingView: View {
     @State private var flight = OnboardingFlight()
     /// The launch screen's spinner, shown only once loading has taken longer than `OnboardingTiming.launchSpinner`.
     @State private var spinner = false
-    /// The launch wordmark, faded in on the first frame.
+    /// The still launch wordmark (Reduce Motion), faded in on the first frame.
     @State private var wordmarkShown = false
-    /// Whether the launch wordmark's fade-in has finished on screen (its animation's completion, not the clock: the
-    /// first frames of a cold launch can lag the clock by a tenth of a second or more).
+    /// Whether the launch wordmark has finished coming in on screen, its motion or (Reduce Motion) its fade: the
+    /// animation's completion, not the clock (the first frames of a cold launch can lag the clock by a tenth of a second
+    /// or more).
     @State private var wordmarkSettled = false
 
     private typealias Stage = OnboardingStageMachine.Stage
@@ -163,21 +164,30 @@ struct StellarOnboardingView: View {
     /// touch. It leaves with a fade; Landing's wordmark is already in place under it.
     private var launch: some View {
         VStack(spacing: 0) {
-            OnboardingWordmark()
-                .padding(.top, OnboardingLayout.wordmarkTop)
-                .opacity(wordmarkShown ? 1 : 0)
+            // The guide's logo motion (enter, converge, hold), ending as Landing's wordmark; the still lockup, faded in,
+            // under Reduce Motion.
+            Group {
+                if rm {
+                    OnboardingWordmark()
+                        .opacity(wordmarkShown ? 1 : 0)
+                } else {
+                    BrandLaunchLockup { wordmarkSettled = true }
+                }
+            }
+            .padding(.top, OnboardingLayout.wordmarkTop)
             if spinner {
                 ProgressView()
                     .tint(OnboardingColor.textSecondary)
                     .padding(.top, Space.group)
                     .transition(.opacity)
-                    .accessibilityLabel(Text("Loading DyorHQ", tableName: "StellarOnboarding", comment: "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. DyorHQ is never translated"))
+                    .accessibilityLabel(Text("Loading Alliodesk", tableName: "StellarOnboarding", comment: "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. Alliodesk is never translated"))
             }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .allowsHitTesting(false)
         .onAppear {
+            guard rm else { return }
             withAnimation(Self.fade, completionCriteria: .logicallyComplete) {
                 wordmarkShown = true
             } completion: {
@@ -203,7 +213,7 @@ struct StellarOnboardingView: View {
         }
     }
 
-    /// The launch screen's fades, the wordmark's and the spinner's, in seconds: the same with or without Reduce Motion.
+    /// The launch screen's fades, in seconds: the spinner's, and under Reduce Motion the still wordmark's.
     private static let fadeSeconds = 0.2
     private static let fade = Animation.easeOut(duration: fadeSeconds)
 

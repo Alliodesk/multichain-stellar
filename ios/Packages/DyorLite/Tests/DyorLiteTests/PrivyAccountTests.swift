@@ -116,7 +116,7 @@ final class PrivyAccountTests: XCTestCase {
     func testAWalletThatIsntOnlyTheUsersFailsTheSignInInTheAppsWords() async throws {
         let s = session { throw PrivyWalletCheck.Failure.notOnlyTheUsers }
         await s.run()
-        XCTAssertEqual(s.state, .failed(.signIn, .server(tr("Privy didn't confirm this Stellar wallet as yours, so DyorHQ won't use it. Nothing was signed."))))
+        XCTAssertEqual(s.state, .failed(.signIn, .server(tr("Privy didn't confirm this Stellar wallet as yours, so Alliodesk won't use it. Nothing was signed."))))
         XCTAssertNil(s.address)
         let stale = session { throw PrivyWalletCheck.Failure.listNotFresh }
         await stale.run()
@@ -126,7 +126,7 @@ final class PrivyAccountTests: XCTestCase {
         XCTAssertEqual(offline.state, .failed(.signIn, .offline))
         let expired = session { throw PrivyAPIError.refused(status: 401, code: nil) }
         await expired.run()
-        XCTAssertEqual(expired.state, .failed(.signIn, .server(tr("Sign in to DyorHQ again to use Stellar."))))
+        XCTAssertEqual(expired.state, .failed(.signIn, .server(tr("Sign in to Alliodesk again to use Stellar."))))
         // A wallet Privy won't show this user, or no identity token to find it by: not available, nothing signed.
         for error: Error in [PrivyAPIError.refused(status: 403, code: nil), PrivyAPIError.refused(status: 404, code: nil),
                              PrivyWalletCheck.Failure.noIdentityToken] {
@@ -140,7 +140,7 @@ final class PrivyAccountTests: XCTestCase {
         let s = LiteSession(env: env, stellarAddress: TestAccount.seedSigner.address, keys: nil, setupKey: nil,
                             resolveKeys: { [wallet = provider()] in wallet }, backend: backend, vault: vault, defaults: defaults)
         await s.run()
-        XCTAssertEqual(s.state, .failed(.signIn, .server(tr("Privy didn't confirm this Stellar wallet as yours, so DyorHQ won't use it. Nothing was signed."))))
+        XCTAssertEqual(s.state, .failed(.signIn, .server(tr("Privy didn't confirm this Stellar wallet as yours, so Alliodesk won't use it. Nothing was signed."))))
         XCTAssertEqual(tally("privySign"), 0)
     }
 

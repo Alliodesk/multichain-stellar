@@ -1227,7 +1227,7 @@ final class LiteStoreTests: XCTestCase {
         await store.refreshActivity()
         XCTAssertEqual(LiteHomeView.activityCard(store), .list)
         XCTAssertEqual(tally.prompts, 1, "the one passkey sign-in")
-        XCTAssertEqual(tally("reason:\(tr("Sign in to DyorHQ on Stellar"))"), 1)
+        XCTAssertEqual(tally("reason:\(tr("Sign in to Alliodesk on Stellar"))"), 1)
     }
 
     // MARK: - Friendbot's one claim (decision 7)

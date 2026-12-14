@@ -1,7 +1,7 @@
 // The network the app is on, Mainnet or Testnet (docs/DESIGN-stellar-native.md §2.6): the pick and what this build can
 // run on, one account set up once for both networks, each network's saved figures, and this build's view of Mainnet
 // before its pins exist.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -76,6 +76,18 @@ final class StellarNetworkChoiceTests: XCTestCase {
         XCTAssertNil(LiteGate.apiURL(for: .mainnet), "LITE_API_URL_MAINNET is empty until the mainnet service is deployed")
         XCTAssertEqual(LiteGate.apiURL(for: .testnet), LiteGate.apiURL)
         #endif
+    }
+
+    /// With Home's network switch left out of the build, the app never runs on Mainnet, even once Mainnet's pins and
+    /// API are in: there would be no switch to get back to Testnet.
+    func testMainnetStaysOutWhileTheNetworkSwitchIsLeftOut() throws {
+        XCTAssertFalse(LiteFeatures.networkSwitch)
+        XCTAssertEqual(LiteGate.available, [.testnet])
+        XCTAssertEqual(LiteGate.network, .testnet)
+        var lite = URL(fileURLWithPath: #filePath)
+        for _ in 0..<3 { lite.deleteLastPathComponent() }
+        let gate = try String(contentsOf: lite.appending(path: "DyorHQ/Lite/LiteMode.swift"), encoding: .utf8)
+        XCTAssertTrue(gate.contains("networks.filter { isAvailable($0) && ($0 != .mainnet || LiteFeatures.networkSwitch) }"))
     }
 
     func testTheNetworkSwitchListsMainnetThenTestnet() {

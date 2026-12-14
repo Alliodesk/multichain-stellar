@@ -17,7 +17,7 @@ Each entry is short: the decision, why, and what would change it.
    block it. LP stays in the launchpad forever.
 6. **The server builds, the phone verifies and signs.** The user pays each step's normal network fee from their XLM,
    never above the pinned ceiling of what the transaction calls (docs/DESIGN-stellar-native.md §2.4, decided by the
-   owner 2026-11-17). DyorHQ's sponsor fee-bumps only an account's setup and, on mainnet, its one starter swap into
+   owner 2026-11-17). Alliodesk's sponsor fee-bumps only an account's setup and, on mainnet, its one starter swap into
    XLM, and only transactions whose hash the API built, once per address, under the sponsor's daily ceiling.
 7. **Two limits on the phone.**
    - Each transaction is checked against its intent: pinned contracts, function names, op types, source-account auth,
@@ -45,7 +45,7 @@ Each entry is short: the decision, why, and what would change it.
 16. **Invite-only.**
     - Three gates: the build flag, the server flag (default off) and the tester allowlist.
     - Revocation is immediate.
-17. **Lite lives in the DyorHQ Supabase project** (owner, 2026-10-13: one product, one project; supersedes the
+17. **Lite lives in the Alliodesk Supabase project** (owner, 2026-10-13: one product, one project; supersedes the
     separate project of #15). Lite keeps its own `lite` schema, functions (`lite`, `lite-indexer`), cron job, Vault
     entries and `lite-media` bucket, and its functions connect as `lite_api`, a role that can reach only `lite.*`
     (migration 4). Accepted trade-off: Supabase gives every function in a project every secret, so Lite's functions

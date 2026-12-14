@@ -321,9 +321,9 @@ struct UniswapVenue: Sendable {
         let fees = hops.map { hop -> String in
             if hop.key.isHookless { return SwapMath.feeLabel(hop.key.fee) }
             if let momentsHook, hop.key.hooks == momentsHook {
-                return L10n.string(LocalizedStringResource("moments 1.5%", bundle: L10n.kit, comment: "In a swap's route, the fee of a DyorHQ Moment's pool: “v4 · USDC → COIN · moments 1.5%”."))
+                return L10n.string(LocalizedStringResource("moments 1.5%", bundle: L10n.kit, comment: "In a swap's route, the fee of an Alliodesk Moment's pool: “v4 · USDC → COIN · moments 1.5%”."))
             }
-            return L10n.string(LocalizedStringResource("launchpad", bundle: L10n.kit, comment: "In a swap's route, the fee of a DyorHQ launchpad pool: “v4 · USDC → MON → TOKEN · 0.05% + launchpad”."))
+            return L10n.string(LocalizedStringResource("launchpad", bundle: L10n.kit, comment: "In a swap's route, the fee of an Alliodesk launchpad pool: “v4 · USDC → MON → TOKEN · 0.05% + launchpad”."))
         }.joined(separator: " + ")
         // not localized: the route's own notation, versions, symbols and fees
         return "v4 · \(names.joined(separator: " → ")) · \(fees)"

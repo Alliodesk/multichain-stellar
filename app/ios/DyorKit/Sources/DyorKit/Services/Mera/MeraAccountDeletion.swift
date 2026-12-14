@@ -110,8 +110,8 @@ extension Mera {
             /// The steps to delete the passkey by hand, in the app's language.
             public static var manualSteps: [String] {
                 [
-                    L10n.string(LocalizedStringResource("Open the Passwords app › Passkeys › search \"dyorhq\" › tap the DyorHQ passkey › Edit › Delete.", bundle: L10n.kit,
-                        comment: "A step to delete a passkey by hand. Passwords, Passkeys, Edit and Delete are iOS's own names: use iOS's words for them in this language; “dyorhq” is typed as it is.")),
+                    L10n.string(LocalizedStringResource("Open the Passwords app › Passkeys › search \"dyorhq\" › tap the passkey › Edit › Delete.", bundle: L10n.kit,
+                        comment: "A step to delete a passkey by hand. Passwords, Passkeys, Edit and Delete are iOS's own names: use iOS's words for them in this language; “dyorhq” is typed as it is: passkeys are listed under the app's old domain.")),
                     L10n.tr("If your passkey is in 1Password or another app, delete it there."),
                     L10n.tr("If you signed in with a passkey from another phone, delete it on that phone."),
                 ]

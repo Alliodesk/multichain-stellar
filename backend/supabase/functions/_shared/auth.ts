@@ -119,7 +119,7 @@ async function ensureTester(address: string, inviteCode: unknown): Promise<{ add
     return { address, label: (existing[0].label as string) ?? null };
   }
   if (!inviteCode) {
-    if (env.inviteRequired) throw forbidden("not_invited", "DyorHQ on Stellar is invite-only while we test it. Enter your invite code.");
+    if (env.inviteRequired) throw forbidden("not_invited", "Alliodesk on Stellar is invite-only while we test it. Enter your invite code.");
     // No invite gate (testnet): the first sign-in registers the address, which can be revoked like any tester.
     await sql()`insert into lite.testers (address) values (${address}) on conflict (address) do nothing`;
     return { address, label: null };

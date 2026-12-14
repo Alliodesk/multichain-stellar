@@ -332,10 +332,6 @@ struct StellarLaunchDetailView: View {
                 }
             }
             .padding(.vertical, 4)
-        } footer: {
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Dollar values use mainnet market prices. Testnet assets have no value.", table: "StellarLaunch", comment: "Under a Stellar coin's price on its page: its dollar figures come from real mainnet prices of its quote asset, while testnet coins themselves are worth nothing"))
-            }
         }
     }
 
@@ -390,7 +386,7 @@ struct StellarLaunchDetailView: View {
                 }
             }
             if holders.incomplete {
-                Paragraph(LocalizedStringResource("Counted from this coin's transfers we've read, so there may be more holders.", table: "StellarLaunch", comment: "Under a Stellar coin's holder count shown as a minimum (“5+”): some of its transfers couldn't be read yet"))
+                Paragraph(LocalizedStringResource("There may be more holders than shown.", table: "StellarLaunch", comment: "Under a Stellar coin's holder count shown as a minimum (“5+”): some of its transfers couldn't be read yet"))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -500,7 +496,7 @@ struct StellarLaunchDetailView: View {
                 .pickerStyle(.segmented)
             } else if isRetired {
                 Label {
-                    Paragraph(LocalizedStringResource("This coin is on DyorHQ's retired launchpad: you can sell it on its curve and claim its fees. New buys are closed.", table: "StellarLaunch", comment: "On a Stellar coin of the retired launchpad (v1), above its ticket: only selling and claiming remain. DyorHQ is never translated"))
+                    Paragraph(LocalizedStringResource("On Alliodesk's retired launchpad: you can sell and claim fees, not buy.", table: "StellarLaunch", comment: "On a Stellar coin of the retired launchpad (v1), above its ticket: only selling and claiming remain. Alliodesk is never translated"))
                 } icon: {
                     Image(systemName: "arrow.up.right.circle")
                 }
@@ -641,7 +637,7 @@ struct StellarLaunchDetailView: View {
         } footer: {
             if let shortfall { Paragraph(verbatim: shortfall).foregroundStyle(Color.attention) }
             else {
-                Paragraph(LocalizedStringResource("Graduation didn't happen in time, so the curve's funds are shared out: each coin you give back is burned and pays the same amount to every holder, whatever the order.", table: "StellarLaunch", comment: "Footer of a rescued Stellar launch's refund ticket: why refunds are open and that every holder gets the same rate"))
+                Paragraph(LocalizedStringResource("Graduation timed out. Each coin you return is burned and pays every holder the same.", table: "StellarLaunch", comment: "Footer of a rescued Stellar launch's refund ticket: why refunds are open and that every holder gets the same rate"))
             }
         }
     }
@@ -689,16 +685,16 @@ struct StellarLaunchDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 switch phase {
                 case .graduated:
-                    Paragraph(LocalizedStringResource("The curve's liquidity is locked forever in a \(venueName) pool. Trades now route through Swap.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin's section. The value is the venue's name (Soroswap)"))
+                    Paragraph(LocalizedStringResource("Trades on Swap, with its liquidity locked forever in a \(venueName) pool.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin's section. The value is the venue's name (Soroswap)"))
                     if isRetired {
                         Paragraph(LocalizedStringResource("The pool's fee stays with the pool; no creator tax is charged after graduation.", table: "StellarLaunch", comment: "Footer of a graduated Stellar coin of the retired launchpad (v1): its pool's fees aren't shared out"))
                     } else {
                         Paragraph(harvestCopy)
                     }
                 case .delayed:
-                    Paragraph(LocalizedStringResource("The last graduation attempt failed. Anyone can retry it and pay only the network fee. If it keeps failing, the fallback venue opens, and then refunds at one fixed rate for every holder.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose graduation is delayed: what happens next, in order"))
+                    Paragraph(LocalizedStringResource("Graduation failed. Anyone can retry it for the network fee; if it keeps failing, a fallback venue, then refunds, open.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose graduation is delayed: what happens next, in order"))
                 default:
-                    Paragraph(LocalizedStringResource("The curve is full. It graduates next, into a \(venueName) pool with its liquidity locked forever, and then trades on Swap. DyorHQ graduates it within a few minutes, or you can do it now and pay only the network fee.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose curve is full and waits to graduate. The value is the venue's name (Soroswap). DyorHQ is never translated"))
+                    Paragraph(LocalizedStringResource("The curve is full. Alliodesk moves it to a locked \(venueName) pool within minutes, or graduate it now for the network fee.", table: "StellarLaunch", comment: "Footer of a Stellar coin whose curve is full and waits to graduate into its pool, whose liquidity is then locked forever: Alliodesk does it within minutes, or the user can now and pay only the network fee. The value is the venue's name (Soroswap). Alliodesk is never translated"))
                 }
             }
         }
@@ -711,10 +707,10 @@ struct StellarLaunchDetailView: View {
         let share = coin?.protocolShareBps
         let dyorHQ = share.map { NumberStyle.basisPoints($0) } ?? "—"
         let holders = share.map { NumberStyle.basisPoints(10_000 - $0) } ?? "—"
-        return LocalizedStringResource("\(pool) pool fee on DyorHQ's locked liquidity, collected hourly, in both \(quoteCode) and \(symbol). Each is split \(dyorHQ) DyorHQ, \(holders) holders or creator. No creator fee after graduation. DyorHQ keeps the \(symbol) it collects; it earns no holder rewards and isn't sold automatically.", table: "StellarLaunch", comment: "A graduated Stellar coin: what happens to its pool's fees. Values in order: the pool fee (0.3%), the quote asset (XLM), the coin's ticker, DyorHQ's share (50%), the holders' or creator's share (50%), the coin's ticker. DyorHQ is never translated")
+        return LocalizedStringResource("\(pool) pool fee, collected hourly in \(quoteCode) and \(symbol): \(dyorHQ) to Alliodesk, \(holders) to holders or the creator. Alliodesk keeps its \(symbol) and never sells it automatically.", table: "StellarLaunch", comment: "A graduated Stellar coin: what happens to its pool's fees. Values in order: the pool fee (0.3%), the quote asset (XLM), the coin's ticker, Alliodesk's share (50%), the holders' or creator's share (50%), the coin's ticker. Alliodesk is never translated")
     }
 
-    /// A delayed graduation (V10): why, since when, when the fallback opens and when refunds can be opened (by DyorHQ's
+    /// A delayed graduation (V10): why, since when, when the fallback opens and when refunds can be opened (by Alliodesk's
     /// admin, then by anyone), and what can be done now.
     @ViewBuilder private var delayedRows: some View {
         if let status = state?.status {
@@ -742,7 +738,7 @@ struct StellarLaunchDetailView: View {
                 LabeledContent {
                     Text(byAdmin.formatted(date: .abbreviated, time: .shortened))
                 } label: {
-                    Text("Refunds by DyorHQ from", tableName: "StellarLaunch", comment: "On a Stellar coin whose graduation is delayed: from when DyorHQ's admin may switch it to refunds, before anyone may. DyorHQ is never translated")
+                    Text("Refunds by Alliodesk from", tableName: "StellarLaunch", comment: "On a Stellar coin whose graduation is delayed: from when Alliodesk's admin may switch it to refunds, before anyone may. Alliodesk is never translated")
                 }
             }
             if let byAnyone {
@@ -787,9 +783,10 @@ struct StellarLaunchDetailView: View {
             LabeledContent("P&L") {
                 // Nil in the public view (no session) and for coins received by transfer: unread, never 0.
                 if let pnl = detail?.you?.pnlQuote.flatMap({ Int64($0) }) {
-                    Text(verbatim: "\(pnl < 0 ? "−" : "+")\(StellarFormat.units(pnl == .min ? .max : abs(pnl))) \(quoteCode)")
+                    // Zero is unsigned and secondary: neither a gain nor a loss.
+                    Text(verbatim: "\(pnl < 0 ? "−" : pnl > 0 ? "+" : "")\(StellarFormat.units(pnl == .min ? .max : abs(pnl))) \(quoteCode)")
                         .monospacedDigit()
-                        .foregroundStyle(pnl < 0 ? Color.negative : Color.positive)
+                        .foregroundStyle(pnl < 0 ? Color.negative : pnl > 0 ? Color.positive : Color.secondary)
                 } else {
                     Text(verbatim: "—").foregroundStyle(.secondary)
                 }
@@ -834,7 +831,7 @@ struct StellarLaunchDetailView: View {
                     Paragraph(LocalizedStringResource("Queued rewards are claimable from the next ledger.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: rewards just paid in are shared out a few seconds later, from the network's next ledger"))
                 }
                 Paragraph(LocalizedStringResource("Holders also earn part of the pool fees after graduation, in this coin and in \(quoteCode).", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards, and the Share fees with holders setting: after graduation holders also get part of the pool's fees, in the coin and in its quote asset. The value is the quote asset (XLM)"))
-                Paragraph(LocalizedStringResource("DEX pools of this coin are excluded from holder rewards once DyorHQ verifies them. Other contracts that hold the coin, such as lending markets and vaults, keep earning rewards that only they can claim.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: which holders don't earn them. DyorHQ is never translated"))
+                Paragraph(LocalizedStringResource("DEX pools Alliodesk verifies earn no rewards; other contracts, like vaults, earn rewards only they can claim.", table: "StellarLaunch", comment: "Under a Stellar coin's holder rewards: which holders don't earn them (DEX pools Alliodesk verified), and that other contracts holding the coin earn rewards only they can claim. Alliodesk is never translated"))
             }
         }
     }
@@ -899,7 +896,7 @@ struct StellarLaunchDetailView: View {
                 case true?:
                     Paragraph(LocalizedStringResource("With fee sharing on, the creator tax and the creator's share of the curve fee go to holders as rewards.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees, when it shares its fees with holders"))
                 case false?:
-                    Paragraph(LocalizedStringResource("The creator earns the creator tax plus a share of the \(coin?.feeBps.map { NumberStyle.basisPoints($0) } ?? "—") curve fee on every curve trade. Fees wait in the launchpad until the creator claims them.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees. The value is the curve fee as a percent (1%)"))
+                    Paragraph(LocalizedStringResource("The creator earns the creator tax and part of the \(coin?.feeBps.map { NumberStyle.basisPoints($0) } ?? "—") curve fee, held until claimed.", table: "StellarLaunch", comment: "Footer of a Stellar coin's creator fees: the creator earns the creator tax and part of the curve fee on every curve trade, held in the launchpad until claimed. The value is the curve fee as a percent (1%)"))
                 case nil:
                     EmptyView()
                 }
@@ -1556,7 +1553,7 @@ enum StellarLaunchWords {
     static let changeRecipient = LocalizedStringResource("Change Fee Recipient", table: "StellarLaunch", comment: "Button, screen and review title on a Stellar coin's page, for the account that receives its creator fees: hand them to another account")
     static let applyChange = LocalizedStringResource("Apply Change", table: "StellarLaunch", comment: "Button and review title on a Stellar coin's page: carry out a proposed change of its fee recipient, now that its waiting time is over")
     static let newRecipient = LocalizedStringResource("New recipient", table: "StellarLaunch", comment: "The account that will receive a Stellar coin's creator fees after a change of its fee recipient")
-    static let proposedRecipient = LocalizedStringResource("Proposed recipient", table: "StellarLaunch", comment: "On a Stellar coin's page: the account DyorHQ's admin proposed to receive its creator fees, a change the current recipient can veto. DyorHQ is never translated")
+    static let proposedRecipient = LocalizedStringResource("Proposed recipient", table: "StellarLaunch", comment: "On a Stellar coin's page: the account Alliodesk's admin proposed to receive its creator fees, a change the current recipient can veto. Alliodesk is never translated")
     static let networkFeeOnly = LocalizedStringResource("You (network fee only)", table: "StellarLaunch", comment: "In the review that graduates, marks or rescues a Stellar coin, as who pays: anyone may, and the user pays only the network fee")
     static let refundConfirm = LocalizedStringResource("Refund", table: "StellarLaunch", comment: "[tight] The button of a rescued Stellar launch's refund ticket, and the confirm button of its review: give back coins at the fixed rate")
     static let feesStay = LocalizedStringResource("Curve fees earned so far stay with the current recipient. Pool fees not yet collected go to the new one.", table: "StellarLaunch", comment: "On a Stellar coin's page and in the review of a fee recipient change: what a change of the account that receives creator fees does to fees already earned")

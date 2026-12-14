@@ -3,13 +3,17 @@
 # The path is relative to this repository (app/… for the app copy) and `*` matches across folders. The pattern is one
 # of the scan's, written exactly. Every line needs a reason. A placeholder gets fixed, not listed here.
 
-app/ios/DyorHQ/Lite/*/StellarConfirmationSheet.swift Paid by DyorHQ # the value of a verified sponsored step's row (§4.3, §4.6)
-app/ios/Internal/Resources/Stellar*.xcstrings Paid by DyorHQ # that row's key and its translations
+app/ios/DyorHQ/Lite/*/StellarConfirmationSheet.swift Paid by Alliodesk # the value of a verified sponsored step's row (§4.3, §4.6)
+app/ios/Internal/Resources/Stellar*.xcstrings Paid by Alliodesk # that row's key and its translations
 ios/Packages/DyorLite/Tests/DyorLiteTests/DyorLiteTests.swift example.invalid # a never-called test host (RFC 2606); beyond §9: lead to confirm
-app/ios/Internal/Tests/StellarSwapTests.swift Paid by DyorHQ # the tests of that row, for a step the phone verified as sponsored
+app/ios/Internal/Tests/StellarSwapTests.swift Paid by Alliodesk # the tests of that row, for a step the phone verified as sponsored
+app/ios/Internal/Tests/StellarFoundationsTests.swift Paid by Alliodesk # the test that the review names Alliodesk as the sponsor in every language
+app/ios/Internal/Tests/StellarFoundationsTests.swift Paid by DyorHQ # the same test, which keeps the old name out of the review
 app/ios/Internal/Tests/StellarProfileTests.swift Reserves paid by DyorHQ # the test that keeps that phrase out of Profile
-ios/Packages/DyorLite/Sources/DyorLite/Confirm/ConfirmSheet.swift Paid by DyorHQ # the package's review row for a step the phone verified as sponsored (PlanFees)
-ios/Packages/DyorLite/Sources/DyorLite/Resources/Localizable.xcstrings Paid by DyorHQ # that row's key and its translations
-ios/Packages/StellarKit/Sources/LiteClient/PlanFees.swift Paid by DyorHQ # the rule that decides that row, in its doc comment
-ios/Packages/StellarKit/Tests/LiteClientTests/PlanFeesTests.swift Paid by DyorHQ # the tests of that rule
+app/ios/Internal/Tests/StellarProfileTests.swift Reserves paid by Alliodesk # the same test, for the phrase under the app's new name
+ios/Packages/DyorLite/Sources/DyorLite/Confirm/ConfirmSheet.swift Paid by Alliodesk # the package's review row for a step the phone verified as sponsored (PlanFees)
+ios/Packages/DyorLite/Sources/DyorLite/Resources/Localizable.xcstrings Paid by Alliodesk # that row's key and its translations
+ios/Packages/StellarKit/Sources/LiteClient/PlanFees.swift Paid by Alliodesk # the rule that decides that row, in its doc comment
+ios/Packages/StellarKit/Tests/LiteClientTests/PlanFeesTests.swift Paid by Alliodesk # the tests of that rule
 ios/Packages/DyorLite/Sources/DyorLite/Core/LiteErrorText.swift "TOKEN" # the stand-in names the phone refuses to show (LiteFormat.standIns)
+backend/tests/unit/swap_quote.test.ts USDC: 1 # a quote test's USD reference prices (XLM 0.12, USDC 1), not a stand-in balance

@@ -76,7 +76,7 @@ private struct StellarFundsLeftBehindView: View {
     }
 
     private static var message: LocalizedStringResource {
-        LocalizedStringResource("This account's first wallet, from before September 24, 2026, still holds funds. This version of DyorHQ can't move them, so it can't open this account.", table: "StellarOnboarding", comment: "Onboarding, email sign-in: the user's email account was made before the security upgrade of September 24, 2026, and its original wallet still holds funds, which this version can't move. Back returns to the email screen. DyorHQ is never translated")
+        LocalizedStringResource("This account's first wallet, from before September 24, 2026, still holds funds. This version of Alliodesk can't move them, so it can't open this account.", table: "StellarOnboarding", comment: "Onboarding, email sign-in: the user's email account was made before the security upgrade of September 24, 2026, and its original wallet still holds funds, which this version can't move. Back returns to the email screen. Alliodesk is never translated")
     }
 }
 #endif

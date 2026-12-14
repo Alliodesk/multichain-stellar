@@ -168,7 +168,7 @@ function poolConfig(net: NetworkConfig, id: string): BlendPool {
 /** A registry asset; Earn offers no other (the phone signs for pinned token contracts only). */
 function registryAsset(net: NetworkConfig, id: string): AssetInfo {
   const a = assetById(net, id);
-  if (!a) throw bad("bad_asset", "DyorHQ doesn't support that asset on Stellar.");
+  if (!a) throw bad("bad_asset", "Alliodesk doesn't support that asset on Stellar.");
   return a;
 }
 

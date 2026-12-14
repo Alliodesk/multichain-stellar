@@ -2,7 +2,7 @@
 // never a timer, the setup runs through from the sign-in's one tap (a seed account with one owner prompt whatever App Lock
 // says, a passkey account from one ceremony), DyorHQ pays the setup's fee, and the first task claims testnet's XLM once.
 // Against a Lite server of the test's own, and a stand-in session for the checklist's every state.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import DyorLite
 import StellarKit
@@ -537,7 +537,8 @@ final class StellarSetupTests: XCTestCase {
         XCTAssertTrue(landing.contains("try await work() waiting.cancel() // The system's sign-in has answered: no \"Waiting for…\" line while the account is read, only the spinner. withAnimation(OnboardingMotion.settle(rm)) { slow = false } handingOff = true"))
         // The tabs check, once per launch, that the account is still on the ledger (a testnet reset).
         let root = Self.squeezed(try Self.source("DyorHQ/Lite/Shell/StellarAppRoot.swift"))
-        XCTAssertTrue(root.contains("StellarShellView(lite: lite) .transition(shellTransition) .zIndex(Self.screenLayer)"))
+        XCTAssertTrue(root.contains(".id(network) .transition(shellTransition) .zIndex(Self.screenLayer)"))
+        XCTAssertTrue(root.contains("StellarShellView(lite: lite) // Every screen made again for the network the app is on"))
         XCTAssertTrue(root.contains(".task { guard Self.checksLedgerAtLaunch(session.account) else { return } if await lite.forgetSetUpIfGone() { onboarding.setUpGone() } }"))
         // Never for a watched address: it has no setup, and one not funded yet isn't on the ledger at all.
         for method: Session.Method in [.apple, .google, .email, .passkey, .emailPassword, .imported, .meraPasskey, .watchOnly] {

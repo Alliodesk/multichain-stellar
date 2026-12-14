@@ -1,7 +1,7 @@
 // Sign in with email (the approved "Trailhead" spec): how a failed sign-in is told (wrong credentials and a missing
 // account alike, offline before an outage, the code escape), the email as the code phase shows it, the checks that
 // enable Sign in and add the curly-quote hint, and the code and its countdown.
-@testable import DyorHQ
+@testable import Alliodesk
 import DyorKit
 import XCTest
 

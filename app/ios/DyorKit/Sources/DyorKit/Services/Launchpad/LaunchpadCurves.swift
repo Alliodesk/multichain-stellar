@@ -168,7 +168,7 @@ public enum LaunchpadCurve {
     /// A migrating coin, on the live launchpad or a retired one, whose launch couldn't be read.
     public static var migratingLaunchUnread: String { L10n.tr("This coin is migrating from its bonding curve to its pool: it can't be traded until it graduates, and then it trades on Swap. Its launch couldn't be read just now; its page will try again.") }
     /// The check itself failed. It names no Launch tab: the board doesn't list a retired launchpad's sell-only coin.
-    public static var unchecked: String { L10n.tr("DyorHQ couldn't check whether this coin is still on a launchpad's bonding curve just now. If it is, it trades on its Launch page, not on Swap: check again in a moment.") }
+    public static var unchecked: String { L10n.tr("Alliodesk couldn't check whether this coin is still on a launchpad's bonding curve just now. If it is, it trades on its Launch page, not on Swap: check again in a moment.") }
 
     /// A coin's record from the first stack that recorded it, while the coin is still on that stack's curve.
     struct CurveRecord: Sendable {

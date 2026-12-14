@@ -438,7 +438,7 @@ export function sponsoredFee(inner: Transaction, bid: bigint): bigint {
 export function sponsorFeeBumpTx(inner: Transaction, bid: bigint, maxFee: bigint): FeeBumpTransaction {
   const fee = sponsoredFee(inner, bid);
   if (fee > maxFee) {
-    throw new ApiError(422, "fee_too_high", "The network fee for this is above what DyorHQ pays right now.", { fee: fee.toString(), max: maxFee.toString() });
+    throw new ApiError(422, "fee_too_high", "The network fee for this is above what Alliodesk pays right now.", { fee: fee.toString(), max: maxFee.toString() });
   }
   const rate = bid > BigInt(BASE_FEE) ? bid : BigInt(BASE_FEE);
   return TransactionBuilder.buildFeeBumpTransaction(sponsorAddress(), rate.toString(), inner, env.network.passphrase);
@@ -544,7 +544,7 @@ export function resultCode(result: xdr.TransactionResult): string {
 function sendError(code: string, payer: Payer, detail?: string): ApiError {
   if (code === "tx_insufficient_balance" || code === "tx_insufficient_fee") {
     if (code === "tx_insufficient_fee") return new ApiError(503, "network_busy", "The network fee went up. Try again in a minute.", { code });
-    if (payer === "sponsor") return new ApiError(429, "sponsor_limit", "DyorHQ can't pay network fees right now. Nothing was sent. Try again later.", { code });
+    if (payer === "sponsor") return new ApiError(429, "sponsor_limit", "Alliodesk can't pay network fees right now. Nothing was sent. Try again later.", { code });
     if (payer === "user") {
       return new ApiError(409, "not_enough_xlm_for_fee", "Your account doesn't have enough XLM for the network fee. Nothing was sent.", { code });
     }
