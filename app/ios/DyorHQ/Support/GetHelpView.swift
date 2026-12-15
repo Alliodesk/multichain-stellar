@@ -11,7 +11,7 @@ enum SupportLinks {
         tr(LocalizedStringResource("Your all-in-one crypto app.", comment: "Alliodesk's tagline. Kept in English in every language: ask the owner before translating it."))
     }
     static let site = URL(string: "https://alliodesk.com")!
-    /// The docs home (dyorhq.gitbook.io/docs, until the docs have a domain of their own).
+    /// The docs home (alliodesk.gitbook.io/docs; the old dyorhq.gitbook.io address redirects there).
     static let helpCenter = DocsLinks.home.url
     static let terms = URL(string: "https://alliodesk.com/terms")!
     static let privacy = URL(string: "https://alliodesk.com/privacy")!

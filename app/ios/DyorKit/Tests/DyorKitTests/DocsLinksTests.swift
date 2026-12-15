@@ -8,45 +8,45 @@ import XCTest
 final class DocsLinksTests: XCTestCase {
     /// Every page published on 2026-09-28, each answering 200 at this exact URL.
     static let published: [String] = [
-        "https://dyorhq.gitbook.io/docs",
-        "https://dyorhq.gitbook.io/docs/getting-started/quickstart",
-        "https://dyorhq.gitbook.io/docs/getting-started/create-your-account",
-        "https://dyorhq.gitbook.io/docs/getting-started/fund-your-wallet",
-        "https://dyorhq.gitbook.io/docs/getting-started/supported-network-and-assets",
-        "https://dyorhq.gitbook.io/docs/platform/app-tour",
-        "https://dyorhq.gitbook.io/docs/platform/self-custody-and-security",
-        "https://dyorhq.gitbook.io/docs/platform/integrations-and-fees",
-        "https://dyorhq.gitbook.io/docs/spot-trading/swap",
-        "https://dyorhq.gitbook.io/docs/spot-trading/slippage-and-price-impact",
-        "https://dyorhq.gitbook.io/docs/spot-trading/adding-tokens",
-        "https://dyorhq.gitbook.io/docs/perpetuals/overview",
-        "https://dyorhq.gitbook.io/docs/perpetuals/deposit-and-withdraw",
-        "https://dyorhq.gitbook.io/docs/perpetuals/one-click-trading",
-        "https://dyorhq.gitbook.io/docs/perpetuals/placing-orders",
-        "https://dyorhq.gitbook.io/docs/perpetuals/managing-positions",
-        "https://dyorhq.gitbook.io/docs/launchpad/overview",
-        "https://dyorhq.gitbook.io/docs/launchpad/launch-a-coin",
-        "https://dyorhq.gitbook.io/docs/launchpad/trading-on-the-curve",
-        "https://dyorhq.gitbook.io/docs/launchpad/graduation",
-        "https://dyorhq.gitbook.io/docs/launchpad/fees-and-rewards",
-        "https://dyorhq.gitbook.io/docs/launchpad/my-launchpad",
-        "https://dyorhq.gitbook.io/docs/moments/overview",
-        "https://dyorhq.gitbook.io/docs/moments/publish-a-moment",
-        "https://dyorhq.gitbook.io/docs/moments/collect-a-moment",
-        "https://dyorhq.gitbook.io/docs/moments/graduation-and-vesting",
-        "https://dyorhq.gitbook.io/docs/moments/earnings-and-fees",
-        "https://dyorhq.gitbook.io/docs/moments/my-moments",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/home-and-portfolio",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/send-receive-transfer",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/bridge",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/notifications-and-price-alerts",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/profile-and-settings",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/dyorhq-social",
-        "https://dyorhq.gitbook.io/docs/wallet-and-account/export-sign-out-delete",
-        "https://dyorhq.gitbook.io/docs/resources/contracts-and-addresses",
-        "https://dyorhq.gitbook.io/docs/resources/risk-disclosures",
-        "https://dyorhq.gitbook.io/docs/resources/glossary",
-        "https://dyorhq.gitbook.io/docs/resources/official-links",
+        "https://alliodesk.gitbook.io/docs",
+        "https://alliodesk.gitbook.io/docs/getting-started/quickstart",
+        "https://alliodesk.gitbook.io/docs/getting-started/create-your-account",
+        "https://alliodesk.gitbook.io/docs/getting-started/fund-your-wallet",
+        "https://alliodesk.gitbook.io/docs/getting-started/supported-network-and-assets",
+        "https://alliodesk.gitbook.io/docs/platform/app-tour",
+        "https://alliodesk.gitbook.io/docs/platform/self-custody-and-security",
+        "https://alliodesk.gitbook.io/docs/platform/integrations-and-fees",
+        "https://alliodesk.gitbook.io/docs/spot-trading/swap",
+        "https://alliodesk.gitbook.io/docs/spot-trading/slippage-and-price-impact",
+        "https://alliodesk.gitbook.io/docs/spot-trading/adding-tokens",
+        "https://alliodesk.gitbook.io/docs/perpetuals/overview",
+        "https://alliodesk.gitbook.io/docs/perpetuals/deposit-and-withdraw",
+        "https://alliodesk.gitbook.io/docs/perpetuals/one-click-trading",
+        "https://alliodesk.gitbook.io/docs/perpetuals/placing-orders",
+        "https://alliodesk.gitbook.io/docs/perpetuals/managing-positions",
+        "https://alliodesk.gitbook.io/docs/launchpad/overview",
+        "https://alliodesk.gitbook.io/docs/launchpad/launch-a-coin",
+        "https://alliodesk.gitbook.io/docs/launchpad/trading-on-the-curve",
+        "https://alliodesk.gitbook.io/docs/launchpad/graduation",
+        "https://alliodesk.gitbook.io/docs/launchpad/fees-and-rewards",
+        "https://alliodesk.gitbook.io/docs/launchpad/my-launchpad",
+        "https://alliodesk.gitbook.io/docs/moments/overview",
+        "https://alliodesk.gitbook.io/docs/moments/publish-a-moment",
+        "https://alliodesk.gitbook.io/docs/moments/collect-a-moment",
+        "https://alliodesk.gitbook.io/docs/moments/graduation-and-vesting",
+        "https://alliodesk.gitbook.io/docs/moments/earnings-and-fees",
+        "https://alliodesk.gitbook.io/docs/moments/my-moments",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/home-and-portfolio",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/send-receive-transfer",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/bridge",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/notifications-and-price-alerts",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/profile-and-settings",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/dyorhq-social",
+        "https://alliodesk.gitbook.io/docs/wallet-and-account/export-sign-out-delete",
+        "https://alliodesk.gitbook.io/docs/resources/contracts-and-addresses",
+        "https://alliodesk.gitbook.io/docs/resources/risk-disclosures",
+        "https://alliodesk.gitbook.io/docs/resources/glossary",
+        "https://alliodesk.gitbook.io/docs/resources/official-links",
     ]
 
     /// Written in the docs but not published yet: never linked.
@@ -57,7 +57,7 @@ final class DocsLinksTests: XCTestCase {
         XCTAssertEqual(Set(Self.published).count, Self.published.count, "no page twice")
         for page in DocsLinks.allCases {
             let url = page.url.absoluteString
-            XCTAssertTrue(url.hasPrefix("https://dyorhq.gitbook.io/docs"), url)
+            XCTAssertTrue(url.hasPrefix("https://alliodesk.gitbook.io/docs"), url)
             XCTAssertTrue(Self.published.contains(url), "\(page): \(url) is not a published page")
             XCTAssertFalse(url.hasSuffix("/"), "\(url): GitBook redirects a trailing slash")
             XCTAssertNil(page.url.query, url)
@@ -66,30 +66,30 @@ final class DocsLinksTests: XCTestCase {
             XCTAssertFalse(page.topic.isEmpty, url)
         }
         XCTAssertEqual(Set(DocsLinks.allCases.map(\.url)).count, DocsLinks.allCases.count, "one case per page")
-        XCTAssertEqual(DocsLinks.base, "https://dyorhq.gitbook.io/docs")
+        XCTAssertEqual(DocsLinks.base, "https://alliodesk.gitbook.io/docs")
     }
 
     /// The table itself: each case and the page it opens.
     func testTheTableIsPinned() {
         let expected: [(DocsLinks, String)] = [
-            (.home, "https://dyorhq.gitbook.io/docs"),
-            (.quickstart, "https://dyorhq.gitbook.io/docs/getting-started/quickstart"),
-            (.selfCustodyAndSecurity, "https://dyorhq.gitbook.io/docs/platform/self-custody-and-security"),
-            (.slippageAndPriceImpact, "https://dyorhq.gitbook.io/docs/spot-trading/slippage-and-price-impact"),
-            (.depositAndWithdraw, "https://dyorhq.gitbook.io/docs/perpetuals/deposit-and-withdraw"),
-            (.oneClickTrading, "https://dyorhq.gitbook.io/docs/perpetuals/one-click-trading"),
-            (.launchACoin, "https://dyorhq.gitbook.io/docs/launchpad/launch-a-coin"),
-            (.launchpadGraduation, "https://dyorhq.gitbook.io/docs/launchpad/graduation"),
-            (.launchpadFeesAndRewards, "https://dyorhq.gitbook.io/docs/launchpad/fees-and-rewards"),
-            (.publishAMoment, "https://dyorhq.gitbook.io/docs/moments/publish-a-moment"),
-            (.collectAMoment, "https://dyorhq.gitbook.io/docs/moments/collect-a-moment"),
-            (.momentsGraduationAndVesting, "https://dyorhq.gitbook.io/docs/moments/graduation-and-vesting"),
-            (.momentsEarningsAndFees, "https://dyorhq.gitbook.io/docs/moments/earnings-and-fees"),
-            (.bridge, "https://dyorhq.gitbook.io/docs/wallet-and-account/bridge"),
-            (.notificationsAndPriceAlerts, "https://dyorhq.gitbook.io/docs/wallet-and-account/notifications-and-price-alerts"),
-            (.exportSignOutDelete, "https://dyorhq.gitbook.io/docs/wallet-and-account/export-sign-out-delete"),
-            (.contractsAndAddresses, "https://dyorhq.gitbook.io/docs/resources/contracts-and-addresses"),
-            (.riskDisclosures, "https://dyorhq.gitbook.io/docs/resources/risk-disclosures"),
+            (.home, "https://alliodesk.gitbook.io/docs"),
+            (.quickstart, "https://alliodesk.gitbook.io/docs/getting-started/quickstart"),
+            (.selfCustodyAndSecurity, "https://alliodesk.gitbook.io/docs/platform/self-custody-and-security"),
+            (.slippageAndPriceImpact, "https://alliodesk.gitbook.io/docs/spot-trading/slippage-and-price-impact"),
+            (.depositAndWithdraw, "https://alliodesk.gitbook.io/docs/perpetuals/deposit-and-withdraw"),
+            (.oneClickTrading, "https://alliodesk.gitbook.io/docs/perpetuals/one-click-trading"),
+            (.launchACoin, "https://alliodesk.gitbook.io/docs/launchpad/launch-a-coin"),
+            (.launchpadGraduation, "https://alliodesk.gitbook.io/docs/launchpad/graduation"),
+            (.launchpadFeesAndRewards, "https://alliodesk.gitbook.io/docs/launchpad/fees-and-rewards"),
+            (.publishAMoment, "https://alliodesk.gitbook.io/docs/moments/publish-a-moment"),
+            (.collectAMoment, "https://alliodesk.gitbook.io/docs/moments/collect-a-moment"),
+            (.momentsGraduationAndVesting, "https://alliodesk.gitbook.io/docs/moments/graduation-and-vesting"),
+            (.momentsEarningsAndFees, "https://alliodesk.gitbook.io/docs/moments/earnings-and-fees"),
+            (.bridge, "https://alliodesk.gitbook.io/docs/wallet-and-account/bridge"),
+            (.notificationsAndPriceAlerts, "https://alliodesk.gitbook.io/docs/wallet-and-account/notifications-and-price-alerts"),
+            (.exportSignOutDelete, "https://alliodesk.gitbook.io/docs/wallet-and-account/export-sign-out-delete"),
+            (.contractsAndAddresses, "https://alliodesk.gitbook.io/docs/resources/contracts-and-addresses"),
+            (.riskDisclosures, "https://alliodesk.gitbook.io/docs/resources/risk-disclosures"),
         ]
         XCTAssertEqual(DocsLinks.allCases, expected.map(\.0))
         for (page, url) in expected { XCTAssertEqual(page.url.absoluteString, url, "\(page)") }
@@ -194,7 +194,7 @@ final class DocsLinksTests: XCTestCase {
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
             let relative = String(file.path.dropFirst(app.path.count + 1))
-            XCTAssertFalse(text.contains("https://dyorhq.gitbook.io"), "\(relative): docs links come from DocsLinks")
+            XCTAssertFalse(text.contains("https://alliodesk.gitbook.io"), "\(relative): docs links come from DocsLinks")
             let whole = NSRange(text.startIndex..., in: text)
             let views = declaration.matches(in: text, range: whole).map { (start: $0.range.location, name: (text as NSString).substring(with: $0.range(at: 1))) }
             var previousEnd = 0

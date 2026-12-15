@@ -1,6 +1,6 @@
 import Foundation
 
-/// The DyorHQ docs (GitBook, dyorhq.gitbook.io/docs), one case per page the app links to: the Help Center (the home), the
+/// The Alliodesk docs (GitBook, alliodesk.gitbook.io/docs), one case per page the app links to: the Help Center (the home), the
 /// Learn rows of Get Help, and the "Learn more" links under a screen's own explanation. Each path is the page's published
 /// GitBook path, checked live: GitBook's canonical paths differ from the docs repository's file paths, so a path is never
 /// built from a file name, and none redirects. `DocsLinksTests` pins the table to the published pages, and with
@@ -27,7 +27,7 @@ public enum DocsLinks: String, CaseIterable, Sendable {
     case riskDisclosures = "resources/risk-disclosures"
 
     /// Where the docs live. The home is this URL itself, with no trailing slash.
-    public static let base = "https://dyorhq.gitbook.io/docs"
+    public static let base = "https://alliodesk.gitbook.io/docs"
 
     /// The page's published URL.
     public var url: URL {
