@@ -26,8 +26,9 @@ public enum DocsLinks: String, CaseIterable, Sendable {
     case contractsAndAddresses = "resources/contracts-and-addresses"
     case riskDisclosures = "resources/risk-disclosures"
 
-    /// Where the docs live. The home is this URL itself, with no trailing slash.
-    public static let base = "https://alliodesk.gitbook.io/docs"
+    /// Where the docs live: the built-in alliodesk.gitbook.io/docs, or the address the owner set in the backend
+    /// (`AppLinks.docs`). The home is this URL itself, with no trailing slash.
+    public static var base: String { AppLinks.current.docs }
 
     /// The page's published URL.
     public var url: URL {

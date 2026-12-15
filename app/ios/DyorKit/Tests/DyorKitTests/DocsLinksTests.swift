@@ -110,7 +110,7 @@ final class DocsLinksTests: XCTestCase {
     /// Terms of Use and the Privacy Policy. The old dyorhq.fun/support page is gone.
     func testGetHelpAndProfileOpenTheDocs() throws {
         let help = try Self.appSource("Support/GetHelpView.swift")
-        XCTAssertTrue(help.contains("static let helpCenter = DocsLinks.home.url"))
+        XCTAssertTrue(help.contains("static var helpCenter: URL { DocsLinks.home.url }"))
         XCTAssertFalse(help.contains("dyorhq.fun/support"))
         let learn = try XCTUnwrap(help.range(of: "group(\"Learn\")"), "Get Help has a Learn group")
         let getHelp = try XCTUnwrap(help.range(of: "group(\"Get Help\")"))
