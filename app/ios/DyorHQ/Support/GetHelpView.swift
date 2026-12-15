@@ -16,9 +16,9 @@ enum SupportLinks {
     static let terms = URL(string: "https://alliodesk.com/terms")!
     static let privacy = URL(string: "https://alliodesk.com/privacy")!
     static let supportEmail = "team@alliodesk.com"
-    /// The X profile keeps its handle until the owner renames it.
-    static let xHandle = "@DyorHQ_"
-    static let x: URL? = URL(string: "https://x.com/DyorHQ_")
+    /// The X profile (renamed from @DyorHQ_ with the rebrand).
+    static let xHandle = "@alliodesk"
+    static let x: URL? = URL(string: "https://x.com/alliodesk")
 
     /// A mail link with the subject and the app / device details support asks for. The subject and the details are for
     /// the support team and stay in English; the body is the user's to write, so its prompts are in the app's language.
