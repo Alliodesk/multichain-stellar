@@ -198,7 +198,7 @@ PAST_PIN = 20
 NAMED_MOMENTS = {"c1": 3, "c2": 2, "c3": 1}
 # The docs page Get Help's Contracts & Addresses row opens (DyorKit's DocsLinks.contractsAndAddresses, pinned by
 # RetiredCohortGateTests), read at that same URL.
-DOCS_CONTRACTS_PAGE = "https://dyorhq.gitbook.io/docs/resources/contracts-and-addresses"
+DOCS_CONTRACTS_PAGE = "https://alliodesk.gitbook.io/docs/resources/contracts-and-addresses"
 # Where the shared contracts a table names (`poolManager: Uniswap.poolManager`) are defined.
 CHAIN_CONSTANTS = "ios/DyorKit/Sources/DyorKit/Chain/Monad.swift"
 

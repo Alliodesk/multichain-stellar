@@ -54,5 +54,5 @@ npm run keepers:test        # from the repository root
 ## Addresses
 
 The live records are the source of truth; the public docs list every address the app uses at
-https://dyorhq.gitbook.io/docs/resources/contracts-and-addresses. Deployments sign as the contract owner through a
+https://alliodesk.gitbook.io/docs/resources/contracts-and-addresses. Deployments sign as the contract owner through a
 Foundry keystore or a hardware wallet, never with a private key on the command line or in a file in this repository.
