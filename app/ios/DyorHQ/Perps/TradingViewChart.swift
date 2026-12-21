@@ -193,7 +193,7 @@ private struct ChartWebView: UIViewRepresentable {
             let down = UIColor(named: "Negative")?.resolvedColor(with: traits) ?? .systemRed
             let text = UIColor.secondaryLabel.resolvedColor(with: traits)
             let grid = UIColor.separator.resolvedColor(with: traits)
-            return ["up": up.hex, "down": down.hex, "text": text.hex, "grid": grid.rgba(0.6), "border": grid.rgba(0.9), "crosshair": text.hex,
+            return ["up": up.hex, "down": down.hex, "text": text.hex, "grid": grid.rgba(0.16), "border": grid.rgba(0.4), "crosshair": text.hex,
                     "up2": up.rgba(0.45), "down2": down.rgba(0.45)]
         }
     }

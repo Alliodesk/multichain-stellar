@@ -2314,19 +2314,19 @@ extension StellarSwapTests {
         XCTAssertTrue(history.contains("Image(systemName: \"chevron.right\").font(.caption2).foregroundStyle(.tertiary)"))
     }
 
-    /// Limit orders aren't ready, so this build leaves them out: `LiteFeatures.limitOrders` is off, Swap's Limit Order
-    /// button sits inside its check, and the sheet's presentation stays false while it is off (the demo screen too).
-    func testLimitOrdersAreLeftOutUntilTheyAreReady() throws {
-        XCTAssertFalse(LiteFeatures.limitOrders, "not ready yet: flip to true to bring limit orders back")
+    /// Limit orders sit behind Swap's Instant | Limit switch: the switch and the order form show only while
+    /// `LiteFeatures.limitOrders` is on, the form is inline (no sheet, no toolbar button) and picks the pair with
+    /// Swap's own token search.
+    func testLimitOrdersSitBehindSwapsSwitch() throws {
+        XCTAssertTrue(LiteFeatures.limitOrders)
+        XCTAssertEqual(StellarSwapMode.allCases, [.instant, .limit], "Instant first: Swap opens on it")
         let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
-        XCTAssertTrue(view.contains("if LiteFeatures.limitOrders {\n                            Button { Haptics.selection(); showLimitOrder = true } label: {"))
-        XCTAssertTrue(view.contains("Binding(get: { LiteFeatures.limitOrders && showLimitOrder }, set: { showLimitOrder = $0 })"))
-        XCTAssertEqual(view.components(separatedBy: "showLimitOrder = true").count - 1, 1, "one way in, behind the flag")
-        XCTAssertFalse(view.contains("isPresented: $showLimitOrder"), "the sheet only through the flag's binding")
-        var folder = URL(fileURLWithPath: #filePath)
-        for _ in 0..<3 { folder.deleteLastPathComponent() }
-        let demo = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Debug/SwapDemo.swift"), encoding: .utf8)
-        XCTAssertTrue(demo.contains("if LiteFeatures.limitOrders { Button {} label: { Image(systemName: \"list.bullet.rectangle\") } }"))
+        XCTAssertTrue(view.contains("@State private var mode: StellarSwapMode = .instant"))
+        XCTAssertTrue(view.contains("if LiteFeatures.limitOrders { StellarSwapModeSwitch(mode: $mode) }"))
+        XCTAssertTrue(view.contains("private var limitShown: Bool { LiteFeatures.limitOrders && mode == .limit }"))
+        XCTAssertTrue(view.contains("StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut, embedded: true, onPick: { picking = $0 }, onFlip: { model.flip() }, available: model.availableText)"))
+        XCTAssertFalse(view.contains("showLimitOrder"), "no sheet and no toolbar button: the switch is the way in")
+        XCTAssertFalse(view.contains("list.bullet.rectangle"))
     }
 
     /// The Limit Order sheet, opened from Swap, says no Alliodesk fee, in English and every language the app ships.

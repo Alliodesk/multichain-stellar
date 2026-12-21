@@ -262,6 +262,35 @@
         }
       }
     },
+    "Buy" : {
+      "comment" : "[tight] A limit order: the label of the card with what the order brings when it fills in full",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous achetez"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "구매"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "买入"
+          }
+        }
+      }
+    },
     "Buy %@" : {
       "comment" : "[tight] A limit order's side: buy the asset (its code, never translated) at a price you set",
       "localizations" : {
@@ -345,6 +374,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消订单"
+          }
+        }
+      }
+    },
+    "Chart" : {
+      "comment" : "[tight] The title of a price chart: candlesticks of a Stellar market",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gráfico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graphique"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차트"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图表"
           }
         }
       }
@@ -523,6 +581,35 @@
         }
       }
     },
+    "Instant" : {
+      "comment" : "[tight] Swap's switch at the top, the first choice: swap now at the best quote. Beside 'Limit'",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al instante"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instantané"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "즉시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即时"
+          }
+        }
+      }
+    },
     "Lets a buy go through when it would move the price more than %@. It still asks you to hold to confirm. Selling is never blocked." : {
       "comment" : "Trading Preferences on Stellar, under the high price impact switch. The value is a percentage (15%)",
       "localizations" : {
@@ -548,6 +635,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许会使价格变动超过 %@ 的买入。仍需长按确认。卖出永远不会被阻止。"
+          }
+        }
+      }
+    },
+    "Limit" : {
+      "comment" : "[tight] Swap's switch at the top, the second choice: place a limit order at a price you set. Beside 'Instant'",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Límite"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limite"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지정가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "限价"
           }
         }
       }
@@ -606,6 +722,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "限价单仅支持 Stellar 资产。请先在兑换中选择两种资产。"
+          }
+        }
+      }
+    },
+    "Market" : {
+      "comment" : "[tight] A limit order's price chip: use the market's price now",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marché"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시장가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "市价"
           }
         }
       }
@@ -693,6 +838,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有未成交订单。"
+          }
+        }
+      }
+    },
+    "No trades yet" : {
+      "comment" : "In place of a price chart: nobody has traded this market yet, so it has no price history",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay operaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune transaction pour l'instant"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아직 거래가 없습니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无交易"
           }
         }
       }
@@ -809,6 +983,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开 Launch 页面"
+          }
+        }
+      }
+    },
+    "Open the chart full screen" : {
+      "comment" : "VoiceOver: the button on a price chart that opens it on the whole screen",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir el gráfico a pantalla completa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le graphique en plein écran"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차트를 전체 화면으로 열기"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全屏打开图表"
           }
         }
       }
@@ -1161,6 +1364,35 @@
         }
       }
     },
+    "Sell" : {
+      "comment" : "[tight] A limit order: the label of the card with the amount and asset the order sells",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vendes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous vendez"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "판매"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卖出"
+          }
+        }
+      }
+    },
     "Sell %@" : {
       "comment" : "[tight] A limit order's side: sell the asset (its code, never translated) at a price you set",
       "localizations" : {
@@ -1331,6 +1563,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "测试网资金池的价格仅供参考。美元价值使用主网价格。"
+          }
+        }
+      }
+    },
+    "The chart couldn't be loaded." : {
+      "comment" : "In place of a price chart when reading its data failed",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cargar el gráfico."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger le graphique."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "차트를 불러오지 못했습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法加载图表。"
           }
         }
       }
@@ -1567,6 +1828,35 @@
         }
       }
     },
+    "When 1 %@ is worth" : {
+      "comment" : "A limit order, over its price: the order trades when one of the asset sold (its code, never translated) reaches the price typed under this line. The price's asset follows the price",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando 1 %@ valga"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand 1 %@ vaut"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 %@의 가격이 다음일 때"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当 1 %@ 价值"
+          }
+        }
+      }
+    },
     "You receive" : {
       "comment" : "[tight] Swap on Stellar: the label of the card with what the swap brings, as quoted",
       "localizations" : {
@@ -1592,6 +1882,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收到"
+          }
+        }
+      }
+    },
+    "You receive (%@)" : {
+      "comment" : "[tight] A limit order's review: how much of the asset bought (its code, never translated) the order brings when it fills in full",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibes (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous recevez (%@)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받는 수량 (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你将收到 (%@)"
           }
         }
       }

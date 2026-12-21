@@ -174,8 +174,6 @@ struct SwapDemoView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarLeading) {
-                        // As Swap's own: Limit Order only while its flag is on.
-                        if LiteFeatures.limitOrders { Button {} label: { Image(systemName: "list.bullet.rectangle") } }
                         Button {} label: { Image(systemName: "clock.arrow.circlepath") }
                     }
                     ToolbarItem(placement: .topBarTrailing) { Button {} label: { Image(systemName: "slider.horizontal.3") } }

@@ -4,7 +4,7 @@
 enum LiteFeatures {
     /// Home's Mainnet | Testnet switch. Not ready yet: flip to true to bring it back.
     static let networkSwitch = false
-    /// Swap's Limit Order button and sheet. Not ready yet: flip to true to bring it back.
-    static let limitOrders = false
+    /// Swap's Instant | Limit switch and the limit order form under it. Off hides the switch: Swap is instant only.
+    static let limitOrders = true
 }
 #endif
