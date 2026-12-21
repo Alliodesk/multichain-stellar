@@ -18,7 +18,7 @@ final class AppStringsTests: XCTestCase {
     /// The Swift files of the folders, by their path under ios/DyorHQ.
     private static func sources() throws -> [(path: String, text: String)] {
         let all = try FormattedTextIsolationTests.appSources().filter { source in folders.contains { source.path.hasPrefix($0 + "/") } }
-        XCTAssertEqual(all.count, 30, "the folders' files")
+        XCTAssertEqual(all.count, 31, "the folders' files") // 31 with App/AppLinksRead.swift (build 40)
         return all
     }
 
@@ -233,9 +233,9 @@ final class AppStringsTests: XCTestCase {
         let help = try Self.source("Support/GetHelpView.swift")
         XCTAssertTrue(help.contains(#".accessibilityLabel(detail.map { title + Text(verbatim: ". ") + $0 } ?? title)"#))
         XCTAssertTrue(help.contains(#"HelpRow(symbol: "at", title: Text(verbatim: "X"), detail: Text(verbatim: SupportLinks.xHandle))"#), "a name")
-        XCTAssertTrue(help.contains(#"title: Text(verbatim: "alliodesk.com")"#), "an address")
-        XCTAssertTrue(help.contains(#"detail: Text(verbatim: "alliodesk.com/terms")"#))
-        XCTAssertTrue(help.contains(#"detail: Text(verbatim: "alliodesk.com/privacy")"#))
+        XCTAssertTrue(help.contains(#"title: Text(verbatim: AppLinks.display(SupportLinks.site))"#), "an address")
+        XCTAssertTrue(help.contains(#"detail: Text(verbatim: AppLinks.display(SupportLinks.terms))"#))
+        XCTAssertTrue(help.contains(#"detail: Text(verbatim: AppLinks.display(SupportLinks.privacy))"#))
         XCTAssertTrue(try Self.source("Menu/SideMenuView.swift").contains("Text(verbatim: SupportLinks.name)"), "the app's name")
         XCTAssertTrue(try Self.source("Onboarding/OnboardingView.swift").contains(#".accessibilityLabel(Text(verbatim: "\(SupportLinks.name). \(SupportLinks.tagline)."))"#))
     }

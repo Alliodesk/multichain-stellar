@@ -10,15 +10,17 @@ enum SupportLinks {
     static var tagline: String {
         tr(LocalizedStringResource("Your all-in-one crypto app.", comment: "Alliodesk's tagline. Kept in English in every language: ask the owner before translating it."))
     }
-    static let site = URL(string: "https://alliodesk.com")!
-    /// The docs home (dyorhq.gitbook.io/docs, until the docs have a domain of their own).
-    static let helpCenter = DocsLinks.home.url
-    static let terms = URL(string: "https://alliodesk.com/terms")!
-    static let privacy = URL(string: "https://alliodesk.com/privacy")!
-    static let supportEmail = "team@alliodesk.com"
-    /// The X profile keeps its handle until the owner renames it.
-    static let xHandle = "@DyorHQ_"
-    static let x: URL? = URL(string: "https://x.com/DyorHQ_")
+    // The links come from `AppLinks.current`: built in (alliodesk.com, alliodesk.gitbook.io/docs, team@alliodesk.com,
+    // @alliodesk), unless the owner set one in the backend (`app_config` 'ios'.links), so a new address needs no build.
+    static var site: URL { AppLinks.current.website }
+    /// The docs home (alliodesk.gitbook.io/docs; the old dyorhq.gitbook.io address redirects there).
+    static var helpCenter: URL { DocsLinks.home.url }
+    static var terms: URL { AppLinks.current.terms }
+    static var privacy: URL { AppLinks.current.privacy }
+    static var supportEmail: String { AppLinks.current.supportEmail }
+    /// The X profile (renamed from @DyorHQ_ with the rebrand), shown as its handle.
+    static var xHandle: String { AppLinks.current.xDisplay }
+    static var x: URL? { AppLinks.current.x }
 
     /// A mail link with the subject and the app / device details support asks for. The subject and the details are for
     /// the support team and stay in English; the body is the user's to write, so its prompts are in the app's language.
@@ -85,9 +87,18 @@ struct GetHelpContent: View {
                 }
             }
             group("About") {
-                HelpRow(symbol: "globe", title: Text(verbatim: "alliodesk.com")) { openURL(SupportLinks.site) }
-                HelpRow(symbol: "doc.text", title: Text("Terms of Use"), detail: Text(verbatim: "alliodesk.com/terms")) { openURL(SupportLinks.terms) }
-                HelpRow(symbol: "hand.raised", title: Text("Privacy Policy"), detail: Text(verbatim: "alliodesk.com/privacy")) { openURL(SupportLinks.privacy) }
+                HelpRow(symbol: "globe", title: Text(verbatim: AppLinks.display(SupportLinks.site))) { openURL(SupportLinks.site) }
+                HelpRow(symbol: "doc.text", title: Text("Terms of Use"), detail: Text(verbatim: AppLinks.display(SupportLinks.terms))) { openURL(SupportLinks.terms) }
+                HelpRow(symbol: "hand.raised", title: Text("Privacy Policy"), detail: Text(verbatim: AppLinks.display(SupportLinks.privacy))) { openURL(SupportLinks.privacy) }
+                #if STELLAR_LITE
+                // The credit the first screen's film asks for (NASA's rocket footage in Background 2), when it asks one.
+                if let credit = OnboardingBackground.current.footageCredit {
+                    Paragraph(credit)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                }
+                #endif
             }
             Paragraph("Self-custodial: support can never reach your keys or funds. Never share a recovery phrase with anyone.")
                 .font(.footnote)

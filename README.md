@@ -12,7 +12,7 @@ seed phrase to write down and no XLM to buy first.
 > **Status: live on Stellar testnet.** Test assets have no value. Mainnet and the App Store release are next on the
 > [roadmap](#roadmap).
 
-[Website](https://alliodesk.com) · [Docs](https://dyorhq.gitbook.io/docs) · [X](https://x.com/DyorHQ_) ·
+[Website](https://alliodesk.com) · [Docs](https://alliodesk.gitbook.io/docs) · [X](https://x.com/alliodesk) ·
 [Contracts on StellarExpert](#deployed-contracts-testnet)
 
 ## Try it
@@ -220,8 +220,8 @@ Report a vulnerability privately through this repository's **Security** tab. See
 ## Links
 
 - Website: [alliodesk.com](https://alliodesk.com)
-- Docs: [dyorhq.gitbook.io/docs](https://dyorhq.gitbook.io/docs)
-- X: [@DyorHQ_](https://x.com/DyorHQ_)
+- Docs: [alliodesk.gitbook.io/docs](https://alliodesk.gitbook.io/docs)
+- X: [@alliodesk](https://x.com/alliodesk)
 - Contact: [team@alliodesk.com](mailto:team@alliodesk.com)
 
 ---

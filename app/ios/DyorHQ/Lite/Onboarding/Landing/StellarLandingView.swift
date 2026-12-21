@@ -1,6 +1,8 @@
-// Landing (the approved "Trailhead" spec): the wordmark, the trail hero, the network line and its testnet note, Alliodesk's
-// tagline and what it does, then the doors (Apple, Google, email, a passkey) and More options in the thumb zone, on the
-// canvas.
+// Landing: a full-screen looping video (`StellarLandingBackdrop`) with the network line and its testnet note at the top,
+// Alliodesk's lockup where the video's routes meet (`OnboardingHeroGeometry`, the frame the launch lockup ends in; it
+// makes way for the film where `OnboardingBackground` says) and its tagline under it, then the doors (Apple, Google, email, a passkey) and More options in the thumb zone, all in the
+// dark appearance over the video. At the accessibility text sizes: the approved "Trailhead" column on the canvas, with
+// no video.
 // One sign-in at a time: the tapped door shows a spinner while the system's own sign-in UI is up, a closed sheet says
 // nothing, a failure says why in a card above the doors once that UI has gone. Landing owns the navigation stack that
 // Import, Watch and Email are pushed on, and More options' sheet. Internal builds only (STELLAR_LITE).
@@ -10,10 +12,11 @@ import PrivySDK
 import SwiftUI
 
 /// The first screen, while nobody is signed in. Below the accessibility text sizes the doors' group is pinned to the
-/// bottom and never moves while the screen is up: an error or the waiting line above it pushes the top group up,
-/// shrinking the hero first (gone below 96 pt), and only then does the page scroll. At accessibility sizes the column
-/// scrolls as one, with the doors right after the tagline and no hero. `playsEntrance`: it assembles as it comes on
-/// from launch; coming back to it (a pop, the sheet closing, a sign-out) plays nothing.
+/// bottom and never moves while the screen is up, and the lockup keeps its place on the video: an error or the waiting
+/// line above the doors hides the tagline first where it no longer fits, and only then does the page scroll. At
+/// accessibility sizes the column scrolls as one on the canvas, with the doors right after the tagline and no video.
+/// `playsEntrance`: from launch, the video fades in under the lockup already in place, then the rest assembles; coming
+/// back to it (a pop, the sheet closing, a sign-out) plays nothing.
 struct StellarLandingView: View {
     @Bindable var model: StellarOnboardingModel
     let playsEntrance: Bool
@@ -22,6 +25,9 @@ struct StellarLandingView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The system's appearance, read here outside the dark appearance the column over the video takes: the launch
+    /// lockup's look (`launchLook`).
+    @Environment(\.colorScheme) private var systemScheme
 
     @State private var path: [StellarOnboardingRoute] = []
     /// The sign-in under way, nil while none is. It stays set after a success while the steps take over, so nothing
@@ -48,6 +54,19 @@ struct StellarLandingView: View {
     @ScaledMetric(relativeTo: .footnote) private var infoGlyph: CGFloat = LandingMetrics.infoGlyph
     @ScaledMetric(relativeTo: .subheadline) private var errorGlyph: CGFloat = LandingMetrics.errorGlyph
     @ScaledMetric(relativeTo: .subheadline) private var closeGlyph: CGFloat = LandingMetrics.closeGlyph
+    /// The tagline's and the bottom group's heights as drawn over the video: whether the tagline still fits above the
+    /// doors (`StellarLandingColumn`).
+    @State private var headlineHeight: CGFloat = 0
+    @State private var bottomHeight: CGFloat = 0
+    /// How far the column over the video is scrolled up: the backdrop moves as far, so the lockup stays on the video's
+    /// meeting point while an error card or the waiting line makes a small iPhone's column scroll.
+    @State private var scrollShift: CGFloat = 0
+    /// The video's player: the backdrop plays it, and the lockup over it follows its time (`OnboardingHeroLockup`).
+    @State private var heroLoop = StellarLandingLoop()
+    /// From launch, the launch lockup's look (the system's appearance: navy on the light canvas in Light mode) lies over
+    /// the hero lockup and fades out with the backdrop's fade-in, so the logo turns to its look over the film only as fast
+    /// as the background does.
+    @State private var launchLook: Bool
 
     /// Where VoiceOver is sent: the wordmark when Landing comes on, a door or More options after a sign-in that didn't
     /// go through, More options when its sheet closes without a choice, the error card when one shows.
@@ -59,6 +78,7 @@ struct StellarLandingView: View {
         self.model = model
         self.playsEntrance = playsEntrance
         _appeared = State(initialValue: !playsEntrance)
+        _launchLook = State(initialValue: playsEntrance)
     }
 
     var body: some View {
@@ -91,8 +111,12 @@ struct StellarLandingView: View {
                 }
         }
         .onAppear { appeared = true }
-        // Landing gone (the steps took over): the waiting line can't come any more.
-        .onDisappear { slowTask?.cancel() }
+        // Landing gone (the steps took over): the waiting line can't come any more, and the video is let go. The
+        // backdrop only lets it go itself when it leaves uncovered: from a pushed form or More options it just rests.
+        .onDisappear {
+            slowTask?.cancel()
+            heroLoop.stop()
+        }
         .task { await settleVoiceOver() }
         .onChange(of: session.address) { _, address in recoverIfSignedOut(address) }
         .onChange(of: sheetOpen) { _, open in
@@ -143,27 +167,47 @@ struct StellarLandingView: View {
         }
     }
 
-    /// The doors pinned to the bottom, the hero taking what is left (`StellarLandingColumn`). A pushed form's keyboard
-    /// never resizes it underneath. When it has to scroll, it keeps its bottom where it is, so the doors don't move.
+    /// Over the video: the network line at the top, the lockup in the hero's frame, the tagline under it, the doors
+    /// pinned to the bottom (`StellarLandingColumn`), all in the dark appearance (the pushed forms and More options keep
+    /// the system's). A pushed form's keyboard never resizes it underneath. When it has to scroll, it keeps its bottom
+    /// where it is, so the doors don't move.
     private var pinnedColumn: some View {
         GeometryReader { geometry in
+            let lockup = OnboardingHeroGeometry(safeAreaSize: geometry.size, insets: geometry.safeAreaInsets)
+                .lockup(inSafeArea: geometry.safeAreaInsets)
+            let column = StellarLandingColumn(viewport: geometry.size.height, lockup: lockup, headline: headlineHeight,
+                                              bottom: bottomHeight)
             ScrollView {
-                LandingColumnLayout(viewport: geometry.size.height) {
-                    wordmark
-                    StellarTrailHero(playsEntrance: playsEntrance, isEnabled: busy == nil, reportsFlight: path.isEmpty && !sheetOpen,
-                                     tours: path.isEmpty && !sheetOpen && !popover && !passkeyChoice && busy == nil,
-                                     squeezed: issue != nil || (slow && busy != nil))
+                LandingColumnLayout(viewport: geometry.size.height, lockup: lockup) {
                     networkLine
-                    headline
-                    descriptor
+                    heroWordmark(size: lockup.size)
+                    headline(font: LandingMetrics.heroTaglineFont, accent: OnboardingColor.textPrimary)
+                        // A soft Midnight shadow keeps it legible where a bright wake or glacier crosses behind it.
+                        .shadow(color: OnboardingHeroGeometry.midnight.opacity(LandingMetrics.taglineShadowOpacity),
+                                radius: LandingMetrics.taglineShadowRadius)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headlineHeight = $0 }
+                        .opacity(column.showsHeadline ? 1 : 0)
+                        .accessibilityHidden(!column.showsHeadline)
+                        .animation(OnboardingMotion.settle(reduceMotion), value: column.showsHeadline)
                     bottomGroup
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.bottom)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, shift in
+                scrollShift = shift
+            }
+            .background {
+                StellarLandingBackdrop(covered: !path.isEmpty || sheetOpen, fadesIn: playsEntrance,
+                                       content: .init(safeTop: geometry.safeAreaInsets.top, shift: scrollShift,
+                                                      taglineBottom: column.headlineY + headlineHeight,
+                                                      showsTagline: column.showsHeadline, bottomGroupTop: column.bottomY),
+                                       loop: heroLoop)
+            }
         }
         .ignoresSafeArea(.keyboard)
-        .onboardingCanvas()
+        .environment(\.colorScheme, .dark)
     }
 
     /// At accessibility text sizes: one scrolling column with no hero, the doors right after the tagline so the first
@@ -172,9 +216,9 @@ struct StellarLandingView: View {
     private var accessibleColumn: some View {
         ScrollView {
             VStack(spacing: Space.group) {
-                wordmark
+                wordmark()
                 networkLine
-                headline
+                headline(font: LandingMetrics.columnTaglineFont, accent: OnboardingColor.brandAct)
                 prioritySlot(gap: 0)
                 doorStack
                 if !doors.isEmpty {
@@ -182,7 +226,7 @@ struct StellarLandingView: View {
                 }
                 descriptor
                 StellarTrailStopList()
-                    .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: LandingEntrance.descriptor)
+                    .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: entranceLead + LandingEntrance.descriptor)
             }
             .padding(.horizontal, Space.gutter)
             .padding(.top, OnboardingLayout.wordmarkTop)
@@ -193,10 +237,37 @@ struct StellarLandingView: View {
         .onboardingCanvas()
     }
 
+    /// When Landing's entrance starts: over the video, once the video has faded in under the lockup
+    /// (`StellarLandingBackdrop.fadeSeconds`); at once in the accessibility sizes' column, which has no video.
+    private var entranceLead: Double {
+        dynamicTypeSize.isAccessibilitySize ? 0 : StellarLandingBackdrop.fadeSeconds
+    }
+
     // MARK: - The top group
 
-    private var wordmark: some View {
-        OnboardingWordmark()
+    /// The lockup at the accessibility text sizes: the layout's 156 × 40, always shown (there is no video).
+    private func wordmark(size: CGSize = OnboardingLayout.wordmark) -> some View {
+        OnboardingWordmark(size: size)
+            .accessibilityFocused($focus, equals: .wordmark)
+    }
+
+    /// The lockup over the video, in the hero's frame: it makes way for the film where the film's logo timeline says
+    /// (`OnboardingBackground.logoTimeline`), and is always shown while the video doesn't play. From launch, the launch
+    /// lockup's look lies over it and fades out with the backdrop's fade-in (`launchLook`); VoiceOver finds the lockup
+    /// alone.
+    private func heroWordmark(size: CGSize) -> some View {
+        OnboardingHeroLockup(loop: heroLoop, size: size)
+            .overlay {
+                OnboardingWordmark(size: size)
+                    .environment(\.colorScheme, systemScheme)
+                    .opacity(launchLook ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .onAppear {
+                guard launchLook else { return }
+                withAnimation(StellarLandingBackdrop.fadeIn) { launchLook = false }
+            }
             .accessibilityFocused($focus, equals: .wordmark)
     }
 
@@ -229,11 +300,11 @@ struct StellarLandingView: View {
             .popover(isPresented: $popover, arrowEdge: .top) {
                 NetworkPopover()
             }
-            .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: LandingEntrance.network)
+            .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: entranceLead + LandingEntrance.network)
         } else {
             networkName
                 .frame(minHeight: OnboardingLayout.touchTarget)
-                .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: LandingEntrance.network)
+                .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: entranceLead + LandingEntrance.network)
         }
     }
 
@@ -251,22 +322,26 @@ struct StellarLandingView: View {
             OnboardingTestnetBadge()
             Image(systemName: "info.circle")
                 .font(.system(size: infoGlyph))
-                .foregroundStyle(OnboardingColor.textSecondary)
+                // Over the video (below the accessibility sizes) in the name's colour: the secondary grey fades into
+                // the brightest shots.
+                .foregroundStyle(dynamicTypeSize.isAccessibilitySize ? OnboardingColor.textSecondary : OnboardingColor.textPrimary)
         }
     }
 
     /// Alliodesk's tagline, in English in every language, word by word so "all-in-one" never breaks at its hyphens; the
-    /// words rise one after another. VoiceOver reads it once, whole, in English, as a header.
-    private var headline: some View {
+    /// words rise one after another. VoiceOver reads it once, whole, in English, as a header. In `font`: a subtitle under
+    /// the lockup over the video, the large title in the accessibility sizes' column. "all-in-one" in `accent`: plain
+    /// white over the video (the brand's purple doesn't read on its bright shots), the brand's purple on the canvas.
+    private func headline(font: Font, accent: Color) -> some View {
         TaglineFlow(spacing: Space.tight, lineGap: taglineLineGap) {
             ForEach(Array(Self.taglineWords.enumerated()), id: \.offset) { index, word in
                 Text(verbatim: word)
-                    .foregroundStyle(word == Self.accentWord ? OnboardingColor.brandAct : OnboardingColor.textPrimary)
+                    .foregroundStyle(word == Self.accentWord ? accent : OnboardingColor.textPrimary)
                     .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.wordRise,
-                                        delay: LandingEntrance.headline + Double(index) * OnboardingTiming.stagger)
+                                        delay: entranceLead + LandingEntrance.headline + Double(index) * OnboardingTiming.stagger)
             }
         }
-        .font(.largeTitle.bold())
+        .font(font)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(Self.spokenTagline))
@@ -287,7 +362,7 @@ struct StellarLandingView: View {
             .foregroundStyle(OnboardingColor.textSecondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: LandingEntrance.descriptor)
+            .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.lineRise, delay: entranceLead + LandingEntrance.descriptor)
     }
 
     // MARK: - The bottom group
@@ -369,7 +444,7 @@ struct StellarLandingView: View {
                     .opacity(busy != nil ? OnboardingLayout.disabledOpacity : 1)
                     .accessibilityHint(Text("Shows the ways to sign in.", tableName: "StellarOnboarding", comment: "Onboarding's first screen, VoiceOver: the hint of Choose how to continue (the button shown when this build has no sign-in button), which lists the ways to sign in"))
                     .accessibilityFocused($focus, equals: .moreOptions)
-                    .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.doorRise, delay: LandingEntrance.doors)
+                    .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.doorRise, delay: entranceLead + LandingEntrance.doors)
             } else {
                 ForEach(Array(available.enumerated()), id: \.element) { index, door in
                     DoorButton(door: door, isBusy: busy != nil && busy?.door == door, isDimmed: busy != nil && busy?.door != door,
@@ -378,7 +453,7 @@ struct StellarLandingView: View {
                     }
                     .accessibilityFocused($focus, equals: .door(door))
                     .onboardingEntrance(appeared, plays: playsEntrance, rise: LandingEntrance.doorRise,
-                                        delay: LandingEntrance.doors + Double(index) * OnboardingTiming.stagger)
+                                        delay: entranceLead + LandingEntrance.doors + Double(index) * OnboardingTiming.stagger)
                 }
             }
         }
@@ -395,7 +470,7 @@ struct StellarLandingView: View {
                 .disabled(busy != nil)
                 .accessibilityHint(Text("Other ways in, or watch an address.", tableName: "StellarOnboarding", comment: "Onboarding's first screen, VoiceOver: the hint of More options, which lists the other ways to sign in and watching an address without signing in"))
                 .accessibilityFocused($focus, equals: .moreOptions)
-                .onboardingEntrance(appeared, plays: playsEntrance, delay: LandingEntrance.moreOptions)
+                .onboardingEntrance(appeared, plays: playsEntrance, delay: entranceLead + LandingEntrance.moreOptions)
         }
     }
 
@@ -799,82 +874,74 @@ extension StellarSignInIssue {
 
 // MARK: - The pinned column
 
-/// Where Landing's column puts its parts below the accessibility text sizes, top down from the safe area's top: the
-/// wordmark, the hero, the network line (its 44 pt target, the visible line 20 pt in its middle), the headline, the
-/// descriptor, and the bottom group (the slot above the doors, the doors and More options) with its bottom at the
-/// viewport's. The hero takes what is left; under 96 pt it goes, with the 24 pt gap above it. Only then can the column
-/// be taller than the viewport, and scroll. Positions are in whole points. Pure, so a test pins the spec's numbers.
+/// Where Landing's column puts its parts over the video, below the accessibility text sizes, top down from the safe
+/// area's top: the network line (its 44 pt target) 8 pt down, the lockup in the hero's frame (`OnboardingHeroGeometry`,
+/// which never moves for anything below it), the tagline 16 pt under the lockup, and the bottom group (the slot above
+/// the doors, the doors and More options) with its bottom at the viewport's. The tagline shows only while it ends at
+/// least 24 pt above the bottom group; once even the lockup doesn't end 12 pt above it (an error card on a small
+/// iPhone), the column is taller than the viewport, and scrolls. Pure, so a test pins the rules.
 struct StellarLandingColumn: Equatable {
-    let wordmarkY: CGFloat
-    let heroY: CGFloat
-    /// 0 while the hero is hidden.
-    let heroHeight: CGFloat
     let networkY: CGFloat
+    /// The lockup's frame, as given.
+    let lockup: CGRect
     let headlineY: CGFloat
-    let descriptorY: CGFloat
+    /// Whether the tagline fits above the bottom group; it is hidden, VoiceOver included, while it doesn't.
+    let showsHeadline: Bool
     let bottomY: CGFloat
-    /// The viewport's height, or more when the parts need more.
+    /// The viewport's height, or more when the lockup and the bottom group need more.
     let height: CGFloat
 
-    /// The wordmark to the hero, and the hero to the network line's target (24 pt to the visible line).
-    static let wordmarkToHero = Space.group
-    static let heroToNetwork = Space.close
-    static let headlineToDescriptor = Space.tight
-    static let descriptorToDoors = Space.group
+    /// The network line's target below the safe area's top.
+    static let networkTop = Space.tight
+    static let lockupToHeadline = Space.base
+    /// The least gaps above the bottom group: under the tagline, and under the lockup once the tagline is hidden.
+    static let headlineToDoors = Space.group
+    static let lockupToDoors = Space.close
 
-    init(viewport: CGFloat, network: CGFloat, headline: CGFloat, descriptor: CGFloat, bottom: CGFloat) {
-        let top = OnboardingLayout.wordmarkTop + OnboardingLayout.wordmark.height
-        let below = network + headline + Self.headlineToDescriptor + descriptor + Self.descriptorToDoors + bottom
-        let room = viewport - top - Self.wordmarkToHero - Self.heroToNetwork - below
-        let showsHero = room >= OnboardingLayout.heroMinHeight
-        let heroTop = (top + Self.wordmarkToHero).rounded()
-        let heroSpan = showsHero ? room.rounded(.down) : 0
-        let networkTop = showsHero ? heroTop + heroSpan + Self.heroToNetwork : (top + Self.heroToNetwork).rounded()
-        let headlineTop = (networkTop + network).rounded()
-        let descriptorTop = (headlineTop + headline + Self.headlineToDescriptor).rounded()
-        let columnHeight = max(viewport, descriptorTop + descriptor + Self.descriptorToDoors + bottom)
-        wordmarkY = OnboardingLayout.wordmarkTop.rounded()
-        heroY = heroTop
-        heroHeight = heroSpan
-        networkY = networkTop
+    init(viewport: CGFloat, lockup: CGRect, headline: CGFloat, bottom: CGFloat) {
+        let headlineTop = (lockup.maxY + Self.lockupToHeadline).rounded()
+        let lockupRoom = lockup.maxY + Self.lockupToDoors + bottom
+        let columnHeight = max(viewport, lockupRoom.rounded(.up))
+        networkY = Self.networkTop
+        self.lockup = lockup
         headlineY = headlineTop
-        descriptorY = descriptorTop
+        showsHeadline = headlineTop + headline + Self.headlineToDoors + bottom <= columnHeight
         bottomY = (columnHeight - bottom).rounded()
         height = columnHeight
     }
 }
 
-/// Lays out the pinned column's six parts, in this order: wordmark, hero, network line, headline, descriptor, bottom
-/// group (`StellarLandingColumn`). Every part is centred within the 20 pt gutters; the hero is at most its artboard's
-/// width.
+/// Lays out the pinned column's four parts, in this order: network line, lockup, tagline, bottom group
+/// (`StellarLandingColumn`). The lockup goes in its own frame; every other part is centred within the 20 pt gutters.
 private struct LandingColumnLayout: Layout {
     let viewport: CGFloat
+    /// The hero's lockup frame, in the column's coordinates (the safe area's).
+    let lockup: CGRect
 
     private enum Part: Int, CaseIterable {
-        case wordmark, hero, network, headline, descriptor, bottom
+        case network, lockup, headline, bottom
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? OnboardingLayout.heroArtboard.width + 2 * Space.gutter
+        let width = proposal.width ?? lockup.maxX + lockup.minX
         guard subviews.count == Part.allCases.count else { return stackedSize(width: width, subviews: subviews) }
         return CGSize(width: width, height: column(width: width, subviews: subviews).height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == Part.allCases.count else { return placeStacked(in: bounds, subviews: subviews) }
-        let inner = innerWidth(bounds.width)
+        let free = ProposedViewSize(width: innerWidth(bounds.width), height: nil)
         let column = column(width: bounds.width, subviews: subviews)
-        let free = ProposedViewSize(width: inner, height: nil)
         func put(_ part: Part, y: CGFloat, size: CGSize) {
             subviews[part.rawValue].place(at: CGPoint(x: (bounds.midX - size.width / 2).rounded(), y: bounds.minY + y),
                                           anchor: .topLeading, proposal: ProposedViewSize(size))
         }
-        put(.wordmark, y: column.wordmarkY, size: subviews[Part.wordmark.rawValue].sizeThatFits(free))
-        put(.hero, y: column.heroY, size: CGSize(width: min(OnboardingLayout.heroArtboard.width, inner), height: column.heroHeight))
         let network = subviews[Part.network.rawValue].sizeThatFits(free)
         put(.network, y: column.networkY, size: CGSize(width: network.width, height: max(network.height, OnboardingLayout.touchTarget)))
+        // Exactly where the launch lockup ended: not rounded, as the launch stage doesn't round it either.
+        subviews[Part.lockup.rawValue].place(at: CGPoint(x: bounds.minX + lockup.minX, y: bounds.minY + lockup.minY),
+                                             anchor: .topLeading, proposal: ProposedViewSize(lockup.size))
         put(.headline, y: column.headlineY, size: subviews[Part.headline.rawValue].sizeThatFits(free))
-        put(.descriptor, y: column.descriptorY, size: subviews[Part.descriptor.rawValue].sizeThatFits(free))
         put(.bottom, y: column.bottomY, size: subviews[Part.bottom.rawValue].sizeThatFits(free))
     }
 
@@ -886,11 +953,10 @@ private struct LandingColumnLayout: Layout {
     private func column(width: CGFloat, subviews: Subviews) -> StellarLandingColumn {
         let free = ProposedViewSize(width: innerWidth(width), height: nil)
         func height(_ part: Part) -> CGFloat { subviews[part.rawValue].sizeThatFits(free).height.rounded(.up) }
-        return StellarLandingColumn(viewport: viewport, network: max(height(.network), OnboardingLayout.touchTarget),
-                                    headline: height(.headline), descriptor: height(.descriptor), bottom: height(.bottom))
+        return StellarLandingColumn(viewport: viewport, lockup: lockup, headline: height(.headline), bottom: height(.bottom))
     }
 
-    // Never expected (the column always has its six parts): stacked top down, so nothing is lost.
+    // Never expected (the column always has its four parts): stacked top down, so nothing is lost.
     private func stackedSize(width: CGFloat, subviews: Subviews) -> CGSize {
         let free = ProposedViewSize(width: innerWidth(width), height: nil)
         return CGSize(width: width, height: max(viewport, subviews.reduce(0) { $0 + $1.sizeThatFits(free).height }))
@@ -1081,8 +1147,8 @@ private struct NetworkPopover: View {
 
 // MARK: - Landing's own sizes and timing
 
-/// Landing's entrance (from launch only): when each part comes in, in seconds after Landing's first frame, and how far
-/// it rises. More options only fades.
+/// Landing's entrance (from launch only): when each part comes in, in seconds after the entrance starts (once the video
+/// has faded in, `entranceLead`), and how far it rises. More options only fades.
 private enum LandingEntrance {
     static let network = 0.12
     static let headline = 0.18
@@ -1110,6 +1176,13 @@ private enum LandingMetrics {
     static let doorGlyph: CGFloat = 20
     /// The testnet popover's widest.
     static let popoverWidth: CGFloat = 320
+    /// The tagline: a subtitle under the lockup over the video, on one line on every iPhone at the default text size;
+    /// the large title in the accessibility sizes' column, as the column has always shown it.
+    static let heroTaglineFont = Font.title3.weight(.semibold)
+    static let columnTaglineFont = Font.largeTitle.bold()
+    /// The tagline's shadow over the video.
+    static let taglineShadowOpacity = 0.7
+    static let taglineShadowRadius: CGFloat = 6
     /// The tagline's extra line gap above Korean or Chinese text.
     static let taglineLineGapCJK: CGFloat = 2
     /// Google's branding: Google Sans Medium at 17 pt, relative to the body style (`GoogleButtonFont`).

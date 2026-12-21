@@ -95,6 +95,8 @@ struct StellarAppRoot: View {
         // except behind the owner's own prompts (a passkey sheet, App Lock's Face ID).
         .onChange(of: privacyCovered, initial: true) { _, covered in PrivacyShield.update(covered: covered) }
         .task { session.start(); settings.appearance.apply() }
+        // The owner's links (Get Help, Profile, the docs), read from the backend: `RootView`'s gate never runs here.
+        .task { await AppLinksRead.refresh(client: env.social.client) }
         .onChange(of: resolved.screen.kind, initial: true) { _, kind in
             shownKind = kind
             guard kind != .onboarding else { return }
@@ -135,6 +137,7 @@ struct StellarAppRoot: View {
                 session.mera.enteredForeground()
                 settings.appearance.apply()
                 sessions.current?.session.appDidBecomeActive()
+                Task { await AppLinksRead.refresh(client: env.social.client) }
             default: break
             }
         }

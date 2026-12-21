@@ -89,6 +89,9 @@ struct StellarOnboardingView: View {
     var launching = false
     @Environment(Session.self) private var session
     @Environment(\.accessibilityReduceMotion) private var rm
+    /// At the accessibility text sizes Landing shows its column with no video: the launch lockup ends where that
+    /// column keeps its wordmark (`OnboardingHeroGeometry.launchLockup`).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var machine: OnboardingStageMachine
     @State private var flight = OnboardingFlight()
     /// The launch screen's spinner, shown only once loading has taken longer than `OnboardingTiming.launchSpinner`.
@@ -159,30 +162,35 @@ struct StellarOnboardingView: View {
 
     // MARK: - The stages
 
-    /// The first frame: the wordmark in the very frame Landing keeps it (so the hand-off never moves it), on the canvas
-    /// that equals the system launch screen, and a spinner only once loading is really slow. Nothing in it takes a
-    /// touch. It leaves with a fade; Landing's wordmark is already in place under it.
+    /// The first frame: the lockup in the very frame Landing keeps it (over its video, or at the accessibility text
+    /// sizes at the top of its column: `OnboardingHeroGeometry.launchLockup`, so the hand-off never moves it), on the
+    /// canvas that equals the system launch screen, and a spinner under it only once loading is really slow. Nothing in
+    /// it takes a touch. It leaves with a fade over Landing, whose lockup is already in place under it and whose video
+    /// then fades in.
     private var launch: some View {
-        VStack(spacing: 0) {
-            // The guide's logo motion (enter, converge, hold), ending as Landing's wordmark; the still lockup, faded in,
+        GeometryReader { proxy in
+            let lockup = OnboardingHeroGeometry.launchLockup(safeAreaSize: proxy.size, insets: proxy.safeAreaInsets,
+                                                             accessibilitySize: dynamicTypeSize.isAccessibilitySize)
+            // The guide's logo motion (enter, converge, hold), ending as Landing's lockup; the still lockup, faded in,
             // under Reduce Motion.
             Group {
                 if rm {
-                    OnboardingWordmark()
+                    OnboardingWordmark(size: lockup.size)
                         .opacity(wordmarkShown ? 1 : 0)
                 } else {
-                    BrandLaunchLockup { wordmarkSettled = true }
+                    BrandLaunchLockup(size: lockup.size) { wordmarkSettled = true }
                 }
             }
-            .padding(.top, OnboardingLayout.wordmarkTop)
-            if spinner {
-                ProgressView()
-                    .tint(OnboardingColor.textSecondary)
-                    .padding(.top, Space.group)
-                    .transition(.opacity)
-                    .accessibilityLabel(Text("Loading Alliodesk", tableName: "StellarOnboarding", comment: "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. Alliodesk is never translated"))
+            .position(x: lockup.midX, y: lockup.midY)
+            .overlay(alignment: .top) {
+                if spinner {
+                    ProgressView()
+                        .tint(OnboardingColor.textSecondary)
+                        .padding(.top, lockup.maxY + Space.group)
+                        .transition(.opacity)
+                        .accessibilityLabel(Text("Loading Alliodesk", tableName: "StellarOnboarding", comment: "VoiceOver: the spinner on the first screen, shown only after more than a second of loading. Alliodesk is never translated"))
+                }
             }
-            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity)
         .allowsHitTesting(false)
@@ -203,8 +211,9 @@ struct StellarOnboardingView: View {
     /// Where `stage` is drawn in the stack: above the canvas, and launch over Landing over the steps. A view leaving a
     /// ZStack without a set order drops to the back, behind the canvas, and its exit is never seen. In this order the
     /// stage leaving is drawn over the one arriving, whose items enter under it: the launch wordmark fades out over
-    /// Landing's identical one (and over the steps), and Landing slides out over the steps as they come on. Back from
-    /// the steps on a sign-out, Landing fades in over them as they slide away.
+    /// Landing's lockup in the same frame, whose launch look (the system's appearance) fades into its look over the film
+    /// as the film fades in (`StellarLandingView.launchLook`), and over the steps; Landing slides out over the steps as
+    /// they come on. Back from the steps on a sign-out, Landing fades in over them as they slide away.
     private static func layer(_ stage: Stage) -> Double {
         switch stage {
         case .launch: 3

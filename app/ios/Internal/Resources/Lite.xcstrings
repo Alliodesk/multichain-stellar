@@ -36,6 +36,41 @@
         }
       }
     },
+    "Launch footage: NASA" : {
+      "comment" : "Support, under the About links: credits NASA for the rocket launch footage in the video behind the first screen. NASA is never translated",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Launch footage: NASA"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes del lanzamiento: NASA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images du lancement : NASA"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "발사 영상: NASA"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发射画面：NASA"
+          }
+        }
+      }
+    },
     "Mainnet" : {
       "comment" : "[tight] Home's network switch, and a review's network line: Stellar's main network, where assets have real value. One short word if possible",
       "localizations" : {

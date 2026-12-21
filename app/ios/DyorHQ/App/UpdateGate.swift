@@ -15,6 +15,9 @@ import SwiftUI
 /// outcome and API actions, the server's history), each on unless the row turns it off, and the history epoch (0 unless
 /// the row raises it); a check that reads the row hands them to `onFlags` (`AppEnvironment.apply(_:)`: the epoch resets
 /// what the server's history added under a lower one, whether that switch is on or off), and one that fails keeps them.
+/// It carries the app's outside links too (`AppLinks`: the website, the docs, the Terms and Privacy pages, the support
+/// address, the X profile), each the built-in one unless the row sets one that checks out; a check that reads the row
+/// adopts them (kept on this iPhone for the next launch), and one that fails keeps them.
 @Observable
 @MainActor
 final class UpdateGate {
@@ -40,6 +43,7 @@ final class UpdateGate {
         guard let config = try? await client.iosAppConfig() else { return }
         flags = config.flags
         onFlags?(config.flags)
+        AppLinks.adopt(config.links)
         guard let minimum = config.minimum else { return }
         required = minimum.requiresUpdate(bundleVersion: bundleVersion) ? minimum : nil
     }

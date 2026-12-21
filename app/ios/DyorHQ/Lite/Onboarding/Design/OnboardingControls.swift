@@ -184,17 +184,22 @@ private struct OnboardingLinkBody: View {
     }
 }
 
-/// Alliodesk's wordmark in the artwork's own colours (the asset's light and dark variants): the launch screen's and
-/// Landing's, in the same frame. VoiceOver reads the app's name as a header.
+/// Alliodesk's wordmark in the artwork's own colours (the asset's light and dark variants), fitted into `size`: the
+/// launch screen's and Landing's in the same frame (the hero's lockup, `OnboardingHeroGeometry`), and the layout's
+/// 156 × 40 at the accessibility text sizes. VoiceOver reads the app's name as a header.
 struct OnboardingWordmark: View {
-    init() {}
+    private let size: CGSize
+
+    init(size: CGSize = OnboardingLayout.wordmark) {
+        self.size = size
+    }
 
     var body: some View {
         Image(.wordmark)
             .renderingMode(.original)
             .resizable()
             .scaledToFit()
-            .frame(width: OnboardingLayout.wordmark.width, height: OnboardingLayout.wordmark.height)
+            .frame(width: size.width, height: size.height)
             .accessibilityLabel(Text(verbatim: SupportLinks.name))
             .accessibilityAddTraits(.isHeader)
     }
