@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/attaswift/BigInt.git", "5.7.0"..<"7.0.0"),
         // ECDSA secp256k1 (libsecp256k1) for importing and signing with a user's own wallet, on-device.
-        .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1", exact: "0.21.1"),
+        .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1", exact: "0.25.1"),
     ],
     targets: [
         .target(name: "DyorKit", dependencies: [
