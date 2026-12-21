@@ -1852,7 +1852,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当 1 %@ 价值"
+            "value" : "当 1 %@ 价值达到"
           }
         }
       }

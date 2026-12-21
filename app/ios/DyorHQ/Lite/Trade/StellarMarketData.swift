@@ -52,14 +52,14 @@ enum StellarCandleSpan: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The chip's text, as charts everywhere write it. Not localized: a chart interval's short name.
+    /// The chip's text in the app's language, as trading charts write it (the Perps chart's own words, and a week).
     var label: String {
         switch self {
-        case .m5: "5m"
-        case .m15: "15m"
-        case .h1: "1h"
-        case .d1: "1D"
-        case .w1: "1W"
+        case .m5: tr(LocalizedStringResource("5m", comment: "Chart timeframe: five minutes. [tight]"))
+        case .m15: tr(LocalizedStringResource("15m", comment: "Chart timeframe: fifteen minutes. [tight]"))
+        case .h1: tr(LocalizedStringResource("1h", comment: "Chart timeframe: one hour. [tight]"))
+        case .d1: tr(LocalizedStringResource("1D", comment: "Chart timeframe: one day. [tight]"))
+        case .w1: tr(LocalizedStringResource("1W", comment: "Chart timeframe: one week. [tight]"))
         }
     }
 }

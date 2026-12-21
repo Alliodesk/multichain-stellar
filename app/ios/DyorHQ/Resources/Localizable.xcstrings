@@ -4594,6 +4594,35 @@
         }
       }
     },
+    "1W" : {
+      "comment" : "Chart timeframe: one week. [tight]",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1S"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1S"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1주"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1周"
+          }
+        }
+      }
+    },
     "24h" : {
       "comment" : "A reporting period: the last 24 hours [tight]",
       "localizations" : {

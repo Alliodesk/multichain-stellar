@@ -51,6 +51,8 @@ struct StellarLimitOrderView: View {
         let title: LocalizedStringResource
         let confirm: LocalizedStringResource
         let rows: [Row]
+        /// A new order: once it's on the network the amount field empties, so the next tap can't send it twice.
+        var places = false
         let build: () async throws -> PreparedAction
     }
 
@@ -111,6 +113,7 @@ struct StellarLimitOrderView: View {
     }
 
     private var content: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 16) {
                 if classicPair {
@@ -118,6 +121,7 @@ struct StellarLimitOrderView: View {
                         priceCard
                         sellCard
                         buyCard.overlay(alignment: .top) { flipButton.offset(y: -22) }
+                            .id(Self.buyCardID)
                     }
                     if let reserve = store?.orders.flatMap({ Int64($0.reserveStroops) }) {
                         Paragraph(LocalizedStringResource("No Alliodesk fee. Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated"))
@@ -144,7 +148,15 @@ struct StellarLimitOrderView: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .scrollDismissesKeyboard(.interactively)
+        // The number pad has no return key and the keyboard's Done doesn't reach this form: a drag puts it away.
+        .scrollDismissesKeyboard(.immediately)
+        // Typing an amount keeps what it brings in sight: the keyboard and the button above it would cover the Buy card.
+        // On each digit, since the keyboard is still on its way up when the field takes focus.
+        .onChange(of: amountText) {
+            guard focus == .amount else { return }
+            withAnimation(.snappy) { proxy.scrollTo(Self.buyCardID, anchor: .bottom) }
+        }
+        }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         // Over the keyboard, as Swap's own button is: the order can be reviewed without putting the keyboard away.
         .safeAreaInset(edge: .bottom) {
@@ -162,7 +174,10 @@ struct StellarLimitOrderView: View {
         .sheet(item: $reviewing) { review in
             StellarConfirmationSheet(title: review.title, confirmTitle: review.confirm, build: review.build,
                                      onDone: { reviewing = nil },
-                                     onCompleted: { _ in Task { await store?.refreshOrders() } }) {
+                                     onCompleted: { _ in
+                                         if review.places { amountText = "" }
+                                         Task { await store?.refreshOrders() }
+                                     }) {
                 ForEach(review.rows) { row in DetailRow(Text(row.label), Text(verbatim: row.value)) }
             }
         }
@@ -172,6 +187,8 @@ struct StellarLimitOrderView: View {
     }
 
     // MARK: Cards
+
+    private static let buyCardID = "limit-buy-card"
 
     /// "When 1 XLM is worth": the price the order waits for, with the market price and steps above it a tap away.
     private var priceCard: some View {
@@ -376,6 +393,7 @@ struct StellarLimitOrderView: View {
         reviewing = Review(title: LocalizedStringResource("Review Order", table: "StellarSwap", comment: "[tight] The button that opens the review of a new limit order"),
                            confirm: LocalizedStringResource("Place Order", table: "StellarSwap", comment: "[tight] The review's button that signs and sends a new limit order"),
                            rows: rows,
+                           places: true,
                            build: { @MainActor in
                                try await store.limitOrderPlan(side: "sell", sell: sell.id, buy: buy.id, amount: amount, price: price) // not localized: the API's word for the side
                            })
