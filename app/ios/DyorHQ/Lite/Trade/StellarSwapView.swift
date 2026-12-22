@@ -43,7 +43,11 @@ struct StellarSwapView: View {
         NavigationStack {
             Group {
                 if limitShown {
-                    StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut, embedded: true, onPick: { picking = $0 }, onFlip: { model.flip() }, available: model.availableText)
+                    StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut, embedded: true, onPick: { picking = $0 }, onFlip: { model.flip() }, available: model.availableText,
+                                          onInstant: { text in
+                                              model.amountText = text
+                                              mode = .instant
+                                          })
                 } else {
                     StellarSwapForm(model: model,
                                     isCovered: picking != nil || reviewing != nil || details != nil || showSlippage || showHistory,

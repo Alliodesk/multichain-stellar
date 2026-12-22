@@ -6964,6 +6964,35 @@
         }
       }
     },
+    "This order would trade with one of your own open orders. Cancel that order first." : {
+      "comment" : "An error: Stellar refused a limit order because it would trade with another open order of the same account",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden se cruzaría con una de tus propias órdenes abiertas. Cancela esa orden primero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet ordre croiserait un de vos propres ordres ouverts. Annulez d'abord cet ordre."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 주문은 내 미체결 주문과 체결됩니다. 먼저 그 주문을 취소하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此订单会与你自己的未成交订单成交。请先取消该订单。"
+          }
+        }
+      }
+    },
     "This profile can't be reported." : {
       "comment" : "An error: this user's profile can't be reported to Alliodesk (for example, it is the user's own profile, or the address isn't an account).",
       "localizations" : {

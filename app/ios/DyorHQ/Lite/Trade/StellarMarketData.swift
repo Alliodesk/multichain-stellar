@@ -94,6 +94,9 @@ struct StellarBookLevel: Identifiable, Equatable, Sendable {
     let size: Double
     /// The price as Horizon wrote it, for a price field.
     let priceText: String
+    /// The exact price as the network stores it (Horizon's `price_r`): an ask's own fraction, a bid's inverted. Nil
+    /// where Horizon didn't give one.
+    var fraction: StellarPrice? = nil
     var id: String { priceText }
 }
 
@@ -177,8 +180,13 @@ enum StellarMarketData {
 
     private struct Book: Decodable {
         struct Level: Decodable {
+            struct Fraction: Decodable {
+                let n: Int64
+                let d: Int64
+            }
             let price: String
             let amount: String
+            let price_r: Fraction?
         }
         let bids: [Level]
         let asks: [Level]
@@ -190,7 +198,8 @@ enum StellarMarketData {
         let book = try JSONDecoder().decode(Book.self, from: data)
         func level(_ row: Book.Level, bid: Bool) -> StellarBookLevel? {
             guard let price = Double(row.price), let amount = Double(row.amount), price.isFinite, price > 0, amount.isFinite, amount > 0 else { return nil }
-            return StellarBookLevel(price: price, size: bid ? amount / price : amount, priceText: trimmed(row.price))
+            let fraction = row.price_r.flatMap { $0.n > 0 && $0.d > 0 ? StellarPrice(n: $0.n, d: $0.d) : nil }
+            return StellarBookLevel(price: price, size: bid ? amount / price : amount, priceText: trimmed(row.price), fraction: fraction)
         }
         return StellarBook(bids: book.bids.compactMap { level($0, bid: true) }.sorted { $0.price > $1.price },
                            asks: book.asks.compactMap { level($0, bid: false) }.sorted { $0.price < $1.price })

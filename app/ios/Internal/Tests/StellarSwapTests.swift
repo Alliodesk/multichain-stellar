@@ -2324,7 +2324,8 @@ extension StellarSwapTests {
         XCTAssertTrue(view.contains("@State private var mode: StellarSwapMode = .instant"))
         XCTAssertTrue(view.contains("if LiteFeatures.limitOrders { StellarSwapModeSwitch(mode: $mode) }"))
         XCTAssertTrue(view.contains("private var limitShown: Bool { LiteFeatures.limitOrders && mode == .limit }"))
-        XCTAssertTrue(view.contains("StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut, embedded: true, onPick: { picking = $0 }, onFlip: { model.flip() }, available: model.availableText)"))
+        XCTAssertTrue(view.contains("StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut, embedded: true, onPick: { picking = $0 }, onFlip: { model.flip() }, available: model.availableText,"))
+        XCTAssertTrue(view.contains("model.amountText = text\n                                              mode = .instant"), "Use Instant hands the amount to Instant")
         XCTAssertFalse(view.contains("showLimitOrder"), "no sheet and no toolbar button: the switch is the way in")
         XCTAssertFalse(view.contains("list.bullet.rectangle"))
     }

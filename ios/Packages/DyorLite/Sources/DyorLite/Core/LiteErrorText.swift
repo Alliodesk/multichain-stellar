@@ -217,6 +217,8 @@ public enum LiteErrorText {
         case "tx_insufficient_balance", "tx_insufficient_fee": return notEnoughForFee
         case "op_low_reserve", "CHANGE_TRUST_LOW_RESERVE": return notEnoughForReserve
         case "op_underfunded": return tr("Not enough funds for this.")
+        // An order that would trade with another order of the same account (Stellar's OFFER_CROSS_SELF).
+        case "op_cross_self": return tr("This order would trade with one of your own open orders. Cancel that order first.")
         default: return nil
         }
     }
