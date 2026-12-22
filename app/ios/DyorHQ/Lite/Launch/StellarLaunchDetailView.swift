@@ -58,7 +58,8 @@ struct StellarLaunchDetailView: View {
     /// Launch liquidity (docs/DESIGN-launch-liquidity.md §5): the pool and the viewer's position, read with the page's own
     /// parts while liquidity is open, and the sheet its section opens.
     @State private var liquidity = StellarLiquidityReads()
-    @State private var liquiditySheet: StellarLiquiditySheet?
+    /// The pool's page, opened by Provide Liquidity under Swap.
+    @State private var showingPool = false
     @State private var liquidityRetries = 0
 
     /// `launch`: the coin's board row, which the page shows until its own read lands.
@@ -260,13 +261,6 @@ struct StellarLaunchDetailView: View {
             case .graduating?, .delayed?, .graduated?: graduationSection
             case nil: EmptyView()
             }
-            // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.1): anyone may add to the pool once the coin graduated to
-            // Soroswap, as launchpad v2's state says.
-            if liquidityOpen {
-                StellarLaunchLiquiditySection(symbol: symbol, quoteCode: quoteCode, reads: liquidity, canAct: canAct, sheet: $liquiditySheet) {
-                    liquidityRetries += 1
-                }
-            }
             if tokenBalance > 0 { holdingsSection }
             if let rewards = state?.rewards, rewards.sharing { rewardsSection(rewards) }
             feesSection
@@ -302,9 +296,11 @@ struct StellarLaunchDetailView: View {
         // The launch's state too: an amount typed before it was read is quoted once it is.
         .task(id: "\(tradeSide)-\(amountUnits)-\(reloads)-\(stateRead)") { await requote() }
         .sheet(item: $review) { review in confirmation(review) }
-        .sheet(item: $liquiditySheet) { sheet in
-            StellarLiquiditySheetView(sheet: sheet, reads: liquidity, token: token, symbol: symbol, quoteID: quoteID, quoteCode: quoteCode,
-                                      present: { liquiditySheet = $0 }) { reloads += 1 }
+        // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.1): the pool's page, with its add and remove sheets.
+        .navigationDestination(isPresented: $showingPool) {
+            StellarLiquidityPoolView(token: token, symbol: symbol, quoteID: quoteID, quoteCode: quoteCode, venueName: venueName, reads: liquidity,
+                                     canAct: canAct, points: priceSeries, chartLoading: detail == nil && !detailUnread, tint: chartTint,
+                                     retry: { liquidityRetries += 1 }) { reloads += 1 }
         }
         .sheet(isPresented: $changingRecipient) {
             if let launches, let state {
@@ -687,6 +683,16 @@ struct StellarLaunchDetailView: View {
                     router.openStellarSwap(sell: quoteID, buy: token)
                 } label: {
                     Label("Swap \(symbol) on \(venueName)", systemImage: "arrow.left.arrow.right")
+                }
+                // Launch liquidity (docs/DESIGN-launch-liquidity.md §5.1): anyone may add to the pool once the coin
+                // graduated to Soroswap, as launchpad v2's state says. Under Swap: the pool's page.
+                if liquidityOpen {
+                    Button {
+                        Haptics.tap()
+                        showingPool = true
+                    } label: {
+                        Label { Text("Provide Liquidity", tableName: "StellarLaunch", comment: "[tight] Button under Swap on a graduated coin's page: opens its pool, where the user adds and removes liquidity") } icon: { Image(systemName: "drop") }
+                    }
                 }
                 LabeledContent("Pool fee", value: coin?.poolFeeBps.map { NumberStyle.basisPoints($0) } ?? "—")
             case .delayed:

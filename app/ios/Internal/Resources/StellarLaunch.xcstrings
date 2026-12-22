@@ -100,6 +100,35 @@
         }
       }
     },
+    "24h Volume" : {
+      "comment" : "[tight] A launch pool's page: what traded in the pool in the last 24 hours",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volumen 24 h"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume 24 h"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24시간 거래량"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "24 小时成交量"
+          }
+        }
+      }
+    },
     "Add %@ liquidity" : {
       "comment" : "Title of the add-liquidity sheet and its review. The value is the coin's ticker",
       "localizations" : {
@@ -275,7 +304,7 @@
       }
     },
     "Anyone can add liquidity to this pool and earn its fee. Alliodesk takes no share of what your liquidity earns." : {
-      "comment" : "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the section above says). Alliodesk is never translated",
+      "comment" : "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the coin's page says). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -454,6 +483,64 @@
         }
       }
     },
+    "Current price" : {
+      "comment" : "[tight] Add liquidity: the pool's price now, in the quote asset for one coin",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix actuel"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 가격"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前价格"
+          }
+        }
+      }
+    },
+    "Deposit tokens" : {
+      "comment" : "[tight] Add liquidity: header of the two amounts the user adds to the pool",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depositar tokens"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déposer des jetons"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "토큰 예치"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存入代币"
+          }
+        }
+      }
+    },
     "Est. fee APR (24 h)" : {
       "comment" : "[tight] A launch pool's estimated yearly yield from its trading fees, earned by liquidity providers, from the last 24 hours' volume",
       "localizations" : {
@@ -570,6 +657,35 @@
         }
       }
     },
+    "Full range" : {
+      "comment" : "[tight] Add liquidity: the position covers every price, from zero up without limit. The only kind this pool has",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rango completo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plage complète"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 범위"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全价格区间"
+          }
+        }
+      }
+    },
     "Got it" : {
       "comment" : "[tight] Closes the liquidity explainer and opens the add sheet",
       "localizations" : {
@@ -682,6 +798,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "永久锁定"
+          }
+        }
+      }
+    },
+    "Max price" : {
+      "comment" : "[tight] Add liquidity: the highest price the position covers (always without limit)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio máx."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix max."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최고 가격"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高价格"
+          }
+        }
+      }
+    },
+    "Min price" : {
+      "comment" : "[tight] Add liquidity: the lowest price the position covers (always 0)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio mín."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix min."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최저 가격"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最低价格"
           }
         }
       }
@@ -831,6 +1005,122 @@
         }
       }
     },
+    "Price" : {
+      "comment" : "[tight] Header of the price chart on a launch pool's page",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格"
+          }
+        }
+      }
+    },
+    "Price range" : {
+      "comment" : "[tight] Add liquidity: header of the prices the position covers",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rango de precios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plage de prix"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격 범위"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格区间"
+          }
+        }
+      }
+    },
+    "Prices are in %@ for 1 %@. Your liquidity works at every price, so it earns the pool's fee on every trade. This pool has no custom ranges." : {
+      "comment" : "Add liquidity: under the price range. Values: the quote asset's code (XLM), the coin's ticker, never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los precios están en %1$@ por 1 %2$@. Tu liquidez funciona a cualquier precio, así que gana la comisión del pool en cada operación. Este pool no tiene rangos personalizados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les prix sont en %1$@ pour 1 %2$@. Votre liquidité fonctionne à tous les prix et gagne donc les frais du pool sur chaque échange. Ce pool n'a pas de plages personnalisées."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가격은 1 %2$@당 %1$@ 기준입니다. 유동성은 모든 가격에서 작동하므로 모든 거래에서 풀 수수료를 받습니다. 이 풀에는 사용자 지정 범위가 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格以 %1$@ 计，对应 1 %2$@。你的流动性在任何价格都有效，因此每笔交易都能赚取资金池手续费。此资金池不支持自定义区间。"
+          }
+        }
+      }
+    },
+    "Provide Liquidity" : {
+      "comment" : "[tight] Button under Swap on a graduated coin's page: opens its pool, where the user adds and removes liquidity",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aportar liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fournir de la liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성 공급"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提供流动性"
+          }
+        }
+      }
+    },
     "Remove" : {
       "comment" : "[tight] Confirm button of the remove-liquidity review",
       "localizations" : {
@@ -972,6 +1262,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "滑点"
+          }
+        }
+      }
+    },
+    "Swap" : {
+      "comment" : "[tight] Button on a launch pool's page: opens Swap with the coin",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intercambiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échanger"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스왑"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兑换"
           }
         }
       }
@@ -2527,6 +2846,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "曲线已满。Alliodesk 会在几分钟内将其移入锁定的 %@ 资金池，你也可以现在只付网络费用让它毕业。"
+          }
+        }
+      }
+    },
+    "Total liquidity" : {
+      "comment" : "[tight] A launch pool's page: the value of everything the pool holds, in its quote asset",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité totale"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "총 유동성"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总流动性"
           }
         }
       }
