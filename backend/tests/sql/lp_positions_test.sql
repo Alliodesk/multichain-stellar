@@ -1,4 +1,4 @@
--- Launch liquidity's positions (migration 20261128000022; docs/DESIGN-launch-liquidity.md §4.6): lite.record_lp_event
+-- Launch liquidity's positions (migration 20261222000024; docs/DESIGN-launch-liquidity.md §4.6): lite.record_lp_event
 -- applies each event to its account's position once. A deposit adds its LP, its √k basis and its amounts; LP leaving
 -- takes its share of the basis away; LP arriving by transfer, or more leaving than the indexer saw arrive, leaves the
 -- basis unknown; a withdrawal is recorded only. The file runs again; the tables are closed to everyone but lite_api.
@@ -6,7 +6,7 @@
 begin;
 
 set local client_min_messages = warning;
-\ir ../../supabase/migrations/20261128000022_lite_lp_positions.sql
+\ir ../../supabase/migrations/20261222000024_lite_lp_positions.sql
 reset client_min_messages;
 
 do $$
