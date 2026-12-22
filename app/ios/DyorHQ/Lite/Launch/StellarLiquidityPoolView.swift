@@ -15,7 +15,8 @@ struct StellarLiquidityPoolView: View {
     let quoteID: String
     let quoteCode: String
     let venueName: String
-    /// The coin page's reads, which it keeps reading while this page is open.
+    /// The pool and the viewer's position, shared with the coin page. This page reads them itself while it is open
+    /// (a page under another stops its own reads).
     let reads: StellarLiquidityReads
     /// Whether the viewer can act (a session that signs): a watched account sees the pool and its position only.
     let canAct: Bool
@@ -23,11 +24,15 @@ struct StellarLiquidityPoolView: View {
     let points: [PricePoint]
     let chartLoading: Bool
     let tint: Color
+    /// Tells the coin page to read the pool again.
     let retry: () -> Void
     let onSettled: () -> Void
     @Environment(\.stellarSession) private var session
     @Environment(Router.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: StellarLiquiditySheet?
+    /// Counts a Try again, a pull to refresh and a settled add or removal: each reads the pool again at once.
+    @State private var readsAgain = 0
 
     var body: some View {
         List {
@@ -40,18 +45,23 @@ struct StellarLiquidityPoolView: View {
             } header: {
                 Text("Price", tableName: "StellarLaunch", comment: "[tight] Header of the price chart on a launch pool's page")
             }
-            StellarLaunchLiquiditySection(symbol: symbol, quoteCode: quoteCode, reads: reads, canAct: canAct, sheet: $sheet, offersAdd: false, retry: retry)
+            StellarLaunchLiquiditySection(symbol: symbol, quoteCode: quoteCode, reads: reads, canAct: canAct, sheet: $sheet) { readAgain() }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text(verbatim: "\(symbol) / \(quoteCode)"))
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { retry() }
+        .refreshable { readAgain() }
+        // At once, then every `StellarLaunchDetailView.refresh` while the app is active, and again on each `readsAgain`.
+        .task(id: "\(readsAgain)-\(scenePhase == .active)-\(session?.store.map { String(describing: ObjectIdentifier($0)) } ?? "")") {
+            guard scenePhase == .active, let store = session?.store else { return }
+            await StellarLaunchDetailView.follow(every: StellarLaunchDetailView.refresh) { await reads.read(store, token: token) }
+        }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 PrimaryButton(title: liteTr(LocalizedStringResource("Swap", table: "StellarLaunch", comment: "[tight] Button on a launch pool's page: opens Swap with the coin")), systemImage: "arrow.left.arrow.right") {
                     router.openStellarSwap(sell: quoteID, buy: token)
                 }
-                PrimaryButton(title: liteTr(LocalizedStringResource("Add Liquidity", table: "StellarLaunch", comment: "[tight] Confirm button of the add-liquidity review")), systemImage: "plus",
+                PrimaryButton(title: liteTr(LocalizedStringResource("Add liquidity", table: "StellarLaunch", comment: "[tight] Button on a graduated coin's pool page: add to its pool")), systemImage: "plus",
                               isDisabled: !canAct || reads.pool?.pool == nil || reads.reserves == nil) {
                     guard let pool = reads.pool?.pool, let reserves = reads.reserves else { return }
                     sheet = StellarLaunchLiquiditySection.opening(pool, reserves, held: reads.position.flatMap { Int64($0.lp) } ?? 0, address: session?.store?.address)
@@ -63,7 +73,10 @@ struct StellarLiquidityPoolView: View {
         }
         .sheet(item: $sheet) { sheet in
             StellarLiquiditySheetView(sheet: sheet, reads: reads, token: token, symbol: symbol, quoteID: quoteID, quoteCode: quoteCode,
-                                      present: { self.sheet = $0 }, onSettled: onSettled)
+                                      present: { self.sheet = $0 }) {
+                readAgain()
+                onSettled()
+            }
         }
     }
 
@@ -82,6 +95,8 @@ struct StellarLiquidityPoolView: View {
                     .minimumScaleFactor(0.6)
             }
             .padding(.vertical, 2)
+            // One element to VoiceOver: the pair, its venue, its fee and its price.
+            .accessibilityElement(children: .combine)
             HStack(spacing: 0) {
                 stat(Text("24h Volume", tableName: "StellarLaunch", comment: "[tight] A launch pool's page: what traded in the pool in the last 24 hours"),
                      Self.quoteAmount(reads.pool?.pool?.volume24hQuote, quoteCode: quoteCode))
@@ -106,6 +121,16 @@ struct StellarLiquidityPoolView: View {
             label.font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
+        // VoiceOver reads the name, then the figure.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(Text(verbatim: value))
+    }
+
+    /// Reads the pool again now, here and on the coin's page.
+    private func readAgain() {
+        readsAgain += 1
+        retry()
     }
 
     /// The pool's own price: what one coin is worth in the quote asset, from what the pool holds of each (both count in

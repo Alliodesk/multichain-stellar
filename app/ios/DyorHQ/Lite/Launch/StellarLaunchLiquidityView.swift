@@ -1,4 +1,4 @@
-// Launch liquidity on a graduated Stellar coin's page (docs/DESIGN-launch-liquidity.md §5): the pool's depth, locked
+// Launch liquidity on a graduated Stellar coin's pool page (StellarLiquidityPoolView; docs/DESIGN-launch-liquidity.md §5): the pool's depth, locked
 // forever and added by users, its fee and an estimate of its yearly rate; the viewer's own position; and the sheets that
 // add to the pool and take the viewer's liquidity back out, through Soroswap's router. Alliodesk takes no share of either.
 // Internal builds only (STELLAR_LITE).
@@ -50,7 +50,7 @@ enum StellarLiquiditySheet: Identifiable {
     }
 }
 
-/// The Liquidity section of a graduated coin's page, shown while launchpad v2's state says liquidity is open
+/// The Liquidity section of a graduated coin's pool page (the page's foot has the Add button), shown while launchpad v2's state says liquidity is open
 /// (`actions.addLiquidity`): the pool's depth, its fee and estimated yearly rate, the viewer's position, and the buttons
 /// that open the add and remove sheets (`sheet`, presented by the page).
 struct StellarLaunchLiquiditySection: View {
@@ -60,8 +60,6 @@ struct StellarLaunchLiquiditySection: View {
     /// Whether the viewer can act (a session that signs, the coin's ticker read): a watched account sees its position only.
     let canAct: Bool
     @Binding var sheet: StellarLiquiditySheet?
-    /// Whether the section has its own Add liquidity row: the pool's page has that button at its foot instead.
-    var offersAdd = true
     let retry: () -> Void
     @Environment(\.stellarSession) private var session
 
@@ -93,17 +91,7 @@ struct StellarLaunchLiquiditySection: View {
                 ProgressView()
             }
             if let position = reads.position { positionRows(position) }
-            if let p = reads.pool?.pool, let r = reads.reserves {
-                let held = reads.position.flatMap { Int64($0.lp) } ?? 0
-                if offersAdd {
-                    Button {
-                        Haptics.tap()
-                        sheet = Self.opening(p, r, held: held, address: store?.address)
-                    } label: {
-                        Label { Text("Add liquidity", tableName: "StellarLaunch", comment: "[tight] Button on a graduated coin's page: add to its pool") } icon: { Image(systemName: "plus.circle") }
-                    }
-                    .disabled(!canAct)
-                }
+            if reads.pool?.pool != nil, let r = reads.reserves {
                 if let position = reads.position {
                     Button {
                         Haptics.tap()
@@ -117,7 +105,7 @@ struct StellarLaunchLiquiditySection: View {
         } header: {
             Text("Liquidity", tableName: "StellarLaunch", comment: "[tight] Header of a graduated coin's pool section")
         } footer: {
-            Paragraph(LocalizedStringResource("Anyone can add liquidity to this pool and earn its fee. Alliodesk takes no share of what your liquidity earns.", table: "StellarLaunch", comment: "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the coin's page says). Alliodesk is never translated"))
+            Paragraph(LocalizedStringResource("Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of what your liquidity earns.", table: "StellarLaunch", comment: "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the coin's page says). Alliodesk is never translated"))
         }
     }
 
@@ -337,7 +325,7 @@ struct StellarAddLiquiditySheet: View {
                 } header: {
                     Text("Price range", tableName: "StellarLaunch", comment: "[tight] Add liquidity: header of the prices the position covers")
                 } footer: {
-                    Paragraph(LocalizedStringResource("Prices are in \(quoteCode) for 1 \(symbol). Your liquidity works at every price, so it earns the pool's fee on every trade. This pool has no custom ranges.", table: "StellarLaunch", comment: "Add liquidity: under the price range. Values: the quote asset's code (XLM), the coin's ticker, never translated"))
+                    Paragraph(LocalizedStringResource("Prices are in \(quoteCode) for 1 \(symbol). Your liquidity works at every price, so it earns its share of the pool's fee on every trade. This pool has no custom ranges.", table: "StellarLaunch", comment: "Add liquidity: under the price range. Values: the quote asset's code (XLM), the coin's ticker, never translated"))
                 }
                 Section {
                     StellarAmountField(title: symbol, text: $tokenText, code: symbol) { fillMax(.token) }

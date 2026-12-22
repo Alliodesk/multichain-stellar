@@ -60,12 +60,16 @@ final class StellarLiquidityPoolTests: XCTestCase {
         XCTAssertTrue(page[swap.upperBound..<provide.lowerBound].contains("if liquidityOpen {"))
         XCTAssertTrue(page.contains(".navigationDestination(isPresented: $showingPool)"))
         XCTAssertTrue(page.contains("StellarLiquidityPoolView(token: token, symbol: symbol"))
+        // The viewer's own liquidity shows on the coin's page, and the pool's page reads the pool itself.
+        XCTAssertTrue(page.contains("if let position = liquidity.position {"))
+        let pool = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Launch/StellarLiquidityPoolView.swift"), encoding: .utf8)
+        XCTAssertTrue(pool.contains("await StellarLaunchDetailView.follow(every: StellarLaunchDetailView.refresh) { await reads.read(store, token: token) }"))
         let data = try Data(contentsOf: folder.appendingPathComponent("Internal/Resources/StellarLaunch.xcstrings"))
         let strings = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
         for key in ["Provide Liquidity", "Price", "Swap", "24h Volume", "Total liquidity", "Full range", "Current price", "Min price", "Max price", "Price range",
-                    "Deposit tokens", "Add Liquidity", "Remove liquidity",
-                    "Prices are in %@ for 1 %@. Your liquidity works at every price, so it earns the pool's fee on every trade. This pool has no custom ranges.",
-                    "Anyone can add liquidity to this pool and earn its fee. Alliodesk takes no share of what your liquidity earns."] {
+                    "Deposit tokens", "Add liquidity", "Remove liquidity", "Your liquidity",
+                    "Prices are in %@ for 1 %@. Your liquidity works at every price, so it earns its share of the pool's fee on every trade. This pool has no custom ranges.",
+                    "Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of what your liquidity earns."] {
             let entry = try XCTUnwrap(strings[key] as? [String: Any], key)
             XCTAssertEqual(Set(((entry["localizations"] as? [String: Any]) ?? [:]).keys), ["es", "fr", "ko", "zh-Hans"], key)
         }

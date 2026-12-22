@@ -580,7 +580,7 @@ struct StellarHomeView: View {
                             if index < model.earn.count - 1 || !model.liquidity.isEmpty { Divider().padding(.leading, 44) }
                         }
                         // Launch liquidity, after the loans: each opens its coin's Launch page, whose Liquidity section
-                        // manages it.
+                        // shows it, with the way to the pool page that manages it.
                         ForEach(Array(model.liquidity.enumerated()), id: \.element.id) { index, position in
                             Button { router.openStellar(.launch(token: position.token)) } label: { StellarLiquidityPositionRow(position: position) }
                                 .buttonStyle(.plain)

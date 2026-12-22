@@ -521,7 +521,7 @@ struct StellarEarnPositionRow: View {
 
 /// A launch-liquidity row in My Holdings' Earn tab: the pool (the coin against its quote), the account's share of it,
 /// and what the position would withdraw now in dollars, the coin at the pool's price, as the server values it in Earn's
-/// total. It opens the coin's Launch page, whose Liquidity section manages it (docs/DESIGN-launch-liquidity.md §5.4).
+/// total. It opens the coin's Launch page, which shows it under Provide Liquidity, the way to the pool's page that manages it (docs/DESIGN-launch-liquidity.md §5.4).
 struct StellarLiquidityPositionRow: View {
     let position: StellarLiquidityPosition
 

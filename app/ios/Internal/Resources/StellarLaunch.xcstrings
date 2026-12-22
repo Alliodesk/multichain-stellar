@@ -188,7 +188,7 @@
       }
     },
     "Add liquidity" : {
-      "comment" : "[tight] Button on a graduated coin's page: add to its pool",
+      "comment" : "[tight] Button on a graduated coin's pool page: add to its pool",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -303,31 +303,31 @@
         }
       }
     },
-    "Anyone can add liquidity to this pool and earn its fee. Alliodesk takes no share of what your liquidity earns." : {
+    "Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of what your liquidity earns." : {
       "comment" : "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the coin's page says). Alliodesk is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cualquiera puede añadir liquidez a este pool y ganar su comisión. Alliodesk no se queda con nada de lo que gana tu liquidez."
+            "value" : "Cualquiera puede añadir liquidez a este pool y ganar una parte de su comisión. Alliodesk no se queda con nada de lo que gana tu liquidez."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout le monde peut ajouter de la liquidité à ce pool et gagner ses frais. Alliodesk ne prend rien sur ce que rapporte votre liquidité."
+            "value" : "Tout le monde peut ajouter de la liquidité à ce pool et gagner une part de ses frais. Alliodesk ne prend rien sur ce que rapporte votre liquidité."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "누구나 이 풀에 유동성을 추가하고 수수료를 받을 수 있어요. Alliodesk는 내 유동성이 버는 수익에서 아무것도 가져가지 않아요."
+            "value" : "누구나 이 풀에 유동성을 추가하고 수수료의 일부를 받을 수 있어요. Alliodesk는 내 유동성이 버는 수익에서 아무것도 가져가지 않아요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任何人都可以向此资金池添加流动性并赚取其手续费。Alliodesk 不从你的流动性所赚取的收益中收取任何份额。"
+            "value" : "任何人都可以向此资金池添加流动性并按份额赚取其手续费。Alliodesk 不从你的流动性所赚取的收益中收取任何份额。"
           }
         }
       }
@@ -1063,31 +1063,31 @@
         }
       }
     },
-    "Prices are in %@ for 1 %@. Your liquidity works at every price, so it earns the pool's fee on every trade. This pool has no custom ranges." : {
+    "Prices are in %@ for 1 %@. Your liquidity works at every price, so it earns its share of the pool's fee on every trade. This pool has no custom ranges." : {
       "comment" : "Add liquidity: under the price range. Values: the quote asset's code (XLM), the coin's ticker, never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los precios están en %1$@ por 1 %2$@. Tu liquidez funciona a cualquier precio, así que gana la comisión del pool en cada operación. Este pool no tiene rangos personalizados."
+            "value" : "Los precios están en %1$@ por 1 %2$@. Tu liquidez funciona a cualquier precio, así que gana su parte de la comisión del pool en cada operación. Este pool no tiene rangos personalizados."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les prix sont en %1$@ pour 1 %2$@. Votre liquidité fonctionne à tous les prix et gagne donc les frais du pool sur chaque échange. Ce pool n'a pas de plages personnalisées."
+            "value" : "Les prix sont en %1$@ pour 1 %2$@. Votre liquidité fonctionne à tous les prix et gagne donc sa part des frais du pool sur chaque échange. Ce pool n'a pas de plages personnalisées."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "가격은 1 %2$@당 %1$@ 기준입니다. 유동성은 모든 가격에서 작동하므로 모든 거래에서 풀 수수료를 받습니다. 이 풀에는 사용자 지정 범위가 없습니다."
+            "value" : "가격은 1 %2$@당 %1$@ 기준입니다. 유동성은 모든 가격에서 작동하므로 모든 거래에서 풀 수수료 중 내 몫을 받습니다. 이 풀에는 사용자 지정 범위가 없습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "价格以 %1$@ 计，对应 1 %2$@。你的流动性在任何价格都有效，因此每笔交易都能赚取资金池手续费。此资金池不支持自定义区间。"
+            "value" : "价格以 %1$@ 计，对应 1 %2$@。你的流动性在任何价格都有效，因此每笔交易都能按份额赚取资金池手续费。此资金池不支持自定义区间。"
           }
         }
       }

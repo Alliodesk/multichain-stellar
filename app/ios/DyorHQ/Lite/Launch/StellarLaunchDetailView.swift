@@ -693,6 +693,14 @@ struct StellarLaunchDetailView: View {
                     } label: {
                         Label { Text("Provide Liquidity", tableName: "StellarLaunch", comment: "[tight] Button under Swap on a graduated coin's page: opens its pool, where the user adds and removes liquidity") } icon: { Image(systemName: "drop") }
                     }
+                    // The viewer's own liquidity, which the pool's page manages (Home's liquidity rows open this page).
+                    if let position = liquidity.position {
+                        LabeledContent {
+                            Text(verbatim: "\(StellarFormat.units(position.tokenAmount, compact: true)) \(symbol) · \(StellarFormat.units(position.quoteAmount, compact: true)) \(quoteCode)")
+                        } label: {
+                            Text("Your liquidity", tableName: "StellarLaunch", comment: "[tight] What the user's liquidity in a launch pool would withdraw now, fees included")
+                        }
+                    }
                 }
                 LabeledContent("Pool fee", value: coin?.poolFeeBps.map { NumberStyle.basisPoints($0) } ?? "—")
             case .delayed:

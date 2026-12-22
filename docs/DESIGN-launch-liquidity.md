@@ -39,7 +39,7 @@ this repository:
 
 | | Monday Trade | DyorHQ (this design) |
 |---|---|---|
-| Where | A pool's Liquidity panel | The launch page's Liquidity section, and Home's Earn holdings |
+| Where | A pool's Liquidity panel | The pool's page, opened by Provide Liquidity on the launch page, and Home's Earn holdings |
 | Price range | Min and max | Full range: nothing to set |
 | In or out of range | Shown; out of range earns nothing | Always earning while the pool trades |
 | Deposit | Both tokens in range, one token out of range | Both tokens, at the pool's ratio; enter one, the other follows |
@@ -268,23 +268,35 @@ and are tested without UI.
 
 ### 5.1 The launch page
 
-`Lite/Launch/StellarLaunchDetailView.swift`, `graduationSection`, case `.graduated` (today: "Swap SYM on Soroswap"
-and the pool fee). A **Liquidity** block joins it, shown when the launch state's `actions.addLiquidity` is true
-(§4.2), which the server sets only for a launch graduated to Soroswap:
+`Lite/Launch/StellarLaunchDetailView.swift`, `graduationSection`, case `.graduated`: under "Swap SYM on Soroswap" sits
+**Provide Liquidity**, shown when the launch state's `actions.addLiquidity` is true (§4.2), which the server sets only
+for a launch graduated to Soroswap. With it, when the account holds LP, a **Your liquidity** row (what it would withdraw
+now, in both tokens). The button opens the pool's page (`Lite/Launch/StellarLiquidityPoolView.swift`):
+
+- **Header:** the pair, its venue and fee, the pool's own price ("1 SYM = 0.0125 XLM", the quote reserve over the
+  coin's), the day's volume and the pool's total liquidity (twice its quote side), both in the quote asset.
+- **Price:** the coin page's chart.
+- **Foot:** **Swap** and **Add liquidity**.
+- Every position covers the whole price range: the pool is Soroswap's, which has no ranges. The add sheet says so
+  (Full range, Current price, Min price 0, Max price ∞) above its two amounts.
+
+The page's **Liquidity** section:
 
 - **Pool:** fee 0.3%; est. fee APR (last 24 h); depth as **Locked forever** (the locker's share) and **Added by
   users** (the rest), each in both tokens.
 - **Your liquidity**, when the account holds LP: your share ("<0.01%" for a sliver), what it would withdraw now in
   both tokens, and fees earned ("Updating…" while the indexer hasn't read the latest add or removal, "Not known" for LP
-  that came from another account, "—" for a watched account, whose public view has no cost basis). Buttons **Add
-  liquidity** and **Remove liquidity**, for an account that can sign.
-- The section's footer: "Anyone can add liquidity to this pool and earn its fee. DyorHQ takes no share of what your
-  liquidity earns." (The graduated footer above it keeps the locked liquidity's fee split, DyorHQ's share included.)
+  that came from another account, "—" for a watched account, whose public view has no cost basis). **Remove
+  liquidity**, for an account that can sign.
+- The section's footer: "Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of
+  what your liquidity earns." (The coin page's graduated footer keeps the locked liquidity's fee split, Alliodesk's
+  share included.)
 - On the curve, the ticket's footer gets one line: "Liquidity opens when SYM graduates."
-- **Reads:** the page reads the pool and the viewer's position (`StellarLiquidityReads`) with its own parts: at once,
-  then every 20 s while the app is active, and on Retry, a pull to refresh or a settled action. The viewer is any
+- **Reads:** the coin page reads the pool and the viewer's position (`StellarLiquidityReads`) with its own parts, and
+  the pool's page reads them itself while it is open (a page under another stops its reads): at once, then every 20 s
+  while the app is active, and on Retry, a pull to refresh or a settled action. The viewer is any
   account in view: the owner's position live, a watched account's indexed one.
-- **Sheets:** the page's List presents the explainer, the add and the removal (`StellarLiquiditySheet`); a Section's
+- **Sheets:** the pool page's List presents the explainer, the add and the removal (`StellarLiquiditySheet`); a Section's
   rows come and go as it scrolls, so none of them hosts one. Each review is the existing `StellarConfirmationSheet`.
   `StellarReviewConfirmTests` lists the new file with 2 sheets; the launch page's count stays 11.
 
@@ -314,7 +326,7 @@ and the pool fee). A **Liquidity** block joins it, shown when the launch state's
 
 ### 5.3 The position and removing
 
-- **The position** is the launch page's Liquidity section (§5.1), opened from there or from Home's Earn holdings.
+- **The position** is the pool page's Liquidity section (§5.1); the launch page shows it under Provide Liquidity, and Home's Earn holdings open that page.
 - **Remove:** a segmented 25 / 50 / 75 / 100%; you receive (estimated, fees included) both tokens; the slippage, which
   is the swap's saved per-account setting, range and `SlippageSheet` (`StellarSwapModel`, default 1%). The review
   prices it again from the position and pool read then (§4.4) and shows Pool, then the shared rows: what you pay (the
@@ -327,7 +339,7 @@ and the pool fee). A **Liquidity** block joins it, shown when the launch state's
 
 - **Home:** a Liquidity row per position (holdings' `liquidity`, §4.2) in My Holdings' Earn tab, after the Blend
   loans: the pool, the account's share and its value, counted in Earn's total by the server; it opens the coin's Launch
-  page, whose Liquidity section is the position view. Portfolio's My Holdings lists tokens only (Blend positions aren't
+  page, which shows the position under Provide Liquidity, the way to the pool's page. Portfolio's My Holdings lists tokens only (Blend positions aren't
   in it either), so it gains no row. Adds and removals are in section `earn`: they show in Activity under Earn, and
   Portfolio's Earn network fees include theirs, while its Earn trades, volume and P&L stay Blend's (`portfolio.ts`
   counts `earn_deposit` and `earn_withdraw` only; counting liquidity there is §9's).
