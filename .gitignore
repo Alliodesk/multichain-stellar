@@ -5,6 +5,15 @@
 !.env.example
 node_modules/
 .DS_Store
+# Supabase CLI working state (the linked project, the CLI's version check) and signing-key material, wherever the CLI
+# was run from: never committed. app/supabase/.gitignore says the same for the older tree.
+**/supabase/.temp/
+**/supabase/.branches/
+*.jwk
+signing_keys.json
+# Python's bytecode cache: a build product of running the scripts.
+__pycache__/
+*.pyc
 # backend/scripts/local-stack.sh: local Postgres data, logs and PID files
 /.local-stack/
 # iOS
