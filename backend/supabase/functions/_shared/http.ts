@@ -121,11 +121,45 @@ export function redactDeep(value: unknown): unknown {
  *  the field that is missing. */
 const SIGN_IN = /\/v1\/auth\//;
 
+/** The most a request's JSON may hold, counted as readJson always has: the UTF-16 units of its text. */
+const MAX_JSON_CHARS = 64 * 1024;
+
+/** The request's body as text (UTF-8), or null when it is longer than `maxBytes`. The body is read piece by piece and
+ *  given up at the first piece that takes it over, and a declared length over the most is refused unread, so a body of
+ *  any size is never held whole before it is refused. Giving it up is not waited for: of a copy of a request
+ *  (Request.clone) it ends only when the other copy's body ends too, which may be never. */
+export async function readText(req: Request, maxBytes: number): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? "0") > maxBytes) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    pieces.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    all.set(piece, at);
+    at += piece.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 /** The JSON object a request carries; an empty body reads as {}. Other JSON (null, an array, a string, a number) is
  *  400 bad_arg, so no handler reads a field of something that has none; on sign-in's routes it reads as {}. */
 export async function readJson<T = Record<string, unknown>>(req: Request): Promise<T> {
-  const text = await req.text();
-  if (text.length > 64 * 1024) throw bad("too_large", "Request body is too large.");
+  // A text of MAX_JSON_CHARS UTF-16 units is at most 3 bytes a unit in UTF-8, after a byte-order mark of 3: nothing
+  // longer is read, and every body that was accepted before still is.
+  const text = await readText(req, 3 * MAX_JSON_CHARS + 3);
+  if (text === null || text.length > MAX_JSON_CHARS) throw bad("too_large", "Request body is too large.");
   if (!text) return {} as T;
   let body: unknown;
   try {
