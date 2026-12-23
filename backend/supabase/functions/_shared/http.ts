@@ -124,13 +124,17 @@ const SIGN_IN = /\/v1\/auth\//;
 /** The most a request's JSON may hold, counted as readJson always has: the UTF-16 units of its text. */
 const MAX_JSON_CHARS = 64 * 1024;
 
-/** The request's body as text (UTF-8), or null when it is longer than `maxBytes`. The body is read piece by piece and
- *  given up at the first piece that takes it over, and a declared length over the most is refused unread, so a body of
- *  any size is never held whole before it is refused. Giving it up is not waited for: of a copy of a request
- *  (Request.clone) it ends only when the other copy's body ends too, which may be never. */
+/** How much of a body past the most readText reads and drops before it gives the body up. */
+const DROPPED_MAX_BYTES = 16 * 1024 * 1024;
+
+/** The request's body as text (UTF-8), or null when it is longer than `maxBytes`. The body is read piece by piece, and
+ *  nothing of a longer one is kept here, whatever its size. A longer one is still read to its end:
+ *  hosted, Supabase's runtime may never deliver an answer to a request whose body was left unread. Past
+ *  DROPPED_MAX_BYTES more it is given up, which is not waited for: of a copy of a request (Request.clone) that ends
+ *  only when the other copy's body ends too, which may be never. */
 export async function readText(req: Request, maxBytes: number): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? "0") > maxBytes) return null;
-  if (!req.body) return "";
+  let over = Number(req.headers.get("content-length") ?? "0") > maxBytes;
+  if (!req.body) return over ? null : "";
   const reader = req.body.getReader();
   const pieces: Uint8Array[] = [];
   let size = 0;
@@ -138,12 +142,18 @@ export async function readText(req: Request, maxBytes: number): Promise<string |
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > maxBytes) {
-      reader.cancel().catch(() => {});
-      return null;
+    if (size > maxBytes) over = true;
+    if (!over) {
+      pieces.push(value);
+      continue;
     }
-    pieces.push(value);
+    pieces.length = 0;
+    if (size > maxBytes + DROPPED_MAX_BYTES) {
+      reader.cancel().catch(() => {});
+      break;
+    }
   }
+  if (over) return null;
   const all = new Uint8Array(size);
   let at = 0;
   for (const piece of pieces) {
@@ -157,7 +167,7 @@ export async function readText(req: Request, maxBytes: number): Promise<string |
  *  400 bad_arg, so no handler reads a field of something that has none; on sign-in's routes it reads as {}. */
 export async function readJson<T = Record<string, unknown>>(req: Request): Promise<T> {
   // A text of MAX_JSON_CHARS UTF-16 units is at most 3 bytes a unit in UTF-8, after a byte-order mark of 3: nothing
-  // longer is read, and every body that was accepted before still is.
+  // longer is kept, and every body that was accepted before still is.
   const text = await readText(req, 3 * MAX_JSON_CHARS + 3);
   if (text === null || text.length > MAX_JSON_CHARS) throw bad("too_large", "Request body is too large.");
   if (!text) return {} as T;

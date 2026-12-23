@@ -161,25 +161,28 @@ function streamed(pieces: Uint8Array[]): { req: Request; pulled: () => number } 
   return { req: new Request("http://x/v1/thing", { method: "POST", body }), pulled: () => pulled };
 }
 
-Deno.test("readText: a body within the most is its text; a longer one is refused without being read whole", async () => {
+Deno.test("readText: a body within the most is its text; a longer one is read to its end, dropped, and refused", async () => {
   const post = (body: BodyInit, headers: Record<string, string> = {}) => new Request("http://x/v1/thing", { method: "POST", body, headers });
   assertEquals(await readText(post("héllo"), 6), "héllo", "6 bytes of UTF-8");
   assertEquals(await readText(post("héllo"), 5), null);
   assertEquals(await readText(new Request("http://x/v1/thing"), 10), "", "no body");
   // A byte-order mark is no part of the text, as with Request.text().
   assertEquals(await readText(post(new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d])), 10), "{}");
-  // A declared length over the most: refused before a byte is read.
-  const declared = streamed([new Uint8Array(4)]);
-  const req = new Request(declared.req, { headers: { "content-length": "11" } });
-  assertEquals([await readText(req, 10), declared.pulled()], [null, 0]);
-  // No declared length (or one that is no number): given up at the first piece over the most, the rest never read.
-  const endless = streamed(Array.from({ length: 50 }, () => new Uint8Array(8)));
-  assertEquals([await readText(endless.req, 20), endless.pulled()], [null, 3]);
+  // A longer one is read to its end before it is refused, whether or not it declares its length: hosted, the answer to
+  // a request whose body was left unread may never arrive.
+  const long = () => streamed(Array.from({ length: 50 }, () => new Uint8Array(8)));
+  const declared = long();
+  assertEquals([await readText(new Request(declared.req, { headers: { "content-length": "400" } }), 20), declared.pulled()], [null, 50]);
+  const undeclared = long();
+  assertEquals([await readText(undeclared.req, 20), undeclared.pulled()], [null, 50]);
+  // A declared length over the most is refused though what came is shorter.
+  const short = streamed([new Uint8Array(4)]);
+  assertEquals([await readText(new Request(short.req, { headers: { "content-length": "21" } }), 20), short.pulled()], [null, 1]);
   const within = streamed([new TextEncoder().encode('{"a":'), new TextEncoder().encode("1}")]);
   assertEquals(await readText(within.req, 20), '{"a":1}');
 });
 
-Deno.test("readJson: the same bodies as before are accepted and refused, and an oversized one is not read to its end", async () => {
+Deno.test("readJson: the same bodies as before are accepted and refused, and one far over the most is given up", async () => {
   const post = (body: BodyInit) => new Request("http://x/v1/thing", { method: "POST", body });
   assertEquals(await readJson(post('{"a":1}')), { a: 1 });
   assertEquals(await readJson(new Request("http://x/v1/thing", { method: "POST" })), {});
@@ -198,7 +201,8 @@ Deno.test("readJson: the same bodies as before are accepted and refused, and an 
   assertEquals(await refusal(() => readJson(post("[1]"))), [400, "bad_arg"]);
   const endless = streamed(Array.from({ length: 1_000 }, () => new Uint8Array(64 * 1024)));
   assertEquals(await refusal(() => readJson(endless.req)), [400, "too_large"]);
-  assert(endless.pulled() <= 5, `read ${endless.pulled()} pieces of an oversized body`);
+  // 16 MiB past the most is where a body is given up: 256 pieces, and those up to the most.
+  assert(endless.pulled() <= 262, `read ${endless.pulled()} pieces of an oversized body`);
   // A copy of the request (the routes that read a body twice read one) is refused the same way while the request's
   // own body is left unread: the refusal doesn't wait for a body nobody reads.
   const copied = streamed(Array.from({ length: 1_000 }, () => new Uint8Array(64 * 1024)));
@@ -208,7 +212,7 @@ Deno.test("readJson: the same bodies as before are accepted and refused, and an 
     new Promise<string>((resolve) => { timer = setTimeout(() => resolve("no answer"), 2_000); }),
   ]).finally(() => clearTimeout(timer));
   assertEquals(answered, [400, "too_large"]);
-  assert(copied.pulled() <= 8, `read ${copied.pulled()} pieces of an oversized body`);
+  assert(copied.pulled() <= 262, `read ${copied.pulled()} pieces of an oversized body`);
   await copied.req.body!.cancel();
 });
 

@@ -28,9 +28,10 @@ export interface ServiceDeps {
 const answer = (status: number, body: unknown) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
 /** The request's body as text, or null when it is longer than `maxBytes`: a declared length over the most is refused
- *  unread, and the body is read piece by piece and given up at the first piece that takes it over (not waited for, as
- *  in the API's readText). The service's own copy of that function (_shared/http.ts): its image holds
- *  sponsor_protocol.ts and node_globals.ts of _shared, not http.ts (Dockerfile). */
+ *  unread, and the body is read piece by piece and given up at the first piece that takes it over. Giving it up is not
+ *  waited for. The service's own reader: its image holds sponsor_protocol.ts and node_globals.ts of _shared, not
+ *  http.ts (Dockerfile), and Deno's own server answers a request whose body was left unread, so this one doesn't read
+ *  it to its end as http.ts's readText has to. */
 async function bodyWithin(req: Request, maxBytes: number): Promise<string | null> {
   if (Number(req.headers.get("content-length") ?? "0") > maxBytes) return null;
   if (!req.body) return "";
