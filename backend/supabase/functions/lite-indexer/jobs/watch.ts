@@ -32,7 +32,7 @@ import { mediaBase } from "../../_shared/media.ts";
 import { NetworkConfig } from "../../_shared/networks.ts";
 import { native, rpcServer } from "../../_shared/stellar.ts";
 import { launchFacts, launchTerms, pairSide, watchContract } from "../handlers/launchpad.ts";
-import { cursorLedger } from "./main_events.ts";
+import { contractIdOf, cursorLedger } from "./main_events.ts";
 
 /** Contract ids per getEvents filter, and filters per request. */
 const PER_FILTER = 5;
@@ -316,12 +316,6 @@ export async function recordPoolEvent(member: Member, ev: PoolEvent, e: Event): 
                                  ${ev.tokenAmount.toString()}, ${txHash}, ${e.ledger}, ${ts}) as recorded`;
 }
 
-function contractIdOf(e: Event): string {
-  const c = e.contractId as unknown;
-  if (!c) return "";
-  return typeof c === "string" ? c : typeof (c as { contractId?: unknown }).contractId === "function" ? (c as { contractId(): string }).contractId() : String(c);
-}
-
 /** Records one watched contract's event; answers whether it was one of the kinds watched. */
 async function handleWatched(e: Event, members: Map<string, Member>): Promise<boolean> {
   const member = members.get(contractIdOf(e));
@@ -588,5 +582,3 @@ export async function watchContracts(): Promise<WatchReport | { skipped: string 
   const merged = await merge(all, health.latestLedger);
   return { groups: all.length - merged, events, gaps, failed, merged, takenUp, latest: health.latestLedger };
 }
-
-export const watch: (() => Promise<unknown>) | null = watchContracts;

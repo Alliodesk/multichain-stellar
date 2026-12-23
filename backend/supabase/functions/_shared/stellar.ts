@@ -144,7 +144,20 @@ export const sv = {
   vec: (items: xdr.ScVal[]) => xdr.ScVal.scvVec(items),
 };
 
-export const native = scValToNative;
+/** `v` with U+0000 taken out of every string it holds, map keys included. A contract's String is any bytes, and
+ *  Postgres keeps no text or jsonb value with that character: a statement given one fails, whatever else it carries.
+ *  Byte strings and the SDK's own objects are returned as they are. */
+export function withoutNul<T>(v: T): T {
+  if (typeof v === "string") return (v.includes("\u0000") ? v.replaceAll("\u0000", "") : v) as T;
+  if (Array.isArray(v)) return v.map((x) => withoutNul(x)) as T;
+  if (v !== null && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [withoutNul(k), withoutNul(x)])) as T;
+  }
+  return v;
+}
+
+/** A contract value as a native one (scValToNative), its strings without U+0000 (withoutNul). */
+export const native = (v: xdr.ScVal): any => withoutNul(scValToNative(v));
 
 export function classicAsset(spec: string): Asset {
   if (spec === "native") return Asset.native();
@@ -454,7 +467,7 @@ export async function viewAt(contract: string, fn: string, args: xdr.ScVal[] = [
   const tx = newTx(source, 30).addOperation(new Contract(contract).call(fn, ...args)).build();
   const r = await simulate(tx);
   if (rpc.Api.isSimulationError(r)) throw new ApiError(422, "simulation_failed", simulationMessage(r.error), { raw: r.error.slice(0, 600) });
-  return { value: r.result ? scValToNative(r.result.retval) : undefined, ledger: r.latestLedger };
+  return { value: r.result ? native(r.result.retval) : undefined, ledger: r.latestLedger };
 }
 
 export async function invoke(source: Account, contract: string, fn: string, args: xdr.ScVal[], timeoutSec = USER_TX_TIMEOUT_S): Promise<Transaction> {
@@ -715,7 +728,7 @@ export function settledEvents(r: Pick<rpc.Api.GetSuccessfulTransactionResponse, 
       const id = e.contractId();
       if (!id) continue;
       const body = e.body().v0();
-      out.push({ contract: StrKey.encodeContract(id as any), topics: body.topics().map((t) => scValToNative(t)), data: scValToNative(body.data()) });
+      out.push({ contract: StrKey.encodeContract(id as any), topics: body.topics().map((t) => native(t)), data: native(body.data()) });
     } catch { /* not an event we can read */ }
   }
   return out;
@@ -729,7 +742,7 @@ export async function txStatus(hash: string): Promise<Settled> {
   if (r.status === rpc.Api.GetTransactionStatus.SUCCESS) {
     let rv: unknown;
     try {
-      rv = r.returnValue ? scValToNative(r.returnValue) : undefined;
+      rv = r.returnValue ? native(r.returnValue) : undefined;
     } catch {
       rv = undefined;
     }

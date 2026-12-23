@@ -38,10 +38,11 @@ export function sameDeployment(stored: string, key: string): boolean {
   return true;
 }
 
-function contractIdOf(e: any): string {
+/** The id (C…) of the contract an event is from, as text whichever way the SDK gives it; "" when it names none. */
+export function contractIdOf(e: { contractId?: unknown }): string {
   const c = e.contractId;
   if (!c) return "";
-  return typeof c === "string" ? c : typeof c.contractId === "function" ? c.contractId() : String(c);
+  return typeof c === "string" ? c : typeof (c as { contractId?: unknown }).contractId === "function" ? (c as { contractId(): string }).contractId() : String(c);
 }
 
 export async function indexEvents(): Promise<{ events: number; latest: number; reset: boolean }> {
@@ -131,6 +132,20 @@ export async function streamStart(fromLedger: number, latest: number): Promise<n
     oldest = 0;
   }
   return oldest > 0 ? Math.max(wanted, oldest + START_MARGIN) : wanted;
+}
+
+/** Whether RPC no longer keeps the ledger an event cursor stands at: only such a cursor is given up for the start of
+ *  what RPC keeps. One it still keeps stays where it is whatever failed (the network, an RPC node behind the cursor),
+ *  and the next run reads on from it; so does one whose RPC doesn't answer getHealth right now. An RPC that answers
+ *  without an oldest ledger can't say, and getEvents has the last word, as in streamStart. */
+export async function cursorOutOfReach(cursor: string): Promise<boolean> {
+  let oldest: number;
+  try {
+    oldest = Number((await rpcServer().getHealth()).oldestLedger) || 0;
+  } catch {
+    return false;
+  }
+  return oldest === 0 || cursorLedger(cursor) < oldest;
 }
 
 /** Event cursors are "<TOID>-<index>"; a TOID's high 32 bits are the ledger sequence. */
