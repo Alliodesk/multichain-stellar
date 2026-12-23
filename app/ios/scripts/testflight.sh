@@ -92,7 +92,10 @@ if grep -rqE 'S[A-Z2-7]{55}' "$APP" --include='*.plist' --include='*.json' --inc
 # The scanner prints file:line and variable names only. The source overrides it honours for its own tests are unset
 # so a stray variable in this shell cannot narrow the gate, and so are BASH_ENV / SHELLOPTS, which could trace the
 # values it holds; a missing scanner or any scan error also refuses.
-SCANNER=../scripts/dev/secret-scan.sh
+# The scanner is this repository's own, at its root: app/scripts/dev holds the iOS app repository's older copy, which
+# knows neither the Stellar secret seeds nor the backend's keys (.secrets/). Without git, the copy beside app/ios.
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || REPO_ROOT=..
+SCANNER=$REPO_ROOT/scripts/dev/secret-scan.sh
 if [[ ! -f "$SCANNER" ]]; then LEAKS+=("(secret-scan.sh missing — cannot check the .env values)")
 elif ! env -u SECRET_SCAN_ENV -u SECRET_SCAN_XCCONFIG -u BASH_ENV -u SHELLOPTS /bin/bash "$SCANNER" --path "$ARCHIVE" >&2; then
   LEAKS+=(".env / Secrets.xcconfig values or key patterns listed above by secret-scan")
