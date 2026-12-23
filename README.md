@@ -129,8 +129,7 @@ Disperse) and [docs/DESIGN-stellar-contracts-v2.md](docs/DESIGN-stellar-contract
 Each launched coin is its own token contract, deployed by the Launchpad. The full deployment record, with WASM hashes,
 roles and timelocks, is in
 [`backend/supabase/functions/_shared/deployments/testnet-v2.json`](backend/supabase/functions/_shared/deployments/testnet-v2.json).
-Stellar resets its testnet from time to time (next on 2026-12-16); the contracts are redeployed afterwards and this
-table is updated.
+Stellar resets its testnet from time to time; after a reset the contracts are redeployed and this table is updated.
 
 ### Launchpad at a glance
 

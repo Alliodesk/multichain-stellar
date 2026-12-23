@@ -2,6 +2,7 @@
 resolver = "2"
 # v1 (deployed, frozen as the record of what is live): launch-token, launchpad, moments.
 # v2 (DESIGN-stellar-contracts-v2 §3.1): the shared crate, the ten v2 contracts and the test-only integration suite.
+# disperse (DESIGN-stellar-native §3): on its own, with no dependency on dyor-common; build.sh builds it with v2's flags.
 # No contract crate depends on another contract crate; v2 crates share code only through dyor-common.
 members = [
     "launch-token",

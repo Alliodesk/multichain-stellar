@@ -42,23 +42,24 @@ optional in Swift.
     (`handle/:handle/available`, §18). They read only the database, the in-isolate caches and cached contract views,
     and answer with `Cache-Control: public, max-age=30` (a handle's availability, `no-store`). They ignore an
     `Authorization` header, never refuse it (a handle's availability reads one that verifies, §18). The phone sends them no token, except `prices`, `economics`,
-    `earn/markets` and `earn/history` while it holds one: until WP-13, WP-14 and WP-15 serve those without a session,
-    today's server still asks for it there.
+    `earn/markets` and `earn/history` while it holds one: the server serves those without a session; servers from
+    before WP-13, WP-14 and WP-15 asked for one.
   - **viewer**: a session is optional: `GET /v1/account`, `/v1/holdings`, `/v1/earn/positions`,
-    `/v1/launches`, `/v1/launches/:token`, `/v1/assets` and public profiles, `/v1/profiles` (§18: with a token, the
+    `/v1/launches`, `/v1/launches/:token`, `/v1/launches/:token/state`, `/v1/launches/:token/liquidity`,
+    `/v1/liquidity/positions`, `/v1/assets` and public profiles, `/v1/profiles` (§18: with a token, the
     accounts the caller blocked are left out). With a valid
     `authorization: Bearer <token>` (§2): the **owner view** of the token's account, `"view": "owner"`. With no
     `Authorization` header: the **public view** for `?address=G…`, `"view": "public"`: on-chain facts only, every
     field from Alliodesk's own history `null` (§2, "Public views"), `Cache-Control: public, max-age=15`. A route about an
-    account (`account`, `holdings`, `earn/positions`) answers 400 `address_required` with neither
+    account (`account`, `holdings`, `earn/positions`, `liquidity/positions`) answers 400 `address_required` with neither
     (the phone doesn't ask it then: `LiteAPIError.notSignedIn`); the board and a launch answer without
-    `?address=`, with no `you`. A token that is present but invalid, expired or from a session that ended (§2) gets
+    `?address=`, with no `you`. A launch's `state` and the two liquidity reads carry no `view`. A token that is present but invalid, expired or from a session that ended (§2) gets
     401, never the public view, so the phone renews instead of silently getting less. The public view never checks the tester list and answers every
     valid G… alike.
   - **session**: the token is required: Alliodesk's history (`portfolio`, `activity`, `launchpad/me`,
     `tx/:hash`) and every write, quote or plan (`account/activate|trust|faucet`, `recipient`, `send`, `disperse/*`, `plans/*`,
-    `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, `media/*`,
-    `bridge/*`, the own `profile`, `reports` and `blocks`, §18). Without it: 401 `unauthorized`.
+    `tx/submit`, `swap/*`, `earn/build`, the `launches/*` writes and quotes, `orders/*`, `liquidity/quote|add|remove`,
+    `media/*`, the own `profile`, `reports` and `blocks`, §18). Without it: 401 `unauthorized`.
 
   Answers other than the public ones and the public views are `no-store`. The local media stand-in (§12, local stack
   only) takes no session token either: its upload carries a signed token of its own, and its reads are the Debug
@@ -298,6 +299,8 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `POST /v1/launches/:token/quote` | session | `{side, amount}` | `TradeQuote` | `launch-quote`, `launch-quote.legacy`, `launch-quote-sell.legacy` | WP-14 |
 | `POST /v1/launches/metadata` *added* | session | `LaunchMetadataRequest` | `{uri}` | `launch-metadata` | WP-14 |
 | `POST /v1/launches/build` | session | `LaunchBuildRequest` | `PlanView` | `plan` | WP-14 |
+| `POST /v1/launches/preview` *added* | session | `Partial<LaunchV2BuildInput>` | `LaunchPreviewV2` | — | contracts v2 |
+| `GET /v1/launches/:token/state[?address=]` *added* | viewer | | `LaunchStateV2` | — | contracts v2 |
 | `GET /v1/economics` *added* | public | | `Economics` | `economics` | WP-14 |
 | `GET /v1/launchpad/me` *added* | session | | `MyLaunchpad` | `launchpad-me` | WP-14 |
 | `GET /v1/launches/:token/liquidity[?address=]` *added* | viewer | | `LaunchLiquidity` | — | launch liquidity |
@@ -312,11 +315,6 @@ one, **session** routes need one. *Owner* is the package that serves the parity 
 | `GET /v1/earn/positions[?address=]` | viewer | | `EarnPositions` | `earn-positions`, `earn-positions.legacy`, `earn-positions.public` | WP-15 |
 | `GET /v1/earn/history?pool=&asset=&range=` *added* | public | | `EarnHistory` | `earn-history` | WP-15 |
 | `POST /v1/earn/build` | session | `{action, pool, asset, amount}` | `PlanView` | `plan` | WP-15 |
-| `POST /v1/bridge/quote` | session | `{direction, amount}` | `BridgeQuote` | `bridge-quote`, `bridge-quote.legacy` | WP-17 |
-| `POST /v1/bridge/start` | session | `{direction, amount, monadAddress}` | `BridgeStart` | `bridge-start-in`, `bridge-start-out` | WP-17 |
-| `POST /v1/bridge/:id/source` | session | `{txHash}` | `{id, status}` | `bridge-source` | WP-17 |
-| `POST /v1/bridge/:id/claimed` | session | `{txHash}` | `{id, status}` | `bridge-claimed` | WP-17 |
-| `GET /v1/bridge/:id` | session | | `BridgeStatus` | `bridge-status` | WP-17 |
 | `GET /v1/profile` *added* | session | | `OwnProfile` | — | — |
 | `POST /v1/profile` *added* | session | `{handle?, avatarUrl?}` | `OwnProfile` | — | — |
 | `DELETE /v1/profile` *added* | session | | 204, no body | — | — |
@@ -443,9 +441,9 @@ media base, the RPC and explorer links).
 | `activation` | `friendbot \| sponsored` | `sponsored` on every network: Alliodesk sets an account up with 0 XLM, once. A testnet stack may still ask for `friendbot` (`LITE_ACTIVATION`). |
 | `sponsor` | G… | Checked against the pinned sponsor. |
 | `assets[]` | `AssetInfo` | `{id, code, name, decimals, contract, classic, note?}`, plus *added* `priceRef` (`XLM`/`USDC`; BUSDC is valued as USDC), `logo` (a bundled logo key or null) and `listed` (false for BUSDC). |
-| `contracts` | object | `launchpad` (null when not deployed), `soroswapRouter`, `soroswapFactory`, `aquariusRouter`, `blendPools[] {id, name}`, `cctp {tokenMessengerMinter, messageTransmitter, forwarder, domain}` or null. |
+| `contracts` | object | `launchpad` (v1, retired), `launchpadV2`, `lpLocker`, `execSoroswap`, `execAquarius` (v2), `disperse` (each null where the deployment has none), `soroswapRouter`, `soroswapFactory`, `aquariusRouter`, `blendPools[] {id, name}`. |
 | `allowlist` | `{role: [C…]}` | The roles the phone pins. |
-| `bridge` | `{routes, monad: {chainId, usdc} \| null}` | |
+| `bridge` | `{routes, monad: {chainId, usdc} \| null}` | Kept, always `{routes: [], monad: null}`, for builds from before the bridge was removed. |
 | `flags` | `{enabled, maintenance?}` | From `lite.app_config`. |
 | `minBuild` | number | Older builds are asked to update. |
 | `deployment` *added* | `{id, launchpad}` | `id` is the deployment's name (`testnet`, `testnet-qa`). |
@@ -480,7 +478,11 @@ media base, the RPC and explorer links).
   so a rise between the phone's read and the plan never refuses it.
 - **Step kinds:** `payment`, `payment_token`, `trust`, `activate`, `restore`, `swap_sdex`, `swap_soroswap`,
   `swap_aquarius`, `blend_submit_deposit`, `blend_submit_withdraw`, `launch_create`, `launch_buy`, `launch_sell`,
-  `launch_graduate`, `launch_claim`, `token_approve`, `cctp_burn`, `disperse` (one
+  `launch_graduate`, `launch_claim`; contracts v2's launches, each step by its own kind: `launch_v2_create`,
+  `launch_v2_buy`, `launch_v2_sell`, `launch_v2_refund`, `launch_v2_graduate`, `launch_v2_graduate_fallback`,
+  `launch_v2_mark_stuck`, `launch_v2_rescue`, `launch_v2_claim`, `launch_v2_claim_owed`, `launch_v2_claim_rewards`,
+  `launch_v2_harvest`, `launch_v2_recipient_transfer`, `launch_v2_recipient_cancel`, `launch_v2_recipient_execute`;
+  `lp_add`, `lp_remove` (a launch's pool liquidity), `disperse` (one
   batch of a dispersal), `limit_order` (*added*: a native Stellar DEX offer placed, changed or cancelled; class `classic`).
 
 ---
@@ -589,14 +591,14 @@ display before a step is built.
 
 | Field | Notes |
 |---|---|
-| `kind` | `payment`, `trust`, `activate`, `swap`, `earn_deposit`, `earn_withdraw`, `launch_create`, `launch_buy`, `launch_sell`, `launch_graduate`, `launch_claim`, `approve`, `bridge_out`, `restore`, `disperse`. |
+| `kind` | `payment`, `trust`, `activate`, `swap`, `earn_deposit`, `earn_withdraw`, `launch_create`, `launch_buy`, `launch_sell`, `launch_graduate`, `launch_claim`, `launch_refund`, `launch_graduate_fallback`, `launch_mark_stuck`, `launch_rescue`, `launch_claim_owed`, `launch_claim_rewards`, `launch_harvest`, `launch_recipient_transfer`, `launch_recipient_cancel`, `launch_recipient_execute`, `lp_add`, `lp_remove`, `limit_order`, `restore`, `disperse`; `approve` and `bridge_out` only on rows from before the bridge was removed. |
 | `summary` | A plain-language hint; never shown alone. |
 | `spend` | The most the user's account may send, per asset contract, base units. |
 | `receive` | The least the user receives, per asset contract. |
 | `calls[]` | `{contract, fn}` the transaction may call. |
 | `ops[]`, `trust[]` | Classic operation types and the `CODE:ISSUER` trustlines it may contain. |
 | `display` | Facts the phone words the review from (amounts, tickers, venue, policy). Scalars only. |
-| `to` *added* | The destination the user confirmed: G… or C…, or for `bridge_out` the Monad address as 0x-hex. |
+| `to` *added* | The destination the user confirmed: G… or C…, or, on an old `bridge_out` row, the Monad address as 0x-hex. |
 | `memo` *added* | `{type: "text" \| "id" \| "hash", value}`, when the transaction carries one. |
 
 **`POST /v1/plans/:plan/steps/:step/build`** `{}` → `PlanView`. 409 `not_ready` before the previous step is done,
@@ -1120,7 +1122,6 @@ The codes the phone words, and the HTTP status each comes with. Copy is in the S
 | 400 `too_many_payouts` | more than `limits.disperseMax` payouts (`detail.max`) | At most %@ recipients at a time. |
 | 422 `simulation_failed` + `detail.contractCode` | a contract refused: `launch.slippage`, `launch.closed`, `launch.disabled`, `launch.nothing_to_claim`, `trust.missing` | The price moved past your 1% limit. Nothing was sent. Review again for a new price. / This curve isn't taking trades now. / New launches are paused. / Nothing to claim yet. / Enable %@ first. |
 | 429 `upload_budget` | the user's open uploads, their daily upload budget, or the one over every user (`detail.reason`: `open`, `address` or `bucket`; §12) | You've uploaded a lot today. Try again tomorrow. |
-| 429 `bridge_relay_limit` | the daily relayed-bridge cap | You've bridged in many times today. Try again tomorrow. |
 | 422 `tx_rejected` | any other send error (`detail.code` is Stellar's result code) | the server's message, verbatim |
 | 401 `unauthorized` | a Bearer token that is invalid or expired, or whose session was signed out or ended (§2) | none: the phone renews and retries once (§2) |
 | 401 `refresh_invalid` / `refresh_reused` | a refresh token that is unknown, expired or revoked, or whose session was ended / already used (its family is revoked) | none: a silent sign-in (seed accounts) or the public view (passkey accounts) |
@@ -1150,12 +1151,11 @@ a copy's %@ from the error alone.
 Other codes, shown as the server's message: 400 `bad_json`, `too_large`, `bad_arg`, `bad_amount`, `bad_address`,
 `bad_asset`, `bad_memo`, `too_small`, `bad_xdr`, `unsigned`, `empty_plan`, `same_asset`, `bad_slippage`, `bad_pool`,
 `bad_action`, `bad_request_type`, `bad_side`, `bad_quote`, `bad_name`, `bad_symbol`, `bad_fee`, `bad_uri`,
-`bad_media`, `bad_type`, `bad_direction`, `bad_hash`,
-`bad_spender`, `testnet_only`, `no_friendbot`; 403 `not_invited`, `bad_invite`,
-`access_revoked`; 404 `not_found`, `no_route`; 409 `account_inactive`, `needs_usdc`, `needs_restore`, `not_ready`,
+`bad_media`, `bad_type`, `testnet_only`, `no_friendbot`; 403 `not_invited`, `bad_invite`,
+`access_revoked`; 404 `not_found`, `no_route`; 409 `account_inactive`, `needs_restore`, `not_ready`,
 `not_built`, `already_sent`, `stale_step`, `recipient_inactive`, `recipient_cannot_receive`, `already_uploaded`; 410
 `plan_expired`, `quote_expired`; 429 `rate_limited`; 500 `self_check_failed`,
-`internal`; 501 `mainnet_route`; 502 `friendbot_failed`, `rpc_unavailable` (also: no fee bid ever read), `storage_error`, `bridge_quote_failed`;
+`internal`; 502 `friendbot_failed`, `rpc_unavailable` (also: no fee bid ever read), `storage_error`;
 503 `not_deployed`, `network_busy`, `storage_unavailable`; 504 `friendbot_slow`. There is no daily fee budget: users
 pay their own network fees (docs/DESIGN-stellar-native.md §2.4).
 
