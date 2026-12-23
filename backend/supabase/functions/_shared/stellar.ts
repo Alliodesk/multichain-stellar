@@ -273,6 +273,113 @@ export function withResourceMargin(minResourceFee: bigint): bigint {
   return (minResourceFee * 115n + 99n) / 100n + 50_000n;
 }
 
+// Rent headroom. A Soroban transaction's rent is priced from the network's live state size, averaged over a window of
+// samples taken every `period` ledgers. Under the network's target size the price barely moves; over it, it climbs
+// steeply (the growth factor), so one new sample can raise it by half or more, and a transaction simulated before a
+// sample and applied after it fails with insufficient_refundable_fee: its fee was right for the old price. A user's
+// transaction is valid for USER_TX_TIMEOUT_S, so the fee it declares must cover the samples that can land in that
+// time. What is declared and not charged comes back to its payer (the refundable fee), so the headroom costs nothing
+// when the price holds.
+
+/** The network's rent pricing: the target live state size (bytes), the price per KB at an empty state and at the
+ *  target, and how much faster it climbs past the target. */
+export interface RentPricing {
+  target: bigint;
+  low: bigint;
+  high: bigint;
+  growth: bigint;
+}
+
+/** The rent price per KB at an average live state size of `size` bytes, as the network computes it. */
+export function rentPricePerKb(size: bigint, p: RentPricing): bigint {
+  const span = p.high - p.low;
+  const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
+  if (p.target <= 0n) return p.high > 1_000n ? p.high : 1_000n;
+  const price = size < p.target ? p.low + ceilDiv(span * size, p.target) : p.high + ceilDiv(span * (size - p.target) * p.growth, p.target);
+  return price > 1_000n ? price : 1_000n;
+}
+
+/** The most a fee is ever raised for rent: 20 times. */
+export const RENT_HEADROOM_MAX_PPM = 20_000_000n;
+
+/** How much higher the rent price may be `steps` samples from now than it is, in parts per million (1,000,000: no
+ *  higher): each coming sample taken as the newest plus the window's largest rise between two samples, and replacing
+ *  the oldest. 1,000,000 while the average stays under the target, where the price barely moves, and never more than
+ *  RENT_HEADROOM_MAX_PPM. */
+export function rentHeadroomPpm(window: bigint[], p: RentPricing, steps: number): bigint {
+  const n = BigInt(window.length);
+  if (n < 2n || steps < 1) return 1_000_000n;
+  let rise = 0n;
+  for (let i = 1; i < window.length; i++) if (window[i] - window[i - 1] > rise) rise = window[i] - window[i - 1];
+  let sum = window.reduce((a, b) => a + b, 0n);
+  const now = sum / n;
+  const newest = window[window.length - 1];
+  for (let k = 1; k <= steps; k++) sum += newest + BigInt(k) * rise - window[Math.min(k - 1, window.length - 1)];
+  const then = sum / n;
+  if (then <= p.target || then <= now) return 1_000_000n;
+  const ppm = (rentPricePerKb(then, p) * 1_000_000n + rentPricePerKb(now, p) - 1n) / rentPricePerKb(now, p);
+  return ppm < 1_000_000n ? 1_000_000n : ppm > RENT_HEADROOM_MAX_PPM ? RENT_HEADROOM_MAX_PPM : ppm;
+}
+
+/** `resourceFee` with the rent headroom `ppm`, rounded up. */
+export function withRentHeadroom(resourceFee: bigint, ppm: bigint): bigint {
+  return ppm <= 1_000_000n ? resourceFee : (resourceFee * ppm + 999_999n) / 1_000_000n;
+}
+
+/** How long a read of the network's rent pricing is kept: about two ledgers. */
+const RENT_HEADROOM_TTL_MS = 10_000;
+let rentHeadroomKept: { at: number; ppm: bigint } | null = null;
+
+/** For tests: forgets the kept rent headroom. */
+export function forgetRentHeadroom() {
+  rentHeadroomKept = null;
+}
+
+/** The rent headroom a transaction built now needs (rentHeadroomPpm), from the network's settings and its window of
+ *  state-size samples, for the samples that can land while a user's transaction is valid (5 s a ledger). Kept for
+ *  RENT_HEADROOM_TTL_MS. When the settings can't be read it is 1,000,000: the transaction is built as before, with
+ *  withResourceMargin() alone. */
+export async function rentHeadroom(): Promise<bigint> {
+  if (rentHeadroomKept && Date.now() - rentHeadroomKept.at < RENT_HEADROOM_TTL_MS) return rentHeadroomKept.ppm;
+  let ppm = 1_000_000n;
+  try {
+    const key = (id: xdr.ConfigSettingId) => xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: id }));
+    const big = (v: unknown) => BigInt(String(v));
+    const got = await hedged(() =>
+      rpcServer().getLedgerEntries(
+        key(xdr.ConfigSettingId.configSettingContractLedgerCostV0()),
+        key(xdr.ConfigSettingId.configSettingStateArchival()),
+        key(xdr.ConfigSettingId.configSettingLiveSorobanStateSizeWindow()),
+      )
+    );
+    let pricing: RentPricing | null = null;
+    let period = 0;
+    let window: bigint[] = [];
+    for (const entry of got.entries) {
+      const setting = entry.val.configSetting();
+      const id = setting.switch();
+      const value = setting.value() as any;
+      if (id === xdr.ConfigSettingId.configSettingContractLedgerCostV0()) {
+        pricing = {
+          target: big(value.sorobanStateTargetSizeBytes()),
+          low: big(value.rentFee1KbSorobanStateSizeLow()),
+          high: big(value.rentFee1KbSorobanStateSizeHigh()),
+          growth: big(value.sorobanStateRentFeeGrowthFactor()),
+        };
+      } else if (id === xdr.ConfigSettingId.configSettingStateArchival()) {
+        period = Number(value.liveSorobanStateSizeWindowSamplePeriod());
+      } else if (id === xdr.ConfigSettingId.configSettingLiveSorobanStateSizeWindow()) {
+        window = (value as unknown[]).map(big);
+      }
+    }
+    if (pricing && period > 0) ppm = rentHeadroomPpm(window, pricing, Math.max(1, Math.ceil(USER_TX_TIMEOUT_S / 5 / period)));
+  } catch (err) {
+    console.warn("rent headroom unread", errorText(err, 200));
+  }
+  rentHeadroomKept = { at: Date.now(), ppm };
+  return ppm;
+}
+
 /** What a simulation found archived: the restore it needs first (§4.9). */
 export interface RestorePreamble {
   minResourceFee: string;
@@ -291,7 +398,7 @@ export class NeedsRestore extends ApiError {
 /** Simulates a Soroban transaction and assembles footprint, resources and auth, with headroom: state can move
  *  between simulation and execution (Blend accrues interest every ledger), and a transaction that runs out of
  *  budget fails on-chain (invokeHostFunctionResourceLimitExceeded). Instructions get +25% (+100k), bytes +20% (+1k)
- *  and the resource fee withResourceMargin(), all in the transaction assembled (rpc.assembleTransaction takes the
+ *  and the resource fee withResourceMargin(), then the rent headroom (rentHeadroom()), all in the transaction assembled (rpc.assembleTransaction takes the
  *  resources and the fee from the simulation it is given). The margin is part of the fee its payer signs for: the
  *  user's own fee, or the sponsor's fee-bump for a setup or starter step; the keeper's, for upkeep. */
 export async function prepare(tx: Transaction): Promise<Transaction> {
@@ -320,7 +427,7 @@ export async function prepare(tx: Transaction): Promise<Transaction> {
     Math.ceil(r.diskReadBytes() * 1.2) + 1_000,
     Math.ceil(r.writeBytes() * 1.2) + 1_000,
   );
-  const resourceFee = withResourceMargin(BigInt(ok.minResourceFee));
+  const resourceFee = withRentHeadroom(withResourceMargin(BigInt(ok.minResourceFee)), await rentHeadroom());
   data.setResourceFee(resourceFee);
   ok.minResourceFee = resourceFee.toString();
   ok.transactionData = data;
@@ -328,10 +435,11 @@ export async function prepare(tx: Transaction): Promise<Transaction> {
 }
 
 /** A RestoreFootprint transaction from `source` bringing back what a simulation found archived, with prepare()'s
- *  resource-fee margin. It needs no simulation of its own. */
-export function restoreTx(source: Account, preamble: RestorePreamble, timeoutSec = USER_TX_TIMEOUT_S): Transaction {
+ *  resource-fee margin and, a restore being all rent, the rent headroom `rentPpm` (rentHeadroom()). It needs no
+ *  simulation of its own. */
+export function restoreTx(source: Account, preamble: RestorePreamble, timeoutSec = USER_TX_TIMEOUT_S, rentPpm = 1_000_000n): Transaction {
   const data = new SorobanDataBuilder(preamble.transactionData);
-  data.setResourceFee(withResourceMargin(BigInt(preamble.minResourceFee)));
+  data.setResourceFee(withRentHeadroom(withResourceMargin(BigInt(preamble.minResourceFee)), rentPpm));
   return newTx(source, timeoutSec).setSorobanData(data.build()).addOperation(Operation.restoreFootprint({})).build();
 }
 

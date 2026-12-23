@@ -23,6 +23,7 @@ import {
   NeedsRestore,
   parseSigned,
   requireAccount,
+  rentHeadroom,
   RestorePreamble,
   restoreTx,
   sendSigned,
@@ -400,7 +401,7 @@ async function build(user: string, step: PlanStep, ip: string | null = null): Pr
 /** A restore step brings back what a simulation found archived, before the step that needs it. */
 registerBuilder("restore", async (user, spec) => {
   const acct = await requireAccount(user);
-  const tx = restoreTx(acct, spec.preamble as RestorePreamble);
+  const tx = restoreTx(acct, spec.preamble as RestorePreamble, undefined, await rentHeadroom());
   const intent: Intent = {
     kind: "restore",
     summary: `Restore archived data for ${String(spec.for)}`,

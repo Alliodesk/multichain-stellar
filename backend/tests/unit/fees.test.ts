@@ -13,7 +13,7 @@ import { fakeSql, OTHER, setTestEnv, SPONSOR, USER, XLM_SAC } from "../fixtures/
 setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const fees = await import("../../supabase/functions/_shared/fees.ts");
-const { classicBalances, invoke, sorobanDataOf, sv, withInclusionBid, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
+const { classicBalances, forgetRentHeadroom, invoke, rentHeadroom, rentHeadroomPpm, rentPricePerKb, restoreTx, sorobanDataOf, sv, withInclusionBid, withRentHeadroom, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
 const { ApiError, clientIp } = await import("../../supabase/functions/_shared/http.ts");
 const { buildStep, createPlan, registerBuilder, submitStep, uniqueStepIds } = await import("../../supabase/functions/_shared/plans.ts");
 const { refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
@@ -239,6 +239,150 @@ Deno.test("prepare(): the recorded simulation's resources and resource fee reach
   const bid = withInclusionBid(tx, 250n);
   assertEquals([resourcesOf(bid), bid.fee], [HEADROOM, (HEADROOM.resourceFee + 250n).toString()]);
   assertEquals(sorobanDataOf(bid)!.toXDR("base64"), data.toXDR("base64"));
+});
+
+// ------------------------------------------------------------------------------------------------ rent headroom
+
+/** Testnet's rent pricing, read on 2026-12-22. */
+const RENT = { target: 7_000_000_000n, low: -17_000n, high: 10_000n, growth: 5_000n };
+/** A window of `n` state-size samples from `first`, each `step` bytes above the one before. */
+const samples = (first: bigint, step: bigint, n = 30) => Array.from({ length: n }, (_, i) => first + BigInt(i) * step);
+
+/** RPC's getLedgerEntries answer for the three settings rentHeadroom() reads. */
+function rentSettings(window: bigint[], period = 64) {
+  const u64 = (v: bigint) => xdr.Uint64.fromString(v.toString());
+  const i64 = (v: bigint) => xdr.Int64.fromString(v.toString());
+  const entry = (id: xdr.ConfigSettingId, val: xdr.ConfigSettingEntry) => ({
+    key: xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId: id })).toXDR("base64"),
+    xdr: xdr.LedgerEntryData.configSetting(val).toXDR("base64"),
+    lastModifiedLedgerSeq: 1,
+  });
+  return {
+    latestLedger: 6_381_887,
+    entries: [
+      entry(
+        xdr.ConfigSettingId.configSettingContractLedgerCostV0(),
+        xdr.ConfigSettingEntry.configSettingContractLedgerCostV0(
+          new xdr.ConfigSettingContractLedgerCostV0({
+            ledgerMaxDiskReadEntries: 2000,
+            ledgerMaxDiskReadBytes: 400000,
+            ledgerMaxWriteLedgerEntries: 2000,
+            ledgerMaxWriteBytes: 297000,
+            txMaxDiskReadEntries: 200,
+            txMaxDiskReadBytes: 200000,
+            txMaxWriteLedgerEntries: 200,
+            txMaxWriteBytes: 132096,
+            feeDiskReadLedgerEntry: i64(781n),
+            feeWriteLedgerEntry: i64(1250n),
+            feeDiskRead1Kb: i64(223n),
+            sorobanStateTargetSizeBytes: i64(RENT.target),
+            rentFee1KbSorobanStateSizeLow: i64(RENT.low),
+            rentFee1KbSorobanStateSizeHigh: i64(RENT.high),
+            sorobanStateRentFeeGrowthFactor: RENT.growth === 5_000n ? 5000 : Number(RENT.growth),
+          }),
+        ),
+      ),
+      entry(
+        xdr.ConfigSettingId.configSettingStateArchival(),
+        xdr.ConfigSettingEntry.configSettingStateArchival(
+          new xdr.StateArchivalSettings({
+            maxEntryTtl: 3110400,
+            minTemporaryTtl: 720,
+            minPersistentTtl: 120960,
+            persistentRentRateDenominator: i64(1215n),
+            tempRentRateDenominator: i64(2430n),
+            maxEntriesToArchive: 1000,
+            liveSorobanStateSizeWindowSampleSize: 30,
+            liveSorobanStateSizeWindowSamplePeriod: period,
+            evictionScanSize: 500000,
+            startingEvictionScanLevel: 7,
+          }),
+        ),
+      ),
+      entry(xdr.ConfigSettingId.configSettingLiveSorobanStateSizeWindow(), xdr.ConfigSettingEntry.configSettingLiveSorobanStateSizeWindow(window.map(u64))),
+    ],
+  };
+}
+
+Deno.test("rentPricePerKb: flat under the target, steep over it, never under 1,000", () => {
+  assertEquals(rentPricePerKb(0n, RENT), 1_000n);
+  assertEquals(rentPricePerKb(6_999_999_999n, RENT), 10_000n);
+  assertEquals(rentPricePerKb(7_000_000_000n, RENT), 10_000n);
+  // 0.1% over the target: 10,000 + 27,000 × 5,000 × 0.001.
+  assertEquals(rentPricePerKb(7_007_000_000n, RENT), 145_000n);
+  assertEquals(rentPricePerKb(7_070_000_000n, RENT), 1_360_000n);
+  // Mainnet's shape: at a little over half its target, a sample moves the price by almost nothing.
+  const main = { target: 3_000_000_000n, low: -17_000n, high: 10_000n, growth: 5_000n };
+  assertEquals([rentPricePerKb(1_639_000_000n, main), rentPricePerKb(1_640_000_000n, main)], [1_000n, 1_000n]);
+});
+
+Deno.test("rentHeadroomPpm: nothing under the target, the coming samples' price over it, capped", () => {
+  // Under the target and staying there: no headroom, whatever the growth.
+  assertEquals(rentHeadroomPpm(samples(1_600_000_000n, 300_000n), { ...RENT, target: 3_000_000_000n }, 2), 1_000_000n);
+  // A window that doesn't grow, or one too short to tell: none.
+  assertEquals(rentHeadroomPpm(samples(7_050_000_000n, 0n), RENT, 2), 1_000_000n);
+  assertEquals(rentHeadroomPpm([7_050_000_000n], RENT, 2), 1_000_000n);
+  assertEquals(rentHeadroomPpm(samples(7_050_000_000n, 2_400_000n), RENT, 0), 1_000_000n);
+  // Just over the target, where 2026-12-22's failed swap was: the average, 7,002.8 MB, is 2 samples from 7,007.6 MB
+  // (each new sample 2.4 MB above the last, the two oldest dropped), and the price from 64,000 to 156,572 a KB.
+  const crossing = samples(6_968_000_000n, 2_400_000n);
+  assertEquals(rentHeadroomPpm(crossing, RENT, 2), 2_446_438n);
+  // Well over it the same growth is a small share of the price.
+  const over = samples(7_020_000_000n, 2_400_000n);
+  const far = rentHeadroomPpm(over, RENT, 2);
+  assert(far > 1_050_000n && far < 1_150_000n, String(far));
+  // More samples to cover, more headroom; about to cross from under the target, capped at 20 times.
+  assert(rentHeadroomPpm(over, RENT, 3) > far);
+  assertEquals(rentHeadroomPpm(samples(6_965_150_000n, 2_400_000n), RENT, 2) > 5_000_000n, true);
+  assertEquals(rentHeadroomPpm(samples(6_920_000_000n, 5_500_000n), RENT, 2), 20_000_000n);
+});
+
+Deno.test("withRentHeadroom rounds up and leaves a fee alone at 1,000,000", () => {
+  assertEquals([withRentHeadroom(904_620n, 1_000_000n), withRentHeadroom(904_620n, 999_999n), withRentHeadroom(3n, 1_500_000n), withRentHeadroom(14_297_883n, 2_446_438n)], [904_620n, 904_620n, 5n, 34_978_885n]);
+});
+
+Deno.test("prepare() and a restore declare the rent headroom the network's settings ask for, and the margin alone when they can't be read", async () => {
+  const crossing = samples(6_968_000_000n, 2_400_000n);
+  let reads = 0;
+  rpc = (method) => {
+    if (method === "simulateTransaction") return RECORDED_TRANSFER;
+    if (method === "getLedgerEntries") {
+      reads++;
+      return rentSettings(crossing);
+    }
+    throw new Error(`unexpected RPC ${method}`);
+  };
+  forgetRentHeadroom();
+  try {
+    // 600 s at 5 s a ledger is 120 ledgers: 2 samples at one every 64.
+    assertEquals(await rentHeadroom(), 2_446_438n);
+    const account = () => new Account(FRIENDBOT, "22096910953218048");
+    const tx = await invoke(account(), XLM_SAC, "transfer", [sv.addr(FRIENDBOT), sv.addr(ROUTER), sv.i128(ONE)]);
+    const raised = withRentHeadroom(HEADROOM.resourceFee, 2_446_438n);
+    assertEquals(resourcesOf(tx), { ...HEADROOM, resourceFee: raised });
+    assertEquals(tx.fee, (raised + 100n).toString());
+    // Read once, kept for the next build.
+    assertEquals(reads, 1);
+    const preamble = { minResourceFee: "5000", transactionData: RECORDED_TRANSFER.transactionData };
+    assertEquals(restoreTx(account(), preamble, 600, await rentHeadroom()).fee, (100n + withRentHeadroom(withResourceMargin(5_000n), 2_446_438n)).toString());
+    assertEquals(restoreTx(account(), preamble).fee, (100n + withResourceMargin(5_000n)).toString());
+
+    // One sample every 16 ledgers: 8 land while the transaction is valid.
+    forgetRentHeadroom();
+    rpc = (method) => (method === "getLedgerEntries" ? rentSettings(crossing, 16) : RECORDED_TRANSFER);
+    assert((await rentHeadroom()) > 2_446_438n);
+
+    // Settings that can't be read: the transaction is built as before.
+    forgetRentHeadroom();
+    rpc = (method) => {
+      if (method === "simulateTransaction") return RECORDED_TRANSFER;
+      throw new Error("offline");
+    };
+    assertEquals(await rentHeadroom(), 1_000_000n);
+    assertEquals(resourcesOf(await invoke(account(), XLM_SAC, "transfer", [sv.addr(FRIENDBOT), sv.addr(ROUTER), sv.i128(ONE)])), HEADROOM);
+  } finally {
+    forgetRentHeadroom();
+  }
 });
 
 Deno.test("a send built on the recorded simulation declares that headroom, and its maxFee is the fee it declares", async () => {

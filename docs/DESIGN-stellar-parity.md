@@ -609,7 +609,7 @@ graduate, Moment publish and collect, bridge approve and burn, and restore.
 | `starterMinXlmOut` | n/a | 10,000,000 (1 XLM) | networks.ts |
 | `fundingFloor` (the add-funds card shows below it) | 1,000,000 (0.1 XLM) | 1,000,000 | networks.ts |
 | inclusion bid | getFeeStats p90 of `inclusionFee` (classic) or `sorobanInclusionFee`, clamped to [100, maxInclusionPerOp ÷ 2], cached 30 s, fallback 100 | same | `_shared/fees.ts` |
-| Soroban headroom | +25% instructions (+100k), +20% bytes (+1k), resource fee ×1.15 + 50,000 | same | `_shared/stellar.ts` |
+| Soroban headroom | +25% instructions (+100k), +20% bytes (+1k), resource fee ×1.15 + 50,000, then the rent headroom: while the network's live state is over its target size, the fee is raised by as much as the rent price can climb in the state-size samples that land while the transaction is valid (`rentHeadroom()`, at most 20 times; unused fee is refunded) | same | `_shared/stellar.ts` |
 
 **Why 3 XLM fits testnet.** The largest measured testnet fees are a launch (0.42 XLM), a keeper graduation (0.80 XLM),
 a first Blend deposit (0.30 XLM) and a 2-edition collect (0.20 XLM) (research, fees §4). The e2e adds a 20-edition
