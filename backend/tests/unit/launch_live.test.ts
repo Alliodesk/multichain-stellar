@@ -453,3 +453,17 @@ Deno.test("no read of a launch's page runs beside a query without parameters, wh
     }
   }
 });
+
+Deno.test("?candles= names an interval of its own only: a key of Object.prototype asks for no candles and never reaches the query", async () => {
+  const candleReads = async (candles: string) => {
+    fresh();
+    const { sql, traced } = tracingSql(answer);
+    replaceSql(sql);
+    const detail = await lp.launchDetail(COIN, anyone, candles, NOW);
+    return { reads: traced.filter((t) => t.text.includes("lite.token_candles")).length, candles: detail.candles };
+  };
+  for (const candles of ["constructor", "toString", "__proto__", "hasOwnProperty", "2m"]) {
+    assertEquals(await candleReads(candles), { reads: 0, candles: [] }, candles);
+  }
+  assertEquals((await candleReads("5m")).reads, 1);
+});
