@@ -27,6 +27,35 @@ export interface ServiceDeps {
 
 const answer = (status: number, body: unknown) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
+/** The request's body as text, or null when it is longer than `maxBytes`: a declared length over the most is refused
+ *  unread, and the body is read piece by piece and given up at the first piece that takes it over (not waited for, as
+ *  in the API's readText). The service's own copy of that function (_shared/http.ts): its image holds
+ *  sponsor_protocol.ts and node_globals.ts of _shared, not http.ts (Dockerfile). */
+async function bodyWithin(req: Request, maxBytes: number): Promise<string | null> {
+  if (Number(req.headers.get("content-length") ?? "0") > maxBytes) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      reader.cancel().catch(() => {});
+      return null;
+    }
+    pieces.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    all.set(piece, at);
+    at += piece.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 export function createHandler(deps: ServiceDeps): (req: Request) => Promise<Response> {
   const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.log(line));
@@ -37,10 +66,9 @@ export function createHandler(deps: ServiceDeps): (req: Request) => Promise<Resp
     }
     if (url.pathname !== SIGN_PATH) return answer(404, { error: "not_found", message: "Not found." });
     if (req.method !== "POST") return answer(405, { error: "method_not_allowed", message: "POST only." });
-    const length = Number(req.headers.get("content-length") ?? "0");
-    if (length > MAX_BODY_BYTES) return answer(413, { error: "too_large", message: "The request is too large." });
-    const body = await req.text();
-    if (body.length > MAX_BODY_BYTES) return answer(413, { error: "too_large", message: "The request is too large." });
+    // Nothing over MAX_BODY_BYTES is held: the caller is not known yet.
+    const body = await bodyWithin(req, MAX_BODY_BYTES);
+    if (body === null) return answer(413, { error: "too_large", message: "The request is too large." });
     const nowMs = now();
     if (!(await requestIsSigned(deps.cfg.token, req.headers.get(TIMESTAMP_HEADER), req.headers.get(SIGNATURE_HEADER), body, Math.floor(nowMs / 1000)))) {
       log("sign: refused unauthenticated");

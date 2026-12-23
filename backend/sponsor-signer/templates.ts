@@ -156,6 +156,14 @@ export function checkRequest(req: SignRequest, cfg: SignerConfig, nowS: number):
   const maxTime = bounds ? Number(bounds.maxTime) : 0;
   if (!bounds || maxTime === 0 || maxTime > nowS + cfg.maxValiditySec) refuse("bad_request", "the transaction stays valid too long");
   if (maxTime <= nowS) refuse("expired", "the transaction has expired");
+  // A condition on the source's sequence number (a floor, an age, a ledger gap) or an extra signer is nothing the API
+  // builds (verify.ts refuses the same): never signed. Ledger bounds only narrow when it is valid.
+  if (
+    tx.minAccountSequence !== undefined || String(tx.minAccountSequenceAge ?? "0") !== "0" ||
+    Number(tx.minAccountSequenceLedgerGap ?? 0) !== 0 || (tx.extraSigners?.length ?? 0) > 0
+  ) {
+    refuse("bad_request", "the transaction has conditions the API never sets");
+  }
   if (!signedBy(tx, req.user)) refuse("unsigned", "the user's signature is missing");
   // The sponsor's own operations are those its shapes allow, nowhere else.
   const ops = tx.operations;

@@ -434,6 +434,32 @@ final class VerifierVectorTests: XCTestCase {
         XCTAssertFalse(Asset.isCode("") || Asset.isCode("ABCDEFGHIJ123") || Asset.isCode("ÉÉÉÉÉÉÉ") || Asset.isCode("US DC"))
     }
 
+    /// Conditions beyond the expiry: ledger bounds decode and pass; one on the account's sequence number, or an extra
+    /// signer, never decodes, so it is never signed (verify.ts refuses the same transactions).
+    func testRefusesConditionsTheAppNeverSets() throws {
+        let vectors: [VerifierVector] = try loadVectors("verifier")
+        let byName = Dictionary(vectors.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        for name in ["sequence floor", "sequence age", "sequence ledger gap"] {
+            let v = try XCTUnwrap(byName[name], name)
+            XCTAssertEqual(v.expect.ok, false, name)
+            XCTAssertEqual(v.expect.reason, "the transaction has conditions the app never sets", name)
+            XCTAssertThrowsError(try TransactionEnvelope(base64: v.envelope), name) {
+                XCTAssertEqual($0 as? XDRError, .unsupported("sequence conditions"), name)
+            }
+        }
+        let signer = try XCTUnwrap(byName["extra signer"])
+        XCTAssertEqual(signer.expect.ok, false)
+        XCTAssertThrowsError(try TransactionEnvelope(base64: signer.envelope)) {
+            XCTAssertEqual($0 as? XDRError, .unsupported("extra signers"))
+        }
+        // Ledger bounds only narrow when a transaction is valid: decoded, and judged as the same swap without them.
+        let bounded = try XCTUnwrap(byName["ledger bounds"])
+        XCTAssertEqual(bounded.expect.ok, true)
+        let envelope = try TransactionEnvelope(base64: bounded.envelope)
+        XCTAssertEqual(String(envelope.transaction.sequence), bounded.decoded.seq)
+        XCTAssertNoThrow(try bounded.verifier().verify(envelope, intent: bounded.intent))
+    }
+
     /// So are v2's bindings (DESIGN-stellar-contracts-v2 §20.4; verify.test.ts keeps the same list, with their verdicts).
     func testCoversTheV2Cases() throws {
         let vectors: [VerifierVector] = try loadVectors("verifier")

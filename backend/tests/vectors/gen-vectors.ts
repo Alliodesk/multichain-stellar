@@ -324,13 +324,18 @@ const TOKEN = StrKey.encodeContract(Buffer.alloc(32, 0x22));
 const PAIR = StrKey.encodeContract(Buffer.alloc(32, 0x33));
 const NOW = 1_800_000_000;
 
-function tx(ops: xdr.Operation[], o: { source?: string | MuxedAccount; maxTime?: number; fee?: string; memo?: Memo; soroban?: xdr.SorobanTransactionData } = {}) {
-  const source = o.source instanceof MuxedAccount ? o.source : new Account(o.source ?? user, "41");
+/** Conditions beyond an expiry (PRECOND_V2), as TransactionBuilder takes them, and the sequence number the account is at. */
+type BuilderOptions = NonNullable<ConstructorParameters<typeof TransactionBuilder>[1]>;
+type Conditions = Partial<Pick<BuilderOptions, "ledgerbounds" | "minAccountSequence" | "minAccountSequenceAge" | "minAccountSequenceLedgerGap" | "extraSigners">> & { sequence?: string };
+function tx(ops: xdr.Operation[], o: { source?: string | MuxedAccount; maxTime?: number; fee?: string; memo?: Memo; soroban?: xdr.SorobanTransactionData; cond?: Conditions } = {}) {
+  const { sequence, ...cond } = o.cond ?? {};
+  const source = o.source instanceof MuxedAccount ? o.source : new Account(o.source ?? user, sequence ?? "41");
   const b = new TransactionBuilder(source, {
     fee: o.fee ?? "100",
     networkPassphrase: PASS,
     timebounds: { minTime: 0, maxTime: o.maxTime ?? NOW + 300 },
     memo: o.memo,
+    ...cond,
   });
   if (o.soroban) b.setSorobanData(o.soroban);
   ops.forEach((op) => b.addOperation(op));
@@ -503,6 +508,14 @@ const syn: Synthetic[] = [
   ["other source", tx([swapOp(1n, 1n)], { source: sponsor }), swapIntent(1n)],
   ["muxed source", tx([swapOp(1n, 1n)], { source: new MuxedAccount(new Account(user, "41"), "5") }), swapIntent(1n)],
   ["long expiry", tx([swapOp(1n, 1n)], { maxTime: NOW + 7_200 }), swapIntent(1n)],
+  // Conditions beyond the expiry: ledger bounds pass (they only narrow when it is valid); one on the account's sequence
+  // number, or an extra signer, is nothing the app builds. The floor's transaction is at a sequence number far from the
+  // account's own, as only a floor allows.
+  ["ledger bounds", tx([swapOp(1n, 1n)], { cond: { ledgerbounds: { minLedger: 0, maxLedger: 60_000_000 } } }), swapIntent(1n)],
+  ["sequence floor", tx([swapOp(1n, 1n)], { cond: { minAccountSequence: "0", sequence: "9223372036854775806" } }), swapIntent(1n)],
+  ["sequence age", tx([swapOp(1n, 1n)], { cond: { minAccountSequenceAge: 1n } }), swapIntent(1n)],
+  ["sequence ledger gap", tx([swapOp(1n, 1n)], { cond: { minAccountSequenceLedgerGap: 1 } }), swapIntent(1n)],
+  ["extra signer", tx([swapOp(1n, 1n)], { cond: { extraSigners: [sponsor] } }), swapIntent(1n)],
   ["set options", tx([Operation.setOptions({ masterWeight: 0 })]), { kind: "x", summary: "", spend: {}, ops: ["payment"] }],
   ["payment ok", tx([pay("5")]), payIntent("50000000")],
   ["payment over", tx([pay("5.0000001")]), payIntent("50000000")],
