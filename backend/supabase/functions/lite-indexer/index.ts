@@ -15,7 +15,7 @@ import "../_shared/node_globals.ts";
 import { verifyCronCall } from "../_shared/cron.ts";
 import { sql, tableExists } from "../_shared/db.ts";
 import { checkEnv, env } from "../_shared/env.ts";
-import { errorText, json, redactDeep, redactUrls } from "../_shared/http.ts";
+import { dropBody, errorText, json, redactDeep, redactUrls } from "../_shared/http.ts";
 import { earn } from "./jobs/earn.ts";
 import { graduate } from "./jobs/graduate.ts";
 import { housekeeping } from "./jobs/housekeeping.ts";
@@ -215,5 +215,10 @@ if (import.meta.main) {
   // asked for here.
   checkEnv();
   // Wrapped, so the server's second argument (its connection info) never reaches `run`.
-  Deno.serve((req) => handle(req));
+  Deno.serve(async (req) => {
+    const res = await handle(req);
+    // The body is never looked at: read out, so the answer arrives (dropBody).
+    await dropBody(req);
+    return res;
+  });
 }
