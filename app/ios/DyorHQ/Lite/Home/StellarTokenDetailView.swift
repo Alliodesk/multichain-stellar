@@ -199,7 +199,9 @@ struct StellarTokenDetailView: View {
                 if let row, let source = Self.sourceLine(row, isTestnet: isTestnet) {
                     Text(verbatim: source).font(.footnote).foregroundStyle(.secondary)
                 }
-                if unlisted {
+                if let source = candleSource {
+                    StellarMarketChart(source: source, unit: Self.candleUnit(source)).padding(.top, 6)
+                } else if unlisted {
                     Paragraph(LocalizedStringResource("This token has no price or chart here.", table: "StellarToken", comment: "A Stellar token's page, under “No market”: an asset Alliodesk doesn't list (any Stellar asset or token can be added by its address) has no price and no chart"))
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
@@ -216,6 +218,25 @@ struct StellarTokenDetailView: View {
                 }
             }
             .padding(.vertical, 6)
+        }
+    }
+
+    /// The page's one chart, when it is candlesticks (`StellarChartSource.forAsset`): a major asset's real market, or an
+    /// unlisted asset's trades on Stellar's exchange. Nil keeps the price line (or, unlisted with no market, none).
+    private var candleSource: StellarChartSource? {
+        guard read == .listed || read == .unlisted else { return nil }
+        let major = row?.priceSource.kind == "reference" && row?.id == "XLM" // not localized: the server's words
+        return StellarChartSource.forAsset(classic: classic, major: major, listed: read == .listed, network: LiteGate.pinned.network)
+    }
+
+    /// What a candlestick chart's prices count, said under its chips: the market, and that it is mainnet's when the
+    /// app is on testnet.
+    static func candleUnit(_ source: StellarChartSource) -> String {
+        switch source {
+        case .dex(let network, let base, let counter):
+            return network == .mainnet && StellarChain.isTestnet
+                ? liteTr(LocalizedStringResource("\(base.code) in \(counter.code), on Stellar's mainnet exchange", table: "StellarToken", comment: "Over a Stellar asset's candlestick chart, on testnet: the candles are the real market's, the first asset priced in the second, from trades on Stellar's built-in exchange on mainnet. The values are asset codes, never translated"))
+                : liteTr(LocalizedStringResource("\(base.code) in \(counter.code), on Stellar's exchange", table: "StellarToken", comment: "Over a Stellar asset's candlestick chart: the market the candles come from, the first asset priced in the second, from trades on Stellar's built-in exchange. The values are asset codes, never translated"))
         }
     }
 

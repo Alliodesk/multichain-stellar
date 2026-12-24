@@ -1,6 +1,64 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ in %@, on Stellar's exchange" : {
+      "comment" : "Over a Stellar asset's candlestick chart: the market the candles come from, the first asset priced in the second, from trades on Stellar's built-in exchange. The values are asset codes, never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@, en el exchange de Stellar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@, sur la plateforme d'échange de Stellar"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 거래소의 %1$@ 가격 (%2$@ 기준)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 以 %2$@ 计价，来自 Stellar 交易所"
+          }
+        }
+      }
+    },
+    "%@ in %@, on Stellar's mainnet exchange" : {
+      "comment" : "Over a Stellar asset's candlestick chart, on testnet: the candles are the real market's, the first asset priced in the second, from trades on Stellar's built-in exchange on mainnet. The values are asset codes, never translated",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@, en el exchange de Stellar (mainnet)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@, sur la plateforme d'échange de Stellar (mainnet)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stellar 메인넷 거래소의 %1$@ 가격 (%2$@ 기준)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 以 %2$@ 计价，来自 Stellar 主网交易所"
+          }
+        }
+      }
+    },
     "A retired Alliodesk launchpad" : {
       "comment" : "A Stellar launch coin's page, “Made on” in “Launched on Alliodesk”: the coin was launched on Alliodesk's previous, retired launchpad. Alliodesk is never translated",
       "localizations" : {

@@ -26,8 +26,9 @@ struct StellarSwapView: View {
     /// Details, or Route, over the form.
     @State private var details: StellarSwapDetailsSheet.Page?
     @State private var showSlippage = false
-    /// Limit orders for the pair on screen (`StellarLimitOrderView`), only while `LiteFeatures.limitOrders` is on.
-    @State private var showLimitOrder = false
+    /// Instant (a swap at the best quote now) or Limit (an order at a price the person sets), only while
+    /// `LiteFeatures.limitOrders` is on. Both trade the pair picked here.
+    @State private var mode: StellarSwapMode = .instant
     @State private var showHistory = false
     @State private var historyWindow: SwapHistoryService.Window = .day
     /// Counts the swaps settled here, so Swap History reads again after each.
@@ -40,24 +41,29 @@ struct StellarSwapView: View {
 
     var body: some View {
         NavigationStack {
-            StellarSwapForm(model: model,
-                            isCovered: picking != nil || reviewing != nil || details != nil || showSlippage || showLimitOrder || showHistory,
-                            onPick: { picking = $0 },
-                            onDetails: { details = .details },
-                            onReview: { reviewing = model.review },
-                            onLaunch: { coin in router.openStellar(.launch(token: coin.contract ?? coin.id)) })
+            Group {
+                if limitShown {
+                    StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut, embedded: true, onPick: { picking = $0 }, onFlip: { model.flip() }, available: model.availableText,
+                                          onInstant: { text in
+                                              model.amountText = text
+                                              mode = .instant
+                                          })
+                } else {
+                    StellarSwapForm(model: model,
+                                    isCovered: picking != nil || reviewing != nil || details != nil || showSlippage || showHistory,
+                                    onPick: { picking = $0 },
+                                    onDetails: { details = .details },
+                                    onReview: { reviewing = model.review },
+                                    onLaunch: { coin in router.openStellar(.launch(token: coin.contract ?? coin.id)) })
+                }
+            }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if LiteFeatures.limitOrders { StellarSwapModeSwitch(mode: $mode) }
+                }
                 .navigationTitle(TradeMode.swap.label)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarLeading) {
-                        // Limit orders aren't ready yet: no way in until the flag is on.
-                        if LiteFeatures.limitOrders {
-                            Button { Haptics.selection(); showLimitOrder = true } label: {
-                                Label { Text(LocalizedStringResource("Limit Order", table: "StellarSwap", comment: "[tight] The title of the screen where a limit order is placed on the Stellar DEX, and of Swap's button that opens it")) } icon: {
-                                    Image(systemName: "list.bullet.rectangle")
-                                }
-                            }
-                        }
                         // All the account's swaps, in a sheet of their own (a passkey account whose session ended signs in
                         // for it only when it taps to, decision 6).
                         if session?.canSign == true {
@@ -66,12 +72,13 @@ struct StellarSwapView: View {
                             }
                         }
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
+                    // Slippage belongs to an instant swap: an order trades at its own price or better.
+                    if !limitShown { ToolbarItem(placement: .topBarTrailing) {
                         Button { Haptics.selection(); showSlippage = true } label: {
                             Label("Slippage \(NumberStyle.basisPoints(model.slippageBps))", systemImage: "slider.horizontal.3")
                                 .labelStyle(.iconOnly)
                         }
-                    }
+                    } }
                 }
                 .keyboardDoneButton()
                 .sheet(item: $picking) { side in
@@ -82,7 +89,6 @@ struct StellarSwapView: View {
                 }
                 .sheet(item: $reviewing) { review in confirmation(review) }
                 .sheet(item: $details) { page in StellarSwapDetailsSheet(model: model, start: page) }
-                .sheet(isPresented: limitOrderShown) { StellarLimitOrderView(sell: model.tokenIn, buy: model.tokenOut) }
                 .sheet(isPresented: $showHistory) { StellarSwapHistorySheet(model: model, window: $historyWindow, settledSwaps: settledSwaps) }
                 // Monad's sheet, within what a Stellar swap takes: a custom value outside it is capped, and the sheet says so.
                 .sheet(isPresented: $showSlippage) { SlippageSheet(slippageBps: $model.slippageBps, range: StellarSwapModel.slippageRange) }
@@ -119,10 +125,8 @@ struct StellarSwapView: View {
         }
     }
 
-    /// The Limit Order sheet's presentation: never shown while `LiteFeatures.limitOrders` is off.
-    private var limitOrderShown: Binding<Bool> {
-        Binding(get: { LiteFeatures.limitOrders && showLimitOrder }, set: { showLimitOrder = $0 })
-    }
+    /// The limit order form in place of the instant form: never while `LiteFeatures.limitOrders` is off.
+    private var limitShown: Bool { LiteFeatures.limitOrders && mode == .limit }
 
     private func confirmation(_ review: StellarSwapReview) -> some View {
         StellarSwapConfirmation(review: review, build: { try await model.plan(for: review) }, pathText: { model.pathText($0) },
@@ -137,6 +141,37 @@ struct StellarSwapView: View {
                                         await model.refreshFound()
                                     }
                                 })
+    }
+}
+
+/// How Swap trades the pair: at the best quote now, or with an order at a set price on the Stellar DEX.
+enum StellarSwapMode: String, CaseIterable, Identifiable {
+    case instant, limit
+    var id: String { rawValue }
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .instant: LocalizedStringResource("Instant", table: "StellarSwap", comment: "[tight] Swap's switch at the top, the first choice: swap now at the best quote. Beside 'Limit'")
+        case .limit: LocalizedStringResource("Limit", table: "StellarSwap", comment: "[tight] Swap's switch at the top, the second choice: place a limit order at a price you set. Beside 'Instant'")
+        }
+    }
+}
+
+/// Swap's Instant | Limit switch, pinned under the navigation bar on the grouped ground.
+struct StellarSwapModeSwitch: View {
+    @Binding var mode: StellarSwapMode
+
+    var body: some View {
+        Picker(selection: $mode) {
+            ForEach(StellarSwapMode.allCases) { Text($0.label).tag($0) }
+        } label: {
+            EmptyView()
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color(.systemGroupedBackground))
+        .onChange(of: mode) { _, _ in Haptics.selection() }
     }
 }
 

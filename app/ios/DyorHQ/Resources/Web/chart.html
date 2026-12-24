@@ -56,6 +56,33 @@
     let lastData = [];
     let hasFit = false;
 
+    // The price scale fits where most trades happened when a few stray ones would flatten it: on a thin market one trade
+    // far from the rest draws a candle many times the height of everything else, and every other candle becomes a line.
+    // The scale then covers the middle half of the visible opens and closes and three times that spread on each side
+    // (the usual outlier fence). Stray candles are still drawn, running off the edge, and the legend still reads each
+    // candle's true figures.
+    candles.applyOptions({
+      autoscaleInfoProvider: (original) => {
+        const res = original();
+        if (!res || !res.priceRange || lastData.length < 8) return res;
+        const visible = chart.timeScale().getVisibleRange();
+        const values = [];
+        for (const c of lastData) {
+          if (visible && (c.time < visible.from || c.time > visible.to)) continue;
+          values.push(c.open, c.close);
+        }
+        if (values.length < 16) return res;
+        values.sort((a, b) => a - b);
+        const at = (q) => values[Math.min(values.length - 1, Math.floor(q * values.length))];
+        const q1 = at(0.25), q3 = at(0.75), mid = at(0.5);
+        const spread = Math.max(q3 - q1, mid * 0.01);
+        const lo = Math.max(0, q1 - 3 * spread), hi = q3 + 3 * spread;
+        const full = res.priceRange.maxValue - res.priceRange.minValue;
+        if (full <= (hi - lo) * 1.5) return res;
+        return { priceRange: { minValue: Math.max(lo, res.priceRange.minValue), maxValue: Math.min(hi, res.priceRange.maxValue) }, margins: res.margins };
+      },
+    });
+
     function formatPrice(p) {
       if (p == null || isNaN(p)) return '';
       return p.toLocaleString('en-US', { minimumFractionDigits: precision, maximumFractionDigits: precision });
@@ -68,7 +95,9 @@
       if (a >= 1) return 2;
       if (a >= 0.1) return 4;
       if (a >= 0.001) return 5;
-      return 6;
+      if (a >= 0.0001) return 6;
+      if (a >= 0.000001) return 8;
+      return 10;
     }
 
     function applyPalette() {
@@ -112,6 +141,20 @@
       if (p.legend) legendLabels = Object.assign(legendLabels, p.legend);
     };
 
+    // The candles as drawn: a wick is drawn no longer than six typical candle bodies. Stellar's exchange counts every
+    // trade, and one small trade far off the market (a path payment crossing a stale order) would otherwise draw a
+    // wick across the whole chart on candle after candle. Opens and closes are drawn as they are, and the legend
+    // reads each candle's true high and low (`lastData`).
+    function drawn(rows) {
+      const bodies = rows.map((c) => Math.abs(c.close - c.open)).sort((x, y) => x - y);
+      const typical = bodies.length ? bodies[Math.floor(bodies.length / 2)] : 0;
+      return rows.map((c) => {
+        const top = Math.max(c.open, c.close), bottom = Math.min(c.open, c.close);
+        const reach = 6 * Math.max(typical, top * 0.001);
+        return { time: c.time, open: c.open, close: c.close, high: Math.min(c.high, top + reach), low: Math.max(c.low, bottom - reach) };
+      });
+    }
+
     window.__setData = function (rows) {
       lastData = normalize(rows);
       if (lastData.length) {
@@ -119,7 +162,7 @@
         precision = decimalsFor(ref); minMove = Math.pow(10, -precision);
         candles.applyOptions({ priceFormat: { type: 'price', precision, minMove } });
       }
-      candles.setData(lastData.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+      candles.setData(drawn(lastData));
       volume.setData(paintVolume(lastData));
       // Frame the data only on the first load; later refreshes keep the range the user is looking at.
       if (!hasFit && lastData.length) { chart.timeScale().fitContent(); hasFit = true; }
@@ -167,8 +210,9 @@
 
     chart.subscribeCrosshairMove((param) => {
       if (!param.time || !param.point) { legend.style.opacity = '0'; return; }
-      const c = param.seriesData.get(candles);
-      if (!c) { legend.style.opacity = '0'; return; }
+      const shown = param.seriesData.get(candles);
+      if (!shown) { legend.style.opacity = '0'; return; }
+      const c = lastData.find((row) => row.time === shown.time) || shown;
       const up = c.close >= c.open;
       const col = up ? palette.up : palette.down;
       legend.innerHTML =
