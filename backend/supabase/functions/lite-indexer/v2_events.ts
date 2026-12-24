@@ -25,7 +25,7 @@ import { errorName } from "../_shared/v2_errors.ts";
 import { launchFacts, pairSide, underUploadLock, watchContract } from "./handlers/launchpad.ts";
 import { contractIdOf, cursorLedger, cursorOutOfReach, deploymentKey, handle as handleV1, sameDeployment, streamStart } from "./jobs/main_events.ts";
 import { clearIndexed, resetAllowed } from "./jobs/reset.ts";
-import { CAUGHT_UP_LEDGERS, GROUP_SIZE, ledgerOf, mergeGroups, type Position, RETENTION_MARGIN } from "./jobs/watch.ts";
+import { CAUGHT_UP_LEDGERS, GROUP_SIZE, ledgerOf, mergeGroups, type Position, recordOrPass, RETENTION_MARGIN } from "./jobs/watch.ts";
 import { fireAlert, gradFailAlert, venueKindName } from "./v2_keeper.ts";
 
 type Event = rpc.Api.EventResponse;
@@ -1073,7 +1073,7 @@ async function saveGroup(id: number, p: Position, ledger: number): Promise<void>
 
 /** Reads a group from its position until it catches up, runs out of pages or `deadline` passes. A position RPC no longer
  *  keeps starts again a little inside the window it keeps (a gap, reported). */
-async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<{ events: number; gap: boolean }> {
+async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<{ events: number; gap: boolean; passedOver: number }> {
   const members = new Map(g.watched.map((m) => [m.contract, m]));
   const filters = Array.from({ length: Math.ceil(g.members.length / PER_FILTER) }, (_, i) => ({
     type: "contract" as const,
@@ -1089,6 +1089,7 @@ async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<
   };
   if (ledgerOf(position) < oldest) await restart();
   let events = 0;
+  let passedOver = 0;
   for (let page = 0; page < PAGES && Date.now() < deadline; page++) {
     let res: rpc.Api.GetEventsResponse;
     try {
@@ -1099,7 +1100,11 @@ async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<
       await restart();
       continue;
     }
-    for (const e of res.events) if (await handleWatchedV2(e, members)) events++;
+    for (const e of res.events) {
+      const watched = await recordOrPass(e, () => handleWatchedV2(e, members));
+      if (watched) events++;
+      if (watched === null) passedOver++;
+    }
     if (res.cursor) position = { cursor: res.cursor, ledger: cursorLedger(res.cursor) };
     const readTo = Math.min(res.latestLedger, ledgerOf(position));
     await saveGroup(g.id, position, readTo);
@@ -1107,7 +1112,7 @@ async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<
     g.ledger = readTo;
     if (!res.cursor || (cursorLedger(res.cursor) >= res.latestLedger - 1 && res.events.length < PAGE_LIMIT)) break;
   }
-  return { events, gap };
+  return { events, gap, passedOver };
 }
 
 export interface WatchV2Report {
@@ -1115,6 +1120,8 @@ export interface WatchV2Report {
   events: number;
   gaps: number;
   failed: number;
+  /** Events the database refused, passed over (jobs/watch.ts recordOrPass). */
+  passedOver: number;
   merged: number;
   latest: number;
 }
@@ -1130,6 +1137,7 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
   const all = await loadGroups();
   let events = 0;
   let gaps = 0;
+  let passedOver = 0;
   let tried = 0;
   let failed = 0;
   let lastError: unknown = null;
@@ -1139,6 +1147,7 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
     try {
       const r = await readGroup(g, health.oldestLedger, deadline);
       events += r.events;
+      passedOver += r.passedOver;
       if (r.gap) gaps++;
     } catch (err) {
       failed++;
@@ -1157,5 +1166,5 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
     });
   }
   const merged = merges.reduce((n, m) => n + m.drop.length, 0);
-  return { groups: all.length - merged, events, gaps, failed, merged, latest: health.latestLedger };
+  return { groups: all.length - merged, events, gaps, failed, passedOver, merged, latest: health.latestLedger };
 }

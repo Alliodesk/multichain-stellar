@@ -4,6 +4,7 @@
 //   quote and the launch token itself), grad_fail with its namespaced origin and code named from v2_errors.ts (V10) and
 //   fallback_at, the locker's harvested with take and compounded, and the pool discovery of the Soroswap factory and
 //   the Aquarius router;
+// - watched per-launch contracts: an event the database refuses is passed over, never the rest of its group;
 // - generations: a v2 deployment, or another one, never clears v1's rows; a different v1 deployment clears v1's only;
 //   a cursor kept under an earlier indexer's longer key reads on;
 // - the keeper: graduate_fallback only from fallback_at and only when the simulated graduate fails (F14); one
@@ -463,6 +464,60 @@ Deno.test("generations: deploying v2, or another v2, clears no v1 row and reads 
     assertEquals(reads[1].startLedger, 5_300_000);
     assertEquals(writes.filter(([q]) => q.startsWith("insert into lite.indexer_cursors")).map(([, p]) => [p[0], p[3]]), [["events", v1Key], ["events_v2", ev.v2Key(NET)]]);
   }
+});
+
+Deno.test("watched v2 contracts: an event the database refuses is passed over, the ones after it in its group are read, and the group moves on", async () => {
+  const at = (ledger: number) => `${(BigInt(ledger) << 32n).toString().padStart(19, "0")}-0000000000`;
+  const unlocked = (ledger: number) => ({
+    type: "contract", ledger, ledgerClosedAt: "2026-10-15T09:00:00Z", contractId: TOKEN, id: at(ledger), inSuccessfulContractCall: true, txHash: H(1),
+    ...eventXdr([sym("unlocked")], addr(CREATOR)),
+  });
+  const run = async (code: string) => {
+    const recorded: unknown[] = [];
+    const saved: unknown[] = [];
+    replaceSql(fakeSql((q, p) => {
+      if (q.startsWith("select to_regclass(")) return [{ present: true }];
+      if (q.startsWith("select contract, from_ledger from lite.watch_v2_contracts")) return [];
+      if (q.startsWith("select g.id, g.start_ledger")) {
+        return [{ id: 1, start_ledger: LATEST - 100, cursor: null, ledger: LATEST - 101, contract: TOKEN, role: "launch_token", ref: TOKEN }];
+      }
+      if (q.startsWith("insert into lite.v2_events")) {
+        const ledger = p.find((x) => typeof x === "number");
+        if (ledger === LATEST - 90) throw Object.assign(new Error("made-up database error"), { code });
+        recorded.push(ledger);
+        return [{ event_id: p[0] }];
+      }
+      if (q.startsWith("update lite.launches set unlocked_at")) return [];
+      if (q.startsWith("update lite.watch_v2_groups set cursor")) {
+        saved.push(p[0]);
+        return [];
+      }
+      throw new Error(`unexpected query: ${q}`);
+    }));
+    rpcAnswer = (method) => {
+      if (method === "getHealth") return { status: "healthy", latestLedger: LATEST, oldestLedger: LATEST - 10_000, ledgerRetentionWindow: 10_000 };
+      if (method === "getEvents") return { latestLedger: LATEST, events: [unlocked(LATEST - 90), unlocked(LATEST - 80)], cursor: at(LATEST) };
+      throw new Error(`no ${method} here`);
+    };
+    const error = console.error;
+    const warn = console.warn;
+    console.error = console.warn = () => {};
+    try {
+      const report = await ev.watchV2(NET).catch((e) => e) as { events: number; failed: number; passedOver: number };
+      return { report, recorded, saved };
+    } finally {
+      rpcAnswer = null;
+      console.error = error;
+      console.warn = warn;
+    }
+  };
+  const refused = await run("22003");
+  assertEquals([refused.report.events, refused.report.failed, refused.report.passedOver], [1, 0, 1]);
+  assertEquals([refused.recorded, refused.saved], [[LATEST - 80], [at(LATEST)]]);
+  // A lost connection is no fault of the event's: the group stays where it was.
+  const down = await run("08006");
+  assert(down.report instanceof Error);
+  assertEquals([down.recorded, down.saved], [[], []]);
 });
 
 Deno.test("generations: a fresh stream starts inside the window RPC keeps, never at a deploy ledger it no longer holds", async () => {

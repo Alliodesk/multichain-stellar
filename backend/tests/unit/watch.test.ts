@@ -489,6 +489,62 @@ Deno.test("gaps: a refused request is retried once from the window RPC keeps the
   await assertRejects(async () => await w.watchContracts());
 });
 
+/** A database error as the driver throws it: its SQLSTATE in `code`. */
+const pgError = (code: string) => Object.assign(new Error(`made-up database error ${code}`), { code });
+
+Deno.test("an event the database refuses is passed over, twice refused: the rest of its group is read, its token's holders marked incomplete; a lost connection stops the group where it was", async () => {
+  const rows = groupRows([{ id: 1, start: 2_000, members: [{ contract: OLD_A, from: 2_000 }, { contract: NEW_B, from: 2_000 }] }]);
+  const events = [transferAt(OLD_A, 2_100), transferAt(OLD_A, 2_150), transferAt(NEW_B, 2_200)];
+  const run = async (fail: (ledger: unknown, attempt: number) => string | null) => {
+    const writes: [string, unknown[]][] = [];
+    const attempts = new Map<unknown, number>();
+    replaceSql(fakeSql((q, p) => {
+      if (q.startsWith("select contract, from_ledger from lite.watch_contracts") || q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name")) return [];
+      if (q.startsWith("select g.id, g.start_ledger")) return rows;
+      if (q.startsWith("select lite.record_token_event(")) {
+        attempts.set(p[8], (attempts.get(p[8]) ?? 0) + 1);
+        const code = fail(p[8], attempts.get(p[8])!);
+        if (code) throw pgError(code);
+        writes.push([q, p]);
+        return [{ recorded: true }];
+      }
+      if (!/^(update|insert|delete)/.test(q)) throw new Error(`unexpected query: ${q}`);
+      writes.push([q, p]);
+      return [];
+    }));
+    rpcAnswer = slidingChain(1_000, events);
+    const logged: string[] = [];
+    const [error, warn] = [console.error, console.warn];
+    console.error = (...args: unknown[]) => void logged.push(args.join(" "));
+    console.warn = () => {};
+    try {
+      const report = await w.watchContracts().catch((e) => e) as { events: number; failed: number; passedOver: number };
+      return { report, writes, logged, attempts, recorded: writes.filter(([q]) => q.startsWith("select lite.record_token_event(")).map(([, p]) => p[8]) };
+    } finally {
+      [console.error, console.warn] = [error, warn];
+    }
+  };
+  const saved = (writes: [string, unknown[]][]) => writes.some(([q]) => q.startsWith("update lite.watch_groups set cursor"));
+
+  // Out of range, for good: asked twice, then passed over; the group moves on.
+  const refused = await run((ledger) => (ledger === 2_100 ? "22003" : null));
+  assertEquals([refused.report.events, refused.report.failed, refused.report.passedOver], [2, 0, 1]);
+  assertEquals([refused.recorded, refused.attempts.get(2_100)], [[2_150, 2_200], 2]);
+  assertEquals(incomplete(refused.writes), [OLD_A]);
+  assert(saved(refused.writes) && refused.logged.length === 1 && refused.logged[0].includes(eventId(2_100, 1)), refused.logged.join("\n"));
+
+  // A row another run wrote at the same moment: the second try finds it, and nothing is passed over.
+  const collided = await run((ledger, attempt) => (ledger === 2_100 && attempt === 1 ? "23505" : null));
+  assertEquals([collided.report.events, collided.report.passedOver, incomplete(collided.writes), collided.logged], [3, 0, [], []]);
+
+  // Not the event's fault: the group stays where it was, for the next run.
+  for (const code of ["08006", "57014", "40P01"]) {
+    const down = await run((ledger) => (ledger === 2_150 ? code : null));
+    assert(down.report instanceof Error, code);
+    assertEquals([down.recorded, saved(down.writes), incomplete(down.writes)], [[2_100], false, []], code);
+  }
+});
+
 // ------------------------------------------------------------------------------------------------ taking up older launches
 
 Deno.test("take-up: launches indexed before migration 07 get their terms, facts and watches; one whose reads fail waits; smoke launches and launches off the media base are unlisted", async () => {
