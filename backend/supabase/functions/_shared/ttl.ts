@@ -80,7 +80,6 @@ export interface TtlReport {
  *  `contracts`' instances and WASMs and the WASMs in `extraCodeHashes`. For a deploy, from the account it names. */
 export async function keepAlive(contracts: string[], extraCodeHashes: string[] = [], thresholdDays = 10, extendToDays = 30, payer: Keypair = keeper()): Promise<TtlReport> {
   if (contracts.length === 0 && extraCodeHashes.length === 0) return { checked: 0, extended: 0, fee: "0", hashes: [] };
-  const latest = (await rpcServer().getLatestLedger()).sequence;
   const hashes = new Set([...extraCodeHashes, ...(contracts.length ? await codeHashes(contracts) : [])]);
   const keys = [...contracts.map(instanceKey), ...[...hashes].map(codeKey)];
   const low: { key: xdr.LedgerKey; left: number }[] = [];
@@ -88,7 +87,7 @@ export async function keepAlive(contracts: string[], extraCodeHashes: string[] =
     const batch = keys.slice(i, i + 50);
     const r = await rpcServer().getLedgerEntries(...batch);
     for (const e of r.entries) {
-      const left = (e.liveUntilLedgerSeq ?? 0) - latest;
+      const left = (e.liveUntilLedgerSeq ?? 0) - r.latestLedger;
       if (left < thresholdDays * DAY) low.push({ key: e.key, left });
     }
   }

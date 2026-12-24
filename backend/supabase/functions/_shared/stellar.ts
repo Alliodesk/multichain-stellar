@@ -49,6 +49,16 @@ export function rpcServer(net: NetworkConfig = env.network): rpc.Server {
   return rpcClient;
 }
 
+/** RPC's latest ledger, by its number. From getHealth, which names it in a few bytes: getLatestLedger's answer carries
+ *  the whole ledger too, hundreds of kilobytes the SDK decodes for one number. getHealth refuses while RPC is behind the
+ *  chain or still starting, so this throws then, and never answers an old ledger as the latest: on testnet the indexer
+ *  clears its tables when the ledger goes backwards. For the same reason an answer that names no ledger throws. */
+export async function latestLedger(): Promise<number> {
+  const { latestLedger: ledger } = await rpcServer().getHealth();
+  if (!Number.isInteger(ledger) || ledger < 1) throw new Error("RPC names no latest ledger");
+  return ledger;
+}
+
 /** How long a simulation may take before the same one is sent again (`hedged`). Stellar's public RPC answers a call in
  *  about 0.3 s, but now and then holds one for 10 s or more (getHealth too), and a launch's ticket waits on a dozen of
  *  them: its state, its quote and its trade's build. */

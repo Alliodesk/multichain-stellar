@@ -20,7 +20,7 @@ import { env } from "../_shared/env.ts";
 import { errorText } from "../_shared/http.ts";
 import { ratio, SOROSWAP_POOL_FEE_BPS } from "../_shared/launchpad.ts";
 import type { NetworkConfig } from "../_shared/networks.ts";
-import { native, rpcServer, sv, view, xdr } from "../_shared/stellar.ts";
+import { latestLedger, native, rpcServer, sv, view, xdr } from "../_shared/stellar.ts";
 import { errorName } from "../_shared/v2_errors.ts";
 import { launchFacts, pairSide, underUploadLock, watchContract } from "./handlers/launchpad.ts";
 import { contractIdOf, cursorLedger, cursorOutOfReach, deploymentKey, handle as handleV1, sameDeployment, streamStart } from "./jobs/main_events.ts";
@@ -891,7 +891,7 @@ export interface GenerationsReport {
 /** The main contracts' events of both generations, each from its own cursor (replaces jobs/main_events.ts's
  *  indexEvents, which cleared everything whenever any contract changed). */
 export async function indexGenerations(net: NetworkConfig = env.network): Promise<GenerationsReport> {
-  const latest = (await rpcServer().getLatestLedger()).sequence;
+  const latest = await latestLedger();
   // Hosted applies migrations by hand: v2 waits for its tables.
   const v2Ready = await tableExists("lite.v2_events");
   const rows = await sql()`select name, ledger, cursor, network_id from lite.indexer_cursors where name = any(${[V1_CURSOR, V2_CURSOR]}::text[])`;

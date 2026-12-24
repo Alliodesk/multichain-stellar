@@ -3,7 +3,7 @@
 import { sql } from "../../_shared/db.ts";
 import { env } from "../../_shared/env.ts";
 import { errorText } from "../../_shared/http.ts";
-import { native, rpcServer } from "../../_shared/stellar.ts";
+import { latestLedger, native, rpcServer } from "../../_shared/stellar.ts";
 import { launchpadEvent } from "../handlers/launchpad.ts";
 import { clearIndexed, resetAllowed } from "./reset.ts";
 
@@ -49,7 +49,7 @@ export async function indexEvents(): Promise<{ events: number; latest: number; r
   const net = env.network;
   const ids = [net.contracts.launchpad].filter((x): x is string => Boolean(x));
   const key = deploymentKey(net);
-  const latest = (await rpcServer().getLatestLedger()).sequence;
+  const latest = await latestLedger();
   const cur = await sql()`select ledger, cursor, network_id from lite.indexer_cursors where name = ${CURSOR}`;
   let reset = false;
   if (cur.length && (cur[0].ledger as number) > latest + 100) {

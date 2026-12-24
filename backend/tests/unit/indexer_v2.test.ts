@@ -24,7 +24,7 @@
 //   transaction, and recorded unlisted with no image when the picture was given up since its check;
 // - the indexer's jobs: v2 runs inside them, each part whatever the others do.
 import { Account, Address, Keypair, nativeToScVal, Operation, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { assert, assertEquals, assertFalse } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertFalse, assertRejects } from "jsr:@std/assert@1";
 import type { PathReport } from "../../supabase/functions/_shared/ttl.ts";
 import type { Chain, KeeperJobV2, KeeperV2Report, LaunchStatus, Sim } from "../../supabase/functions/lite-indexer/v2_keeper.ts";
 import { fakeSql, type Row, setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
@@ -34,7 +34,7 @@ setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { TESTNET, withDeploymentV2 } = await import("../../supabase/functions/_shared/networks.ts");
 const { DURATION_SETS_V2, parseDeploymentV2 } = await import("../../supabase/functions/_shared/deployments/index.ts");
-const { native, rpcServer, withoutNul } = await import("../../supabase/functions/_shared/stellar.ts");
+const { latestLedger, native, rpcServer, withoutNul } = await import("../../supabase/functions/_shared/stellar.ts");
 const ev = await import("../../supabase/functions/lite-indexer/v2_events.ts");
 const k = await import("../../supabase/functions/lite-indexer/v2_keeper.ts");
 const ttl = await import("../../supabase/functions/_shared/ttl.ts");
@@ -411,10 +411,12 @@ Deno.test("generations: a cursor continues under its own key, starts over under 
   assertEquals(ev.cursorAction(row, "k", 5_000), "backwards");
 });
 
-// A fake RPC for the generations' cursors: the latest ledger, and getEvents with no events, each request kept. A test
-// that needs more of RPC (the TTL upkeep's reads and transactions) answers through `rpcAnswer` while it runs.
+// A fake RPC for the generations' cursors: getHealth with the latest ledger, and getEvents with no events, each request
+// kept. It answers no getLatestLedger: nothing here may ask for a whole ledger to learn its number. A test that needs
+// more of RPC (the TTL upkeep's reads and transactions) answers through `rpcAnswer` while it runs.
 const rpcCalls: { method: string; params: any }[] = [];
 const LATEST = 5_400_000;
+const HEALTH = { status: "healthy", latestLedger: LATEST, oldestLedger: LATEST - 120_000, ledgerRetentionWindow: 120_000 };
 let rpcAnswer: ((method: string, params: any) => unknown) | null = null;
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
@@ -428,12 +430,11 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32000, message: String((err as Error).message) } });
     }
   }
+  if (body.method === "getHealth") return Response.json({ jsonrpc: "2.0", id: body.id, result: HEALTH });
   if (body.method !== "getEvents") return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: `no ${body.method} here` } });
   const result = { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: `${(BigInt(LATEST) << 32n).toString().padStart(19, "0")}-0000000000` };
   return Response.json({ jsonrpc: "2.0", id: body.id, result });
 }) as typeof fetch;
-// getLatestLedger's answer carries the ledger's header and metadata XDR, which these tests don't need.
-rpcServer().getLatestLedger = () => Promise.resolve({ id: "x", protocolVersion: 23, sequence: LATEST } as any);
 
 /** The database behind indexGenerations: its cursors as given, every write kept. */
 function cursorDb(cursors: Row[]): [string, unknown[]][] {
@@ -531,11 +532,14 @@ Deno.test("generations: a fresh stream starts inside the window RPC keeps, never
     // A deploy ledger inside the window stands; with none, the ~5.8-day look-back is clamped the same way.
     assertEquals(await streamStart(LATEST - 5_000, LATEST), LATEST - 5_000);
     assertEquals(await streamStart(0, LATEST), LATEST - 10_000 + 20);
+    // An RPC that doesn't answer getHealth: the start it always had.
+    rpcAnswer = (method) => {
+      throw new Error(`no ${method} here`);
+    };
+    assertEquals(await streamStart(5_300_000, LATEST), 5_300_000);
   } finally {
     rpcAnswer = null;
   }
-  // An RPC that doesn't answer getHealth (the default fake): the start it always had.
-  assertEquals(await streamStart(5_300_000, LATEST), 5_300_000);
 });
 
 Deno.test("generations: another v1 deployment clears v1's rows only, never v2's", async () => {
@@ -551,9 +555,10 @@ Deno.test("generations: another v1 deployment clears v1's rows only, never v2's"
 });
 
 Deno.test("generations: a failure in one stream never keeps the other's events from being read, and the run still fails", async () => {
+  const [V1_AT, V2_AT] = [cursorAt(LATEST - 5, "0000000001"), cursorAt(LATEST - 5, "0000000002")];
   const cursors = [
-    { name: "events", ledger: LATEST - 5, cursor: "0002-0", network_id: deploymentKey(NET) },
-    { name: "events_v2", ledger: LATEST - 5, cursor: "0003-0", network_id: ev.v2Key(NET) },
+    { name: "events", ledger: LATEST - 5, cursor: V1_AT, network_id: deploymentKey(NET) },
+    { name: "events_v2", ledger: LATEST - 5, cursor: V2_AT, network_id: ev.v2Key(NET) },
   ];
   const page = { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: `${(BigInt(LATEST) << 32n).toString().padStart(19, "0")}-0000000000` };
   const isV1 = (params: any) => params.filters.some((f: { contractIds: string[] }) => f.contractIds.includes(NET.contracts.launchpad!));
@@ -561,6 +566,7 @@ Deno.test("generations: a failure in one stream never keeps the other's events f
   const run = async (down: (params: any) => boolean) => {
     rpcCalls.length = 0;
     rpcAnswer = (method, params) => {
+      if (method === "getHealth") return HEALTH;
       if (method !== "getEvents") throw new Error(`no ${method} here`);
       if (down(params)) throw new Error(isV1(params) ? "v1 stream down" : "v2 stream down");
       return page;
@@ -578,7 +584,7 @@ Deno.test("generations: a failure in one stream never keeps the other's events f
   // v1 (retired) down: v2 is read from its cursor and its cursor saved; the run fails with v1's error.
   const v1Down = await run(isV1);
   assert(v1Down.error.includes("v1 stream down"), v1Down.error);
-  assert(v1Down.reads.includes("0003-0"), "v2 was read");
+  assert(v1Down.reads.includes(V2_AT), "v2 was read");
   assertEquals(v1Down.saved, ["events_v2"]);
   // v2 down: v1 is read as before.
   const v2Down = await run((p) => !isV1(p));
@@ -641,6 +647,7 @@ Deno.test("generations: an event of a launch that isn't indexed here is passed o
   const claim = (id: string, token: string) => rawEvent(id, PAD2, [sym("cr_claim"), addr(token), addr(CREATOR)], i128(5n));
   const page = { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [claim("0001-1", MISSING), claim("0001-2", TOKEN)], cursor: cursorAt(LATEST) };
   const answer = (method: string) => {
+    if (method === "getHealth") return HEALTH;
     if (method !== "getEvents") throw new Error(`no ${method} here`);
     return page;
   };
@@ -673,7 +680,7 @@ Deno.test("generations: an event of a launch that isn't indexed here is passed o
   assertFalse(ev.isOrphan(refusal("23503", 'Key (token)=(C…) is not present in table "moments".')));
   assertFalse(ev.isOrphan(null) || ev.isOrphan("23503") || ev.isOrphan({ code: "23503" }));
   // A report without such events keeps its shape: no `orphans` of 0.
-  assertEquals((await readV2(LATEST - 5, () => ({ ...page, events: [] }))).report, { events: 0, restarted: false });
+  assertEquals((await readV2(LATEST - 5, (method) => (method === "getHealth" ? HEALTH : { ...page, events: [] }))).report, { events: 0, restarted: false });
 });
 
 Deno.test("generations: a cursor is given up for the start of what RPC keeps only when RPC no longer keeps its ledger; after any other failure it stays for the next run", async () => {
@@ -682,14 +689,18 @@ Deno.test("generations: a cursor is given up for the start of what RPC keeps onl
   const refused = () => {
     throw new Error(`startLedger must be within the ledger range: ${OLDEST} - ${LATEST}`);
   };
-  /** RPC refusing every read from a cursor, and saying it keeps ledgers from `oldest` (null: getHealth fails too). */
-  const rpc = (oldest: number | null | undefined) => (method: string, params: any) => {
-    if (method === "getHealth") {
-      if (oldest === null) throw new Error("getHealth held");
-      return { status: "healthy", latestLedger: LATEST, ...(oldest === undefined ? {} : { oldestLedger: oldest }) };
-    }
-    if (method !== "getEvents") throw new Error(`no ${method} here`);
-    return params.pagination?.cursor ? refused() : empty;
+  /** RPC refusing every read from a cursor, and saying it keeps ledgers from `oldest` (null: getHealth answers the
+   *  run's first call, with the latest ledger, and fails from then on). */
+  const rpc = (oldest: number | null | undefined) => {
+    let asked = 0;
+    return (method: string, params: any) => {
+      if (method === "getHealth") {
+        if (oldest === null && asked++ > 0) throw new Error("getHealth held");
+        return { status: "healthy", latestLedger: LATEST, ...(oldest == null ? {} : { oldestLedger: oldest }) };
+      }
+      if (method !== "getEvents") throw new Error(`no ${method} here`);
+      return params.pagination?.cursor ? refused() : empty;
+    };
   };
   const from = (r: Awaited<ReturnType<typeof readV2>>) => r.reads.map((p) => p.pagination?.cursor ? "cursor" : p.startLedger);
   const start = Math.max(NET.deploymentV2!.deployLedger, LATEST - 110_000, OLDEST + 20);
@@ -709,6 +720,12 @@ Deno.test("generations: a cursor is given up for the start of what RPC keeps onl
   // getHealth unanswered: RPC is unwell, and the cursor stays.
   const unwell = await readV2(OLDEST - 1, rpc(null));
   assertEquals([unwell.report, from(unwell), unwell.saved], [null, ["cursor"], []]);
+  // Unanswered from the start: the run fails with RPC's words, before it reads anything.
+  const behind = await readV2(LATEST - 5, () => {
+    throw new Error("latency (45s) since last known ledger closed is too high (>30s)");
+  });
+  assert(behind.error.includes("since last known ledger closed is too high"), behind.error);
+  assertEquals([behind.report, behind.reads, behind.saved], [null, [], []]);
   // An RPC that names no oldest ledger can't say: getEvents has the last word, as it had.
   const silent = await readV2(LATEST - 5, rpc(undefined));
   assertEquals([silent.error, from(silent).length, silent.saved.length], ["", 2, 1]);
@@ -721,6 +738,46 @@ Deno.test("generations: a cursor is given up for the start of what RPC keeps onl
   }
 });
 
+Deno.test("the latest ledger's number comes from getHealth, for the event streams, or from the read it is compared with, for the keeper's entries: never from a whole ledger", async () => {
+  rpcCalls.length = 0;
+  assertEquals(await latestLedger(), LATEST);
+  assertEquals(rpcCalls.map((c) => c.method), ["getHealth"]);
+  // An answer that names no ledger is no number to compare a cursor with.
+  for (const named of [{}, { latestLedger: 0 }, { latestLedger: null }, { latestLedger: "5400000" }]) {
+    rpcAnswer = () => ({ status: "healthy", ...named });
+    await assertRejects(() => latestLedger(), Error, "RPC names no latest ledger").finally(() => (rpcAnswer = null));
+  }
+
+  cursorDb([
+    { name: "events", ledger: LATEST - 5, cursor: cursorAt(LATEST - 5), network_id: deploymentKey(NET) },
+    { name: "events_v2", ledger: LATEST - 5, cursor: cursorAt(LATEST - 5), network_id: ev.v2Key(NET) },
+  ]);
+  rpcCalls.length = 0;
+  assertEquals((await ev.indexGenerations(NET)).latest, LATEST);
+  assertEquals(rpcCalls.map((c) => c.method), ["getHealth", "getEvents", "getEvents"]);
+
+  // keepAlive: ten days left on the ledger its entries were read at is enough, one ledger less isn't.
+  const payer = Keypair.random();
+  const hash = "ab".repeat(32);
+  const code = xdr.LedgerEntryData.contractCode(new xdr.ContractCodeEntry({ ext: new xdr.ContractCodeEntryExt(0), hash: Buffer.from(hash, "hex") as any, code: Buffer.from([0]) }));
+  const keep = async (left: number) => {
+    rpcCalls.length = 0;
+    rpcAnswer = (method) => {
+      if (method !== "getLedgerEntries") throw new Error(`no ${method} here`);
+      // Its second read is the payer's account, which isn't there.
+      if (rpcCalls.length > 1) return { latestLedger: LATEST, entries: [] };
+      return { latestLedger: LATEST, entries: [{ key: ttl.codeKey(hash).toXDR("base64"), xdr: code.toXDR("base64"), lastModifiedLedgerSeq: 1, liveUntilLedgerSeq: LATEST + left }] };
+    };
+    try {
+      return await ttl.keepAlive([], [hash], 10, 30, payer).then((r) => [r.checked, r.extended], (err) => String(err.message));
+    } finally {
+      rpcAnswer = null;
+    }
+  };
+  assertEquals([await keep(10 * 17_280), rpcCalls.map((c) => c.method)], [[1, 0], ["getLedgerEntries"]]);
+  assertEquals(await keep(10 * 17_280 - 1), `Account not found: ${payer.publicKey()}`, "goes on to extend it, from the payer's account");
+});
+
 Deno.test("generations: a backlog is read a page at a time until the run's time is up, each page's cursor saved, and the next run reads on", async () => {
   // Every page ends 1,000 ledgers on, far from the latest one, and takes 7 s of the clock.
   const now = Date.now;
@@ -730,6 +787,7 @@ Deno.test("generations: a backlog is read a page at a time until the run's time 
     const FROM = LATEST - 50_000;
     let pages = 0;
     const answer = (method: string, params: any) => {
+      if (method === "getHealth") return HEALTH;
       if (method !== "getEvents") throw new Error(`no ${method} here`);
       pages++;
       clock += 7_000;
@@ -748,6 +806,7 @@ Deno.test("generations: a backlog is read a page at a time until the run's time 
     // A stream that is caught up never meets the limit: one page, whatever the clock says.
     pages = 0;
     const caughtUp = await readV2(LATEST - 5, (method) => {
+      if (method === "getHealth") return HEALTH;
       if (method !== "getEvents") throw new Error(`no ${method} here`);
       pages++;
       clock += 60_000;
@@ -769,6 +828,7 @@ Deno.test("generations: v1's backlog has half of a run's time at most, so v2 is 
   const pages = { v1: 0, v2: 0 };
   rpcCalls.length = 0;
   rpcAnswer = (method, params) => {
+    if (method === "getHealth") return HEALTH;
     if (method !== "getEvents") throw new Error(`no ${method} here`);
     pages[isV1(params) ? "v1" : "v2"]++;
     clock += 4_000;
