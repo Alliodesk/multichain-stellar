@@ -281,7 +281,8 @@ export async function friendbotFund(address: string, until: number = Date.now() 
     throw new ApiError(502, "friendbot_failed", "Testnet Friendbot didn't answer. Try again.", { status: res.status });
   }
   for (let i = 0; i < 20; i++) {
-    if (await within(until, loadAccount(address))) return res.ok ? await fundingTx(address, body, until) : null;
+    // A failed read is one that doesn't show the account yet: read again.
+    if (await within(until, loadAccount(address).catch(() => null))) return res.ok ? await fundingTx(address, body, until) : null;
     if (left(until) <= 1_000) break;
     await new Promise((r) => setTimeout(r, 1_000));
   }

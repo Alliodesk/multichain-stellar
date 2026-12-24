@@ -183,13 +183,24 @@ export function isMuxedId(a: string): boolean {
 
 // ------------------------------------------------------------------------------------------------ accounts
 
+/** RPC couldn't be asked: `err` as the API answers it. */
+function rpcUnanswered(err: unknown): ApiError {
+  const msg = String((err as any)?.message ?? err);
+  return new ApiError(502, "rpc_unavailable", "Stellar RPC didn't answer. Try again.", { raw: msg.slice(0, 300) });
+}
+
+/** The account with its sequence number, or null when it isn't on the ledger. A failed read is 502 rpc_unavailable: the
+ *  SDK's own getAccount answers "Account not found" for that too, which would tell an active account to activate
+ *  itself. */
 export async function loadAccount(address: string): Promise<Account | null> {
+  const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrPublicKey() }));
+  let entries: rpc.Api.LedgerEntryResult[];
   try {
-    return await rpcServer().getAccount(address);
+    ({ entries } = await rpcServer().getLedgerEntries(key));
   } catch (err) {
-    if (String(err).toLowerCase().includes("not found")) return null;
-    throw err;
+    throw rpcUnanswered(err);
   }
+  return entries.length ? new Account(address, entries[0].val.account().seqNum().toString()) : null;
 }
 
 export async function requireAccount(address: string): Promise<Account> {
@@ -419,8 +430,7 @@ export async function prepare(tx: Transaction): Promise<Transaction> {
   try {
     sim = await simulate(tx);
   } catch (err) {
-    const msg = String((err as any)?.message ?? err);
-    throw new ApiError(502, "rpc_unavailable", "Stellar RPC didn't answer. Try again.", { raw: msg.slice(0, 300) });
+    throw rpcUnanswered(err);
   }
   if (rpc.Api.isSimulationError(sim)) {
     throw new ApiError(422, "simulation_failed", simulationMessage(sim.error), { raw: sim.error.slice(0, 600) });

@@ -1355,7 +1355,7 @@ Deno.test("a simulation the RPC can't be asked for is answered by the client's m
   // What simulate answers is what exclude_pool writes in lite.pool_candidates.error and the keeper's warnings name.
   // Both stand-ins sit on the client itself, over its class's methods, and are taken off again after.
   const server = rpcServer() as unknown as Record<string, unknown>;
-  server.getAccount = (address: string) => Promise.resolve(new Account(address, "7"));
+  server.getLedgerEntries = () => Promise.resolve({ entries: [{ val: { account: () => ({ seqNum: () => 7n }) } }] });
   server.simulateTransaction = () => Promise.reject(new Error("error sending request for url (https://user:FAKEKEY0123456789@rpc.example/v1)"));
   // The test env has no keeper key of its own, and says so once: kept out of the test's output.
   const warned: string[] = [];
@@ -1367,7 +1367,7 @@ Deno.test("a simulation the RPC can't be asked for is answered by the client's m
     assert(!warned.join("\n").includes("FAKEKEY"), warned.join("\n"));
   } finally {
     console.warn = warn;
-    delete server.getAccount;
+    delete server.getLedgerEntries;
     delete server.simulateTransaction;
   }
 });
