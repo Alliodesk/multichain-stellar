@@ -748,6 +748,28 @@ final class LiteStoreTests: XCTestCase {
         XCTAssertFalse(fake.paths.contains("POST /v1/launches/build"), "refused before the server builds anything")
     }
 
+    /// A trade, or a create's developer buy, whose quote brings nothing gets no plan, before one is asked for.
+    func testALaunchTradeOrFirstBuyThatBringsNothingGetsNoPlan() async throws {
+        let (_, store) = try await readySession(keys: TestAccount.seedKeys(passcode: false, tally: tally))
+        let token = "CBGQQP6JNUGWZAJVCWUAEEKIY7IR3PUBSKCYIZLE3DHVLLKRPYI33X2V"
+        let form = StellarLaunchForm(name: "E Cat", symbol: "ECAT", quote: "XLM", creatorFeeBps: 0, developerBuy: 10_000_000, minOut: 0)
+        let plans: [(String, () async throws -> PreparedAction)] = [
+            ("a buy", { try await store.launchTradePlan(token: token, buy: true, amount: 1_000_000_000, minOut: 0) }),
+            ("a sale", { try await store.launchTradePlan(token: token, buy: false, amount: 1_000_000_000, minOut: 0) }),
+            ("a launch with a first buy", { try await store.launchCreatePlan(form, image: nil) }),
+        ]
+        for (what, prepare) in plans {
+            server.forget()
+            do {
+                _ = try await prepare()
+                XCTFail("\(what) was prepared with a minimum of 0")
+            } catch let failure as PlanRunner.Failure {
+                guard case .minimumNotConfirmed = failure else { return XCTFail("\(what): \(failure)") }
+            }
+            XCTAssertEqual(server.paths.filter { $0.hasPrefix("POST") }, [], "\(what): refused before anything is asked")
+        }
+    }
+
     /// Fails before the change: a create's developer buy was capped by `form.quote` as the config mapped it, or by the
     /// contract itself, so a quote the build doesn't pin got a plan spending it.
     func testALaunchCreateWithAQuoteTheBuildDoesntPinGetsNoPlan() async throws {
