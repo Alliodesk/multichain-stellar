@@ -1,8 +1,10 @@
 // Settle (docs/DESIGN-stellar-parity.md §4.8, §6.11): the outcome of logged transactions still pending, from RPC: the
 // users' (lite.tx_log: status, the fee charged, what the step delivered, its plan step and sponsorship) and the
-// keeper's (lite.keeper_log).
+// keeper's (lite.keeper_log); and the sponsorships whose request stopped before it recorded what came of them.
 import { sql, tableExists } from "../../_shared/db.ts";
+import { errorText } from "../../_shared/http.ts";
 import { LoggedTx, settle } from "../../_shared/plans.ts";
+import { releaseSponsorship, settleSponsorship, sponsorshipSent } from "../../_shared/sponsor.ts";
 import { txStatus } from "../../_shared/stellar.ts";
 
 /** A transaction still unseen this long after it was logged has expired without landing (a step is valid for 10
@@ -30,7 +32,41 @@ export async function settlePending(): Promise<number> {
     await settle(r as unknown as LoggedTx, s);
     n++;
   }
-  return n + await settleKeeperLog();
+  return n + await settleSponsorships() + await settleKeeperLog();
+}
+
+/** Closes the sponsorships whose request stopped before it recorded what came of them, EXPIRED_MS after they were made:
+ *  still reserved, or sent with no logged transaction for the loop above to settle. While one is open its address can't
+ *  be sponsored again. One whose transaction landed or failed is settled by that; a reservation with no transaction, or
+ *  whose transaction the network never took and can't any more, is released, and one counted as sent failed. A
+ *  transaction is only asked for in its first hours, while RPC surely still knows it (testnet's keeps about 13): after
+ *  that "not found" would prove nothing, and the sponsorship stays as it is. One that can't be read now is left for the
+ *  next run. */
+async function settleSponsorships(): Promise<number> {
+  const rows = await sql()`
+    select id, status, tx_hash from lite.sponsorships s
+     where created_at < now() - make_interval(secs => ${EXPIRED_MS / 1000})
+       and (status = 'reserved' or status = 'sent' and not exists (select 1 from lite.tx_log t where t.hash = s.tx_hash))
+       and (tx_hash is null or created_at > now() - interval '6 hours')
+     order by created_at limit 20`;
+  let n = 0;
+  for (const r of rows) {
+    const id = r.id as string;
+    const hash = r.tx_hash as string | null;
+    try {
+      const s = hash === null ? null : await txStatus(hash);
+      if (r.status === "reserved" && (hash === null || s?.status === "PENDING")) {
+        await releaseSponsorship(id);
+      } else if (hash !== null && s !== null) {
+        await sponsorshipSent(id, hash);
+        await settleSponsorship(hash, s.status === "SUCCESS" ? "success" : "failed", s.status === "PENDING" ? "0" : s.feeCharged);
+      }
+      n++;
+    } catch (err) {
+      console.warn(`settle: sponsorship ${id} not closed this run`, errorText(err, 200));
+    }
+  }
+  return n;
 }
 
 async function settleKeeperLog(): Promise<number> {

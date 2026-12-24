@@ -314,7 +314,7 @@ they are stored in `lite.job_runs` or answered to the cron call, whose answers p
 | `auth_nonces` | Sign-in challenges | `nonce`, `address`, `expires_at`, `used_at` |
 | `plans` | What the server built | `id`, `address`, `kind`, `steps` (jsonb: step id, built hash, xdr, intent), `expires_at` |
 | `tx_log` | Every submission, with who paid it (`fee_payer`: the user, the sponsor, or Friendbot) | `hash`, `inner_hash`, `address`, `plan_id`, `step_id`, `kind`, `status`, `fee_charged`, `ledger`, `error` |
-| `sponsorships` | What Alliodesk's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
+| `sponsorships` | What Alliodesk's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `tx_hash`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
 | `swap_quotes` | Quotes the build step redeems | `id`, `address`, `request`, `best`, `alternatives`, `expires_at` |
 | `launches` | Indexed launches + curve state | `token`, `creator`, `name`, `symbol`, `uri`, `quote`, reserves, `completed`, `graduated`, `pair`, `last_price`, `volume`, `trades` |
 | `launch_trades` | Curve and pool trades | `event_id`, `token`, `trader`, `side`, `quote_amount`, `token_amount`, `fee`, `price`, `ledger`, `ts` |

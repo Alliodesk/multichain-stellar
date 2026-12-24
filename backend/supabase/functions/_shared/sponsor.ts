@@ -4,10 +4,11 @@
 // Postgres (lite.reserve_sponsorship, migrations 05, 15 and 16), never in memory: once per address and kind, at most
 // LITE_SPONSOR_MAX_ATTEMPTS attempts, a daily count and fee cap per kind, a daily cap per IP (stored only as an HMAC
 // under LITE_JWT_SECRET), and one daily ceiling for everything the sponsor account pays. A reservation is then sent,
-// released (nothing reached the network) or settled from its transaction's outcome.
+// released (nothing reached the network) or settled from its transaction's outcome; one left open by a request that
+// stopped halfway is closed by the indexer (lite-indexer/jobs/settle.ts), from the hash recorded before it was sent.
 import { sql } from "./db.ts";
 import { env } from "./env.ts";
-import { ApiError } from "./http.ts";
+import { ApiError, ipBucket } from "./http.ts";
 
 export type SponsorKind = "activate" | "starter";
 
@@ -19,11 +20,12 @@ export function utcDay(at: Date = new Date()): string {
   return at.toISOString().slice(0, 10);
 }
 
-/** HMAC-SHA256(LITE_JWT_SECRET, ip + "|" + day) in hex: the IP's daily count without the IP. */
+/** HMAC-SHA256(LITE_JWT_SECRET, ipBucket(ip) + "|" + day) in hex: the daily count of the IP's group (an IPv4 address
+ *  alone, an IPv6 one with its /64, as the rate limits count them) without the IP. */
 export async function ipHash(ip: string, day = utcDay()): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(env.jwtSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`${ip}|${day}`)));
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`${ipBucket(ip)}|${day}`)));
   return Array.from(mac, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -81,6 +83,12 @@ export async function reserveSponsorship(address: string, kind: SponsorKind, ip:
   const { id, refusal } = rows[0] as { id: string | null; refusal: Refusal | null };
   if (!id) throw refusalError(kind, refusal ?? "once");
   return id;
+}
+
+/** The reserved sponsorship's transaction is signed and about to be sent. Recorded first, so that whatever becomes of
+ *  the request, the sponsorship can be settled by what became of its transaction (lite-indexer/jobs/settle.ts). */
+export async function sponsorshipSigned(id: string, hash: string): Promise<void> {
+  await sql()`update lite.sponsorships set tx_hash = ${hash}, updated_at = now() where id = ${id} and status = 'reserved'`;
 }
 
 /** The reserved sponsorship's transaction reached the network. */
