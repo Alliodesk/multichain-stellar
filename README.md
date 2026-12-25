@@ -12,6 +12,7 @@ seed phrase to write down and no XLM to buy first.
 > **Status: live on Stellar testnet.** Test assets have no value. Mainnet and the App Store release are next on the
 > [roadmap](#roadmap).
 
+[Built during the hackathon](#built-during-stellar-hacks-full-orbit) · [What isn't finished](#what-isnt-finished) ·
 [How to run](#how-to-run) · [Docs](https://alliodesk.gitbook.io/docs) · [X](https://x.com/alliodesk) ·
 [Contracts on StellarExpert](#deployed-contracts-testnet)
 
@@ -111,13 +112,14 @@ after that. [The full comparison](https://github.com/Alliodesk/multichain-stella
 - **A more reliable API and indexer** ([PR 38](https://github.com/Alliodesk/multichain-stellar/pull/38)).
 - **A new sign-in screen** ([PR 30](https://github.com/Alliodesk/multichain-stellar/pull/30)) and **one command to run the app** ([PR 37](https://github.com/Alliodesk/multichain-stellar/pull/37)).
 
-**What was already there.** The contracts (deployed on 15 October and 18 November), sponsored onboarding, Swap, Earn,
-Launch, Disperse, Portfolio and profiles. Limit orders were first written on 5 December and switched off on 14 December,
+**What was already there.** The contracts (deployed on 15 October and 18 November), the on-device verifier, passkey
+accounts, sponsored onboarding, Swap, Earn, Launch, Disperse, Portfolio and profiles. Limit orders were first written on 5 December and switched off on 14 December,
 before submissions opened. Most of launch liquidity was written on 28 November. [PR 35](https://github.com/Alliodesk/multichain-stellar/pull/35), merged on
 25 December, is work from 6 December. No contract code was written during the hackathon.
 
-**On testnet.** We sent all of these from our own accounts. The trades that filled our limit order were sent by other
-testnet accounts.
+**On testnet, during the hackathon.** The first three rows use what we worked on in the hackathon; the rest use features
+that already existed. We sent all of these from our own accounts. The trades that filled our limit order were sent by
+other testnet accounts.
 
 | What | Transaction |
 |---|---|
@@ -140,14 +142,14 @@ the hackathon, on [3 December](https://stellar.expert/explorer/testnet/tx/7bf2d9
 - **Testnet only, and its numbers can look wrong.** On 25 December an instant swap paid about 1.8 USDC for 1 XLM,
   Stellar's test order book paid about 0.14, and the app valued XLM at its real price of about $0.12. Earn's rates come
   from test activity too, and network fees can jump: most transactions above cost under 1 XLM, but
-  [one of ours](https://stellar.expert/explorer/testnet/tx/2fd8fad74d1cadba99955703820e07fdf0b152a2905f6287460f7ff894584e83) on 22 December cost 188 XLM.
+  [one of ours](https://stellar.expert/explorer/testnet/tx/2fd8fad74d1cadba99955703820e07fdf0b152a2905f6287460f7ff894584e83) on 22 December cost 188 XLM, nearly all of it testnet storage rent.
 - **Earn's USDC** is the test USDC of Blend's own testnet pool, not the USDC used elsewhere in the app. The XLM market
   works straight away.
 - **Limit orders** cover XLM and USDC on testnet. Few people trade there, so an order can wait a long time.
 - **Aquarius** often has no testnet route the app can use. The other two venues then quote alone.
-- **Notifications** follow your own actions. Nothing is sent when an order fills while the app is closed.
+- **Notifications** follow your own actions. Nothing is sent when a waiting order fills.
 - **Key export** works for passkey and imported accounts, but not yet for Apple, Google or email accounts.
-- **iPhone only**, and **no external audit yet**. One is planned before mainnet.
+- **iPhone only**, and **no external audit yet**. One is planned before our own contracts go to mainnet.
 
 ## How it uses Stellar
 

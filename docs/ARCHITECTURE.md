@@ -3,7 +3,8 @@
 Alliodesk was formerly called DyorHQ.
 
 Status: this design was written on 11 October 2026, when the app also ran on Monad and Stellar was for internal testers.
-Alliodesk now runs on Stellar testnet only, and the beta is open. For current accounts, fees and Disperse, see
+Alliodesk now runs on Stellar testnet only, and the beta is open. Sections 1, 2, 3.2 and 6 describe the earlier
+two-network app, not the current one. For current accounts, fees and Disperse, see
 [DESIGN-stellar-native.md](DESIGN-stellar-native.md). In the code, "Lite" is the Stellar app, "Pro" is the earlier Monad
 app, and "DyorHQ" or "dyor" is Alliodesk's former name.
 
@@ -29,7 +30,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 
 1. *"Two chains doubles the surface and halves the focus."* Lite is not a port. It is a different product for a
    different user: save, earn, swap, launch, pay many at once, cash out. Monad Pro keeps perps, memecoins and Moments.
-   One toggle, one account, two interfaces. The Monad app is not touched before the Oct 13 submission.
+   One toggle, one account, two interfaces.
 2. *"Stellar users don't want memecoins."* Then the launchpad is the cheapest experiment we will ever run: the same
    curve math as Monad, ~1,000 lines of Rust, no new liquidity venue. If it doesn't move, Lite still stands on
    earn + swap + cash.
@@ -106,13 +107,8 @@ flowchart LR
    nothing else is custodial.
 4. *Contained blast radius.* Lite shares the Alliodesk Supabase project (`fmnjqrguvopusfufmirs`, DECISIONS #17) but
    keeps its own schema, functions, cron job, Vault entries and bucket, and its functions connect as `lite_api`, a
-   role that can reach only `lite.*`. The repo is separate. Lite's cron step also tries to keep pg_net (schema `net`,
-   project-wide, so the Pro app's roles too) to the roles that queue requests: it revokes what `PUBLIC`, `anon`,
-   `authenticated` and `lite_api` hold there, while the role that applies it (`postgres`), `service_role` and
-   `supabase_functions_admin` keep `net.http_post` (migration 20261121000020). A privilege granted by the extension's
-   owner stays, which on the hosted project is most likely all of them until Supabase support revokes them: the cron
-   step reads back which of those roles still reach `net` and says so, and `hosted-deploy.sh verify` lists each
-   privilege.
+   role that can reach only `lite.*`. The repo is separate. Lite's cron step also revokes pg_net (schema `net`) from the
+   roles that don't queue requests (migration 20261121000020).
 
 ### 3.1 Transaction pipeline
 
@@ -263,8 +259,8 @@ Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.4.1 (the 16.x LTS line
 3.3.1. Blend's SDK pins its own Stellar SDK (16.3.0); the overrides in `backend/supabase/functions/package.json` resolve
 it onto the same 16.4.1, and axios, which that SDK pins at 1.20.0, onto 1.22.0. So `deno.lock`, which every local and
 CI run uses, holds one Stellar SDK and one axios (deno.json's `"nodeModulesDir": "none"` keeps Deno resolving from its
-cache with a package.json beside it; whether the hosted deploy bundles from the lock is not yet verified,
-VERIFICATION.md). CI runs deno against `deno.lock` with `--frozen`, `backend/tests/unit/dependencies.test.ts` keeps the
+cache with a package.json beside it; whether the hosted deploy bundles from the lock has not been
+verified). CI runs deno against `deno.lock` with `--frozen`, `backend/tests/unit/dependencies.test.ts` keeps the
 override on deno.json's pin and the HTTP client packages at their fixed versions, and `.github/workflows/deps.yml` runs
 `deno audit` and `cargo audit` weekly and on every lock change.
 
