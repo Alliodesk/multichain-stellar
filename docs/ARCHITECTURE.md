@@ -1,11 +1,13 @@
-# Alliodesk Multichain: Stellar Lite + Monad Pro
+# Architecture
 
 Alliodesk was formerly called DyorHQ.
 
-Status: design v1, 2026-10-11. Scope: Stellar **testnet**, internal testers only, until the Metropolis hackathon
-ends and access is granted on purpose. Owner: Jay. Repo: `DyorHQ/multichain-stellar` (public).
+Status: this design was written on 11 October 2026, when the app also ran on Monad and Stellar was for internal testers.
+Alliodesk now runs on Stellar testnet only, and the beta is open. For current accounts, fees and Disperse, see
+[DESIGN-stellar-native.md](DESIGN-stellar-native.md). In the code, "Lite" is the Stellar app, "Pro" is the earlier Monad
+app, and "DyorHQ" or "dyor" is Alliodesk's former name.
 
-## 1. Kill Critics: can Alliodesk go multichain on Stellar?
+## 1. Can the app run on Stellar?
 
 **Verdict: yes.** Wallet, swap, yield, launchpad, collectibles, cash in/out and a Monad bridge all have working
 primitives on Stellar today. Three features change shape, and four facts set hard limits. Everything below was
@@ -23,7 +25,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 | Bridge (removed from the Stellar app for now by commit 4df139ef; its code is in that commit's parent) | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
 | Cash in/out | SEP-24 anchors | Removed until mainnet (API-lite.md §15) | testanchor.stellar.org (testnet). MoneyGram needs allowlisting; Africa: Link (NGN), ClickPesa (KES); no GHS rail found |
 
-**The critic's best shots, answered**
+**Common objections**
 
 1. *"Two chains doubles the surface and halves the focus."* Lite is not a port. It is a different product for a
    different user: save, earn, swap, launch, pay many at once, cash out. Monad Pro keeps perps, memecoins and Moments.
@@ -385,7 +387,7 @@ internal project, where Stellar is a network next to Monad, picked from a chip o
 - **`StellarCore`** (pure Swift + swift-crypto, builds and tests on Linux and iOS):
   - StrKey.
   - A strict XDR decoder for the operations Lite signs; anything else fails to decode and is never signed.
-  - `TxVerifier`, the same rules as the server's `verify.ts`, held to it by 39 shared vectors.
+  - `TxVerifier`, the same rules as the server's `verify.ts`, held to it by 400 shared vectors.
   - SEP-5, BIP-39, SEP-53 and HKDF derivations; ed25519 signing; SAC ids.
 - **`LiteClient`**:
   - `LiteAPI`, a typed actor for every endpoint.
@@ -445,7 +447,7 @@ Profile (app): Network section (the chip, the chain, Stellar account → LiteAcc
 
 ## 7. Environments
 
-| | Testnet (now) | Mainnet (after Metropolis, behind a new decision) |
+| | Testnet (now) | Mainnet (planned) |
 |---|---|---|
 | Stellar RPC | `https://soroban-testnet.stellar.org` | A provider (Validation Cloud, Ankr, QuickNode, Blockdaemon) |
 | Horizon | `https://horizon-testnet.stellar.org` | `https://horizon.stellar.org` (path finding only) |
@@ -476,24 +478,8 @@ the functions refuse to start.
 
 ## 9. Testing and verification
 
-What ran, and the evidence, are in [VERIFICATION.md](VERIFICATION.md).
-
-- **Contracts:** 31 tests. They include graduation against the real Soroswap factory, pair and router WASM fetched
-  from testnet. `deploy-contracts.ts` deploys and smoke-tests on testnet.
-- **Backend:**
-  - Deno unit tests (verifier, auth, router, routes, indexer, the signing service).
-  - Migrations plus SQL tests on Postgres 16 (RLS closed to anon and authenticated, the budget function, candles).
-  - `backend/tests/e2e/lite_e2e.ts` runs the whole journey on testnet as the phone would.
-- **iOS:**
-  - StellarKit's 11 tests on Linux and macOS: the official SEP-5 vector, 39 verifier vectors shared with the server,
-    and a live testnet journey in Swift.
-  - DyorLite and the harness build in Xcode, and DyorLite's tests run on the iOS Simulator, locally and in CI on
-    macOS (`.github/workflows/ios.yml`).
+The suites, their commands and their latest results are in [VERIFICATION.md](VERIFICATION.md).
 
 ## 10. Roadmap
 
-1. **Now → Metropolis (internal):** testnet, internal TestFlight group, invite-only. Harden from tester feedback.
-2. **Mainnet beta:** provider RPC, 1Click bridge, MoneyGram + one Africa anchor, DeFindex vaults next to Blend, Privy
-   Stellar wallets for Apple/Google accounts, contract audit before real money.
-3. **Grow:** OpenZeppelin smart accounts with passkeys (secp256r1, protocol 21+) so Lite needs no seed at all; Lite
-   as the default for new Web2 users with Pro one tap away; more chains through the same `Chain` boundary.
+See the [README's roadmap](../README.md#roadmap).
