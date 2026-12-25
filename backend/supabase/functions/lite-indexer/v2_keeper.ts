@@ -45,6 +45,7 @@ import {
   newTx,
   requireAccount,
   type RestorePreamble,
+  rentHeadroom,
   restoreTx,
   rpcServer,
   sendSigned,
@@ -177,7 +178,7 @@ export function rpcChain(net: NetworkConfig = env.network): Chain {
     },
     async restore(preamble, target) {
       const acct = await requireAccount(keeper().publicKey());
-      const tx = withInclusionBid(restoreTx(acct, preamble, 120), await keeperBid());
+      const tx = withInclusionBid(restoreTx(acct, preamble, 120, await rentHeadroom()), await keeperBid());
       const hash = await keeperSend("ttl", tx, { target, restore: true });
       source = null;
       const s = await waitForTx(hash, 20_000);

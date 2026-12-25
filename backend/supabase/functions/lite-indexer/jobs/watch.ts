@@ -190,6 +190,80 @@ export function decodePairEvent(topics: unknown[], data: unknown, token0IsLaunch
   return null;
 }
 
+/** A launch pool's LP moving (docs/DESIGN-launch-liquidity.md §4.6): a deposit or a withdrawal with its LP, its amounts and
+ *  the reserves after it, in the launch token and its quote; or the pair's own LP token changing hands. */
+export type LpEvent =
+  | { kind: "deposit" | "withdraw"; to: string; liquidity: bigint; amountToken: bigint; amountQuote: bigint; reserveToken: bigint; reserveQuote: bigint }
+  | { kind: "transfer"; from: string; to: string; amount: bigint };
+
+/** A Soroswap pair's event that moves LP: its deposit and withdraw, and its LP token's transfers (mints and burns move
+ *  only the supply). Null for any other event. */
+export function decodeLpEvent(topics: unknown[], data: unknown, token0IsLaunch: boolean): LpEvent | null {
+  if (String(topics[0]) === "SoroswapPair") {
+    const name = String(topics[1]);
+    if (name !== "deposit" && name !== "withdraw") return null;
+    const d = data as Record<string, unknown>;
+    const [a0, a1, r0, r1] = [d.amount_0, d.amount_1, d.new_reserve_0, d.new_reserve_1].map((v) => BigInt(v as bigint));
+    const [amountToken, amountQuote, reserveToken, reserveQuote] = token0IsLaunch ? [a0, a1, r0, r1] : [a1, a0, r1, r0];
+    return { kind: name, to: String(d.to), liquidity: BigInt(d.liquidity as bigint), amountToken, amountQuote, reserveToken, reserveQuote };
+  }
+  const move = decodeTokenEvent(topics, data);
+  return move?.kind === "transfer" ? { kind: "transfer", from: move.from, to: move.to, amount: move.amount } : null;
+}
+
+const isqrt = (n: bigint): bigint => {
+  if (n < 2n) return n;
+  let x = n;
+  let y = (x + 1n) / 2n;
+  while (y < x) {
+    x = y;
+    y = (x + n / x) / 2n;
+  }
+  return x;
+};
+
+/** A deposit's value in √k units, the cost basis it adds: isqrt(r_token · r_quote) · L / T after it, with the LP supply
+ *  before it worked out from the deposit itself (the pair minted L = min_i(a_i · T / r_i) rounded down against the
+ *  reserves before it, so T is at least L · r_i / a_i on each side; the largest of those is within a unit of L of T).
+ *  Null for a pool's first deposit (a graduation's: there was no supply), or one that can't be read. */
+export function depositPrincipal(ev: Extract<LpEvent, { kind: "deposit" | "withdraw" }>): bigint | null {
+  const before = [[ev.reserveToken - ev.amountToken, ev.amountToken], [ev.reserveQuote - ev.amountQuote, ev.amountQuote]];
+  if (ev.liquidity <= 0n || before.some(([r, a]) => r <= 0n || a <= 0n)) return null;
+  const supply = before.map(([r, a]) => (ev.liquidity * r + a - 1n) / a).reduce((x, y) => (x > y ? x : y));
+  return (isqrt(ev.reserveToken * ev.reserveQuote) * ev.liquidity) / (supply + ev.liquidity);
+}
+
+/** The contracts whose LP is never a position: the pair itself, and DyorHQ's (the locker holds the launch's LP for ever;
+ *  the launchpads and executors pass it on at graduation). */
+function notAPosition(account: string, pair: string): boolean {
+  const c = env.network.contracts as unknown as Record<string, unknown>;
+  const dyor = ["launchpad", "launchpadV2", "lpLocker", "execSoroswap", "execAquarius"].map((k) => c[k]).filter((v) => typeof v === "string");
+  return account === pair || dyor.includes(account);
+}
+
+/** Records a pair's LP event to the positions it moves, each once (lite.record_lp_event): a deposit to its account, a
+ *  withdrawal for the record, a transfer out of one account and into another. */
+export async function recordLpEvent(member: Member, ev: LpEvent, e: Event): Promise<void> {
+  const ts = new Date(e.ledgerClosedAt);
+  const txHash = e.txHash ?? null;
+  const rows: [string, string, bigint, LpEvent | null, bigint | null][] = [];
+  if (ev.kind === "transfer") {
+    if (!notAPosition(ev.from, member.contract)) rows.push([`${e.id}:out`, ev.from, ev.amount, null, null]);
+    if (!notAPosition(ev.to, member.contract)) rows.push([`${e.id}:in`, ev.to, ev.amount, null, null]);
+  } else if (!notAPosition(ev.to, member.contract)) {
+    rows.push([e.id, ev.to, ev.liquidity, ev, ev.kind === "deposit" ? depositPrincipal(ev) : null]);
+  }
+  for (const [id, account, lp, amounts, principal] of rows) {
+    const kind = ev.kind === "transfer" ? (id.endsWith(":out") ? "transfer_out" : "transfer_in") : ev.kind;
+    const a = amounts && amounts.kind !== "transfer" ? amounts : null;
+    await sql()`
+      select lite.record_lp_event(${id}, ${member.token}, ${member.contract}, ${account}, ${kind}, ${lp.toString()},
+                                  ${a ? a.amountToken.toString() : null}, ${a ? a.amountQuote.toString() : null},
+                                  ${a ? a.reserveToken.toString() : null}, ${a ? a.reserveQuote.toString() : null},
+                                  ${principal === null ? null : principal.toString()}, ${txHash}, ${e.ledger}, ${ts}) as recorded`;
+  }
+}
+
 // ------------------------------------------------------------------------------------------------ recording
 
 type Event = rpc.Api.EventResponse;
@@ -261,7 +335,10 @@ async function handleWatched(e: Event, members: Map<string, Member>): Promise<bo
   }
   const ev = decodePairEvent(topics, data, member.token0IsLaunch === true);
   if (ev) await recordPoolEvent(member, ev, e);
-  return ev !== null;
+  // Launch liquidity's positions (docs/DESIGN-launch-liquidity.md §4.6), from the same events and the LP token's own.
+  const lp = decodeLpEvent(topics, data, member.token0IsLaunch === true);
+  if (lp) await recordLpEvent(member, lp, e);
+  return ev !== null || lp !== null;
 }
 
 // ------------------------------------------------------------------------------------------------ the job
@@ -283,7 +360,7 @@ export async function takeUp(net: NetworkConfig = env.network): Promise<number> 
   // listed shows its picture only once the picture is verified against its upload ticket (_shared/launch_metadata.ts
   // metadataFor). The check that verifies it sets it on the launch (_shared/media.ts settle), whichever check that is,
   // and the media job's repair sets it on a launch recorded after that check (repairLaunchImages), so a launch gets it
-  // on networks without a v1 launchpad too, where this job doesn't run; here it is set as well where it is still
+  // on networks without a v1 launchpad too, where this take-up doesn't run; here it is set as well where it is still
   // missing, and taken off a launch recorded with it while its upload is still to come. A check that can't be read
   // right now changes nothing: a verified picture never disappears for one failed read. A rejected picture never comes
   // back: its launch is unlisted here, and the rejection itself took it off the launch (_shared/media.ts rejectUpload).
@@ -469,9 +546,17 @@ export interface WatchReport {
  *  that have caught up. A group that can't be read doesn't stop the others; when none of those tried can be, the run
  *  fails with the last error. */
 export async function watchContracts(): Promise<WatchReport | { skipped: string }> {
-  if (!env.network.contracts.launchpad) return { skipped: "no launchpad on this network" };
+  // Without a v1 launchpad (testnet-qa, mainnet) there is no v1 launch to take up, but v2's contracts are watched here
+  // all the same, as v2_events.ts hands them over: each launch token from its launch (its transfers, holders and
+  // balances) and each Soroswap pair from its graduation (its trades, syncs and launch liquidity;
+  // docs/DESIGN-launch-liquidity.md §4.6). With nothing handed over yet, there is nothing to read.
+  const v1 = env.network.contracts.launchpad !== null;
+  if (!v1) {
+    const [{ watched }] = await sql()`select exists (select 1 from lite.watch_contracts) as watched`;
+    if (watched !== true) return { skipped: "no v1 launchpad and nothing watched on this network" };
+  }
   const deadline = Date.now() + RUN_MS;
-  const takenUp = await takeUp();
+  const takenUp = v1 ? await takeUp() : 0;
   await group();
   const health = await rpcServer().getHealth();
   const all = await groups();

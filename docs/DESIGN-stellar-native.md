@@ -176,6 +176,8 @@ Measured 2026-11-18.
 | launchClaim | claims, rescues, a recipient change | 30 (30) | 121,918 | a recipient change with 0.37 days left on the launch's entries, bumped to 30 days, 1,640,277 (simulated) | 3,290,000 / 3,300,000 | aged state |
 | disperse | Disperse | 25 (25) | 288,236 | – | 580,000 / 590,000 | the p90 (see the exception) |
 | restore | restoreFootprint | 0 | – | – | 1,000,000 / 1,010,000 | not measured: the earlier value kept |
+| lpAdd | the Soroswap router's add_liquidity into a launch's pool | 1 (1, testnet-qa) | – | a first add, writing the account's LP balance, 852,433 to 853,597 (recorded 2026-11-28) | 1,710,000 / 1,720,000 | the recorded add (aged state not yet recorded: a mainnet gate) |
+| lpRemove | the Soroswap router's remove_liquidity from a launch's pool | 2 (2, testnet-qa) | – | a removal of half a position, 84,778 (recorded 2026-11-28) | 1,230,000 / 1,240,000 | an exception: the swap class's ceiling kept, above 2 × the measure, until an aged-state removal is recorded |
 
 - **Aged state:** a contract bumps the entries it touches once they fall under its threshold (Blend a user's position
   under 100 days, to 120; launchpad-v2 every launch entry under 7 days, to 30), and protocol 30 restores an archived

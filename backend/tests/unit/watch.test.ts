@@ -18,7 +18,9 @@
 //   picture unlisted once that picture is rejected against its upload ticket, never while Storage can't check it, and
 //   shown only once it is verified (taken off while its upload is still to come, kept while Storage can't check it);
 // - reconcile: each balance read live is handed to lite.reconcile_balance with the ledger it was read at, and counted
-//   by what that answers.
+//   by what that answers;
+// - a network without a v1 launchpad (testnet-qa, mainnet): nothing is read until a v2 pair is watched, then its events
+//   are, launch liquidity included, and no v1 launch is taken up.
 import { Address, Keypair, nativeToScVal, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import { fakeSql, type Row, setTestEnv } from "../fixtures/routes/harness.ts";
@@ -366,13 +368,26 @@ function groupRows(groups: { id: number; start: number; cursor?: string; members
   );
 }
 
-/** The watch job's database with these groups and nothing to take up or group: answers its reads, keeps its writes. */
-function watchDatabase(rows: Row[]) {
+/** The watch job's database with these groups and nothing to take up or group: answers its reads, keeps its writes
+ *  (the take-up's reads among them, so a test can tell whether it ran). `watched`: whether lite.watch_contracts holds
+ *  anything (asked only without a v1 launchpad). */
+function watchDatabase(rows: Row[], watched = true) {
   const writes: [string, unknown[]][] = [];
   replaceSql(fakeSql((q, p) => {
-    if (q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name, symbol, uri, image_url from lite.launches")) return [];
+    if (q.startsWith("select exists (select 1 from lite.watch_contracts) as watched")) {
+      writes.push([q, p]);
+      return [{ watched }];
+    }
+    if (q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name, symbol, uri, image_url from lite.launches")) {
+      writes.push([q, p]);
+      return [];
+    }
     if (q.startsWith("select contract, from_ledger from lite.watch_contracts")) return [];
     if (q.startsWith("select g.id, g.start_ledger")) return rows;
+    if (q.startsWith("select lite.record_lp_event(")) {
+      writes.push([q, p]);
+      return [];
+    }
     if (q.startsWith("select lite.record_token_event(")) {
       writes.push([q, p]);
       return [{ recorded: true }];
@@ -730,4 +745,110 @@ Deno.test("reconcile: each balance read live goes to lite.reconcile_balance with
     [ECAT, B, "90000000", 5_200_000],
     [ECAT, C, "90000000", 5_200_000],
   ].sort((x, y) => String(x[1]).localeCompare(String(y[1]))));
+});
+
+// ------------------------------------------------------------------------------------------------ launch liquidity
+
+Deno.test("launch liquidity: a pair's deposit and withdraw, and its LP token's transfers, decode as LP events; mints and burns don't", () => {
+  // The graduation's recorded deposit, its launch token being token_1 here.
+  const graduation = w.decodeLpEvent(topicsOf(RECORDED.deposit), mirrored(RECORDED.deposit), false);
+  assert(graduation !== null && graduation.kind === "deposit");
+  assertEquals([graduation.to, graduation.amountToken, graduation.reserveToken], [PAD, graduation.reserveToken, graduation.reserveToken]);
+  // A pool's first deposit has no supply before it: no basis.
+  assertEquals(w.depositPrincipal(graduation), null);
+  const ev = (name: string, fields: Record<string, bigint>) =>
+    native(struct({ ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, i128(v)])), to: new Address(TRADER).toScVal() }));
+  const withdraw = w.decodeLpEvent(["SoroswapPair", "withdraw"], ev("w", { liquidity: 5n, amount_0: 7n, amount_1: 3n, new_reserve_0: 70n, new_reserve_1: 30n }), true);
+  assertEquals(withdraw, { kind: "withdraw", to: TRADER, liquidity: 5n, amountToken: 7n, amountQuote: 3n, reserveToken: 70n, reserveQuote: 30n });
+  assertEquals(w.decodeLpEvent(["transfer", TRADER, PAIR], 9n, true), { kind: "transfer", from: TRADER, to: PAIR, amount: 9n });
+  assertEquals(w.decodeLpEvent(["mint", PAIR, TRADER], 9n, true), null);
+  assertEquals(w.decodeLpEvent(["burn", PAIR], 9n, true), null);
+  assertEquals(w.decodeLpEvent(["SoroswapPair", "swap"], {}, true), null);
+  assertEquals(w.decodeLpEvent(["SoroswapPair", "sync"], {}, true), null);
+});
+
+Deno.test("launch liquidity: a deposit's cost basis is its √k value, with the supply before it worked out from the deposit itself", () => {
+  const isqrt = (n: bigint): bigint => {
+    let x = n, y = (n + 1n) / 2n;
+    while (y < x) [x, y] = [y, (y + n / y) / 2n];
+    return x;
+  };
+  // A pool of 2,069M tokens and 4,324 XLM whose supply is T, and a deposit minted as the pair mints it.
+  const [rt, rq] = [2_069_138_080_000_000n, 43_245_550_000n];
+  for (const total of [isqrt(rt * rq), isqrt(rt * rq) * 3n / 2n + 12_345n]) {
+    const at = 1_000_000_000_000n;
+    const aq = (at * rq) / rt;
+    const minted = [(at * total) / rt, (aq * total) / rq].reduce((x, y) => (x < y ? x : y));
+    const principal = w.depositPrincipal({ kind: "deposit", to: TRADER, liquidity: minted, amountToken: at, amountQuote: aq, reserveToken: rt + at, reserveQuote: rq + aq });
+    const exact = (isqrt((rt + at) * (rq + aq)) * minted) / (total + minted);
+    assert(principal !== null);
+    // Within the rounding of the supply worked out (under one LP unit of the deposit's size in √k units).
+    const diff = principal > exact ? principal - exact : exact - principal;
+    assert(diff <= 1n + isqrt(rt * rq) / total, `${principal} vs ${exact}`);
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ without a v1 launchpad
+
+Deno.test("without a v1 launchpad, nothing is read until v2 hands a contract over; then a launch token's and a pair's events are, launch liquidity included, and nothing is taken up", async () => {
+  const network = Deno.env.get("LITE_NETWORK");
+  Deno.env.set("LITE_NETWORK", "mainnet");
+  try {
+    const { env } = await import("../../supabase/functions/_shared/env.ts");
+    assertEquals(env.network.contracts.launchpad, null);
+    // Nothing handed over yet: the run asks only that, and reads nothing.
+    let writes = watchDatabase([], false);
+    rpcCalls.length = 0;
+    assertEquals(await w.watchContracts(), { skipped: "no v1 launchpad and nothing watched on this network" });
+    assertEquals([writes.length, rpcCalls.length], [1, 0]);
+
+    // A v2 launch token handed over at its launch, no pair yet: its transfers are read.
+    writes = watchDatabase(groupRows([{ id: 3, start: 1_000, members: [{ contract: OLD_A, from: 1_000 }] }]));
+    rpcAnswer = slidingChain(1_000, [transferAt(OLD_A, 1_100)]);
+    const tokens = await w.watchContracts() as { events: number; takenUp: number };
+    assertEquals([tokens.events, tokens.takenUp], [1, 0]);
+    assertEquals(writes.filter(([q]) => q.startsWith("select lite.record_token_event(")).length, 1);
+
+    // A graduated v2 launch's pair, handed over at its graduation: its LP token's transfer between two accounts.
+    const OTHER = "GBUQWP3BOUZX34TOND2QV7QQ7K7VJTG6VSE7WMLBTMDJLLAW7YKGU6EP";
+    writes = watchDatabase([{
+      id: 7,
+      start_ledger: 5_000,
+      cursor: null,
+      ledger: 4_999,
+      contract: PAIR,
+      role: "pair",
+      token: ECAT,
+      from_ledger: 5_000,
+      pair_token0_is_launch: true,
+    }]);
+    const lpTransfer = {
+      type: "contract",
+      ledger: 5_010,
+      ledgerClosedAt: "2026-11-28T09:00:00Z",
+      contractId: PAIR,
+      id: eventId(5_010, 1),
+      inSuccessfulContractCall: true,
+      txHash: "tx5010",
+      topic: [xdr.ScVal.scvSymbol("transfer"), new Address(TRADER).toScVal(), new Address(OTHER).toScVal()].map((t) => t.toXDR("base64")),
+      value: nativeToScVal(9n, { type: "i128" }).toXDR("base64"),
+    };
+    rpcAnswer = (method: string, params: any) => {
+      if (method === "getHealth") return { status: "healthy", oldestLedger: 4_000, latestLedger: 5_100, ledgerRetentionWindow: 120_000 };
+      if (method !== "getEvents") throw new Error(`no ${method} in this test`);
+      const ids: string[] = params.filters.flatMap((f: any) => f.contractIds);
+      return { latestLedger: 5_100, events: ids.includes(PAIR) ? [lpTransfer] : [], cursor: cursorAt(5_100) };
+    };
+    const report = await w.watchContracts() as { events: number; takenUp: number; failed: number };
+    assertEquals([report.events, report.takenUp, report.failed], [1, 0, 0]);
+    // Both sides of the transfer recorded as positions' moves.
+    const lp = writes.filter(([q]) => q.startsWith("select lite.record_lp_event(")).map(([, p]) => [p[0], p[3], p[4], p[5]]);
+    assertEquals(lp, [[`${lpTransfer.id}:out`, TRADER, "transfer_out", "9"], [`${lpTransfer.id}:in`, OTHER, "transfer_in", "9"]]);
+    // No v1 take-up ran, in either run: none of its reads was asked.
+    const takeUp = writes.filter(([q]) => q.startsWith("select l.token, l.creator") || q.startsWith("select token, creator, name, symbol, uri, image_url"));
+    assertEquals(takeUp, []);
+  } finally {
+    if (network === undefined) Deno.env.delete("LITE_NETWORK");
+    else Deno.env.set("LITE_NETWORK", network);
+  }
 });

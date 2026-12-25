@@ -1026,7 +1026,7 @@ public final class LiteStore {
 
     /// A coin's quote asset (its contract), from the launches read, else its page, read without its candles (the page's
     /// slowest read, and none is needed here).
-    private func quoteAsset(of token: String) async throws -> String {
+    func quoteAsset(of token: String) async throws -> String {
         if let quote = launchQuotes[token] { return quote }
         return try await launchDetail(token, candles: nil).launch.quote
     }

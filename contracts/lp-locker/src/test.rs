@@ -987,6 +987,186 @@ fn sqrt_product_is_exact_beyond_u128() {
     }
 }
 
+// ------------------------------------------------------------------------------------------------ outside liquidity
+
+/// A graduated launch's pool that anyone may add liquidity to (docs/DESIGN-launch-liquidity.md §3), with what the
+/// keeper has harvested from it so far.
+struct OutsideWorld {
+    t: T,
+    pair: Address,
+    token: Address,
+    quote: Address,
+    fee_on: bool,
+    /// (base, quote) paid out by every harvest so far.
+    harvested: (i128, i128),
+}
+
+impl OutsideWorld {
+    /// A launch graduated with Soroswap's protocol fee off or on (it is off on both networks).
+    fn new(fee_on: bool) -> Self {
+        let t = setup();
+        if fee_on {
+            t.as_anyone(|| soroswap_factory::Client::new(&t.e, &t.factory).set_fees_enabled(&true));
+        }
+        let (pair, token, quote) = launch(&t);
+        Self { t, pair, token, quote, fee_on, harvested: (0, 0) }
+    }
+
+    /// Ten round trips of 1% of the graduation's quote: an hour's growth stays well under the round cap.
+    fn trade(&self) {
+        self.t.churn(&self.pair, 10, POOL_QUOTE / 100);
+    }
+
+    /// The keeper's harvest an hour later. With the protocol fee off it is checked against §8.2's model; with it on,
+    /// the pair mints Soroswap's share inside the locker's own withdrawal, so the payout falls just short of the model's
+    /// estimate and the locker's value may dip under its principal (DESIGN-stellar-contracts-v2.md, the venue risks).
+    fn harvest(&mut self) {
+        self.t.advance(HOUR);
+        let (base, quote) = if self.fee_on {
+            self.t.locker().harvest(&self.pair)
+        } else {
+            let done = harvest(&self.t, &self.pair);
+            (done.base_out, done.quote_out)
+        };
+        self.harvested = (self.harvested.0 + base, self.harvested.1 + quote);
+    }
+
+    /// The locked position's (√k value, growth above its principal).
+    fn locked(&self) -> (i128, i128) {
+        let x = expected(&self.t, &self.pair);
+        (x.current, x.growth)
+    }
+
+    /// `who` adds `base` and `quote` through Soroswap's router, as the app's `lp_add` does. Returns the LP minted.
+    fn add(&self, who: &Address, base: i128, quote: i128) -> i128 {
+        self.t.give(&self.token, who, base);
+        self.t.give(&self.quote, who, quote);
+        self.t.as_anyone(|| {
+            let deadline = self.t.now() + 600;
+            let (_, _, lp) = soroswap_router::Client::new(&self.t.e, &self.t.router).add_liquidity(
+                &self.token,
+                &self.quote,
+                &base,
+                &quote,
+                &0,
+                &0,
+                who,
+                &deadline,
+            );
+            lp
+        })
+    }
+
+    /// `who` removes `lp` through the router, as the app's `lp_remove` does.
+    fn remove(&self, who: &Address, lp: i128) {
+        self.t.as_anyone(|| {
+            let deadline = self.t.now() + 600;
+            soroswap_router::Client::new(&self.t.e, &self.t.router).remove_liquidity(
+                &self.token,
+                &self.quote,
+                &lp,
+                &0,
+                &0,
+                who,
+                &deadline,
+            )
+        });
+    }
+
+    /// What an outside deposit or withdrawal may add to the locked position's growth: the pair's rounding, under one
+    /// unit of each token, which only ever favours the LP that stays. One unit of a token is worth √k / (2 × its
+    /// reserve) in √k units, so the dust comes almost all from the smaller side: about 100 units here.
+    fn rounding_dust(&self) -> i128 {
+        let (rb, rq, _) = self.t.pool_state(&self.pair);
+        let root = isqrt_u128(rb as u128 * rq as u128) as i128;
+        root / rb + root / rq + 2
+    }
+
+    /// After an outside deposit or withdrawal: the locked position lost no value, gained no more than rounding dust,
+    /// and (with the protocol fee off) still covers its principal (I-K1).
+    fn assert_untouched(&self, before: (i128, i128), what: &str) {
+        let (value, growth) = self.locked();
+        let dust = self.rounding_dust();
+        assert!(value >= before.0, "{what}: the locked position lost value ({} < {})", value, before.0);
+        assert!(growth - before.1 <= dust, "{what}: counted as growth ({} → {growth}, dust {dust})", before.1);
+        if !self.fee_on {
+            assert_principal_covered(&self.t, &self.pair);
+        }
+    }
+}
+
+/// An outside LP doubles a launch's pool, takes half of its LP out and then the rest, while the pool trades exactly as
+/// a twin pool that nobody joins. Its own deposits and withdrawals never count as the locker's growth, and the
+/// locker's harvests from the shared pool never exceed the twin's on either side: outside liquidity only shares the
+/// pool's fees. With Soroswap's protocol fee off and on.
+#[test]
+fn outside_liquidity_only_shares_the_fees_and_never_counts_as_growth() {
+    for fee_on in [false, true] {
+        let mut alone = OutsideWorld::new(fee_on);
+        let mut shared = OutsideWorld::new(fee_on);
+        let outsider = Address::generate(&shared.t.e);
+
+        let before = shared.locked();
+        let (rb, rq, total) = shared.t.pool_state(&shared.pair);
+        let minted = shared.add(&outsider, rb, rq);
+        assert!(minted >= total - 1, "the outside LP doubled the pool ({minted} of {total})");
+        shared.assert_untouched(before, "add");
+        for w in [&mut alone, &mut shared] {
+            w.trade();
+            w.harvest();
+        }
+
+        let before = shared.locked();
+        shared.remove(&outsider, minted / 2);
+        shared.assert_untouched(before, "remove half");
+        for w in [&mut alone, &mut shared] {
+            w.trade();
+            w.harvest();
+        }
+
+        let before = shared.locked();
+        let rest = shared.t.balance(&shared.pair, &outsider);
+        shared.remove(&outsider, rest);
+        assert_eq!(shared.t.balance(&shared.pair, &outsider), 0);
+        shared.assert_untouched(before, "remove the rest");
+        for w in [&mut alone, &mut shared] {
+            w.trade();
+            w.harvest();
+        }
+
+        let (a, s) = (alone.harvested, shared.harvested);
+        assert!(s.0 > 0 && s.1 > 0, "fee {fee_on}: the shared pool's locker harvested nothing");
+        assert!(s.0 <= a.0 && s.1 <= a.1, "fee {fee_on}: shared {s:?} above alone {a:?}");
+    }
+}
+
+/// An outside deposit above the pool's ratio leaves its excess in the reserves for every LP. The locker counts its
+/// share of that excess as growth, as it counts any donation, and harvests no more than that share, valued at the
+/// price the outside LP deposited at. (At the price the excess leaves behind, the locker's base side is worth a little
+/// more: about x/4 more for an excess of x of the quote reserve.)
+#[test]
+fn an_unbalanced_outside_deposit_is_a_donation_the_locker_shares() {
+    let w = OutsideWorld::new(false);
+    let outsider = Address::generate(&w.t.e);
+    let locked_lp = w.t.pos(&w.pair).lp;
+    let (rb, rq, total) = w.t.pool_state(&w.pair);
+    let (rb0, rq0) = (rb, rq);
+    // Half the pool, plus 0.25% of the quote reserve beyond the ratio, straight into the pair: the router never sends
+    // an excess.
+    let extra = rq / 400;
+    w.t.give(&w.token, &w.pair, rb / 2);
+    w.t.give(&w.quote, &w.pair, rq / 2 + extra);
+    let minted = w.t.as_anyone(|| soroswap_pair::Client::new(&w.t.e, &w.pair).deposit(&outsider));
+    assert!(w.locked().1 > 0, "the excess is growth");
+    assert_principal_covered(&w.t, &w.pair);
+
+    w.t.advance(HOUR);
+    let done = harvest(&w.t, &w.pair);
+    let harvested = done.quote_out + done.base_out * rq0 / rb0;
+    let share = extra * locked_lp / (total + minted);
+    assert!(harvested > 0 && harvested <= share + 1, "harvested {harvested}, the locker's share {share}");
+}
+
 // ------------------------------------------------------------------------------------------------ payouts
 
 #[test]

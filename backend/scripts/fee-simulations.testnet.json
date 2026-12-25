@@ -59,6 +59,8 @@
     {"class": "launchTrade", "label": "Sell a coin held since October: four of the holder's entries archived, restored inline (simulated under protocol 30, with prepare()'s headroom)", "resourceFee": "852768", "date": "2026-11-18", "stack": "testnet"},
     {"class": "aquarius", "label": "the p90 transaction, along a route the verifiers take (third party)", "resourceFee": "54038", "date": "2026-11-17", "hash": "eefc435cf2be9caf58c667580f1d887143ac78763b83e6b4b7b0ab8dbbd0c12f"},
     {"class": "earnDeposit", "label": "the p90 transaction (DyorHQ's)", "resourceFee": "729815", "date": "2026-11-17", "hash": "50077c416a2281fe1d3dbe4bf5d1cc51465a36f8641a3a00bef1199fdf536b11"},
-    {"class": "disperse", "label": "the p90 transaction (DyorHQ's)", "resourceFee": "288236", "date": "2026-11-17", "hash": "e602eadf3f9a0cb094a14a0b6a76ed0b51211f1461f96ffd6348102abc88b2e5"}
+    {"class": "disperse", "label": "the p90 transaction (DyorHQ's)", "resourceFee": "288236", "date": "2026-11-17", "hash": "e602eadf3f9a0cb094a14a0b6a76ed0b51211f1461f96ffd6348102abc88b2e5"},
+    {"class": "lpAdd", "kind": "lp_add", "label": "A first add of launch liquidity, writing the account's LP balance (recorded transaction, lite_e2e_v2's liquidity journey)", "resourceFee": "853597", "date": "2026-11-28", "stack": "testnet-qa", "hash": "eb769250f571c946d6386944d6ece32074bbd14b8782d40b8bc133e355794bb9"},
+    {"class": "lpRemove", "kind": "lp_remove", "label": "A removal of half a launch-liquidity position (recorded transaction, lite_e2e_v2's liquidity journey)", "resourceFee": "84778", "date": "2026-11-28", "stack": "testnet-qa", "hash": "1a100b6df92bc544e5e538b13f499c877befc756345b478724b685dd367f5f59"}
   ]
 }

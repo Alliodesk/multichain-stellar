@@ -3,7 +3,10 @@
 // token, the public view of ?address= without one.
 // - spot: XLM and every trustline (liquidity-pool shares aside), the registry's assets as themselves and any other as
 //   an unverified classic asset, named from the asset directory (directory.ts) and priced only in the registry.
-// - earn: the account's Blend positions (earn.ts).
+// - earn: the account's Blend positions (earn.ts) and, in `liquidity`, its launch liquidity (liquidity.ts), read
+//   together: either failing fails the part. A liquidity position's value moves as √(coin's USD price × quote's USD
+//   price) (`liquidityChange`); without either change it is left out of change24h's figures, as an unpriced holding
+//   is. The public view reads its indexed LP and each pool at most a minute old, with no cost basis.
 // - launch: the DyorHQ launch tokens it holds, counted here only. For the owner, the indexed balance
 //   (lite.token_balances, and every launch it traded) is confirmed by a live balance(), at most 50 at once; when that
 //   read fails, the indexed one stands, marked stale. The public view reads the indexed balances only: no RPC call for
@@ -18,7 +21,7 @@
 // The public view leaves DyorHQ's history null (Earn's record, a launch's cost basis and P&L), answers every account
 // alike, member or not, and is kept 15 s per address.
 import type postgres from "postgres";
-import type { EarnPosition, Holdings, LaunchHolding, SpotHolding, Usd, View } from "./contract.ts";
+import type { EarnPosition, Holdings, LaunchHolding, LiquidityPosition, SpotHolding, Usd, View } from "./contract.ts";
 import { classicAssetInfo } from "./assets.ts";
 import { num, sql } from "./db.ts";
 import { directory } from "./directory.ts";
@@ -27,6 +30,7 @@ import { env } from "./env.ts";
 import { baseReserve, positionOf as xlmPositionOf } from "./fees.ts";
 import { ApiError, errorText } from "./http.ts";
 import { Fill, launchRowOf, positionOf, PriceContext, scaled, unitsText } from "./launchpad.ts";
+import { liquidityPositions } from "./liquidity.ts";
 import { AssetInfo, assetById, NetworkConfig, PriceRef } from "./networks.ts";
 import type { LiveCount } from "./ratelimit.ts";
 import { pricingOf, referencePrices, RefPrice, REFS, usdOf } from "./refprices.ts";
@@ -246,6 +250,36 @@ async function existsOnRpc(address: string): Promise<boolean> {
   }
 }
 
+/** A liquidity position's 24-hour change. Valued at its pool's price, a full-range position is worth 2·√(k·p) of the
+ *  quote, so in dollars it moves as √(coin's USD price × quote's USD price), fees aside: 1 + c = √((1 + c_coin)(1 +
+ *  c_quote)). Null when either change is unknown. */
+export function liquidityChange(coin: number | null, quote: number | null): number | null {
+  if (coin === null || quote === null || coin <= -1 || quote <= -1) return null;
+  return Math.sqrt((1 + coin) * (1 + quote)) - 1;
+}
+
+/** Each liquidity position's 24-hour change, by launch token, from its coin's (its launch's) and its quote's. A read
+ *  that fails leaves them unknown: the answer stands without them. */
+async function liquidityChanges(lp: LiquidityPosition[], refs: Record<PriceRef, RefPrice>, net: NetworkConfig, now: number): Promise<Map<string, number | null>> {
+  const out = new Map<string, number | null>();
+  if (lp.length === 0) return out;
+  try {
+    const rows = await sql()`
+      select l.*, lite.token_price_at(l.token, ${new Date(now - DAY)}) as price_24h
+        from lite.launches l
+       where l.token = any(${lp.map((p) => p.token)})` as unknown as Row[];
+    const p = await priceContext(rows, refs, net, now);
+    for (const r of rows) {
+      const launch = launchRowOf(r, p);
+      const ref = assetById(net, launch.quote)?.priceRef;
+      out.set(launch.token, liquidityChange(launch.isNew ? null : launch.change24h, ref ? refs[ref].change24h : null));
+    }
+  } catch (err) {
+    console.warn("holdings: the liquidity positions' changes couldn't be read", errorText(err, 200));
+  }
+  return out;
+}
+
 /** An Earn position's 24-hour change: its asset's reference price's. */
 function earnChange(p: EarnPosition, refs: Record<PriceRef, RefPrice>, net: NetworkConfig): number | null {
   const ref = assetById(net, p.asset)?.priceRef;
@@ -262,22 +296,27 @@ export async function holdings(address: string, scope: View, now: number = Date.
       const acct = await classicBalances(address);
       return { acct, rows: await spotRows(acct, refs, net) };
     }, { acct: null as ClassicAccount | null, rows: [] as SpotHolding[] }),
-    part("earn", () => positions(address, scope, net, now), [] as EarnPosition[]),
+    part("earn", async () => {
+      const [blend, lp] = await Promise.all([positions(address, scope, net, now), liquidityPositions(address, null, { refs, scope, now })]);
+      return { blend, lp: lp.positions };
+    }, { blend: [] as EarnPosition[], lp: [] as LiquidityPosition[] }),
     part("launch", () => launchRows(address, owner, refs, net, now), [] as LaunchHolding[]),
   ]);
   const exists = spot.ok ? spot.value.acct !== null : await existsOnRpc(address);
+  const lpChanges = await liquidityChanges(earn.value.lp, refs, net, now);
   const complete = spot.ok && earn.ok && launch.ok;
   const sum = (ok: boolean, values: Usd[]) => (ok ? usd4(values.reduce<number>((a, v) => a + (v ?? 0), 0)) : null);
   const totals = {
     spot: sum(spot.ok, spot.value.rows.map((r) => r.valueUsd)),
-    earn: sum(earn.ok, earn.value.map((p) => p.valueUsd ?? null)),
+    earn: sum(earn.ok, [...earn.value.blend.map((p) => p.valueUsd ?? null), ...earn.value.lp.map((p) => p.valueUsd)]),
     launch: sum(launch.ok, launch.value.map((l) => l.valueUsd)),
   };
 
   // What moved in 24 hours: every holding with a balance, its value and its change.
   const held: { value: Usd; change: number | null }[] = [
     ...spot.value.rows.filter((r) => BigInt(r.balance) > 0n).map((r) => ({ value: r.valueUsd, change: r.change24h })),
-    ...earn.value.map((p) => ({ value: p.valueUsd ?? null, change: earnChange(p, refs, net) })),
+    ...earn.value.blend.map((p) => ({ value: p.valueUsd ?? null, change: earnChange(p, refs, net) })),
+    ...earn.value.lp.map((p) => ({ value: p.valueUsd, change: lpChanges.get(p.token) ?? null })),
     ...launch.value.map((l) => ({ value: l.valueUsd, change: l.change24h })),
   ];
   let moved = 0;
@@ -296,7 +335,8 @@ export async function holdings(address: string, scope: View, now: number = Date.
     pricing: pricingOf(net),
     xlm: xlmPositionOf(spot.value.acct, reserve),
     spot: spot.value.rows,
-    earn: earn.value,
+    earn: earn.value.blend,
+    liquidity: earn.value.lp,
     launch: launch.value,
     totals: {
       ...totals,

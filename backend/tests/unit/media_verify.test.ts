@@ -252,6 +252,8 @@ const database = fakeSql((q, p) => {
     tickets.delete(String(p[0]));
     return [];
   }
+  // The watch job, without a v1 launchpad: no pair handed over by v2 here.
+  if (q.startsWith("select exists (select 1 from lite.watch_contracts) as watched")) return [{ watched: false }];
   throw new Error(`unexpected query: ${q}`);
 });
 // A transaction, as Postgres runs one: what it wrote to the tickets and launches is undone when it fails.
@@ -415,7 +417,7 @@ Deno.test("the media job gives a launch recorded while its picture's check could
   Deno.env.set("LITE_NETWORK", "mainnet");
   try {
     assertEquals(env.network.contracts.launchpad, null);
-    assertEquals(await watchContracts(), { skipped: "no launchpad on this network" }, "the v1 take-up doesn't run here");
+    assertEquals(await watchContracts(), { skipped: "no v1 launchpad and nothing watched on this network" }, "the v1 take-up doesn't run here");
     // Pictures verified before their launches were recorded, so the verification found no launch to set them on, and
     // each launch was recorded with no image while its check couldn't be read (launch_metadata.ts imageUnknown).
     const [late, rejected, missing, pending, clip, shown] = [path("late"), path("rejected"), path("missing"), path("pending"), path("clip", "mp4"), path("shown")];

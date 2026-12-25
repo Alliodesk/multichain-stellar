@@ -65,6 +65,35 @@
         }
       }
     },
+    "%@ of the pool" : {
+      "comment" : "Stellar Home, My Holdings' Earn tab, under a liquidity position: the account's share of the pool. The value is a percentage (1.25%)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ del pool"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ du pool"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "풀의 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "占资金池 %@"
+          }
+        }
+      }
+    },
     "Earned" : {
       "comment" : "[tight] Stellar Home, My Holdings' Earn tab: under the interest a position has earned so far, in dollars",
       "localizations" : {
@@ -148,6 +177,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "免费领取 %@ 个测试 XLM，仅限一次"
+          }
+        }
+      }
+    },
+    "Liquidity" : {
+      "comment" : "[tight] Stellar Home, My Holdings' Earn tab: a chip on a row that is the account's liquidity in a launch coin's pool, not a Blend loan",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liquidité"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유동성"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流动性"
           }
         }
       }
@@ -473,6 +531,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "获取 XLM 用于网络费用。此次兑换的费用由 Alliodesk 支付。"
+          }
+        }
+      }
+    },
+    "Value" : {
+      "comment" : "[tight] Stellar Home, My Holdings' Earn tab: under what a liquidity position would withdraw now, in dollars",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeur"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가치"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价值"
           }
         }
       }

@@ -294,6 +294,7 @@ replaceSql(fakeSql((q, ps) => {
       : [];
   }
   if (q === "select token from lite.token_balances where address = ? and balance > 0") return [{ token: ECAT }];
+  if (q.startsWith("select p.pair, p.token, p.lp::text as lp,")) return [];
   if (q === "select token, symbol, name from lite.launches where token = ?") return [];
   throw new Error(`unexpected query: ${q}`);
 }));

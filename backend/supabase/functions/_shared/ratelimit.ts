@@ -107,8 +107,9 @@ export interface RateLimits {
  *  only its ceiling over every caller, since each caller is already limited by its base class (view per IP without a
  *  token, session per account with one), and a per-IP limit of its own would take the page from everyone behind one
  *  shared IP. Either one at 0 closes its side of the route, a view answered from what was kept included
- *  (refuseIfClosed). `live` and `live_public` are the same kind of class for five more reads that may reach the RPC
- *  or Horizon (GET /v1/assets, holdings, account, earn/positions, launchpad/me: liveCount), with a
+ *  (refuseIfClosed). `live` and `live_public` are the same kind of class for seven more reads that may reach the RPC
+ *  or Horizon (GET /v1/assets, holdings, account, earn/positions, launchpad/me, launches/:token/liquidity and
+ *  liquidity/positions: liveCount; the last two count every request), with a
  *  session and without one: only a ceiling over every caller, counted by the route's handler just before its first
  *  read that reaches the chain, never for an answer given from what was kept, so at 0 or full they refuse only the
  *  requests that would read the chain. `metadata` (POST /v1/launches/metadata, which writes a public JSON object and a
@@ -370,13 +371,14 @@ export async function takeRates(requested: Bucket[]): Promise<void> {
 export type LiveCount = () => Promise<void>;
 
 /** The count of a read that reaches the RPC or Horizon for its answer against its ceiling over every caller: `live`
- *  (LITE_RATE_LIVE_GLOBAL) with a session, `live_public` (LITE_RATE_LIVE_PUBLIC_GLOBAL) without one. The five routes
+ *  (LITE_RATE_LIVE_GLOBAL) with a session, `live_public` (LITE_RATE_LIVE_PUBLIC_GLOBAL) without one. The seven routes
  *  that use it, and only they (the other GETs that read the chain count in their base class alone): GET /v1/assets
  *  whenever it reads the chain (the account's trustlines, an issuer's listing, an exact CODE:G…'s supply, an issuer's
  *  stellar.toml, a contract the registry, the listed launches and the launch index don't answer: routes/assets.ts);
  *  GET /v1/holdings and GET /v1/account (every owner's view, and a public view whose 15 s copy this isolate doesn't
  *  hold); GET /v1/earn/positions where the network has Blend pools; GET /v1/launchpad/me when a coin the user created
- *  has no curve this isolate kept the last 30 s. The route's handler makes one per request and hands it to the reads,
+ *  has no curve this isolate kept the last 30 s; GET /v1/launches/:token/liquidity and GET /v1/liquidity/positions on
+ *  every request (routes/liquidity.ts: each reads its pools, the public view's at most a minute old). The route's handler makes one per request and hands it to the reads,
  *  each of which calls it just before it reaches the chain and never for an answer it gives from what was kept (an
  *  isolate's copy, the public 15 s copy, an index read, the registry, the asset directory's table). However often it
  *  is called, the request is counted once: later calls answer what the first did. Over the ceiling, at 0, or with the
