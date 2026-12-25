@@ -1,15 +1,16 @@
-// RPC failures as clients see them: an RPC client's own error text (which can carry the RPC's URL, a keyed provider's
-// included) is logged with its URLs stripped and never answered; a refused simulation keeps its contract error.
+// RPC failures as clients see them: a failed account read is that failure, never an account that isn't there; an RPC
+// client's own error text (which can carry the RPC's URL, a keyed provider's included) is logged with its URLs stripped
+// and never answered; a refused simulation keeps its contract error.
 // Errors in logs: an unhandled error is logged as one line of text, its stack with every URL stripped but the stack
 // frames' file URLs, never as the error object (whose own fields can hold a database statement and its parameters, or
 // an HTTP client's request); a warning names only the error's message, URLs stripped; every log line in the functions
 // that names a caught error goes through errorText or redactUrls.
 import { Account, Contract, Keypair } from "@stellar/stellar-sdk";
-import { assert, assertEquals, assertThrows } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects, assertThrows } from "jsr:@std/assert@1";
 import { setTestEnv } from "../fixtures/routes/harness.ts";
 
 setTestEnv();
-const { prepare, newTx, rpcServer } = await import("../../supabase/functions/_shared/stellar.ts");
+const { loadAccount, prepare, newTx, requireAccount, rpcServer } = await import("../../supabase/functions/_shared/stellar.ts");
 const { env } = await import("../../supabase/functions/_shared/env.ts");
 const { ApiError, errorResponse, errorText, redactDeep, redactUrls } = await import("../../supabase/functions/_shared/http.ts");
 
@@ -49,6 +50,33 @@ const SECRETS = ["FAKEKEY", "rpc.example", "not-a-password", "db.example.test", 
 // STELLAR_RPC_URL stays unset: the environment checks it before any client is made (env.network), so a value it
 // refuses never reaches the client.
 rpcServer({ ...env.network, rpcUrl: KEYED });
+
+Deno.test("an account read that failed is RPC's error, never an account that isn't there: only an empty answer is 409 account_inactive", async () => {
+  // Fails before the fix: the SDK's own account read says "Account not found" whatever went wrong, so an active account
+  // was told to activate itself.
+  const address = Keypair.random().publicKey();
+  const server = rpcServer() as unknown as Record<string, unknown>;
+  const answers = (read: () => Promise<unknown>) => (server.getLedgerEntries = read);
+  try {
+    for (const reason of ["upstream request timeout", "Request failed with status code 503"]) {
+      answers(() => Promise.reject(new Error(reason)));
+      for (const read of [loadAccount, requireAccount]) {
+        const failed = await assertRejects(() => read(address), ApiError);
+        assertEquals([failed.status, failed.code, failed.detail], [502, "rpc_unavailable", { raw: reason }]);
+      }
+    }
+    answers(() => Promise.resolve({ entries: [], latestLedger: 1 }));
+    assertEquals(await loadAccount(address), null);
+    const e = await assertRejects(() => requireAccount(address), ApiError);
+    assertEquals([e.status, e.code], [409, "account_inactive"]);
+    // There: its sequence number to the last digit.
+    answers(() => Promise.resolve({ entries: [{ val: { account: () => ({ seqNum: () => 9223372036854775807n }) } }], latestLedger: 1 }));
+    const account = await requireAccount(address);
+    assertEquals([account.accountId(), account.sequenceNumber()], [address, "9223372036854775807"]);
+  } finally {
+    delete server.getLedgerEntries;
+  }
+});
 
 /** errorResponse's answer to `err`, and what it logged; every logged argument must be text. */
 async function unhandled(err: unknown): Promise<{ status: number; code: string; logged: string[] }> {

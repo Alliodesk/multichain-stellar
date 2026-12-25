@@ -472,10 +472,15 @@ enum XDRDecode {
         case 1: return TimeBounds(minTime: try r.uint64(), maxTime: try r.uint64())
         case 2:
             let tb = try r.optional { r in TimeBounds(minTime: try r.uint64(), maxTime: try r.uint64()) }
-            _ = try r.optional { r in (try r.uint32(), try r.uint32()) } // ledger bounds
-            _ = try r.optional { r in try r.int64() } // min seq num
-            _ = try r.uint64() // min seq age
-            _ = try r.uint32() // min seq ledger gap
+            _ = try r.optional { r in (try r.uint32(), try r.uint32()) } // ledger bounds: they only narrow when it is valid
+            // A condition on the account's sequence number (a floor, an age, a ledger gap) is nothing the app builds:
+            // refused, as an extra signer is.
+            let minSequence = try r.optional { r in try r.int64() }
+            let minSequenceAge = try r.uint64()
+            let minSequenceLedgerGap = try r.uint32()
+            guard minSequence == nil, minSequenceAge == 0, minSequenceLedgerGap == 0 else {
+                throw XDRError.unsupported("sequence conditions")
+            }
             let extra = try r.array(max: 2, "extra signers") { r -> Int32 in
                 let st = try r.int32()
                 switch st {

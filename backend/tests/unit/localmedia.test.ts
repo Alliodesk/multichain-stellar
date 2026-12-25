@@ -144,6 +144,13 @@ Deno.test("an upload ticket on the local stack: URLs on LITE_PUBLIC_BASE; the up
   assertEquals((await send(ticket.publicUrl)).bytes, PNG);
 });
 
+Deno.test("a ticket is for one of the listed types: a name that is no entry of the list is refused as any other type", async () => {
+  for (const type of ["text/html", "", "constructor", "toString", "__proto__", "hasOwnProperty"]) {
+    const e = await assertRejects(() => media.signedUpload(ME, type, PNG.length)) as { status?: number; code?: string };
+    assertEquals([e.status, e.code], [400, "bad_type"], type);
+  }
+});
+
 Deno.test("an upload must name the path's content type and fit the ticket's size; a refused one leaves nothing behind", async () => {
   const ticket = await media.signedUpload(ME, "image/png", PNG.length);
   for (const type of ["image/jpeg", "application/octet-stream", ""]) {

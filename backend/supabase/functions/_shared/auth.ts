@@ -127,15 +127,28 @@ async function ensureTester(address: string, inviteCode: unknown): Promise<{ add
   // A code that is given is checked and used, invite gate or not.
   if (typeof inviteCode !== "string") throw forbidden("bad_invite", "That code isn't valid, has expired or was already used.");
   const codeHash = hex(await sha256(inviteCode.trim().toUpperCase()));
-  return await sql().begin(async (tx) => {
-    const inv = await tx`
-      update lite.invites set uses = uses + 1
-       where code_hash = ${codeHash} and uses < max_uses and expires_at > now()
-      returning id, label`;
-    if (inv.length === 0) throw forbidden("bad_invite", "That code isn't valid, has expired or was already used.");
-    await tx`insert into lite.testers (address, invite_id, label) values (${address}, ${inv[0].id}, ${inv[0].label})`;
-    return { address, label: inv[0].label as string };
-  });
+  try {
+    return await sql().begin(async (tx) => {
+      const inv = await tx`
+        update lite.invites set uses = uses + 1
+         where code_hash = ${codeHash} and uses < max_uses and expires_at > now()
+        returning id, label`;
+      if (inv.length === 0) throw forbidden("bad_invite", "That code isn't valid, has expired or was already used.");
+      await tx`insert into lite.testers (address, invite_id, label) values (${address}, ${inv[0].id}, ${inv[0].label})`;
+      return { address, label: inv[0].label as string };
+    });
+  } catch (err) {
+    // Two sign-ins of one new address at once: the other registered it first. This one's insert met that row
+    // (unique_violation) or, with a code for one use, found the code used (bad_invite), and its own use of the code
+    // went back with its transaction. The address is then the tester the first sign-in made it, as it is for every
+    // later sign-in; with no such row the failure stands.
+    const code = (err as { code?: unknown } | null)?.code;
+    if (code !== "23505" && !(err instanceof ApiError && code === "bad_invite")) throw err;
+    const made = await sql()`select address, label, revoked_at from lite.testers where address = ${address}`;
+    if (made.length === 0) throw err;
+    if (made[0].revoked_at) throw forbidden("access_revoked", "Access to Stellar was turned off for this account.");
+    return { address, label: (made[0].label as string) ?? null };
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ refresh tokens

@@ -49,6 +49,16 @@ export function rpcServer(net: NetworkConfig = env.network): rpc.Server {
   return rpcClient;
 }
 
+/** RPC's latest ledger, by its number. From getHealth, which names it in a few bytes: getLatestLedger's answer carries
+ *  the whole ledger too, hundreds of kilobytes the SDK decodes for one number. getHealth refuses while RPC is behind the
+ *  chain or still starting, so this throws then, and never answers an old ledger as the latest: on testnet the indexer
+ *  clears its tables when the ledger goes backwards. For the same reason an answer that names no ledger throws. */
+export async function latestLedger(): Promise<number> {
+  const { latestLedger: ledger } = await rpcServer().getHealth();
+  if (!Number.isInteger(ledger) || ledger < 1) throw new Error("RPC names no latest ledger");
+  return ledger;
+}
+
 /** How long a simulation may take before the same one is sent again (`hedged`). Stellar's public RPC answers a call in
  *  about 0.3 s, but now and then holds one for 10 s or more (getHealth too), and a launch's ticket waits on a dozen of
  *  them: its state, its quote and its trade's build. */
@@ -144,7 +154,20 @@ export const sv = {
   vec: (items: xdr.ScVal[]) => xdr.ScVal.scvVec(items),
 };
 
-export const native = scValToNative;
+/** `v` with U+0000 taken out of every string it holds, map keys included. A contract's String is any bytes, and
+ *  Postgres keeps no text or jsonb value with that character: a statement given one fails, whatever else it carries.
+ *  Byte strings and the SDK's own objects are returned as they are. */
+export function withoutNul<T>(v: T): T {
+  if (typeof v === "string") return (v.includes("\u0000") ? v.replaceAll("\u0000", "") : v) as T;
+  if (Array.isArray(v)) return v.map((x) => withoutNul(x)) as T;
+  if (v !== null && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [withoutNul(k), withoutNul(x)])) as T;
+  }
+  return v;
+}
+
+/** A contract value as a native one (scValToNative), its strings without U+0000 (withoutNul). */
+export const native = (v: xdr.ScVal): any => withoutNul(scValToNative(v));
 
 export function classicAsset(spec: string): Asset {
   if (spec === "native") return Asset.native();
@@ -170,13 +193,24 @@ export function isMuxedId(a: string): boolean {
 
 // ------------------------------------------------------------------------------------------------ accounts
 
+/** RPC couldn't be asked: `err` as the API answers it. */
+function rpcUnanswered(err: unknown): ApiError {
+  const msg = String((err as any)?.message ?? err);
+  return new ApiError(502, "rpc_unavailable", "Stellar RPC didn't answer. Try again.", { raw: msg.slice(0, 300) });
+}
+
+/** The account with its sequence number, or null when it isn't on the ledger. A failed read is 502 rpc_unavailable: the
+ *  SDK's own getAccount answers "Account not found" for that too, which would tell an active account to activate
+ *  itself. */
 export async function loadAccount(address: string): Promise<Account | null> {
+  const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: Keypair.fromPublicKey(address).xdrPublicKey() }));
+  let entries: rpc.Api.LedgerEntryResult[];
   try {
-    return await rpcServer().getAccount(address);
+    ({ entries } = await rpcServer().getLedgerEntries(key));
   } catch (err) {
-    if (String(err).toLowerCase().includes("not found")) return null;
-    throw err;
+    throw rpcUnanswered(err);
   }
+  return entries.length ? new Account(address, entries[0].val.account().seqNum().toString()) : null;
 }
 
 export async function requireAccount(address: string): Promise<Account> {
@@ -406,8 +440,7 @@ export async function prepare(tx: Transaction): Promise<Transaction> {
   try {
     sim = await simulate(tx);
   } catch (err) {
-    const msg = String((err as any)?.message ?? err);
-    throw new ApiError(502, "rpc_unavailable", "Stellar RPC didn't answer. Try again.", { raw: msg.slice(0, 300) });
+    throw rpcUnanswered(err);
   }
   if (rpc.Api.isSimulationError(sim)) {
     throw new ApiError(422, "simulation_failed", simulationMessage(sim.error), { raw: sim.error.slice(0, 600) });
@@ -454,7 +487,7 @@ export async function viewAt(contract: string, fn: string, args: xdr.ScVal[] = [
   const tx = newTx(source, 30).addOperation(new Contract(contract).call(fn, ...args)).build();
   const r = await simulate(tx);
   if (rpc.Api.isSimulationError(r)) throw new ApiError(422, "simulation_failed", simulationMessage(r.error), { raw: r.error.slice(0, 600) });
-  return { value: r.result ? scValToNative(r.result.retval) : undefined, ledger: r.latestLedger };
+  return { value: r.result ? native(r.result.retval) : undefined, ledger: r.latestLedger };
 }
 
 export async function invoke(source: Account, contract: string, fn: string, args: xdr.ScVal[], timeoutSec = USER_TX_TIMEOUT_S): Promise<Transaction> {
@@ -715,7 +748,7 @@ export function settledEvents(r: Pick<rpc.Api.GetSuccessfulTransactionResponse, 
       const id = e.contractId();
       if (!id) continue;
       const body = e.body().v0();
-      out.push({ contract: StrKey.encodeContract(id as any), topics: body.topics().map((t) => scValToNative(t)), data: scValToNative(body.data()) });
+      out.push({ contract: StrKey.encodeContract(id as any), topics: body.topics().map((t) => native(t)), data: native(body.data()) });
     } catch { /* not an event we can read */ }
   }
   return out;
@@ -729,7 +762,7 @@ export async function txStatus(hash: string): Promise<Settled> {
   if (r.status === rpc.Api.GetTransactionStatus.SUCCESS) {
     let rv: unknown;
     try {
-      rv = r.returnValue ? scValToNative(r.returnValue) : undefined;
+      rv = r.returnValue ? native(r.returnValue) : undefined;
     } catch {
       rv = undefined;
     }

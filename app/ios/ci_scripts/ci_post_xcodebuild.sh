@@ -54,7 +54,10 @@ if ! python3 -I scripts/stellar-release-gate.py built "$DERIVED" "$APP" >&2; the
   exit 1
 fi
 
-SCANNER=../scripts/dev/secret-scan.sh
+# The scanner is this repository's own, at its root: app/scripts/dev holds the iOS app repository's older copy, which
+# knows neither the Stellar secret seeds nor the backend's keys (.secrets/). Without git, the copy beside app/ios.
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || REPO_ROOT=..
+SCANNER=$REPO_ROOT/scripts/dev/secret-scan.sh
 [[ -f $SCANNER ]] || { echo "error: $SCANNER is missing; refusing to ship an unchecked archive." >&2; exit 1; }
 LEAKS=()
 if grep -rqE 'alchemy\.com/v2/[A-Za-z0-9_-]|infura\.io/v3/[0-9a-f]|quiknode\.pro/[0-9a-f]' "$ARCHIVE"; then LEAKS+=("keyed RPC provider URL"); fi

@@ -721,10 +721,11 @@ async function withEnvAsync<T>(vars: Record<string, string | undefined>, fn: () 
   }
 }
 
-/** Stellar RPC at ledger `latest`, with no events: the API's RPC client answers without a network. */
-function rpcAt(latest: number): void {
+/** Stellar RPC at ledger `latest`, with no events: the API's RPC client answers without a network. An Error: what
+ *  getHealth refuses with, as it does while RPC is behind the chain or still starting. */
+function rpcAt(latest: number | Error): void {
   const server = rpcServer() as any;
-  server.getLatestLedger = () => Promise.resolve({ id: "l", protocolVersion: 23, sequence: latest });
+  server.getHealth = () => (latest instanceof Error ? Promise.reject(latest) : Promise.resolve({ status: "healthy", latestLedger: latest, oldestLedger: 1 }));
   server.getEvents = () => Promise.resolve({ events: [], latestLedger: latest, cursor: "" });
 }
 
@@ -753,7 +754,7 @@ Deno.test("rpcAllowsHttp: plain http only to an RPC on this machine; never to an
 
 /** The main_events job (indexGenerations) with these rows in lite.indexer_cursors, on a database with contracts v2's
  *  tables, and RPC at `latest`; the queries it sent. */
-async function indexWith(cursors: Row[], latest: number): Promise<{ result?: Row; error?: string; queries: string[] }> {
+async function indexWith(cursors: Row[], latest: number | Error): Promise<{ result?: Row; error?: string; queries: string[] }> {
   const queries: string[] = [];
   replaceSql(fakeSql((q, p) => {
     queries.push(q);
@@ -825,6 +826,13 @@ Deno.test("on testnet the indexer starts over after a reset (both generations) o
   const backwards = await withEnvAsync(testnet, () => quiet(() => indexWith([v1Cursor(5_000, v1Key), v2Cursor(5_000)], 1_000)));
   assertEquals(truncates(backwards.queries).length, 2);
   assertEquals(backwards.result, { v1: { skipped: "reset" }, v2: { skipped: "reset" }, latest: 1_000, reset: true });
+  // An RPC that is behind the chain, still starting, or names no ledger is no reset: the run fails, nothing is cleared
+  // and no cursor moves.
+  for (const latest of [new Error("latency (12m0s) since last known ledger closed is too high (>30s)"), new Error("data stores are not initialized"), 0]) {
+    const unsure = await withEnvAsync(testnet, () => indexWith([v1Cursor(5_000, v1Key), v2Cursor(5_000)], latest));
+    assertEquals([truncates(unsure.queries), deletes(unsure.queries), unsure.queries.filter((q) => q.startsWith("insert into"))], [[], [], []]);
+    assertEquals([unsure.result, unsure.error], [undefined, latest instanceof Error ? latest.message : "RPC names no latest ledger"]);
+  }
   // Other v1 contracts: v1's rows go, v2's stay, and both read on.
   const redeployed = await withEnvAsync(testnet, () => quiet(() => indexWith([v1Cursor(990, "other"), v2Cursor(990)], 1_000)));
   assertEquals([truncates(redeployed.queries), deletes(redeployed.queries)], [[], V1_ROWS_CLEARED]);

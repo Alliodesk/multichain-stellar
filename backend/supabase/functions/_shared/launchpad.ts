@@ -173,7 +173,8 @@ export function refusal(code: ContractErrorCode, raw?: string): ApiError {
   return new ApiError(422, "simulation_failed", REFUSAL_TEXT[code] ?? "The contract refused this.", raw === undefined ? { contractCode: code } : { contractCode: code, raw });
 }
 
-function rawOf(err: unknown): string | null {
+/** The contract's own words in a failed simulation (ApiError simulation_failed), or null for any other error. */
+export function rawOf(err: unknown): string | null {
   return err instanceof ApiError && err.code === "simulation_failed" ? String((err.detail as { raw?: unknown } | undefined)?.raw ?? "") : null;
 }
 
@@ -717,7 +718,8 @@ export async function launchDetail(token: string, viewer: LaunchViewer, candles?
   const rows = await launchQuery(sql()`where l.token = ${token}`, sql()``, 1, 0, new Date(now - DAY));
   if (rows.length === 0) throw notFound("Launch");
   const r = rows[0];
-  const interval = candles ? CANDLES[candles] : undefined;
+  // An own key only: "constructor" or "toString" would read Object.prototype's and reach the query as an interval.
+  const interval = candles && Object.hasOwn(CANDLES, candles) ? CANDLES[candles] : undefined;
   const refs = await referencePrices(now, net);
   // The owner may have just traded: their page reads the curve and the pool fresh. The public view keeps a read
   // PAGE_TTL_MS, and only beside the index's record it was read with.
@@ -836,14 +838,15 @@ export interface LaunchBuildInput {
 }
 
 /** Base units as a decimal string, above zero unless `zero` allows it; 400 bad_amount otherwise. */
-function unitsArg(v: unknown, name: string, zero = false): string {
+export function unitsArg(v: unknown, name: string, zero = false): string {
   if (typeof v !== "string" || !/^[0-9]{1,30}$/.test(v) || (!zero && BigInt(v) === 0n)) {
     throw bad("bad_amount", `${name} must be a whole number of base units${zero ? "" : " above 0"}, as a string.`);
   }
   return BigInt(v).toString();
 }
 
-function tokenArg(v: unknown): string {
+/** A launch token's contract id (C…) from a request; 400 bad_arg otherwise. */
+export function tokenArg(v: unknown): string {
   if (typeof v !== "string" || !isContractId(v)) throw bad("bad_arg", "token is required: the launch token's contract id (C…).");
   return v;
 }

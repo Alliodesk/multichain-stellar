@@ -21,7 +21,7 @@ checked against live endpoints or primary docs on 2026-10-11.
 | Moments | **None on Stellar** | Removed (2026-11) | **OpenSea does not support Stellar** and no marketplace indexes Soroban NFTs. Moments were built in-app on Stellar first, then taken out of the Stellar side (API, indexer, phone and app): Moments stay on Monad. See §4.3 |
 | (none) | **Disperse**: pay many addresses in one confirmation | Ready (our contract) | One Soroban call pays up to 50 recipients; a longer list (up to 100) goes as one transaction after another, confirmed once. DESIGN-stellar-native.md §3 |
 | Bridge (removed from the Stellar app for now by commit 4df139ef; its code is in that commit's parent) | Monad ↔ Stellar USDC | Ready on mainnet, testnet via CCTP | NEAR Intents 1Click moved 10 USDC Monad → Stellar in ~35 s (mainnet only). CCTP v2 runs on both testnets (Stellar domain 27, Monad 15) |
-| Cash in/out | SEP-24 anchors | Ready | testanchor.stellar.org (testnet). MoneyGram needs allowlisting; Africa: Link (NGN), ClickPesa (KES); no GHS rail found |
+| Cash in/out | SEP-24 anchors | Removed until mainnet (API-lite.md §15) | testanchor.stellar.org (testnet). MoneyGram needs allowlisting; Africa: Link (NGN), ClickPesa (KES); no GHS rail found |
 
 **The critic's best shots, answered**
 
@@ -41,7 +41,8 @@ checked against live endpoints or primary docs on 2026-10-11.
    Mainnet has one USDC (Circle, `GA5ZSEJY…`) used by Blend, Soroswap, Aquarius and the anchors.
 5. *"Horizon is being retired."* RPC is the primary data plane. Horizon is used only where RPC has no replacement
    (path finding, classic history), behind one adapter, so the swap can move to Stellar RPC + an indexer later.
-6. *"Testnet resets."* Next reset 2026-12-16. Deployment is one script (`backend/scripts/deploy-contracts.ts`);
+6. *"Testnet resets."* From time to time (one was scheduled for 2026-12-16). The live contracts are deployed by
+   `backend/scripts/deploy-contracts-v2.ts` (Disperse by its `--disperse` run; `deploy-contracts.ts` makes only the retired v1);
    the indexer drops testnet rows on a network-ID change.
 
 ## 2. Product shape
@@ -71,7 +72,7 @@ package (INTEGRATION-ios.md §0).
 flowchart LR
   subgraph iPhone
     A[Alliodesk app] --> L[DyorLite UI module]
-    L --> K[StellarKit: keys, verify, sign, SEP-10/24]
+    L --> K[StellarKit: keys, verify, sign]
     A --> P[Pro: DyorKit EVM, unchanged]
   end
   subgraph Supabase["Supabase project fmnjqrguvopusfufmirs (schema lite, role lite_api)"]
@@ -84,13 +85,10 @@ flowchart LR
   F -- paths / history --> H[Horizon]
   F -- find-path --> AQ[Aquarius API]
   F -- quote (optional key) --> SS[Soroswap API]
-  F -- attestations --> IRIS[Circle Iris]
-  F -- quotes, mainnet --> NI[NEAR Intents 1Click]
   I -- getEvents --> RPC
-  K -- SEP-10 / SEP-24 --> AN[Anchors]
   RPC --> C1[Alliodesk Launchpad]
   RPC --> C2[Alliodesk Disperse]
-  RPC --> V[Soroswap · Aquarius · Blend · CCTP]
+  RPC --> V[Soroswap · Aquarius · Blend]
 ```
 
 **Principles**
@@ -216,20 +214,26 @@ in the `lite` schema are kept, unread and unwritten; a row logged under the old 
 | Soroswap router / factory | `CCJUD55A…E7BRD` / `CDP3HMUH…RRJTBY` |
 | Aquarius router | `CBCFTQSP…AM5A6GD` |
 | Blend v2 TestnetV2 pool | `CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF` |
-| CCTP TokenMessengerMinter / MessageTransmitter / CctpForwarder | `CDNG7HXA…LRTHP` / `CBJ6MTCK…QAVVJY` / `CA66Q2WF…JK4T4VSZ` |
 
 Full addresses live in `backend/supabase/functions/_shared/networks.ts`, the single source the app reads through
 `GET /v1/config`. The app also pins them at build time in `StellarCore/Network/PinnedContracts+Testnet.swift`, which
 `backend/scripts/gen-pinned.ts` generates from the deployment.
 
-**Our deployment (testnet, 2026-10-13, keys held by the owner; replaces the 2026-10-11 build-session deployment):**
+**Our deployment (testnet, keys held by the owner).** Two generations are on chain
+(`backend/supabase/functions/_shared/deployments/index.ts`). v2 (2026-10-15, `deployments/testnet-v2.json`) is live and
+takes every new launch. v1 (2026-10-13, `deployments/testnet.json`, which replaced the 2026-10-11 build-session
+deployment) is retired: nothing new launches on it, and its launches keep selling and claiming.
 
 | Contract | Address |
 |---|---|
-| Launchpad | `CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I` |
-| Moments (retired: nothing calls it) | `CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR` |
+| Launchpad v2 (live) | `CAEEBNR6DDXCRCHBDUGPG5AWND5L2PHHEK4A77PDPHR4MTS5XVFRTMPS` |
+| LP Locker | `CDIZ4NTKKCEETUL6RUPHCI35IRHAB7RKB5EOZFGHN7ZFPBXPCNCCWDMP` |
+| Graduation executor (Soroswap) | `CA7RDHGNXATQNQSIPA5P7U36NY33OPMLWICI4FFWXPYXZIWTAEBHV5BF` |
 | Disperse | `CCCAZGM7QF64LMQFDMRQRVWFIYE4HALQONMS7MX72SA6CNS4YPSCWSXG` |
-| Launch-token WASM | `c7916839…c84a2c` |
+| Launch-token v2 WASM | `f09bc574…7a256707` |
+| Launchpad v1 (retired) | `CDZD53SNMXM4H7GUHHCCMCCS3W3VRNSG63NXB4OPVK7OELYYIGKC5I6I` |
+| Launch-token v1 WASM | `c7916839…c84a2c` |
+| Moments v1 (retired: nothing calls it) | `CCWP4LEV74P26RQ44EG4BBC2BD66YMDTFTR4UNCEINOSXEMG2GQA2YIR` |
 
 ### 4.5 Who pays rent
 
@@ -255,12 +259,12 @@ swap):
 The app's Supabase project (`fmnjqrguvopusfufmirs`), shared with the Pro app (DECISIONS #17). There are two Edge
 Functions in Deno, built on `npm:@stellar/stellar-sdk` 16.4.1 (the 16.x LTS line) and `npm:@blend-capital/blend-sdk`
 3.3.1. Blend's SDK pins its own Stellar SDK (16.3.0); the overrides in `backend/supabase/functions/package.json` resolve
-it onto the same 16.4.1, so `deno.lock`, which every local and CI run uses, holds one Stellar SDK and one axios
-(deno.json's `"nodeModulesDir": "none"` keeps Deno resolving from its cache with a package.json beside it; whether the
-hosted deploy bundles from the lock is not yet verified, VERIFICATION.md). CI runs deno against `deno.lock` with
-`--frozen`, `backend/tests/unit/dependencies.test.ts` keeps the override on deno.json's pin and the HTTP client packages
-at their fixed versions, and `.github/workflows/deps.yml` runs `deno audit` and `cargo audit` weekly and on every lock
-change.
+it onto the same 16.4.1, and axios, which that SDK pins at 1.20.0, onto 1.22.0. So `deno.lock`, which every local and
+CI run uses, holds one Stellar SDK and one axios (deno.json's `"nodeModulesDir": "none"` keeps Deno resolving from its
+cache with a package.json beside it; whether the hosted deploy bundles from the lock is not yet verified,
+VERIFICATION.md). CI runs deno against `deno.lock` with `--frozen`, `backend/tests/unit/dependencies.test.ts` keeps the
+override on deno.json's pin and the HTTP client packages at their fixed versions, and `.github/workflows/deps.yml` runs
+`deno audit` and `cargo audit` weekly and on every lock change.
 
 **`lite`** is the API (router below). It holds `SPONSOR_SECRET` (the testnet sponsor and fee account) and
 `LITE_JWT_SECRET` (at least 32 characters, or it refuses to start; rotated on testnet with
@@ -272,11 +276,12 @@ HMAC of that moment under the cron secret, never the secret itself, and the inde
 minutes of that moment; any other request gets 403. Each run does five things:
 
 1. Pages `getEvents` for the launchpad's contracts from the last cursor until the cursor reaches the latest
-   ledger. RPC keeps about 7 days; if the cursor is older, the run restarts from the retention window.
+   ledger or the run's time for reading is up (the next run reads on). RPC keeps about 7 days; if the cursor is
+   older, the run restarts from the retention window.
 2. Upserts launches and trades.
 3. Settles pending transactions.
 4. Graduates completed curves (the keeper).
-5. Advances CCTP transfers once Circle attests, and keeps contracts alive (§4.5).
+5. Keeps contracts alive (§4.5).
 
 All client traffic goes through `lite`. Tables have RLS enabled with **no** policies for `anon` or `authenticated`,
 so PostgREST exposes nothing; the functions connect as `lite_api` (`LITE_DB_URL`), which has one policy per table and
@@ -309,7 +314,7 @@ they are stored in `lite.job_runs` or answered to the cron call, whose answers p
 | `auth_nonces` | Sign-in challenges | `nonce`, `address`, `expires_at`, `used_at` |
 | `plans` | What the server built | `id`, `address`, `kind`, `steps` (jsonb: step id, built hash, xdr, intent), `expires_at` |
 | `tx_log` | Every submission, with who paid it (`fee_payer`: the user, the sponsor, or Friendbot) | `hash`, `inner_hash`, `address`, `plan_id`, `step_id`, `kind`, `status`, `fee_charged`, `ledger`, `error` |
-| `sponsorships` | What Alliodesk's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
+| `sponsorships` | What Alliodesk's sponsor pays: an account's setup (`activate`) and a mainnet starter swap (`starter`), once per address | `address`, `kind`, `status`, `tx_hash`, `fee_reserved`, `fee_charged`, `reserves`, `day`, `ip_hash` |
 | `swap_quotes` | Quotes the build step redeems | `id`, `address`, `request`, `best`, `alternatives`, `expires_at` |
 | `launches` | Indexed launches + curve state | `token`, `creator`, `name`, `symbol`, `uri`, `quote`, reserves, `completed`, `graduated`, `pair`, `last_price`, `volume`, `trades` |
 | `launch_trades` | Curve and pool trades | `event_id`, `token`, `trader`, `side`, `quote_amount`, `token_amount`, `fee`, `price`, `ledger`, `ts` |
@@ -334,12 +339,12 @@ active tester. Rate limits per address and per IP.
 | Method | Path | Does |
 |---|---|---|
 | POST | `/auth/challenge` | `{address}` → a single-use nonce and the exact message to sign |
-| POST | `/auth/verify` | `{address, nonce, signature, inviteCode?}` → ed25519 check, invite binding, JWT (12 h) |
+| POST | `/auth/verify` | `{address, nonce, signature, inviteCode?}` → ed25519 check, invite binding, an access token (1 h) and a refresh token (30 days) |
 | GET | `/config` | Network, passphrase, RPC/Horizon URLs, asset registry, contract IDs, feature flags |
 | GET | `/account` | Exists?, balances (classic + Soroban tokens), sponsored reserves |
 | POST | `/account/activate` | A plan for Alliodesk's setup on every network: a sponsored account (0 XLM) with USDC, one signature; for an account that already exists, a sponsored USDC trustline. Testnet's test XLM is the first task (`/account/faucet`) |
 | POST | `/account/trust` | `{asset}` → plan: a trustline at the user's fee, its reserve on the user's balance |
-| POST | `/account/faucet` | Testnet only: 10,000 test XLM, once a day |
+| POST | `/account/faucet` | Testnet only: 10,000 test XLM, once per address |
 | POST | `/send` | `{asset, to, amount, memo?, memoType?}` → plan (classic payment, account creation, or Soroban token transfer) |
 | POST | `/plans/{plan}/steps/{step}/build` | Builds a later step once the previous one confirmed (fresh sequence and simulation) |
 | POST | `/tx/submit` | `{planId, stepId, signedXdr}` → hash must match the built step; sent at the user's fee (or fee-bumped for a setup or starter step), `{hash, status}` |
@@ -356,20 +361,18 @@ active tester. Rate limits per address and per IP.
 | POST | `/media/upload-url` | `{contentType, bytes}` → signed upload URL + public URL (images ≤ 25 MB) |
 | POST | `/disperse/check` | `{asset, recipients}` → whether each address exists and can receive the asset |
 | POST | `/disperse` | `{asset, payouts: [{to, amount}]}` → plan, one step per 50 payouts |
-| POST | `/bridge/quote` | `{direction, amount}` → route (CCTP testnet / 1Click mainnet), fee, time |
-| POST | `/bridge/start` | Monad → Stellar: EVM steps for the account's Monad wallet to sign. Stellar → Monad: a plan (approve, then `deposit_for_burn`) |
-| POST | `/bridge/{id}/source` | `{txHash}`: the burn's hash (the user's own transaction, the one Iris indexes) |
-| POST | `/bridge/{id}/claimed` | `{txHash}`: the Monad claim was sent |
-| GET | `/bridge/{id}` | Status. Monad → Stellar: the API relays `mint_and_forward`. Stellar → Monad: a `receiveMessage` claim step |
-| GET | `/cash/anchors` | SEP-24 anchors for the network and country |
-| POST | `/cash/track` | `{anchor, kind, anchorTxId}` → recorded for Activity |
-| GET | `/activity` | Merged: the account's transactions (user-paid and Alliodesk's), curve trades, collects, bridges, anchor transfers |
+| GET | `/activity` | Merged: the account's transactions (user-paid and Alliodesk's), the bridge and anchor transfers recorded before those routes were removed and, with `onchain=1`, its payments on the ledger |
 | GET | `/prices` | Reference USD prices (mainnet XLM/USDC book), curve prices for launches |
 | GET, POST, DELETE | `/profile` | The account's own profile: `{handle?, avatarUrl?}` (left out stays, null clears; the photo an upload of its own, checked), and its deletion with its reports and blocks |
 | GET | `/profiles` | `?addresses=G…,G…` (up to 50; no session needed) → public handles and photos, hidden profiles and, with a session, blocked accounts left out |
 | GET | `/handle/{handle}/available` | Whether a handle can be had, or why not (format, reserved, blocked, taken, held); no session needed |
 | POST | `/reports` | `{address, reason, note?}`: report a profile (20 a day) |
 | GET, POST, DELETE | `/blocks`, `/blocks/{address}` | The account's blocks: list, add `{address}`, remove |
+
+The table lists the first routes. Later ones (orders, markets, assets, liquidity, holdings, portfolio, fees, the
+launchpad's preview, state and metadata) are in [API-lite.md](API-lite.md), which documents every route. The bridge
+(`/bridge/*`) and cash (`/cash/*`) routes are not served: the bridge was removed from the Stellar app, and
+`GET /config` answers `bridge: {routes: [], monad: null}`.
 
 ## 6. iOS
 
@@ -389,7 +392,6 @@ internal project, where Stellar is a network next to Monad, picked from a chip o
   - `PlanRunner`: verify each step against its intent and the pinned contracts, *and* the plan's total outflow
     against the amounts the user confirmed; then sign, submit and confirm.
   - `ContractInspector`, which recognises launch tokens by their on-chain WASM hash.
-  - `AnchorClient`: SEP-1, SEP-10 challenge validation and SEP-24.
 - **`StellarKit`**: Keychain storage (`WhenUnlockedThisDeviceOnly`) for seeds that can't be re-derived at signing
   time, and the Lite session token.
 
@@ -416,7 +418,7 @@ NetworkRoot (app): the account's network, remembered per account; a new account 
     ├── Home
     │   ├── The app's HomeHeader (menu · search · bell · avatar); search finds assets and launches
     │   ├── BalanceCard: network chip "◉ Stellar [Testnet] ⌄", total in USD at reference prices
-    │   ├── Actions: Bridge · Deposit · Withdraw · Swap · Add cash
+    │   ├── Actions: Deposit · Withdraw · Transfer · Disperse
     │   ├── My Holdings (XLM, USDC, launch tokens, Earn positions)
     │   └── Activity
     ├── Earn
@@ -432,7 +434,7 @@ NetworkRoot (app): the account's network, remembered per account; a new account 
     │   ├── Paste list → Review lines (All / Valid / Duplicates / Invalid; Merge or Skip a duplicate) · Import · Export
     │   ├── Split equally · Merge duplicates · the issues to fix before Review
     │   └── Review (one confirmation for every batch) → the result, batch by batch, with who was and wasn't paid
-    └── Sheets: SwapSheet · SendSheet (Withdraw) · ReceiveSheet (Deposit, QR) · CashSheet (SEP-24) · BridgeSheet ·
+    └── Sheets: StellarSendSheet (Withdraw) · StellarReceiveSheet (Deposit, QR) · StellarTransferSheet (to and from Earn) ·
         ConfirmSheet (steps in words built on the phone, the network fee the user pays, or "Paid by Alliodesk" only for
         the setup and the starter swap, one confirmation)
 
@@ -447,8 +449,8 @@ Profile (app): Network section (the chip, the chain, Stellar account → LiteAcc
 |---|---|---|
 | Stellar RPC | `https://soroban-testnet.stellar.org` | A provider (Validation Cloud, Ankr, QuickNode, Blockdaemon) |
 | Horizon | `https://horizon-testnet.stellar.org` | `https://horizon.stellar.org` (path finding only) |
-| Bridge | CCTP v2 testnet (Monad testnet 10143 ↔ Stellar testnet) | NEAR Intents 1Click; CCTP v2 |
-| Anchors | testanchor.stellar.org | MoneyGram Ramps (allowlist), Link, ClickPesa |
+| Bridge | Removed for now | NEAR Intents 1Click; CCTP v2 |
+| Anchors | Removed for now | MoneyGram Ramps (allowlist), Link, ClickPesa |
 | Sponsor | Friendbot-funded account | Funded hot account (setups and starter swaps only) + daily ceiling + alerts |
 | Supabase | The app's project, schema `lite` | Revisit (DECISIONS #17): the sponsor then holds real XLM |
 
@@ -479,7 +481,7 @@ What ran, and the evidence, are in [VERIFICATION.md](VERIFICATION.md).
 - **Contracts:** 31 tests. They include graduation against the real Soroswap factory, pair and router WASM fetched
   from testnet. `deploy-contracts.ts` deploys and smoke-tests on testnet.
 - **Backend:**
-  - 18 Deno unit tests (verifier, auth, CCTP encoders, router).
+  - Deno unit tests (verifier, auth, router, routes, indexer, the signing service).
   - Migrations plus SQL tests on Postgres 16 (RLS closed to anon and authenticated, the budget function, candles).
   - `backend/tests/e2e/lite_e2e.ts` runs the whole journey on testnet as the phone would.
 - **iOS:**

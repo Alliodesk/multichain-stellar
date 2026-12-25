@@ -32,7 +32,7 @@ import { mediaBase } from "../../_shared/media.ts";
 import { NetworkConfig } from "../../_shared/networks.ts";
 import { native, rpcServer } from "../../_shared/stellar.ts";
 import { launchFacts, launchTerms, pairSide, watchContract } from "../handlers/launchpad.ts";
-import { cursorLedger } from "./main_events.ts";
+import { contractIdOf, cursorLedger } from "./main_events.ts";
 
 /** Contract ids per getEvents filter, and filters per request. */
 const PER_FILTER = 5;
@@ -316,10 +316,28 @@ export async function recordPoolEvent(member: Member, ev: PoolEvent, e: Event): 
                                  ${ev.tokenAmount.toString()}, ${txHash}, ${e.ledger}, ${ts}) as recorded`;
 }
 
-function contractIdOf(e: Event): string {
-  const c = e.contractId as unknown;
-  if (!c) return "";
-  return typeof c === "string" ? c : typeof (c as { contractId?: unknown }).contractId === "function" ? (c as { contractId(): string }).contractId() : String(c);
+/** Whether Postgres refused a value (SQLSTATE class 22, a data exception, or 23, a constraint): the same event would be
+ *  refused again every time. A lost connection, a timeout or a deadlock is none of these. */
+function refusedValue(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^2[23][0-9A-Z]{3}$/.test(code);
+}
+
+/** `record`'s answer for one event of a group, or null when the database refuses the event's own values, twice in a row
+ *  (two runs at once can collide on a row the first time): that event is passed over and logged, so it can't keep the
+ *  rest of its group's contracts from being read. Any other error is the caller's, and the group is read again from
+ *  where it was. */
+export async function recordOrPass(e: Event, record: () => Promise<boolean>): Promise<boolean | null> {
+  for (let attempt = 1;; attempt++) {
+    try {
+      return await record();
+    } catch (err) {
+      if (!refusedValue(err)) throw err;
+      if (attempt === 1) continue;
+      console.error(`watch: event ${e.id} of ${contractIdOf(e)} passed over`, errorText(err, 200));
+      return null;
+    }
+  }
 }
 
 /** Records one watched contract's event; answers whether it was one of the kinds watched. */
@@ -470,7 +488,7 @@ async function markIncomplete(g: LoadedGroup, start: number): Promise<void> {
 
 /** Reads a group's events from its position until it catches up, runs out of pages or `deadline` passes. `oldest` is
  *  RPC's oldest ledger when the run began: a position older than that restarts before the first request. */
-async function read(g: LoadedGroup, oldest: number, deadline: number): Promise<{ events: number; gap: boolean }> {
+async function read(g: LoadedGroup, oldest: number, deadline: number): Promise<{ events: number; gap: boolean; passedOver: number }> {
   const members = new Map(g.watched.map((m) => [m.contract, m]));
   const filters = Array.from({ length: Math.ceil(g.members.length / PER_FILTER) }, (_, i) => ({
     type: "contract" as const,
@@ -492,6 +510,7 @@ async function read(g: LoadedGroup, oldest: number, deadline: number): Promise<{
   };
   if (ledgerOf(position) < oldest) await restart();
   let events = 0;
+  let passedOver = 0;
   for (let page = 0; page < PAGES && Date.now() < deadline; page++) {
     let res: rpc.Api.GetEventsResponse;
     try {
@@ -503,7 +522,15 @@ async function read(g: LoadedGroup, oldest: number, deadline: number): Promise<{
       await restart();
       continue;
     }
-    for (const e of res.events) if (await handleWatched(e, members)) events++;
+    for (const e of res.events) {
+      const watched = await recordOrPass(e, () => handleWatched(e, members));
+      if (watched) events++;
+      if (watched !== null) continue;
+      passedOver++;
+      // A token's event moves balances: without it, its holders may be incomplete, as after a gap (markIncomplete).
+      const member = members.get(contractIdOf(e));
+      if (member?.role === "token") await sql()`update lite.launches set holders_complete = false where token = ${member.token}`;
+    }
     if (res.cursor) position = { cursor: res.cursor, ledger: cursorLedger(res.cursor) };
     const readTo = Math.min(res.latestLedger, ledgerOf(position));
     await save(g.id, position, readTo);
@@ -511,7 +538,7 @@ async function read(g: LoadedGroup, oldest: number, deadline: number): Promise<{
     g.ledger = readTo;
     if (!res.cursor || (cursorLedger(res.cursor) >= res.latestLedger - 1 && res.events.length < PAGE_LIMIT)) break;
   }
-  return { events, gap };
+  return { events, gap, passedOver };
 }
 
 /** Folds groups that have caught up into as few as fit (mergeGroups). */
@@ -533,8 +560,10 @@ export interface WatchReport {
   events: number;
   /** Groups that restarted inside RPC's window. */
   gaps: number;
-  /** Groups RPC wouldn't read this run: read again next run. */
+  /** Groups that couldn't be read this run: read again next run. */
   failed: number;
+  /** Events the database refused, passed over (recordOrPass). */
+  passedOver: number;
   /** Groups folded into others. */
   merged: number;
   /** Launches taken up. */
@@ -562,6 +591,7 @@ export async function watchContracts(): Promise<WatchReport | { skipped: string 
   const all = await groups();
   let events = 0;
   let gaps = 0;
+  let passedOver = 0;
   let tried = 0;
   let failed = 0;
   let lastError: unknown = null;
@@ -577,6 +607,7 @@ export async function watchContracts(): Promise<WatchReport | { skipped: string 
     try {
       const r = await read(g, health.oldestLedger, deadline);
       events += r.events;
+      passedOver += r.passedOver;
       if (r.gap) gaps++;
     } catch (err) {
       failed++;
@@ -586,7 +617,5 @@ export async function watchContracts(): Promise<WatchReport | { skipped: string 
   }
   if (failed > 0 && failed === tried) throw lastError;
   const merged = await merge(all, health.latestLedger);
-  return { groups: all.length - merged, events, gaps, failed, merged, takenUp, latest: health.latestLedger };
+  return { groups: all.length - merged, events, gaps, failed, passedOver, merged, takenUp, latest: health.latestLedger };
 }
-
-export const watch: (() => Promise<unknown>) | null = watchContracts;

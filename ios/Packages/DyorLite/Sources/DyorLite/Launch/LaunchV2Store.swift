@@ -118,6 +118,8 @@ public final class LaunchV2Store {
     public func tradePlan(_ quote: LaunchV2Quote, token: String, symbol: String, asset: StellarLaunchStateV2.Quote) async throws -> PreparedAction {
         try requirePinned()
         let step = quote.side == .buy ? tr("Buy") : quote.side == .sell ? tr("Sell") : words("Refund")
+        // A quote that brings nothing gets no plan. A refund names no minimum: its rate is fixed.
+        guard quote.side == .refund || quote.minOut > 0 else { throw PlanRunner.Failure.minimumNotConfirmed(step: step) }
         let quoted = try store.pinnedLimit(asset.contract, quote.amount, shown: nil, step: step)
         guard let quoteContract = quoted.limits.keys.first, let quoteName = quoted.names[quoteContract], quoteName.code == asset.code else {
             throw PlanRunner.Failure.refused(step: step, reason: "the asset on screen isn't the one the plan spends")
@@ -302,6 +304,8 @@ public final class LaunchV2Store {
         var limits = fee.limits
         var names = fee.names
         if form.developerBuy > 0 {
+            // A first buy that brings nothing gets no plan.
+            guard form.minOut > 0 else { throw PlanRunner.Failure.minimumNotConfirmed(step: step) }
             let buy = try store.pinnedLimit(terms.quote, form.developerBuy, shown: nil, step: step)
             let chosen = store.pinnedSpend(id: form.quote)?.key(network: pinned.network)?.contract
             guard chosen != nil, buy.limits.keys.first == chosen else {

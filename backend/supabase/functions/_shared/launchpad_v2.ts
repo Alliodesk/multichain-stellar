@@ -25,7 +25,7 @@ import { env } from "./env.ts";
 import { baseReserve, feeCeiling, positionOf } from "./fees.ts";
 import { ApiError, bad, errorText, notFound } from "./http.ts";
 import { checkLaunchUri, launchName, launchSymbol } from "./launch_metadata.ts";
-import { ratio } from "./launchpad.ts";
+import { ratio, rawOf, tokenArg, unitsArg } from "./launchpad.ts";
 import { DeploymentV2, LAUNCH_DURATION_KEYS, VenueKindV2 } from "./deployments/index.ts";
 import { assetById, NetworkConfig } from "./networks.ts";
 import { Builder, createPlan, StepSpec } from "./plans.ts";
@@ -149,19 +149,6 @@ async function viewRaw(contract: string, fn: string, args: xdr.ScVal[]): Promise
   return r.result.retval;
 }
 
-/** Base units as a decimal string, above zero unless `zero` allows it; 400 bad_amount otherwise. */
-function unitsArg(v: unknown, name: string, zero = false): bigint {
-  if (typeof v !== "string" || !/^[0-9]{1,30}$/.test(v) || (!zero && BigInt(v) === 0n)) {
-    throw bad("bad_amount", `${name} must be a whole number of base units${zero ? "" : " above 0"}, as a string.`);
-  }
-  return BigInt(v);
-}
-
-function tokenArg(v: unknown): string {
-  if (typeof v !== "string" || !isContractId(v)) throw bad("bad_arg", "token is required: the launch token's contract id (C…).");
-  return v;
-}
-
 /** A G… or C… address (never a muxed one). */
 function addressArg(v: unknown, name: string): string {
   if (typeof v !== "string" || !(isAccountId(v) || isContractId(v))) throw bad("bad_address", `${name} must be a Stellar address (G… or C…).`);
@@ -188,14 +175,14 @@ function creatorFeeArg(v: unknown, maxCreatorFeeBps: number): number {
 /** A launch's initial buy and the fewest tokens it may bring: with a buy, a minimum above 0 is required (a minimum of 0
  *  lets anyone sandwich the buy), so a request without one is a 400; without a buy, both are 0. */
 function firstBuy(amount: unknown, minOut: unknown): { initialBuy: string; minOut: string } {
-  const buy = amount === undefined || amount === null ? 0n : unitsArg(amount, "amount", true);
+  const buy = amount === undefined || amount === null ? 0n : BigInt(unitsArg(amount, "amount", true));
   if (buy === 0n) return { initialBuy: "0", minOut: "0" };
-  return { initialBuy: buy.toString(), minOut: unitsArg(minOut, "minOut").toString() };
+  return { initialBuy: buy.toString(), minOut: unitsArg(minOut, "minOut") };
 }
 
 /** A trade's minimum from a stored step: above 0, never defaulted (a step without one is refused, not built with 0). */
 function minimumOf(spec: StepSpec): string {
-  return unitsArg(spec.minOut, "minOut").toString();
+  return unitsArg(spec.minOut, "minOut");
 }
 
 function launchAddresses(input: { recipient?: unknown; exempt?: unknown }): { recipient: string | null; exempt: string[] } {
@@ -264,10 +251,6 @@ const REFUSAL_TEXT: Record<string, string> = {
   "lp-locker TooSoon": "The pool fees were just collected. Try again shortly.",
   "lp-locker NothingToHarvest": "There are no pool fees to collect yet.",
 };
-
-function rawOf(err: unknown): string | null {
-  return err instanceof ApiError && err.code === "simulation_failed" ? String((err.detail as { raw?: unknown } | undefined)?.raw ?? "") : null;
-}
 
 /** A v2 contract's refusal as the API answers it: simulation_failed, named (V10), with its stable code where it has
  *  one, and the simulation's own text when there was one. */
@@ -1723,11 +1706,11 @@ export async function buildLaunchV2(user: string, input: Partial<LaunchV2BuildIn
   switch (action) {
     case "buy":
     case "sell":
-      spec.amount = unitsArg(input.amount, "amount").toString();
-      spec.minOut = unitsArg(input.minOut, "minOut").toString();
+      spec.amount = unitsArg(input.amount, "amount");
+      spec.minOut = unitsArg(input.minOut, "minOut");
       return await createPlan(user, kind, [{ label: `${action === "buy" ? "Buy" : "Sell"} ${launch.symbol}`, spec }]);
     case "refund":
-      spec.amount = unitsArg(input.amount, "amount").toString();
+      spec.amount = unitsArg(input.amount, "amount");
       return await createPlan(user, kind, [{ label: `Refund ${launch.symbol}`, spec }]);
     default:
       return await createPlan(user, kind, [{ label: actionLabel(action, launch), spec }]);

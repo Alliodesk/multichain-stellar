@@ -96,6 +96,10 @@ replaceSql(fakeSql((q, ps) => {
     events.push("reserve");
     return [reservation];
   }
+  if (q.startsWith("update lite.sponsorships set tx_hash = ?") && q.endsWith("where id = ? and status = 'reserved'")) {
+    events.push(`signed ${ps[0]} for ${ps[1]}`);
+    return [];
+  }
   if (q.startsWith("update lite.sponsorships set status = 'sent'")) return [];
   if (q.startsWith("update lite.sponsorships set status = 'released'")) return [];
   if (q.startsWith("insert into lite.tx_log")) return [];
@@ -152,7 +156,8 @@ Deno.test("a setup within the caps: the sponsorship is reserved first, then the 
   tx.sign(user);
   const answer = await submitStep(user.publicKey(), plan.planId, step.id, tx.toEnvelope().toXDR("base64"), "198.51.100.7");
   assertEquals(answer, { hash: tx.hash().toString("hex"), status: "pending" });
-  assertEquals(events, ["reserve", "send"]);
+  // Its hash is on the sponsorship before it is sent: whatever stops the request then, the indexer can settle it.
+  assertEquals(events, ["reserve", `signed ${step.hash} for 8e1f6d2a-0000-4000-8000-000000000009`, "send"]);
   const sent = TransactionBuilder.fromXDR(sentToNetwork[0], PASS) as Transaction;
   assertEquals(sent.hash().toString("hex"), step.hash);
   assertEquals(sent.signatures.length, 2);

@@ -1040,6 +1040,16 @@ function walkSpends(inv: xdr.SorobanAuthorizedInvocation, user: string, add: (id
   for (const sub of inv.subInvocations()) walkSpends(sub, user, add);
 }
 
+/** Whether `tx` carries a condition on its account's sequence number (a floor, an age, a ledger gap) or an extra
+ *  signer. The app builds none of them: a transaction with one is refused, as an operation it doesn't build is. Ledger
+ *  bounds only narrow when a transaction is valid, and are left to the expiry. */
+function hasConditionsNeverSet(tx: Transaction): boolean {
+  return tx.minAccountSequence !== undefined ||
+    String(tx.minAccountSequenceAge ?? "0") !== "0" ||
+    Number(tx.minAccountSequenceLedgerGap ?? 0) !== 0 ||
+    (tx.extraSigners?.length ?? 0) > 0;
+}
+
 export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyContext): { outflow: Record<string, string> } {
   const now = ctx.now ?? Math.floor(Date.now() / 1000);
   const policy = ctx.feePolicy ?? env.network.feePolicy;
@@ -1048,6 +1058,7 @@ export function verifyTransaction(tx: Transaction, intent: Intent, ctx: VerifyCo
   if (!sourceOk) fail("the transaction is not from your account");
   const max = Number(tx.timeBounds?.maxTime ?? 0);
   if (!max || max > now + MAX_VALIDITY_S) fail("the transaction has no short expiry");
+  if (hasConditionsNeverSet(tx)) fail("the transaction has conditions the app never sets");
   if (tx.operations.length === 0 || tx.operations.length > 8) fail("unexpected number of operations");
   if (tx.operations.length > 1 && tx.operations.some((op: any) => SOROBAN_OPS.has(op.type))) fail(SOROBAN_ALONE);
   const soroban = sorobanDataOf(tx);

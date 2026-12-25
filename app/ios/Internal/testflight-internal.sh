@@ -63,7 +63,10 @@ done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])*[[:space:]]*=' DyorHQ/Confi
 if grep -rqE 'alchemy\.com/v2/[A-Za-z0-9_-]|infura\.io/v3/[0-9a-f]|quiknode\.pro/[0-9a-f]' "$APP"; then LEAKS+=("keyed RPC provider URL"); fi
 # Stellar secret seeds (S… StrKeys) never ship either.
 if grep -rqE 'S[A-Z2-7]{55}' "$APP" --include='*.plist' --include='*.json' --include='*.strings'; then LEAKS+=("a Stellar secret-key-shaped string"); fi
-SCANNER=../scripts/dev/secret-scan.sh
+# The scanner is this repository's own, at its root: app/scripts/dev holds the iOS app repository's older copy, which
+# knows neither the Stellar secret seeds nor the backend's keys (.secrets/). Without git, the copy beside app/ios.
+REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || REPO_ROOT=..
+SCANNER=$REPO_ROOT/scripts/dev/secret-scan.sh
 [[ -f "$SCANNER" ]] || SCANNER=$HOME/Hackathon/scripts/dev/secret-scan.sh
 if [[ ! -f "$SCANNER" ]]; then LEAKS+=("(secret-scan.sh missing — cannot check the .env values)")
 elif ! env -u SECRET_SCAN_ENV -u SECRET_SCAN_XCCONFIG -u BASH_ENV -u SHELLOPTS /bin/bash "$SCANNER" --path "$ARCHIVE" >&2; then

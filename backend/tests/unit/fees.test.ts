@@ -16,7 +16,7 @@ const fees = await import("../../supabase/functions/_shared/fees.ts");
 const { classicBalances, forgetRentHeadroom, invoke, rentHeadroom, rentHeadroomPpm, rentPricePerKb, restoreTx, sorobanDataOf, sv, withInclusionBid, withRentHeadroom, withResourceMargin } = await import("../../supabase/functions/_shared/stellar.ts");
 const { ApiError, clientIp } = await import("../../supabase/functions/_shared/http.ts");
 const { buildStep, createPlan, registerBuilder, submitStep, uniqueStepIds } = await import("../../supabase/functions/_shared/plans.ts");
-const { refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
+const { ipHash, refusalError, settleSponsorship } = await import("../../supabase/functions/_shared/sponsor.ts");
 // The send's and the swaps' builders, which register themselves.
 await import("../../supabase/functions/_shared/account.ts");
 const { starterFallback } = await import("../../supabase/functions/_shared/swap.ts");
@@ -864,7 +864,7 @@ Deno.test("a setup trustline's fee-bump bids at most the inclusion cap, as a kee
       reserved.push(ps);
       return [{ id: "8e1f6d2a-0000-4000-8000-00000000000e", refusal: null }];
     }
-    if (q.startsWith("update lite.sponsorships set status = 'sent'") || q.startsWith("update lite.plans set steps") || q.startsWith("insert into lite.tx_log")) return [];
+    if (q.startsWith("update lite.sponsorships set") || q.startsWith("update lite.plans set steps") || q.startsWith("insert into lite.tx_log")) return [];
     if (q.startsWith("select token from lite.launches")) return [];
     throw new Error(`unexpected query: ${q}`);
   }));
@@ -910,7 +910,7 @@ Deno.test("an account's setup trustline is DyorHQ's, once: its reserve and fee a
       reserved.push(ps);
       return [{ id: "8e1f6d2a-0000-4000-8000-000000000008", refusal: null }];
     }
-    if (q.startsWith("update lite.sponsorships set status = 'sent'") || q.startsWith("update lite.plans set steps") || q.startsWith("insert into lite.tx_log")) return [];
+    if (q.startsWith("update lite.sponsorships set") || q.startsWith("update lite.plans set steps") || q.startsWith("insert into lite.tx_log")) return [];
     if (q.startsWith("select token from lite.launches")) return [];
     throw new Error(`unexpected query: ${q}`);
   }));
@@ -1009,6 +1009,7 @@ Deno.test("an account's setup reserves its sponsorship first, and releases it wh
   const planId = crypto.randomUUID();
   const seen = planDb(planId, builtStep(tx, SETUP_INTENT, { stepKind: "activate", feePayer: "sponsor", sponsorReason: "setup" }), (q) => {
     if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) return [{ id: "8e1f6d2a-0000-4000-8000-000000000001", refusal: null }];
+    if (q.startsWith("update lite.sponsorships set tx_hash = ?")) return [];
     if (q.startsWith("update lite.sponsorships set status = 'released'")) return [];
     return null;
   });
@@ -1027,6 +1028,50 @@ Deno.test("an account's setup reserves its sponsorship first, and releases it wh
   assertEquals(seen.some((s) => s.q.startsWith("insert into lite.tx_log")), false);
   const saved = seen.filter((s) => s.q.startsWith("update lite.plans set steps")).at(-1)!.ps[0] as { status: string }[];
   assertEquals(saved[0].status, "failed");
+});
+
+Deno.test("a setup another one overtook is refused before it reserves anything, so it costs the address no attempt; one still next in line is sent", async () => {
+  // Every setup is on the sponsor's own sequence: setupTx's is number 1001, and 1000 is the last one used when it is built.
+  const setup = async (used: bigint | null) => {
+    const user = Keypair.random();
+    const tx = setupTx(user.publicKey());
+    const planId = crypto.randomUUID();
+    const seen = planDb(planId, builtStep(tx, SETUP_INTENT, { stepKind: "activate", feePayer: "sponsor", sponsorReason: "setup" }), (q) => {
+      if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) return [{ id: "8e1f6d2a-0000-4000-8000-000000000002", refusal: null }];
+      if (q.startsWith("update lite.sponsorships set")) return [];
+      return null;
+    });
+    let sent = 0;
+    rpc = (method) => {
+      if (method === "getLedgerEntries") {
+        if (used === null) throw new Error("upstream request timeout");
+        return accountEntry(SPONSOR.publicKey(), used);
+      }
+      if (method !== "sendTransaction") throw new Error(`unexpected RPC ${method}`);
+      sent++;
+      return sendAnswer(tx.hash().toString("hex"));
+    };
+    tx.sign(user);
+    const answer = await submitStep(user.publicKey(), planId, "s1", tx.toEnvelope().toXDR("base64"), "198.51.100.5").catch((e) => e);
+    return { answer, sent, reserved: seen.some((x) => x.q.includes("lite.sponsorships") || x.q.includes("reserve_sponsorship")), hash: tx.hash().toString("hex") };
+  };
+  for (const used of [1001n, 1002n]) {
+    const late = await setup(used);
+    assertEquals([late.answer.status, late.answer.code, late.sent, late.reserved], [409, "stale_step", 0, false], `${used} is used`);
+  }
+  // Still the next one, or RPC can't say: sent, and the network has the last word.
+  for (const used of [1000n, null]) {
+    const next = await setup(used);
+    assertEquals([next.answer, next.sent, next.reserved], [{ hash: next.hash, status: "pending" }, 1, true], `${used} is used`);
+  }
+});
+
+Deno.test("a sponsorship's daily count is one IPv4 address's, or one IPv6 /64's: the groups the rate limits count", async () => {
+  const day = "2026-12-23";
+  assertEquals(await ipHash("2001:db8:1:2::1", day), await ipHash("2001:db8:1:2:ffff:0:0:9", day));
+  assertEquals(await ipHash("::ffff:198.51.100.7", day), await ipHash("198.51.100.7", day));
+  const others = await Promise.all(["2001:db8:1:3::1", "198.51.100.7", "198.51.100.8", "unknown"].map((ip) => ipHash(ip, day)));
+  assertEquals(new Set([await ipHash("2001:db8:1:2::1", day), await ipHash("198.51.100.7", "2026-12-24"), ...others]).size, 6);
 });
 
 Deno.test("a step that fails before it is sent is stored as failed with its error's message, URLs stripped", async () => {
@@ -1086,6 +1131,7 @@ Deno.test("a setup RPC didn't confirm may land all the same: it counts as sent, 
   const id = "8e1f6d2a-0000-4000-8000-000000000004";
   const seen = planDb(planId, builtStep(tx, SETUP_INTENT, { stepKind: "activate", feePayer: "sponsor", sponsorReason: "setup" }), (q) => {
     if (q.startsWith("select id, refusal from lite.reserve_sponsorship(")) return [{ id, refusal: null }];
+    if (q.startsWith("update lite.sponsorships set tx_hash = ?")) return [];
     if (q.startsWith("update lite.sponsorships set status = 'sent'")) return [];
     return null;
   });
@@ -1228,7 +1274,7 @@ Deno.test("a starter swap refused at the send is the starter's own refusal, sayi
         released.push(ps);
         return [];
       }
-      if (q.startsWith("update lite.plans set steps")) return [];
+      if (q.startsWith("update lite.plans set steps") || q.startsWith("update lite.sponsorships set tx_hash = ?")) return [];
       throw new Error(`unexpected query: ${q}`);
     }));
     const base = rpc;
