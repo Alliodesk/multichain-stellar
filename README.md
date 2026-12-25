@@ -12,7 +12,7 @@ seed phrase to write down and no XLM to buy first.
 > **Status: live on Stellar testnet.** Test assets have no value. Mainnet and the App Store release are next on the
 > [roadmap](#roadmap).
 
-[How to run](#how-to-run) · [Website](https://alliodesk.com) · [Docs](https://alliodesk.gitbook.io/docs) · [X](https://x.com/alliodesk) ·
+[How to run](#how-to-run) · [Docs](https://alliodesk.gitbook.io/docs) · [X](https://x.com/alliodesk) ·
 [Contracts on StellarExpert](#deployed-contracts-testnet)
 
 ## Try it
@@ -23,7 +23,7 @@ Alliodesk is in beta on TestFlight, for iPhone: **[testflight.apple.com/join/24d
 2. Download TestFlight if you don't have it. It is Apple's app for testing apps in beta before they reach the App Store.
 3. Install Alliodesk and get started. The setup screen gives you free test XLM, so you can swap, earn, launch and
    disperse straight away.
-4. Share your feedback on the app, through TestFlight or at [team@alliodesk.com](mailto:team@alliodesk.com).
+4. Share your feedback on the app, through TestFlight.
 
 ## How to run
 
@@ -93,59 +93,6 @@ Chinese and Korean.
   a new account is created with 0 XLM from a single signature.
 - **No seed phrase by default.** A passkey account derives its key from the passkey each time it signs; a 24-word
   backup can be exported at any time and opens the same wallet in any SEP-5 Stellar wallet.
-
-## Built during Stellar Hacks: Full Orbit
-
-The submission period opened on 14 December 2026 at 16:00 UTC. This is what was written after that, and what was already
-there.
-
-**New in this period**
-
-- **Limit orders, switched on and reworked** ([PR 31](https://github.com/Alliodesk/multichain-stellar/pull/31)). Swap has an
-  Instant | Limit switch and a new order form. It says whether an order fills now, fills partly or waits, shows recent
-  fills, and stops you from trading against your own open order. The server side and a first form were written on
-  5 December and had been left switched off.
-- **Candlestick charts** ([PR 31](https://github.com/Alliodesk/multichain-stellar/pull/31)). XLM's page draws live candles
-  from Stellar's mainnet exchange.
-- **Launch liquidity, finished and shipped** ([PR 32](https://github.com/Alliodesk/multichain-stellar/pull/32)). It moved
-  onto the current app, with its own pool page and review fixes. Most of its code (the design, the server, the
-  on-device checks and the first screens) was written on 28 November, on a branch that hadn't been merged.
-- **Steadier fees** ([PR 32](https://github.com/Alliodesk/multichain-stellar/pull/32)). A Soroban transaction leaves room for
-  the network's rent price to rise before it lands. What isn't used is refunded.
-- **A new sign-in screen** ([PR 30](https://github.com/Alliodesk/multichain-stellar/pull/30)) with a film behind it, and
-  outside links that can change without a new build.
-
-No contract was written or deployed in this period.
-
-**What was already there.** The contracts (deployed on 15 October and 18 November), sponsored onboarding, Swap, Earn,
-Launch, Disperse, Portfolio, profiles, and the backend and indexer behind them. The app was called DyorHQ until the
-morning of 14 December.
-
-**On testnet.** Each of these is a real transaction from this period, made with our own test accounts:
-
-| What | Transaction |
-|---|---|
-| Limit order: placed, then cancelled | [`6af0cbf8…`](https://stellar.expert/explorer/testnet/tx/6af0cbf89db91f0c95c940480a1d8912920d817354f2b4e47ca3126b316c069a) · [`8e85f2e2…`](https://stellar.expert/explorer/testnet/tx/8e85f2e2d0b4cbd3728489f4d3ca8eb2d6a241c6ed5bd8c603151f3ebca231c9) |
-| Launch liquidity: added, then removed | [`cbf78628…`](https://stellar.expert/explorer/testnet/tx/cbf786282edf2d4cef325aa861675b697f1030cfec4968905918e0803de00bc3) · [`5fd7be6b…`](https://stellar.expert/explorer/testnet/tx/5fd7be6bbfe4b5c12784a1e8b3e317f7a313bed06cba72ba867e0c03d4fa6df4) |
-| Account and USDC trustline created with 0 XLM, sponsored | [`53df5459…`](https://stellar.expert/explorer/testnet/tx/53df54597bb495ed2dde8ce9069a4c61e8778bb7f82dc566759af1a0b32f18f4) |
-| Swap through the Stellar DEX, and through Soroswap | [`ae7d8bae…`](https://stellar.expert/explorer/testnet/tx/ae7d8baeadb2814bec94ea5ba2a0773b07e7d009a0bfb9625e83f10ba395ba09) · [`ffaa4aa8…`](https://stellar.expert/explorer/testnet/tx/ffaa4aa864812082354ed10699737da60e3dcb69c6947c5d6afd65595812f96c) |
-| USDC lent on Blend | [`6aba3251…`](https://stellar.expert/explorer/testnet/tx/6aba3251ab180813c1e74c288042df88e1e8b232d3f1740e9d5531a44b870472) |
-| Coin launched | [`d04fea5c…`](https://stellar.expert/explorer/testnet/tx/d04fea5ce5a08653dcf4c3e9b44074dfb7df94a75a170d28e37dd1171a6d9a2d) |
-| 100 addresses paid, in two transactions of 50 | [`2b12edfc…`](https://stellar.expert/explorer/testnet/tx/2b12edfc145dbd89f9901b31c1f953d9aeb74706e0b8403fe7ddace038e3883b) · [`5f736944…`](https://stellar.expert/explorer/testnet/tx/5f7369442a966f1e5d859c343d53bf696b669c2304f5c8a2f3dc3120f02e779a) |
-
-The latest coin to graduate did so before the period, on 3 December: [`7bf2d95a…`](https://stellar.expert/explorer/testnet/tx/7bf2d95a65587ebb6bed7c8603f88a1e32acd56f01dd1988474ea19acf69f6e2).
-
-## What is limited today
-
-- **Testnet only.** Nothing here has real value. Test assets have no market, so XLM and USDC are shown at mainnet prices.
-- **Earn's USDC** is the test USDC of Blend's own testnet pool, which you get by swapping in the app.
-- **Limit orders** cover the listed classic assets, which on testnet means XLM and USDC. The testnet order book is thin,
-  so an order can wait a long time.
-- **Aquarius** often has no testnet route the app can use. The other two venues then quote alone.
-- **Notifications** come from the app itself, after your own actions. Nothing is pushed when an order fills while the
-  app is closed.
-- **Accounts from Apple, Google or email** can't export their key yet. Passkey and imported accounts can.
-- **No external audit yet.** One is planned before mainnet.
 
 ## How it uses Stellar
 
@@ -309,10 +256,9 @@ Report a vulnerability privately through this repository's **Security** tab. See
 
 ## Links
 
-- Website: [alliodesk.com](https://alliodesk.com)
 - Docs: [alliodesk.gitbook.io/docs](https://alliodesk.gitbook.io/docs)
 - X: [@alliodesk](https://x.com/alliodesk)
-- Contact: [team@alliodesk.com](mailto:team@alliodesk.com)
+- Contact: @Crypto4eva on Telegram
 
 ## License
 
