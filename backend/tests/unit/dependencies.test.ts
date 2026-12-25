@@ -1,10 +1,10 @@
 // The functions' npm packages as deno.lock resolves them (backend/supabase/functions/deno.json, package.json).
 // - Blend's SDK (@blend-capital/blend-sdk 3.3.1) pins its own Stellar SDK exactly, 16.3.0, and that one pins an older
 //   axios. Left alone, the lock carries two Stellar SDKs and two axios versions. package.json's "overrides" moves
-//   Blend's Stellar SDK onto the one deno.json pins (the same 16.x line), so the functions carry one Stellar SDK and the
-//   axios it brings; Blend only reads pools and positions through it (_shared/earn.ts), and earn.test.ts drives its
-//   pool read through the real SDK. follow-redirects, which Blend and axios both ask for, is overridden to a fixed
-//   version too.
+//   Blend's Stellar SDK onto the one deno.json pins (the same 16.x line), so the functions carry one Stellar SDK; Blend
+//   only reads pools and positions through it (_shared/earn.ts), and earn.test.ts drives its pool read through the real
+//   SDK. axios, which the Stellar SDK pins exactly (16.4.1 asks for 1.20.0), and follow-redirects, which Blend and axios
+//   both ask for, are overridden to fixed versions too.
 // - Deno takes "overrides" from package.json only (a deno.json "overrides" field changes nothing), and a package.json
 //   beside deno.json would switch Deno to a node_modules directory nobody installs; deno.json's "nodeModulesDir":
 //   "none" keeps it resolving npm packages from its own cache, as before.
@@ -13,8 +13,9 @@
 //     rm backend/supabase/functions/deno.lock
 //     deno install --config backend/supabase/functions/deno.json
 //     deno install --config backend/supabase/functions/deno.json --entrypoint backend/tests/unit/*.test.ts
-//   and read the lock's diff. CI runs deno with --frozen, so a lock that doesn't match deno.json and package.json fails
-//   there, and .github/workflows/deps.yml runs deno audit on the lock.
+//   and read the lock's diff: resolving afresh also moves any package a range lets move. CI runs deno with --frozen, so
+//   a lock that doesn't match deno.json and package.json fails there, and .github/workflows/deps.yml runs deno audit on
+//   the lock.
 import { assert, assertEquals } from "jsr:@std/assert@1";
 
 const FUNCTIONS = new URL("../../supabase/functions/", import.meta.url);
@@ -62,8 +63,8 @@ Deno.test("the functions carry one Stellar SDK: the version deno.json pins, Blen
   }
 });
 
-Deno.test("the HTTP client packages are at or above their fixed versions: axios 1.20.0, follow-redirects 1.16.2", () => {
-  const floors: Record<string, string> = { "axios": "1.20.0", "follow-redirects": "1.16.2" };
+Deno.test("the HTTP client packages are at or above their fixed versions: axios 1.22.0, follow-redirects 1.16.2", () => {
+  const floors: Record<string, string> = { "axios": "1.22.0", "follow-redirects": "1.16.2" };
   for (const [name, floor] of Object.entries(floors)) {
     for (const v of versions(name)) assert(atLeast(v, floor), `${name}@${v} is below ${floor}`);
   }
