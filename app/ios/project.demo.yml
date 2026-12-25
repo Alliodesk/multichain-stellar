@@ -1,0 +1,16 @@
+# The app without the maintainers' git-ignored settings, on the hosted testnet backend: project.yml with the example
+# settings file, and Release's public addresses in Debug too. scripts/run-app.sh builds it.
+include:
+  - path: project.yml
+    relativePaths: true
+configFiles:
+  Debug: DyorHQ/Config/Secrets.example.xcconfig
+  Release: DyorHQ/Config/Secrets.example.xcconfig
+targets:
+  Alliodesk:
+    settings:
+      configs:
+        Debug:
+          LITE_API_URL: "https:/$()/fmnjqrguvopusfufmirs.supabase.co/functions/v1/lite"
+          LITE_MEDIA_BASE: "https:/$()/fmnjqrguvopusfufmirs.supabase.co/storage/v1/object/public/lite-media/"
+          LITE_RENDER_BASE: "https:/$()/fmnjqrguvopusfufmirs.supabase.co/storage/v1/render/image/public/lite-media/"

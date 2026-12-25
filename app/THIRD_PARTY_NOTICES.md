@@ -1,7 +1,8 @@
 # Third-party notices
 
-This file credits third-party work that DyorHQ's own code is derived from, and the third-party files bundled in the
-app. It is not a license for this repository. Package dependencies (Swift packages in `ios/Package.resolved`, the
+This file credits third-party work that Alliodesk's own code is derived from, and the third-party files bundled in the
+app. The repository's own license is [MIT](../LICENSE), and [its notices](../THIRD_PARTY_NOTICES.md) list the rest.
+Package dependencies (Swift packages in `ios/Package.resolved`, the
 Foundry libraries under `contracts/lib`, npm packages in `package-lock.json`) carry their own licenses in their
 sources.
 
