@@ -29,8 +29,9 @@ export S=~/Hackathon-b17/wt/WP-21/multichain-stellar A=~/Hackathon-b17/wt/WP-21/
   written as the same include of `project.yml` with `Secrets.example.xcconfig` for Debug and Release.
 - `S/.secrets` links to the main checkout's `.secrets`, so `backend/scripts/local-stack.sh` can start. `/.secrets` and
   the local spec are in `.git/info/exclude`.
-- This repository has no git hooks: before each commit, run the public app checkout's secret scan with
-  `--repo $S` (`~/Hackathon/scripts/dev/secret-scan.sh --repo $S`), and don't commit on a finding.
+- The repository's leak-guard hooks (`.githooks/`: the forbidden-path check and the secret scan on every commit and
+  push) cover every worktree of the clone once `scripts/dev/install-hooks.sh` has run in it;
+  `scripts/dev/install-hooks.sh --check` says whether S runs them. Never skip them, and don't commit on a finding.
 
 It refuses when the folder or the branch exists, and removes what it made when a later step fails.
 

@@ -1,10 +1,10 @@
 {
   "format": "dyorhq-custody/1",
   "network": "testnet",
-  "note": "The testnet rehearsal of mainnet custody: the v2 contracts' admin, guardian and treasury accounts as 2-of-3 multisigs. null is a placeholder until the owner has converted them (owner-v2.ts multisig). Testnet's sponsor stays its single Friendbot-funded key. Check with: deno run -A --config backend/supabase/functions/deno.json backend/scripts/custody-check.ts --network testnet",
+  "note": "Testnet's role accounts and the public keys that sign for them, public keys only: single keys like mainnet's, the accounts the v2 contracts on testnet use (testnet-v2.json roles: admin is also governance, guardian is the launchpad and Moments guardian, treasury is also the platform account). Testnet's sponsor stays its single Friendbot-funded key. The multisig policies are parked; this file may use them only to rehearse that tooling (owner-v2.ts multisig). Check with: deno run -A --config backend/supabase/functions/deno.json backend/scripts/custody-check.ts --network testnet",
   "roles": {
-    "admin": { "policy": "2-of-3", "account": null, "signers": [null, null, null] },
-    "guardian": { "policy": "2-of-3", "account": null, "signers": [null, null, null] },
-    "treasury": { "policy": "2-of-3", "account": null, "signers": [null, null, null] }
+    "admin": { "policy": "single-key", "account": "GC55NUWPFRAQAUGCDKEEZJLXCBVRG3VHHYZUL2BYYA7HIOVYEMAHS6C2", "signers": [] },
+    "guardian": { "policy": "single-key", "account": "GDTPVZ7PGDD2GEJKKPINEPVIFXILIOWYKOGKSQV2IG3ZH2ZTHU2PYKPD", "signers": [] },
+    "treasury": { "policy": "single-key", "account": "GAC5S3AZYH5F23WILPUJP5KC6VXU5AGFM2ASVFPD3PFWNI6KUL777OMW", "signers": [] }
   }
 }

@@ -1,6 +1,7 @@
 #!/bin/bash
 # V-BE of docs/DESIGN-stellar-parity.md §12.3 for one multichain-stellar work package, as CI runs it
-# (.github/workflows/backend.yml): the type check of every entry point, the Deno unit tests, the API contract's checks
+# (.github/workflows/backend.yml): the type check of every entry point, the Deno unit tests, the scripts' tests
+# (backend/scripts/: the owner and deploy tooling), the API contract's checks
 # (each fixture against _shared/contract.ts, and the phone's copies of the fixtures) and the SQL tests on the package's
 # own Postgres port (55NN). It stops at the first failure.
 #
@@ -63,6 +64,7 @@ step "deno check" "$DENO" check --frozen --config "$C" backend/supabase/function
   backend/scripts/*.ts backend/scripts/local/*.ts backend/tests/e2e/lite_e2e.ts backend/tests/e2e/phases/*.ts \
   backend/tests/vectors/gen-vectors.ts
 step "deno test" "$DENO" test -A --frozen --config "$C" backend/tests/unit/
+step "deno test (scripts)" "$DENO" test -A --frozen --config "$C" backend/scripts/
 step "deno test (fixtures)" "$DENO" test --allow-read --allow-run --frozen --config "$C" backend/tests/fixtures/
 step "fixtures sync.sh --check" backend/tests/fixtures/sync.sh --check
 step "schema-test.sh 55$NN" backend/scripts/schema-test.sh "55$NN"

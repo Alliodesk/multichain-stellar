@@ -5,7 +5,8 @@
 #   (a job that needs more sets its own).
 # - deno: deno audit on backend/supabase/functions/deno.lock, the packages the functions run on. It fails at moderate:
 #   the axios and follow-redirects versions this lock used to carry had moderate advisories as well as high ones.
-# - cargo: cargo audit (RustSec) on the contracts' two lockfiles.
+# - cargo: cargo audit (RustSec) on the contracts' two lockfiles, and the crates its ignored advisories name kept out of
+#   every contract's WASM.
 # The audits ask the npm registry and the RustSec database, so an outage of either fails the job rather than passing it.
 # The weekly run catches advisories published after the last change to a lockfile.
 name: dependencies
@@ -199,3 +200,36 @@ jobs:
         run: |
           cargo audit --file Cargo.lock
           cargo audit --file tools/spec-shake/Cargo.lock
+      # contracts/.cargo/audit.toml ignores advisories in curve25519-dalek and crypto-bigint because they reach only the
+      # test host, never a deployed WASM. This holds that: no version of either crate may be in any workspace package's
+      # wasm32v1-none graph. Every version Cargo.lock holds (cargo metadata) is checked on its own, as name@version,
+      # since cargo tree -i refuses a bare name that matches two versions; cargo tree prints nothing (only a warning)
+      # for a version outside that graph. A crate that has left Cargo.lock altogether fails with its own message: then
+      # its audit.toml line, and its name here, can go too.
+      - name: The audit's ignored crates stay out of the contracts' WASM
+        working-directory: contracts
+        env:
+          CRATES: curve25519-dalek crypto-bigint
+        run: |
+          set -euo pipefail
+          meta=$(cargo metadata --locked --format-version 1)
+          status=0
+          for c in $CRATES; do
+            versions=$(jq -r --arg c "$c" '.packages[] | select(.name == $c) | .version' <<<"$meta" | sort -u)
+            if [ -z "$versions" ]; then
+              echo "::error::$c is no longer in Cargo.lock: remove its advisory from contracts/.cargo/audit.toml and its name from this step."
+              status=1
+              continue
+            fi
+            for v in $versions; do
+              out=$(cargo tree --locked --workspace --target wasm32v1-none -i "$c@$v")
+              if [ -n "$out" ]; then
+                echo "::error::$c $v is in the contracts' wasm32v1-none graph; contracts/.cargo/audit.toml ignores its advisory as test-only:"
+                printf '%s\n' "$out"
+                status=1
+              else
+                echo "$c $v: in no workspace package's wasm32v1-none graph"
+              fi
+            done
+          done
+          exit "$status"

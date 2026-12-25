@@ -38,8 +38,9 @@
 #     key or wallet constructor, or up to 40 characters after a key-like name (deployerKey, RELAYER_PK, Treasury, …).
 #   Public values are masked before the patterns and heuristics run: the anvil/hardhat default keys, the fork-only dev
 #     keys, the AWS documentation example keys, the jwt.io example token, Supabase anon JWTs (the publishable
-#     sb_publishable_ key matches no pattern), well-known public test seed phrases and the Stellar key of SEP-5's
-#     first published test vector (the test keypair of the shared vectors). Placeholders are no finding:
+#     sb_publishable_ key matches no pattern), well-known public test seed phrases, the Stellar key of SEP-5's
+#     first published test vector (the test keypair of the shared vectors) and the made-up signing token the route
+#     tests once wrote as a literal ("test-signer-token-", which the history keeps). Placeholders are no finding:
 #     YOUR_…/REPLACE…/EXAMPLE/CHANGEME/xxxx values, 32-byte hex values with fewer than 8 distinct digits (0x000…0) and
 #     Stellar seeds with fewer than 8 distinct characters (SAAA…A).
 #   Committed env/key files are reported by name (scripts/dev/forbidden-paths.sh covers the full list).
@@ -147,11 +148,12 @@ add_pattern "OpenAI-style API key (sk-…)" '(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9]{32
 add_pattern "Google API key (AIza)" 'AIza[0-9A-Za-z_-]{35}'
 add_pattern "npm token (npm_)" '(^|[^A-Za-z0-9_])npm_[A-Za-z0-9]{36}([^A-Za-z0-9]|$)' 'npm_[A-Za-z0-9]{36}'
 add_pattern "Telegram bot token" '(^|[^0-9])[0-9]{8,10}:AA[0-9A-Za-z_-]{33}([^0-9A-Za-z_-]|$)' ':AA[0-9A-Za-z_-]{33}'
-# NAME=value for the secrets this project uses (also as the end of a longer name, e.g. NEXT_PUBLIC_…), when the value
+# NAME=value for the secrets this project uses (also as the end of a longer name, e.g. NEXT_PUBLIC_…, or
+# SPONSOR_SIGNER_TOKEN for SIGNER_TOKEN, the sponsor signing service's shared token), when the value
 # is a literal token: no $VAR, <placeholder>, call or dotted expression (JWTs and URLs are left to the patterns above).
 add_pattern "known secret variable with a literal value" \
-  "(APP_JWT_SECRET|PRIVY_APP_SECRET|AURORA_API_KEY|SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE_KEY|PINATA_JWT|PINATA_API_KEY|PINATA_API_SECRET|OPENSEA_API_KEY|ALCHEMY_API_KEY|PIMLICO_API_KEY|SOROSWAP_API_KEY|SIGNER_SECRET|SPONSOR_SECRET|TREASURY_KEY|OWNER_KEY|DEPLOYER_KEY|RELAYER_KEY|KEEPER_KEY|OPERATOR_KEY|SIGNER_KEY|MNEMONIC|SEED_PHRASE)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{16,}" \
-  "(SECRET|_KEY|_JWT|MNEMONIC|SEED_PHRASE)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{16,}"
+  "(APP_JWT_SECRET|PRIVY_APP_SECRET|AURORA_API_KEY|SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE_KEY|PINATA_JWT|PINATA_API_KEY|PINATA_API_SECRET|OPENSEA_API_KEY|ALCHEMY_API_KEY|PIMLICO_API_KEY|SOROSWAP_API_KEY|SIGNER_SECRET|SPONSOR_SECRET|SIGNER_TOKEN|TREASURY_KEY|OWNER_KEY|DEPLOYER_KEY|RELAYER_KEY|KEEPER_KEY|OPERATOR_KEY|SIGNER_KEY|MNEMONIC|SEED_PHRASE)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{16,}" \
+  "(SECRET|_KEY|_JWT|_TOKEN|MNEMONIC|SEED_PHRASE)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_+/=-]{16,}"
 # let auroraKey = "<uuid>", API_TOKEN: '<uuid>' — the Aurora API key, like many provider keys, is a UUID.
 add_pattern "UUID given to a key-named variable" \
   "[A-Za-z0-9_]*([Kk][Ee][Yy]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Tt][Oo][Kk][Ee][Nn])[A-Za-z0-9_]*[\"']?[[:space:]]*[:=][[:space:]]*[\"'\`]$UUID[\"'\`]" \
@@ -186,6 +188,10 @@ AWS_EXAMPLES='AKIAIOSFODNN7EXAMPLE|wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'
 # The Stellar secret key of SEP-5's first published test vector (the phrase below, account 0): the test keypair of the
 # shared vectors (StellarKit's and the backend's), published in the SEP itself.
 STELLAR_TEST_SEEDS='SBGWSG6BTNCKCOB3DIFBGCVMUPQFYPA2G4O34RMTB343OYPXU5DJDVMN'
+# The route tests' made-up sponsor signing token, as backend/tests/fixtures/routes/harness.ts once wrote it
+# (SIGNER_TOKEN = "test-signer-token-".repeat(4)), which the history keeps: exactly that quoted literal, so a longer
+# value that starts the same way is still read.
+MADE_UP_TOKENS="[\"']test-signer-token-[\"']"
 # Well-known public test seed phrases, "|"-separated: the BIP-39 vector for entropy 0x00…1f (DyorKit's Mera tests),
 # the anvil/hardhat mnemonic, the all-zero-entropy vector and SEP-5's first test vector. Low-entropy vectors (repeated
 # words) never count anyway.
@@ -446,7 +452,7 @@ icase_flag() { [ "${V_ICASE[$1]}" = 1 ] && printf '%s' -i; }
 mask_public() {
   sed -E -e "s/$PUBLIC_TEST_KEYS/<public test key>/gI" -e "s/$ANON_JWT/<public anon JWT>/g" \
     -e "s/$EXAMPLE_JWT/<public example JWT>/g" -e "s#$AWS_EXAMPLES#<public example key>#g" \
-    -e "s/$STELLAR_TEST_SEEDS/<public test seed>/g"
+    -e "s/$STELLAR_TEST_SEEDS/<public test seed>/g" -e "s/$MADE_UP_TOKENS/\"<made-up test token>\"/g"
 }
 PATTERN_ARGS=(); i=0
 while [ $i -lt ${#P_FAST[@]} ]; do PATTERN_ARGS[${#PATTERN_ARGS[@]}]=-e; PATTERN_ARGS[${#PATTERN_ARGS[@]}]=${P_FAST[$i]}; i=$((i + 1)); done
