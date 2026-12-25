@@ -2675,9 +2675,9 @@ its round edge by a margin grown with the text (`@ScaledMetric` caption2, 8 pt a
 - **Rows.** Six ranked rows. Dividers are inset by the text inset; `@ScaledMetric(relativeTo: .footnote) rankWidth = 16`.
   Each row: rank, `StellarTokenLogo` 34, code (subheadline semibold) plus badge, name (caption, one line),
   `USDText(price:)` and `ChangeBadge` (or `StellarNewBadge` under 24 h). A row pushes `StellarTokenDetailView(asset:)`.
-  The code is always whole; its badge takes the room left beside it, cut down to "Dyor…", and where not even that
-  fits it goes under the code, the row a line taller: never left out (a warning is never cut beside the code; it goes
-  under it whole). At the accessibility text sizes the price and its change go under the code and name (WP-53).
+  The code and its badge ("Launch" on a launch coin) are always whole: the badge beside the code where both fit, and
+  where they don't it goes under the code, the row a line taller: never left out, and never cut beside the code. At
+  the accessibility text sizes the price and its change go under the code and name (WP-53).
 - **Data.** `session.publicReads.markets`, so the card shows with or without a session, as Monad's always does.
   Tabs are sorted with `StellarMarketRanking`.
 - **States.** No market read yet: "Loading markets…" (key). Failed with none read: "Markets couldn't be loaded just
@@ -2691,7 +2691,7 @@ its round edge by a margin grown with the text (`@ScaledMetric` caption2, 8 pt a
 
 | Tab | Row | Content | Tap | Empty / reading |
 |---|---|---|---|---|
-| Spot | `StellarHoldingRow` | every token in the account, as Monad's Spot (WP-52): the assets, then, badged, the Alliodesk coins (launch coins "DyorHQ Launch", the Moments' coins in the account "DyorHQ Moment"), the most valuable first, as Portfolio's Assets (`StellarPortfolioModel.assets`); logo 34, code + badge (BUSDC: "Blend test"; classic unknown: Unverified), compact amount, value, price, `ChangeText` (a Moment's coin its coin's change; "—" in its first day). An Alliodesk coin counts under Launch or Moments only: Spot's figure stays `totals.spot` | an asset or a launch coin: its token page, pushed, as Monad's Spot rows push it (a launch coin's warns of a look-alike someone sent the account, whose row carries the server's warning badge, and leads to its Launch page); a Moment coin, by its contract, `.momentCoin(coin:)` (its coin page) | "No spot balances" / "Buy or swap a token and it appears here." (keys); "Reading your balances…" (key) until Spot is read |
+| Spot | `StellarHoldingRow` | every token in the account, as Monad's Spot (WP-52): the assets, then, badged, the Alliodesk coins (launch coins "Launch", the Moments' coins in the account "DyorHQ Moment"), the most valuable first, as Portfolio's Assets (`StellarPortfolioModel.assets`); logo 34, code + badge (BUSDC: "Blend test"; classic unknown: Unverified), compact amount, value, price, `ChangeText` (a Moment's coin its coin's change; "—" in its first day). An Alliodesk coin counts under Launch or Moments only: Spot's figure stays `totals.spot` | an asset or a launch coin: its token page, pushed, as Monad's Spot rows push it (a launch coin's warns of a look-alike someone sent the account, whose row carries the server's warning badge, and leads to its Launch page); a Moment coin, by its contract, `.momentCoin(coin:)` (its coin page) | "No spot balances" / "Buy or swap a token and it appears here." (keys); "Reading your balances…" (key) until Spot is read |
 | Earn | `StellarEarnPositionRow` (no logo, as Monad) | code + "%@ APY" chip (brand at 15% fill); "%@ %@ supplied"; right: earned `PriceFormat.usdValue(earnedUsd, signed: true)` over "Earned" | `router.openStellar(.earn(market:))` | "No Earn positions" / "Supply XLM or USDC on the Earn tab to start earning."; "Reading your positions…" (key) |
 | Launch | `StellarLaunchHoldingRow` | `StellarArtwork` 34 (radius 9), symbol, units; right: value, then "%lld%% to graduation" (key) or "Graduated" (key) | launch page | "No launch holdings" / "Buy or launch a coin on the Launch tab." (keys) |
 | Moments | `StellarMomentHoldingRow` | one row per Moment (WP-52), as Monad's: art 34; title or "Moment #%lld"; a v2 Moment: "%lld editions · <coins held and owed> <TICKER>"; right: the coins' value, or "Not trading yet", over "Graduated", "Expired" or "%lld%% to graduation". A retired v1 Moment: "%lld editions"; right: "No market" over "Open" or "Closed" | its Moment page in Alliodesk: a v2 Moment `.momentV2(nft:)`, a retired one `.moment(id:)` | "No Moments yet" (key) / "Collect a Moment on the Moments tab and your editions and coins appear here." (Monad's key) |
@@ -3208,15 +3208,17 @@ terms are read; there is no blocker; no upload is running.
 #### 8.10.4 My Launchpad: `StellarLaunchpadProfileView` (WP-37; copy of LaunchpadProfileView.swift:10-453)
 
 **Frame.** A sheet, `List(.insetGrouped)`, "My Launchpad" (key), Done.
-- **Header:** `Avatar` with the name from `SocialSession` (the same Alliodesk account); `StellarAddressRow` "Address";
-  `SavedLine`; three stats ("Portfolio", "Launched", "Holdings", keys).
-- **Fees** (key): `feeTile`s (copy :248-271), one line per quote asset with a USD caption:
+- **Header:** `Avatar` with the name from `SocialSession` (the same Alliodesk account); `StellarAddressRow` "Address"
+  under a @handle only (without one the name is the address already); `SavedLine`; three stats ("Portfolio",
+  "Launched", "Holdings", keys).
+- **Fees** (key): `feeTile`s (copy :248-271), one line per quote asset with a USD caption, once the account earned a
+  creator fee (`StellarLaunchFeeLines.hasFees`); no section while it has no fee, nothing to claim and nothing unread:
   - "Total fees" spans the width;
   - "Received" and "Claimable" sit side by side; Claimable is in the brand colour, as Monad's with something to claim,
     only while it counts something (creator fees, owed ones included): holder rewards are claims of their own.
-- **Claim rows:** `claimRow` (copy :274-288), "Creator fees · %@" (key) with Claim. "Claim All" (key) when more than
+- **Claim rows:** `claimRow` (copy :274-288), "%@ creator fees" (key) with Claim. "Claim All" (key) when more than
   one is claimable; it runs one transaction per coin, in sequence, in one sheet. The footer explains it.
-- **Picker** Holdings · Launches · Activity (keys):
+- **Picker** Holdings · Launches · Activity (keys); the lists under it have no header of their own:
   - **Holdings:** `StellarPositionRow` (copy :455-495), with value and on-curve P&L, or no P&L for coins received by
     transfer. Empty: keys.
   - **Launches:** `StellarCreatedRow` (copy :497-525). Empty: keys.
@@ -3231,7 +3233,7 @@ terms are read; there is no blocker; no upload is running.
 | S sell | "Sell %@" / "Sell" | "You sell", "You receive", "Minimum" | same |
 | G graduate | "Graduate %@" / "Graduate" (key) | "Venue" Soroswap, "Who pays" (key) = "You (network fee only)" | reload |
 | C claim | "Claim Creator Fees" (key) / "Claim Fees" (key) | "Claimable", "To" (bound) | reload, refresh My Launchpad |
-| CA claim all | "Claim All Fees" (key) / "Claim All" (key) | one row per coin, "Creator · %@" | same |
+| CA claim all | "Claim All Fees" (key) / "Claim All" (key) | one row per coin, "%@ creator fees" | same |
 
 A reload after settle reads the launch's state again with the session: `you` is current, and so are its launch-wide
 fields (the phase and actions, `creatorFees`, the recipient), since the API reads them anew for an owner whose own step
@@ -3418,7 +3420,7 @@ and `StellarSignInRow` sits under the hero; the Assets card still fills from hol
 **Wallet on Stellar:**
 - "Receive" → `StellarReceiveSheet`; "Send" → `StellarSendSheet` (disabled when the session can't sign);
 - **"Recent Activity"** → `StellarRecentActivityView` (`SettingsRow`, keys);
-- testnet footer: "On the Stellar testnet."
+- no footer: Network's Chain row names the network.
 
 **Network on Stellar:**
 - the Network row and chip are unchanged;
@@ -3501,7 +3503,8 @@ launch kind the server has no words for is its intent's summary.
 ### 8.13 Side menu (WP-21; SideMenuView reused, Router `MenuItem` hook)
 
 **Rows on Stellar:** `[.home, .spot, .earn, .launch, .moments, .news, .portfolio, .help]`, Monad's list with Earn in
-Perps' slot. The "Now" badge follows `isCurrent` (§3.5). The footer stays "DyorHQ %@ · Stellar testnet".
+Perps' slot. The "Now" badge follows `isCurrent` (§3.5). The footer is the app's version with the network
+("Stellar testnet") on the line under it.
 
 **Subtitles on Stellar:**
 

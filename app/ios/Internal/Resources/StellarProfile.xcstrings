@@ -181,35 +181,6 @@
         }
       }
     },
-    "Alliodesk pays only your account setup; network fees come from your test XLM." : {
-      "comment" : "Profile › Network's footer on Stellar's test network: Alliodesk pays only the account's setup, and the user pays each transaction's network fee from their test XLM. Alliodesk and XLM are never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk solo paga la configuración de tu cuenta; las comisiones de red salen de tu XLM de prueba."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk ne paie que la configuration de votre compte ; les frais de réseau sont prélevés sur vos XLM de test."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk는 계정 설정 비용만 내고, 네트워크 수수료는 테스트 XLM에서 나가요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk 仅支付账户设置费用；网络手续费从你的测试 XLM 中扣除。"
-          }
-        }
-      }
-    },
     "Anyone with these words has full control of your funds, on Stellar and on every other network. Never share them — Alliodesk support will never ask for them." : {
       "comment" : "The recovery phrase screen on Stellar, for a passkey account: whoever has the 24 words controls the account's funds on Stellar and on any other network; the app's support team never asks for them. Stellar and Alliodesk are never translated",
       "localizations" : {
@@ -763,41 +734,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "将其导入支持 Monad 的钱包应用，即可转移其中的资产。"
-          }
-        }
-      }
-    },
-    "Import it into any Stellar wallet (Freighter, LOBSTR, xBull) to reach the same account." : {
-      "comment" : "Under Show Stellar secret key, on the Stellar account page and in Manage Wallets › Export Wallet on Stellar: the key opens the same account in another Stellar wallet app. Stellar, Freighter, LOBSTR and xBull are never translated",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Import it into any Stellar wallet (Freighter, LOBSTR, xBull) to reach the same account."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impórtala en cualquier billetera de Stellar (Freighter, LOBSTR, xBull) para acceder a la misma cuenta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importez-la dans n'importe quel portefeuille Stellar (Freighter, LOBSTR, xBull) pour accéder au même compte."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将其导入任意 Stellar 钱包（Freighter、LOBSTR、xBull），即可访问同一账户。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 지갑(Freighter, LOBSTR, xBull)에 가져오면 같은 계정을 사용할 수 있어요."
           }
         }
       }
@@ -1866,41 +1802,6 @@
         }
       }
     },
-    "Stellar holds %@ XLM per account and %@ XLM per enabled asset; removing an asset returns its part." : {
-      "comment" : "The Stellar account page in Profile, under the minimum balance: what the network keeps. %1$@ is the account's own share (1), %2$@ each enabled asset's (0.5), returned when that asset is removed. Stellar and XLM are never translated",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stellar holds %1$@ XLM per account and %2$@ XLM per enabled asset; removing an asset returns its part."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar retiene %1$@ XLM por cuenta y %2$@ XLM por cada activo activado; al quitar un activo, se te devuelve su parte."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar garde %1$@ XLM par compte et %2$@ XLM par actif activé ; retirer un actif vous rend sa part."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar는 계정마다 %1$@ XLM, 사용 설정한 자산마다 %2$@ XLM을 보관해요. 자산을 제거하면 그만큼 돌려받아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 为每个账户保留 %1$@ XLM，每个已启用的资产保留 %2$@ XLM；移除资产后会退回相应部分。"
-          }
-        }
-      }
-    },
     "Thanks. Alliodesk will review this profile." : {
       "comment" : "A short confirmation after the user reported another account's public profile. Alliodesk is never translated",
       "localizations" : {
@@ -2954,35 +2855,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在此 iPhone 上的登录：你将退出登录"
-          }
-        }
-      }
-    },
-    "Your swaps, launches, sends and Earn deposits on Stellar show up here." : {
-      "comment" : "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aquí aparecen tus intercambios, lanzamientos, envíos y depósitos de rendimiento en Stellar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vos échanges, lancements, envois et dépôts de rendement sur Stellar apparaissent ici."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar에서 한 스왑, 런칭, 전송, 예치가 여기에 표시돼요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在 Stellar 上的兑换、发射、转账和理财存入会显示在这里。"
           }
         }
       }

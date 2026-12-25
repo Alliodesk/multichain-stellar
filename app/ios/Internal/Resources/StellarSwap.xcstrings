@@ -436,35 +436,6 @@
         }
       }
     },
-    "Best route by rate and fees. Quotes refresh every 15 seconds." : {
-      "comment" : "The footnote of Swap's Details: the route shown is the best one found, and quotes are asked for again every 15 seconds",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mejor ruta por tasa y comisiones. Las cotizaciones se actualizan cada 15 segundos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meilleur itinéraire selon le taux et les frais. Les prix sont actualisés toutes les 15 secondes."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "환율과 수수료로 고른 최적 경로예요. 견적은 15초마다 새로 고쳐져요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按汇率和费用选出的最佳路由。报价每 15 秒刷新一次。"
-          }
-        }
-      }
-    },
     "Buy" : {
       "comment" : "[tight] A limit order: the label of the card with what the order brings when it fills in full",
       "localizations" : {
@@ -668,35 +639,6 @@
         }
       }
     },
-    "Enabling %@ holds %@ XLM. It's part of this review." : {
-      "comment" : "Swap on Stellar, under 'You Receive', when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much of the account's XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activar %1$@ retiene %2$@ XLM. Forma parte de esta revisión."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activer %1$@ bloque %2$@ XLM. Cela fait partie de ce récapitulatif."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@을(를) 활성화하면 %2$@ XLM이 보관돼요. 이번 검토에 포함돼요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "启用 %1$@ 会占用 %2$@ XLM，已包含在本次确认中。"
-          }
-        }
-      }
-    },
     "Fetching quote…" : {
       "comment" : "Swap on Stellar, under the cards: every venue is being asked for a quote for the amount typed",
       "localizations" : {
@@ -871,31 +813,31 @@
         }
       }
     },
-    "Lets a buy go through when it would move the price more than %@. It still asks you to hold to confirm. Selling is never blocked." : {
+    "Lets a buy go through when it would move the price more than %@." : {
       "comment" : "Trading Preferences on Stellar, under the high price impact switch. The value is a percentage (15%)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite una compra que movería el precio más del %@. Aun así te pide mantener pulsado para confirmar. Vender nunca se bloquea."
+            "value" : "Permite una compra que movería el precio más del %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorise un achat qui ferait varier le prix de plus de %@. Il faut toujours maintenir pour confirmer. La vente n'est jamais bloquée."
+            "value" : "Autorise un achat qui ferait varier le prix de plus de %@."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "가격을 %@ 넘게 움직이는 구매도 진행할 수 있어요. 그래도 길게 눌러 확인해야 해요. 판매는 절대 막히지 않아요."
+            "value" : "가격을 %@ 넘게 움직이는 구매도 진행할 수 있어요."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许会使价格变动超过 %@ 的买入。仍需长按确认。卖出永远不会被阻止。"
+            "value" : "允许会使价格变动超过 %@ 的买入。"
           }
         }
       }
@@ -1045,31 +987,31 @@
         }
       }
     },
-    "No Alliodesk fee. Each open order keeps %@ XLM until it fills or you cancel it." : {
-      "comment" : "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated",
+    "Each open order keeps %@ XLM until it fills or you cancel it." : {
+      "comment" : "Under the limit order form: the network keeps this much of the account's XLM (0.5) for each open order. XLM is never translated",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin comisión de Alliodesk. Cada orden abierta retiene %@ XLM hasta que se ejecute o la canceles."
+            "value" : "Cada orden abierta retiene %@ XLM hasta que se ejecute o la canceles."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucuns frais Alliodesk. Chaque ordre ouvert bloque %@ XLM jusqu'à son exécution ou son annulation."
+            "value" : "Chaque ordre ouvert bloque %@ XLM jusqu'à son exécution ou son annulation."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alliodesk 수수료는 없습니다. 미체결 주문마다 체결되거나 취소할 때까지 %@ XLM이 묶입니다."
+            "value" : "미체결 주문마다 체결되거나 취소할 때까지 %@ XLM이 묶입니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alliodesk 不收取费用。每个未成交订单会占用 %@ XLM，直到成交或你取消为止。"
+            "value" : "每个未成交订单会占用 %@ XLM，直到成交或你取消为止。"
           }
         }
       }

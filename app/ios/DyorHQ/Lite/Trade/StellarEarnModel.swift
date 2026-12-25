@@ -267,10 +267,10 @@ final class StellarEarnModel {
         side == .withdraw && supplied > 0 && amount >= supplied
     }
 
-    /// "Blend · TestnetV2": the protocol and the pool, the pool's name without the "Blend" it may already start with.
+    /// "Blend TestnetV2": the protocol and the pool, the pool's name without the "Blend" it may already start with.
     static func poolLabel(_ poolName: String) -> String {
         let pool = poolShortName(poolName)
-        return pool.isEmpty ? "Blend" : "Blend · \(pool)"
+        return pool.isEmpty ? "Blend" : "Blend \(pool)"
     }
 
     /// The pool's own name, "TestnetV2" of "Blend TestnetV2", for where Blend is already said.

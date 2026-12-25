@@ -1695,35 +1695,6 @@
         }
       }
     },
-    "It opens here once its contract is live." : {
-      "comment" : "Disperse on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se abrirá aquí cuando su contrato esté activo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il s'ouvrira ici dès que son contrat sera en ligne."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컨트랙트가 배포되면 여기서 열려요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合约上线后将在此开放。"
-          }
-        }
-      }
-    },
     "It stopped partway" : {
       "comment" : "The result of a dispersal on Stellar: one of its transactions failed, so only some recipients were paid",
       "localizations" : {
@@ -2068,35 +2039,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有此类行。"
-          }
-        }
-      }
-    },
-    "No one yet. Add an address below, or paste a list." : {
-      "comment" : "The Disperse screen on Stellar: the list of recipients is empty",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay nadie. Añade una dirección abajo o pega una lista."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personne pour l'instant. Ajoutez une adresse ci-dessous ou collez une liste."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 아무도 없어요. 아래에 주소를 추가하거나 목록을 붙여넣으세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有接收方。在下方添加地址，或粘贴列表。"
           }
         }
       }

@@ -106,8 +106,6 @@ struct StellarDisperseView: View {
             } icon: {
                 Image(systemName: "arrow.triangle.branch")
             }
-        } description: {
-            Text("It opens here once its contract is live.", tableName: "StellarDisperse", comment: "Disperse on Stellar, under “Disperse isn't on this network yet”: the feature appears once its contract is deployed")
         }
     }
 
@@ -116,7 +114,6 @@ struct StellarDisperseView: View {
     private var editor: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.group) {
-                if StellarChain.isTestnet { StellarNetworkLine().font(.footnote).foregroundStyle(.secondary) }
                 tokenCard
                 recipientsCard
                 actions
@@ -280,13 +277,6 @@ struct StellarDisperseView: View {
             .padding(.horizontal, Space.base)
             .padding(.top, Space.base)
             .padding(.bottom, Space.close)
-            if model.list.isEmpty {
-                Text("No one yet. Add an address below, or paste a list.", tableName: "StellarDisperse", comment: "The Disperse screen on Stellar: the list of recipients is empty")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, Space.base)
-                    .padding(.bottom, Space.close)
-            }
             LazyVStack(spacing: 0) {
                 ForEach(Array(model.list.recipients.enumerated()), id: \.element.id) { index, recipient in
                     let check = checks[recipient.address]

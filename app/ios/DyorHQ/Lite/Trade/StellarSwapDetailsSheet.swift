@@ -106,17 +106,15 @@ struct StellarSwapDetailsSheet: View {
         }
     }
 
-    /// The footnote, and what the form's line has no room for: a blocked buy's most, an asset the swap enables, testnet's
-    /// prices.
+    /// What the form's line has no room for: a blocked buy's most, an asset the swap enables, testnet's prices.
     private var notes: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Paragraph(LocalizedStringResource("Best route by rate and fees. Quotes refresh every 15 seconds.", table: "StellarSwap", comment: "The footnote of Swap's Details: the route shown is the best one found, and quotes are asked for again every 15 seconds"))
             impactNote
             if model.impact == .blocked, let max = model.shownRoute?.maxAmountAtImpact {
                 Paragraph(LocalizedStringResource("Up to \(StellarFormat.amount(max, code: model.tokenIn.code, decimals: model.tokenIn.decimals)) moves it under \(NumberStyle.basisPoints(StellarSwapImpact.warningBps)).", table: "StellarSwap", comment: "Swap on Stellar, under a blocked buy: the most that can be swapped with a small price impact. The values are an amount with its code (427 USDC) and a percentage (5%)"))
             }
             if model.needsEnable, let reserve = model.baseReserve {
-                Paragraph(LocalizedStringResource("Enabling \(model.tokenOut.code) holds \(StellarFormat.units(reserve)) XLM. It's part of this review.", table: "StellarSwap", comment: "Swap on Stellar, under 'You Receive', when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much of the account's XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated"))
+                Paragraph(StellarSwapWords.enabling(model.tokenOut.code, holds: StellarFormat.units(reserve)))
             }
             if StellarChain.isTestnet {
                 Paragraph(StellarSwapWords.testnetNote)

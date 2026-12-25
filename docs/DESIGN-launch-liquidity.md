@@ -273,12 +273,12 @@ and are tested without UI.
 for a launch graduated to Soroswap. With it, when the account holds LP, a **Your liquidity** row (what it would withdraw
 now, in both tokens). The button opens the pool's page (`Lite/Launch/StellarLiquidityPoolView.swift`):
 
-- **Header:** the pair, its venue and fee, the pool's own price ("1 SYM = 0.0125 XLM", the quote reserve over the
+- **Header:** the pair and its venue, the pool's own price ("1 SYM = 0.0125 XLM", the quote reserve over the
   coin's), the day's volume and the pool's total liquidity (twice its quote side), both in the quote asset.
 - **Price:** the coin page's chart.
-- **Foot:** **Swap** and **Add liquidity**.
+- **Foot:** **Swap** (bordered) and **Add liquidity** (the page's one filled button).
 - Every position covers the whole price range: the pool is Soroswap's, which has no ranges. The add sheet says so
-  (Full range, Current price, Min price 0, Max price ∞) above its two amounts.
+  (Full range 0 – ∞, Current price) above its two amounts.
 
 The page's **Liquidity** section:
 
@@ -288,10 +288,9 @@ The page's **Liquidity** section:
   both tokens, and fees earned ("Updating…" while the indexer hasn't read the latest add or removal, "Not known" for LP
   that came from another account, "—" for a watched account, whose public view has no cost basis). **Remove
   liquidity**, for an account that can sign.
-- The section's footer: "Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of
-  what your liquidity earns." (The coin page's graduated footer keeps the locked liquidity's fee split, Alliodesk's
+- The section has no footer. (The coin page's graduated footer keeps the locked liquidity's fee split, Alliodesk's
   share included.)
-- On the curve, the ticket's footer gets one line: "Liquidity opens when SYM graduates."
+- On the curve, the ticket says nothing about liquidity: the section appears once the coin graduates.
 - **Reads:** the coin page reads the pool and the viewer's position (`StellarLiquidityReads`) with its own parts, and
   the pool's page reads them itself while it is open (a page under another stops its reads): at once, then every 20 s
   while the app is active, and on Retry, a pull to refresh or a settled action. The viewer is any
@@ -312,10 +311,9 @@ The page's **Liquidity** section:
   Not enough of the coin: "Get SYM" opens Swap to buy it; not enough of a quote other than XLM: "Get USDC", as the
   curve ticket offers it. Not enough XLM reads "Not enough XLM (the network fee and minimum balance stay)."
 - **Rows:** pool share after; est. fee APR; "SYM in the pool doesn't earn holder rewards" when sharing is on.
-- **No slippage setting.** An add goes through at exactly the reviewed amounts or not at all (facts table), so the
-  sheet says "The review prices your add again and shows the exact amounts you add. If the price moves before they
-  land, nothing is added, only the network fee is paid, and you can try again."
-- **Review** rows: Pool (SYM/XLM · Soroswap), then the shared rows: what you pay (both tokens, exact, as the review
+- **No slippage setting.** An add goes through at exactly the reviewed amounts or not at all (facts table). The sheet
+  doesn't explain this: the review shows the exact amounts, and a failed add says so with Try again.
+- **Review** rows: Pool (Soroswap SYM/XLM), then the shared rows: what you pay (both tokens, exact, as the review
   priced them) and the network fee. The share after is the sheet's estimate; the review doesn't repeat it, since it
   prices the add again.
 - **While the sheet is open** it follows the page's reads of the pool (every 20 s), so its linked amounts, shortfall

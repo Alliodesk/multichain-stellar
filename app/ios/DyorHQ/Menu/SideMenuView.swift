@@ -121,15 +121,12 @@ struct SideMenuView: View {
     }
     #if STELLAR_LITE
 
-    /// The footer names the network, the menu's only mention of it.
-    @ViewBuilder private var networkFooter: some View {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        Group {
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Alliodesk \(version) · Stellar testnet", table: "Lite", comment: "The side menu's footer on Stellar's test network. %@ is the app's version (1.1)"))
-            } else {
-                Paragraph(verbatim: "Alliodesk \(version) · \(StellarChain.name)")
-            }
+    /// The footer names the network, the menu's only mention of it, on its own line under the app's version, as Profile's
+    /// Chain row names it ("Stellar testnet", "Stellar").
+    private var networkFooter: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Paragraph(verbatim: "Alliodesk \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")")
+            Paragraph(verbatim: StellarChain.chainLabel)
         }
         .font(.caption)
         .foregroundStyle(.tertiary)

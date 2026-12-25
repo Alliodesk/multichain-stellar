@@ -6,8 +6,8 @@
 import DyorKit
 import SwiftUI
 
-/// What a Stellar asset's row says about it, from the server's `badges` and `verified` (§6.5): "Alliodesk Launch"
-/// in the brand colour, or a warning in the attention colour — a look-alike's "Not the real USDC", or
+/// What a Stellar asset's row says about it, from the server's `badges` and `verified` (§6.5): "Launch", as the Launch
+/// tab is named, in the brand colour, or a warning in the attention colour — a look-alike's "Not the real USDC", or
 /// "Unverified" for an asset DyorHQ doesn't list — or "Blend test" in grey for Blend's test USDC, and nothing for XLM and
 /// the listed assets. `.new` is the "New" capsule that stands in for a coin's 24h change while it has none, in the
 /// change's place and size.
@@ -67,7 +67,7 @@ struct StellarTokenBadge: View {
     @ViewBuilder private var label: some View {
         switch kind {
         case .launch:
-            Text("Alliodesk Launch", tableName: "StellarCommon", comment: "[tight] A Stellar coin's badge: launched on the Alliodesk launchpad. Alliodesk is never translated")
+            Text("Launch", tableName: "StellarCommon", comment: "[tight] A Stellar coin's badge, one word: the coin was launched on Alliodesk's launchpad. The noun the Launch tab is named with")
         case .unverified:
             Text("Unverified")
         case .imitation(let code):

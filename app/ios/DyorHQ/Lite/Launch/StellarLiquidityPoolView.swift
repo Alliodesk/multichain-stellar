@@ -1,5 +1,5 @@
 // A graduated Stellar coin's pool, opened by Provide Liquidity under the coin page's Swap button
-// (docs/DESIGN-launch-liquidity.md §5): the pair, its venue and fee, the pool's own price, the day's volume and what the
+// (docs/DESIGN-launch-liquidity.md §5): the pair and its venue, the pool's own price, the day's volume and what the
 // pool holds, the coin's price chart, the pool's liquidity and the viewer's position, and the buttons that swap, add and
 // remove. Every position covers the whole price range: the pool is Soroswap's, which has no ranges.
 // Internal builds only (STELLAR_LITE).
@@ -58,9 +58,21 @@ struct StellarLiquidityPoolView: View {
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                PrimaryButton(title: liteTr(LocalizedStringResource("Swap", table: "StellarLaunch", comment: "[tight] Button on a launch pool's page: opens Swap with the coin")), systemImage: "arrow.left.arrow.right") {
+                // The page's one filled button is Add liquidity: Swap, which leaves the page, is bordered at the same size.
+                Button {
                     router.openStellarSwap(sell: quoteID, buy: token)
+                } label: {
+                    Label {
+                        Text("Swap", tableName: "StellarLaunch", comment: "[tight] Button on a launch pool's page: opens Swap with the coin")
+                    } icon: {
+                        Image(systemName: "arrow.left.arrow.right")
+                    }
+                    .fontWeight(.semibold)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
                 }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
                 PrimaryButton(title: liteTr(LocalizedStringResource("Add liquidity", table: "StellarLaunch", comment: "[tight] Button on a graduated coin's pool page: add to its pool")), systemImage: "plus",
                               isDisabled: !canAct || reads.pool?.pool == nil || reads.reserves == nil) {
                     guard let pool = reads.pool?.pool, let reserves = reads.reserves else { return }
@@ -86,7 +98,6 @@ struct StellarLiquidityPoolView: View {
                 HStack(spacing: 6) {
                     Text(verbatim: "\(symbol) / \(quoteCode)").font(.title3.weight(.semibold))
                     badge(venueName)
-                    if let fee = reads.pool?.pool?.feeBps { badge(NumberStyle.basisPoints(fee)) }
                 }
                 Text(verbatim: Self.priceLine(reads.reserves, symbol: symbol, quoteCode: quoteCode))
                     .font(.title2.weight(.semibold))
@@ -95,7 +106,7 @@ struct StellarLiquidityPoolView: View {
                     .minimumScaleFactor(0.6)
             }
             .padding(.vertical, 2)
-            // One element to VoiceOver: the pair, its venue, its fee and its price.
+            // One element to VoiceOver: the pair, its venue and its price.
             .accessibilityElement(children: .combine)
             HStack(spacing: 0) {
                 stat(Text("24h Volume", tableName: "StellarLaunch", comment: "[tight] A launch pool's page: what traded in the pool in the last 24 hours"),

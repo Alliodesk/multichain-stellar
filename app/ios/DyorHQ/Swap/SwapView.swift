@@ -682,6 +682,9 @@ struct SlippageSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                #if STELLAR_LITE
+                if range == nil { explanation }
+                #else
                 Section {
                     Paragraph("How far the price may move before your swap settles. Beyond this, it cancels instead of filling worse.")
                         .font(.subheadline)
@@ -689,16 +692,21 @@ struct SlippageSheet: View {
                 } footer: {
                     LearnMoreLink(.slippageAndPriceImpact)
                 }
+                #endif
                 Section("Tolerance") {
                     ForEach(presets, id: \.self) { bps in
                         Button {
                             Haptics.selection(); slippageBps = bps; customText = ""
                         } label: {
                             HStack {
+                                #if STELLAR_LITE
+                                presetLabel(bps)
+                                #else
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(NumberStyle.basisPoints(bps)).foregroundStyle(.primary)
                                     Paragraph(hint(bps)).font(.caption).foregroundStyle(.secondary)
                                 }
+                                #endif
                                 Spacer()
                                 if slippageBps == bps { Image(systemName: "checkmark").foregroundStyle(Color.brand).fontWeight(.semibold) }
                             }
@@ -739,7 +747,13 @@ struct SlippageSheet: View {
             .listStyle(.insetGrouped)
             .navigationTitle(tr("Slippage"))
             .navigationBarTitleDisplayMode(.inline)
+            #if STELLAR_LITE
+            // One Done, the sheet's: a second one over the keypad sat on top of the warning under Custom. A drag puts the
+            // keypad away.
+            .scrollDismissesKeyboard(.immediately)
+            #else
             .keyboardDoneButton()
+            #endif
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
@@ -757,12 +771,39 @@ struct SlippageSheet: View {
 #if STELLAR_LITE
 
 extension SlippageSheet {
-    /// Under the custom value: with a `range`, the slippage the network's swaps take, then Monad's tolerance notes.
+    /// Monad's sheet explains slippage and links to the docs; a sheet with a `range` (Stellar's) goes straight to the
+    /// tolerances.
+    fileprivate var explanation: some View {
+        Section {
+            Paragraph("How far the price may move before your swap settles. Beyond this, it cancels instead of filling worse.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } footer: {
+            LearnMoreLink(.slippageAndPriceImpact)
+        }
+    }
+
+    /// A preset's row: its percentage, with Monad's one-line hint under it only where the sheet has no `range`.
+    @ViewBuilder fileprivate func presetLabel(_ bps: Int) -> some View {
+        if range == nil {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(NumberStyle.basisPoints(bps)).foregroundStyle(.primary)
+                Paragraph(hint(bps)).font(.caption).foregroundStyle(.secondary)
+            }
+        } else {
+            Text(NumberStyle.basisPoints(bps)).foregroundStyle(.primary)
+        }
+    }
+
+    /// Under the custom value: with a `range`, the slippage the network's swaps take, shown only while the typed value
+    /// falls outside it and is capped, then Monad's tolerance notes.
     @ViewBuilder fileprivate var customFooter: some View {
         if let range {
             VStack(alignment: .leading, spacing: 6) {
-                Paragraph(LocalizedStringResource("On Stellar, slippage is from \(NumberStyle.basisPoints(range.lowerBound)) to \(NumberStyle.basisPoints(range.upperBound)). A custom value outside that range is capped.", table: "StellarSwap", comment: "Swap's slippage sheet on Stellar, under the custom value: the range a Stellar swap takes, and that a custom value outside it is capped to it. The values are percentages (0.01%, 10%). Stellar is never translated"))
-                    .font(.caption)
+                if Self.capsCustom(customText, range: range) {
+                    Paragraph(LocalizedStringResource("On Stellar, slippage is from \(NumberStyle.basisPoints(range.lowerBound)) to \(NumberStyle.basisPoints(range.upperBound)). A custom value outside that range is capped.", table: "StellarSwap", comment: "Swap's slippage sheet on Stellar, under the custom value: the range a Stellar swap takes, and that a custom value outside it is capped to it. The values are percentages (0.01%, 10%). Stellar is never translated"))
+                        .font(.caption)
+                }
                 toleranceNote
             }
         } else {
@@ -778,6 +819,14 @@ extension SlippageSheet {
         } else if slippageBps <= 10 {
             Paragraph("A tight tolerance protects your price, but a swap can fail in a fast-moving market.").font(.caption)
         }
+    }
+
+    /// Whether a typed custom value falls outside `range`, so the sheet caps it and says so ("15" and "0.004" on
+    /// Stellar's). False for what isn't a value at all.
+    static func capsCustom(_ text: String, range: ClosedRange<Int>) -> Bool {
+        guard let point = Amount.decimalPoint(text), let pct = Double(point), pct.isFinite, pct > 0 else { return false }
+        let bps = (pct * 100).rounded()
+        return bps < Double(range.lowerBound) || bps > Double(range.upperBound)
     }
 
     /// A custom value in basis points; nil when it isn't one. Without a `range`, as Monad's sheet takes it: a percentage

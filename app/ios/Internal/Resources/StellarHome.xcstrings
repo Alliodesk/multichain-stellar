@@ -442,35 +442,6 @@
         }
       }
     },
-    "Supply XLM or USDC on the Earn tab to start earning." : {
-      "comment" : "Stellar Home, My Holdings' Earn tab when the account lends nothing: how to start. XLM and USDC are never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deposita XLM o USDC en la pestaña Rendimientos para empezar a ganar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fournissez des XLM ou de l'USDC dans l'onglet Rendement pour commencer à gagner."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "예치 탭에서 XLM 또는 USDC를 공급해 수익을 받기 시작하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在“理财”标签页存入 XLM 或 USDC 即可开始赚取收益。"
-          }
-        }
-      }
-    },
     "Compare quotes from Stellar's venues." : {
       "comment" : "Stellar Home, the add-funds card once the account is funded, under Make your first trade (its button names the swap): Swap compares quotes from the exchanges a swap can go through. Stellar is never translated",
       "localizations" : {

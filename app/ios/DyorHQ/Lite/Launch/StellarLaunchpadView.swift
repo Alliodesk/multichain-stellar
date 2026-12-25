@@ -137,7 +137,6 @@ struct StellarLaunchpadView: View {
         let sections = self.sections
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
-                StellarNetworkLine().font(.footnote).foregroundStyle(.secondary)
                 switch model.availability {
                 case .notDeployed:
                     Label("New launches open soon.", systemImage: "clock")
@@ -169,7 +168,7 @@ struct StellarLaunchpadView: View {
                     if searching { ContentUnavailableView.search(text: query).padding(.top, 40) } else if model.error == nil { emptyState }
                 } else {
                     if !sections.graduated.isEmpty {
-                        section(title: Text("Graduated"), subtitle: Text("Cleared the graduation threshold"), coins: sections.graduated)
+                        section(title: Text("Graduated"), coins: sections.graduated)
                     }
                     exploreSection(sections.explore)
                 }
@@ -180,9 +179,9 @@ struct StellarLaunchpadView: View {
         .background(Color(.systemGroupedBackground))
     }
 
-    private func section(title: Text, subtitle: Text, coins: [StellarLaunch]) -> some View {
+    private func section(title: Text, coins: [StellarLaunch]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(title, count: coins.count, subtitle: subtitle)
+            sectionHeader(title)
             grid(coins)
         }
     }
@@ -206,7 +205,7 @@ struct StellarLaunchpadView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 12) {
-                sectionHeader(Text("Explore"), count: coins.count, subtitle: Text("Coins still climbing toward graduation"))
+                sectionHeader(Text("Explore"))
                 sortChips
                 grid(coins)
             }
@@ -234,9 +233,8 @@ struct StellarLaunchpadView: View {
 
     private var exploreEmptyCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(Text("Explore"), count: nil, subtitle: Text("Coins still climbing toward graduation"))
+            sectionHeader(Text("Explore"))
             VStack(spacing: 12) {
-                Image(systemName: "flame").font(.title2).foregroundStyle(Color.brand)
                 Paragraph("No coins on the curve yet: launch the first one.")
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button { Haptics.tap(); showCreate = true } label: { Text("Launch a Coin").fontWeight(.semibold) }
@@ -245,7 +243,6 @@ struct StellarLaunchpadView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 20).padding(.horizontal, 16)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color(.separator).opacity(0.4), lineWidth: 0.5))
         }
     }
 
@@ -254,19 +251,9 @@ struct StellarLaunchpadView: View {
         for next in BoardPrefetch.following(coin.id, in: coins) { StellarArtwork.prefetch(image: next.image) }
     }
 
-    /// A section's title with its count (none for an empty section), and what it lists.
-    private func sectionHeader(_ title: Text, count: Int?, subtitle: Text) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                title.font(.title3.weight(.semibold))
-                if let count {
-                    Text(verbatim: "\(count)").font(.caption.weight(.semibold)).monospacedDigit()
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Color.brand.opacity(0.14), in: Capsule()).foregroundStyle(Color.brand)
-                }
-            }
-            subtitle.font(.footnote).foregroundStyle(.secondary)
-        }
+    /// A section's title.
+    private func sectionHeader(_ title: Text) -> some View {
+        title.font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
     }
 
     private var emptyState: some View {
@@ -274,12 +261,8 @@ struct StellarLaunchpadView: View {
             Image(systemName: "flame").font(.largeTitle).foregroundStyle(Color.brand)
             if model.availability == .notDeployed {
                 Text("New Launches Open Soon").font(.headline)
-                Paragraph(LocalizedStringResource("Launches appear here once the launchpad is live.", table: "StellarLaunchBoard", comment: "Stellar's empty Launch board while Alliodesk's launchpad isn't deployed on this Stellar network yet"))
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
                 Text("No Launches Yet").font(.headline)
-                Text("Be the first to launch a coin on Alliodesk.", tableName: "StellarLaunchBoard", comment: "Stellar's empty Launch board, above Launch a Coin: no coin has been launched yet. Alliodesk is never translated")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button { Haptics.tap(); showCreate = true } label: { Text("Launch a Coin").fontWeight(.semibold) }
                     .buttonStyle(.borderedProminent).controlSize(.large).disabled(!canLaunch)
             }
@@ -423,7 +406,6 @@ struct StellarLaunchCard: View {
         }
         .background(Color(.secondarySystemGroupedBackground))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color(.separator).opacity(0.4), lineWidth: 0.5))
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) // tap area is exactly the card, never its neighbours
     }
 
@@ -435,25 +417,15 @@ struct StellarLaunchCard: View {
         return "\(number) \(code)"
     }
 
+    /// Only a coin in refunds is marked: a graduated one sits under Graduated, and the bar under a coin on its curve
+    /// says how far it is.
     @ViewBuilder private var badge: some View {
-        if coin.graduated {
-            Label(LaunchPhase.graduated.title, systemImage: "checkmark.seal.fill")
-                .font(.caption2.weight(.bold))
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(.ultraThinMaterial, in: Capsule())
-                .foregroundStyle(Color.positive)
-        } else if inRefunds {
+        if inRefunds {
             Text(verbatim: LaunchPhase.refund.title)
                 .font(.caption2.weight(.bold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
                 .background(.ultraThinMaterial, in: Capsule())
                 .foregroundStyle(.secondary)
-        } else if percent >= 80 {
-            Text(verbatim: "\(percent)%")
-                .font(.caption2.weight(.bold))
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(.ultraThinMaterial, in: Capsule())
-                .foregroundStyle(Color.brand)
         }
     }
 

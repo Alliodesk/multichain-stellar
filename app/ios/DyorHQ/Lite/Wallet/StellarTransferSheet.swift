@@ -337,11 +337,10 @@ struct StellarTransferSheet: View {
                         Haptics.selection()
                         marketID = option.id
                     } label: {
-                        if option.id == market.id {
-                            Label { apyText(option) } icon: { Image(systemName: "checkmark") }
-                        } else {
-                            apyText(option)
-                        }
+                        // A menu item's second Text is its subtitle: the market, then its rate under it.
+                        Text(verbatim: name(of: option))
+                        apyText(option)
+                        if option.id == market.id { Image(systemName: "checkmark") }
                     }
                 }
             } label: {
@@ -357,7 +356,7 @@ struct StellarTransferSheet: View {
                         Text(verbatim: StellarEarnModel.poolLabel(market.poolName)).font(.footnote).foregroundStyle(Color.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    Text("\(NumberStyle.percent(market.supplyApyPercent, signed: false)) APY", tableName: "StellarWallet", comment: "[tight] Transfer on Stellar, beside a Blend lending market: the yearly rate supplying it earns. %@ is a percentage (3.10%). APY: annual percentage yield")
+                    apyText(market)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color.brand)
                         .monospacedDigit()
@@ -378,7 +377,7 @@ struct StellarTransferSheet: View {
     }
 
     private func apyText(_ market: EarnMarket) -> Text {
-        Text("\(name(of: market)) · \(NumberStyle.percent(market.supplyApyPercent, signed: false)) APY", tableName: "StellarWallet", comment: "[tight] Transfer on Stellar, the list of Earn's markets: an asset's code (XLM) or Blend's test USDC by name, then the yearly rate supplying it earns (3.10%). APY: annual percentage yield")
+        Text("\(NumberStyle.percent(market.supplyApyPercent, signed: false)) APY", tableName: "StellarWallet", comment: "[tight] Transfer on Stellar, beside a Blend lending market: the yearly rate supplying it earns. %@ is a percentage (3.10%). APY: annual percentage yield")
     }
 
     /// What Spot holds or Earn has supplied, then any problem; for Blend's test USDC, that it isn't the wallet's USDC; and

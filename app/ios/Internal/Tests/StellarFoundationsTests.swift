@@ -99,31 +99,30 @@ final class StellarFoundationsTests: XCTestCase {
         XCTAssertTrue(sheet.contains("private var ceilings: Bool { StellarReviewFees.ceilings() }"), "the sheet reads the build's pins")
         XCTAssertFalse(sheet.contains("feeCeilings"), "never the store's figure, which a review can outlive")
         XCTAssertFalse(sheet.contains("let ceilings ="), "no figure of the fee section's own")
-        XCTAssertEqual(sheet.components(separatedBy: "if ceilings {").count - 1, 2, "what the phone checks and the fee row's figure")
+        XCTAssertEqual(sheet.components(separatedBy: "if ceilings {").count - 1, 1, "the fee row's figure")
         XCTAssertTrue(sheet.contains("if ceilings { return StellarFormat.feeSummary(summary) }"), "the fee row's figure (`feeFigure`)")
-        XCTAssertEqual(sheet.components(separatedBy: "if ceilings,").count - 1, 1, "the fee's footnote (`feeNotes`)")
-        XCTAssertEqual(sheet.components(separatedBy: "if !ceilings,").count - 1, 1, "the estimate's footnote (`feeNotes`)")
         XCTAssertEqual(sheet.components(separatedBy: "ceilings ?").count - 1, 1, "the fee row's label (`feeLabel`)")
-        // Both layouts take the one copy: the list's footer and fee section, and the swap's review and its notes.
-        XCTAssertTrue(sheet.contains("if action != nil, !run.isDone { checksNote }"), "the list's footer")
+        // The row's label says what the figure is ("Max network fee" or "Network fee"): no footnote repeats it, and the
+        // review has no paragraph about what the phone checks.
+        XCTAssertFalse(sheet.contains("if ceilings,") || sheet.contains("if !ceilings,"), "no estimate or ceiling footnote")
+        XCTAssertFalse(sheet.contains("checksNote") || sheet.contains("Your phone checks"), "no paragraph about the phone's checks")
+        XCTAssertFalse(sheet.contains("StellarSwapWords.testnetNote"), "testnet's prices are said once, in Swap's Details")
+        // Both layouts take the one copy: the list's fee section, and the swap's review and its notes.
         XCTAssertTrue(sheet.contains("DetailRow(feeLabel, Text(verbatim: feeFigure(action)))"), "the list's fee row")
         XCTAssertTrue(sheet.contains("VStack(alignment: .leading, spacing: 6) { feeNotes(StellarFeeSummary(action.fees)) }"), "the list's fee footnotes")
         XCTAssertTrue(sheet.contains("feeLabel: feeLabel, fee: action.map { feeFigure($0) },"), "the swap's fee row")
         XCTAssertTrue(sheet.contains("""
                         ForEach(enableRowsOf(action)) { row in enableNote(row, reserve: reserve) }
                         feeNotes(StellarFeeSummary(action.fees))
-                        checksNote
+                    }
             """), "the swap's notes")
         XCTAssertEqual(sheet.components(separatedBy: "private var feeLabel: Text").count - 1, 1, "one label")
         XCTAssertEqual(sheet.components(separatedBy: "private func feeFigure(").count - 1, 1, "one figure")
-        XCTAssertEqual(sheet.components(separatedBy: "\"Your phone checks every transaction against this review").count - 1, 1, "one copy of each footnote")
-        XCTAssertEqual(sheet.components(separatedBy: "\"An estimate. The network sets each fee").count - 1, 1)
         // Every read of the fee rule is the sheet's private property, never a figure of its own.
         let reads = sheet.components(separatedBy: .newlines).filter { $0.contains("ceilings") && !$0.trimmingCharacters(in: .whitespaces).hasPrefix("///") }
         for line in reads {
             XCTAssertTrue(line.contains("private var ceilings: Bool { StellarReviewFees.ceilings() }") || line.contains("if ceilings")
-                          || line.contains("if !ceilings") || line.contains("ceilings ?") || line.contains("// No fee ceilings")
-                          || line.contains("static func ceilings("), line)
+                          || line.contains("ceilings ?") || line.contains("static func ceilings("), line)
         }
     }
 

@@ -268,34 +268,20 @@ struct StellarTokenListRow: View {
     }
 }
 
-/// A code and its badge, as Monad's rows show a symbol's badge beside it: the code always whole, and beside it the badge
-/// in full, else cut to the room left ("DyorHQ L…", "Dyor…"); where not even "Dyor…" fits, the badge goes under the
-/// code, whole where the column holds it. A badge is never left out: on 2026-10-19 every launch row of Top Tokens beside
-/// a dust price and its change lost its "Alliodesk Launch" (TESLA, WPHBR, WX39780), which My Holdings showed. Never a hard
-/// width that squeezes the code to a letter or pushes the row past its card. A warning (Unverified, a look-alike) is
-/// never cut beside the code: it goes under it whole. A code longer than its column shrinks a little before it is cut,
+/// A code and its badge, as Monad's rows show a symbol's badge beside it: both always whole, the badge beside the code
+/// where it fits and under it where it doesn't. A badge is never left out, and never cut beside the code: on 2026-10-19
+/// every launch row of Top Tokens beside a dust price and its change lost its launch badge (TESLA, WPHBR, WX39780),
+/// which My Holdings showed, and on 2026-12-25 "Launch" read "Laun…" beside GGI. Never a hard width that squeezes the
+/// code to a letter or pushes the row past its card. A code longer than its column shrinks a little before it is cut,
 /// so a ten-character ticker beside a dust price reads whole ("QALIVE337", never "QALIVE3…").
 struct StellarCodeLine: View {
     let code: String
     let badge: StellarTokenBadge.Kind?
-    /// The narrowest a badge is cut to beside the code: its first letters, "Dyor…", at the default text size.
-    @ScaledMetric(relativeTo: .caption2) private var minimumBadgeWidth: CGFloat = Self.minimumBadgeWidth
-
-    /// `minimumBadgeWidth` at the default text size.
-    static let minimumBadgeWidth: CGFloat = 44
 
     var body: some View {
         if let badge {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) { codeText; StellarTokenBadge(badge) }
-                if !Self.isWarning(badge) {
-                    // Fits where the code and the narrowest badge do (its ideal width is that minimum); laid out, the
-                    // code keeps its width and the badge takes the rest of the line, cut to it.
-                    HStack(spacing: 6) {
-                        codeText.layoutPriority(1)
-                        StellarTokenBadge(badge).frame(minWidth: minimumBadgeWidth, idealWidth: minimumBadgeWidth, alignment: .leading)
-                    }
-                }
                 // No room beside the code: the badge under it, cut only where the column is narrower than the badge.
                 VStack(alignment: .leading, spacing: 2) { codeText; StellarTokenBadge(badge) }
             }
@@ -309,14 +295,6 @@ struct StellarCodeLine: View {
 
     private var codeText: some View {
         Text(verbatim: code).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(Self.codeMinimumScale)
-    }
-
-    /// A badge that warns about the asset, which a row never cuts beside its code.
-    static func isWarning(_ badge: StellarTokenBadge.Kind) -> Bool {
-        switch badge {
-        case .unverified, .imitation: true
-        case .launch, .testAsset, .new: false
-        }
     }
 }
 
@@ -350,7 +328,7 @@ struct StellarChangeBadge: View {
 }
 
 /// A Spot holding, as Monad's Spot rows show every token in the wallet: logo, code with its badge (a DyorHQ coin's
-/// DyorHQ Launch, Blend's test USDC, an Unverified classic asset) and the amount; its value, price and 24h change.
+/// "Launch", Blend's test USDC, an Unverified classic asset) and the amount; its value, price and 24h change.
 struct StellarHoldingRow: View {
     let asset: StellarPortfolioModel.Asset
 
@@ -380,7 +358,7 @@ struct StellarHoldingRow: View {
         .contentShape(Rectangle())
     }
 
-    /// A launch coin's badge: DyorHQ Launch, or the server's warning for a look-alike someone sent the account, naming
+    /// A launch coin's badge: "Launch", or the server's warning for a look-alike someone sent the account, naming
     /// what it reads as, as the search and Swap show it.
     static func badge(of coin: StellarHoldings.LaunchHolding) -> StellarTokenBadge.Kind {
         StellarTokenBadge.kind(badges: coin.lookAlike == true ? ["launch", "lookAlike"] : ["launch"], verified: coin.lookAlike != true,

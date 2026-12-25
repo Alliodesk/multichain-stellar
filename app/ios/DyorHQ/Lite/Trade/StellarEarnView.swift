@@ -244,7 +244,6 @@ struct StellarEarnMarketView: View {
                         ticketGrid.id(ScrollTarget.ticket)
                         actionButtons
                     }
-                    notes
                     Divider().padding(.top, 2)
                     bottomSection
                 }
@@ -353,22 +352,24 @@ struct StellarEarnMarketView: View {
             : Text("\(market.code) market, supply APY \(apy)", tableName: "StellarEarn", comment: "VoiceOver: Stellar Earn's market header. The values are the asset's code (XLM) and the market's supply rate (4.21%)")
     }
 
-    /// "Supply APY 4.21% [Testnet]", in the neutral colour (a rate isn't a gain), and the pool's status: on one line, else
-    /// the status under the rate, else (the largest text sizes) each on its own line, the rate wrapping.
+    /// "Supply APY 4.21%", in the neutral colour (a rate isn't a gain), and the pool's status when Blend has paused
+    /// something (an active pool is the usual case and gets no chip): on one line, else the status under the rate, the
+    /// rate wrapping at the largest text sizes.
     private var headerRate: some View {
-        ViewThatFits(in: .horizontal) {
+        let chip = status == .active ? nil : status
+        return ViewThatFits(in: .horizontal) {
             HStack(spacing: 6) {
                 rateLine(wraps: false)
                 Spacer(minLength: 8)
-                if let status { StellarPoolStatusChip(status: status) }
+                if let chip { StellarPoolStatusChip(status: chip) }
             }
             VStack(alignment: .leading, spacing: 4) {
                 rateLine(wraps: false)
-                if let status { StellarPoolStatusChip(status: status) }
+                if let chip { StellarPoolStatusChip(status: chip) }
             }
             VStack(alignment: .leading, spacing: 4) {
                 rateLine(wraps: true)
-                if let status { StellarPoolStatusChip(status: status) }
+                if let chip { StellarPoolStatusChip(status: chip) }
             }
         }
     }
@@ -378,17 +379,9 @@ struct StellarEarnMarketView: View {
             .font(.footnote.weight(.medium)).monospacedDigit()
             .foregroundStyle(.secondary)
         if wraps {
-            VStack(alignment: .leading, spacing: 4) {
-                rate.fixedSize(horizontal: false, vertical: true)
-                if isTestnet { TestnetBadge() }
-            }
-            .accessibilityElement(children: .combine)
+            rate.fixedSize(horizontal: false, vertical: true)
         } else {
-            HStack(spacing: 6) {
-                rate.lineLimit(1).fixedSize()
-                if isTestnet { TestnetBadge() }
-            }
-            .accessibilityElement(children: .combine)
+            rate.lineLimit(1).fixedSize()
         }
     }
 
@@ -486,22 +479,11 @@ struct StellarEarnMarketView: View {
         }
     }
 
-    /// Blend's figures for the market, as Perps' funding panel and book column: the two rates, the utilization with its
-    /// gauge, what the pool holds and what can be withdrawn at once.
+    /// Blend's figures for the market beside the ticket: how much of it is lent out, what the pool holds and what can be
+    /// withdrawn at once. The supply rate is the header's.
     private func ratesColumn(stacked: Bool) -> some View {
-        let utilization = NumberStyle.percent(market.utilizationPercent, signed: false)
-        return VStack(alignment: .leading, spacing: 10) {
-            rate(StellarEarnWords.supplyAPY, Text(verbatim: apy), stacked: stacked)
-            rate(Text("Borrow APY", tableName: "StellarEarn", comment: "[tight] Stellar Earn's rates column: the yearly rate borrowers pay this Blend market (annual percentage yield), a label"),
-                 Text(verbatim: NumberStyle.percent(market.borrowApyPercent, signed: false)), stacked: stacked)
-            VStack(alignment: .leading, spacing: 5) {
-                rate(StellarEarnWords.utilization, Text(verbatim: utilization), stacked: stacked)
-                Gauge(value: min(max(market.utilization, 0), 1)) { EmptyView() }
-                    .gaugeStyle(.accessoryLinearCapacity)
-                    .tint(Color.brand)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(StellarEarnWords.utilizationValue(utilization))
-            }
+        VStack(alignment: .leading, spacing: 10) {
+            rate(StellarEarnWords.utilization, Text(verbatim: NumberStyle.percent(market.utilizationPercent, signed: false)), stacked: stacked)
             rate(StellarEarnWords.totalSupplied, Text(verbatim: PriceFormat.usdValue(market.totalSuppliedUsd, compact: true)), stacked: stacked)
             rate(Text("Free to withdraw", tableName: "StellarEarn", comment: "[tight] Stellar Earn's rates column: what lenders could take out of this Blend market at once (lent less borrowed), in dollars, a label"),
                  Text(verbatim: PriceFormat.usdValue(market.freeLiquidityUsd, compact: true)), stacked: stacked)
@@ -522,19 +504,6 @@ struct StellarEarnMarketView: View {
 
     private var ticket: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // The pool the market lends through: static, as Perps' Isolated chip.
-            HStack(spacing: 5) {
-                Image(systemName: "building.columns").font(.caption2)
-                Text(verbatim: StellarEarnModel.poolLabel(market.poolName)).font(.subheadline.weight(.semibold)) // not localized: Blend is a protocol's name, the pool's is its own
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.7)
-                    .multilineTextAlignment(.center)
-            }
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity).padding(.vertical, 10)
-            .overlay(Capsule().stroke(Color(.separator), lineWidth: 1))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Lends through Blend, pool \(StellarEarnModel.poolShortName(market.poolName))", tableName: "StellarEarn", comment: "VoiceOver: the chip on Stellar Earn's ticket naming the Blend pool the market lends through. The value is the pool's own name (TestnetV2). Blend is never translated"))
-
             // Available + add funds
             statRow(Text("Available"), balancesRead ? Text(verbatim: StellarFormat.amount(available, code: market.code, decimals: market.decimals)) : nil) {
                 Button {
@@ -575,10 +544,6 @@ struct StellarEarnMarketView: View {
             VStack(spacing: 8) {
                 summaryRow(StellarEarnWords.supplied, positionsRead ? Text(verbatim: StellarFormat.amount(supplied, code: market.code, decimals: market.decimals)) : nil)
                 summaryRow(Text("Est. yearly interest", tableName: "StellarEarn", comment: "[tight] Stellar Earn's ticket: what the amount typed would earn in a year at today's supply rate, a label"), yearlyInterest)
-                Text("At today's rate, which moves with demand.", tableName: "StellarEarn", comment: "Stellar Earn's ticket, under the estimated yearly interest: the estimate uses the current supply rate, which changes as borrowing changes")
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 2)
 
@@ -738,24 +703,6 @@ struct StellarEarnMarketView: View {
             }
             DetailRow(deposit ? "To" : "From", verbatim: StellarEarnModel.poolLabel(market.poolName))
             DetailRow(StellarEarnWords.supplyAPY, Text(verbatim: NumberStyle.percent(market.supplyApyPercent, signed: false)))
-        }
-    }
-
-    // MARK: Notes
-
-    /// Under the ticket or the chart: on testnet, that Blend's pool lends its own test USDC, and that testnet rates come
-    /// from test activity.
-    @ViewBuilder private var notes: some View {
-        if isTestnet {
-            VStack(alignment: .leading, spacing: 6) {
-                if twin != nil {
-                    Paragraph(LocalizedStringResource("Blend's testnet pool uses its own test \(market.code).", table: "StellarEarn", comment: "Stellar Earn, under the market of Blend's own test USDC on the test network: it isn't the USDC the wallet holds. The value is the asset's code (USDC). Blend is never translated"))
-                }
-                Paragraph(LocalizedStringResource("Testnet rates come from test activity, not real markets.", table: "StellarEarn", comment: "Stellar Earn on the test network, a footnote: the rates shown are set by testers' lending and borrowing, not by a real market"))
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

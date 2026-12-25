@@ -132,8 +132,6 @@ struct StellarEditProfileView: View {
                     }
                     if model.photoBusy {
                         HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Uploading…").font(.caption).foregroundStyle(.secondary) }
-                    } else {
-                        Text("A square image works best.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer(minLength: 0)

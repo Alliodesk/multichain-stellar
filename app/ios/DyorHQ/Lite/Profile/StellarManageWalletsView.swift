@@ -181,7 +181,7 @@ struct StellarWalletExportView: View {
                     } footer: {
                         Paragraph("Key export for this wallet type isn't set up in this build yet.")
                     }
-                    StellarKeyWarningSection(wallet: wallet)
+                    StellarKeyWarningSection()
                 }
             }
             .navigationTitle(tr("Export Wallet"))
@@ -240,13 +240,9 @@ struct StellarSecretKeySection: View {
             } header: {
                 Text("Private Key")
             } footer: {
-                if let failure {
-                    InlineError(message: failure)
-                } else {
-                    Paragraph(LocalizedStringResource("Import it into any Stellar wallet (Freighter, LOBSTR, xBull) to reach the same account.", table: "StellarProfile", comment: "Under Show Stellar secret key, on the Stellar account page and in Manage Wallets › Export Wallet on Stellar: the key opens the same account in another Stellar wallet app. Stellar, Freighter, LOBSTR and xBull are never translated"))
-                }
+                if let failure { InlineError(message: failure) }
             }
-            StellarKeyWarningSection(wallet: session.address.flatMap(StellarAccountID.init))
+            StellarKeyWarningSection()
         }
         // Never leave the key on screen once the app leaves the foreground (app-switcher snapshot, screen recording).
         .onChange(of: scenePhase) { _, phase in
@@ -300,12 +296,9 @@ extension StellarSecretKeySection {
 }
 
 /// The warning under a Stellar wallet's key, as Monad's key export shows it under every wallet's (WalletExportView's
-/// `warningSection`): its two lines, the second with Stellar's wallet apps, and the footer naming `wallet` (its G…
-/// address), "your wallet" while none is known. On Stellar's Export Wallet, whoever holds the key, and the account page.
+/// `warningSection`): its two lines, the second with Stellar's wallet apps, and no footer. On Stellar's Export Wallet,
+/// whoever holds the key, and the account page.
 struct StellarKeyWarningSection: View {
-    /// The wallet whose key it is.
-    let wallet: StellarAccountID?
-
     var body: some View {
         Section {
             Label {
@@ -320,12 +313,6 @@ struct StellarKeyWarningSection: View {
                 Image(systemName: "hand.raised.fill")
             }
             .font(.footnote).foregroundStyle(.secondary)
-        } footer: {
-            if let short = wallet?.short {
-                Paragraph("This is the key for \(short). Treat it like the keys to a safe.")
-            } else {
-                Paragraph("This is the key for your wallet. Treat it like the keys to a safe.")
-            }
         }
     }
 

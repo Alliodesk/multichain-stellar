@@ -303,35 +303,6 @@
         }
       }
     },
-    "Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of what your liquidity earns." : {
-      "comment" : "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the coin's page says). Alliodesk is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cualquiera puede añadir liquidez a este pool y ganar una parte de su comisión. Alliodesk no se queda con nada de lo que gana tu liquidez."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout le monde peut ajouter de la liquidité à ce pool et gagner une part de ses frais. Alliodesk ne prend rien sur ce que rapporte votre liquidité."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "누구나 이 풀에 유동성을 추가하고 수수료의 일부를 받을 수 있어요. Alliodesk는 내 유동성이 버는 수익에서 아무것도 가져가지 않아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "任何人都可以向此资金池添加流动性并按份额赚取其手续费。Alliodesk 不从你的流动性所赚取的收益中收取任何份额。"
-          }
-        }
-      }
-    },
     "Apply Change" : {
       "comment" : "Button and review title on a Stellar coin's page: carry out a proposed change of its fee recipient, now that its waiting time is over",
       "localizations" : {
@@ -361,37 +332,37 @@
         }
       }
     },
-    "Available: %@ %@ · %@ %@" : {
+    "Available: %@ %@ + %@ %@" : {
       "comment" : "Add liquidity: what the account can add (for XLM, what is left once the network fee and minimum balance are kept back). Values: the coin's amount, its ticker, the quote's amount, its code",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Available: %1$@ %2$@ · %3$@ %4$@"
+            "value" : "Available: %1$@ %2$@ + %3$@ %4$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible: %1$@ %2$@ · %3$@ %4$@"
+            "value" : "Disponible: %1$@ %2$@ + %3$@ %4$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible : %1$@ %2$@ · %3$@ %4$@"
+            "value" : "Disponible : %1$@ %2$@ + %3$@ %4$@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 가능: %1$@ %2$@ · %3$@ %4$@"
+            "value" : "사용 가능: %1$@ %2$@ + %3$@ %4$@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可用：%1$@ %2$@ · %3$@ %4$@"
+            "value" : "可用：%1$@ %2$@ + %3$@ %4$@"
           }
         }
       }
@@ -744,35 +715,6 @@
         }
       }
     },
-    "Liquidity opens when %@ graduates." : {
-      "comment" : "Under a Stellar coin's curve ticket: anyone can add liquidity to the coin's pool once it graduates, not before. The value is the coin's ticker",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La liquidez se abre cuando %@ se gradúe."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La liquidité ouvre quand %@ sera gradué."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@가 졸업하면 유동성이 열려요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 毕业后开放流动性。"
-          }
-        }
-      }
-    },
     "Locked forever" : {
       "comment" : "[tight] The part of a launch pool's liquidity that is locked forever (the curve's)",
       "localizations" : {
@@ -798,64 +740,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "永久锁定"
-          }
-        }
-      }
-    },
-    "Max price" : {
-      "comment" : "[tight] Add liquidity: the highest price the position covers (always without limit)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Precio máx."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prix max."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최고 가격"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最高价格"
-          }
-        }
-      }
-    },
-    "Min price" : {
-      "comment" : "[tight] Add liquidity: the lowest price the position covers (always 0)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Precio mín."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prix min."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "최저 가격"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最低价格"
           }
         }
       }
@@ -1059,35 +943,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "价格区间"
-          }
-        }
-      }
-    },
-    "Prices are in %@ for 1 %@. Your liquidity works at every price, so it earns its share of the pool's fee on every trade. This pool has no custom ranges." : {
-      "comment" : "Add liquidity: under the price range. Values: the quote asset's code (XLM), the coin's ticker, never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los precios están en %1$@ por 1 %2$@. Tu liquidez funciona a cualquier precio, así que gana su parte de la comisión del pool en cada operación. Este pool no tiene rangos personalizados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les prix sont en %1$@ pour 1 %2$@. Votre liquidité fonctionne à tous les prix et gagne donc sa part des frais du pool sur chaque échange. Ce pool n'a pas de plages personnalisées."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가격은 1 %2$@당 %1$@ 기준입니다. 유동성은 모든 가격에서 작동하므로 모든 거래에서 풀 수수료 중 내 몫을 받습니다. 이 풀에는 사용자 지정 범위가 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "价格以 %1$@ 计，对应 1 %2$@。你的流动性在任何价格都有效，因此每笔交易都能按份额赚取资金池手续费。此资金池不支持自定义区间。"
           }
         }
       }
@@ -1349,35 +1204,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取资金池。"
-          }
-        }
-      }
-    },
-    "The review prices your add again and shows the exact amounts you add. If the price moves before they land, nothing is added, only the network fee is paid, and you can try again." : {
-      "comment" : "Add liquidity: the review re-prices the add, which then goes through at exactly the reviewed amounts or not at all (a failed add still pays Stellar's network fee)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La revisión vuelve a calcular el precio y muestra las cantidades exactas que añades. Si el precio cambia antes de que se confirmen, no se añade nada, solo se paga la comisión de red y puedes volver a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La vérification recalcule le prix et affiche les montants exacts que vous ajoutez. Si le prix bouge avant leur confirmation, rien n'est ajouté, seuls les frais de réseau sont payés, et vous pouvez réessayer."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "검토 화면에서 가격을 다시 계산해 추가할 정확한 금액을 보여줘요. 반영되기 전에 가격이 움직이면 아무것도 추가되지 않고 네트워크 수수료만 내며, 다시 시도할 수 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "确认页面会重新计算价格，并显示你将添加的确切金额。如果在完成前价格变动，则不会添加任何内容，只支付网络费，你可以重试。"
           }
         }
       }
@@ -1794,6 +1620,41 @@
         }
       }
     },
+    "Graduates at %@ %@ raised." : {
+      "comment" : "Under a Stellar coin's graduation bar: the amount its curve has to raise for the coin to graduate. The values are an amount and an asset code (5K XLM)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Graduates at %1$@ %2$@ raised."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se gradúa al recaudar %1$@ %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Graduation une fois %1$@ %2$@ levés."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 모금 시 졸업해요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "募集 %1$@ %2$@ 后毕业。"
+          }
+        }
+      }
+    },
     "Graduates to a %@ pool, liquidity locked forever, once the curve raises %@ %@." : {
       "comment" : "Footer of the pairing on Stellar's Launch a Coin screen. Values: the venue's name (Soroswap), the raise that completes the curve, and its asset (XLM)",
       "localizations" : {
@@ -1941,35 +1802,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "毕业宽限期"
-          }
-        }
-      }
-    },
-    "Holders also earn part of the pool fees after graduation, in this coin and in %@." : {
-      "comment" : "Under a Stellar coin's holder rewards, and the Share fees with holders setting: after graduation holders also get part of the pool's fees, in the coin and in its quote asset. The value is the quote asset (XLM)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los holders también ganan parte de las comisiones del pool tras la graduación, en esta moneda y en %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les détenteurs gagnent aussi une part des frais de pool après la graduation, dans ce coin et en %@."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "졸업 후에는 홀더도 이 코인과 %@로 풀 수수료 일부를 받아요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "毕业后，持有者还会以该代币和 %@ 获得部分资金池费用。"
           }
         }
       }
@@ -2792,35 +2624,6 @@
         }
       }
     },
-    "The creator earns the creator tax and part of the %@ curve fee, held until claimed." : {
-      "comment" : "Footer of a Stellar coin's creator fees: the creator earns the creator tax and part of the curve fee on every curve trade, held in the launchpad until claimed. The value is the curve fee as a percent (1%)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El creador gana el impuesto de creador y parte de la comisión de curva del %@, guardados hasta que los cobre."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le créateur gagne la taxe de créateur et une part des frais de courbe de %@, conservés jusqu'à leur récupération."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "크리에이터는 크리에이터 세금과 %@ 커브 수수료 일부를 받으며, 수령할 때까지 보관돼요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创作者获得创作者税和 %@ 曲线费用的一部分，在领取前一直保留。"
-          }
-        }
-      }
-    },
     "The curve is full. Alliodesk moves it to a locked %@ pool within minutes, or graduate it now for the network fee." : {
       "comment" : "Footer of a Stellar coin whose curve is full and waits to graduate into its pool, whose liquidity is then locked forever: Alliodesk does it within minutes, or the user can now and pay only the network fee. The value is the venue's name (Soroswap). Alliodesk is never translated",
       "localizations" : {
@@ -2875,35 +2678,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "总流动性"
-          }
-        }
-      }
-    },
-    "Trades on Swap, with its liquidity locked forever in a %@ pool." : {
-      "comment" : "Footer of a graduated Stellar coin's section. The value is the venue's name (Soroswap)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se opera en Swap, con su liquidez bloqueada para siempre en un pool de %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S'échange sur Swap, sa liquidité verrouillée pour toujours dans un pool %@."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "스왑에서 거래되며, 유동성은 %@ 풀에 영구히 잠겨 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在兑换中交易，其流动性永久锁定在 %@ 资金池中。"
           }
         }
       }
@@ -3422,35 +3196,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开启费用分享后，你的创作者费用将发给持有者，因此没有可领取的费用。"
-          }
-        }
-      }
-    },
-    "With fee sharing on, the creator tax and the creator's share of the curve fee go to holders as rewards." : {
-      "comment" : "Footer of a Stellar coin's creator fees, when it shares its fees with holders",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con el reparto de comisiones activado, el impuesto de creador y la parte del creador de la comisión de la curva van a los holders como recompensas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avec le partage des frais activé, la taxe de créateur et la part du créateur des frais de courbe vont aux détenteurs sous forme de récompenses."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "수수료 공유가 켜져 있으면 크리에이터 세금과 크리에이터 몫의 커브 수수료가 홀더에게 보상으로 가요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开启费用分享后，创作者税和创作者所得的曲线费用将作为奖励发给持有者。"
           }
         }
       }

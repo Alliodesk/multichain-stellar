@@ -104,8 +104,6 @@ struct StellarLaunchLiquiditySection: View {
             }
         } header: {
             Text("Liquidity", tableName: "StellarLaunch", comment: "[tight] Header of a graduated coin's pool section")
-        } footer: {
-            Paragraph(LocalizedStringResource("Anyone can add liquidity to this pool and earn a share of its fee. Alliodesk takes no share of what your liquidity earns.", table: "StellarLaunch", comment: "Footer of a graduated coin's pool section: liquidity people add earns the pool's fee on its share, and Alliodesk takes none of it (Alliodesk's own share comes only from the locked liquidity, as the coin's page says). Alliodesk is never translated"))
         }
     }
 
@@ -116,7 +114,7 @@ struct StellarLaunchLiquiditySection: View {
             Text("Your share", tableName: "StellarLaunch", comment: "[tight] The user's share of a launch pool")
         }
         LabeledContent {
-            Text(verbatim: "\(StellarFormat.units(p.tokenAmount, compact: true)) \(symbol) · \(StellarFormat.units(p.quoteAmount, compact: true)) \(quoteCode)")
+            Text(verbatim: "\(StellarFormat.units(p.tokenAmount, compact: true)) \(symbol) + \(StellarFormat.units(p.quoteAmount, compact: true)) \(quoteCode)")
         } label: {
             Text("Your liquidity", tableName: "StellarLaunch", comment: "[tight] What the user's liquidity in a launch pool would withdraw now, fees included")
         }
@@ -124,7 +122,7 @@ struct StellarLaunchLiquiditySection: View {
             if p.pending {
                 Text("Updating…", tableName: "StellarLaunch", comment: "[tight] Fees earned while the indexer hasn't read the user's latest add or removal")
             } else if let fees = p.feesEarned {
-                Text(verbatim: "\(StellarFormat.units(fees.token, compact: true)) \(symbol) · \(StellarFormat.units(fees.quote, compact: true)) \(quoteCode)")
+                Text(verbatim: "\(StellarFormat.units(fees.token, compact: true)) \(symbol) + \(StellarFormat.units(fees.quote, compact: true)) \(quoteCode)")
             } else if !p.basisKnown {
                 Text("Not known", tableName: "StellarLaunch", comment: "[tight] Fees earned on liquidity that came from another account")
             } else {
@@ -144,7 +142,7 @@ struct StellarLaunchLiquiditySection: View {
     /// `lp`'s share of the pool, in both tokens.
     static func depth(lp: String, _ r: LiquidityReserves, symbol: String, quoteCode: String) -> String {
         guard let units = Int64(lp), let paid = LiquidityMath.removal(lp: units, reserves: r) else { return "—" }
-        return "\(StellarFormat.units(paid.token, compact: true)) \(symbol) · \(StellarFormat.units(paid.quote, compact: true)) \(quoteCode)"
+        return "\(StellarFormat.units(paid.token, compact: true)) \(symbol) + \(StellarFormat.units(paid.quote, compact: true)) \(quoteCode)"
     }
 
     /// What an Add opens: the explainer the first time for this account (`explainedKey`), then the add itself.
@@ -312,20 +310,8 @@ struct StellarAddLiquiditySheet: View {
                     } label: {
                         Text("Current price", tableName: "StellarLaunch", comment: "[tight] Add liquidity: the pool's price now, in the quote asset for one coin")
                     }
-                    LabeledContent {
-                        Text(verbatim: "0 \(quoteCode)")
-                    } label: {
-                        Text("Min price", tableName: "StellarLaunch", comment: "[tight] Add liquidity: the lowest price the position covers (always 0)")
-                    }
-                    LabeledContent {
-                        Text(verbatim: "∞ \(quoteCode)")
-                    } label: {
-                        Text("Max price", tableName: "StellarLaunch", comment: "[tight] Add liquidity: the highest price the position covers (always without limit)")
-                    }
                 } header: {
                     Text("Price range", tableName: "StellarLaunch", comment: "[tight] Add liquidity: header of the prices the position covers")
-                } footer: {
-                    Paragraph(LocalizedStringResource("Prices are in \(quoteCode) for 1 \(symbol). Your liquidity works at every price, so it earns its share of the pool's fee on every trade. This pool has no custom ranges.", table: "StellarLaunch", comment: "Add liquidity: under the price range. Values: the quote asset's code (XLM), the coin's ticker, never translated"))
                 }
                 Section {
                     StellarAmountField(title: symbol, text: $tokenText, code: symbol) { fillMax(.token) }
@@ -354,7 +340,7 @@ struct StellarAddLiquiditySheet: View {
                             }
                         }
                     } else {
-                        Paragraph(LocalizedStringResource("Available: \(StellarFormat.units(tokenBalance, compact: true)) \(symbol) · \(StellarFormat.units(quoteMax)) \(quoteCode)", table: "StellarLaunch", comment: "Add liquidity: what the account can add (for XLM, what is left once the network fee and minimum balance are kept back). Values: the coin's amount, its ticker, the quote's amount, its code"))
+                        Paragraph(LocalizedStringResource("Available: \(StellarFormat.units(tokenBalance, compact: true)) \(symbol) + \(StellarFormat.units(quoteMax)) \(quoteCode)", table: "StellarLaunch", comment: "Add liquidity: what the account can add (for XLM, what is left once the network fee and minimum balance are kept back). Values: the coin's amount, its ticker, the quote's amount, its code"))
                     }
                 }
                 Section {
@@ -367,11 +353,8 @@ struct StellarAddLiquiditySheet: View {
                         Text("Est. fee APR (24 h)", tableName: "StellarLaunch", comment: "[tight] A launch pool's estimated yearly yield from its trading fees, earned by liquidity providers, from the last 24 hours' volume")
                     }
                 } footer: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Paragraph(LocalizedStringResource("The review prices your add again and shows the exact amounts you add. If the price moves before they land, nothing is added, only the network fee is paid, and you can try again.", table: "StellarLaunch", comment: "Add liquidity: the review re-prices the add, which then goes through at exactly the reviewed amounts or not at all (a failed add still pays Stellar's network fee)"))
-                        if pool.holderSharing {
-                            Paragraph(LocalizedStringResource("\(symbol) in the pool doesn't earn holder rewards.", table: "StellarLaunch", comment: "Liquidity explainer: coins added to a launch pool stop earning holder rewards. The value is the coin's ticker"))
-                        }
+                    if pool.holderSharing {
+                        Paragraph(LocalizedStringResource("\(symbol) in the pool doesn't earn holder rewards.", table: "StellarLaunch", comment: "Liquidity explainer: coins added to a launch pool stop earning holder rewards. The value is the coin's ticker"))
                     }
                 }
                 Section {
@@ -414,7 +397,7 @@ struct StellarAddLiquiditySheet: View {
             }
         ) {
             DetailRow(Text("Pool", tableName: "StellarLaunch", comment: "[tight] Review row: the pool liquidity goes into or comes out of"),
-                      Text(verbatim: "\(symbol)/\(quoteCode) · Soroswap"))
+                      Text(verbatim: "Soroswap \(symbol)/\(quoteCode)"))
         }
     }
 
@@ -499,7 +482,7 @@ struct StellarRemoveLiquiditySheet: View {
                 Section {
                     if let paid {
                         LabeledContent {
-                            Text(verbatim: "\(StellarFormat.units(paid.token, compact: true)) \(position.symbol) · \(StellarFormat.units(paid.quote, compact: true)) \(quoteCode)")
+                            Text(verbatim: "\(StellarFormat.units(paid.token, compact: true)) \(position.symbol) + \(StellarFormat.units(paid.quote, compact: true)) \(quoteCode)")
                         } label: {
                             Text("You receive (est.)", tableName: "StellarLaunch", comment: "[tight] Remove liquidity: what the removal would bring back now, fees included")
                         }
@@ -557,7 +540,7 @@ struct StellarRemoveLiquiditySheet: View {
             named: [position.token: StellarBoundRows.Name(code: position.symbol)]
         ) {
             DetailRow(Text("Pool", tableName: "StellarLaunch", comment: "[tight] Review row: the pool liquidity goes into or comes out of"),
-                      Text(verbatim: "\(position.symbol)/\(quoteCode) · Soroswap"))
+                      Text(verbatim: "Soroswap \(position.symbol)/\(quoteCode)"))
         }
     }
 }

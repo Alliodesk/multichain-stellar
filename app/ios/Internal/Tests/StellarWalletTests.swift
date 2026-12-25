@@ -321,14 +321,15 @@ final class StellarWalletTests: XCTestCase {
         XCTAssertEqual(form.stepKind, "payment")
     }
 
-    /// The XLM footer shows "Available: %@ XLM · %@ locked", and the amount check holds the amount to Available: VoiceOver
+    /// The XLM footer shows "Available: %@ XLM (%@ locked)", and the amount check holds the amount to Available: VoiceOver
     /// hears that figure first too, in every language, then the part the minimum balance locks.
     func testVoiceOverHearsTheAvailableXLMFirstThenWhatIsLocked() throws {
         let send = try XCTUnwrap(try walletSources().first { $0.name == "StellarSendSheet.swift" }).text
         XCTAssertTrue(send.contains(#".accessibilityLabel(Text("Available: \(spendable) XLM. \(locked) XLM is locked as Stellar's minimum balance.""#))
         let strings = try walletTable()
         XCTAssertNil(strings["Balance %@ XLM, of which %@ XLM is locked as Stellar's minimum balance"], "the label that left Available out")
-        let shown = try XCTUnwrap(strings["Available: %@ XLM · %@ locked"] as? [String: Any])
+        XCTAssertNil(strings["Available: %@ XLM · %@ locked"], "the two figures around a dot")
+        let shown = try XCTUnwrap(strings["Available: %@ XLM (%@ locked)"] as? [String: Any])
         let spoken = try XCTUnwrap(strings["Available: %@ XLM. %@ XLM is locked as Stellar's minimum balance."] as? [String: Any])
         func values(_ entry: [String: Any]) throws -> [String: String] {
             let localizations = try XCTUnwrap(entry["localizations"] as? [String: [String: [String: String]]])
@@ -591,10 +592,10 @@ final class StellarWalletTests: XCTestCase {
         }
     }
 
-    /// Transfer names Blend's pool as Earn does ("Blend · TestnetV2"), in the market row and in the review: never the
-    /// pool's own "Blend TestnetV2" after "Blend · ".
+    /// Transfer names Blend's pool as Earn does ("Blend TestnetV2"), in the market row and in the review: never the
+    /// pool's own "Blend TestnetV2" after another "Blend".
     func testTransferNamesThePoolAsEarnDoes() throws {
-        XCTAssertEqual(StellarEarnModel.poolLabel("Blend TestnetV2"), "Blend · TestnetV2")
+        XCTAssertEqual(StellarEarnModel.poolLabel("Blend TestnetV2"), "Blend TestnetV2")
         let transfer = try XCTUnwrap(try walletSources().first { $0.name == "StellarTransferSheet.swift" }).text
         XCTAssertEqual(transfer.components(separatedBy: "StellarEarnModel.poolLabel(market.poolName)").count - 1, 2, "the market row and the review")
         XCTAssertFalse(transfer.contains(#""Blend · \("#))

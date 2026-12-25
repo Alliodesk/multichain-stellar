@@ -1061,7 +1061,7 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(model.token(coin).badge, .imitation("U5DC"), "from a server that doesn't name it: its own code")
         source.holdings = try holdings(lookAlike: false, imitates: "USDC")
         let held = model.token(coin)
-        XCTAssertEqual(held.badge, .launch, "any other coin: DyorHQ Launch")
+        XCTAssertEqual(held.badge, .launch, "any other coin: Launch")
         XCTAssertNil(held.imitates, "only a look-alike names what it reads as")
         // The row Swap draws is the side's badge.
         let view = try XCTUnwrap(try swapSources().first { $0.name == "StellarSwapView.swift" }?.text)
@@ -1184,6 +1184,10 @@ final class StellarSwapTests: XCTestCase {
         XCTAssertEqual(SlippageSheet.customBps("0.004", range: nil), 0)
         XCTAssertNil(SlippageSheet.customBps("60", range: nil), "Monad's sheet takes at most 50%")
         XCTAssertNil(SlippageSheet.customBps("2,5", range: nil))
+        // The sheet names Stellar's range only while the typed value falls outside it.
+        for outside in ["15", "0.004", "15,5", "60", "1e30"] { XCTAssertTrue(SlippageSheet.capsCustom(outside, range: range), outside) }
+        for inside in ["0.01", "0.5", "2,5", "10"] { XCTAssertFalse(SlippageSheet.capsCustom(inside, range: range), inside) }
+        for ignored in ["", "0", "-1", "abc", "inf", "nan", "1,2,3"] { XCTAssertFalse(SlippageSheet.capsCustom(ignored, range: range), ignored) }
 
         // A value saved outside the range by an earlier build reads as the default, and the quote asks for that.
         let defaults = try temporaryDefaults()
@@ -2330,26 +2334,27 @@ extension StellarSwapTests {
         XCTAssertFalse(view.contains("list.bullet.rectangle"))
     }
 
-    /// The Limit Order sheet, opened from Swap, says no Alliodesk fee, in English and every language the app ships.
-    func testTheLimitOrderLineNamesAlliodesk() throws {
+    /// The Limit Order form says what each open order keeps, and nothing else under it, in English and every language
+    /// the app ships.
+    func testTheLimitOrderLineSaysWhatAnOpenOrderKeeps() throws {
         var folder = URL(fileURLWithPath: #filePath)
         for _ in 0..<3 { folder.deleteLastPathComponent() }
-        let key = "No Alliodesk fee. Each open order keeps %@ XLM until it fills or you cancel it."
+        let key = "Each open order keeps %@ XLM until it fills or you cancel it."
         let screen = try String(contentsOf: folder.appendingPathComponent("DyorHQ/Lite/Trade/StellarLimitOrderView.swift"), encoding: .utf8)
-        XCTAssertTrue(screen.contains("LocalizedStringResource(\"No Alliodesk fee. Each open order keeps \\(StellarFormat.units(reserve, decimals: 7)) XLM"))
-        XCTAssertFalse(screen.contains("\"No DyorHQ fee"))
+        XCTAssertTrue(screen.contains("LocalizedStringResource(\"Each open order keeps \\(StellarFormat.units(reserve, decimals: 7)) XLM"))
+        XCTAssertFalse(screen.contains("\"No DyorHQ fee") || screen.contains("\"No Alliodesk fee"))
         let data = try Data(contentsOf: folder.appendingPathComponent("Internal/Resources/StellarSwap.xcstrings"))
         let strings = try XCTUnwrap((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["strings"] as? [String: Any])
         XCTAssertNil(strings["No DyorHQ fee. Each open order keeps %@ XLM until it fills or you cancel it."])
+        XCTAssertNil(strings["No Alliodesk fee. Each open order keeps %@ XLM until it fills or you cancel it."])
         let entry = try XCTUnwrap(strings[key] as? [String: Any])
-        XCTAssertTrue((entry["comment"] as? String)?.contains("Alliodesk are never translated") == true)
+        XCTAssertTrue((entry["comment"] as? String)?.contains("XLM is never translated") == true)
         let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
         XCTAssertEqual(Set(localizations.keys), ["es", "fr", "ko", "zh-Hans"])
         for (language, value) in localizations {
             let text = try XCTUnwrap(((value as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String, language)
-            XCTAssertTrue(text.contains("Alliodesk"), language)
-            XCTAssertFalse(text.contains("DyorHQ"), language)
-            XCTAssertTrue(text.contains("%@"), language)
+            XCTAssertFalse(text.contains("DyorHQ") || text.contains("Alliodesk"), language)
+            XCTAssertTrue(text.contains("%@") && text.contains("XLM"), language)
         }
     }
 }

@@ -49,7 +49,7 @@ struct StellarSearchEntry: Identifiable, Hashable {
 
     var held: Bool { units > 0 }
 
-    /// The label its row shows: a look-alike's warning, Unverified, DyorHQ Launch, or Blend test
+    /// The label its row shows: a look-alike's warning, Unverified, "Launch", or Blend test
     /// (`StellarTokenBadge`).
     var badge: StellarTokenBadge.Kind? { StellarTokenBadge.kind(badges: badges, verified: verified, code: code, imitates: imitates) }
 

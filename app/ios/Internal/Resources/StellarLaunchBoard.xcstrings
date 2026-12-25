@@ -1,66 +1,60 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%lld claims · each asks for %@" : {
-      "comment" : "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)",
+    "%@ creator fees" : {
+      "comment" : "A claim on My Launchpad on Stellar, and its row in the Claim All review: a coin's creator fees. The value is the coin's ticker (TESLA)",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld claims · each asks for %2$@"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld reclamos · cada uno pide %2$@"
+            "value" : "Comisiones del creador de %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld réclamations · chacune demande %2$@"
+            "value" : "Frais du créateur %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld건 · 건마다 %2$@ 필요"
+            "value" : "%@ 크리에이터 수수료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld 项领取 · 每项都需要 %2$@"
+            "value" : "%@ 创作者费用"
           }
         }
       }
     },
-    "%lld claims · each asks for your passkey" : {
-      "comment" : "The Claim All review on Stellar, above its button, on a passkey account: how many claims it sends. Each claim is approved on its own with one passkey prompt, however many transactions it signs",
+    "%@ creator fees (retired launchpad)" : {
+      "comment" : "A row of the Claim All review on Stellar: a coin's creator fees, from Alliodesk's previous launchpad. The value is the coin's ticker (TESLA)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld reclamos · cada uno pide tu llave de acceso"
+            "value" : "Comisiones del creador de %@ (launchpad retirado)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld réclamations · chacune demande votre clé d'accès"
+            "value" : "Frais du créateur %@ (launchpad retiré)"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld건 · 건마다 패스키 필요"
+            "value" : "%@ 크리에이터 수수료 (운영 종료된 런치패드)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 项领取 · 每项都需要你的通行密钥"
+            "value" : "%@ 创作者费用（已退役的 Launchpad）"
           }
         }
       }
@@ -90,35 +84,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "添加 XLM"
-          }
-        }
-      }
-    },
-    "Be the first to launch a coin on Alliodesk." : {
-      "comment" : "Stellar's empty Launch board, above Launch a Coin: no coin has been launched yet. Alliodesk is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sé el primero en lanzar una moneda en Alliodesk."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soyez le premier à lancer un jeton sur Alliodesk."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk에서 처음으로 코인을 런칭해 보세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "成为第一个在 Alliodesk 上发射代币的人。"
           }
         }
       }
@@ -181,31 +146,95 @@
         }
       }
     },
-    "Launches appear here once the launchpad is live." : {
-      "comment" : "Stellar's empty Launch board while Alliodesk's launchpad isn't deployed on this Stellar network yet",
+    "Each of the %lld claims asks for %@" : {
+      "comment" : "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Each of the %1$lld claims asks for %2$@"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los lanzamientos aparecerán aquí cuando el launchpad esté activo."
+            "value" : "Cada uno de los %1$lld reclamos pide %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les lancements apparaîtront ici dès que le launchpad sera actif."
+            "value" : "Chacune des %1$lld réclamations demande %2$@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "런치패드가 시작되면 여기에 런칭이 표시돼요."
+            "value" : "%1$lld건 각각 %2$@ 필요"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Launchpad 上线后，发射的币会显示在这里。"
+            "value" : "%1$lld 项领取，每项都需要 %2$@"
+          }
+        }
+      }
+    },
+    "Each of the %lld claims asks for your passkey" : {
+      "comment" : "The Claim All review on Stellar, above its button, on a passkey account: how many claims it sends. Each claim is approved on its own with one passkey prompt, however many transactions it signs",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada uno de los %lld reclamos pide tu llave de acceso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chacune des %lld réclamations demande votre clé d'accès"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld건 각각 패스키 필요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 项领取，每项都需要你的通行密钥"
+          }
+        }
+      }
+    },
+    "MC %@" : {
+      "comment" : "[tight] A coin held, in My Launchpad's Holdings on Stellar, beside the balance: the coin's market cap. MC: market cap. The value is dollars ($11.02K)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cap. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cap. %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시총 %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "市值 %@"
           }
         }
       }
@@ -297,60 +326,31 @@
         }
       }
     },
-    "Owed fees · %@" : {
+    "Owed %@ fees" : {
       "comment" : "A claim on My Launchpad on Stellar: creator fees owed to the account from before a coin's fee recipient changed. The value is the asset's code (XLM)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comisiones adeudadas · %@"
+            "value" : "Comisiones adeudadas en %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frais dus · %@"
+            "value" : "Frais dus en %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "미지급 수수료 · %@"
+            "value" : "미지급 %@ 수수료"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "欠付费用 · %@"
-          }
-        }
-      }
-    },
-    "Claim All sends one transaction per claim, each with its own network fee." : {
-      "comment" : "Under the fee tiles and claims of My Launchpad on Stellar: Claim All sends one transaction per claim, each with its own network fee",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reclamar todo envía una transacción por reclamo, cada una con su propia comisión de red."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout réclamer envoie une transaction par réclamation, chacune avec ses propres frais de réseau."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "모두 수령은 수령마다 거래를 하나씩 보내며, 거래마다 네트워크 수수료가 따로 있어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部领取会为每笔领取发送一笔交易，每笔都有自己的网络费用。"
+            "value" : "欠付的 %@ 费用"
           }
         }
       }

@@ -619,18 +619,19 @@ final class StellarProfileTests: XCTestCase {
     }
 
     /// Stellar's key export has Monad's sections: the "Private Key" header over the button, then both warning lines, the
-    /// second with Stellar's wallet apps, and the footer naming the wallet's G… address.
+    /// second with Stellar's wallet apps. No footer under either: the warnings say what the key is.
     func testTheStellarSecretKeySectionHasMonadsHeaderAndWarnings() async throws {
         let (seed, _) = try newSeed()
-        // Nothing is revealed: only the address the section names matters, so it is one Vision reads without doubt.
+        // Nothing is revealed.
         let session = LiteSession(env: ProfileServer.unusedEnv, stellarAddress: Self.shownWallet,
                                   keys: seedKeys(seed: seed, address: Self.shownWallet, asked: Asked()))
-        let wallet = try XCTUnwrap(StellarAccountID(Self.shownWallet))
         let shown = try await screenText(List { StellarSecretKeySection(session: session) })
         for line in ["Private Key", "Show Stellar secret key", "Never share it — Alliodesk support will never ask for it.",
-                     "Only enter it into a wallet you trust (Freighter, LOBSTR, xBull…). A hardware wallet is safest.",
-                     "This is the key for \(wallet.short). Treat it like the keys to a safe."] {
+                     "Only enter it into a wallet you trust (Freighter, LOBSTR, xBull…). A hardware wallet is safest."] {
             XCTAssertTrue(shown.localizedCaseInsensitiveContains(line), "shows: \(line)\nshown: \(shown)")
+        }
+        for footer in ["Import it into any Stellar wallet", "Treat it like the keys to a safe"] {
+            XCTAssertFalse(shown.localizedCaseInsensitiveContains(footer), "no footer: \(footer)\nshown: \(shown)")
         }
         let header = try XCTUnwrap(shown.range(of: "Private Key", options: .caseInsensitive))
         XCTAssertLessThan(header.lowerBound, try XCTUnwrap(shown.range(of: "Show Stellar secret key")).lowerBound, "the header over the button")
@@ -638,7 +639,7 @@ final class StellarProfileTests: XCTestCase {
     }
 
     /// A key Privy holds has no export here, and Stellar's Export Wallet still shows Monad's warning under it, as Monad's
-    /// does for a Privy wallet: both lines, and the footer naming the Stellar wallet, never the session's 0x… address.
+    /// does for a Privy wallet: both lines, with no footer, and never the session's 0x… address.
     func testStellarsExportWalletWarnsOfAPrivyKeyAsMonadsDoes() async throws {
         let wallet = try XCTUnwrap(StellarAccountID(Self.shownWallet))
         let session = try sessionWithAnAddress()
@@ -649,10 +650,10 @@ final class StellarProfileTests: XCTestCase {
             .environment(session).environment(\.stellarSession, privy))
         for line in ["Key export for this wallet type isn't set up in this build yet.",
                      "Anyone with this key has full control of your funds. Never share it — Alliodesk support will never ask for it.",
-                     "Only enter it into a wallet you trust (Freighter, LOBSTR, xBull…). A hardware wallet is safest.",
-                     "This is the key for \(wallet.short). Treat it like the keys to a safe."] {
+                     "Only enter it into a wallet you trust (Freighter, LOBSTR, xBull…). A hardware wallet is safest."] {
             XCTAssertTrue(shown.contains(line), "shows: \(line)\nshown: \(shown)")
         }
+        XCTAssertFalse(shown.contains("Treat it like the keys to a safe"), "no footer\nshown: \(shown)")
         let monadAddress = String(try XCTUnwrap(session.address).short.dropFirst(2)) // as Vision reads it, after "0x" or "Ox"
         for monad in ["MetaMask", "0x", "Ox", monadAddress, String(monadAddress.suffix(4)), "Show Stellar secret key"] {
             XCTAssertFalse(shown.contains(monad), "never: \(monad)\nshown: \(shown)")

@@ -72,7 +72,7 @@ enum StellarSwapStage: Equatable {
 
 /// The swap's review, on the grouped ground of every review sheet in both appearances: a card with what leaves and
 /// what arrives, the rows (Wallet, Rate, Minimum received, Price impact, Network fee), Transaction details folded, then
-/// Cancel and the brand Confirm with "You sign after you review." Every figure it shows of the plan comes from the review
+/// Cancel and the brand Confirm. Every figure it shows of the plan comes from the review
 /// sheet (`StellarConfirmationSheet`): the plan's bound spend (`sold`), its bound minimums, its fee; nil while it is built.
 struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: View {
     /// Confirm's state, from the sheet.
@@ -248,8 +248,8 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
         }
     }
 
-    /// Cancel and the brand Confirm (held for a large or unknown impact), with "You sign after you review." under them,
-    /// on the bar material as every review sheet's; for an account that can't sign, why, and Cancel.
+    /// Cancel and the brand Confirm (held for a large or unknown impact), on the bar material as every review sheet's;
+    /// for an account that can't sign, why, and Cancel.
     private var bottomBar: some View {
         VStack(spacing: 10) {
             if !confirm.canSign {
@@ -273,9 +273,6 @@ struct StellarSwapReviewLayout<Destination: View, Notes: View, Status: View>: Vi
                                           isBusy: confirm.busy, isDisabled: confirm.off, action: onConfirm)
                     }
                 }
-                Text("You sign after you review.", tableName: "StellarReview", comment: "The Stellar swap review, under Confirm: nothing is signed before the person confirms")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8)
@@ -447,10 +444,6 @@ struct StellarSwapRunScreen<Steps: View>: View {
                 .padding(.horizontal, 20)
             }
             VStack(spacing: 12) {
-                if kind == .progress {
-                    Paragraph(LocalizedStringResource("Your swap should complete in less than a minute.", table: "StellarReview", comment: "The Stellar swap's in-progress screen, above Close (off until the swap settles or stops): how long the swap should take"))
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }
                 buttons
             }
             .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 16)

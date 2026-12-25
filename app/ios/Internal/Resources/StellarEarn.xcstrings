@@ -205,35 +205,6 @@
         }
       }
     },
-    "At today's rate, which moves with demand." : {
-      "comment" : "Stellar Earn's ticket, under the estimated yearly interest: the estimate uses the current supply rate, which changes as borrowing changes",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al tipo actual, que varía según la demanda."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Au taux actuel, qui varie selon la demande."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 이율 기준이며, 이율은 수요에 따라 바뀌어요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按当前利率计算，利率随需求变化。"
-          }
-        }
-      }
-    },
     "Available in wallet" : {
       "comment" : "[tight] Stellar Earn's Assets tab: what the wallet (Spot) holds of the assets Earn lends, in dollars, a label",
       "localizations" : {
@@ -350,35 +321,6 @@
         }
       }
     },
-    "Borrow APY" : {
-      "comment" : "[tight] Stellar Earn's rates column: the yearly rate borrowers pay this Blend market (annual percentage yield), a label",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "APY de préstamo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "APY d'emprunt"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "대출 APY"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "借款年化"
-          }
-        }
-      }
-    },
     "Borrowing paused" : {
       "comment" : "[tight] Stellar Earn's header: a Blend pool's status chip; the pool is on ice: Blend paused borrowing, deposits and withdrawals still work",
       "localizations" : {
@@ -462,35 +404,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "存款已暂停"
-          }
-        }
-      }
-    },
-    "Alliodesk records this rate every 10 minutes." : {
-      "comment" : "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from (a reading every 10 minutes since the market was listed). Alliodesk is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk registra esta tasa cada 10 minutos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk enregistre ce taux toutes les 10 minutes."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk는 이 이율을 10분마다 기록해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk 每 10 分钟记录一次该利率。"
           }
         }
       }
@@ -704,35 +617,6 @@
         }
       }
     },
-    "Lends through Blend, pool %@" : {
-      "comment" : "VoiceOver: the chip on Stellar Earn's ticket naming the Blend pool the market lends through. The value is the pool's own name (TestnetV2). Blend is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Presta a través de Blend, pool %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prête via Blend, pool %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blend를 통해 빌려줘요, 풀 %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通过 Blend 出借，池子 %@"
-          }
-        }
-      }
-    },
     "More than you've supplied." : {
       "comment" : "Stellar Earn, under the ticket: Withdraw was tapped with more than the account has lent in this market",
       "localizations" : {
@@ -845,41 +729,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此市场暂无仓位"
-          }
-        }
-      }
-    },
-    "Blend's testnet pool uses its own test %@." : {
-      "comment" : "Stellar Earn, under the market of Blend's own test USDC on the test network: it isn't the USDC the wallet holds. The value is the asset's code (USDC). Blend is never translated",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Blend's testnet pool uses its own test %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El pool de testnet de Blend usa su propio %@ de prueba."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le pool du testnet de Blend utilise son propre %@ de test."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blend 테스트넷 풀은 자체 테스트 %@를 사용해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blend 的测试网资金池使用它自己的测试 %@。"
           }
         }
       }
@@ -1199,35 +1048,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兑换为 Blend 测试 %@"
-          }
-        }
-      }
-    },
-    "Testnet rates come from test activity, not real markets." : {
-      "comment" : "Stellar Earn on the test network, a footnote: the rates shown are set by testers' lending and borrowing, not by a real market",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las tasas de testnet provienen de la actividad de prueba, no de mercados reales."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les taux du testnet viennent de l'activité de test, pas de vrais marchés."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "테스트넷 이율은 실제 시장이 아닌 테스트 활동에서 나와요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "测试网利率来自测试活动，而非真实市场。"
           }
         }
       }

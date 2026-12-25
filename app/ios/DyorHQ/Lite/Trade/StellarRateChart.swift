@@ -130,8 +130,6 @@ struct StellarRateChart: View {
                 } icon: {
                     Image(systemName: "chart.line.uptrend.xyaxis")
                 }
-            } description: {
-                Paragraph(LocalizedStringResource("Alliodesk records this rate every 10 minutes.", table: "StellarEarn", comment: "Stellar Earn's chart view, under No Rate History Yet: where the chart's points come from (a reading every 10 minutes since the market was listed). Alliodesk is never translated"))
             }
         }
     }

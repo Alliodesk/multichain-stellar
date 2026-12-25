@@ -284,8 +284,6 @@ struct StellarCreateLaunchView: View {
                     }
                     if let imageError {
                         Paragraph(verbatim: imageError).font(.caption).foregroundStyle(Color.attention)
-                    } else {
-                        Text("Square images look best.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
@@ -428,7 +426,6 @@ struct StellarCreateLaunchView: View {
                     }
                     .foregroundStyle(.secondary)
                 }
-                Paragraph("Buy your own coin in the same transaction — snipe-tax exempt.")
             }
         }
     }

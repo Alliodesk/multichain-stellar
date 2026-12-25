@@ -129,7 +129,7 @@ Accounts that can't use Stellar still see the chip in the internal build. The sh
 | B | **Profile › Network** row, which shows the same chip | Network sheet at Select, presented from Profile (origin `.profile`) |
 | C | Stellar Home, **locked** card: "Unlock with Face ID" | Runs Setup inline. If Setup pauses or fails, opens the sheet at Setup. |
 | D | Stellar Home, **paused / update needed** card: "Switch to Monad" | Swaps to Monad at once |
-| — | Side menu | No switcher. The footer reads "DyorHQ 1.x · Monad mainnet" or "· Stellar testnet", and the rows follow the network. |
+| — | Side menu | No switcher. The footer reads "DyorHQ 1.x · Monad mainnet", or on Stellar the version with "Stellar testnet" on the line under it, and the rows follow the network. |
 
 ### 2.3 Resolving a switch (local: no network, no prompt)
 
@@ -473,8 +473,8 @@ Unchanged chrome: the gradient (:16), the ✕ and serif "DyorHQ" header (:36–5
       as a Monad one does).
     - News and Get Help as on Monad.
   - On Stellar the "Now" badge (:162–166) follows `router.stellarTab`.
-- **Footer** (:85–90): "DyorHQ 1.x · Monad mainnet" as today, or "DyorHQ 1.x · Stellar testnet". This is the menu's
-  only network mention.
+- **Footer** (:85–90): "DyorHQ 1.x · Monad mainnet" as today, or on Stellar "DyorHQ 1.x" with the network on its own
+  line under it ("Stellar testnet", as Profile's Chain row names it). This is the menu's only network mention.
 
 ```
  (✕)               DyorHQ
@@ -487,7 +487,8 @@ Unchanged chrome: the gradient (:16), the ✕ and serif "DyorHQ" header (:36–5
  │ [❦]  Earn                                › │
  │      Lend XLM and USDC on Blend            │
  └─ Launch · Moments · News · Get Help ──────┘
- DyorHQ 1.1 · Stellar testnet
+ DyorHQ 1.1
+ Stellar testnet
 ```
 
 ### 3.5 Profile (ProfileView.swift)
@@ -535,7 +536,7 @@ wrong address to receive on.
 
 - Receive and Send open Stellar's Deposit and Withdraw sheets instead of Monad's (:48–50).
 - Recent Activity is hidden, because Stellar Home has Activity.
-- Footer: "On the Stellar testnet."
+- No footer: Profile › Network's Chain row names the network.
 - Without it, Profile › Receive on Stellar would show the Monad address.
 - The account header (address row) stays the account's Monad address.
 
@@ -819,8 +820,6 @@ comments; `[tight]` marks narrow places, as in the existing catalog.
 | `Unlock again to continue.` | Step detail after the key was dropped | |
 | `Stellar testnet` · `Stellar account` | Profile | |
 | `Testnet balances have no value. DyorHQ pays the Stellar network fees.` | Profile footer | |
-| `On the Stellar testnet.` | Profile Wallet footer | |
-| `DyorHQ %@ · Stellar testnet` | Menu footer | %@ is the app version. |
 | `stellarTab.earn` = "Earn" | Menu row and tab | [tight] The Stellar section for lending to earn interest. |
 | `Balance and activity` · `Lend XLM and USDC on Blend` · `Launch and trade coins on Stellar` | Menu subtitles (Stellar); Moments keeps Monad's | "Blend" is a lending protocol's name. |
 | `Stellar is off for now. You're back on Monad.` | Notice | |

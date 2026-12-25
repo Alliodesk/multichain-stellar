@@ -56,42 +56,34 @@ final class StellarTopTokensTests: XCTestCase {
         }
     }
 
-    /// The code is always whole and its badge always shows: in full beside the code where it fits, cut to the room left
-    /// beside it where only part of it does, down to "Dyor…", and under the code where not even that fits. A warning is
-    /// never cut beside the code: it goes under it, whole.
+    /// The code and its badge are always whole: the badge beside the code where both fit, and under it where they
+    /// don't. No badge is cut beside the code, a warning or not: on 2026-12-25 "Launch" read "Laun…" beside GGI.
     func testTheCodeStaysWholeAndItsBadgeIsBesideItOrUnderIt() {
         func line(_ badge: StellarTokenBadge.Kind?) -> some View {
             StellarCodeLine(code: "WP45ICON", badge: badge).environment(\.dynamicTypeSize, .large)
         }
         let code = width(Text(verbatim: "WP45ICON").font(.subheadline.weight(.semibold)).environment(\.dynamicTypeSize, .large))
-        let full = width(StellarTokenBadge(.launch).environment(\.dynamicTypeSize, .large))
-        let narrowest = 6 + StellarCodeLine.minimumBadgeWidth
         let oneLine = height(line(nil))
-        XCTAssertEqual(width(line(.launch)), code + 6 + full, accuracy: 0.5, "room for all of it: the badge in full")
-        for room in [narrowest, narrowest + 10, 6 + full - 1] {
-            let cut = fitted(line(.launch), code + room)
-            XCTAssertGreaterThanOrEqual(cut.width, code + narrowest - 0.5, "the badge, cut to the \(room - 6) pt left beside the code")
-            XCTAssertLessThanOrEqual(cut.width, code + room + 0.5, "never wider than the room")
-            XCTAssertEqual(cut.height, oneLine, accuracy: 0.5, "on the code's line")
+        for badge in [StellarTokenBadge.Kind.launch, .testAsset, .unverified, .imitation("USDC")] {
+            let full = width(StellarTokenBadge(badge).environment(\.dynamicTypeSize, .large))
+            XCTAssertEqual(width(line(badge)), code + 6 + full, accuracy: 0.5, "\(badge): room for all of it, the badge beside the code")
+            let beside = fitted(line(badge), code + 6 + full + 1)
+            XCTAssertEqual(beside.width, code + 6 + full, accuracy: 0.5, "\(badge): just enough room, both whole")
+            XCTAssertEqual(beside.height, oneLine, accuracy: 0.5, "\(badge): on the code's line")
+            let under = fitted(line(badge), code + 6 + full - 1)
+            XCTAssertGreaterThan(under.height, oneLine + 5, "\(badge): a point short of the room beside the code, under it")
+            XCTAssertEqual(under.width, max(code, full), accuracy: 0.5, "\(badge): the code and the badge under it, each whole")
+            for room in [6 + full - 10, 30, 0] {
+                let narrow = fitted(line(badge), code + room)
+                XCTAssertGreaterThan(narrow.height, oneLine + 5, "\(badge): no room beside the code (\(room) pt), under it")
+                XCTAssertLessThanOrEqual(narrow.width, code + room + 0.5, "\(badge): never wider than the room")
+            }
         }
-        for room in [narrowest - 1, 30, 0] {
-            let under = fitted(line(.launch), code + room)
-            XCTAssertGreaterThan(under.height, oneLine + 5, "no room for \"Dyor…\" beside the code (\(room) pt): the badge under it")
-            XCTAssertLessThanOrEqual(under.width, code + room + 0.5, "never wider than the room")
-        }
-        XCTAssertEqual(width(line(.launch), code + narrowest - 1), full, accuracy: 0.5, "whole under the code, which is narrower")
-        // A warning is never cut: where it doesn't fit beside the code whole, it goes under it whole.
-        let warning = width(StellarTokenBadge(.unverified).environment(\.dynamicTypeSize, .large))
-        let warned = fitted(line(.unverified), code + 6 + warning - 1)
-        XCTAssertGreaterThan(warned.height, oneLine + 5, "under the code")
-        XCTAssertEqual(warned.width, max(code, warning), accuracy: 0.5, "the code and the warning, each whole")
-        XCTAssertTrue(StellarCodeLine.isWarning(.imitation("USDC")))
-        XCTAssertFalse(StellarCodeLine.isWarning(.launch))
     }
 
     /// Every launch row of Top Tokens shows its badge, laid out in the row: beside its code where the row leaves room, and
     /// under it, the row a line taller, where it doesn't, at every text size. On 2026-10-19 at the default text size
-    /// TESLA, WPHBR, WX39780 and WX42743 lost "Alliodesk Launch" beside a dust price and its change, and at AX-XL all but
+    /// TESLA, WPHBR, WX39780 and WX42743 lost the launch badge beside a dust price and its change, and at AX-XL all but
     /// TESLA did, while My Holdings showed it: the code line was only ever measured on its own.
     func testEveryLaunchRowShowsItsBadge() throws {
         for size in [DynamicTypeSize.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5] {
@@ -118,7 +110,8 @@ final class StellarTopTokensTests: XCTestCase {
                     if line.height > alone.height + 5 {
                         XCTAssertGreaterThan(grown, 5, "\(label): the row holds the badge under the code")
                     } else {
-                        XCTAssertGreaterThanOrEqual(line.width, alone.width + 6 + StellarCodeLine.minimumBadgeWidth - 0.5, "\(label): beside the code")
+                        let badge = width(StellarTokenBadge(.launch).environment(\.dynamicTypeSize, size))
+                        XCTAssertEqual(line.width, alone.width + 6 + badge, accuracy: 0.5, "\(label): whole beside the code")
                         XCTAssertEqual(grown, 0, accuracy: 0.5, "\(label): on the code's line")
                     }
                     if size == .large, !isNew, code != "QT" {
