@@ -6,7 +6,7 @@ Deno.env.set("LITE_NETWORK", "testnet");
 for (const name of ["LITE_INVITE_REQUIRED", "LITE_JWT_TTL_S", "LITE_REFRESH_TTL_S"]) Deno.env.delete(name);
 
 const { challengeMessage, createChallenge, hex, SEP53_PREFIX, sha256, signJwt, verifyChallenge, verifyJwt, verifySep53 } = await import("../../supabase/functions/_shared/auth.ts");
-const { ApiError, Router, json, amountArg } = await import("../../supabase/functions/_shared/http.ts");
+const { ApiError, Router, json, amountArg, readJson, readText } = await import("../../supabase/functions/_shared/http.ts");
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { fakeSql } = await import("../fixtures/routes/harness.ts");
 
@@ -149,6 +149,73 @@ Deno.test("router: the check runs after the match and before the handler, and ca
   assertEquals(r.specs, ["GET /v1/launches/:token"]);
 });
 
+/** A POST whose body arrives in `pieces` with no declared length, and how many of them were asked for. */
+function streamed(pieces: Uint8Array[]): { req: Request; pulled: () => number } {
+  let pulled = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (pulled < pieces.length) c.enqueue(pieces[pulled++]);
+      else c.close();
+    },
+  }, { highWaterMark: 0 });
+  return { req: new Request("http://x/v1/thing", { method: "POST", body }), pulled: () => pulled };
+}
+
+Deno.test("readText: a body within the most is its text; a longer one is read to its end, dropped, and refused", async () => {
+  const post = (body: BodyInit, headers: Record<string, string> = {}) => new Request("http://x/v1/thing", { method: "POST", body, headers });
+  assertEquals(await readText(post("héllo"), 6), "héllo", "6 bytes of UTF-8");
+  assertEquals(await readText(post("héllo"), 5), null);
+  assertEquals(await readText(new Request("http://x/v1/thing"), 10), "", "no body");
+  // A byte-order mark is no part of the text, as with Request.text().
+  assertEquals(await readText(post(new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d])), 10), "{}");
+  // A longer one is read to its end before it is refused, whether or not it declares its length: hosted, the answer to
+  // a request whose body was left unread may never arrive.
+  const long = () => streamed(Array.from({ length: 50 }, () => new Uint8Array(8)));
+  const declared = long();
+  assertEquals([await readText(new Request(declared.req, { headers: { "content-length": "400" } }), 20), declared.pulled()], [null, 50]);
+  const undeclared = long();
+  assertEquals([await readText(undeclared.req, 20), undeclared.pulled()], [null, 50]);
+  // A declared length over the most is refused though what came is shorter.
+  const short = streamed([new Uint8Array(4)]);
+  assertEquals([await readText(new Request(short.req, { headers: { "content-length": "21" } }), 20), short.pulled()], [null, 1]);
+  const within = streamed([new TextEncoder().encode('{"a":'), new TextEncoder().encode("1}")]);
+  assertEquals(await readText(within.req, 20), '{"a":1}');
+});
+
+Deno.test("readJson: the same bodies as before are accepted and refused, and one far over the most is given up", async () => {
+  const post = (body: BodyInit) => new Request("http://x/v1/thing", { method: "POST", body });
+  assertEquals(await readJson(post('{"a":1}')), { a: 1 });
+  assertEquals(await readJson(new Request("http://x/v1/thing", { method: "POST" })), {});
+  // 64 KiB of text is the most, in UTF-16 units: three-byte characters right up to it still pass.
+  const pad = (unit: string, units: number) => JSON.stringify({ a: unit.repeat(units - 8) });
+  assertEquals(Object.keys(await readJson(post(pad("a", 64 * 1024)))), ["a"]);
+  assertEquals(Object.keys(await readJson(post(pad("\u20ac", 64 * 1024)))), ["a"], "196,592 bytes of 65,536 units");
+  // The longest text there can be within the most, 65,536 three-byte characters after a byte-order mark (which is no
+  // part of the text), is read and judged as JSON, as it always was; one character more is too large.
+  const longest = (units: number) => new TextEncoder().encode("\ufeff" + "\u20ac".repeat(units));
+  assertEquals(longest(64 * 1024).byteLength, 3 * 64 * 1024 + 3);
+  assertEquals(await refusal(() => readJson(post(longest(64 * 1024)))), [400, "bad_json"]);
+  assertEquals(await refusal(() => readJson(post(longest(64 * 1024 + 1)))), [400, "too_large"]);
+  assertEquals(await refusal(() => readJson(post(pad("a", 64 * 1024 + 1)))), [400, "too_large"]);
+  assertEquals(await refusal(() => readJson(post("{"))), [400, "bad_json"]);
+  assertEquals(await refusal(() => readJson(post("[1]"))), [400, "bad_arg"]);
+  const endless = streamed(Array.from({ length: 1_000 }, () => new Uint8Array(64 * 1024)));
+  assertEquals(await refusal(() => readJson(endless.req)), [400, "too_large"]);
+  // 16 MiB past the most is where a body is given up: 256 pieces, and those up to the most.
+  assert(endless.pulled() <= 262, `read ${endless.pulled()} pieces of an oversized body`);
+  // A copy of the request (the routes that read a body twice read one) is refused the same way while the request's
+  // own body is left unread: the refusal doesn't wait for a body nobody reads.
+  const copied = streamed(Array.from({ length: 1_000 }, () => new Uint8Array(64 * 1024)));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const answered = await Promise.race([
+    refusal(() => readJson(copied.req.clone())),
+    new Promise<string>((resolve) => { timer = setTimeout(() => resolve("no answer"), 2_000); }),
+  ]).finally(() => clearTimeout(timer));
+  assertEquals(answered, [400, "too_large"]);
+  assert(copied.pulled() <= 262, `read ${copied.pulled()} pieces of an oversized body`);
+  await copied.req.body!.cancel();
+});
+
 Deno.test("amounts are whole base units in strings", () => {
   assertEquals(amountArg("10000000", "a"), 10_000_000n);
   for (const bad of ["1.5", "-1", "0", 5, "abc", ""]) {
@@ -231,6 +298,66 @@ Deno.test("verify: an hour's access token and a 30-day refresh token, stored onl
   assert(again.refreshToken !== v.refreshToken);
   assert(db.refresh[1][0] !== family);
   assertEquals(claimsOf(again.token).sid, db.refresh[1][0]);
+});
+
+Deno.test("verify with an invite code: two sign-ins of one new address at once both succeed, with one tester row", async () => {
+  // The database of two sign-ins that both found no tester row. The first registers the address. The second, with a
+  // code that has uses left, meets the first's row at its insert (unique_violation); with a code for one use (the
+  // kind invite-tester.ts makes), it finds the code used. Either way its transaction goes back and it reads the row.
+  const nonces = new Map<string, string>();
+  type Tester = { address: unknown; label: string; revoked_at: Date | null };
+  let tester: Tester | null = null;
+  let reads = 0;
+  let codeUses = 0;
+  let maxUses = 5;
+  const inserted: unknown[] = [];
+  let failure: Error = Object.assign(new Error("duplicate key value violates unique constraint \"testers_pkey\""), { code: "23505" });
+  replaceSql(fakeSql((q, ps) => {
+    if (q.startsWith("delete from lite.auth_nonces where address = ?")) return [];
+    if (q.startsWith("insert into lite.auth_nonces")) return nonces.set(ps[0] as string, ps[2] as string), [];
+    if (q.startsWith("update lite.auth_nonces set used_at")) return [{ message: nonces.get(ps[0] as string) }];
+    // Both sign-ins read before either wrote; a read after the first one's commit finds its row.
+    if (q === "select address, label, revoked_at from lite.testers where address = ?") return ++reads <= 2 || !tester ? [] : [tester];
+    if (q.startsWith("update lite.invites set uses = uses + 1")) return codeUses < maxUses ? (codeUses++, [{ id: 7, label: "Friends" }]) : [];
+    if (q.startsWith("insert into lite.testers (address, invite_id, label) values")) {
+      if (tester) throw failure;
+      tester = { address: ps[0], label: ps[2] as string, revoked_at: null };
+      inserted.push(ps[0]);
+      return [];
+    }
+    if (q === "select to_regclass(?) is not null as present") return [{ present: false }];
+    throw new Error(`unexpected query: ${q}`);
+  }));
+  const attempt = async (kp: Keypair) => {
+    const ch = await createChallenge(kp.publicKey());
+    const signature = kp.sign(Buffer.from(await sha256(SEP53_PREFIX + ch.message))).toString("base64");
+    return await verifyChallenge({ address: kp.publicKey(), nonce: ch.nonce, signature, inviteCode: "friends-2026" });
+  };
+  const fresh = (uses: number) => {
+    [tester, reads, codeUses, maxUses, inserted.length] = [null, 0, 0, uses, 0];
+    return Keypair.random();
+  };
+  for (const uses of [5, 1]) {
+    const kp = fresh(uses);
+    const [first, second] = [await attempt(kp), await attempt(kp)];
+    const made = { address: kp.publicKey(), label: "Friends" };
+    assertEquals([first.tester, second.tester, inserted], [made, made, [kp.publicKey()]], `a code for ${uses}`);
+  }
+  // The row the second sign-in finds is judged as at any sign-in: access turned off is refused.
+  const revoked = fresh(1);
+  await attempt(revoked);
+  tester!.revoked_at = new Date();
+  assertEquals(await refusal(() => attempt(revoked)), [403, "access_revoked"]);
+  // A used code with no tester row behind it is a bad code, as before.
+  const stranger = fresh(0);
+  assertEquals(await refusal(() => attempt(stranger)), [403, "bad_invite"]);
+  // Any other failure of that transaction is the sign-in's failure, as before, though the other sign-in's row is there
+  // to be found: only the first read of the testers misses it.
+  const unlucky = fresh(5);
+  await attempt(unlucky);
+  failure = new Error("connection lost");
+  reads = 1;
+  await assertRejects(() => attempt(unlucky), Error, "connection lost");
 });
 
 Deno.test("verify before migration 12: the older answer, without a refresh token or a session in the access token", async () => {

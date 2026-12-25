@@ -477,6 +477,28 @@ Deno.test("rejects long-lived transactions", () => {
   assertThrows(() => verifyTransaction(tx([swapOp(1n, 1n)], user, 0), swapIntent(1n), ctx), VerifyError, "short expiry");
 });
 
+Deno.test("conditions beyond the expiry: ledger bounds pass; one on the sequence number, or an extra signer, is refused, in the vectors and built here", () => {
+  const reason = "the transaction has conditions the app never sets";
+  const byName = new Map(vectors.map((v) => [v.name, v]));
+  for (const name of ["sequence floor", "sequence age", "sequence ledger gap", "extra signer"]) {
+    const v = byName.get(name)!;
+    assertEquals([v.expect, judge(v)], [{ ok: false, reason }, { ok: false, reason }], name);
+  }
+  assertEquals([byName.get("ledger bounds")!.expect.ok, judge(byName.get("ledger bounds")!).ok], [true, true]);
+  // The floor's transaction stands at the last sequence number there is, far from its account's.
+  assertEquals((TransactionBuilder.fromXDR(byName.get("sequence floor")!.envelope, PASS) as Transaction).sequence, "9223372036854775807");
+  // The same swap, with each condition and without: only the condition refuses it.
+  const swap = (cond: Record<string, unknown>) => {
+    const b = new TransactionBuilder(new Account(user, "41"), { fee: "100", networkPassphrase: PASS, ...cond });
+    return b.addOperation(swapOp(1n, 1n)).setTimeout(300).build();
+  };
+  verifyTransaction(swap({}), swapIntent(1n), ctx);
+  verifyTransaction(swap({ ledgerbounds: { minLedger: 1, maxLedger: 2 } }), swapIntent(1n), ctx);
+  for (const cond of [{ minAccountSequence: "0" }, { minAccountSequence: "41" }, { minAccountSequenceAge: 1n }, { minAccountSequenceLedgerGap: 1 }, { extraSigners: [sponsor] }]) {
+    assertThrows(() => verifyTransaction(swap(cond), swapIntent(1n), ctx), VerifyError, reason, JSON.stringify(cond, (_k, x) => (typeof x === "bigint" ? String(x) : x)));
+  }
+});
+
 Deno.test("rejects SetOptions, AccountMerge and friends", () => {
   const intent: Intent = { kind: "payment", summary: "", spend: {}, ops: ["payment"] };
   assertThrows(() => verifyTransaction(tx([Operation.setOptions({ masterWeight: 0 })]), intent, ctx), VerifyError, "not part of this action");

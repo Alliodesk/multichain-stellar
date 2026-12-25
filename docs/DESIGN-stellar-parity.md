@@ -646,7 +646,14 @@ and regenerated into the pins in one commit.
 - one activation and one starter per address;
 - at most 3 attempts per address and kind;
 - daily count and fee caps per kind;
-- a daily cap per hashed IP: `HMAC-SHA256(LITE_JWT_SECRET, ip + "|" + utcDay)`. Raw IPs are never stored.
+- a daily cap per hashed IP: `HMAC-SHA256(LITE_JWT_SECRET, ip + "|" + utcDay)`, an IPv6 address counted by its /64 as
+  the rate limits count it. Raw IPs are never stored.
+
+A setup the sponsor's own sequence has already passed is refused (409 `stale_step`) before it reserves anything, so it
+uses none of the address's attempts. A reservation holds its transaction's hash before that is sent, so the `settle` job
+can close a sponsorship whose request stopped halfway: from 15 minutes after it was made it is settled by its
+transaction, or freed when the network never took one. A transaction is asked for during the sponsorship's first 6 hours,
+while RPC surely still knows it; one that couldn't be read in all that time leaves its sponsorship as it was.
 
 Every session belongs to an unrevoked tester: on mainnet an invited one; on testnet (`inviteRequired` false) any
 address that signed in. Sponsorship caps are per address. Viewer routes in their public view (§6.0) need no session; they show only on-chain facts and never sponsor

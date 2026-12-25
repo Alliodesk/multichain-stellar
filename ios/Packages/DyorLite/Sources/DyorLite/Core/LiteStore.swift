@@ -673,6 +673,8 @@ public final class LiteStore {
     /// sale's minimum are keyed by and named from; the coin is the C… the screen shows.
     public func launchTradePlan(token: String, buy: Bool, amount: Int64, minOut: Int64) async throws -> PreparedAction {
         let step = buy ? tr("Buy") : tr("Sell")
+        // A quote that brings nothing gets no plan.
+        guard minOut > 0 else { throw PlanRunner.Failure.minimumNotConfirmed(step: step) }
         let coin = try limit(.token(contract: token, code: code(token), decimals: StellarFormatDecimals.coin), String(amount), step: step)
         try await ensureSession()
         var request = LiteAPI.LaunchRequest(action: buy ? "buy" : "sell", token: token)
@@ -700,6 +702,8 @@ public final class LiteStore {
             throw LiteAPIError.server(status: 422, code: "bad_symbol", message: tr("Use 2 to 10 letters or digits for the symbol."), detail: nil)
         }
         // The developer buy's quote, as the build pins it (`pinnedSpend`): the cap is keyed by it and named from it.
+        // A first buy that brings nothing gets no plan.
+        guard form.developerBuy == 0 || form.minOut > 0 else { throw PlanRunner.Failure.minimumNotConfirmed(step: tr("Launch a coin")) }
         let cap: (limits: [String: Int64], names: [String: LiteSpendName]) =
             form.developerBuy > 0 ? try pinnedLimit(form.quote, form.developerBuy, shown: nil, step: tr("Launch a coin")) : ([:], [:])
         try await ensureSession()

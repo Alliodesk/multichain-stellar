@@ -25,7 +25,7 @@ replaceSql(fakeSql(routeRows));
 const { guard, handle, isPublic, isViewer, rateClassesOf, ROUTE_RATES, router } = await import("../../supabase/functions/lite/index.ts");
 const { RATE_CLASSES } = await import("../../supabase/functions/_shared/ratelimit.ts");
 const { accountViewer, viewer } = await import("../../supabase/functions/lite/routes/auth.ts");
-const { ApiError, json, Router } = await import("../../supabase/functions/_shared/http.ts");
+const { ApiError, DROP_MS, dropBody, json, readText, Router } = await import("../../supabase/functions/_shared/http.ts");
 const { signJwt } = await import("../../supabase/functions/_shared/auth.ts");
 
 const ID = "3f1c2a9e-0000-4000-8000-000000000002";
@@ -390,6 +390,64 @@ if (Deno.env.get("ROUTES_RECORD") === "1") {
     for (const leak of ["FAKEKEY", "rpc.example", "GFAKEPARAM", "lite.testers"]) assert(!logged.includes(leak), `${leak} in ${logged}`);
     // The router's own prototype answers again.
     assertEquals((await handle(request("GET /v1/config", "/v1/config", null))).status, 200);
+  });
+
+  Deno.test("an answer given without the body reads the body out first: no session, no such route, a refused path, a body read only as a copy", async () => {
+    // Hosted, the answer to a request whose body was left unread may never arrive.
+    const post = (method: string, path: string) => {
+      const pieces = 50;
+      let pulled = 0;
+      const body = new ReadableStream<Uint8Array>({
+        pull(c) {
+          if (pulled++ < pieces) c.enqueue(new Uint8Array(8 * 1024));
+          else c.close();
+        },
+      }, { highWaterMark: 0 });
+      return { req: new Request(`http://127.0.0.1/functions/v1/lite${path}`, { method, body }), readOut: () => pulled === pieces + 1 };
+    };
+    for (const [method, path, status] of [["POST", "/v1/launches/build", 401], ["POST", "/v1/nowhere", 404], ["POST", "/v1/%ZZ", 400], ["OPTIONS", "/v1/launches/build", 204]] as const) {
+      const { req, readOut } = post(method, path);
+      assertEquals([(await handle(req)).status, readOut()], [status, true], `${method} ${path}`);
+    }
+    // A wrapper that answers from its copy of the request leaves the request's own body: that is read out too.
+    const copied = post("POST", "/v1/launches/build");
+    const reader = copied.req.clone().body!.getReader();
+    await reader.read();
+    const cancelled = reader.cancel();
+    await dropBody(copied.req);
+    await cancelled;
+    assert(copied.readOut());
+    // Nothing left to read, or a caller that went away: no error, the answer goes.
+    await dropBody(new Request("http://127.0.0.1/"));
+    const read = new Request("http://127.0.0.1/", { method: "POST", body: "{}" });
+    await read.text();
+    await dropBody(read);
+    await dropBody(new Request("http://127.0.0.1/", { method: "POST", body: new ReadableStream({ pull: (c) => c.error(new Error("connection reset")) }) }));
+  });
+
+  Deno.test("a sender that stalls holds its answer for 5 seconds at most, whether the body is unread or over the limit", async () => {
+    assertEquals(DROP_MS, 5_000);
+    // The same wait, a hundred times shorter.
+    const setTimeoutWas = globalThis.setTimeout;
+    const waits: number[] = [];
+    globalThis.setTimeout = ((fn: () => void, ms = 0) => {
+      waits.push(ms);
+      return setTimeoutWas(fn, ms / 100);
+    }) as typeof setTimeout;
+    try {
+      const stalled = (bytes: number) => {
+        let cancelled = false;
+        const body = new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(new Uint8Array(bytes)), pull: () => new Promise(() => {}), cancel: () => void (cancelled = true) });
+        return { body, cancelled: () => cancelled };
+      };
+      const unread = stalled(10);
+      const res = await handle(new Request("http://127.0.0.1/functions/v1/lite/v1/nowhere", { method: "POST", body: unread.body }));
+      assertEquals([res.status, unread.cancelled(), waits], [404, true, [DROP_MS]]);
+      const over = stalled(1_001);
+      assertEquals([await readText(new Request("http://127.0.0.1/", { method: "POST", body: over.body }), 1_000), over.cancelled()], [null, true]);
+    } finally {
+      globalThis.setTimeout = setTimeoutWas;
+    }
   });
 
   Deno.test("header-less viewer reads are limited to 120 a minute per IP", async () => {

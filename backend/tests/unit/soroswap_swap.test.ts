@@ -199,6 +199,8 @@ interface Built {
   deadline?: bigint;
   maxTime?: number;
   memo?: Memo;
+  /** Conditions beyond the expiry, as TransactionBuilder takes them (ledgerbounds, minAccountSequence, …). */
+  cond?: Record<string, unknown>;
 }
 /** The transaction /quote/build returns: the router call the quote shows, valid 180 s, unless `o` changes it. */
 function builtXdr(o: Built = {}): string {
@@ -221,6 +223,7 @@ function builtXdr(o: Built = {}): string {
     networkPassphrase: PASS,
     timebounds: { minTime: 0, maxTime: o.maxTime ?? now + 180 },
     memo: o.memo,
+    ...(o.cond ?? {}),
   }).setSorobanData(data).addOperation(op).build().toEnvelope().toXDR("base64");
 }
 
@@ -489,6 +492,34 @@ Deno.test("a build on mainnet never asks the API, even for a stored route the AP
     put(was);
   }
 }));
+
+Deno.test("an API transaction with a condition on the sequence number, or an extra signer, isn't handed out: the app builds the router call itself; one with ledger bounds is", async (t) => {
+  const stranger = Keypair.fromRawEd25519Seed(new Uint8Array(32).fill(9) as any).publicKey();
+  const refused: [string, Record<string, unknown>][] = [
+    ["a sequence floor", { minAccountSequence: "0" }],
+    ["a sequence age", { minAccountSequenceAge: 1n }],
+    ["a sequence ledger gap", { minAccountSequenceLedgerGap: 1 }],
+    ["an extra signer", { extraSigners: [stranger] }],
+  ];
+  for (const [name, cond] of refused) {
+    await t.step(name, fresh(async () => {
+      await swapQuote();
+      buildAnswer = { status: 200, body: { xdr: builtXdr({ cond }) } };
+      const { tx, step } = await builtStep();
+      // The swap goes on: simulated and built here, with none of the API transaction's conditions.
+      assertEquals(simulated.includes("swap_exact_tokens_for_tokens"), true, "the app's own build");
+      assertEquals([tx.minAccountSequence, tx.minAccountSequenceAge, tx.minAccountSequenceLedgerGap, tx.extraSigners], [undefined, undefined, undefined, undefined]);
+      assertEquals(step.status, "built");
+    }));
+  }
+  await t.step("ledger bounds", fresh(async () => {
+    await swapQuote();
+    buildAnswer = { status: 200, body: { xdr: builtXdr({ cond: { ledgerbounds: { minLedger: 0, maxLedger: 60_000_000 } } }) } };
+    const { tx, step } = await builtStep();
+    assertEquals(simulated.includes("swap_exact_tokens_for_tokens"), false, "handed out as the API built it");
+    assertEquals([Number(tx.ledgerBounds?.maxLedger), step.status], [60_000_000, "built"]);
+  }));
+});
 
 Deno.test("routerSwapRefusal: each rule of the router call, against the quote's own figures", () => {
   const now = Math.floor(Date.now() / 1000);

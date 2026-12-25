@@ -121,11 +121,79 @@ export function redactDeep(value: unknown): unknown {
  *  the field that is missing. */
 const SIGN_IN = /\/v1\/auth\//;
 
+/** The most a request's JSON may hold, counted as readJson always has: the UTF-16 units of its text. */
+const MAX_JSON_CHARS = 64 * 1024;
+
+/** How much of a body nobody needs is read and dropped before it is given up. */
+const DROPPED_MAX_BYTES = 16 * 1024 * 1024;
+/** How long that may take: the answer waits for it, and a sender that stalls doesn't hold it any longer. */
+export const DROP_MS = 5_000;
+
+/** Reads what is left of a body and drops it: hosted, Supabase's runtime may never deliver the answer to a request
+ *  whose body was left unread. Past DROPPED_MAX_BYTES or DROP_MS it is given up, which is not waited for: of a copy of
+ *  a request (Request.clone) that ends only when the other copy's body ends too, which may be never. */
+async function dropRest(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), DROP_MS)));
+  try {
+    for (let size = 0; size <= DROPPED_MAX_BYTES;) {
+      const piece = await Promise.race([reader.read(), late]);
+      if (piece === null) break;
+      if (piece.done) return;
+      size += piece.value.byteLength;
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+  reader.cancel().catch(() => {});
+}
+
+/** Reads and drops a request's body when nothing has read it (dropRest), so an answer given without it (no session,
+ *  no such route, too many requests) arrives. Called with the answer in hand: a caller that goes away before its body
+ *  ends changes nothing. */
+export async function dropBody(req: Request): Promise<void> {
+  if (!req.body || req.bodyUsed || req.body.locked) return;
+  try {
+    await dropRest(req.body.getReader());
+  } catch { /* the caller went away */ }
+}
+
+/** The request's body as text (UTF-8), or null when it is longer than `maxBytes`. The body is read piece by piece, and
+ *  nothing of a longer one is kept here, whatever its size: the rest of it is dropped (dropRest). */
+export async function readText(req: Request, maxBytes: number): Promise<string | null> {
+  const declaredOver = Number(req.headers.get("content-length") ?? "0") > maxBytes;
+  if (!req.body) return declaredOver ? null : "";
+  const reader = req.body.getReader();
+  const pieces: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (declaredOver || size > maxBytes) {
+      pieces.length = 0;
+      await dropRest(reader);
+      return null;
+    }
+    pieces.push(value);
+  }
+  if (declaredOver) return null;
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const piece of pieces) {
+    all.set(piece, at);
+    at += piece.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 /** The JSON object a request carries; an empty body reads as {}. Other JSON (null, an array, a string, a number) is
  *  400 bad_arg, so no handler reads a field of something that has none; on sign-in's routes it reads as {}. */
 export async function readJson<T = Record<string, unknown>>(req: Request): Promise<T> {
-  const text = await req.text();
-  if (text.length > 64 * 1024) throw bad("too_large", "Request body is too large.");
+  // A text of MAX_JSON_CHARS UTF-16 units is at most 3 bytes a unit in UTF-8, after a byte-order mark of 3: nothing
+  // longer is kept, and every body that was accepted before still is.
+  const text = await readText(req, 3 * MAX_JSON_CHARS + 3);
+  if (text === null || text.length > MAX_JSON_CHARS) throw bad("too_large", "Request body is too large.");
   if (!text) return {} as T;
   let body: unknown;
   try {
@@ -301,7 +369,7 @@ export function clientIp(req: Request): string {
 /** The group of addresses a per-IP rate limit counts `ip` (clientIp's answer) in: an IPv4 address alone; an
  *  IPv4-mapped IPv6 address (::ffff:a.b.c.d) as that IPv4 address; any other IPv6 address as its /64 prefix
  *  ("2001:db8:1:2::/64"), since one connection is routinely given a whole /64 and can move through it at will.
- *  "unknown" stays "unknown". The sponsorship caps keep the whole address (sponsor.ts). */
+ *  "unknown" stays "unknown". The sponsorships' daily cap per IP counts the same groups (sponsor.ts ipHash). */
 export function ipBucket(ip: string): string {
   if (IPV4.test(ip)) return ip;
   const g = ipv6Groups(ip);

@@ -20,12 +20,12 @@ import { env } from "../_shared/env.ts";
 import { errorText } from "../_shared/http.ts";
 import { ratio, SOROSWAP_POOL_FEE_BPS } from "../_shared/launchpad.ts";
 import type { NetworkConfig } from "../_shared/networks.ts";
-import { native, rpcServer, sv, view, xdr } from "../_shared/stellar.ts";
+import { latestLedger, native, rpcServer, sv, view, xdr } from "../_shared/stellar.ts";
 import { errorName } from "../_shared/v2_errors.ts";
 import { launchFacts, pairSide, underUploadLock, watchContract } from "./handlers/launchpad.ts";
-import { cursorLedger, deploymentKey, handle as handleV1, sameDeployment, streamStart } from "./jobs/main_events.ts";
+import { contractIdOf, cursorLedger, cursorOutOfReach, deploymentKey, handle as handleV1, sameDeployment, streamStart } from "./jobs/main_events.ts";
 import { clearIndexed, resetAllowed } from "./jobs/reset.ts";
-import { CAUGHT_UP_LEDGERS, GROUP_SIZE, ledgerOf, mergeGroups, type Position, RETENTION_MARGIN } from "./jobs/watch.ts";
+import { CAUGHT_UP_LEDGERS, GROUP_SIZE, ledgerOf, mergeGroups, type Position, recordOrPass, RETENTION_MARGIN } from "./jobs/watch.ts";
 import { fireAlert, gradFailAlert, venueKindName } from "./v2_keeper.ts";
 
 type Event = rpc.Api.EventResponse;
@@ -419,12 +419,6 @@ export function v2Filters(net: Pick<NetworkConfig, "contracts" | "deploymentV2">
 
 // ------------------------------------------------------------------------------------------------ recording
 
-function contractIdOf(e: Event): string {
-  const c = e.contractId as unknown;
-  if (!c) return "";
-  return typeof c === "string" ? c : typeof (c as { contractId?: unknown }).contractId === "function" ? (c as { contractId(): string }).contractId() : String(c);
-}
-
 /** A native value as JSON: big integers as decimal strings. */
 export function jsonable(v: unknown): unknown {
   return JSON.parse(JSON.stringify(v ?? null, (_k, x) => (typeof x === "bigint" ? x.toString() : x)));
@@ -799,38 +793,65 @@ export function cursorAction(row: CursorRow | null, key: string, latest: number)
   return sameDeployment(row.key, key) ? "continue" : "restart";
 }
 
+/** How long a run of the main streams goes on reading pages: a backlog (a database that starts empty, days without a
+ *  run) is read over several runs, each page's cursor saved, so the watch job after this one gets its turn. The jobs
+ *  after that get what is left of the indexer's 45 s (the late ones start only in its first 40 s: index.ts), so a run
+ *  with a backlog here and slow jobs after it can leave some of them to a later run. v1, retired and read first,
+ *  begins no page after the first half: the rest is v2's, apart from a v1 page still being read. */
+const STREAM_RUN_MS = 20_000;
+
+/** Whether `err` is Postgres refusing a row because its launch isn't in lite.launches (foreign_key_violation): the
+ *  event is of a launch this database never read, one from before the ledger its stream began at. */
+export function isOrphan(err: unknown): boolean {
+  const e = err as { code?: unknown; detail?: unknown } | null;
+  return e?.code === "23503" && typeof e.detail === "string" && e.detail.includes('is not present in table "launches"');
+}
+
 /** Reads a stream's events from its cursor (or from its start), as jobs/main_events.ts reads v1's: RPC scans a bounded
- *  window per request, so pages go on until the cursor reaches the latest ledger, at most 30 a run. */
-async function readStream(st: Stream, start: string | null, latest: number): Promise<number> {
+ *  window per request, so pages go on until the cursor reaches the latest ledger, at most 30 a run and no further page
+ *  once `deadline` has passed (a stream's first page is always read, so it moves on every run). Answers how many
+ *  events it handled, and how many it passed over as isOrphan's. */
+async function readStream(st: Stream, start: string | null, latest: number, deadline: number): Promise<{ events: number; orphans: number }> {
   const fromStart = async () => ({ filters: st.filters, limit: 500, startLedger: await streamStart(st.fromLedger, latest) });
   let req: any = start ? { filters: st.filters, limit: 500, cursor: start } : await fromStart();
   let count = 0;
+  let orphans = 0;
   for (let round = 0; round < 30; round++) {
     let res: rpc.Api.GetEventsResponse;
     try {
       res = await rpcServer().getEvents(req);
     } catch (err) {
-      // A cursor older than RPC's retention (~7 days) is refused: again from what RPC keeps.
-      if (round === 0 && req.cursor) {
-        console.warn(`${st.cursor}: cursor refused, restarting from the retention window`, errorText(err, 120));
-        req = await fromStart();
-        res = await rpcServer().getEvents(req);
-      } else {
-        throw err;
-      }
+      // A cursor older than RPC's retention (~7 days) is refused: again from what RPC keeps. Only such a cursor is
+      // given up (cursorOutOfReach); after any other failure it stays, and the next run reads on from it.
+      if (!(round === 0 && req.cursor && await cursorOutOfReach(req.cursor))) throw err;
+      console.warn(`${st.cursor}: cursor refused, restarting from the retention window`, errorText(err, 120));
+      req = await fromStart();
+      res = await rpcServer().getEvents(req);
     }
     for (const e of res.events) {
-      await st.handle(e);
-      count++;
+      try {
+        await st.handle(e);
+        count++;
+      } catch (err) {
+        // An event of a launch that isn't here: its rows have nothing to hang off, and its transaction left none.
+        // It is passed over and counted, so the events after it are still read.
+        if (!isOrphan(err)) throw err;
+        orphans++;
+        console.warn(`${st.cursor}: event ${e.id} is of a launch that isn't indexed here; passed over`);
+      }
     }
     await sql()`
       insert into lite.indexer_cursors (name, ledger, cursor, network_id) values (${st.cursor}, ${res.latestLedger}, ${res.cursor ?? null}, ${st.key})
       on conflict (name) do update set ledger = excluded.ledger, cursor = excluded.cursor, network_id = excluded.network_id, updated_at = now()`;
     if (!res.cursor) break;
     if (cursorLedger(res.cursor) >= res.latestLedger - 1 && res.events.length < 500) break;
+    if (Date.now() >= deadline) {
+      console.log(`${st.cursor}: out of time at ledger ${cursorLedger(res.cursor)} of ${res.latestLedger}; the next run reads on`);
+      break;
+    }
     req = { filters: st.filters, limit: 500, cursor: res.cursor };
   }
-  return count;
+  return { events: count, orphans };
 }
 
 /** Clears what the indexer built for v1 when another v1 deployment is selected: its launches with what hangs off them
@@ -856,9 +877,13 @@ async function clearAll(): Promise<void> {
   if (tables.length) await sql().unsafe(`truncate ${tables.join(", ")}`);
 }
 
+/** A stream's run: the events it handled, whether it started over, and (only when there were any) the events it
+ *  passed over because their launch isn't indexed here. */
+export type StreamReport = { events: number; restarted: boolean; orphans?: number };
+
 export interface GenerationsReport {
-  v1: { events: number; restarted: boolean } | { skipped: string };
-  v2: { events: number; restarted: boolean } | { skipped: string };
+  v1: StreamReport | { skipped: string };
+  v2: StreamReport | { skipped: string };
   latest: number;
   reset: boolean;
 }
@@ -866,7 +891,7 @@ export interface GenerationsReport {
 /** The main contracts' events of both generations, each from its own cursor (replaces jobs/main_events.ts's
  *  indexEvents, which cleared everything whenever any contract changed). */
 export async function indexGenerations(net: NetworkConfig = env.network): Promise<GenerationsReport> {
-  const latest = (await rpcServer().getLatestLedger()).sequence;
+  const latest = await latestLedger();
   // Hosted applies migrations by hand: v2 waits for its tables.
   const v2Ready = await tableExists("lite.v2_events");
   const rows = await sql()`select name, ledger, cursor, network_id from lite.indexer_cursors where name = any(${[V1_CURSOR, V2_CURSOR]}::text[])`;
@@ -902,28 +927,44 @@ export async function indexGenerations(net: NetworkConfig = env.network): Promis
     return { v1: { skipped: "reset" }, v2: { skipped: "reset" }, latest, reset: true };
   }
 
-  const run = async (st: Stream, onRestart: (old: CursorRow) => Promise<void> | void) => {
+  const began = Date.now();
+  const run = async (st: Stream, deadline: number, onRestart: (old: CursorRow) => Promise<void> | void): Promise<StreamReport> => {
     const row = byName.get(st.cursor) ?? null;
     const action = cursorAction(row, st.key, latest);
     if (action === "restart" && row) await onRestart(row);
     if (st.filters.length === 0) return { events: 0, restarted: action === "restart" };
-    return { events: await readStream(st, action === "continue" ? row!.cursor : null, latest), restarted: action === "restart" };
+    const { events, orphans } = await readStream(st, action === "continue" ? row!.cursor : null, latest, deadline);
+    return { events, restarted: action === "restart", ...(orphans > 0 ? { orphans } : {}) };
+  };
+
+  // Each stream is read whatever the other does: they share no cursor and no row, and v1 is retired, so a failure in
+  // its stream must not keep v2's events from being indexed (nor the reverse). The run still fails with the first
+  // error, as it did, so the job is recorded as failed.
+  const failures: unknown[] = [];
+  const reading = async <T>(name: string, read: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await read();
+    } catch (err) {
+      if (failures.push(err) > 1) console.warn(`${name}: also failed`, errorText(err, 200));
+      return null;
+    }
   };
 
   // v1: another v1 deployment's rows would sit beside this one's, which the app no longer pins: v1's rows go (v2's
   // stay), on testnet or with LITE_INDEXER_ALLOW_RESET, as before.
-  const v1Report = await run(v1, async () => {
+  const v1Report = await reading(V1_CURSOR, () => run(v1, began + STREAM_RUN_MS / 2, async () => {
     if (!resetAllowed("new_deployment", net.name, env.indexerAllowReset)) {
       throw new Error("new v1 contracts: the indexed v1 data describes others. Set LITE_INDEXER_ALLOW_RESET=1 to clear it and index the new ones.");
     }
     await clearV1();
     console.warn("other v1 contracts: v1's indexed data cleared, indexing again from their deploy ledger; v2's rows stay.");
-  });
+  }));
   // v2: rows are keyed by address, so another v2 deployment's never collide: only the cursor starts over.
   const v2Report = v2
-    ? await run(v2, () => console.warn("another v2 deployment: indexing it from its deploy ledger; the rows indexed so far stay."))
+    ? await reading(V2_CURSOR, () => run(v2, began + STREAM_RUN_MS, () => console.warn("another v2 deployment: indexing it from its deploy ledger; the rows indexed so far stay.")))
     : { skipped: net.deploymentV2 ? "migration 20261015000012 not applied" : "no v2 deployment" };
-  return { v1: v1Report, v2: v2Report, latest, reset: false };
+  if (failures.length > 0) throw failures[0];
+  return { v1: v1Report!, v2: v2Report!, latest, reset: false };
 }
 
 // ------------------------------------------------------------------------------------------------ watched v2 contracts
@@ -1032,7 +1073,7 @@ async function saveGroup(id: number, p: Position, ledger: number): Promise<void>
 
 /** Reads a group from its position until it catches up, runs out of pages or `deadline` passes. A position RPC no longer
  *  keeps starts again a little inside the window it keeps (a gap, reported). */
-async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<{ events: number; gap: boolean }> {
+async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<{ events: number; gap: boolean; passedOver: number }> {
   const members = new Map(g.watched.map((m) => [m.contract, m]));
   const filters = Array.from({ length: Math.ceil(g.members.length / PER_FILTER) }, (_, i) => ({
     type: "contract" as const,
@@ -1048,6 +1089,7 @@ async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<
   };
   if (ledgerOf(position) < oldest) await restart();
   let events = 0;
+  let passedOver = 0;
   for (let page = 0; page < PAGES && Date.now() < deadline; page++) {
     let res: rpc.Api.GetEventsResponse;
     try {
@@ -1058,7 +1100,11 @@ async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<
       await restart();
       continue;
     }
-    for (const e of res.events) if (await handleWatchedV2(e, members)) events++;
+    for (const e of res.events) {
+      const watched = await recordOrPass(e, () => handleWatchedV2(e, members));
+      if (watched) events++;
+      if (watched === null) passedOver++;
+    }
     if (res.cursor) position = { cursor: res.cursor, ledger: cursorLedger(res.cursor) };
     const readTo = Math.min(res.latestLedger, ledgerOf(position));
     await saveGroup(g.id, position, readTo);
@@ -1066,7 +1112,7 @@ async function readGroup(g: GroupV2, oldest: number, deadline: number): Promise<
     g.ledger = readTo;
     if (!res.cursor || (cursorLedger(res.cursor) >= res.latestLedger - 1 && res.events.length < PAGE_LIMIT)) break;
   }
-  return { events, gap };
+  return { events, gap, passedOver };
 }
 
 export interface WatchV2Report {
@@ -1074,6 +1120,8 @@ export interface WatchV2Report {
   events: number;
   gaps: number;
   failed: number;
+  /** Events the database refused, passed over (jobs/watch.ts recordOrPass). */
+  passedOver: number;
   merged: number;
   latest: number;
 }
@@ -1089,6 +1137,7 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
   const all = await loadGroups();
   let events = 0;
   let gaps = 0;
+  let passedOver = 0;
   let tried = 0;
   let failed = 0;
   let lastError: unknown = null;
@@ -1098,6 +1147,7 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
     try {
       const r = await readGroup(g, health.oldestLedger, deadline);
       events += r.events;
+      passedOver += r.passedOver;
       if (r.gap) gaps++;
     } catch (err) {
       failed++;
@@ -1116,5 +1166,5 @@ export async function watchV2(net: NetworkConfig = env.network): Promise<WatchV2
     });
   }
   const merged = merges.reduce((n, m) => n + m.drop.length, 0);
-  return { groups: all.length - merged, events, gaps, failed, merged, latest: health.latestLedger };
+  return { groups: all.length - merged, events, gaps, failed, passedOver, merged, latest: health.latestLedger };
 }

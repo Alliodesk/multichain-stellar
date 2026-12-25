@@ -10,7 +10,8 @@ import SwiftUI
 /// or a minimum scale applies, it is the `Text` it always was.
 ///
 /// It reads the environment as `Text` does: font, weight, color, alignment and line spacing set around it apply to
-/// every word. Markdown in a catalog key is drawn as `Text` draws it, bold or linked words included.
+/// every word. Markdown in a catalog key is drawn as `Text` draws it, except that links are never drawn: no key of the
+/// app's holds one.
 struct Paragraph: View {
     private enum Content {
         case localized(LocalizedStringResource)
@@ -34,12 +35,14 @@ struct Paragraph: View {
     @_disfavoredOverload
     init<S: StringProtocol>(_ text: S) { content = .verbatim(String(text)) }
 
-    /// The text, its markdown drawn as `Text` draws a key's.
+    /// The text, its markdown drawn as `Text` draws a key's, without links.
     private var text: AttributedString {
         switch content {
         case .localized(let resource):
             let string = tr(resource)
-            return (try? AttributedString(markdown: string, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(string)
+            var text = (try? AttributedString(markdown: string, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(string)
+            text.link = nil
+            return text
         case .verbatim(let string):
             return AttributedString(string)
         }

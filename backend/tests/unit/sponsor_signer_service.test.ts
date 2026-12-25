@@ -62,16 +62,22 @@ const nowS = () => Math.floor(Date.now() / 1000);
 
 type Build = (b: TransactionBuilder) => TransactionBuilder;
 
-function userTx(build: Build, opts: { fee?: string; timeout?: number; memo?: Memo; signer?: Keypair; passphrase?: string } = {}): Transaction {
-  const b = new TransactionBuilder(new Account(USER.publicKey(), "77"), { fee: opts.fee ?? "0", networkPassphrase: opts.passphrase ?? CFG.passphrase });
+/** Conditions beyond an expiry, as TransactionBuilder takes them, and the sequence number the source account is at. */
+type BuilderOptions = NonNullable<ConstructorParameters<typeof TransactionBuilder>[1]>;
+type Conditions = Partial<Pick<BuilderOptions, "ledgerbounds" | "minAccountSequence" | "minAccountSequenceAge" | "minAccountSequenceLedgerGap" | "extraSigners">> & { sequence?: string };
+
+function userTx(build: Build, opts: { fee?: string; timeout?: number; memo?: Memo; signer?: Keypair; passphrase?: string; cond?: Conditions } = {}): Transaction {
+  const { sequence, ...cond } = opts.cond ?? {};
+  const b = new TransactionBuilder(new Account(USER.publicKey(), sequence ?? "77"), { fee: opts.fee ?? "0", networkPassphrase: opts.passphrase ?? CFG.passphrase, ...cond });
   if (opts.memo) b.addMemo(opts.memo);
   const tx = build(b).setTimeout(opts.timeout ?? 600).build();
   tx.sign(opts.signer ?? USER);
   return tx;
 }
 
-function setupTx(build?: Build, opts: { fee?: string; signer?: Keypair; timeout?: number } = {}): Transaction {
-  const b = new TransactionBuilder(new Account(HOT.publicKey(), "900"), { fee: opts.fee ?? "25000", networkPassphrase: CFG.passphrase });
+function setupTx(build?: Build, opts: { fee?: string; signer?: Keypair; timeout?: number; cond?: Conditions } = {}): Transaction {
+  const { sequence, ...cond } = opts.cond ?? {};
+  const b = new TransactionBuilder(new Account(HOT.publicKey(), sequence ?? "900"), { fee: opts.fee ?? "25000", networkPassphrase: CFG.passphrase, ...cond });
   const tx = (build ?? ((x) =>
     x.addOperation(Operation.beginSponsoringFutureReserves({ sponsoredId: USER.publicKey(), source: HOT.publicKey() }))
       .addOperation(Operation.createAccount({ destination: USER.publicKey(), startingBalance: "0", source: HOT.publicKey() }))
@@ -211,6 +217,27 @@ Deno.test("the settings are checked, and no refusal quotes a secret", () => {
   assertEquals(tuned.maxFee.activate, 100_000n);
   assertEquals(tuned.startersPerDay, 3);
   assertEquals([...tuned.starterContracts], [ROUTER, OTHER_CONTRACT]);
+});
+
+Deno.test("a transaction with a condition on its source's sequence number, or an extra signer, is never signed, whatever its kind; ledger bounds change nothing", () => {
+  const conditions: Conditions[] = [
+    // A floor lets a transaction stand at any sequence number above the account's, here the last there is.
+    { minAccountSequence: "0", sequence: "9223372036854775806" },
+    { minAccountSequence: "900" },
+    { minAccountSequenceAge: 1n },
+    { minAccountSequenceLedgerGap: 1 },
+    { extraSigners: [STRANGER.publicKey()] },
+  ];
+  for (const cond of conditions) {
+    refusedWith("bad_request", () => checkRequest(request("activate", setupTx(undefined, { cond })), CFG, nowS()));
+    refusedWith("bad_request", () => checkRequest(request("setup_trustline", userTx(trustlineOps, { cond }), { feeRate: "250" }), CFG, nowS()));
+  }
+  const refusal = assertThrows(() => checkRequest(request("activate", setupTx(undefined, { cond: conditions[0] })), CFG, nowS()));
+  assertEquals((refusal as Error).message, "the transaction has conditions the API never sets");
+  // Ledger bounds only narrow when a transaction is valid: the setup is the setup, signed as it came.
+  const bounded = setupTx(undefined, { cond: { ledgerbounds: { minLedger: 0, maxLedger: 60_000_000 } } });
+  const c = checkRequest(request("activate", bounded), CFG, nowS());
+  assertEquals([c.kind, c.stepHash], ["activate", bounded.hash().toString("hex")]);
 });
 
 // --- The three shapes ------------------------------------------------------------------------------------------------
@@ -495,6 +522,16 @@ Deno.test("the service answers a signed, recorded request within today's limits,
     const wrong = await post(JSON.stringify(request("starter", userTx((b) => b.addOperation(Operation.payment({ destination: STRANGER.publicKey(), asset: Asset.native(), amount: "1" }))))));
     assertEquals([wrong.status, (await wrong.json()).error], [403, "not_a_starter"]);
     assertEquals((await post("x".repeat(70_000))).status, 413);
+    // An unsigned caller's body with no declared length is given up once it is over the most, never read to its end.
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull: (c) => (pulled++ < 1_000 ? c.enqueue(new Uint8Array(32 * 1024)) : c.close()) }, { highWaterMark: 0 });
+    assertEquals((await handle(new Request(`http://signer.test${SIGN_PATH}`, { method: "POST", body: endless }))).status, 413);
+    assert(pulled <= 4, `read ${pulled} pieces of an oversized body`);
+    // A declared length over the most is refused before a byte is read.
+    let pieces = 0;
+    const unread = new ReadableStream<Uint8Array>({ pull: (c) => (pieces++ < 1 ? c.enqueue(new Uint8Array(8)) : c.close()) }, { highWaterMark: 0 });
+    const declared = new Request(`http://signer.test${SIGN_PATH}`, { method: "POST", body: unread, headers: { "content-length": "70000" } });
+    assertEquals([(await handle(declared)).status, pieces], [413, 0]);
     assert(logs.every((l) => !l.includes(HOT.secret()) && !l.includes(SIGNER_TOKEN)), "a log line held a secret");
   } finally {
     await Deno.remove(dir, { recursive: true });

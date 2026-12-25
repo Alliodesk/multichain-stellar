@@ -149,7 +149,7 @@ const UPLOAD_REFUSALS: Record<UploadRefusal, string> = {
  *  the size (at most limits.uploadBytes), the user's open tickets, their daily budget and the bucket's are checked: 429
  *  upload_budget with detail.reason 'open', 'address' or 'bucket', and nothing recorded. */
 export async function signedUpload(user: string, contentType: string, bytes: number): Promise<{ uploadUrl: string; publicUrl: string; path: string }> {
-  const t = UPLOAD_TYPES[contentType];
+  const t = Object.hasOwn(UPLOAD_TYPES, contentType) ? UPLOAD_TYPES[contentType] : undefined;
   if (!t) throw bad("bad_type", "Use a JPEG, PNG, WebP or GIF image.");
   if (!TICKET_KINDS.has(t.kind)) throw bad("bad_media", "Videos can't be uploaded for now. Use a JPEG, PNG, WebP or GIF image.");
   const max = env.network.limits.uploadBytes;

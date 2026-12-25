@@ -418,6 +418,33 @@ final class LaunchV2StoreTests: XCTestCase {
         XCTAssertEqual(buy.spendNames[Self.xlm], LiteSpendName(code: "XLM", decimals: 7))
     }
 
+    /// A quote that brings nothing gets no plan, before one is asked for. A refund names no minimum
+    /// (testTradesConfirmWhatTheySpend).
+    func testATradeOrFirstBuyThatBringsNothingGetsNoPlan() async throws {
+        let (_, launches) = try await ready()
+        let asset = try Self.xlmQuote()
+        try serve("POST /v1/launches/build", Self.plan(kind: "launch_buy"))
+        func refused(_ what: String, _ prepare: () async throws -> PreparedAction) async throws {
+            server.forget()
+            do {
+                _ = try await prepare()
+                XCTFail("\(what) was prepared with a minimum of 0")
+            } catch let failure as PlanRunner.Failure {
+                guard case .minimumNotConfirmed = failure else { return XCTFail("\(what): \(failure)") }
+            }
+            XCTAssertEqual(server.paths.filter { $0.hasPrefix("POST") }, [], "\(what): refused before anything is asked")
+        }
+        try serve("POST /v1/launches/\(Self.token)/quote", ["side": "buy", "used": "500000000", "tokensOut": "0", "fees": "2000000"])
+        let buy = try await launches.quote(token: Self.token, side: .buy, amount: 500_000_000)
+        try await refused("a buy") { try await launches.tradePlan(buy, token: Self.token, symbol: "ECAT", asset: asset) }
+        try serve("POST /v1/launches/\(Self.token)/quote", ["side": "sell", "quoteOut": "0", "fees": "0"])
+        let sell = try await launches.quote(token: Self.token, side: .sell, amount: 1)
+        try await refused("a sale") { try await launches.tradePlan(sell, token: Self.token, symbol: "ECAT", asset: asset) }
+
+        let form = LaunchV2Form(name: "E2E Cat", symbol: "ECAT", quote: "XLM", creatorFeeBps: 0, developerBuy: 500_000_000, minOut: 0)
+        try await refused("a launch with a first buy") { try await launches.createPlan(form, terms: try Self.decodedTerms(), image: nil) }
+    }
+
     // MARK: - Trades and the other actions
 
     func testTradesConfirmWhatTheySpend() async throws {

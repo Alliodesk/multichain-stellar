@@ -13,7 +13,7 @@ import "../_shared/disperse.ts";
 import "../_shared/orders.ts";
 import { sql } from "../_shared/db.ts";
 import { checkEnv, env } from "../_shared/env.ts";
-import { amountArg, ApiError, bad, clientIp, errorText, Handler, json, PUBLIC_CACHE, publicViewCacheFor, readJson, Router } from "../_shared/http.ts";
+import { amountArg, ApiError, bad, clientIp, dropBody, errorText, Handler, json, PUBLIC_CACHE, publicViewCacheFor, readJson, Router } from "../_shared/http.ts";
 import {
   buildLaunchV2,
   forgetLaunchReads,
@@ -363,14 +363,15 @@ for (const spec of Object.keys(SHARED_ROUTES)) {
 /** The API's request handler. Running this file serves it; tests import it. The router answers every request itself,
  *  a refusal included; anything that still escapes it is answered 500 here and logged as one line, its stack with the
  *  URLs stripped (errorText), never as the error object, whose own fields can hold a statement's parameters or a
- *  request's URL. */
-export function handle(req: Request): Promise<Response> {
-  if (req.method === "OPTIONS") return Promise.resolve(new Response(null, { status: 204 }));
-  return router.handle(req).catch((err) => {
+ *  request's URL. A body no route read is read out before the answer goes (dropBody). */
+export async function handle(req: Request): Promise<Response> {
+  const res = req.method === "OPTIONS" ? new Response(null, { status: 204 }) : await router.handle(req).catch((err) => {
     if (err instanceof ApiError) return json({ error: { code: err.code, message: err.message } }, err.status);
     console.error("unhandled", errorText(err, 500, true));
     return json({ error: { code: "internal", message: "Something went wrong on our side." } }, 500);
   });
+  await dropBody(req);
+  return res;
 }
 
 if (import.meta.main) {

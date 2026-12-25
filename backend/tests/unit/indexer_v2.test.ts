@@ -4,6 +4,7 @@
 //   quote and the launch token itself), grad_fail with its namespaced origin and code named from v2_errors.ts (V10) and
 //   fallback_at, the locker's harvested with take and compounded, and the pool discovery of the Soroswap factory and
 //   the Aquarius router;
+// - watched per-launch contracts: an event the database refuses is passed over, never the rest of its group;
 // - generations: a v2 deployment, or another one, never clears v1's rows; a different v1 deployment clears v1's only;
 //   a cursor kept under an earlier indexer's longer key reads on;
 // - the keeper: graduate_fallback only from fallback_at and only when the simulated graduate fails (F14); one
@@ -23,7 +24,7 @@
 //   transaction, and recorded unlisted with no image when the picture was given up since its check;
 // - the indexer's jobs: v2 runs inside them, each part whatever the others do.
 import { Account, Address, Keypair, nativeToScVal, Operation, SorobanDataBuilder, StrKey, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
-import { assert, assertEquals, assertFalse } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertFalse, assertRejects } from "jsr:@std/assert@1";
 import type { PathReport } from "../../supabase/functions/_shared/ttl.ts";
 import type { Chain, KeeperJobV2, KeeperV2Report, LaunchStatus, Sim } from "../../supabase/functions/lite-indexer/v2_keeper.ts";
 import { fakeSql, type Row, setTestEnv, SPONSOR } from "../fixtures/routes/harness.ts";
@@ -33,11 +34,11 @@ setTestEnv();
 const { replaceSql } = await import("../../supabase/functions/_shared/db.ts");
 const { TESTNET, withDeploymentV2 } = await import("../../supabase/functions/_shared/networks.ts");
 const { DURATION_SETS_V2, parseDeploymentV2 } = await import("../../supabase/functions/_shared/deployments/index.ts");
-const { native, rpcServer } = await import("../../supabase/functions/_shared/stellar.ts");
+const { latestLedger, native, rpcServer, withoutNul } = await import("../../supabase/functions/_shared/stellar.ts");
 const ev = await import("../../supabase/functions/lite-indexer/v2_events.ts");
 const k = await import("../../supabase/functions/lite-indexer/v2_keeper.ts");
 const ttl = await import("../../supabase/functions/_shared/ttl.ts");
-const { deploymentKey, sameDeployment, streamStart } = await import("../../supabase/functions/lite-indexer/jobs/main_events.ts");
+const { cursorOutOfReach, deploymentKey, sameDeployment, streamStart } = await import("../../supabase/functions/lite-indexer/jobs/main_events.ts");
 
 const C = (n: number) => StrKey.encodeContract(new Uint8Array(32).fill(n) as any);
 const G = (n: number) => StrKey.encodeEd25519PublicKey(new Uint8Array(32).fill(n) as any);
@@ -128,6 +129,20 @@ function decoded(topics: xdr.ScVal[], data: xdr.ScVal) {
 const T0 = 1_760_520_000; // 2025-10-15T09:20:00Z, in seconds
 
 // ------------------------------------------------------------------------------------------------ launchpad-v2 decoders
+
+Deno.test("decoding: a contract's strings reach the indexer without U+0000, which Postgres keeps in no text or jsonb value", () => {
+  // launchpad-v2 bounds a name and a uri by length only: any bytes within it are a valid launch.
+  const d = decoded([sym("launch"), addr(TOKEN), addr(CREATOR)], map({ name: str("A\u0000B"), uri: str("\u0000"), supply: i128(7n) }));
+  assertEquals(d.data, { name: "AB", uri: "", supply: 7n });
+  assertFalse(JSON.stringify(ev.jsonable(d.data)).includes("\\u0000"), "what is logged as jsonb");
+  assertEquals(d.topics, ["launch", TOKEN, CREATOR]);
+  // Every string at any depth, a map's keys included; byte strings and everything else as they were.
+  const bytes = new Uint8Array([0, 1, 0]);
+  const cleaned: Record<string, unknown> = withoutNul({ "a\u0000": ["x\u0000y", 5n, null, { b: "\u0000" }], raw: bytes });
+  assertEquals(cleaned, { a: ["xy", 5n, null, { b: "" }], raw: bytes });
+  assert(cleaned.raw === bytes);
+  assertEquals(withoutNul("plain"), "plain");
+});
 
 Deno.test("decoders: launch, fee_booked and trade, with the launch's venue, sharing, recipient and fee split", () => {
   const launch = ev.decodeLaunchV2(decoded([sym("launch"), addr(TOKEN), addr(CREATOR)], map({
@@ -396,10 +411,12 @@ Deno.test("generations: a cursor continues under its own key, starts over under 
   assertEquals(ev.cursorAction(row, "k", 5_000), "backwards");
 });
 
-// A fake RPC for the generations' cursors: the latest ledger, and getEvents with no events, each request kept. A test
-// that needs more of RPC (the TTL upkeep's reads and transactions) answers through `rpcAnswer` while it runs.
+// A fake RPC for the generations' cursors: getHealth with the latest ledger, and getEvents with no events, each request
+// kept. It answers no getLatestLedger: nothing here may ask for a whole ledger to learn its number. A test that needs
+// more of RPC (the TTL upkeep's reads and transactions) answers through `rpcAnswer` while it runs.
 const rpcCalls: { method: string; params: any }[] = [];
 const LATEST = 5_400_000;
+const HEALTH = { status: "healthy", latestLedger: LATEST, oldestLedger: LATEST - 120_000, ledgerRetentionWindow: 120_000 };
 let rpcAnswer: ((method: string, params: any) => unknown) | null = null;
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const req = input instanceof Request ? input : new Request(String(input), init);
@@ -413,12 +430,11 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
       return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32000, message: String((err as Error).message) } });
     }
   }
+  if (body.method === "getHealth") return Response.json({ jsonrpc: "2.0", id: body.id, result: HEALTH });
   if (body.method !== "getEvents") return Response.json({ jsonrpc: "2.0", id: body.id, error: { code: -32601, message: `no ${body.method} here` } });
   const result = { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: `${(BigInt(LATEST) << 32n).toString().padStart(19, "0")}-0000000000` };
   return Response.json({ jsonrpc: "2.0", id: body.id, result });
 }) as typeof fetch;
-// getLatestLedger's answer carries the ledger's header and metadata XDR, which these tests don't need.
-rpcServer().getLatestLedger = () => Promise.resolve({ id: "x", protocolVersion: 23, sequence: LATEST } as any);
 
 /** The database behind indexGenerations: its cursors as given, every write kept. */
 function cursorDb(cursors: Row[]): [string, unknown[]][] {
@@ -451,6 +467,60 @@ Deno.test("generations: deploying v2, or another v2, clears no v1 row and reads 
   }
 });
 
+Deno.test("watched v2 contracts: an event the database refuses is passed over, the ones after it in its group are read, and the group moves on", async () => {
+  const at = (ledger: number) => `${(BigInt(ledger) << 32n).toString().padStart(19, "0")}-0000000000`;
+  const unlocked = (ledger: number) => ({
+    type: "contract", ledger, ledgerClosedAt: "2026-10-15T09:00:00Z", contractId: TOKEN, id: at(ledger), inSuccessfulContractCall: true, txHash: H(1),
+    ...eventXdr([sym("unlocked")], addr(CREATOR)),
+  });
+  const run = async (code: string) => {
+    const recorded: unknown[] = [];
+    const saved: unknown[] = [];
+    replaceSql(fakeSql((q, p) => {
+      if (q.startsWith("select to_regclass(")) return [{ present: true }];
+      if (q.startsWith("select contract, from_ledger from lite.watch_v2_contracts")) return [];
+      if (q.startsWith("select g.id, g.start_ledger")) {
+        return [{ id: 1, start_ledger: LATEST - 100, cursor: null, ledger: LATEST - 101, contract: TOKEN, role: "launch_token", ref: TOKEN }];
+      }
+      if (q.startsWith("insert into lite.v2_events")) {
+        const ledger = p.find((x) => typeof x === "number");
+        if (ledger === LATEST - 90) throw Object.assign(new Error("made-up database error"), { code });
+        recorded.push(ledger);
+        return [{ event_id: p[0] }];
+      }
+      if (q.startsWith("update lite.launches set unlocked_at")) return [];
+      if (q.startsWith("update lite.watch_v2_groups set cursor")) {
+        saved.push(p[0]);
+        return [];
+      }
+      throw new Error(`unexpected query: ${q}`);
+    }));
+    rpcAnswer = (method) => {
+      if (method === "getHealth") return { status: "healthy", latestLedger: LATEST, oldestLedger: LATEST - 10_000, ledgerRetentionWindow: 10_000 };
+      if (method === "getEvents") return { latestLedger: LATEST, events: [unlocked(LATEST - 90), unlocked(LATEST - 80)], cursor: at(LATEST) };
+      throw new Error(`no ${method} here`);
+    };
+    const error = console.error;
+    const warn = console.warn;
+    console.error = console.warn = () => {};
+    try {
+      const report = await ev.watchV2(NET).catch((e) => e) as { events: number; failed: number; passedOver: number };
+      return { report, recorded, saved };
+    } finally {
+      rpcAnswer = null;
+      console.error = error;
+      console.warn = warn;
+    }
+  };
+  const refused = await run("22003");
+  assertEquals([refused.report.events, refused.report.failed, refused.report.passedOver], [1, 0, 1]);
+  assertEquals([refused.recorded, refused.saved], [[LATEST - 80], [at(LATEST)]]);
+  // A lost connection is no fault of the event's: the group stays where it was.
+  const down = await run("08006");
+  assert(down.report instanceof Error);
+  assertEquals([down.recorded, down.saved], [[], []]);
+});
+
 Deno.test("generations: a fresh stream starts inside the window RPC keeps, never at a deploy ledger it no longer holds", async () => {
   // Testnet's RPC keeps about 13 hours: v2's deploy ledger (5_300_000) is gone once the oldest it holds is LATEST - 10_000.
   rpcAnswer = (method) => {
@@ -462,11 +532,14 @@ Deno.test("generations: a fresh stream starts inside the window RPC keeps, never
     // A deploy ledger inside the window stands; with none, the ~5.8-day look-back is clamped the same way.
     assertEquals(await streamStart(LATEST - 5_000, LATEST), LATEST - 5_000);
     assertEquals(await streamStart(0, LATEST), LATEST - 10_000 + 20);
+    // An RPC that doesn't answer getHealth: the start it always had.
+    rpcAnswer = (method) => {
+      throw new Error(`no ${method} here`);
+    };
+    assertEquals(await streamStart(5_300_000, LATEST), 5_300_000);
   } finally {
     rpcAnswer = null;
   }
-  // An RPC that doesn't answer getHealth (the default fake): the start it always had.
-  assertEquals(await streamStart(5_300_000, LATEST), 5_300_000);
 });
 
 Deno.test("generations: another v1 deployment clears v1's rows only, never v2's", async () => {
@@ -478,6 +551,312 @@ Deno.test("generations: another v1 deployment clears v1's rows only, never v2's"
   assertEquals(deletes(writes), [
     "delete from lite.launches where generation = 1",
     "delete from lite.watch_groups g where not exists (select 1 from lite.watch_contracts w where w.group_id = g.id)",
+  ]);
+});
+
+Deno.test("generations: a failure in one stream never keeps the other's events from being read, and the run still fails", async () => {
+  const [V1_AT, V2_AT] = [cursorAt(LATEST - 5, "0000000001"), cursorAt(LATEST - 5, "0000000002")];
+  const cursors = [
+    { name: "events", ledger: LATEST - 5, cursor: V1_AT, network_id: deploymentKey(NET) },
+    { name: "events_v2", ledger: LATEST - 5, cursor: V2_AT, network_id: ev.v2Key(NET) },
+  ];
+  const page = { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: `${(BigInt(LATEST) << 32n).toString().padStart(19, "0")}-0000000000` };
+  const isV1 = (params: any) => params.filters.some((f: { contractIds: string[] }) => f.contractIds.includes(NET.contracts.launchpad!));
+  const savedCursors = (writes: [string, unknown[]][]) => writes.filter(([q]) => q.startsWith("insert into lite.indexer_cursors")).map(([, p]) => p[0]);
+  const run = async (down: (params: any) => boolean) => {
+    rpcCalls.length = 0;
+    rpcAnswer = (method, params) => {
+      if (method === "getHealth") return HEALTH;
+      if (method !== "getEvents") throw new Error(`no ${method} here`);
+      if (down(params)) throw new Error(isV1(params) ? "v1 stream down" : "v2 stream down");
+      return page;
+    };
+    const writes = cursorDb(cursors);
+    let error = "";
+    try {
+      await ev.indexGenerations(NET).catch((err) => (error = String(err.message)));
+    } finally {
+      rpcAnswer = null;
+    }
+    return { error, saved: savedCursors(writes), reads: rpcCalls.filter((c) => c.method === "getEvents").map((c) => c.params.pagination?.cursor ?? "start") };
+  };
+
+  // v1 (retired) down: v2 is read from its cursor and its cursor saved; the run fails with v1's error.
+  const v1Down = await run(isV1);
+  assert(v1Down.error.includes("v1 stream down"), v1Down.error);
+  assert(v1Down.reads.includes(V2_AT), "v2 was read");
+  assertEquals(v1Down.saved, ["events_v2"]);
+  // v2 down: v1 is read as before.
+  const v2Down = await run((p) => !isV1(p));
+  assert(v2Down.error.includes("v2 stream down"), v2Down.error);
+  assertEquals(v2Down.saved, ["events"]);
+  // Both down: the first error is the run's.
+  const bothDown = await run(() => true);
+  assert(bothDown.error.includes("v1 stream down"), bothDown.error);
+  assertEquals(bothDown.saved, []);
+});
+
+/** An event cursor at `ledger`, as RPC writes one. */
+const cursorAt = (ledger: number, index = "0000000000") => `${(BigInt(ledger) << 32n).toString().padStart(19, "0")}-${index}`;
+/** One of getEvents' events, as RPC answers it. */
+const rawEvent = (id: string, contract: string, topics: xdr.ScVal[], data: xdr.ScVal) => ({
+  type: "contract",
+  ledger: LATEST - 3,
+  ledgerClosedAt: "2026-10-15T19:00:00Z",
+  contractId: contract,
+  id,
+  pagingToken: id,
+  inSuccessfulContractCall: true,
+  txHash: "ab".repeat(32),
+  ...eventXdr(topics, data),
+});
+/** v2's stream read once from a cursor at `ledger` (v1 names no contract here), RPC answering through `answer`: what
+ *  the run reported or failed with, the cursors it saved, what it warned of and what it asked getEvents. */
+async function readV2(ledger: number, answer: (method: string, params: any) => unknown, respond: (q: string, p: unknown[]) => Row[] = () => []) {
+  const net = { ...NET, contracts: { ...NET.contracts, launchpad: null } } as typeof NET;
+  const saved: unknown[][] = [];
+  replaceSql(fakeSql((q, p) => {
+    if (q.startsWith("select to_regclass(")) return [{ present: true }];
+    if (q.startsWith("select name, ledger, cursor, network_id from lite.indexer_cursors")) return [{ name: "events_v2", ledger, cursor: cursorAt(ledger), network_id: ev.v2Key(net) }];
+    if (q.startsWith("insert into lite.indexer_cursors")) return saved.push(p), [];
+    return respond(q, p);
+  }));
+  const warned: string[] = [];
+  const { warn, log } = console;
+  console.warn = (...a: unknown[]) => void warned.push(a.join(" "));
+  console.log = (...a: unknown[]) => void warned.push(a.join(" "));
+  rpcCalls.length = 0;
+  rpcAnswer = answer;
+  let report: unknown = null;
+  let error = "";
+  try {
+    report = (await ev.indexGenerations(net)).v2;
+  } catch (err) {
+    error = String((err as { message?: unknown }).message ?? err);
+  } finally {
+    rpcAnswer = null;
+    console.warn = warn;
+    console.log = log;
+  }
+  return { report, error, saved, warned, reads: rpcCalls.filter((c) => c.method === "getEvents").map((c) => c.params) };
+}
+
+Deno.test("generations: an event of a launch that isn't indexed here is passed over and counted, and the events after it are read; any other failure still stops the stream", async () => {
+  const PAD2 = NET.deploymentV2!.contracts.launchpadV2;
+  const MISSING = C(41);
+  const claim = (id: string, token: string) => rawEvent(id, PAD2, [sym("cr_claim"), addr(token), addr(CREATOR)], i128(5n));
+  const page = { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [claim("0001-1", MISSING), claim("0001-2", TOKEN)], cursor: cursorAt(LATEST) };
+  const answer = (method: string) => {
+    if (method === "getHealth") return HEALTH;
+    if (method !== "getEvents") throw new Error(`no ${method} here`);
+    return page;
+  };
+  // Postgres' own words for a row whose launch is missing (foreign_key_violation), and for another refusal.
+  const refusal = (code: string, detail: string) => Object.assign(new Error("refused"), { code, detail });
+  const missingLaunch = refusal("23503", `Key (token)=(${MISSING}) is not present in table "launches".`);
+  const claims: unknown[] = [];
+  const db = (thrown: Error) => (q: string, p: unknown[]): Row[] => {
+    if (q.startsWith("insert into lite.v2_events")) return [{ event_id: p[0] }];
+    if (q.startsWith("insert into lite.creator_claims")) {
+      if (p[1] === MISSING) throw thrown;
+      claims.push(p[1]);
+    }
+    return [];
+  };
+
+  const passed = await readV2(LATEST - 5, answer, db(missingLaunch));
+  assertEquals([passed.error, passed.report], ["", { events: 1, restarted: false, orphans: 1 }]);
+  assertEquals(claims, [TOKEN], "the event after it was recorded");
+  assertEquals(passed.saved.map((row) => row[2]), [cursorAt(LATEST)], "and the page's cursor saved");
+  assert(passed.warned.some((w) => w.includes("event 0001-1 is of a launch that isn't indexed here")), passed.warned.join("\n"));
+
+  // Any other refusal stops the stream at its event, the cursor left where it was, as before.
+  for (const other of [refusal("23503", 'Key (address)=(G…) is not present in table "accounts".'), refusal("23505", "Key (event_id)=(0001-1) already exists."), new Error("connection lost")]) {
+    claims.length = 0;
+    const stopped = await readV2(LATEST - 5, answer, db(other));
+    assertEquals([stopped.error, stopped.report, stopped.saved, claims], [other.message, null, [], []]);
+  }
+  assert(ev.isOrphan(missingLaunch));
+  assertFalse(ev.isOrphan(refusal("23503", 'Key (token)=(C…) is not present in table "moments".')));
+  assertFalse(ev.isOrphan(null) || ev.isOrphan("23503") || ev.isOrphan({ code: "23503" }));
+  // A report without such events keeps its shape: no `orphans` of 0.
+  assertEquals((await readV2(LATEST - 5, (method) => (method === "getHealth" ? HEALTH : { ...page, events: [] }))).report, { events: 0, restarted: false });
+});
+
+Deno.test("generations: a cursor is given up for the start of what RPC keeps only when RPC no longer keeps its ledger; after any other failure it stays for the next run", async () => {
+  const OLDEST = LATEST - 120_000;
+  const empty = { latestLedger: LATEST, oldestLedger: OLDEST, events: [], cursor: cursorAt(LATEST) };
+  const refused = () => {
+    throw new Error(`startLedger must be within the ledger range: ${OLDEST} - ${LATEST}`);
+  };
+  /** RPC refusing every read from a cursor, and saying it keeps ledgers from `oldest` (null: getHealth answers the
+   *  run's first call, with the latest ledger, and fails from then on). */
+  const rpc = (oldest: number | null | undefined) => {
+    let asked = 0;
+    return (method: string, params: any) => {
+      if (method === "getHealth") {
+        if (oldest === null && asked++ > 0) throw new Error("getHealth held");
+        return { status: "healthy", latestLedger: LATEST, ...(oldest == null ? {} : { oldestLedger: oldest }) };
+      }
+      if (method !== "getEvents") throw new Error(`no ${method} here`);
+      return params.pagination?.cursor ? refused() : empty;
+    };
+  };
+  const from = (r: Awaited<ReturnType<typeof readV2>>) => r.reads.map((p) => p.pagination?.cursor ? "cursor" : p.startLedger);
+  const start = Math.max(NET.deploymentV2!.deployLedger, LATEST - 110_000, OLDEST + 20);
+
+  // The cursor's ledger is older than the oldest RPC keeps: read again from the start of what it keeps, as before.
+  const gone = await readV2(OLDEST - 1, rpc(OLDEST));
+  assertEquals([gone.error, gone.report, from(gone)], ["", { events: 0, restarted: false }, ["cursor", start]]);
+  assertEquals(gone.saved.length, 1);
+  assert(gone.warned.some((w) => w.includes("cursor refused")));
+  // RPC still keeps the cursor's ledger (it stands at the oldest one, or far inside the window): whatever failed, the
+  // run fails, nothing is read from the start and the cursor is left for the next run.
+  for (const ledger of [OLDEST, LATEST - 5]) {
+    const kept = await readV2(ledger, rpc(OLDEST));
+    assert(kept.error.includes("must be within the ledger range"), kept.error);
+    assertEquals([kept.report, from(kept), kept.saved], [null, ["cursor"], []]);
+  }
+  // getHealth unanswered: RPC is unwell, and the cursor stays.
+  const unwell = await readV2(OLDEST - 1, rpc(null));
+  assertEquals([unwell.report, from(unwell), unwell.saved], [null, ["cursor"], []]);
+  // Unanswered from the start: the run fails with RPC's words, before it reads anything.
+  const behind = await readV2(LATEST - 5, () => {
+    throw new Error("latency (45s) since last known ledger closed is too high (>30s)");
+  });
+  assert(behind.error.includes("since last known ledger closed is too high"), behind.error);
+  assertEquals([behind.report, behind.reads, behind.saved], [null, [], []]);
+  // An RPC that names no oldest ledger can't say: getEvents has the last word, as it had.
+  const silent = await readV2(LATEST - 5, rpc(undefined));
+  assertEquals([silent.error, from(silent).length, silent.saved.length], ["", 2, 1]);
+
+  rpcAnswer = rpc(OLDEST);
+  try {
+    assertEquals([await cursorOutOfReach(cursorAt(OLDEST - 1)), await cursorOutOfReach(cursorAt(OLDEST)), await cursorOutOfReach(cursorAt(LATEST))], [true, false, false]);
+  } finally {
+    rpcAnswer = null;
+  }
+});
+
+Deno.test("the latest ledger's number comes from getHealth, for the event streams, or from the read it is compared with, for the keeper's entries: never from a whole ledger", async () => {
+  rpcCalls.length = 0;
+  assertEquals(await latestLedger(), LATEST);
+  assertEquals(rpcCalls.map((c) => c.method), ["getHealth"]);
+  // An answer that names no ledger is no number to compare a cursor with.
+  for (const named of [{}, { latestLedger: 0 }, { latestLedger: null }, { latestLedger: "5400000" }]) {
+    rpcAnswer = () => ({ status: "healthy", ...named });
+    await assertRejects(() => latestLedger(), Error, "RPC names no latest ledger").finally(() => (rpcAnswer = null));
+  }
+
+  cursorDb([
+    { name: "events", ledger: LATEST - 5, cursor: cursorAt(LATEST - 5), network_id: deploymentKey(NET) },
+    { name: "events_v2", ledger: LATEST - 5, cursor: cursorAt(LATEST - 5), network_id: ev.v2Key(NET) },
+  ]);
+  rpcCalls.length = 0;
+  assertEquals((await ev.indexGenerations(NET)).latest, LATEST);
+  assertEquals(rpcCalls.map((c) => c.method), ["getHealth", "getEvents", "getEvents"]);
+
+  // keepAlive: ten days left on the ledger its entries were read at is enough, one ledger less isn't.
+  const payer = Keypair.random();
+  const hash = "ab".repeat(32);
+  const code = xdr.LedgerEntryData.contractCode(new xdr.ContractCodeEntry({ ext: new xdr.ContractCodeEntryExt(0), hash: Buffer.from(hash, "hex") as any, code: Buffer.from([0]) }));
+  const keep = async (left: number) => {
+    rpcCalls.length = 0;
+    rpcAnswer = (method) => {
+      if (method !== "getLedgerEntries") throw new Error(`no ${method} here`);
+      // Its second read is the payer's account, which isn't there.
+      if (rpcCalls.length > 1) return { latestLedger: LATEST, entries: [] };
+      return { latestLedger: LATEST, entries: [{ key: ttl.codeKey(hash).toXDR("base64"), xdr: code.toXDR("base64"), lastModifiedLedgerSeq: 1, liveUntilLedgerSeq: LATEST + left }] };
+    };
+    try {
+      return await ttl.keepAlive([], [hash], 10, 30, payer).then((r) => [r.checked, r.extended], (err) => String(err.message));
+    } finally {
+      rpcAnswer = null;
+    }
+  };
+  assertEquals([await keep(10 * 17_280), rpcCalls.map((c) => c.method)], [[1, 0], ["getLedgerEntries"]]);
+  assertEquals(await keep(10 * 17_280 - 1), `Account not found: ${payer.publicKey()}`, "goes on to extend it, from the payer's account");
+});
+
+Deno.test("generations: a backlog is read a page at a time until the run's time is up, each page's cursor saved, and the next run reads on", async () => {
+  // Every page ends 1,000 ledgers on, far from the latest one, and takes 7 s of the clock.
+  const now = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
+  try {
+    const FROM = LATEST - 50_000;
+    let pages = 0;
+    const answer = (method: string, params: any) => {
+      if (method === "getHealth") return HEALTH;
+      if (method !== "getEvents") throw new Error(`no ${method} here`);
+      pages++;
+      clock += 7_000;
+      const at = Number(BigInt(String(params.pagination.cursor).split("-")[0]) >> 32n);
+      return { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: cursorAt(at + 1_000) };
+    };
+    const first = await readV2(FROM, answer);
+    // 7, 14 and 21 s: the third page ends past the 20 s a run reads for.
+    assertEquals([first.error, first.report, pages], ["", { events: 0, restarted: false }, 3]);
+    assertEquals(first.saved.map((row) => row[2]), [cursorAt(FROM + 1_000), cursorAt(FROM + 2_000), cursorAt(FROM + 3_000)]);
+    assert(first.warned.some((w) => w.includes(`out of time at ledger ${FROM + 3_000} of ${LATEST}`)), first.warned.join("\n"));
+    // The next run starts where the last page ended.
+    pages = 0;
+    const next = await readV2(FROM + 3_000, answer);
+    assertEquals([next.reads[0].pagination.cursor, pages], [cursorAt(FROM + 3_000), 3]);
+    // A stream that is caught up never meets the limit: one page, whatever the clock says.
+    pages = 0;
+    const caughtUp = await readV2(LATEST - 5, (method) => {
+      if (method === "getHealth") return HEALTH;
+      if (method !== "getEvents") throw new Error(`no ${method} here`);
+      pages++;
+      clock += 60_000;
+      return { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: cursorAt(LATEST) };
+    });
+    assertEquals([caughtUp.error, pages, caughtUp.warned], ["", 1, []]);
+  } finally {
+    Date.now = now;
+  }
+});
+
+Deno.test("generations: v1's backlog has half of a run's time at most, so v2 is read for the other half", async () => {
+  // Both streams far behind; every page ends 1,000 ledgers on and takes 4 s of the clock.
+  const now = Date.now;
+  let clock = 1_800_000_000_000;
+  Date.now = () => clock;
+  const FROM = LATEST - 50_000;
+  const isV1 = (params: any) => params.filters.some((f: { contractIds: string[] }) => f.contractIds.includes(NET.contracts.launchpad!));
+  const pages = { v1: 0, v2: 0 };
+  rpcCalls.length = 0;
+  rpcAnswer = (method, params) => {
+    if (method === "getHealth") return HEALTH;
+    if (method !== "getEvents") throw new Error(`no ${method} here`);
+    pages[isV1(params) ? "v1" : "v2"]++;
+    clock += 4_000;
+    const at = Number(BigInt(String(params.pagination.cursor).split("-")[0]) >> 32n);
+    return { latestLedger: LATEST, oldestLedger: LATEST - 120_000, events: [], cursor: cursorAt(at + 1_000) };
+  };
+  const writes = cursorDb([
+    { name: "events", ledger: FROM, cursor: cursorAt(FROM), network_id: deploymentKey(NET) },
+    { name: "events_v2", ledger: FROM, cursor: cursorAt(FROM), network_id: ev.v2Key(NET) },
+  ]);
+  const { log } = console;
+  console.log = () => {};
+  try {
+    await ev.indexGenerations(NET);
+  } finally {
+    rpcAnswer = null;
+    console.log = log;
+    Date.now = now;
+  }
+  // v1: 4, 8 and 12 s, the third page ending past its 10 s. v2: 16 and 20 s, the second ending at the run's 20 s.
+  assertEquals(pages, { v1: 3, v2: 2 });
+  const saved = writes.filter(([q]) => q.startsWith("insert into lite.indexer_cursors")).map(([, p]) => [p[0], p[2]]);
+  assertEquals(saved, [
+    ["events", cursorAt(FROM + 1_000)],
+    ["events", cursorAt(FROM + 2_000)],
+    ["events", cursorAt(FROM + 3_000)],
+    ["events_v2", cursorAt(FROM + 1_000)],
+    ["events_v2", cursorAt(FROM + 2_000)],
   ]);
 });
 
@@ -1091,7 +1470,7 @@ Deno.test("a simulation the RPC can't be asked for is answered by the client's m
   // What simulate answers is what exclude_pool writes in lite.pool_candidates.error and the keeper's warnings name.
   // Both stand-ins sit on the client itself, over its class's methods, and are taken off again after.
   const server = rpcServer() as unknown as Record<string, unknown>;
-  server.getAccount = (address: string) => Promise.resolve(new Account(address, "7"));
+  server.getLedgerEntries = () => Promise.resolve({ entries: [{ val: { account: () => ({ seqNum: () => 7n }) } }] });
   server.simulateTransaction = () => Promise.reject(new Error("error sending request for url (https://user:FAKEKEY0123456789@rpc.example/v1)"));
   // The test env has no keeper key of its own, and says so once: kept out of the test's output.
   const warned: string[] = [];
@@ -1103,7 +1482,7 @@ Deno.test("a simulation the RPC can't be asked for is answered by the client's m
     assert(!warned.join("\n").includes("FAKEKEY"), warned.join("\n"));
   } finally {
     console.warn = warn;
-    delete server.getAccount;
+    delete server.getLedgerEntries;
     delete server.simulateTransaction;
   }
 });

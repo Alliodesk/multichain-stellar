@@ -13,6 +13,13 @@ xcodegen generate --quiet
 RESOLVED=Alliodesk.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 mkdir -p ${RESOLVED:h}
 cp Package.resolved $RESOLVED
-xcodebuild -resolvePackageDependencies -project Alliodesk.xcodeproj -scheme Alliodesk | grep -E "^  .+@ |error:" || true
+LOG=$(mktemp)
+trap 'rm -f $LOG' EXIT
+if ! xcodebuild -resolvePackageDependencies -project Alliodesk.xcodeproj -scheme Alliodesk >$LOG 2>&1; then
+  grep -E "error:" $LOG >&2 || tail -20 $LOG >&2
+  echo "pin-packages: the packages didn't resolve; Package.resolved is unchanged" >&2
+  exit 1
+fi
+grep -E "^  .+@ " $LOG || true
 cp $RESOLVED Package.resolved
 git diff --stat -- Package.resolved

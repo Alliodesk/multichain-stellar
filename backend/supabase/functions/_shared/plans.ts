@@ -14,12 +14,13 @@ import { assertAffordable, baseReserve, feeCeiling, inclusionFee, Need, position
 import { ApiError, bad, errorText, notFound, redactUrls } from "./http.ts";
 import { assetById, contractAllowlist, feeClassOfKind, NetworkConfig } from "./networks.ts";
 import { launchTokensAmong } from "./assets.ts";
-import { assertSponsorAvailable, releaseSponsorship, reserveSponsorship, settleSponsorship, sponsorshipSent, starterUsed } from "./sponsor.ts";
-import { sponsorSign } from "./sponsor_signer.ts";
+import { assertSponsorAvailable, releaseSponsorship, reserveSponsorship, settleSponsorship, sponsorshipSent, sponsorshipSigned, starterUsed } from "./sponsor.ts";
+import { type Sponsoring, sponsorSign } from "./sponsor_signer.ts";
 import {
   Address,
   classicBalances,
   isContractId,
+  loadAccount,
   NeedsRestore,
   parseSigned,
   requireAccount,
@@ -601,6 +602,25 @@ export async function buildStep(user: string, planId: string, stepId: string, ip
   return await view(planId, plan.kind, plan.expiresAt, plan.steps);
 }
 
+/** Whether `tx`'s source has already used its sequence number, so the network would refuse it: every setup the sponsor
+ *  creates is on the sponsor's own sequence, and another one built at the same time may have landed first. False when
+ *  RPC can't say; the network has the last word. */
+async function overtaken(tx: Transaction): Promise<boolean> {
+  try {
+    const source = await loadAccount(tx.source);
+    return source !== null && BigInt(source.sequenceNumber()) >= BigInt(tx.sequence);
+  } catch {
+    return false;
+  }
+}
+
+/** Signs what DyorHQ pays for, records its hash with its sponsorship, and only then sends it. */
+async function sendSponsored(s: Sponsoring): Promise<string> {
+  const signed = await sponsorSign(s);
+  await sponsorshipSigned(s.sponsorship, signed.hash().toString("hex"));
+  return await sendSigned(signed, "sponsor");
+}
+
 /** Sends a signed step (§4.8; DESIGN-stellar-native §2.4): the hash must be the step's and the signature the user's,
  *  its fee within its class's ceiling, and the verifier must pass it again. A user-paid step goes out as the user
  *  signed it. A step DyorHQ pays (the setup, a setup trustline, a starter swap; any other is stale) reserves its
@@ -652,11 +672,12 @@ export async function submitStep(user: string, planId: string, stepId: string, s
   try {
     if (own) {
       // The sponsor signs only now, once the sponsorship is reserved (the caps counted it), and only the transaction
-      // the step's hash names: the envelope the user was handed carries no signature of DyorHQ's.
+      // the step's hash names: the envelope the user was handed carries no signature of DyorHQ's. A setup another one
+      // overtook reserves nothing, so it costs the address none of its attempts.
+      if (await overtaken(tx)) throw new ApiError(409, "stale_step", "This setup is out of date. Try again.");
       paid = BigInt(tx.fee);
       sponsorship = await reserveSponsorship(user, "activate", ip, paid, reserves);
-      const signed = await sponsorSign({ kind: "activate", tx, bid: 0n, maxFee: policy.activationMaxFee, user, planId, stepId, sponsorship });
-      hash = await sendSigned(signed, "sponsor");
+      hash = await sendSponsored({ kind: "activate", tx, bid: 0n, maxFee: policy.activationMaxFee, user, planId, stepId, sponsorship });
     } else if (sponsored) {
       // A setup trustline or a starter swap: DyorHQ's fee-bump pays it, under its cap and the account's limits.
       const starter = step.sponsorReason === "starter_swap";
@@ -667,8 +688,7 @@ export async function submitStep(user: string, planId: string, stepId: string, s
       sponsorship = await reserveSponsorship(user, starter ? "starter" : "activate", ip, paid, reserves);
       // A setup trustline's sponsoring half is the sponsor's operation, so the sponsor signs the transaction too, and
       // then its fee-bump (sponsor_signer.ts: here on testnet, through the signing service on mainnet).
-      const signed = await sponsorSign({ kind: starter ? "starter" : "setup_trustline", tx, bid, maxFee: cap, user, planId, stepId, sponsorship });
-      hash = await sendSigned(signed, "sponsor");
+      hash = await sendSponsored({ kind: starter ? "starter" : "setup_trustline", tx, bid, maxFee: cap, user, planId, stepId, sponsorship });
     } else {
       // The user's own transaction, at the fee they signed: sent as it is.
       paid = BigInt(tx.fee);

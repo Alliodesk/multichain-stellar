@@ -106,6 +106,8 @@ secrets() {
 }
 
 functions() {
+  # The CLI uploads the files as they are on disk, and the commit named below has to be what goes out.
+  [ -z "$(git -C "$ROOT" status --porcelain -- backend/supabase/functions)" ] || die "backend/supabase/functions has changes that aren't committed: commit them (or put them aside) first"
   confirm "deploy the lite and lite-indexer functions from $(git -C "$ROOT" rev-parse --short HEAD) to $REF"
   supabase functions deploy lite lite-indexer --project-ref "$REF" --workdir "$ROOT/backend" --use-api
   say "functions deployed"
@@ -194,7 +196,10 @@ print("  launch fee:", lp.get("launchFee"))
 step=${1:-}
 case "$step" in
   check) check ;;
-  migrate | role | secrets | functions | vault | cron | verify) check >/dev/null && "$step" ;;
+  migrate | role | secrets | functions | vault | cron | verify)
+    check
+    "$step"
+    ;;
   all)
     check
     migrate
