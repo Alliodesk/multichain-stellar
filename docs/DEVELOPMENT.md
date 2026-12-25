@@ -84,10 +84,19 @@ backend/scripts/local-stack.sh stop
 
 ## The app
 
+To see the app without any secrets, on the hosted testnet backend:
+
+```bash
+scripts/run-app.sh
+```
+
+To work on it against a local backend:
+
 ```bash
 cd app/ios && xcodegen generate --spec project.local.yml
 ```
 
+`project.local.yml` is git-ignored: `scripts/agent/worktree.sh` writes it, and `project.demo.yml` shows what it needs.
 This writes `Alliodesk.xcodeproj`: the app, Stellar's only (`docs/DESIGN-stellar-native.md` §2.6). Its Debug build talks
 to the local backend at `http://127.0.0.1:8000/lite` (the simulator shares the Mac's loopback; another port with
 `xcodebuild … LITE_API_URL=http://127.0.0.1:9500/lite`), and its Release build to the hosted testnet backend. Media on

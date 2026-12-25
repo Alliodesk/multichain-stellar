@@ -4,8 +4,8 @@ Alliodesk is Stellar's only (docs/DESIGN-stellar-native.md §2.6): one project, 
 the Stellar packages (StellarKit and DyorLite, from the repository's `ios/Packages`) and the `STELLAR_LITE` condition
 for every build. Its conditionals, and the Monad code they keep out, are deleted in the next build.
 
-This app is a copy of the public Alliodesk app, kept in the private DyorHQ/multichain-stellar repository as `app/`: a git
-subtree of the public app (`scripts/app-subtree-pull.sh`), which no longer tracks the public app's Monad screens.
+This app began as a copy of the Monad app, brought into this repository as `app/` with a git subtree
+(`scripts/app-subtree-pull.sh`). It no longer tracks that app's Monad screens.
 
 `ios/Internal` holds:
 
@@ -16,7 +16,11 @@ subtree of the public app (`scripts/app-subtree-pull.sh`), which no longer track
 
 ## Generating and building
 
-From `app/ios/` (`--spec project.local.yml` in a checkout without the secrets config):
+`scripts/run-app.sh`, from the repository's root, builds the app without any secrets and opens it in the simulator on the
+hosted testnet backend. It uses `project.demo.yml`, which is `project.yml` with the example settings file.
+
+To work against a local backend instead, from `app/ios/` (`project.local.yml` is a git-ignored copy of the same idea that
+`scripts/agent/worktree.sh` writes for maintainers):
 
 ```bash
 cd app/ios

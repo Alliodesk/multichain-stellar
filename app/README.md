@@ -1,5 +1,9 @@
 # Alliodesk
 
+> **This page describes the app's earlier version, on Monad.** Alliodesk now runs on Stellar only: start with the
+> [repository's README](../README.md). The Stellar screens are in [`ios/DyorHQ/Lite/`](ios/DyorHQ/Lite/); the Monad code
+> below is kept for its history and isn't reachable in the app.
+
 Alliodesk (formerly DyorHQ) is a self-custodial iPhone app for Monad (chain id 143). From one account it swaps tokens across Kuru Flow,
 Uniswap v3/v4 and Monday Trade, trades perpetuals on Perpl's on-chain exchange, launches memecoins on the Alliodesk
 Launchpad (bonding curves that graduate into a Uniswap v4 or Monday Trade pool), turns photos and videos into Moments

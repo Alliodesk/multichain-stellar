@@ -1,5 +1,8 @@
 # DyorHQ contracts
 
+> **Legacy.** These are the Solidity contracts of the app's earlier version, on Monad. Alliodesk's Stellar contracts are in
+> [`contracts/`](../../contracts/) at the root of this repository.
+
 Foundry project for the two on-chain products of the app, deployed on Monad mainnet (chain id 143):
 
 - **Launchpad** (`src/`): `LaunchpadFactory` is the entry point for launches and graduation; it creates a
