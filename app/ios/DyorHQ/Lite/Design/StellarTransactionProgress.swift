@@ -106,7 +106,7 @@ struct StellarTransactionProgress: View {
                 switch step {
                 case .preparing(let title):
                     Label {
-                        Text("\(title) · Preparing…", tableName: "StellarReview", comment: "The review's progress row: this step's transaction is being built and checked before it is signed. The value is the step (Swap XLM for USDC)")
+                        Text("\(title): preparing…", tableName: "StellarReview", comment: "The review's progress row: this step's transaction is being built and checked before it is signed. The value is the step (Swap XLM for USDC)")
                     } icon: {
                         Image(systemName: "circle.dotted")
                     }

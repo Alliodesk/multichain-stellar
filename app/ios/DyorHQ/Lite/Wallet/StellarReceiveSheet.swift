@@ -216,8 +216,9 @@ struct StellarReceiveSheet: View {
             },
             onDone: { enabling = nil }
         ) {
-            DetailRow(Text("Asset", tableName: "StellarWallet", comment: "A Stellar review's row: the asset the transaction is about. The value is its code and name (USDC · USD Coin)"),
-                      Text(verbatim: "\(asset.code) · \(asset.name)"))
+            // The asset's name: its code is in the review's title.
+            DetailRow(Text("Asset", tableName: "StellarWallet", comment: "A Stellar review's row: the asset the transaction is about. The value is its name (USD Coin)"),
+                      Text(verbatim: asset.name.isEmpty ? asset.code : asset.name))
             if let issuer = StellarDeposit.issuer(asset.classic) { StellarIssuerRow(issuer: issuer) }
         }
     }

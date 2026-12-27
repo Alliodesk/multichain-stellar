@@ -339,7 +339,7 @@ struct StellarSwapForm: View {
                 detailsLine(warns: true) { Paragraph(verbatim: StellarSwapWords.impact(bps)) }
             case .enable(let code, let reserve):
                 detailsLine(warns: false) {
-                    Paragraph(LocalizedStringResource("Enabling \(code) holds \(reserve) XLM", table: "StellarSwap", comment: "Swap on Stellar, under the cards, when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated"))
+                    Paragraph(StellarSwapWords.enabling(code, holds: reserve))
                 }
             case .fee(let fee):
                 detailsLine(warns: false) {
@@ -359,10 +359,9 @@ struct StellarSwapForm: View {
     /// A line that opens Details: its message, then "See details ⓘ".
     private func detailsLine<Message: View>(warns: Bool, @ViewBuilder message: () -> Message) -> some View {
         Button { Haptics.selection(); onDetails() } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if warns { Image(systemName: "exclamationmark.triangle.fill").font(.footnote).foregroundStyle(Color.attention) }
                 message().foregroundStyle(warns ? Color.primary : Color.secondary).monospacedDigit()
-                Text(verbatim: "·").accessibilityHidden(true)
                 HStack(spacing: 4) {
                     Text("See details", tableName: "StellarSwap", comment: "[tight] Swap on Stellar, at the end of the line under the cards: opens Details (fee, rate, minimum received, price impact, route)")
                         .fontWeight(.semibold)
@@ -478,6 +477,11 @@ private struct StellarSwapConfirmation: View {
 /// Swap's words for its price impact, rate and dollar values (table StellarSwap), each where a figure goes so the form,
 /// Details and the review say the same.
 enum StellarSwapWords {
+    /// "Enabling USDC holds 0.5 XLM": under Swap's cards and in its Details, when the swap enables the asset it buys.
+    static func enabling(_ code: String, holds reserve: String) -> LocalizedStringResource {
+        LocalizedStringResource("Enabling \(code) holds \(reserve) XLM", table: "StellarSwap", comment: "Swap on Stellar, under the cards, when the account hasn't enabled the asset it buys (a Stellar trustline): enabling it is a step of the same review and keeps this much XLM. The values are the asset's code (USDC) and an amount of XLM (0.5). XLM is never translated")
+    }
+
     static func impact(_ bps: Int?) -> String {
         guard let bps else {
             return liteTr(LocalizedStringResource("Price impact unknown", table: "StellarSwap", comment: "Swap on Stellar: the price impact couldn't be read for this amount; it is never shown as zero"))

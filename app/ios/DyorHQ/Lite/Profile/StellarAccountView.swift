@@ -90,12 +90,6 @@ struct StellarAccountView: View {
                     Text("Set up by Alliodesk", tableName: "StellarProfile", comment: "The Stellar account page in Profile, on Stellar's main network only: the row of the part of the minimum balance the app provided when it set the account up. Alliodesk is never translated")
                 }
             }
-        } footer: {
-            if let reserve {
-                let perAccount = StellarFormat.units(reserve.account)
-                let perAsset = StellarFormat.units(reserve.perAsset)
-                Paragraph(LocalizedStringResource("Stellar holds \(perAccount) XLM per account and \(perAsset) XLM per enabled asset; removing an asset returns its part.", table: "StellarProfile", comment: "The Stellar account page in Profile, under the minimum balance: what the network keeps. %1$@ is the account's own share (1), %2$@ each enabled asset's (0.5), returned when that asset is removed. Stellar and XLM are never translated"))
-            }
         }
     }
 

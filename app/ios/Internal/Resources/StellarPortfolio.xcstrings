@@ -1,35 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Across Spot, Earn and Launch" : {
-      "comment" : "Stellar Portfolio, under the cumulative volume: the three sections it adds up, as the cards below name them",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Spot, Rendimientos y Lanzamientos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur Spot, Rendement et Lancement"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현물, 예치, 런칭 전체 기준"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "涵盖现货、理财和发射"
-          }
-        }
-      }
-    },
     "Network fees paid: %@ XLM" : {
       "comment" : "Stellar Portfolio, under the figures: the Stellar network fees the account paid in the period, apart from Alliodesk's fees. %@ is an amount (0.0154); XLM is never translated",
       "localizations" : {

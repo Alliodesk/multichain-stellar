@@ -71,35 +71,6 @@
         }
       }
     },
-    "Alliodesk Launch" : {
-      "comment" : "[tight] A Stellar coin's badge: launched on the Alliodesk launchpad. Alliodesk is never translated",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk Launch"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk Launch"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk 런칭"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk 发射"
-          }
-        }
-      }
-    },
     "Blend test" : {
       "comment" : "[tight] A badge on Blend's test USDC: a test token only the Blend lending protocol's testnet pool uses, not Circle's USDC. Blend is never translated",
       "localizations" : {
@@ -299,6 +270,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "观察的地址不显示记录。"
+          }
+        }
+      }
+    },
+    "Launch" : {
+      "comment" : "[tight] A Stellar coin's badge, one word: the coin was launched on Alliodesk's launchpad. The noun the Launch tab is named with",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lanzamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancement"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "런칭"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发射"
           }
         }
       }

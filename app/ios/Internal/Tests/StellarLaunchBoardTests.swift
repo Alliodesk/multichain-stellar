@@ -457,6 +457,23 @@ final class StellarLaunchBoardTests: XCTestCase {
         XCTAssertNil(lines.total.last?.usd, "a part without a dollar figure leaves the total without one")
         XCTAssertEqual(StellarLaunchFeeLines.usd(lines.claimable) ?? 0, 1.52, accuracy: 1e-9)
         XCTAssertNil(StellarLaunchFeeLines.usd([]))
+        XCTAssertTrue(lines.hasFees)
+    }
+
+    /// My Launchpad shows its fee tiles once the account earned a creator fee, received or waiting: three tiles of 0 say
+    /// nothing, with or without a quote asset the server lists.
+    func testTheFeeTilesShowOnlyOnceAFeeWasEarned() throws {
+        func fees(_ byQuote: String) throws -> StellarMyLaunchpad.Fees { try decode(StellarMyLaunchpad.Fees.self, #"{"byQuote": \#(byQuote)}"#) }
+        let zero = #"[{"quote": "XLM", "received": "0", "claimable": "0", "receivedUsd": 0, "claimableUsd": 0}]"#
+        XCTAssertFalse(StellarLaunchFeeLines(fees: try fees("[]"), claims: [], code: { $0 }).hasFees, "no quote asset at all")
+        XCTAssertFalse(StellarLaunchFeeLines(fees: try fees(zero), claims: [], code: { $0 }).hasFees, "0 in the one the server lists")
+        // Holder rewards are claims of their own: they are no creator fee.
+        let rewards = StellarLaunchClaim(kind: .rewards(token: "CA1", symbol: "S1"), amount: "0.3 XLM", usd: nil, current: true, fee: nil)
+        XCTAssertFalse(StellarLaunchFeeLines(fees: try fees(zero), claims: [rewards], code: { $0 }).hasFees)
+        let received = #"[{"quote": "XLM", "received": "1", "claimable": "0", "receivedUsd": 0, "claimableUsd": 0}]"#
+        XCTAssertTrue(StellarLaunchFeeLines(fees: try fees(received), claims: [], code: { $0 }).hasFees, "received")
+        XCTAssertTrue(StellarLaunchFeeLines(fees: try fees(zero), claims: [feeClaim("CA1", quote: "XLM", units: 1, usd: nil)], code: { $0 }).hasFees, "waiting")
+        XCTAssertTrue(StellarLaunchFeeLines(fees: try fees("[]"), claims: [], code: { $0 }, unindexed: ["XLM": 5]).hasFees, "claimed here, not yet indexed")
     }
 
     func testTheClaimableTileCountsWhatTheAccountCanClaimNowOwedFeesIncluded() throws {

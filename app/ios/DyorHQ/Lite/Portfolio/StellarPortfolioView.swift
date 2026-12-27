@@ -148,20 +148,13 @@ struct StellarPortfolioView: View {
     private var heroCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text("Cumulative Volume").font(.subheadline).foregroundStyle(.secondary)
-                    Spacer()
-                    Text(router.period.label).font(.caption.weight(.semibold)).foregroundStyle(Color.brand)
-                        .padding(.horizontal, 8).padding(.vertical, 3).background(Color.brand.opacity(0.12), in: Capsule())
-                }
+                Text("Cumulative Volume").font(.subheadline).foregroundStyle(.secondary)
                 Text(PriceFormat.usdValue(totals.volume))
                     .font(.system(size: 38, weight: .semibold, design: .serif))
                     .monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .contentTransition(.numericText(value: totals.volume))
                     .unreadFigure(unread)
-                Paragraph(LocalizedStringResource("Across Spot, Earn and Launch", table: "StellarPortfolio", comment: "Stellar Portfolio, under the cumulative volume: the three sections it adds up, as the cards below name them"))
-                    .font(.caption).foregroundStyle(.secondary)
             }
             // DyorHQ's history with no session (a passkey account whose session is gone): the figures wait for a sign-in
             // the user asks for. Nothing prompts until the button is tapped.
@@ -211,8 +204,6 @@ struct StellarPortfolioView: View {
                 .unreadFigure(unread)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // MARK: Breakdown

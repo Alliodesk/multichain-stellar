@@ -59,41 +59,6 @@
         }
       }
     },
-    "%@ · %@ APY" : {
-      "comment" : "[tight] Transfer on Stellar, the list of Earn's markets: an asset's code (XLM) or Blend's test USDC by name, then the yearly rate supplying it earns (3.10%). APY: annual percentage yield",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$@ APY"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@ APY"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · %2$@ APY"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · 연 %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ · 年化 %2$@"
-          }
-        }
-      }
-    },
     "A memo goes only with XLM or another Stellar asset sent to a G… address. Clear it to send this." : {
       "comment" : "Send on Stellar, under the memo: a memo can't go with a send to a contract (C…) or with a launch's coin. XLM and Stellar are never translated",
       "localizations" : {
@@ -153,7 +118,7 @@
       }
     },
     "Asset" : {
-      "comment" : "A Stellar review's row: the asset the transaction is about. The value is its code and name (USDC · USD Coin)",
+      "comment" : "A Stellar review's row: the asset the transaction is about. The value is its name (USD Coin)",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -181,37 +146,37 @@
         }
       }
     },
-    "Available: %@ XLM · %@ locked" : {
+    "Available: %@ XLM (%@ locked)" : {
       "comment" : "Send on Stellar, under the amount of XLM: what the account can send, then what Stellar's minimum balance keeps in it. The values are amounts of XLM; XLM is never translated",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Available: %1$@ XLM · %2$@ locked"
+            "value" : "Available: %1$@ XLM (%2$@ locked)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible: %1$@ XLM · %2$@ bloqueados"
+            "value" : "Disponible: %1$@ XLM (%2$@ bloqueados)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible : %1$@ XLM · %2$@ bloqués"
+            "value" : "Disponible : %1$@ XLM (%2$@ bloqués)"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "사용 가능: %1$@ XLM · %2$@ 잠김"
+            "value" : "사용 가능: %1$@ XLM (%2$@ 잠김)"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可用：%1$@ XLM · 锁定 %2$@"
+            "value" : "可用：%1$@ XLM（锁定 %2$@）"
           }
         }
       }

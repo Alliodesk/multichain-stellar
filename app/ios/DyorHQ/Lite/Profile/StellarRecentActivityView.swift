@@ -63,8 +63,6 @@ struct StellarRecentActivityView: View {
                 if model.filter == .all {
                     ContentUnavailableView {
                         Label("No Activity Yet", systemImage: "clock.arrow.circlepath")
-                    } description: {
-                        Paragraph(LocalizedStringResource("Your swaps, launches, sends and Earn deposits on Stellar show up here.", table: "StellarProfile", comment: "Recent Activity on Stellar, in Profile, before the account has done anything on Stellar. Stellar is never translated"))
                     } actions: {
                         Button("Start Trading") { Haptics.tap(); router.openStellarSwap() }
                     }

@@ -163,7 +163,11 @@ struct ProfileView: View {
                     }
                     .disabled(signingOut)
                 } footer: {
+                    #if STELLAR_LITE
+                    Paragraph(verbatim: "Alliodesk \(Self.version)")
+                    #else
                     Paragraph("Alliodesk \(Self.version) · \(Self.tagline) · Self-custodial.")
+                    #endif
                 }
             }
             .listStyle(.insetGrouped)
@@ -382,10 +386,6 @@ extension ProfileView {
             NavigationLink { StellarRecentActivityView() } label: { SettingsRow("Recent Activity", symbol: "clock.arrow.circlepath", tint: .accent) }
         } header: {
             Text("Wallet")
-        } footer: {
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("On the Stellar testnet.", table: "Lite", comment: "Profile › Wallet's footer when Stellar is the network: its rows are for Stellar's test network"))
-            }
         }
     }
 
@@ -398,10 +398,6 @@ extension ProfileView {
             if let address = session.address { StellarAccountRow(owner: address) }
         } header: {
             Text("Network")
-        } footer: {
-            if StellarChain.isTestnet {
-                Paragraph(LocalizedStringResource("Alliodesk pays only your account setup; network fees come from your test XLM.", table: "StellarProfile", comment: "Profile › Network's footer on Stellar's test network: Alliodesk pays only the account's setup, and the user pays each transaction's network fee from their test XLM. Alliodesk and XLM are never translated"))
-            }
         }
     }
 

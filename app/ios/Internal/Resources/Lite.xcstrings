@@ -1,41 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Alliodesk %@ · Stellar testnet" : {
-      "comment" : "The side menu's footer on Stellar's test network. %@ is the app's version (1.1)",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Alliodesk %@ · Stellar testnet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk %@ · Testnet de Stellar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk %@ · Stellar testnet"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk %@ · Stellar 테스트넷"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alliodesk %@ · Stellar 测试网"
-          }
-        }
-      }
-    },
     "Launch footage: NASA" : {
       "comment" : "Support, under the About links: credits NASA for the rocket launch footage in the video behind the first screen. NASA is never translated",
       "localizations" : {
@@ -172,41 +137,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 %@ 登录时暂不可用。"
-          }
-        }
-      }
-    },
-    "On the Stellar testnet." : {
-      "comment" : "Profile › Wallet's footer when Stellar is the network: its rows are for Stellar's test network",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "On the Stellar testnet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En la testnet de Stellar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur le testnet de Stellar."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stellar 테스트넷에서 작동해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Stellar 测试网上。"
           }
         }
       }

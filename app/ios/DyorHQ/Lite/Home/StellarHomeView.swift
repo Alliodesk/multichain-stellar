@@ -546,7 +546,7 @@ struct StellarHomeView: View {
             case .spot:
                 let rows = model.holdings
                 if rows.isEmpty {
-                    if model.reads.hasFigures(.spot) { holdingsEmpty("No spot balances", "Buy or swap a token and it appears here.") }
+                    if model.reads.hasFigures(.spot) { holdingsEmpty("No spot balances") }
                     else { holdingsUnreadRow(.spot, reading: "Reading your balances…") }
                 } else {
                     VStack(spacing: 0) {
@@ -567,8 +567,7 @@ struct StellarHomeView: View {
                 // The positions are never saved (only Earn's total is): "none" only once they were read in this session.
                 if model.earn.isEmpty && model.liquidity.isEmpty {
                     if model.reads.isRead(.perps) {
-                        holdingsEmpty(LocalizedStringResource("No Earn positions", table: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab when the account lends nothing"),
-                                      LocalizedStringResource("Supply XLM or USDC on the Earn tab to start earning.", table: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab when the account lends nothing: how to start. XLM and USDC are never translated"))
+                        holdingsEmpty(LocalizedStringResource("No Earn positions", table: "StellarHome", comment: "Stellar Home, My Holdings' Earn tab when the account lends nothing"))
                     } else {
                         holdingsUnreadRow(.perps, reading: "Reading your positions…")
                     }
@@ -590,7 +589,7 @@ struct StellarHomeView: View {
                 }
             case .launch:
                 if model.launch.isEmpty {
-                    if model.reads.hasFigures(.launch) { holdingsEmpty("No launch holdings", "Buy or launch a coin on the Launch tab.") }
+                    if model.reads.hasFigures(.launch) { holdingsEmpty("No launch holdings") }
                     else { holdingsUnreadRow(.launch, reading: "Reading your balances…") }
                 } else {
                     VStack(spacing: 0) {
@@ -619,13 +618,10 @@ struct StellarHomeView: View {
         }
     }
 
-    private func holdingsEmpty(_ title: LocalizedStringResource, _ detail: LocalizedStringResource) -> some View {
-        VStack(spacing: 4) {
-            Text(title).font(.subheadline.weight(.medium))
-            Paragraph(detail).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
+    private func holdingsEmpty(_ title: LocalizedStringResource) -> some View {
+        Text(title).font(.subheadline).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
     }
 
     /// A tab whose part of the account isn't read yet (`HomeReadState`): a loading row while its first read runs, and once

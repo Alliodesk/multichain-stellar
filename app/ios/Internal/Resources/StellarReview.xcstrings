@@ -88,35 +88,6 @@
         }
       }
     },
-    "%@ · Preparing…" : {
-      "comment" : "The review's progress row: this step's transaction is being built and checked before it is signed. The value is the step (Swap XLM for USDC)",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Preparando…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · Préparation…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 준비 중…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · 准备中…"
-          }
-        }
-      }
-    },
     "%@: confirm with %@" : {
       "comment" : "The review's progress row on a passkey account: this step waits for the passkey prompt. The first value is the step (Swap XLM for USDC), the second the prompt's name (Face ID, Touch ID, Passcode)",
       "localizations" : {
@@ -148,6 +119,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@：使用 %2$@ 确认"
+          }
+        }
+      }
+    },
+    "%@: preparing…" : {
+      "comment" : "The review's progress row: this step's transaction is being built and checked before it is signed. The value is the step (Swap XLM for USDC)",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: preparando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : préparation…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: 준비 중…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：准备中…"
           }
         }
       }
@@ -1036,122 +1036,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你最多支付"
-          }
-        }
-      }
-    },
-    "You sign after you review." : {
-      "comment" : "The Stellar swap review, under Confirm: nothing is signed before the person confirms",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Firmas después de revisar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous signez après vérification."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "검토한 뒤에 서명해요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "确认后才会签名。"
-          }
-        }
-      }
-    },
-    "Your phone checks every transaction against this review before it signs, and refuses anything else." : {
-      "comment" : "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu teléfono comprueba cada transacción con esta revisión antes de firmarla y rechaza cualquier otra cosa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre téléphone vérifie chaque transaction par rapport à ce récapitulatif avant de la signer, et refuse tout le reste."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "휴대폰은 서명하기 전에 모든 거래를 이 검토 내용과 대조하고, 그 밖의 것은 모두 거부합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的手机会在签名前将每笔交易与此确认页核对，并拒绝任何不符的内容。"
-          }
-        }
-      }
-    },
-    "Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee." : {
-      "comment" : "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu teléfono comprueba lo que cada transacción gasta, recibe y paga con esta revisión antes de firmarla, y rechaza cualquier otra cosa. En testnet no comprueba la comisión de red."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre téléphone vérifie ce que chaque transaction dépense, reçoit et paie par rapport à ce récapitulatif avant de la signer, et refuse tout le reste. Sur testnet, il ne vérifie pas les frais de réseau."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "휴대폰은 서명하기 전에 각 거래가 쓰고, 받고, 지불하는 내용을 이 검토 내용과 대조하고, 그 밖의 것은 모두 거부합니다. 테스트넷에서는 네트워크 수수료를 확인하지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的手机会在签名前将每笔交易支出、收到和支付的内容与此确认页核对，并拒绝任何不符的内容。在测试网上，它不检查网络费。"
-          }
-        }
-      }
-    },
-    "Your swap should complete in less than a minute." : {
-      "comment" : "The Stellar swap's in-progress screen, above Close (off until the swap settles or stops): how long the swap should take",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu intercambio debería completarse en menos de un minuto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre échange devrait se terminer en moins d'une minute."
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "스왑은 1분 안에 끝날 거예요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "兑换应会在一分钟内完成。"
           }
         }
       }

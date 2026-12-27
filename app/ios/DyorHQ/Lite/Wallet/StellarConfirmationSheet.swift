@@ -162,8 +162,6 @@ struct StellarConfirmationSheet<Details: View>: View {
                 } header: {
                     // Every review names its network, Mainnet or Testnet: the app runs on both.
                     StellarNetworkLine()
-                } footer: {
-                    if action != nil, !run.isDone { checksNote }
                 }
                 if let action, !run.isDone {
                     enableSection(action)
@@ -329,15 +327,9 @@ struct StellarConfirmationSheet<Details: View>: View {
         return StellarFormat.feeEstimate(summary, stroops: StellarFeeSummary.estimatedTotal(action.fees, estimates: store?.fees))
     }
 
-    /// The fee's footnotes: that it is an estimate (no ceilings) or the most it can come to (ceilings), unless Alliodesk
-    /// pays it all; and, for the account's setup, that Alliodesk pays that one.
+    /// The fee's footnote: for the account's setup, that Alliodesk pays that one. The row's label already says whether
+    /// the figure is the most the fee can come to ("Max network fee") or about what it will cost ("Network fee").
     @ViewBuilder private func feeNotes(_ summary: StellarFeeSummary) -> some View {
-        if !ceilings, summary.value != .paidByDyorHQ {
-            Paragraph(LocalizedStringResource("An estimate. The network sets each fee as its transaction is built, and on testnet nothing caps it.", table: "StellarReview", comment: "The Stellar review on testnet, under the network fee's estimate: it is an estimate, and nothing caps the fee there"))
-        }
-        if ceilings, summary.value != .paidByDyorHQ {
-            Paragraph("The most the network can charge. Each transaction's fee is checked again before it's signed, and refused if it's unusually high.")
-        }
         switch summary.sponsorReason {
         case .setup?:
             Paragraph(LocalizedStringResource("Alliodesk pays this one: your account's setup.", table: "StellarReview", comment: "The Stellar review, under the network fee Alliodesk pays: it pays the fee of the account's setup only. Alliodesk is never translated"))
@@ -356,17 +348,6 @@ struct StellarConfirmationSheet<Details: View>: View {
             Paragraph(LocalizedStringResource("Alliodesk pays this reserve.", table: "StellarReview", comment: "The Stellar review on mainnet, under the asset the account's setup enables: Alliodesk pays the XLM Stellar holds for it. Alliodesk is never translated"))
         } else if let reserve {
             Paragraph(LocalizedStringResource("Stellar holds \(reserve) XLM of your balance while \(row.code) is enabled. It's returned if you remove it.", table: "StellarReview", comment: "The Stellar review, under an asset this transaction enables: the minimum balance Stellar keeps for it. The first value is an amount of XLM (0.5), the second the asset's code (USDC)"))
-        }
-    }
-
-    /// What the phone checks before it signs: everything this review shows with fee ceilings; without them (testnet),
-    /// what it spends, receives and pays, and that the fee isn't among it.
-    @ViewBuilder private var checksNote: some View {
-        if ceilings {
-            Paragraph(LocalizedStringResource("Your phone checks every transaction against this review before it signs, and refuses anything else.", table: "StellarReview", comment: "The Stellar review sheet, under what the transaction does: the phone signs only what this review shows"))
-        } else {
-            // No fee ceilings (testnet): say what the phone checks, and that the fee isn't among it.
-            Paragraph(LocalizedStringResource("Your phone checks what every transaction spends, receives and pays against this review before it signs, and refuses anything else. On testnet it doesn't check the network fee.", table: "StellarReview", comment: "The Stellar review sheet on testnet, under what the transaction does: what the phone checks before it signs, and that it doesn't check the network fee there"))
         }
     }
 
@@ -652,17 +633,13 @@ extension StellarConfirmationSheet {
         }
     }
 
-    /// The footnotes the list review puts under its sections, in the same words (`enableNote`, `feeNotes`, `checksNote`):
-    /// each enabled asset's reserve, the fee's, what the phone checks, and on testnet that its prices are illustrative.
+    /// The footnotes the list review puts under its sections, in the same words (`enableNote`, `feeNotes`): each enabled
+    /// asset's reserve, and that Alliodesk pays the account's setup.
     @ViewBuilder private var swapNotes: some View {
         if let action {
             let reserve = baseReserve.map { StellarFormat.units($0) }
             ForEach(enableRowsOf(action)) { row in enableNote(row, reserve: reserve) }
             feeNotes(StellarFeeSummary(action.fees))
-            checksNote
-        }
-        if StellarChain.isTestnet {
-            Paragraph(StellarSwapWords.testnetNote)
         }
     }
 

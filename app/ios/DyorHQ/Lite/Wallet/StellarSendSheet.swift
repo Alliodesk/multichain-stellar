@@ -514,7 +514,7 @@ struct StellarSendSheet: View {
             if choice.isXLM, let position {
                 let spendable = StellarFormat.units(available)
                 let locked = StellarFormat.units(max(0, position.balance - position.spendable))
-                Text("Available: \(spendable) XLM · \(locked) locked", tableName: "StellarWallet", comment: "Send on Stellar, under the amount of XLM: what the account can send, then what Stellar's minimum balance keeps in it. The values are amounts of XLM; XLM is never translated")
+                Text("Available: \(spendable) XLM (\(locked) locked)", tableName: "StellarWallet", comment: "Send on Stellar, under the amount of XLM: what the account can send, then what Stellar's minimum balance keeps in it. The values are amounts of XLM; XLM is never translated")
                     .accessibilityLabel(Text("Available: \(spendable) XLM. \(locked) XLM is locked as Stellar's minimum balance.", tableName: "StellarWallet", comment: "VoiceOver, Send on Stellar, under the amount of XLM: what the account can send, then the part of its balance Stellar's minimum balance keeps. The values are amounts of XLM; XLM and Stellar are never translated"))
             } else {
                 Text("Available: \(StellarFormat.units(available, decimals: choice.decimals)) \(choice.code)")
@@ -727,7 +727,7 @@ struct StellarSendAssetPicker: View {
     }
 }
 
-/// One held asset: logo, code with its label (`StellarTokenBadge`: DyorHQ Launch, Unverified, a look-alike's "Not the real
+/// One held asset: logo, code with its label (`StellarTokenBadge`: "Launch", Unverified, a look-alike's "Not the real
 /// USDC", Blend test), name, balance and dollar value, or "No price". An asset that could pass for another also shows its
 /// issuer, or its contract.
 struct StellarSendAssetRow: View {
@@ -744,11 +744,14 @@ struct StellarSendAssetRow: View {
                     Text(verbatim: asset.code).font(.headline).lineLimit(1)
                     if let badge = asset.badge { StellarTokenBadge(badge) }
                 }
-                // So a look-alike's name is never all there is to go on.
-                Text(verbatim: subtitle)
-                    .font(.footnote)
-                    .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(.secondary))
-                    .lineLimit(1)
+                // So a look-alike's name is never all there is to go on: where it comes from sits beside it, and never
+                // gives way to a long name.
+                HStack(spacing: 6) {
+                    Text(verbatim: asset.name).lineLimit(1)
+                    if let origin { Text(verbatim: origin).monospaced().lineLimit(1).layoutPriority(1) }
+                }
+                .font(.footnote)
+                .foregroundStyle(asset.looksAlike ? AnyShapeStyle(Color.attention) : AnyShapeStyle(.secondary))
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 1) {
@@ -763,10 +766,10 @@ struct StellarSendAssetRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var subtitle: String {
-        guard asset.showsOrigin else { return asset.name }
-        let origin = asset.issuer?.short ?? StellarAccountID(asset.contract)?.short ?? asset.contract
-        return "\(asset.name) · \(origin)"
+    /// Where the asset comes from, for one that shows it: its issuer, else its contract, shortened.
+    private var origin: String? {
+        guard asset.showsOrigin else { return nil }
+        return asset.issuer?.short ?? StellarAccountID(asset.contract)?.short ?? asset.contract
     }
 
     private var valueText: String {

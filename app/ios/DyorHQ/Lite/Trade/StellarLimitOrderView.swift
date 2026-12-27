@@ -174,7 +174,7 @@ struct StellarLimitOrderView: View {
                     }
                     if onInstant != nil { instantRow }
                     if let reserve = store?.orders.flatMap({ Int64($0.reserveStroops) }) {
-                        Paragraph(LocalizedStringResource("No Alliodesk fee. Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: Alliodesk charges nothing for an order on the Stellar DEX, and the network keeps this much of the account's XLM (0.5) for each open order. XLM and Alliodesk are never translated"))
+                        Paragraph(LocalizedStringResource("Each open order keeps \(StellarFormat.units(reserve, decimals: 7)) XLM until it fills or you cancel it.", table: "StellarSwap", comment: "Under the limit order form: the network keeps this much of the account's XLM (0.5) for each open order. XLM is never translated"))
                             .font(.footnote).foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

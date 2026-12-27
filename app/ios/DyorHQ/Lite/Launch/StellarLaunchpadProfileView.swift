@@ -141,7 +141,8 @@ struct StellarLaunchpadProfileView: View {
                 Spacer()
             }
             .padding(.vertical, 6)
-            if let stellarAddress { StellarAddressRow(title: "Address", address: stellarAddress) }
+            // Under a @handle only: without one the name above is the address already.
+            if let stellarAddress, identity.handle != nil { StellarAddressRow(title: "Address", address: stellarAddress) }
             // What was saved for the account when last read, shown while it is read again: said to be, never taken for it.
             if let savedAt = model.savedAt { SavedLine(date: savedAt, reading: model.loading) }
             // A read that failed over figures already on screen: they stay, and this says so, with Retry.
@@ -172,44 +173,48 @@ struct StellarLaunchpadProfileView: View {
     }
 
     /// Fees: the creator fees the account earned (Total), claimed (Received) and can claim now (Claimable: what its claim
-    /// rows pay, owed fees included), each per quote asset with its dollar value at today's prices; then a row for each
-    /// claim waiting, and Claim All.
+    /// rows pay, owed fees included), each per quote asset with its dollar value at today's prices, once it earned any;
+    /// then a row for each claim waiting, and Claim All. No section for an account with no fees, nothing to claim and
+    /// nothing unread: three tiles of 0 say nothing.
     @ViewBuilder private var claimSection: some View {
         let claims = self.claims
         let fees = model.mine.map { mine in StellarLaunchFeeLines(fees: mine.fees, claims: claims, code: code, unindexed: model.unindexed, rates: model.unindexedRates) }
         // Claim All sends only what the latest read found: a claim as last read is claimed on its own row.
         let current = StellarLaunchClaim.claimAll(claims)
-        Section {
-            VStack(spacing: 10) {
-                feeTile(Text("Total fees"), fees?.total, loading: model.reading)
-                HStack(alignment: .top, spacing: 10) {
-                    feeTile(Text("Received"), fees?.received, loading: model.reading)
-                    feeTile(Text("Claimable"), fees?.claimable, loading: model.reading, tint: StellarLaunchFeeLines.hasClaimable(claims) ? .brand : .primary)
+        let unread = model.mine == nil && model.error != nil
+        if fees?.hasFees == true || unread || model.statesUnread || !claims.isEmpty {
+            Section {
+                if let fees, fees.hasFees {
+                    VStack(spacing: 10) {
+                        feeTile(Text("Total fees"), fees.total)
+                        HStack(alignment: .top, spacing: 10) {
+                            feeTile(Text("Received"), fees.received)
+                            feeTile(Text("Claimable"), fees.claimable, tint: StellarLaunchFeeLines.hasClaimable(claims) ? .brand : .primary)
+                        }
+                        // Side by side, the two tiles share the taller one's height.
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 }
-                // Side by side, the two tiles share the taller one's height.
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-            if model.mine == nil, model.error != nil {
-                retryRow("Creator fees couldn't be read just now.")
-            }
-            if model.statesUnread {
-                retryRow("Holder rewards couldn't be read just now.")
-            }
-            ForEach(claims) { claim in
-                claimRow(claim) { claimTarget = .one(claim) }
-            }
-            if canSign, current.count > 1 {
-                Button { Haptics.tap(); claimTarget = .all(current) } label: {
-                    Text("Claim All").frame(maxWidth: .infinity).fontWeight(.semibold)
+                if unread {
+                    retryRow("Creator fees couldn't be read just now.")
                 }
-                .buttonStyle(.borderedProminent).tint(.brand)
-                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                if model.statesUnread {
+                    retryRow("Holder rewards couldn't be read just now.")
+                }
+                ForEach(claims) { claim in
+                    claimRow(claim) { claimTarget = .one(claim) }
+                }
+                if canSign, current.count > 1 {
+                    Button { Haptics.tap(); claimTarget = .all(current) } label: {
+                        Text("Claim All").frame(maxWidth: .infinity).fontWeight(.semibold)
+                    }
+                    .buttonStyle(.borderedProminent).tint(.brand)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                }
+            } header: {
+                Text("Fees")
             }
-        } header: {
-            Text("Fees")
-        } footer: {
-            Paragraph(LocalizedStringResource("Claim All sends one transaction per claim, each with its own network fee.", table: "StellarLaunchBoard", comment: "Under the fee tiles and claims of My Launchpad on Stellar: Claim All sends one transaction per claim, each with its own network fee"))
         }
     }
 
@@ -235,26 +240,16 @@ struct StellarLaunchpadProfileView: View {
         .padding(.vertical, 4)
     }
 
-    /// One fee tile: its title, the amount in each quote asset (XLM first), and their dollar value. `lines` nil: a spinner
-    /// while the first read runs (`loading`), "—" when it couldn't be read; empty: none ("0 XLM").
-    private func feeTile(_ title: Text, _ lines: [StellarLaunchFeeLines.Line]?, loading: Bool, tint: Color = .primary) -> some View {
+    /// One fee tile: its title, the amount in each quote asset (XLM first), and their dollar value. Shown once the fees
+    /// are read and the account has earned some (`StellarLaunchFeeLines.hasFees`).
+    private func feeTile(_ title: Text, _ lines: [StellarLaunchFeeLines.Line], tint: Color = .primary) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             title.font(.caption).foregroundStyle(.secondary)
-            if loading {
-                ProgressView().controlSize(.small).padding(.vertical, 2)
-            } else if let lines {
-                if lines.isEmpty {
-                    Text(verbatim: "0 XLM").font(.headline).monospacedDigit()
-                } else {
-                    ForEach(lines) { line in
-                        Text(verbatim: line.amount).font(.headline).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                }
-                if let usd = StellarLaunchFeeLines.usd(lines), !lines.isEmpty {
-                    Text(verbatim: PriceFormat.usdValue(usd)).font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
-                }
-            } else {
-                Text(verbatim: "—").font(.headline).foregroundStyle(.secondary)
+            ForEach(lines) { line in
+                Text(verbatim: line.amount).font(.headline).monospacedDigit().foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            if let usd = StellarLaunchFeeLines.usd(lines) {
+                Text(verbatim: PriceFormat.usdValue(usd)).font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -269,10 +264,14 @@ struct StellarLaunchpadProfileView: View {
                 .background(Color.brand.opacity(0.14), in: Circle()).foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 1) {
                 claim.title.font(.subheadline.weight(.medium))
-                Text(verbatim: claim.amount + (claim.usd.map { " · \(PriceFormat.usdValue($0))" } ?? "")).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                // Monad's caption: the retired launchpad's, and a figure kept from an earlier read.
-                let caption = [claim.retired ? tr("Retired launchpad") : nil, claim.current ? nil : tr("As last read")].compactMap { $0 }
-                if !caption.isEmpty { Text(verbatim: caption.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary) }
+                HStack(spacing: 6) {
+                    Text(verbatim: claim.amount).foregroundStyle(.secondary)
+                    if let usd = claim.usd { Text(verbatim: PriceFormat.usdValue(usd)).foregroundStyle(.tertiary) }
+                }
+                .font(.caption).monospacedDigit()
+                // Monad's captions, each on its own line: the retired launchpad's, and a figure kept from an earlier read.
+                if claim.retired { Text("Retired launchpad").font(.caption2).foregroundStyle(.secondary) }
+                if !claim.current { Text("As last read").font(.caption2).foregroundStyle(.secondary) }
             }
             Spacer(minLength: 8)
             Button("Claim", action: action).buttonStyle(.bordered).controlSize(.small).tint(.brand).disabled(!canSign)
@@ -299,7 +298,7 @@ struct StellarLaunchpadProfileView: View {
         Section {
             if let held {
                 if held.live.isEmpty {
-                    emptyRow("No launch coins held", "Buy a coin on the curve and it appears here with its PnL.")
+                    emptyRow("No launch coins held")
                 } else {
                     ForEach(held.live) { position in
                         Button { open(position.token) } label: { positionRow(position) }.buttonStyle(.plain)
@@ -310,7 +309,7 @@ struct StellarLaunchpadProfileView: View {
             } else {
                 loadingRow("Reading your balances…")
             }
-        } header: { Text("Holdings") }
+        }
         if let held, !held.retired.isEmpty {
             retiredSection {
                 ForEach(held.retired) { position in
@@ -331,7 +330,7 @@ struct StellarLaunchpadProfileView: View {
         Section {
             if let created {
                 if created.live.isEmpty {
-                    emptyRow("No coins launched", "Launch a coin and it shows here with its market cap and performance.")
+                    emptyRow("No coins launched")
                 } else {
                     ForEach(created.live) { item in
                         Button { open(item.launch.token) } label: { StellarCreatedRow(item: item, sharing: model.states[item.launch.token]?.rewards.sharing) }
@@ -343,7 +342,7 @@ struct StellarLaunchpadProfileView: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
             }
-        } header: { Text("Coins You Launched") }
+        }
         if let created, !created.retired.isEmpty {
             retiredSection {
                 ForEach(created.retired) { item in
@@ -371,7 +370,7 @@ struct StellarLaunchpadProfileView: View {
         Section {
             if let mine = model.mine {
                 if mine.activity.isEmpty {
-                    emptyRow("No launchpad activity", "Your buys, sells and launches show here.")
+                    emptyRow("No launchpad activity")
                 } else {
                     ForEach(mine.activity) { item in StellarActivityRow(item: item) }
                 }
@@ -384,15 +383,11 @@ struct StellarLaunchpadProfileView: View {
             } else {
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 6)
             }
-        } header: { Text("Your Launchpad Activity") }
+        }
     }
 
-    private func emptyRow(_ title: LocalizedStringKey, _ detail: LocalizedStringResource) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.subheadline.weight(.medium))
-            Paragraph(detail).font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
+    private func emptyRow(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 4)
     }
 
     /// A coin's page, over the Launch board: My Launchpad closes first.
@@ -480,7 +475,7 @@ struct StellarLaunchClaim: Identifiable, Equatable {
     /// Its row's title in My Launchpad.
     var title: Text {
         switch kind {
-        case .creator(_, let symbol, _): Text("Creator fees · \(symbol)")
+        case .creator(_, let symbol, _): Text(Self.creatorFees(symbol))
         case .rewards(_, let symbol): Text("\(symbol) rewards")
         case .owed(let asset, _): Text(Self.owed(asset.code))
         }
@@ -489,8 +484,8 @@ struct StellarLaunchClaim: Identifiable, Equatable {
     /// Its row in Claim All's review.
     var allLabel: Text {
         switch kind {
-        case .creator(_, let symbol, false): Text("Creator · \(symbol)")
-        case .creator(_, let symbol, true): Text("Creator · \(symbol) (retired launchpad)")
+        case .creator(_, let symbol, false): Text(Self.creatorFees(symbol))
+        case .creator(_, let symbol, true): Text("\(symbol) creator fees (retired launchpad)", tableName: "StellarLaunchBoard", comment: "A row of the Claim All review on Stellar: a coin's creator fees, from Alliodesk's previous launchpad. The value is the coin's ticker (TESLA)")
         case .rewards(_, let symbol): Text("\(symbol) rewards")
         case .owed(let asset, _): Text(Self.owed(asset.code))
         }
@@ -516,7 +511,11 @@ struct StellarLaunchClaim: Identifiable, Equatable {
     }
 
     static func owed(_ code: String) -> LocalizedStringResource {
-        LocalizedStringResource("Owed fees · \(code)", table: "StellarLaunchBoard", comment: "A claim on My Launchpad on Stellar: creator fees owed to the account from before a coin's fee recipient changed. The value is the asset's code (XLM)")
+        LocalizedStringResource("Owed \(code) fees", table: "StellarLaunchBoard", comment: "A claim on My Launchpad on Stellar: creator fees owed to the account from before a coin's fee recipient changed. The value is the asset's code (XLM)")
+    }
+
+    static func creatorFees(_ symbol: String) -> LocalizedStringResource {
+        LocalizedStringResource("\(symbol) creator fees", table: "StellarLaunchBoard", comment: "A claim on My Launchpad on Stellar, and its row in the Claim All review: a coin's creator fees. The value is the coin's ticker (TESLA)")
     }
 
     /// What it claims, in a few words with nothing to translate: the coin's ticker, or the owed asset's code.
@@ -694,6 +693,9 @@ struct StellarLaunchFeeLines: Equatable {
     let total: [Line]
     let received: [Line]
     let claimable: [Line]
+    /// The account earned a creator fee, claimed or waiting, in some quote asset: false while every Total is 0, when My
+    /// Launchpad shows no tiles.
+    let hasFees: Bool
 
     /// Received is the server's figure for each quote asset. Claimable is what `claims`, My Launchpad's claim rows, pay in
     /// it (`StellarLaunchClaim.fee`): a coin's creator fees only while the account is its fee recipient, whatever the
@@ -716,6 +718,7 @@ struct StellarLaunchFeeLines: Equatable {
         var total: [Line] = []
         var received: [Line] = []
         var claimable: [Line] = []
+        var hasFees = false
         for quote in quotes {
             let server = fees.byQuote.first { $0.quote == quote }
             let claimedHere = max(0, unindexed[quote] ?? 0)
@@ -740,10 +743,12 @@ struct StellarLaunchFeeLines: Equatable {
             total.append(line(quote, Self.sum(got, waiting), gotUsd.flatMap { r in waitingUsd.map { r + $0 } }))
             received.append(line(quote, got, gotUsd))
             claimable.append(line(quote, waiting, waitingUsd))
+            if got > 0 || waiting > 0 { hasFees = true }
         }
         self.total = total
         self.received = received
         self.claimable = claimable
+        self.hasFees = hasFees
     }
 
     private static func sum(_ a: Int64, _ b: Int64) -> Int64 {
@@ -1000,8 +1005,11 @@ private struct StellarPositionRow: View {
                 .frame(width: 36, height: 36).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: position.launch.symbol).font(.subheadline.weight(.semibold))
-                Text("\(StellarFormat.units(position.balance, compact: true)) · MC \(mcapText)")
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                HStack(spacing: 8) {
+                    Text(verbatim: StellarFormat.units(position.balance, compact: true))
+                    Text("MC \(mcapText)", tableName: "StellarLaunchBoard", comment: "[tight] A coin held, in My Launchpad's Holdings on Stellar, beside the balance: the coin's market cap. MC: market cap. The value is dollars ($11.02K)")
+                }
+                .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
                 ForEach(rewards, id: \.code) { reward in
                     Text("Rewards: \(reward.amount) \(reward.code)")
                         .font(.caption2).foregroundStyle(Color.brand)
@@ -1560,9 +1568,9 @@ struct StellarClaimAllSheet: View {
     /// it signs: with the passkey on a passkey account, with Face ID or the passcode on any other account whose actions ask.
     @ViewBuilder private var promptLine: some View {
         if isPasskey, model.pending.count > 1 {
-            Text("\(model.pending.count) claims · each asks for your passkey", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on a passkey account: how many claims it sends. Each claim is approved on its own with one passkey prompt, however many transactions it signs")
+            Text("Each of the \(model.pending.count) claims asks for your passkey", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on a passkey account: how many claims it sends. Each claim is approved on its own with one passkey prompt, however many transactions it signs")
         } else if asksOwner, model.pending.count > 1 {
-            Text("\(model.pending.count) claims · each asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
+            Text("Each of the \(model.pending.count) claims asks for \(BiometricGate.promptName)", tableName: "StellarLaunchBoard", comment: "The Claim All review on Stellar, above its button, on an account whose actions ask the device owner (any account but a passkey one, on a phone with a passcode): each claim is approved on its own with one prompt. The first value is how many claims, the second the prompt's name (Face ID, Touch ID, Passcode)")
         }
     }
 

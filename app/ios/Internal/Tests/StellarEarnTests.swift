@@ -172,12 +172,13 @@ final class StellarEarnTests: XCTestCase {
         XCTAssertEqual(StellarFormat.plain(units: StellarEarnModel.share(50, of: 125_000_001)), "6.25", "the field reads back as written")
     }
 
-    /// The pool's server name already says Blend ("Blend TestnetV2"): the chip, the review and VoiceOver say it once.
+    /// The pool's server name already says Blend ("Blend TestnetV2"): the review and the activity row say it once, with
+    /// no separator between the protocol and the pool.
     func testThePoolIsNamedWithBlendOnce() throws {
-        XCTAssertEqual(StellarEarnModel.poolLabel(try market().poolName), "Blend · TestnetV2", "§8.6.3's chip")
-        XCTAssertEqual(StellarEarnModel.poolShortName("Blend TestnetV2"), "TestnetV2", "VoiceOver: Lends through Blend, pool TestnetV2")
-        XCTAssertEqual(StellarEarnModel.poolLabel("Fixed XLM-USDC"), "Blend · Fixed XLM-USDC", "a name without Blend keeps all of it")
-        XCTAssertEqual(StellarEarnModel.poolLabel("blend  YieldBlox "), "Blend · YieldBlox")
+        XCTAssertEqual(StellarEarnModel.poolLabel(try market().poolName), "Blend TestnetV2")
+        XCTAssertEqual(StellarEarnModel.poolShortName("Blend TestnetV2"), "TestnetV2")
+        XCTAssertEqual(StellarEarnModel.poolLabel("Fixed XLM-USDC"), "Blend Fixed XLM-USDC", "a name without Blend keeps all of it")
+        XCTAssertEqual(StellarEarnModel.poolLabel("blend  YieldBlox "), "Blend YieldBlox")
         XCTAssertEqual(StellarEarnModel.poolLabel("Blend"), "Blend")
         XCTAssertEqual(StellarEarnModel.poolShortName("Blendex"), "Blendex", "only the word Blend")
     }
@@ -192,8 +193,8 @@ final class StellarEarnTests: XCTestCase {
             """)
         let subtitle = try XCTUnwrap(StellarActivityPresenter.present(item).subtitle)
         XCTAssertEqual(subtitle, .pool("Blend TestnetV2"))
-        XCTAssertEqual(StellarActivityRow.subtitle(subtitle), Text(verbatim: "Blend · TestnetV2"))
-        XCTAssertEqual(StellarActivityRow.subtitle(.pool("Fixed XLM-USDC")), Text(verbatim: "Blend · Fixed XLM-USDC"))
+        XCTAssertEqual(StellarActivityRow.subtitle(subtitle), Text(verbatim: "Blend TestnetV2"))
+        XCTAssertEqual(StellarActivityRow.subtitle(.pool("Fixed XLM-USDC")), Text(verbatim: "Blend Fixed XLM-USDC"))
     }
 
     func testTheEstimatedYearlyInterestIsTheAmountAtTodaysRate() throws {

@@ -181,25 +181,27 @@ struct StellarDisperseResultView: View {
         if !result.isComplete {
             VStack(spacing: Space.close) {
                 DetailRow(Text("Paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients a confirmed transaction paid"),
-                          Text(verbatim: line(paid.count, .paid)), tint: paid.isEmpty ? .secondary : .positive)
+                          line(paid.count, .paid), tint: paid.isEmpty ? .secondary : .positive)
                 if !sent.isEmpty {
                     DetailRow(Text("Sent, not confirmed", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was sent but not seen confirmed"),
-                              Text(verbatim: line(sent.count, .sent)), tint: .attention)
+                              line(sent.count, .sent), tint: .attention)
                 }
                 if !unknown.isEmpty {
                     DetailRow(Text("Outcome unknown", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients of a transaction that was signed and handed over, with no answer back, so it may or may not be on the network"),
-                              Text(verbatim: line(unknown.count, .unknown)), tint: .attention)
+                              line(unknown.count, .unknown), tint: .attention)
                 }
                 DetailRow(Text("Not paid", tableName: "StellarDisperse", comment: "[tight] The result of a dispersal on Stellar: the label of the recipients whose transaction was never sent"),
-                          Text(verbatim: line(notSent.count, .notSent)), tint: notSent.isEmpty ? .secondary : .attention)
+                          line(notSent.count, .notSent), tint: notSent.isEmpty ? .secondary : .attention)
             }
             .padding(Space.base)
             .cardBackground()
         }
     }
 
-    private func line(_ count: Int, _ state: StellarDisperseResult.Batch.State) -> String {
-        count == 0 ? "0" : "\(StellarDisperseText.recipients(count)) · \(amount(state))"
+    /// A state's amount, with how many recipients it is for on the line under it; "0" for none.
+    private func line(_ count: Int, _ state: StellarDisperseResult.Batch.State) -> Text {
+        guard count > 0 else { return Text(verbatim: "0") }
+        return Text(verbatim: amount(state) + "\n") + Text(verbatim: StellarDisperseText.recipients(count)).foregroundStyle(.secondary)
     }
 
     private var transactions: some View {
@@ -216,10 +218,13 @@ struct StellarDisperseResultView: View {
                         } else {
                             state(batch.state).font(.subheadline.weight(.semibold))
                         }
-                        Text(verbatim: "\(StellarDisperseText.recipients(batch.recipients.count)) · \(StellarFormat.amount(batch.total, code: result.code, decimals: result.decimals))")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
+                        HStack(spacing: Space.close) {
+                            Text(verbatim: StellarDisperseText.recipients(batch.recipients.count))
+                            Text(verbatim: StellarFormat.amount(batch.total, code: result.code, decimals: result.decimals))
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                         if result.batches.count > 1 {
                             state(batch.state).font(.footnote).foregroundStyle(tint(batch.state))
                         }
